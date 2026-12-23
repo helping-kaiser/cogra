@@ -7,7 +7,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LogInMutationVariables } from "@/__generated__/graphql";
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine, SignInLeg } from "@/lib/identity/device-lock";
 import { createGuardedClient } from "@/lib/session/browser-guard";
 import { markSessionEnded } from "@/lib/session/ended-session";
 import { INSTALLED_APP_QUERY } from "@/lib/session/installed-app";
@@ -80,7 +80,7 @@ const loginRefused = gqlLink.mutation("LogIn", () =>
  * `device-lock.test.ts`; here only what the form does with its answer.
  */
 function fakeLeg(
-  answers: { ready: boolean; lockLost: boolean }[] = [{ ready: true, lockLost: false }],
+  answers: SignInLeg[] = [{ ready: true, lockLost: false }],
   during?: () => void,
 ): DeviceLockEngine {
   let press = 0;
@@ -325,7 +325,7 @@ describe("LoginForm", () => {
       let logins = 0;
       server.use(loginSuccess(() => (logins += 1)));
       const leg = fakeLeg([
-        { ready: false, lockLost: false },
+        { ready: false, lockLost: false, fault: "noAnswer" },
         { ready: true, lockLost: false },
       ]);
       const { store } = renderWithProviders(<LoginForm deviceLock={leg} />);
@@ -347,7 +347,7 @@ describe("LoginForm", () => {
       server.use(loginSuccess());
       const identity = fakeIdentityStore();
       const setEphemeral = vi.spyOn(identity, "setEphemeral");
-      const leg = fakeLeg([{ ready: false, lockLost: false }]);
+      const leg = fakeLeg([{ ready: false, lockLost: false, fault: "noAnswer" }]);
       const { store } = renderWithProviders(<LoginForm identity={identity} deviceLock={leg} />);
       fireEvent.click(screen.getByLabelText(/don't remember this account/i));
       fillAndSubmit();
@@ -357,11 +357,37 @@ describe("LoginForm", () => {
       expect(setEphemeral).not.toHaveBeenCalled();
     });
 
+    // SignIn.md:73, :75, :77. A null fault is a locked set not opened, not a lock refused.
+    it.each([
+      ["limited", "Limit reached for now. Try again in a little while."],
+      ["refused", "Limit reached for now. Try again in a little while."],
+      ["noAnswer", "That didn't send. Try again."],
+      [null, "That didn't send. Try again."],
+      ["threw", "That didn't go through. Try again."],
+    ] as const)("a leg not ready (%s) says its line above Sign in, and the next press finishes", async (fault, line) => {
+      let logins = 0;
+      server.use(loginSuccess(() => (logins += 1)));
+      const leg = fakeLeg();
+      const answer = vi.mocked(leg.signIn);
+      if (fault === "threw") answer.mockRejectedValueOnce(new TypeError("storage blocked"));
+      else answer.mockResolvedValueOnce({ ready: false, lockLost: false, fault });
+      const { store } = renderWithProviders(<LoginForm deviceLock={leg} />);
+      fireEvent.click(screen.getByLabelText(/don't remember this account/i));
+      fillAndSubmit();
+      expect(await screen.findByTestId("signIn.fault")).toHaveTextContent(line);
+      expect(store.hasSession()).toBe(false);
+      expect(screen.getByTestId("signIn.email.input")).toHaveValue("user@example.com");
+      expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("signIn.commit.action"));
+      await waitFor(() => expect(store.hasSession()).toBe(true));
+      expect(logins).toBe(1);
+    });
+
     it("a changed credential drops the held session and logs in again", async () => {
       let logins = 0;
       server.use(loginSuccess(() => (logins += 1)));
       const leg = fakeLeg([
-        { ready: false, lockLost: false },
+        { ready: false, lockLost: false, fault: "noAnswer" },
         { ready: true, lockLost: false },
       ]);
       renderWithProviders(<LoginForm deviceLock={leg} />);
@@ -377,7 +403,7 @@ describe("LoginForm", () => {
       server.use(loginSuccess());
       const notices = createSecurityNotices();
       const leg = fakeLeg([
-        { ready: false, lockLost: true },
+        { ready: false, lockLost: true, fault: "noAnswer" },
         { ready: true, lockLost: false },
       ]);
       const { store } = renderWithProviders(<LoginForm notices={notices} deviceLock={leg} />);
@@ -416,7 +442,7 @@ describe("LoginForm", () => {
     );
     const notices = createSecurityNotices();
     const leg = fakeLeg([
-      { ready: false, lockLost: true },
+      { ready: false, lockLost: true, fault: "noAnswer" },
       { ready: true, lockLost: false },
     ]);
     const { store } = renderWithProviders(<LoginForm notices={notices} deviceLock={leg} />);

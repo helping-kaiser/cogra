@@ -108,9 +108,10 @@ export function CitedBySheet({
   testId = "cited-by-sheet",
 }: {
   /**
-   * The origin each row's door carries: over a comment, the comments origin,
-   * so the citing post reads `Back to the comments` (PostDetail.md:75, round
-   * 87). Absent, the door is plain.
+   * The origin each row's door carries: over a comment in the thread,
+   * `Back to the comments`; over a post's own page, `Back to the post`; over a
+   * card, its list's label; over the stream, `Back to the stream` (readme
+   * origin table; PostDetail.md:75). Absent, the door is plain.
    */
   from?: string | null;
   open: boolean;

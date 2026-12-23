@@ -283,6 +283,72 @@ describe("the hold across the detail, and the cold link (BD-R2; readme §13, the
   });
 });
 
+// "the reader returns to where they came from, in the state they left it"
+// (ProfileUnreachable.md:13): a stream opened out of another leaves the one
+// beneath it standing for its own way back.
+describe("a stream opened out of a stream", () => {
+  const asks = { comment: null, reply: false, landing: null, from: null };
+  const saved = () =>
+    openStream({ origin: { kind: "saved" }, rows: [post("a"), post("b"), post("c")], startId: "b" });
+
+  it("a cited tall clip leaves the stream it was opened from as it was", () => {
+    const list = saved();
+    const cited = streamForDoor("x", post("x"), "stream:b/saved", asks)!;
+    expect(heldStream()).toBe(cited);
+    expect(ids(cited.snapshot.clips)).toEqual(["x"]);
+    expect(streamFor("b", post("b"))).toBe(list);
+    expect(heldStream()).toBe(list);
+    expect(ids(list.snapshot.clips)).toEqual(["a", "b", "c"]);
+    expect(onScreen(list.snapshot)?.id).toBe("b");
+  });
+
+  it.each([
+    ["a post's page", "post:q:stream:b/saved"],
+    ["a comments sheet", "comments:q:c1:stream:b/saved"],
+    ["someone's profile", "u:ada/stream:b/saved"],
+    ["someone's opinions page", "opinions:ada/stream:b/saved"],
+    ["a tag's page", "tag:lake/stream:b/saved"],
+    ["Invites", "invites/stream:b/saved"],
+  ])("finds it through %s", (_name, from) => {
+    const list = saved();
+    streamForDoor("x", post("x"), from, asks);
+    expect(streamFor("b", null)).toBe(list);
+  });
+
+  it("a list's stream opened further on leaves it standing too", () => {
+    const list = saved();
+    openStream({
+      origin: { kind: "profile", handle: "ada", own: false, from: "stream:b/saved" },
+      rows: [post("x"), post("y")],
+      startId: "x",
+    });
+    expect(streamFor("b", null)).toBe(list);
+  });
+
+  it("returns through two, one at a time", () => {
+    const list = saved();
+    const first = streamForDoor("x", post("x"), "stream:b/saved", asks)!;
+    streamForDoor("y", post("y"), "stream:x/stream:b/saved", asks);
+    expect(streamFor("x", null)).toBe(first);
+    expect(streamFor("b", null)).toBe(list);
+  });
+
+  it("a thread's way back takes the stream its token names, not the clip's own on top", () => {
+    const list = saved();
+    const own = streamForDoor("b", post("b"), "comments:b:c1:stream:b/saved", asks)!;
+    expect(own).not.toBe(list);
+    expect(streamForDoor("b", post("b"), "stream:b/saved", { ...asks, comment: "c1" })).toBe(list);
+    expect(heldStream()).toBe(list);
+    expect(list.pendingOpening?.comment).toBe("c1");
+  });
+
+  it("lets go a stream the new one does not lead back to", () => {
+    const list = saved();
+    openStream({ origin: { kind: "history" }, rows: [post("x")], startId: "x" });
+    expect(streamFor("b", post("b"))).not.toBe(list);
+  });
+});
+
 // Reel.md:147, :149 (design round 89 reel fill, d0a3c5c6c; jakob 2026-12-22).
 describe("the stream says the last clip", () => {
   const door = (landing: "published" | "edited" | null, comment: string | null = null) => ({

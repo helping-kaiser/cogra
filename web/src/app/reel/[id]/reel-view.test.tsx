@@ -2346,6 +2346,18 @@ describe("the stream's menu (ReelMenu.md)", () => {
     expect(screen.getByTestId("reel-ground")).toBeInTheDocument();
   });
 
+  // design/readme.md, the post detail's origin table; Reel.md:111: a post opened
+  // from a sheet raised over the stream reads `Back to the stream`.
+  it("a_post_opened_through_the_menus_cited_by_names_the_stream", async () => {
+    server.use(citingRecords([citingRecord("sol", { kind: "post", id: "p9", title: "A reply" }, 0.3, 0.3)]));
+    mountStream({ signedIn: true, origin: { kind: "saved" } });
+    openMenu();
+    await waitFor(() => expect(sheet().open).toBe(true));
+    fireEvent.click(within(sheet()).getByTestId("reel.menuSheet.citedBy"));
+    const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+    expect(row.closest("a") ?? row).toHaveAttribute("href", "/posts/p9?from=stream%3Ap1%2Fsaved");
+  });
+
   describe("hide (ReelMenu.md:33; jakob 2026-11-30, 29.4)", () => {
     const mixed = () => [reelPost("p1"), by("p2", SOL), reelPost("p3"), by("p4", SOL)];
 
@@ -2961,6 +2973,108 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+  });
+});
+
+// ReplySealKeyAbsent.md:7, ProfileUnreachable.md:13: the restored reply stands
+// over the stream holding its one clip, and the way back from it is the stream
+// the reader left, its thread up as it was.
+describe("the restore begun at a reply's seal over the stream", () => {
+  afterEach(() => {
+    forgetHeldReply();
+    forgetThread();
+  });
+
+  function heldAtItsSeal() {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+  }
+
+  it.each([
+    [{ kind: "saved" } as StreamOrigin, "comments:p1:p1:stream:p1/saved"],
+    [{ kind: "feed" } as StreamOrigin, "comments:p1:p1:stream:p1"],
+    // Restored once already: the page leads back to this thread as it is.
+    [{ kind: "door", from: "comments:p1:p1:stream:p1/saved" } as StreamOrigin, "comments:p1:p1:stream:p1/saved"],
+  ])("returns to the post leading back to the thread over the stream: %o", async (origin, token) => {
+    heldAtItsSeal();
+    mountStream({ signedIn: true, origin, identity: fakeIdentityStore({ keyOnDevice: false }) });
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    const address = `/posts/p1?from=${encodeURIComponent(token)}`;
+    expect(push).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+
+  it("the way back stands the thread over the stream it was raised on, its list with it", async () => {
+    const plain = { reply: false, published: false, edited: false };
+    const cache = new InMemoryCache();
+    const arrive = (door: PostDoor) =>
+      renderWithProviders(<ReelView postId="p1" door={door} store={fakeIdentityStore({ keyOnDevice: true })} />, {
+        store: signedInStore(),
+        stanceData: createStubStanceData(),
+        cache,
+      });
+    heldAtItsSeal();
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    const list = heldStream();
+    const left = renderWithProviders(<ReelView postId="p1" store={fakeIdentityStore({ keyOnDevice: false })} />, {
+      store: signedInStore(),
+      stanceData: createStubStanceData(),
+      cache,
+    });
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    left.unmount();
+    forgetHeldReply();
+
+    // The restored reply's stream: its one clip, read as any door's is.
+    server.use(
+      gqlLink.query("Feed", () =>
+        HttpResponse.json({
+          data: { feed: { __typename: "FeedConnection", edges: [{ __typename: "FeedEdge", node: reelPost("p1") }] } },
+        }),
+      ),
+    );
+    const own = arrive({ ...plain, from: "comments:p1:p1:stream:p1/saved", comment: null });
+    const back = await screen.findByTestId(byNode("reel.backDisc"));
+    expect(back).toHaveAccessibleName("Back to the comments");
+    expect(back).toHaveAttribute("href", `/posts/p1?comment=p1&from=${encodeURIComponent("stream:p1/saved")}`);
+    expect(heldStream()).not.toBe(list);
+    own.unmount();
+
+    let asked = 0;
+    server.use(
+      gqlLink.query("CommentParent", () => {
+        asked += 1;
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+    );
+    arrive({ ...plain, from: "stream:p1/saved", comment: "p1" });
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+    expect(heldStream()).toBe(list);
+    expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
+    expect(screen.getByTestId(byNode("reel.backDisc"))).toHaveAccessibleName("Back to Saved");
+    expect(asked).toBe(0);
+  });
+
+  it("with no thread held it rises at its top, asking for no comment", async () => {
+    let asked = 0;
+    server.use(
+      gqlLink.query("CommentParent", () => {
+        asked += 1;
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1")], startId: "p1" });
+    renderWithProviders(
+      <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "p1", reply: false, published: false, edited: false }} />,
+      { store: signedInStore(), stanceData: createStubStanceData() },
+    );
+    expect(await screen.findByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(asked).toBe(0);
   });
 });
 

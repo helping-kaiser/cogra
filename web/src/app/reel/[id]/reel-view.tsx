@@ -771,7 +771,9 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
         onOpenChange={setCommentsOpen}
         post={clip}
         store={store}
-        landOn={resumedThread === null ? (opening?.comment ?? null) : null}
+        // The clip's own id is the thread itself, no comment to land on
+        // (`commentsOrigin`): it rises at its top.
+        landOn={resumedThread === null && opening?.comment !== clip.id ? (opening?.comment ?? null) : null}
         resume={resumedThread}
         resumeEdit={opening?.editing ?? null}
         aimReply={opening?.reply === true}

@@ -14,6 +14,9 @@
 // reads above the button, which stays, the retry. No line comes while typing:
 // the length line alone re-checks and goes at 26 characters
 // (RestoreLength.md:9), every other stands until the next press (Restore.md:45).
+//
+// TICKED, THE DEVICE LOCK COMES FIRST (Restore.md:37; auth.md "Device lock"):
+// without one held nothing is restored and nothing is stored.
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -21,11 +24,11 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { answerLost } from "@/lib/api/outcome";
 import { RecoveryCode } from "@/lib/crypto/key-backup";
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine, HoldAnswer } from "@/lib/identity/device-lock";
 import { RESTORE_BACK_HREF, RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { restoreActor, type RestoreResult } from "@/lib/identity/restorer";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { useRegistrationFlow } from "@/lib/signing/provider";
 import { keptOpinions, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -35,7 +38,7 @@ import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { RESTORE_HOME, restoreOrigin } from "@/lib/ui/restore-origin";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { FormTextField } from "@/lib/ui2/form-fields";
-import { TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 /** The field's own line, or null when the result is not about the code. */
@@ -79,6 +82,7 @@ export function RestoreForm({
   const guard = useAuthGuard();
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
+  const tokens = useTokenStore();
   const account = useActiveAccountId();
   const flow = useRegistrationFlow();
   const router = useRouter();
@@ -92,36 +96,75 @@ export function RestoreForm({
   const [inProgress, setInProgress] = useState(false);
   const [result, setResult] = useState<RestoreResult | null>(null);
 
-  const fault = faultLineOf(result);
+  /** A ticked press that held no device lock, until the next one (Restore.md:37, :45). */
+  const [lockRefused, setLockRefused] = useState(false);
+
+  // One line for every answer that holds no lock, no answer among them
+  // (Restore.md:37, jakob 2026-12-23).
+  const fault = lockRefused ? NOT_A_RETRY_LIMIT_LINE : faultLineOf(result);
 
   const onCode = (value: string) => {
     setCode(value);
     if (result?.kind === "malformedCode" && RecoveryCode.normalize(value).length === 26) setResult(null);
   };
 
+  /**
+   * Takes the signed-in account's device lock. One left by an earlier press
+   * answers at once, so a failed restore gives none back. `broken` is this
+   * device's own fault, not the lock's answer: its storage threw, or no
+   * account, or by now another one, is signed in to hold it for.
+   */
+  const takeLock = async (): Promise<HoldAnswer["kind"] | "broken"> => {
+    if (account === null) return "broken";
+    try {
+      const { kind } = await lock.hold(account);
+      return kind === "held" && tokens.activeAccountId() !== account ? "broken" : kind;
+    } catch {
+      return "broken";
+    }
+  };
+
+  /** The restore and what it records; it answers, whatever breaks. */
+  const restore = async (): Promise<RestoreResult> => {
+    try {
+      const outcome = await restoreActor({ client, guard, store }, code);
+      if (outcome.kind !== "restored") return outcome;
+      // The restore offers the same "don't remember me" opt-in as login
+      // (auth.md "Sign-out") — always written, so an unchecked restore
+      // clears an earlier flag. Written after the key, since a code that
+      // opens nothing changes nothing here (Restore.md:21).
+      await store.setEphemeral(dontRemember);
+      // An unchecked restore gives up the lock too (sign-out-custody §3.4),
+      // best effort: a stale server half opens nothing.
+      if (!dontRemember && account !== null) await lock.discard(account).catch(() => undefined);
+      return outcome;
+    } catch {
+      // This device's own refusal, answered as one (NetworkError.md:7); the
+      // press again restores the same key and writes the choice again.
+      return { kind: "failed", cause: new Error("the restore did not finish on this device") };
+    }
+  };
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (code === "" || inProgress) return;
-    setInProgress(true);
     setResult(null);
-    const outcome = await restoreActor({ client, guard, store }, code);
-    if (outcome.kind === "restored") {
-      // The restore offers the same "don't remember me" opt-in as login
-      // (auth.md "Sign-out") — always written, so an unchecked restore
-      // clears an earlier flag.
-      await store.setEphemeral(dontRemember);
-      // The opt-in's lock (sign-out-custody §3.4): obtained when ticked,
-      // discarded when not. Best effort here — a restore is already signed
-      // in, and a lock that did not arrive is retried at the next start.
-      if (account !== null) {
-        try {
-          if (dontRemember) await lock.ensureHeld(account);
-          else await lock.discard(account);
-        } catch {
-          // retried at the next start
-        }
-      }
+    setLockRefused(false);
+    // A typing slip spends none of the locks the server issues in an hour.
+    if (dontRemember && RecoveryCode.normalize(code).length !== 26) {
+      setResult({ kind: "malformedCode" });
+      return;
     }
+    setInProgress(true);
+    const taken = dontRemember ? await takeLock() : "held";
+    if (taken !== "held") {
+      setInProgress(false);
+      if (taken === "notHeld") setLockRefused(true);
+      // Restore.md:35, a refusal this device makes itself (NetworkError.md:7).
+      else setResult({ kind: "failed", cause: new Error("the device lock could not be taken here") });
+      return;
+    }
+    const outcome = await restore();
     setInProgress(false);
     setResult(outcome);
     if (outcome.kind === "restored") {
