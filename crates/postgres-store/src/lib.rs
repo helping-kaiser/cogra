@@ -85,7 +85,9 @@ pub enum SchemaMatch {
     },
     /// The database applied another text of the migration than the binary
     /// carries.
-    Changed { version: i64 },
+    Changed {
+        version: i64,
+    },
 }
 
 /// PostgreSQL's code for a relation that does not exist
