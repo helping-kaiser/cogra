@@ -328,7 +328,8 @@ fun ResetNewScreen(
             Spacer(Modifier.height(24.dp))
             WaitingCommit(
                 label = stringResource(R.string.reset_new_commit),
-                reason = stringResource(R.string.reset_new_waiting),
+                reason = null,
+                spokenReason = stringResource(R.string.reset_new_waiting),
                 waiting = state.waiting,
                 onCommit = onSubmit,
                 inFlight = state.inFlight,

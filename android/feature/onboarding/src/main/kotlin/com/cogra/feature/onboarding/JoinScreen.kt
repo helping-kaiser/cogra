@@ -210,7 +210,8 @@ private fun Actions(
         )
         WaitingCommit(
             label = stringResource(R.string.join_create),
-            reason = stringResource(R.string.join_waiting),
+            reason = null,
+            spokenReason = stringResource(R.string.join_waiting),
             waiting = state.waiting,
             onCommit = onSubmit,
             inFlight = state.inFlight,
