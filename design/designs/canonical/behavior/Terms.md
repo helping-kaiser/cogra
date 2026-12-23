@@ -79,3 +79,5 @@ ALWAYS the back arrow reads a plain Back GIVEN Terms was opened from another leg
 WHEN the server answers the text's read with an error, at the page's opening or at a press of terms.fault.retry -> terms.fault reads That didn't go through. Try again. in the failure voice, over an outlined terms.fault.retry AND the header and its back arrow stand (jakob 2026-12-23, M7)
 
 WHEN press the header back arrow, a plain Back, GIVEN Terms was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)
+
+ALWAYS terms.text is the version in force, with no Accept at its end, GIVEN Terms was reached from the join form by way of Privacy or Imprint, for the whole trip that began at the form, also where another account is signed in behind the form (jakob 2026-12-23, answers 137, 11)

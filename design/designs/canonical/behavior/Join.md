@@ -141,3 +141,5 @@ WHEN Day, Month or Year is corrected so that the three name a date GIVEN That da
 WHEN typing in Day, Month or Year GIVEN You can't create an account. stands -> the line stands until the next press of Create account (jakob 2026-12-23, M17)
 
 WHEN the reader comes back from the Terms page, the Privacy page or About GIVEN the server refused the date -> Day, Month and Year hold the refused date, kept in memory only AND NEVER CoGra writes it to the device's storage (jakob 2026-12-23, M17)
+
+WHEN Terms opens from Privacy or the Imprint GIVEN the trip through the legal pages began at the form -> the Terms page reads the version in force AND NEVER Accept stands on it, also where another account is signed in behind the form (jakob 2026-12-23, answers 137, 11)
