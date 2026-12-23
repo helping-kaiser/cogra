@@ -12,6 +12,7 @@ import {
   CommentRepliesDocument,
   CommentSelfMarkDocument,
   FeedPostFragmentDoc,
+  PostCommentCountDocument,
   PostBackingDocument,
   PostCommentsDocument,
   PostDetailDocument,
@@ -19,6 +20,7 @@ import {
   PrepareCommentEditDocument,
   PreparePostDocument,
   PreparePostEditDocument,
+  ThreadCommentDocument,
   type CommentFieldsFragment,
   type CommentRepliesQuery,
   type FeedPostFragment,
@@ -248,6 +250,35 @@ export async function fetchPostComments(
     hasNextPage: post.comments.pageInfo.hasNextPage,
     total: post.comments.totalCount,
   });
+}
+
+/** The size of a post's whole thread, as this reader sees it. Null: no such post. */
+export async function fetchCommentCount(client: ApolloClient, postId: string): Promise<Outcome<number | null>> {
+  const fetched = await fetchOutcome(() =>
+    client.query({ query: PostCommentCountDocument, variables: { id: postId }, fetchPolicy: "network-only" }),
+  );
+  if (fetched.kind !== "success") return fetched;
+  return success(fetched.value.post?.comments.totalCount ?? null);
+}
+
+/** One comment as its thread draws it, and the node it answers. */
+export type ThreadCommentView = { readonly comment: CommentView; readonly target: string | null };
+
+/**
+ * One comment by its id, whichever page holds it, or none: a hidden person's
+ * comment is in no page of the reader's and still answers here (api-spec.md
+ * "Private viewer state"). Null means the id names no comment.
+ */
+export async function fetchThreadComment(
+  client: ApolloClient,
+  id: string,
+): Promise<Outcome<ThreadCommentView | null>> {
+  const fetched = await fetchOutcome(() =>
+    client.query({ query: ThreadCommentDocument, variables: { id }, fetchPolicy: "network-only" }),
+  );
+  if (fetched.kind !== "success") return fetched;
+  const comment = fetched.value.comment;
+  return success(comment ? { comment, target: comment.target?.id ?? null } : null);
 }
 
 /** A further page of one comment's direct replies (expand). */

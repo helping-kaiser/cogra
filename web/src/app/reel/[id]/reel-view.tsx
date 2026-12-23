@@ -61,7 +61,7 @@ import {
   WRITE_RULE_ROW,
   type RowLineState,
 } from "@/lib/ui/row-line";
-import { useHiddenSet } from "@/lib/hidden/provider";
+import { useCommentCount, useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
@@ -840,6 +840,7 @@ function Clip({
   // went, so the clip, the sound disc and the seek line go with it, and the
   // title and the words with the caption — the rail and the handle stay.
   const removed = payloadIsRedacted(post);
+  const commentCount = useCommentCount(post, comments, null);
   const [media] = removed ? [] : galleryItems(post);
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
@@ -1037,7 +1038,7 @@ function Clip({
             onLocked={onLocked}
           />
         }
-        comments={comments}
+        comments={commentCount}
         onOpenComments={onOpenComments}
         share={
           shareCapable
