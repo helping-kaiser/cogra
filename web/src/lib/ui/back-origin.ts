@@ -157,6 +157,17 @@ export function commentsOrigin(postId: string, commentId: string, via: string | 
   return via === null || via === "" ? head : `${head}:${via}`;
 }
 
+/**
+ * The origin a page opened out of the thread of `postId` carries where that
+ * page is the same post's own — a removed comment's edit closing onto it — so
+ * its way back raises the thread the reader left ("in the state they left it",
+ * ProfileUnreachable.md:13). `from` is the origin the thread's host carries.
+ * Over that clip's own stream it names the list the stream narrowed.
+ */
+export function threadReturnOrigin(from: string | null, postId: string, commentId: string): string | null {
+  return streamClipOf(from) === postId ? streamViaOf(from) : commentsOrigin(postId, commentId, from);
+}
+
 /** The thread a `from` names, with the origin its host was opened with; null where it names none. */
 export function parseCommentsOrigin(
   from: string | null | undefined,
