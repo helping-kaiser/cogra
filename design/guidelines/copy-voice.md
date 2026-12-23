@@ -711,15 +711,16 @@ the line and the removal's date, nothing under it (jakob 2026-11-12:
 the thread standing around it shows what remains) — and `Removed under
 the platform's rules` over a second line naming who removed it:
 "A passed proposal removed it. The decision is public." where a passed
-proposal did, `CoGra removed it for breaking the rules.` or `CoGra removed
-it on legal grounds.` where CoGra did, by the cause (jakob 2026-12-04). Content swept
+proposal did, `CoGra removed it.` where CoGra did (jakob 2026-12-04;
+2026-12-23). No cause is ever stated for a removal or a deletion CoGra
+made, one reading for all of them: a cause can be somebody's personal
+matter, and one shown beside one withheld would give the withheld one
+away (jakob 2026-12-23). Content swept
 with its author's account deletion wears `Removed by its author` too
 (jakob 2026-10-07): the author chose the sweep. Content swept with an
 account CoGra ended wears `Removed under the platform's rules` over
-CoGra's second line for the cause the account was ended for, `CoGra
-removed it for breaking the rules.` or `CoGra removed it on legal
-grounds.`, never `Removed by its author` (jakob 2026-12-04; the line by
-the cause, jakob 2026-12-21, point 37).
+`CoGra removed it.` as well, never `Removed by its author` (jakob
+2026-12-04; 2026-12-23).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
