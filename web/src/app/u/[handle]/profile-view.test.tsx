@@ -19,7 +19,6 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -591,34 +590,15 @@ describe("ProfileScreen", () => {
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
 
-  // ProfileOther.md:147-151.
-  it("profileother_md_147_the_legal_doors_are_the_last_line_of_a_guests_collapsing_top", async () => {
-    server.use(
-      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "bea") } })),
-      recordsHandler([]),
-    );
-    const guest = renderWithProviders(<ProfileScreen handle="bea" />);
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
-    guest.unmount();
-    server.use(meHandler());
-    const store = createTokenStore();
-    store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
-    renderWithProviders(<ProfileScreen handle="bea" />, { store });
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expectNoLegalDoors();
-  });
-
-  // ProfileNotFound.md:3-9, :21; ProfileUnreachable.md:3-5, :19.
+  // ProfileNotFound.md:3-9; ProfileUnreachable.md:3-5.
   it.each([
     ["not found", () => HttpResponse.json({ data: { user: null } }), "profile-not-found", "This profile doesn't exist."],
     ["unreachable", () => HttpResponse.error(), "profile-transport-error", "Can't reach the server — this profile can't load right now."],
-  ])("a profile %s keeps the asked handle, says its line and ends a guest's page with the doors", async (_, answer, shown, line) => {
+  ])("a profile %s keeps the asked handle and says its line", async (_, answer, shown, line) => {
     server.use(gqlLink.query("UserProfile", answer));
     renderWithProviders(<ProfileScreen handle="ada" />);
     expect(await screen.findByTestId(shown)).toHaveTextContent(line);
     expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
-    expect(screen.getByTestId("collapsing-top")).not.toContainElement(theLegalDoors(null)[0]!);
   });
 
   it("asks a guest to join on Message", async () => {
@@ -669,32 +649,6 @@ describe("ProfileScreen", () => {
     await openEverything();
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
-  });
-
-  // ProfileDeleted.md:95.
-  it("a deleted account's page ends a guest's collapsing top with the legal doors, and no reader's", async () => {
-    server.use(
-      gqlLink.query("UserProfile", () =>
-        HttpResponse.json({
-          data: {
-            user: {
-              ...profile("u2", "marlow", null),
-              displayName: { __typename: "ModeratedText", value: null, status: "REDACTED" },
-              websiteUrl: moderated(null),
-            },
-          },
-        }),
-      ),
-      recordsHandler([]),
-    );
-    const guest = renderWithProviders(<ProfileScreen handle="marlow" />);
-    await screen.findByTestId(byNode("profile.identity.removalMark"));
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
-    guest.unmount();
-    server.use(meHandler());
-    renderWithProviders(<ProfileScreen handle="marlow" />, { store: signedInStore() });
-    await screen.findByTestId(byNode("profile.identity.removalMark"));
-    expectNoLegalDoors();
   });
 
   it("makes the stance the header's primary action on another actor", async () => {

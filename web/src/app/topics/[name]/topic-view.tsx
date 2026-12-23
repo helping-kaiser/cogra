@@ -70,7 +70,6 @@ import { TaggedRow } from "@/lib/ui/tagged-row";
 import { TransportError } from "@/lib/ui/transport-error";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { HelpDot } from "@/lib/ui2/help-dot";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
@@ -222,17 +221,17 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
   // two-line rule (`useNameFit`) with the heading's 12px floor.
   const [holdName, nameFit] = useNameFit<HTMLParagraphElement>(`#${hashtag?.name.value ?? ""}`, TAG_NAME_FLOOR);
-  /** Back from a legal page finds this one as it stood (TagPage.md:123). */
-  const holdPlace = () => {
+  // Back from a legal page the guest's ask opened finds this one as it stood
+  // (GuestGate.md:35).
+  useHoldBeneathAsk(() => {
     if (hashtag !== null) origin.hold(hashtag);
-  };
-  useHoldBeneathAsk(holdPlace);
+  });
   // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
   // pins": the topic page is in the Collapses column, and on web the
   // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the
   // header — the full name, the topic's row, the not-found and failed states —
   // keeps its own top, as before.
-  const header = (title: string, named: boolean, doorsOnTop: boolean) => (
+  const header = (title: string, named: boolean) => (
     <CollapsingTop flush>
       <PageHeader
         title={title}
@@ -244,10 +243,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         titleRef={named ? holdTitle : undefined}
         titleSelectable={named}
       />
-      {/* The list never ends, so a guest's doors to the legal pages are the last
-          line of the collapsing top (TagPage.md:121; jakob 2026-12-23, D). A page
-          with no list to run on ends with them instead. */}
-      {doorsOnTop && <GuestLegalDoors node={{ path: `${NODE}.legal` }} place="top" onLeave={holdPlace} />}
     </CollapsingTop>
   );
   const asked = `#${name}`;
@@ -255,7 +250,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   if (loading) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
-        {header(asked, false, true)}
+        {header(asked, false)}
         <p className="px-6 py-2">Loading…</p>
       </main>
     );
@@ -265,12 +260,11 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     // THE ANSWER NO (TagPage.md:71-73): the not-found family's EmptyState in
     // the page's place — never the failure voice, never a Retry, no row.
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-        {header(asked, false, false)}
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+        {header(asked, false)}
         <div className="px-6 py-2">
           <EmptyState title={TAG_NOT_FOUND} testId="topic-not-found" />
         </div>
-        <GuestLegalDoors />
       </main>
     );
   }
@@ -279,8 +273,8 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     // THE FIRST READ GOT NO ANSWER (TagPage.md:67): the house line's noun
     // form in the page's place, over an outlined Retry leading the column.
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-        {header(asked, false, false)}
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+        {header(asked, false)}
         <div className="flex flex-col items-start gap-3 px-6 py-4">
           <TransportError testId="topic-transport-error" message={TAG_UNREACHABLE} />
           <Button
@@ -295,7 +289,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             Retry
           </Button>
         </div>
-        <GuestLegalDoors />
       </main>
     );
   }
@@ -303,7 +296,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   const tagName = hashtag.name.value;
   // Nothing stands in the list because the filter left every tagged thing
   // out, not because nothing carries the tag (TagPage.md:65).
-  const empty = hashtag.taggedContent.length === 0;
   const onlyRemoved = hashtag.taggedContent.length === 0 && hashtag.leftOut > 0;
   const leftOutLine = (className: string) => (
     <div className={className} data-testid={`${NODE}.leftOut`}>
@@ -346,8 +338,8 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     );
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-      {header(`#${tagName ?? ""}`, true, !empty)}
+    <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+      {header(`#${tagName ?? ""}`, true)}
       {/* PRINT ONLY (TagPage.jsx `TagFullName`): the header's title already
           speaks the whole name, so the heading is hidden from the
           accessibility tree; title-large, wrapping at its hyphens and
@@ -393,7 +385,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           />
         </div>
       )}
-      {empty && (
+      {hashtag.taggedContent.length === 0 && (
         // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
         // board's 4px 24px 0 wrapper around it is the page's, unregistered
         // (TagPageEmpty.jsx). When every tagged thing is removed and the
@@ -499,8 +491,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           feed's Removed is off and the read left something out, with the "?"
           at its end opening the reason. */}
       {hashtag.leftOut > 0 && !onlyRemoved && leftOutLine("flex items-center gap-2 px-4 pt-1")}
-      {/* TagPageEmpty.md:15. */}
-      {empty && <GuestLegalDoors node={{ path: `${NODE}.legal` }} padding="pt-6 pb-2" onLeave={holdPlace} />}
       {helpOpen && (
         <DialogSurface
           title={TAG_LEFT_OUT_HELP_TITLE}

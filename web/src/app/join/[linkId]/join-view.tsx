@@ -26,7 +26,7 @@
 // next press.
 //
 // THE EXITS HOLD WHILE THE ACCOUNT IS MADE (Join.md:51, :55): the back arrow,
-// the "?", Sign in and the legal doors refuse a press, never dimmed, from 200ms
+// the "?", Sign in and the form's legal links refuse a press, never dimmed, from 200ms
 // after the press until the registration answers (the entry forms' named
 // exception, design backlog 191). The browser's own Back stays the browser's.
 // A press before that leaves, and the account is made all the same (Join.md:57).

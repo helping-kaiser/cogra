@@ -31,7 +31,6 @@ import { beginTrace, forgetTrace, type TraceAddress, type TraceLevel } from "@/l
 import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
 import { historyUnknown } from "@/test/history-beneath";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { TraceView } from "./trace-view";
@@ -665,48 +664,6 @@ describe("the data path (CD-SR1..CD-SR4)", () => {
     await waitFor(() => expect(paths().length).toBeGreaterThan(0));
     expect(asked.traces).toEqual([{ viewer: MIRA.id, target: POST_ID }]);
     expect(screen.queryByTestId("feedEntry-fault")).not.toBeInTheDocument();
-  });
-
-  // FeedEntry.md:33-37, RankPath.md:41, RankHop.md:25, RankRecords.md:37.
-  it.each<TraceLevel>([
-    { kind: "entry" },
-    { kind: "path", path: 1 },
-    { kind: "step", path: 1, step: 1 },
-    { kind: "records", path: 1, step: 1 },
-  ])("the_legal_doors_end_a_guests_trace_at_the $kind level_and_no_members", async (level) => {
-    const asked: Asked = { traces: [], nodes: [] };
-    server.use(...traceHandlers(ownAnswer(), asked));
-    server.use(
-      gqlLink.query("BorrowedView", () =>
-        HttpResponse.json({
-          data: {
-            borrowedView: {
-              __typename: "User",
-              id: SOL.id,
-              handle: SOL.handle,
-              displayName: { __typename: "ModeratedText", value: SOL.displayName },
-              avatar: null,
-            },
-          },
-        }),
-      ),
-    );
-    window.localStorage.clear();
-    const guest = renderWithProviders(<TraceView address={FEED_ADDRESS} level={level} />);
-    await waitFor(() => expect(asked.nodes.length).toBeGreaterThan(0));
-    const line = theLegalDoors("feedEntry.legal")[0]!.parentElement!;
-    expect(line.parentElement!.lastElementChild).toBe(line);
-    guest.unmount();
-    renderWithProviders(<TraceView address={FEED_ADDRESS} level={level} />, { store: asReader(SOL.id) });
-    await screen.findByTestId(byNode("feedEntry.origin"));
-    expectNoLegalDoors();
-  });
-
-  // FeedEntryMoved.md:13: under the quiet line alike.
-  it("the_legal_doors_end_a_guests_trace_that_is_still_settling", () => {
-    window.localStorage.clear();
-    renderWithProviders(<TraceView address={{ ...FEED_ADDRESS, settling: true }} level={{ kind: "entry" }} />);
-    theLegalDoors("feedEntry.legal");
   });
 
   it("a_trace_whose_ranking_fails_shows_the_house_line_and_retry — no answer", async () => {

@@ -82,7 +82,6 @@ import { PageHeader } from "@/lib/ui/page-header";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { ContentRow } from "@/lib/ui2/content-row";
 import { FactRow } from "@/lib/ui2/fact-row";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { SectionLabel } from "@/lib/ui2/section-label";
 import { StanceValue } from "@/lib/ui2/stance-value";
@@ -174,7 +173,8 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
     return { targetId, cover, viewer };
   });
   const [read, setRead] = useState<TraceRead>(() => openTrace(address.targetId).read);
-  // Back from a legal page finds the trace as it was left (FeedEntry.md:35).
+  // Back from a legal page the guest's ask opened finds the trace as it was left
+  // (GuestGate.md:35).
   const { returned, leave } = useLeftScreen<{ readonly unfolded: boolean }>(
     `trace:${address.targetId}`,
     address.settling || (read.kind !== "idle" && read.kind !== "loading"),
@@ -303,7 +303,6 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
         ) : (
           <RecordsLevel path={path!} step={step!} context={context} />
         )}
-        <GuestLegalDoors node={at("legal")} onLeave={() => leave({ unfolded })} />
       </ScoreColumn>
     </main>
   );

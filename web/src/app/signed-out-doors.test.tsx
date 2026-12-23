@@ -1,6 +1,6 @@
 // THE THREE DOORS ON THE SCREENS THAT KEEP THEM (jakob 2026-12-23): each one's own
-// rule is cited by its line, and the entry steps and the mail links' landings carry
-// none.
+// rule is cited by its line, and the entry steps, the mail links' landings and the
+// wallet carry none. The guest's ask has its own (`returned-ask.test.tsx`).
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
 import { opinionGiven, opinionRecord, userOpinions } from "@/test/inbound";
 import { addressesOf, expectNoLegalDoors, PLAIN_ADDRESSES, theLegalDoors } from "@/test/legal-doors";
@@ -134,14 +135,12 @@ type Case = { rule: string; node: string; ui: ReactNode; ready: string };
 
 const SIGN_IN: Case = { rule: "SignIn.md:103", node: "signIn.legal", ui: <LoginForm />, ready: "signIn.commit" };
 
-const WITH_NO_SESSION: Case[] = [
-  { rule: "About.md:31", node: "about.legal", ui: <AboutView />, ready: "about.header" },
-  { rule: "WalletComingSoon.md:27", node: "wallet.legal", ui: <WalletView />, ready: "wallet.comingSoonCard" },
-];
+const ABOUT: Case = { rule: "About.md:31", node: "about.legal", ui: <AboutView />, ready: "about.header" };
 
-/** The entry steps and the mail links' landings, whose forms and answers end the screen. */
+/** The entry steps, the mail links' landings and the wallet. */
 const BARE: { name: string; ui: ReactNode; query?: string; ready: string; arrange?: () => void }[] = [
   { name: "the invite door", ui: <InviteEntry />, ready: "inviteEntry.commit" },
+  { name: "the wallet", ui: <WalletView />, ready: "wallet.comingSoonCard" },
   { name: "a dead invite", ui: <InviteEntry invalid />, ready: "inviteEntry.commit" },
   { name: "the join form", ui: <JoinView linkId={INVITE} origin="door" />, ready: "join.terms.open" },
   { name: "the reset", ui: <ResetForm />, ready: "reset.email" },
@@ -185,21 +184,16 @@ const BARE: { name: string; ui: ReactNode; query?: string; ready: string; arrang
 ];
 
 describe("the line of three doors", () => {
-  it.each([SIGN_IN, ...WITH_NO_SESSION])("$rule stands on the screen", async ({ node, ui, ready }) => {
+  it.each([SIGN_IN, ABOUT])("$rule stands on the screen", async ({ node, ui, ready }) => {
     renderWithProviders(ui, { flow: fakeFlow().flow });
     await screen.findAllByTestId(ready);
     // The address names nothing about a screen whose own may hold a secret.
     expect(addressesOf(theLegalDoors(node))).toEqual(PLAIN_ADDRESSES);
   });
 
-  it.each(WITH_NO_SESSION)("$rule and none for a signed-in reader", async ({ ui, ready }) => {
-    server.use(
-      gqlLink.query("NotificationBell", () =>
-        HttpResponse.json({ data: { me: { __typename: "User", id: "me", hasUnreadNotifications: false } } }),
-      ),
-    );
-    renderWithProviders(ui, { store: signedIn(), flow: fakeFlow().flow });
-    await screen.findAllByTestId(ready);
+  it("About.md:31 and none for a signed-in reader", async () => {
+    renderWithProviders(ABOUT.ui, { store: signedIn(), flow: fakeFlow().flow });
+    await screen.findAllByTestId(ABOUT.ready);
     expectNoLegalDoors();
   });
 
@@ -316,7 +310,7 @@ describe("Back from a door's page", () => {
     scroller.remove();
   });
 
-  it("ProfileStances.md:63 returns the opinions on the tab they stood on, at the same place, asking nothing again", async () => {
+  it("GuestGate.md:35 returns the opinions beneath the ask on the tab they stood on, at the same place, asking nothing again", async () => {
     let asked = 0;
     const words = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
     server.use(
@@ -344,6 +338,7 @@ describe("Back from a door's page", () => {
     const at = trip(
       <ScrollHostProvider value={{ current: scroller }}>
         <OpinionsScreen handle="ada" />
+        <JoinPrompt open onClose={() => {}} />
       </ScrollHostProvider>,
       "/u/ada/opinions",
     );
@@ -351,7 +346,7 @@ describe("Back from a door's page", () => {
     fireEvent.click(screen.getByTestId("profileStances.tabRow.byTab"));
     await screen.findByText("Rafa Quintero");
     scroller.scrollTop = 310;
-    at.leaveBy("profileStances.legal.privacy");
+    at.leaveBy("guestGate.legal.privacy");
     expect(followed[0]).toMatch(/\/privacy$/);
     scroller.scrollTop = 0;
     const before = asked;

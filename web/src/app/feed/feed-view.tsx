@@ -77,7 +77,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -1028,10 +1027,6 @@ export function FeedView({
               onVantage={setBorrowedHandle}
             />
           )}
-          {/* The list never ends, so a guest's doors to the legal pages are the
-              last line of the collapsing top (FeedBare.md:45; jakob
-              2026-12-23, D). */}
-          <GuestLegalDoors node={{ path: "feed.legal" }} place="top" />
           {/* Must-act, so it collapses into the header and follows the
               reader back up instead of living only at the top. It stands as
               the head of the list does (KeyElsewhere.jsx: first in `FeedList`,

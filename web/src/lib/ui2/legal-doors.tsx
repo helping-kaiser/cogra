@@ -31,7 +31,6 @@ const PLACE = {
   foot: "mt-auto justify-center",
   landing: "-ml-2 justify-start",
   ask: "mt-2 justify-center",
-  top: "justify-start px-2",
 } as const;
 
 const DOOR =
