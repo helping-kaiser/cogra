@@ -977,7 +977,7 @@ host's figures replace the others as each step first runs there.
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
 | Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
 | Restore drill | 17–20 s; 26–35 s with a 163 MB snapshot (one 150 MB object) in the VM | grows with media; re-measured at B-16 |
-| Production restore | 8–11 s | grows with media |
+| Production restore | 10–18 s, 29 s on a busy machine; the units stopped for 4–20 s of it | grows with rows and media |
 | Reboot to every unit of both instances active | 63 s from the kernel's start | 2 min |
 
 ---
