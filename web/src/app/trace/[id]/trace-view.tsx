@@ -26,6 +26,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchBorrowedView } from "@/lib/api/auth-api";
 import { success, type Outcome } from "@/lib/api/outcome";
 import { fetchFeedTrace, fetchTraceNodes } from "@/lib/api/trace-api";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { DASH, flagFigure } from "@/lib/score/figure";
 import { adoptTrace, heldViewer } from "@/lib/score/standing";
 import { useScoreReader } from "@/lib/score/use-standing";
@@ -81,6 +82,7 @@ import { PageHeader } from "@/lib/ui/page-header";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { ContentRow } from "@/lib/ui2/content-row";
 import { FactRow } from "@/lib/ui2/fact-row";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { SectionLabel } from "@/lib/ui2/section-label";
 import { StanceValue } from "@/lib/ui2/stance-value";
@@ -172,7 +174,12 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
     return { targetId, cover, viewer };
   });
   const [read, setRead] = useState<TraceRead>(() => openTrace(address.targetId).read);
-  const [unfolded, setUnfolded] = useState(false);
+  // Back from a legal page finds the trace as it was left (FeedEntry.md:35).
+  const { returned, leave } = useLeftScreen<{ readonly unfolded: boolean }>(
+    `trace:${address.targetId}`,
+    address.settling || (read.kind !== "idle" && read.kind !== "loading"),
+  );
+  const [unfolded, setUnfolded] = useState(returned?.unfolded ?? false);
   const [now] = useState(() => Date.now());
 
   const run = useCallback(() => {
@@ -295,6 +302,7 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
         ) : (
           <RecordsLevel path={path!} step={step!} context={context} />
         )}
+        <GuestLegalDoors node={at("legal")} onLeave={() => leave({ unfolded })} />
       </ScoreColumn>
     </main>
   );

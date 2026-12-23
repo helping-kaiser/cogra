@@ -660,7 +660,7 @@ describe("the data path (CD-SR1..CD-SR4)", () => {
     { kind: "path", path: 1 },
     { kind: "step", path: 1, step: 1 },
     { kind: "records", path: 1, step: 1 },
-  ])("the_legal_doors_end_a_guests_trace_at_the_$kind_level_and_no_members", async (level) => {
+  ])("the_legal_doors_end_a_guests_trace_at_the $kind level_and_no_members", async (level) => {
     const asked: Asked = { traces: [], nodes: [] };
     server.use(...traceHandlers(ownAnswer(), asked));
     server.use(
