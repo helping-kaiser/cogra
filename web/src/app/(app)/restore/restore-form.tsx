@@ -3,7 +3,7 @@
 // Actor restore (auth.md "Key recovery"; Android's RestoreScreen): the
 // recovery code fetches the newest blob and opens it on device. Success
 // pokes the poll loop — a staged Registration may be waiting on this key
-// and returns where the restore began (its `from`; home when none). The commit
+// — and returns where the restore began (its `from`; home when none). The commit
 // waits on the code with no line above it, and only its spoken description says
 // so (Restore.md:55).
 
