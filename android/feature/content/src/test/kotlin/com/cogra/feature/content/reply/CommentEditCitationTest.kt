@@ -172,7 +172,7 @@ class CommentEditCitationTest {
     fun aCitationWithdrawalSignsItsCounterRecordsAndNoPick() = runTest(dispatcher) {
         content.cited = listOf(
             testReferenceClaim(testMentionTarget("juno"), relevance = 1.0, withdrawalCost = 2)
-                .copy(rawRelevance = 1.4),
+                .copy(rawRelevance = 1.5),
         )
         val vm = opened()
         vm.onReferenceRelevanceChange("user-juno", 0.2)
