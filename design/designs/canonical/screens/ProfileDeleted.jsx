@@ -71,9 +71,15 @@
    point 7: "we don't pretend"). The `deletedBy` chip's `cogra` draws it: the
    same page, the mark in the bio's place reading the platform's line,
    `Deleted under the platform's rules`, over the same second line (jakob
-   2026-12-21, K1). Its content wears the platform's mark with CoGra's second
-   line by the cause it was ended for (point 37); the chip draws the
-   profile's line only, and the `contents` chip stays the person's own sweep.
+   2026-12-21, K1). Its content wears the platform's mark over `CoGra removed
+   it.`, never a cause (jakob 2026-12-23, answers 139 and 140); the chip draws
+   the profile's line only, and the `contents` chip stays the person's own
+   sweep.
+
+   BEFORE THE SERVER SAYS WHO DELETED IT the mark stands with its two body
+   sentences alone, no first line and no moment (jakob 2026-12-23, answers
+   139, 3): the short window while a deletion runs, the `deletedBy` chip's
+   `unknown`.
 
    A GUEST IS SHOWN WHAT ANOTHER'S PROFILE SHOWS A GUEST (jakob 2026-12-23,
    answers 137, 9: being deleted changes nothing about the opinions on the

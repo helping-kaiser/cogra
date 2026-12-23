@@ -1936,9 +1936,12 @@ const CONTENTS_VALS = `contentsKept: this.props.contents === "removed" ? "none" 
    `person`, the person whose account it was, the account's own mark; `cogra`,
    an account CoGra deleted under the platform's rules, the platform's line in
    the same place, `Deleted under the platform's rules` (jakob 2026-12-21,
-   K1). Drawn on `ProfileDeleted`. */
-const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra"], default: "person" } };
-const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none"`;
+   K1); `unknown`, the short window while a deletion runs, before the server
+   says who deleted the account: the mark's two body sentences alone, no first
+   line and no moment (jakob 2026-12-23, answers 139, 3). Drawn on
+   `ProfileDeleted`. */
+const DELETED_BY_CHIP = { deletedBy: { editor: "enum", options: ["person", "cogra", "unknown"], default: "person" } };
+const DELETED_BY_VALS = `deletedByPerson: this.props.deletedBy === "cogra" || this.props.deletedBy === "unknown" ? "none" : "contents", deletedByCogra: this.props.deletedBy === "cogra" ? "contents" : "none", deletedByUnknown: this.props.deletedBy === "unknown" ? "contents" : "none"`;
 /* The post menu a deleted account's card raises on its page (round 57,
    backlog 275): the card's rows with the license the card appends, before
    Report — the reader's post menu whole, Hide reading `Hide this account`. */
@@ -1984,6 +1987,9 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
                   </div>
                   <div style={{ display: "{{deletedByCogra}}" }} data-node-chip="deletedBy" data-node-key="cogra">
                     <RedactedContent reason="accountEnded" when="3d" node="removalMark" />
+                  </div>
+                  <div style={{ display: "{{deletedByUnknown}}" }} data-node-chip="deletedBy" data-node-key="unknown">
+                    <RedactedContent reason="accountUnknown" node="removalMark" />
                   </div>
                 </>
               ) : (

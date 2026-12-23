@@ -97,3 +97,5 @@ ALWAYS the wide anchor's words beside the hollow face name the borrowed view, as
 ALWAYS every stance anchor on the page is spoken as the borrowed view's opinion, as @genesis_mod's opinion on this account, its reading after it where the view holds one, GIVEN the reader is a guest (jakob 2026-12-23, answers 137, 9)
 
 ALWAYS the wide anchor's accessible name keeps the borrowed view's full handle, never ellipsized GIVEN the reader is a guest (jakob 2026-12-23, answers 137, 9)
+
+ALWAYS profile.identity.removalMark stands in the bio's place with its two body sentences alone, Their name and profile are gone. What they signed stays on the graph and still credits them., no first line and no moment, GIVEN the server has not yet said who deleted the account (jakob 2026-12-23, answers 139, 3)

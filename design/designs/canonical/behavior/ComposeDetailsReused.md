@@ -15,3 +15,5 @@ WHEN media attaches GIVEN it matches media only in the author's drafts or only i
 ALWAYS the line never blocks composing or publishing, and composeDetails.next stays as live as on the stage at rest
 
 ALWAYS the stage draws everything else exactly as the details stage at rest does
+
+ALWAYS the opened post's back arrow reads Back to your draft (jakob 2026-12-23, answers 139, 2)

@@ -77,3 +77,5 @@ ALWAYS the back arrow names the screen the post was opened from by the post deta
 ALWAYS a way back to a screen the reader left with a sheet up finds that sheet up again, the state they left it in, and its arrow reads Back to the comments where that sheet is postDetail.threadSheet, also where the thread stood over the stream, GIVEN the page was reached from inside the sheet, an edit or a reply begun in the thread among them
 
 ALWAYS the back arrow takes its list's own label GIVEN the page was reached from postDetail.refsSheet or postDetail.citedBySheet raised from a card on a list
+
+ALWAYS the back arrow reads Back to your draft GIVEN the post was opened from composeDetails.published (jakob 2026-12-23, answers 139, 2)
