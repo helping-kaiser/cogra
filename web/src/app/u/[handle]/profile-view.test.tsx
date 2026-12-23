@@ -26,7 +26,7 @@ import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
-import { stanceBundle, stanceHandlers } from "@/test/stance";
+import { borrowedStanceHandlers, stanceBundle, stanceHandlers } from "@/test/stance";
 import { chroniclePage, settlingCommentEntry, settlingPostEntry } from "@/test/chronicle";
 import { CarriedSnackbar, carrySnackbar } from "@/lib/ui/carried-snackbar";
 import {
@@ -613,6 +613,8 @@ describe("ProfileScreen", () => {
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
 
+  const gone = { __typename: "ModeratedText", value: null, status: "REDACTED" };
+
   // A DELETED ACCOUNT KEEPS THE SHELLS (ProfileDeleted.md): the reserved disc,
   // `Deleted account`, no handle anywhere — the bar's title included — the
   // mark in the bio's place, the opinion named `this account`, no Message.
@@ -649,6 +651,42 @@ describe("ProfileScreen", () => {
     await openEverything();
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
+  });
+
+  // ProfileDeleted.md:95, :97, :99
+  it("a guest's anchor on a deleted account names the borrowed view, in print and spoken", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() => expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account"));
+    expect(anchor).toHaveTextContent("@genesis_mod's opinion");
+    expect(screen.getByTestId(byNode("profile.identity.actionRow.stance.anchor.face"))).toHaveTextContent("🫥");
+    // Only the handle gives way, never `'s opinion`.
+    expect(screen.getByTestId("profile-stance-words-handle").className).toContain("truncate");
+    expect(screen.getByTestId("profile-stance-words-suffix").className).toContain("flex-none");
+  });
+
+  // ProfileDeleted.md:97
+  it("a guest's anchor on a deleted account speaks the borrowed view's reading after its name", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+      ...borrowedStanceHandlers({ u2: { pDirected: 0.6, pInterest: 0.65 } }),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() =>
+      expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account: Really into this, +0.60 / +0.65."),
+    );
   });
 
   it("makes the stance the header's primary action on another actor", async () => {
