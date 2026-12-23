@@ -19,6 +19,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.media.ProcessedVideo
 import com.cogra.domain.media.VideoBitrate
@@ -298,6 +299,8 @@ class AndroidVideoProcessor(
     private fun stillAt(reader: MediaMetadataRetriever, atMs: Int): ProcessedPicture? {
         val bitmap = runCatching {
             reader.getFrameAtTime(atMs * 1_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }.onFailure { fault ->
+            CograLog.w(TAG) { "no still at $atMs ms: ${fault.faultClasses()}" }
         }.getOrNull() ?: return null
         val processed = ImageProcessing.processBitmap(bitmap)
         bitmap.recycle()
@@ -362,10 +365,11 @@ class AndroidVideoProcessor(
         return try {
             reader.setDataSource(context, Uri.parse(uri))
             block(reader)
-        } catch (_: RuntimeException) {
+        } catch (e: RuntimeException) {
             // What the platform throws for unreadable or unsupported
             // bytes: IllegalArgumentException from `setDataSource`, and
             // IllegalStateException from a reader that failed to bind.
+            CograLog.w(TAG) { "a picked clip could not be read: ${e.faultClasses()}" }
             null
         } finally {
             runCatching { reader.release() }
