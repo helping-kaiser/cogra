@@ -17,3 +17,5 @@ ALWAYS the line never blocks composing or publishing, and composeDetails.next st
 ALWAYS the stage draws everything else exactly as the details stage at rest does
 
 ALWAYS the opened post's back arrow reads Back to your draft (jakob 2026-12-23, answers 139, 2)
+
+ALWAYS every way back from the opened post returns to the composer with the draft as it was left, the post's back arrow, the browser's own Back and the phone's system Back alike (the house rule on ways back, ProfileOther.md)

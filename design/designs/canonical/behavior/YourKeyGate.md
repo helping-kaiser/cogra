@@ -43,3 +43,5 @@ ALWAYS Show my key stands disabled with no line above it and its spoken descript
 WHEN the first character is typed in Current recovery code -> Show my key wakes AND its spoken description Waiting for your recovery code goes
 
 WHEN press Show my key GIVEN the account has no backup on the server -> the field keeps what was typed AND the line There's no backup on the server to open. stands above Show my key AND NEVER the key is shown (jakob 2026-12-23, M14)
+
+WHEN press Show my key GIVEN the backup is refused by its rate limit -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Show my key AND NEVER Retry appears AND NEVER the key is shown (the copy rule's line for a code tried again, as Restore.md reads it)
