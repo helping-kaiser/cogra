@@ -60,6 +60,7 @@ internal class ScriptedOnboarding : ThrowingOnboardingRepository() {
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> {
         lastRegisteredHandle = handle

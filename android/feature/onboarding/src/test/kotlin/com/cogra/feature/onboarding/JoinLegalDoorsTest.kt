@@ -38,6 +38,7 @@ class JoinLegalDoorsTest {
             handle: String,
             email: String,
             password: String,
+            dateOfBirth: String,
             deviceLabel: String?,
         ): Outcome<AuthTokens> = answer.await()
     }

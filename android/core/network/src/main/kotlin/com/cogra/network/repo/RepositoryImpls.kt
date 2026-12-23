@@ -162,6 +162,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> = client.mutation(
         RegisterMutation(
@@ -170,6 +171,7 @@ class OnboardingRepositoryImpl @Inject constructor(private val client: ApolloCli
                 handle = handle,
                 email = email,
                 password = password,
+                dateOfBirth = Optional.present(dateOfBirth),
                 deviceLabel = Optional.presentIfNotNull(deviceLabel),
             ),
         ),

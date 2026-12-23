@@ -601,6 +601,7 @@ open class ThrowingOnboardingRepository : OnboardingRepository {
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens> = throw UnsupportedOperationException()
     override suspend fun verifyEmail(verificationToken: String): Outcome<Unit> = throw UnsupportedOperationException()
