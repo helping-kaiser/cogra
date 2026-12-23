@@ -99,5 +99,17 @@ class LockLostNoticeViewModelTest {
         vm.onGotIt()
         assertThat(notices.lockLost.first()).isFalse()
         assertThat(vm.code.value).isNull()
+        // FeedLockLost.md:41: Your key says it from now on.
+        assertThat(notices.keyGone.first()).isTrue()
+    }
+
+    // :15: with a recovery code the key can come back, so nothing is kept of it.
+    @Test
+    fun gotItUnderARecoveryCodeKeepsNoLostKey() = runTest {
+        val (vm, notices) = viewModel(Settings(backup = Instant.parse("2026-11-01T10:00:00Z")))
+        vm.code.launchIn(backgroundScope)
+        vm.onGotIt()
+        assertThat(notices.lockLost.first()).isFalse()
+        assertThat(notices.keyGone.first()).isFalse()
     }
 }

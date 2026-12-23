@@ -370,6 +370,9 @@
     <string name="key_absent_title">Your key isn\'t in this app</string>
     <string name="key_absent_body">This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
     <string name="key_absent_restore">Restore the key</string>
+    <!-- The standing card's own title and sentences (YourKeyAbsent.md:29). -->
+    <string name="key_gone_title">This account can\'t sign anymore</string>
+    <string name="key_gone_body">Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.</string>
 
     <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
     <string name="key_gate_no_lock_cancel">Cancel</string>

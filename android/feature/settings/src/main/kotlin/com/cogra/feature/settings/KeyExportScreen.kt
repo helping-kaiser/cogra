@@ -61,7 +61,7 @@ fun KeyExportRoute(
         state = state,
         onReveal = viewModel::onReveal,
         onBack = onBack,
-        noBackup = state.absent && rememberNoBackup(),
+        absence = if (state.absent) rememberKeyAbsence() else null,
         onRestoreKey = onRestoreKey,
         deletionBand = deletionBand,
     )
@@ -78,8 +78,8 @@ fun KeyExportScreen(
     onReveal: () -> Unit,
     onBack: () -> Unit,
     keyGate: KeyGate = rememberKeyGate(),
-    /** The account has no backup to restore from; read only where the key is absent. */
-    noBackup: Boolean = false,
+    /** Where an absent key stands; the notice waits for it. */
+    absence: KeyAbsence? = null,
     onRestoreKey: () -> Unit = {},
     deletionBand: @Composable () -> Unit = {},
 ) {
@@ -111,7 +111,7 @@ fun KeyExportScreen(
                 .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.absent) KeyAbsentNotice(noBackup, onRestoreKey, Page / "notice")
+            if (state.absent && absence != null) KeyAbsentNotice(absence, onRestoreKey, Page / "notice")
             Text(
                 text = stringResource(if (state.absent) R.string.key_absent_body else R.string.key_export_body),
                 style = MaterialTheme.typography.bodyMedium,

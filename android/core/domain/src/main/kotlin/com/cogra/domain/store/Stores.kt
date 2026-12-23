@@ -201,6 +201,16 @@ interface IdentityStore {
     suspend fun dropLockLostNotice()
 
     /**
+     * Whether this device was told that the active account can never sign
+     * again: its only key went with a dead lock here (FeedLockLost.md:41,
+     * YourKeyAbsent.md:31). In the account's own slot, as the notices are.
+     */
+    val keyGone: Flow<Boolean>
+
+    /** Keeps that one fact for the active account, and nothing of the key. */
+    suspend fun keepKeyGone()
+
+    /**
      * Which surface the stance control offers, everywhere (design.md
      * §8.6). A rendering preference with nothing private in it, kept
      * here because this is the device's preference store; a Flow because

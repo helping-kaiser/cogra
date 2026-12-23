@@ -90,14 +90,17 @@ that leads to it, and shows the key at once; the pass is spent by the
 opening and is worth nothing to a later process, so a page the system
 restores asks for its own. A kept key that will not open is said in
 one line, the same on `KeyExport` and in the step, and no unlock is
-asked where the store already says so; the frozen screen draws no step
-then. Without a key here the step draws nothing and `KeyExport` leads
-with the notice to restore it. A store that cannot be read at all draws
-no step, and behind the unlock leaves the button that asks again. One
+asked where the store already says so; `Sign out without a backup?`
+then leaves out the sentence that claims this copy. Without a key here
+the step draws nothing and `KeyExport` leads with the notice to restore
+it, or, once a dead lock's notice told this device that the only key is
+gone, that the account can't sign anymore: `Got it` keeps that one fact
+in the account's own slot. A store that cannot be read at all draws no
+step, and behind the unlock leaves the button that asks again. One
 holder, `KeyExportViewModel`, keeps a shown key in memory only, until
 its surface closes or the active account changes.
-The step reports nothing to the surface it stands on, so none of that
-surface's acts can wait on the unlock or on a copy. The same gate
+The step answers nothing to the surface it stands on, so none of
+that surface's acts can wait on the unlock or on a copy. The same gate
 stands in front of replacing the recovery code, so no single tap
 destroys a backup. A displayed code is dismissed only by being typed
 or pasted back, and the copy button beside it flags its clip sensitive
