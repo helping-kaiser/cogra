@@ -56,6 +56,7 @@ import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
 import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
@@ -236,7 +237,7 @@ export function ChangeSeal({
         <div className="flex-1" />
 
         {foot.kind === "keyAbsent" ? (
-          <>
+          <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix={id} onNotNow={rest} />}>
             <NoticePanel
               title={KEY_ABSENT_TITLE}
               help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
@@ -257,7 +258,7 @@ export function ChangeSeal({
             <PillButton testId={`${id}-not-now`} variant="text" full onClick={rest}>
               Not now
             </PillButton>
-          </>
+          </KeyGoneOr>
         ) : foot.kind === "offline" || foot.kind === "notThrough" ? (
           <div className="flex flex-col gap-2">
             <TransportError

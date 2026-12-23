@@ -83,6 +83,7 @@ import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
+import { KeyGoneCard, KeyGoneOr } from "@/lib/ui/key-gone";
 import { PageHeader } from "@/lib/ui/page-header";
 import { ProfileHeader } from "@/lib/ui/profile-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
@@ -752,7 +753,9 @@ export function ProfileScreen({
           >
             {own && keyOnDevice === false && (
               <div className="flex flex-col gap-4 px-6 pb-2">
-                <RestoreCard />
+                <KeyGoneOr gone={<KeyGoneCard testId="home_key_gone_card" />}>
+                  <RestoreCard />
+                </KeyGoneOr>
               </div>
             )}
           </CograBand>
@@ -772,7 +775,9 @@ export function ProfileScreen({
             />
             {own && keyOnDevice === false && (
               <div className="flex flex-col gap-4 px-6 pb-2">
-                <RestoreCard />
+                <KeyGoneOr gone={<KeyGoneCard testId="home_key_gone_card" />}>
+                  <RestoreCard />
+                </KeyGoneOr>
               </div>
             )}
           </>

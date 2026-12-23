@@ -19,7 +19,7 @@
 //   the notice says that the account can't sign anymore (YourKeyAbsent.md:29, :31).
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
@@ -32,6 +32,7 @@ import { securityNotices, type SecurityNotices } from "@/lib/session/security-no
 import { Card } from "@/lib/ui/card";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGonePanel, useKeyWentWithItsLock } from "@/lib/ui/key-gone";
 import { PageHeader } from "@/lib/ui/page-header";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { KeyEncodings, KeyGate, SEALED_LINE, useKeyCopy, useKeyReveal } from "@/lib/ui2/key-step";
@@ -45,11 +46,6 @@ import { restoreQuery } from "@/lib/ui/restore-origin";
 const PAGE: DataNode = { path: "yourKey" };
 const FAULT = part(PAGE, "fault");
 const CARD = part(PAGE, "exportCard");
-
-/** The key-gone card's own title and sentences (FeedLockLost.md:27, ComposeKeyAbsent). */
-export const KEY_GONE_TITLE = "This account can't sign anymore";
-export const KEY_GONE_LINE =
-  "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
 
 const SECRET_NAMES: Record<ExportedSecret["kind"], string> = {
   actorKey: "Your actor key",
@@ -88,7 +84,7 @@ function AccountKeyExport({ store = identityStore, backup, notices = securityNot
   const noBackup = absent && backedUp === false;
   // The lost lock is kept for every account whose lock could not be opened, one with a backup too.
   // Only the server's word that there is no backup makes the key gone; an unread or failed answer does not.
-  const gone = useSyncExternalStore(notices.subscribe, notices.keyGone, () => false) && noBackup;
+  const gone = useKeyWentWithItsLock(notices) && noBackup;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
@@ -100,9 +96,7 @@ function AccountKeyExport({ store = identityStore, backup, notices = securityNot
       </div>
       <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
         {absent && gone && (
-          <NoticePanel title={KEY_GONE_TITLE} corner="large" testId="key_export_no_actor">
-            <NoticeLine>{KEY_GONE_LINE}</NoticeLine>
-          </NoticePanel>
+          <KeyGonePanel corner="large" testId="key_export_no_actor" />
         )}
         {absent && !gone && (
           <NoticePanel

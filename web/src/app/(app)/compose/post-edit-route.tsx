@@ -47,6 +47,7 @@ import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import { postEdit, type ExpectedWrite } from "@/lib/signing/intent";
 import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
+import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -889,10 +890,12 @@ export function PostEditRoute({
           backLabel={began.label}
           onLeave={leave}
           keyCard={
-            <RestoreCard
-              from={`/compose?post=${encodeURIComponent(postId)}${from === null ? "" : `&from=${encodeURIComponent(from)}`}&${RESUME_EDIT}=1`}
-              onRestore={() => holdEditForRestore(editHoldKey(postId), state)}
-            />
+            <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix="post-edit" onNotNow={() => setKeyAbsent(false)} />}>
+              <RestoreCard
+                from={`/compose?post=${encodeURIComponent(postId)}${from === null ? "" : `&from=${encodeURIComponent(from)}`}&${RESUME_EDIT}=1`}
+                onRestore={() => holdEditForRestore(editHoldKey(postId), state)}
+              />
+            </KeyGoneOr>
           }
         />
       )}
