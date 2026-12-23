@@ -59,6 +59,7 @@ import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
+import com.cogra.core.designsystem.v2.atom.actsCountReading
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.compose.AttributionTiers
@@ -565,15 +566,6 @@ private fun ActsTotal(acts: Int, slow: Boolean) {
         }
     }
 }
-
-/**
- * THE COUNT IS SEEN BARE AND HEARD WHOLE (jakob's ruling 2026-09-14, design
- * backlog item 73; `ActsCard.jsx`): the digit is what the board draws, and its
- * node answers with the whole reading — this platform's `SR_ONLY`. The noun
- * comes from the row, never from its label.
- */
-internal fun actsCountReading(count: Int, noun: String): String =
-    if (count == 1) "$count $noun" else "$count ${noun}s"
 
 @Composable
 private fun ActsCount(count: Int, noun: String) {

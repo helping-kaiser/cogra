@@ -43,7 +43,12 @@ private val ACT_LABEL = 76.dp
 /** `4 things, signed together`, `1 thing, signed` at one. */
 fun actsTotal(acts: Int): String = if (acts == 1) "1 thing, signed" else "$acts things, signed together"
 
-/** A count as an ear hears it: `1 opinion`, `2 opinions`. */
+/**
+ * THE COUNT IS SEEN BARE AND HEARD WHOLE (jakob's ruling 2026-09-14, design
+ * backlog item 73; `ActsCard.jsx`): the digit is what the board draws, and its
+ * node answers with the whole reading, `1 opinion` or `2 opinions`. The noun
+ * comes from the row, never from its label.
+ */
 fun actsCountReading(count: Int, noun: String): String = if (count == 1) "$count $noun" else "$count ${noun}s"
 
 /**
@@ -91,7 +96,7 @@ fun ActsCard(rows: List<ActsCardRow>, slow: Boolean, modifier: Modifier = Modifi
                 Hairline()
             }
         }
-        ActsFooter(acts = rows.sumOf { it.count }, slow = slow, node = node)
+        ActsCardTotal(acts = rows.sumOf { it.count }, slow = slow, node = node)
     }
 }
 
@@ -101,7 +106,7 @@ fun ActsCard(rows: List<ActsCardRow>, slow: Boolean, modifier: Modifier = Modifi
  * line: the seal's "?" says it (KeptPicksSeal.md:11).
  */
 @Composable
-private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
+private fun ActsCardTotal(acts: Int, slow: Boolean, node: DataNode?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
