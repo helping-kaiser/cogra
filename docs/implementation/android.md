@@ -88,11 +88,14 @@ window ([auth.md "Key export"](auth.md#key-export)), and never send it
 over the wire. `KeyExport` opens once the unlock has passed on the page
 that leads to it, and shows the key at once; the pass is spent by the
 opening and is worth nothing to a later process, so a page the system
-restores asks for its own. A kept key the unlock does not bring out is
-said in one line, the same on `KeyExport` and in the step; the frozen
-screen draws no step then. A read that breaks leaves the button that
-asks again. One holder, `KeyExportViewModel`, keeps a shown key in
-memory only, until its surface closes or the active account changes.
+restores asks for its own. A kept key that will not open is said in
+one line, the same on `KeyExport` and in the step, and no unlock is
+asked where the store already says so; the frozen screen draws no step
+then. Without a key here the step draws nothing and `KeyExport` leads
+with the notice to restore it. A store that cannot be read at all draws
+no step, and behind the unlock leaves the button that asks again. One
+holder, `KeyExportViewModel`, keeps a shown key in memory only, until
+its surface closes or the active account changes.
 The step reports nothing to the surface it stands on, so none of that
 surface's acts can wait on the unlock or on a copy. The same gate
 stands in front of replacing the recovery code, so no single tap
