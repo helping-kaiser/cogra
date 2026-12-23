@@ -287,6 +287,8 @@ describe("TagPadCompose — a staged tag's pair", () => {
   it("closes on a scrim tap and keeps the pair it had", () => {
     renderTag();
     dragField(50, 60);
+    // A tap is a press and its click: the sheet reads where the press began.
+    fireEvent.pointerDown(sheet());
     fireEvent.click(sheet());
     expect(isOpen()).toBe(false);
     expect(held()).toEqual(TAG_DEFAULT);
@@ -482,6 +484,8 @@ describe("RefPair — a staged citation's pair", () => {
   it("closes on a scrim tap and keeps the pair it had", () => {
     renderRef();
     dragField(-40, 25);
+    // A tap is a press and its click: the sheet reads where the press began.
+    fireEvent.pointerDown(sheet());
     fireEvent.click(sheet());
     expect(isOpen()).toBe(false);
     expect(held()).toEqual(REF_DEFAULT);

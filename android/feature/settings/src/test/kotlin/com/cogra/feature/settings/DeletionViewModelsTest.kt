@@ -12,6 +12,7 @@ import com.cogra.domain.UserError
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
+import com.cogra.domain.identity.DeleteApplicantAccount
 import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeLockCustodyStore
@@ -19,6 +20,7 @@ import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -61,8 +63,20 @@ class DeletionViewModelsTest {
         deletions.standing = Outcome.Success(DeletionStanding(path, deletion))
     }
 
-    private fun request() =
-        DeleteAccountViewModel(deletions, standing, EndLocalSession(custody, tokens), identity, settings)
+    private fun request() = DeleteAccountViewModel(
+        deletions,
+        standing,
+        DeleteApplicantAccount(
+            deletions,
+            standing,
+            custody,
+            tokens,
+            EndLocalSession(custody, tokens),
+            CoroutineScope(dispatcher),
+        ),
+        identity,
+        settings,
+    )
 
     private val rateLimited = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
 
@@ -228,9 +242,30 @@ class DeletionViewModelsTest {
         assertThat(deletions.requests).isEmpty()
     }
 
+    /** DeleteAccount.md:37: the device keeps or removes the things as the switch says. */
+    @Test
+    fun `the_applicants_delete_removes_the_things_only_where_the_switch_is_on`() = runTest(dispatcher) {
+        path(AccountDeletionPath.IMMEDIATE)
+        for (forget in listOf(true, false)) {
+            tokens.save(AuthTokens("a", "r", "u1"))
+            custody.custodyOf("u1")["key-seed"] = byteArrayOf(1)
+            custody.forget.clear()
+            if (forget) custody.forget.add("u1")
+            val vm = request()
+            idle()
+            vm.onDeleteNow()
+            idle()
+            assertThat(custody.custodyOf("u1").isEmpty()).isEqualTo(forget)
+            assertThat(custody.locked).isEmpty()
+            assertThat(tokens.current()).isNull()
+        }
+    }
+
     @Test
     fun `the_applicants_delete_with_no_answer_deletes_nothing`() = runTest(dispatcher) {
         tokens.save(AuthTokens("a", "r", "u1"))
+        custody.forget += "u1"
+        custody.custodyOf("u1")["key-seed"] = byteArrayOf(1)
         path(AccountDeletionPath.IMMEDIATE)
         deletions.deleteApplicant = Outcome.Failed(IOException("offline"))
         val vm = request()
@@ -240,6 +275,7 @@ class DeletionViewModelsTest {
         assertThat(vm.state.value.fault).isEqualTo(R.string.network_error)
         assertThat(standing.accountDeleted.value).isFalse()
         assertThat(tokens.current()).isNotNull()
+        assertThat(custody.custodyOf("u1")).containsKey("key-seed")
     }
 
     @Test

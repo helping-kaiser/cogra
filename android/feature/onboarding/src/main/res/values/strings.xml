@@ -28,7 +28,7 @@
     <string name="join_privacy_door">Privacy Policy</string>
     <string name="join_create">Create account</string>
     <string name="join_creating">Creating account…</string>
-    <string name="join_waiting">Waiting for a handle, your email and a password</string>
+    <string name="join_waiting">Waiting for a handle, your email, a password and your date of birth</string>
     <string name="join_handle_shape">A handle is 3–30 characters: a–z, 0–9, _.</string>
     <string name="join_email_shape">That doesn\'t look like an email address.</string>
     <string name="join_password_short">A password is at least 12 characters.</string>
@@ -38,6 +38,13 @@
     <string name="join_password_breached">That password has turned up in a data breach — pick another one.</string>
     <string name="join_confirm">Repeat password</string>
     <string name="join_passwords_differ">The two passwords don\'t match.</string>
+    <string name="join_birth_date">Date of birth</string>
+    <string name="join_birth_day">Day</string>
+    <string name="join_birth_month">Month</string>
+    <string name="join_birth_year">Year</string>
+    <string name="join_date_underage">You can\'t create an account.</string>
+    <string name="join_date_nonexistent">That date doesn\'t exist.</string>
+    <string name="join_public">Everything you put on CoGra is public, to everyone.</string>
 
     <!-- Shared by the door and the form. -->
     <string name="entry_sign_in">Already have an account? Sign in</string>
@@ -71,7 +78,7 @@
     <string name="intro_shape_title">Your opinions have a shape</string>
     <string name="intro_shape_body">Give one with the pad: how much you are for it, and how much of it you want reaching you.</string>
     <string name="intro_public_title">Everything here is public</string>
-    <string name="intro_public_body">Posts, comments, opinions — and chats. Anything written on CoGra can be read, and cited, by anyone.</string>
+    <string name="intro_public_body">Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.</string>
     <string name="intro_layers_title">Nothing is lost</string>
     <string name="intro_layers_body">Posts and comments keep every layer they were built from. Pictures added, words changed — the whole history stays readable.</string>
     <string name="intro_vouch_title">Someone brings you in</string>

@@ -267,7 +267,7 @@ fun CograTextField(
 
 /** The box itself: the hairline field, its words, and what it tells the keyboard and autofill. */
 @Composable
-private fun FieldInput(
+internal fun FieldInput(
     value: String,
     onValueChange: (String) -> Unit,
     spoken: String,
@@ -452,7 +452,7 @@ private fun FieldSupportRow(
  * ([CograTextField]'s `supportSpans`).
  */
 @Composable
-private fun SupportLine(error: String?, hint: String?, lineTag: String?, spans: Boolean) {
+internal fun SupportLine(error: String?, hint: String?, lineTag: String?, spans: Boolean) {
     Text(
         text = error ?: hint.orEmpty(),
         style = MaterialTheme.typography.bodySmall,

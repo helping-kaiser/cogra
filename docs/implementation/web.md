@@ -476,7 +476,8 @@ signed-out reader's page never asks. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
-meanwhile, says nothing: the page reads the text again in place.
+meanwhile, says nothing: the page reads the text again in place, and a
+newer version than the one that stood is shown from its top.
 
 The body is Markdown, drawn by
 [`react-markdown`](https://github.com/remarkjs/react-markdown) as React
@@ -613,6 +614,11 @@ rather than the largest.
   reached; a sheet or a dialog over the surface and a hidden page
   (`visibilitychange`) pause it too. So every list that draws clips
   wraps them in a `StageHost`: a clip outside one hears no layer.
+- **A clip the browser paused by itself stays stopped until it is
+  pressed** (`device-stops.ts`), as after another app took the sound.
+  A `pause` counts as the browser's when the app's last word on the
+  element was play, so every pause of the app's own goes through
+  `pauseByApp`.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
