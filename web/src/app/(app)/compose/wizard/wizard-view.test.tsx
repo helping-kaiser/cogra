@@ -34,6 +34,7 @@ import { byAnyTestId, byNode } from "@/test/data-node";
 const push = vi.fn();
 const replace = vi.fn();
 let searchParams = new URLSearchParams();
+const here = () => window.location.pathname + window.location.search;
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
@@ -796,7 +797,23 @@ describe("the compose wizard", () => {
       expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
       expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
       // The return is spent: the address keeps its door, without resume.
-      await waitFor(() => expect(replace).toHaveBeenCalledWith("/compose?from=saved", { scroll: false }));
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+    });
+
+    // The return is spent for every stage: none of the stages' own history
+    // entries keeps it, so the browser's Back and Forward step the stages.
+    it("the_return_leaves_the_browsers_back_and_forward_to_the_stages", async () => {
+      searchParams = new URLSearchParams("from=saved&resume=1");
+      window.history.pushState(null, "", "/compose?from=saved&resume=1");
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+      act(() => window.history.back());
+      expect(await screen.findByTestId(byNode("composeDetails.title.input"))).toBeInTheDocument();
+      expect(here()).toBe("/compose?from=saved");
+      act(() => window.history.forward());
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
     });
 
     it("an_ordinary_opening_still_offers_the_draft", async () => {
@@ -2013,7 +2030,7 @@ describe("the already-published marker", () => {
     render(drafts);
     expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-draft-continue")).toBeNull();
-    expect(replace).toHaveBeenLastCalledWith("/compose?from=saved", { scroll: false });
+    expect(here()).toBe("/compose?from=saved");
   });
 
   it("draws nothing when no published post carries it", async () => {

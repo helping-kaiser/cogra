@@ -500,11 +500,15 @@ export function ComposeWizard({
   // composer shut.
   const draftFound = useEffectEvent((draft: WizardState) => {
     if (resuming) {
+      // The return is spent: a later reload of this address offers the draft as
+      // any opening does. Before the draft's stages push their entries, which
+      // take the address as it stands, so no entry of theirs keeps it.
+      if (params.has(RESUME)) {
+        const rest = new URLSearchParams(params.toString());
+        rest.delete(RESUME);
+        window.history.replaceState(null, "", rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`);
+      }
       adopt(draft);
-      // The return is spent: a later reload of this address offers the draft as any opening does.
-      const rest = new URLSearchParams(params.toString());
-      rest.delete(RESUME);
-      router.replace(rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`, { scroll: false });
     } else {
       setOffered(draft);
     }

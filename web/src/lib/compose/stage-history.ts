@@ -230,6 +230,8 @@ export function useStageHistory({
     // Our own pop is still to come; its arrival runs this again.
     if (current === null || traversing.current) return;
     if (level > current) {
+      // The surface may have cleaned its own address since it opened.
+      home.current = here();
       for (let depth = current + 1; depth <= level; depth++) {
         window.history.pushState(mark(surface, depth), "");
       }
