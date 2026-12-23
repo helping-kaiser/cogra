@@ -136,9 +136,10 @@ internal fun KeyStep(
 }
 
 /**
- * A key this device keeps and did not give after the unlock: one line in the
- * failure voice, the same on Your key and in the step (DeleteAccount.md:75,
- * DeleteAccountPending.md:39, SignOutConfirm.md:67). No board registers it.
+ * A key this device keeps and whose read fails, as the step opens or behind
+ * the unlock: one line in the failure voice, the same on Your key and in the
+ * step (DeleteAccount.md:75, DeleteAccountPending.md:39,
+ * SignOutConfirm.md:67). No board registers it.
  */
 @Composable
 internal fun KeyNotGiven(tag: String) {
