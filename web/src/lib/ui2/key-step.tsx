@@ -290,9 +290,8 @@ function SecretBlock({
 
 /**
  * The gate's field and its `Show my key` (YourKeyGate.md); the sentence above
- * them is the caller's to place. `Your key` registers the gate's own refusal as
- * a line between the two (`fault`); the step's boards register none, and it
- * stands in the commit's.
+ * them is the caller's to place. `fault` is the registered node of the gate's
+ * own refusal, a line between the two; without one it stands in the commit's.
  */
 export function KeyGate({
   gate,
@@ -347,7 +346,10 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
-  /** The frozen screen has no words for a failed read (AccountFrozen.md): the step then draws nothing of it. */
+  /**
+   * The frozen board registers no `fault` (AccountFrozen.md, nodes.json): a
+   * failed read then draws nothing, and the gate's refusal stands in its commit's.
+   */
   quietReadFault?: boolean;
   /** Test injection. */
   store?: IdentityStore;
@@ -358,9 +360,10 @@ type KeyStepProps = {
  * The key step: the lead over the key, or over the gate where the seed is
  * sealed. Where reading the kept key fails, the line `Your key` reads for that
  * failure stands under the lead (DeleteAccount.md:75, DeleteAccountPending.md:39,
- * SignOutConfirm.md:67). It draws nothing on a browser that holds no key or
- * whose storage cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
- * SignOutConfirm.md:65), and nothing until there is something under the lead.
+ * SignOutConfirm.md:67); the gate's own refusal wears the same node. It draws
+ * nothing on a browser that holds no key or whose storage cannot be read
+ * (DeleteAccount.md:73, DeleteAccountPending.md:37, SignOutConfirm.md:65), and
+ * nothing until there is something under the lead.
  */
 export function KeyStep(props: KeyStepProps) {
   // The key is one account's. Keyed by it, the step starts over when the active
@@ -380,9 +383,14 @@ function AccountKeyStep({
   backup,
 }: KeyStepProps) {
   const { custody, secrets, gate, readFault } = useKeyReveal({ store, backup });
-  const line = quietReadFault ? null : readFault;
+  // Both lines wear the step's one `fault` node and never stand together:
+  // `useKeyReveal` holds a single fault. The last line alone places the gate's
+  // refusal; `{ lead: readFault ?? gate.fault, gate: null }` stands it under the lead.
+  const lines = quietReadFault
+    ? { lead: null, gate: gate.fault }
+    : { lead: readFault, gate: gate.fault };
   const { copy, answer } = useKeyCopy("key-step-snackbar");
-  if (secrets === null && custody !== "sealed" && line === null) return null;
+  if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
   return (
     <>
       <div className={`flex flex-col gap-3 text-left ${className}`} {...testAttributes(node)}>
@@ -394,9 +402,9 @@ function AccountKeyStep({
             {UNKEPT}
           </p>
         )}
-        {line !== null && (
+        {lines.lead !== null && (
           <p role="alert" {...testAttributes(part(node, "fault"))} className="m-0 text-body-medium text-error">
-            {line}
+            {lines.lead}
           </p>
         )}
         {secrets?.map((secret) => <KeyEncodings key={secret.kind} secret={secret} onCopy={copy} node={node} />)}
@@ -405,7 +413,13 @@ function AccountKeyStep({
             <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "sealed"))}>
               {SEALED_LINE}
             </p>
-            <KeyGate gate={gate} className="flex flex-col gap-3" node={node} commit={part(node, "show")} />
+            <KeyGate
+              gate={{ ...gate, fault: lines.gate }}
+              className="flex flex-col gap-3"
+              node={node}
+              commit={part(node, "show")}
+              fault={quietReadFault ? undefined : part(node, "fault")}
+            />
           </>
         )}
       </div>
