@@ -8534,3 +8534,19 @@ On the deletion's request, its grace page and the sign-out dialog the key step d
 browser's storage cannot be read, and reads the Your key page's line where reading a kept key fails (jakob
 2026-12-23, M12). `AccountFrozen` carries the same step (`frozen.export`) and no line says either for it;
 his answer covered the other three. Recommended: the same two lines. Waits for: jakob's word.
+
+### 433 · A guest's view of the pages that have none · *design* · **filed 2026-12-23**
+
+Three boards a signed-out reader can reach draw only the member's view, so the legal doors and the rest of a
+guest's page are undrawn there: `ExplorePerson` (its rows carry ranks and its sections seams, which a guest's
+results never do, `ExploreSearch.md:93`), and `ProfilePosts` and `ProfileComments`, the tabs' own boards.
+`ProfileDeleted` read by a guest carries the doors and still the member's wide anchor, `Your opinion`, where
+`ProfileOther` names the borrowed view. Waits for: a drawing lane; the anchor's words on a deleted account's
+page for a guest are jakob's.
+
+### 434 · The sign-out dialog's body when the key cannot be read · *design* · **filed 2026-12-23**
+
+With the key step's failure line drawn (`SignOutConfirm`, `gate` = `fault`), the dialog reads
+`This browser holds the only copy of your key.` in its body and `This browser no longer holds your key.`
+under the step. The two rules are `SignOutConfirm.md:67` (jakob 2026-12-23, M12) and the body's own; no line
+says what the body reads in that state. Waits for: jakob's word.
