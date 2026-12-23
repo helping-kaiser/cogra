@@ -374,9 +374,8 @@ export function KeptPicksView() {
       key: keyOf(kept.target),
       value: (
         <span className="flex min-w-0 flex-col py-1.5">
-          <span
-            className={`truncate${preview.removed ? " text-on-surface-variant" : ""}`}
-          >
+          {/* A name is cut at its end; a removal mark wraps (KeptPicksSeal.md:17). */}
+          <span className={preview.removed ? "text-on-surface-variant" : "truncate"}>
             {preview.removed || preview.name}
           </span>
           <span className="inline-flex flex-none items-baseline gap-2">
