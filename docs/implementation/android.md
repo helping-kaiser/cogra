@@ -373,13 +373,14 @@ ordinary freeze's screen or the legal hold's, by the kind.
 
 **One place learns it.** `AccountFreezeInterceptor` (`core:network`) reads
 `accountFreeze` from the answers of the sign-in, the refresh and `me`, and
-`ACCOUNT_FROZEN` from any other request; the part route's refusal records it
-too. All of them write `AccountFreezeStore`, bound to the account id, through
-`FreezeHearing`, which drops an answer whose request left before that of the
-newest one heard. The auth phase follows that store, so no screen handles a freeze itself and
-a cold start stands right before the first answer. The app reads `me` on
-every return to the foreground, which is also how it learns that a freeze
-has ended.
+`ACCOUNT_FROZEN` from every write the session sends; the part route's
+refusal records it too. A mailed link's refusal is left out: it is about the
+link's account. All go through `FreezeHearing`, which drops an answer whose
+request left before that of the newest one heard, into `AccountFreezeStore`,
+bound to the account id. The auth phase follows that store, so no screen
+handles a freeze itself and a cold start stands right before the first
+answer. The app reads `me` on every return to the foreground, which is also
+how it learns that a freeze has ended.
 
 **Nothing on the device is cleared by a freeze.** Drafts, kept picks and
 signing material stay. The ordinary screen signs out as Settings' row does.
