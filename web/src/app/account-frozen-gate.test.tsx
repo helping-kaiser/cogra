@@ -51,9 +51,11 @@ let backedUp = true;
 let revoked = 0;
 
 const me = (rest: Record<string, unknown>) =>
-  HttpResponse.json({ data: { me: { __typename: "User", id: ACCOUNT, ...rest } } });
+  HttpResponse.json<{ data: Record<string, unknown> }>({
+    data: { me: { __typename: "User", id: ACCOUNT, ...rest } },
+  });
 const refusedAsFrozen = () =>
-  HttpResponse.json({
+  HttpResponse.json<{ data: null; errors: { message: string; extensions: Record<string, unknown> }[] }>({
     data: null,
     errors: [{ message: "frozen", extensions: { code: "ACCOUNT_FROZEN", accountFreeze: standing } }],
   });
