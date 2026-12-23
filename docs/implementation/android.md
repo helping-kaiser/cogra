@@ -262,7 +262,9 @@ up is an AGP and Kotlin migration, not a dependency bump.
 - **A sensitive veil never unveils at one press.** Every veil hands its
   tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
   signed-in reader is asked `Show sensitive content?` (`Show` unveils the
-  post for the session, `Always show` also turns the account's switch on),
+  post until the account's session on the device ends or another account
+  takes its place, `SensitiveReveals`; `Always show` also turns the
+  account's switch on),
   a guest is asked to join and never unveils, and nothing answers while
   the session resolves. `Always show` unveils at once and records the
   switch only when the write has gone through; a write that fails says so
