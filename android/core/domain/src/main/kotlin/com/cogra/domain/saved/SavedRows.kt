@@ -16,7 +16,7 @@ import com.cogra.domain.RemovalAgent
 /** The words a removed post's or comment's row carries, in the system's voice. */
 const val REMOVED_BY_AUTHOR = "Removed by its author"
 
-/** A post removed by a passed proposal, in the reader's words (`RemovedPlaceholder`). */
+/** A post removed by a passed proposal or by CoGra, in the reader's words (`RemovedPlaceholder`). */
 const val REMOVED_BY_THE_PLATFORM = "Removed under the platform's rules"
 
 /** The words a deleted account's row carries (`ActorChip.jsx` REDACTED_ACTOR_NAME). */
@@ -43,12 +43,12 @@ fun postTitle(title: ModeratedField, content: ModeratedField, mimeTypes: List<St
 
 /**
  * A head row's removal line: the node's own mark first — a passed proposal's
- * removal reads the platform's line, AUTHOR and ACCOUNT the author's (copy-voice,
+ * and CoGra's removal read the platform's line, AUTHOR and ACCOUNT the author's (copy-voice,
  * *Two removal marks, never interchangeable*; seam 546) — then, for a removal
  * read before the mark was served, the moderation verdict.
  */
 private fun removalLine(by: RemovalAgent?, moderation: ModerationState): String = when {
-    by == RemovalAgent.MODERATION -> REMOVED_BY_THE_PLATFORM
+    by == RemovalAgent.MODERATION || by == RemovalAgent.PLATFORM -> REMOVED_BY_THE_PLATFORM
     by == null && moderation == ModerationState.ILLEGAL -> REMOVED_BY_THE_PLATFORM
     else -> REMOVED_BY_AUTHOR
 }

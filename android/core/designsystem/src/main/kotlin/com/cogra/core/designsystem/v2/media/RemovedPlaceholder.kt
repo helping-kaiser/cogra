@@ -63,10 +63,11 @@ fun RemovedPlaceholder(
     // still credits them. THE AUTHOR'S MARK CARRIES NO DETAIL — the line and
     // the removal's date alone, a post's and a comment's alike
     // (LadderStates.md:21, Removed.md:7, FeedRemoved.md:7, CommentRemoved.md:5).
+    // NOR DOES COGRA'S: no proposal passed, and its own second line is not worded yet.
     val detail = when (reason) {
-        RemovalReason.Author -> null
+        RemovalReason.Author, RemovalReason.Cogra -> null
         RemovalReason.Platform -> "A passed proposal removed it. The decision is public."
-        RemovalReason.Account, RemovalReason.AccountUnnamed ->
+        RemovalReason.Account, RemovalReason.AccountByCogra, RemovalReason.AccountUnnamed ->
             "Their name and profile are gone. What they signed stays on the graph and still credits them."
     }
 
@@ -118,7 +119,9 @@ private fun RemovedPlaceholderReasons() {
         PreviewMediaColumn {
             RemovedPlaceholder(RemovalReason.Author, timestamp = "2h")
             RemovedPlaceholder(RemovalReason.Platform, timestamp = "20d")
+            RemovedPlaceholder(RemovalReason.Cogra, timestamp = "2d")
             RemovedPlaceholder(RemovalReason.Account, timestamp = "3d")
+            RemovedPlaceholder(RemovalReason.AccountByCogra, timestamp = "3d")
             RemovedPlaceholder(RemovalReason.AccountUnnamed)
         }
     }
@@ -132,7 +135,8 @@ private fun RemovedPlaceholderReasons() {
  */
 fun RemovalReason.headline(): String? = when (this) {
     RemovalReason.Author -> "Removed by its author"
-    RemovalReason.Platform -> "Removed under the platform's rules"
+    RemovalReason.Platform, RemovalReason.Cogra -> "Removed under the platform's rules"
     RemovalReason.Account -> "Deleted by the person whose account it was"
+    RemovalReason.AccountByCogra -> "Deleted under the platform's rules"
     RemovalReason.AccountUnnamed -> null
 }

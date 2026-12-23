@@ -51,13 +51,17 @@ data class MediaItem(
  * them lets a verdict hide behind an author's decision — so the reason is a
  * type rather than a boolean, and each arm carries its own wording.
  *
+ * [Cogra] is the platform's mark on what went with an account CoGra deleted: its
+ * first line alone, no proposal having passed.
+ *
  * [Account] is the third mark (`SensitiveVeil.jsx` `REASONS.account`): a whole
  * account deleted by the person who had it, standing in a profile's bio place.
+ * [AccountByCogra] is that mark on an account CoGra deleted (ProfileDeleted.md:93).
  * [AccountUnnamed] is that mark where the server has not said who deleted the
  * account, or names an agent this build does not know: its body alone, neither
  * the person's choice nor a verdict.
  */
-enum class RemovalReason { Author, Platform, Account, AccountUnnamed }
+enum class RemovalReason { Author, Platform, Cogra, Account, AccountByCogra, AccountUnnamed }
 
 /**
  * The 4:5 cap of design/readme.md §12, applied to a tile.

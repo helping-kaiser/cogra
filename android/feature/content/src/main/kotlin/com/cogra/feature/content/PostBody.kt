@@ -541,14 +541,18 @@ private fun RemovedBody(
  * The docs require the two to stay distinguishable, since collapsing
  * them lets a verdict hide behind an author's decision. The node's own
  * mark is the data (`removal.by`, api-spec.md `RemovalAgent`): MODERATION is
- * the platform's verdict, and AUTHOR and ACCOUNT both read as the author's
- * ("AUTHOR and ACCOUNT both read `Removed by its author`") — no other branch
- * is taken on `by`, and an agent this build cannot name is never a verdict.
+ * the platform's verdict, PLATFORM the sweep of an account CoGra deleted, and
+ * AUTHOR and ACCOUNT both read as the author's ("AUTHOR and ACCOUNT both read
+ * `Removed by its author`"); an agent this build cannot name is never a verdict.
  * Where a node carries no mark, its `ILLEGAL` verdict is the only reading
  * left, and every other state leaves the author's own removal.
  */
 internal fun removalReason(removal: Removal?, moderation: ModerationState): RemovalReason = when {
-    removal != null -> if (removal.by == RemovalAgent.MODERATION) RemovalReason.Platform else RemovalReason.Author
+    removal != null -> when (removal.by) {
+        RemovalAgent.MODERATION -> RemovalReason.Platform
+        RemovalAgent.PLATFORM -> RemovalReason.Cogra
+        else -> RemovalReason.Author
+    }
     moderation == ModerationState.ILLEGAL -> RemovalReason.Platform
     else -> RemovalReason.Author
 }

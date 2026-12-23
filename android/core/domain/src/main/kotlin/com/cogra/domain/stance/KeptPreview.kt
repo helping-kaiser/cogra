@@ -45,11 +45,11 @@ const val KEPT_A_PERSON = "A person"
 /**
  * A removal's mark in the system's voice (copy-voice, *The kept picks'
  * review*): AUTHOR and ACCOUNT read `Removed by its author`, a moderation
- * verdict `Removed under the platform's rules`.
+ * verdict and CoGra's removal `Removed under the platform's rules`.
  */
 fun removalMark(by: RemovalAgent?): String? = when (by) {
     null -> null
-    RemovalAgent.MODERATION -> REMOVED_BY_THE_PLATFORM
+    RemovalAgent.MODERATION, RemovalAgent.PLATFORM -> REMOVED_BY_THE_PLATFORM
     else -> REMOVED_BY_AUTHOR
 }
 
