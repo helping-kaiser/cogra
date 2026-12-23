@@ -530,6 +530,31 @@ The join form's date of birth is three typed fields, sent as one
 year included; the age check is the server's
 ([auth.md "The age check"](auth.md#the-age-check)).
 
+### Hidden people in an open thread
+
+The API leaves the reader's hidden people out of a thread's pages and
+counts, and still serves each of their comments by its id
+([api-spec.md](api-spec.md)). The comments sheet
+(`src/app/comments/comments-sheet.tsx`) works on top of that:
+
+- **Drawing answers the tap.** A hidden person's rows stay in the
+  sheet's state and are not drawn, so a hide and its Undo need no
+  read and keep every row's place.
+- **A door's comment stands.** A comment the thread is opened at, and
+  each one it hangs under, is looked for in the pages and read by id
+  where the first page does not hold it, then set in the thread's
+  order by the time it was written (`thread-rows.ts`). It stands by
+  id: the same person's other comments stay out.
+- **The server's part is read again once it has the act.**
+  `HiddenSet.membership` moves when the confirmed set changes, in this
+  tab or found changed by a later read. The open thread and its
+  unfolded branches are then read as far as they were loaded and
+  swapped in one step; any change to the rows meanwhile drops the
+  answer and starts it over.
+- **Comment counts follow.** The posts read so far are marked, and a
+  marked card reads its own count when it is in view
+  (`src/lib/hidden/comment-counts.ts`).
+
 ## The onboarding poll loop
 
 The poll/sign loop that advances an application is app-scoped,
