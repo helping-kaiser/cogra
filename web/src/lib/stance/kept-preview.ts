@@ -7,7 +7,7 @@
 // A TARGET REMOVED WHILE ITS PICK WAITED keeps its row: nothing leaves the
 // graph, so the pick still signs, but the row wears the removed-mark face in
 // place of a live preview — the tile empty, the mark in the name's place in
-// the system's voice (KeptPicksReview.md:9; readme "The kept picks, ruled").
+// the system's voice (KeptPicksReview.md:13; readme "The kept picks, ruled").
 
 import { postTitle, REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";

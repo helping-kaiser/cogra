@@ -81,10 +81,10 @@ export type AccountRemoval = { readonly at: string; readonly by: string };
 /**
  * What the mark says of who and when (ProfileDeleted.md). HOLDER is the
  * person whose account it was, PLATFORM is CoGra (:93), each with the
- * deletion's own moment in the one age ladder. Everything else says neither, so the body stands alone and never
- * reads as the person's own act: no record yet (a deletion still running, or
- * one that does not say who; jakob 2026-12-23, record 139, 3), and an agent
- * this build has no words for.
+ * deletion's own moment in the one age ladder. Everything else says neither,
+ * so the body stands alone and never reads as the person's own act: no record
+ * yet (a deletion still running, or one that does not say who; jakob
+ * 2026-12-23, record 139, 3), and an agent this build has no words for.
  */
 export function accountMark(
   removal: AccountRemoval | null | undefined,
@@ -321,8 +321,9 @@ export function ProfileHeader({
       </div>
       </div>
       {mark !== null ? (
-        // The mark lives where the payload was (ProfileDeleted.md:13), worded
-        // so it can never read as a moderation verdict or a dead link.
+        // The mark lives where the payload was, worded so it never reads as a
+        // dead link, nor as a verdict where the person deleted it themselves
+        // (ProfileDeleted.md:21).
         <div
           {...testAttributes(part(node, "removalMark"), "profile-removal-mark")}
           className="flex flex-col gap-1 rounded-medium bg-surface-container-high p-4"

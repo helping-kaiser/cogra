@@ -83,7 +83,7 @@ describe("headRowOf", () => {
       moderationStatus: "NORMAL",
       removal: { at: "2026-10-01T00:00:00Z", by },
     });
-    // FeedCommentShapes.md:23: the handle over the mark, the tile empty,
+    // FeedCommentShapes.md:25: the handle over the mark, the tile empty,
     // spoken `On @tobias's removed comment`.
     expect(row).toMatchObject({ kind: "comment", title: "@tobias", sub: line, removed: true, cover: null });
     expect(row.label).toBe("@tobias's removed comment");

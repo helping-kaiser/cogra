@@ -147,7 +147,7 @@ describe("the kept picks' review", () => {
   });
 
   it("keeps a removed target's row, wearing its mark in the name's place", async () => {
-    // KeptPicksReview.md:9.
+    // KeptPicksReview.md:13.
     await keepTheBoardsPicks();
     mount();
     await waitFor(() => expect(screen.getByText("Removed by its author")).toBeInTheDocument());
@@ -170,7 +170,7 @@ describe("the kept picks' review", () => {
   });
 
   it("states on its own row a pick that would net its bundle to nothing", async () => {
-    // KeptPicksReview.md:11.
+    // KeptPicksReview.md:25.
     await keepTheBoardsPicks();
     mount();
     await waitFor(() => expect(screen.getByText("This takes you back to zero.")).toBeInTheDocument());
@@ -178,7 +178,7 @@ describe("the kept picks' review", () => {
   });
 
   it("drops a pick at once on its ×, announced, with no confirmation and no undo", async () => {
-    // KeptPicksReview.md:15.
+    // KeptPicksReview.md:29.
     await keepTheBoardsPicks();
     mount();
     const remove = await screen.findByRole("button", { name: "Remove The long way home — @ada" });
@@ -195,7 +195,7 @@ describe("the kept picks' review", () => {
   });
 
   it("closes to where it was opened from on the last drop, with Nothing left to sign.", async () => {
-    // KeptPicksReview.md:17.
+    // KeptPicksReview.md:31.
     await keepPick("u1", ADA, { pDirected: 0.1, pInterest: 0.1 });
     mount();
     const remove = await screen.findByRole("button", { name: /^Remove / });

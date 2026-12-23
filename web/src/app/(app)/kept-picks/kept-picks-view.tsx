@@ -240,7 +240,7 @@ export function KeptPicksView() {
     const left = opinions.length - 1;
     if (left === 0) {
       // The last drop leaves the review with the snackbar, where it was
-      // opened from (KeptPicksReview.md:17).
+      // opened from (KeptPicksReview.md:31).
       leaving.current = true;
       await dropKeptPicks(account, [kept.target]);
       carrySnackbar(NOTHING_LEFT);

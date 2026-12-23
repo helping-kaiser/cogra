@@ -1,4 +1,4 @@
-// What a kept pick's row names its target by (KeptPicksReview.md:9; copy-voice,
+// What a kept pick's row names its target by (KeptPicksReview.md:13; copy-voice,
 // *The kept picks' review*): the live name, or the removal mark in its place.
 
 import { describe, expect, it } from "vitest";

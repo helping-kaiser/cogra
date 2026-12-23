@@ -210,8 +210,8 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   if (target.__typename === "Comment") {
     // A removed comment keeps its row: its author's handle over the removal
     // mark's line where its words were, the tile empty, never its words
-    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
-    // line, seam 546).
+    // (FeedCommentShapes.md:25; the platform's line where a passed proposal or
+    // CoGra removed it, :27).
     if (
       (target.removal !== null && target.removal !== undefined) ||
       target.content?.status === "REDACTED"
