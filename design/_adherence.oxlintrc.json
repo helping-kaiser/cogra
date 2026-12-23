@@ -119,8 +119,8 @@
         "message": "<Icon> name must be one of 'dynamic_feed' | 'person' | 'person_outline' | 'add' | 'search' | 'wallet' | 'settings' | 'visibility' | 'visibility_off' | 'arrow_back' | 'more_vert' | 'chat_bubble' | 'volume_up' | 'volume_off' | 'graph' | 'mark'."
       },
       {
-        "selector": "JSXOpeningElement[name.name='JoinPrompt'] > JSXAttribute > JSXIdentifier[name!=/^(?:open|onClose|onSignIn|inline|key|ref|className|style|children)$/]",
-        "message": "<JoinPrompt> doesn't accept that prop. Declared props: open, onClose, onSignIn, inline."
+        "selector": "JSXOpeningElement[name.name='JoinPrompt'] > JSXAttribute > JSXIdentifier[name!=/^(?:open|onClose|onSignIn|inline|foot|key|ref|className|style|children)$/]",
+        "message": "<JoinPrompt> doesn't accept that prop. Declared props: open, onClose, onSignIn, inline, foot."
       },
       {
         "selector": "JSXOpeningElement[name.name='License'] > JSXAttribute > JSXIdentifier[name!=/^(?:attribution|provenance|key|ref|className|style|children)$/]",

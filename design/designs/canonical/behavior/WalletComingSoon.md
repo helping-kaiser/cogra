@@ -23,9 +23,3 @@ WHEN tap wallet.bottomBar.walletSlot GIVEN the page is at its top -> NEVER anyth
 WHEN press Android's system Back on the wallet's coming-soon page -> Feed's root opens for the reader's state AND NEVER the app leaves from the Wallet tab
 
 WHEN press the browser's back on the wallet's coming-soon page -> the browser's own history decides where it goes
-
-ALWAYS wallet.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
-
-WHEN press wallet.legal.imprint, wallet.legal.privacy or wallet.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
-
-ALWAYS no wallet.legal stands GIVEN the reader is signed in

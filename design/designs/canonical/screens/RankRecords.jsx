@@ -42,13 +42,11 @@
    REGISTERED under the `feedEntry` prefix (round 7): the held thing `origin`,
    the opening line `note`, each record a `record` keyed by the key it prints,
    and the closing line `closingNote`. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, above the bottom bar. */
 export const NODE = "feedEntry";
-export const PROPS = { ...READER_CHIP,
+export const PROPS = {
   step: { editor: "enum", options: ["opinion", "feeling"], default: "opinion" },
 };
-export const VALS = `opinionShown: this.props.step === "feeling" ? "none" : "contents", feelingShown: this.props.step === "feeling" ? "contents" : "none", recordFirst: this.props.step === "feeling" ? "How you first felt about #saltmaps" : "Your first opinion of @ada", recordLater: this.props.step === "feeling" ? "You added to how you feel about #saltmaps" : "You added to your opinion of @ada", ${READER_DOORS_VALS}`;
+export const VALS = `opinionShown: this.props.step === "feeling" ? "none" : "contents", feelingShown: this.props.step === "feeling" ? "contents" : "none", recordFirst: this.props.step === "feeling" ? "How you first felt about #saltmaps" : "Your first opinion of @ada", recordLater: this.props.step === "feeling" ? "You added to how you feel about #saltmaps" : "You added to your opinion of @ada"`;
 const STEP_RECORDS = [
   {
     what: "{{recordFirst}}",
@@ -84,7 +82,6 @@ export function Screen() {
         <QuietNote node="closingNote">
           These records are public. Anyone can run the same sum and land on the same number.
         </QuietNote>
-        <LegalDoors shown="{{doorsShown}}" />
       </ScoreColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

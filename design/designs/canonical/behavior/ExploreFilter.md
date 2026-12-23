@@ -39,7 +39,3 @@ WHEN swipe the sheet down, press system Back or press Escape -> the sheet closes
 ALWAYS a result counts as seen only once it is opened, never by standing in the viewport, and the opened thing then counts by History's own rules and never becomes a graph record
 
 ALWAYS the search filter carries no explore.filterSheet.order, so no Ranked and no Newest, and holds explore.filterSheet.kinds and explore.filterSheet.foot alone GIVEN the reader is a guest
-
-ALWAYS explore.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-22; 2026-12-23, D)
-
-ALWAYS the three doors of explore.legal stay on the page beneath the scrim, where a press answers nothing until the sheet closes GIVEN the reader is a guest (jakob 2026-12-22; 2026-12-23, D)

@@ -46,12 +46,11 @@
    `band`, the field `searchField`, the Sky's card `skyCard` (its `field`,
    `title`, `description`), the door `topics`, the recents' `recentLabel` and
    each row a `recent`, keyed by its query's words. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, under the recent searches; the guest's
-   page has no bell and no `Your tags`, by this page's rules. */
+/* A GUEST'S PAGE (the `reader` chip) has no bell and no `Your tags`, by this
+   page's rules. */
 export const NODE = "explore";
 export const PROPS = READER_CHIP;
-export const VALS = READER_DOORS_VALS;
+export const VALS = READER_DRAWN_VALS;
 export function Screen() {
   return (
     <>
@@ -94,7 +93,6 @@ export function Screen() {
         <RecentRow text="@sol salt" node="recent" nodeKey="sol-salt" />
         <RecentRow text="#saltmaps" node="recent" nodeKey="saltmaps" />
         <RecentRow text="coast road" node="recent" nodeKey="coast-road" />
-        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="search" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

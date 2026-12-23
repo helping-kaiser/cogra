@@ -8496,31 +8496,23 @@ reads `Inhalt` on the German text (`Terms.md:39`, `Privacy.md:39`).
 - **A legal page opened by its address**, with nothing behind it: where `Back` leads.
 
 Waits for: jakob's word on each.
-Closed on jakob's answer of 2026-12-23 (D, as recommended, and M9): the doors are the last line of the
-collapsing top on every signed-out page whose list never ends, and the stream and the crash surface carry
-none (`GuestGate.md:33` and `:35`); a legal page opened by its address leads `Back` to the app's root, the
-landing signed out and the feed signed in (`Terms.md:81`, `Privacy.md:83`, `Imprint.md:51`). Item 430
-files the pages not drawn with the doors.
+Closed on jakob's answers of 2026-12-23: the line of three doors stands in key places only, the landing, sign
+in, About, the legal pages and the foot of the ask `Join the conversation` (`GuestGate.md:33`), so the endless
+pages, the stream and the crash surface carry none; a legal page opened by its address leads `Back` to the
+app's root, the landing signed out and the feed signed in (`Terms.md:81`, `Privacy.md:83`, `Imprint.md:51`; M9).
 
 ### 429 · The score trace's words for a guest · *design* · **filed 2026-12-23**
 
 `RankHop.md:7` gives a guest the borrowed view's words ("@mira's opinion of @ada under a borrowed
-view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: their `guest` state, added for
-the legal doors, still reads the member's words (`Your opinion of @ada`, `You have given @ada two
-opinions`). Waits for: the borrowed words drawn on the three boards.
+view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: they read the member's words alone
+(`Your opinion of @ada`, `You have given @ada two opinions`). Waits for: the borrowed words drawn on the three boards.
 
 ### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23** · **closed 2026-12-23**
 
-The search results, the profile's other tabs and `ProfileStances`, read signed out, never end, so the line
-of three doors stands last in their collapsing top (jakob 2026-12-23, D; `GuestGate.md:33`). Their boards
-do not draw it: it stands on `FeedBare`, `Main`, `TagPage` and `ProfileOther`. Waits for: the drawing.
-Closed by the drawing (jakob 2026-12-22; 2026-12-23, D): the line stands last in the collapsing top, for a
-guest, on `ExploreSearch`, `ExploreFilter` (beneath the sheet's scrim), `ProfileStances` and
-`ProfileDeleted`, and ends the page on `ExploreUnscoped`, as it does on `ExploreNone`. Two places are left
-out. `ExplorePerson` has no guest's view: its rows carry ranks and its sections seams, which a guest's
-results never do (`ExploreSearch.md:93`). `ProfilePosts` and `ProfileComments`, the tabs' own boards, have
-no guest's view either; `ProfileOther` draws its Posts and Everything tabs with the line. `ProfileDeleted`'s
-wide anchor still reads the member's `Your opinion` for a guest.
+Whether the line of three doors stands on the search results, the profile's other tabs and `ProfileStances`,
+read signed out, whose lists never end.
+Closed (jakob 2026-12-23): the line stands in key places only, the landing, sign in, About, the legal pages
+and the foot of the ask `Join the conversation`, so none of these pages carries it.
 
 ### 431 · A real table on a wide screen, if wide layouts are ever drawn · *design* · **filed 2026-12-23**
 
@@ -8537,11 +8529,11 @@ his answer covered the other three. Recommended: the same two lines. Waits for: 
 
 ### 433 · A guest's view of the pages that have none · *design* · **filed 2026-12-23**
 
-Three boards a signed-out reader can reach draw only the member's view, so the legal doors and the rest of a
-guest's page are undrawn there: `ExplorePerson` (its rows carry ranks and its sections seams, which a guest's
+Three boards a signed-out reader can reach draw only the member's view, so a guest's page is undrawn there:
+`ExplorePerson` (its rows carry ranks and its sections seams, which a guest's
 results never do, `ExploreSearch.md:93`), and `ProfilePosts` and `ProfileComments`, the tabs' own boards.
-`ProfileDeleted` read by a guest carries the doors and still the member's wide anchor, `Your opinion`, where
-`ProfileOther` names the borrowed view. Waits for: a drawing lane; the anchor's words on a deleted account's
+`ProfileDeleted` draws the member's wide anchor, `Your opinion`, alone, where `ProfileOther` names the
+borrowed view to a guest. Waits for: a drawing lane; the anchor's words on a deleted account's
 page for a guest are jakob's.
 
 ### 434 · The sign-out dialog's body when the key cannot be read · *design* · **filed 2026-12-23**

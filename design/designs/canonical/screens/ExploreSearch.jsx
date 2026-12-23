@@ -69,13 +69,9 @@
    (`contentLabel`).
    The field carries its clear × while a query stands (`SearchBar`'s
    `onClear`, `Clear search`). */
-/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
-   the line stands last in the collapsing top, under the trigger row, for a
-   guest (the `reader` chip). A guest's results stand newest first
-   (`ExploreSearch.md:93`), so `guest` is read with `order` = `newest`. */
 export const NODE = "explore";
-export const PROPS = { order: { editor: "enum", options: ["ranked", "newest"], default: "ranked" }, ...READER_CHIP };
-export const VALS = `rankedShown: this.props.order === "newest" ? "none" : "flex", newestShown: this.props.order === "newest" ? "flex" : "none", ${READER_DOORS_VALS}`;
+export const PROPS = { order: { editor: "enum", options: ["ranked", "newest"], default: "ranked" } };
+export const VALS = `rankedShown: this.props.order === "newest" ? "none" : "flex", newestShown: this.props.order === "newest" ? "flex" : "none"`;
 
 export function Screen() {
   return (
@@ -83,7 +79,6 @@ export function Screen() {
       <div style={{ flex: "none", paddingTop: 12 }}>
         <SearchBar query="@sol salt" onClear={() => {}} node="searchField" />
         <SearchTriggerRow reading="Everything" />
-        <LegalDoors place="top" shown="{{doorsShown}}" />
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <div style={{ display: "{{rankedShown}}", flexDirection: "column" }} data-node-chip="order" data-node-key="ranked">

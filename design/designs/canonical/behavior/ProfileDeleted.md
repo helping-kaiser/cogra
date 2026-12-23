@@ -91,7 +91,3 @@ WHEN tap the back arrow -> the reader returns to where they came from, in the st
 ALWAYS the back arrow reads Back to feed and leads to the feed GIVEN the page was entered with no history behind it
 
 ALWAYS profile.identity.removalMark stands in the bio's place, reading Deleted under the platform's rules over Their name and profile are gone. What they signed stays on the graph and still credits them. with the moment of the deletion GIVEN CoGra deleted the account under the platform's rules (jakob 2026-12-21, point 7; jakob 2026-12-21, K1)
-
-ALWAYS profile.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-22; 2026-12-23, D)
-
-WHEN press profile.legal.imprint, profile.legal.privacy or profile.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-22; 2026-12-23, D)

@@ -43,18 +43,13 @@
    page
    browses — the header and the tabs collapse with the scroll (readme §4,
    *Browse collapses, task pins*). */
-/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
-   the line stands last in the collapsing top, under the tabs, for a guest
-   (the `reader` chip). A guest has no page of their own, so `guest` is read
-   with `whose` = `other` or `deleted`. */
 export const NODE = "profileStances";
 export const PROPS = {
   whose: { editor: "enum", options: ["other", "own", "deleted"], default: "other" },
   tab: { editor: "enum", options: ["on", "by"], default: "on" },
   list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
-  ...READER_CHIP,
 };
-export const VALS = `otherTitleShown: this.props.whose === "other" ? "block" : "none", ownTitleShown: this.props.whose === "own" ? "block" : "none", deletedTitleShown: this.props.whose === "deleted" ? "block" : "none", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.tab === "on" ? "No opinions received yet." : this.props.whose === "deleted" ? "This account gave no opinions." : "No opinions given yet.", ${READER_DOORS_VALS}`;
+export const VALS = `otherTitleShown: this.props.whose === "other" ? "block" : "none", ownTitleShown: this.props.whose === "own" ? "block" : "none", deletedTitleShown: this.props.whose === "deleted" ? "block" : "none", backLabel: this.props.whose === "own" ? "Back to your profile" : "Back to the profile", onShown: this.props.tab === "on" ? "block" : "none", byShown: this.props.tab === "by" ? "block" : "none", rowsShown: this.props.list === "rows" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", solRow: this.props.whose === "own" ? "none" : "contents", emptyLine: this.props.tab === "on" ? "No opinions received yet." : this.props.whose === "deleted" ? "This account gave no opinions." : "No opinions given yet."`;
 
 const DIRECTIONS = [
   { id: "on", label: "Received" },
@@ -86,7 +81,6 @@ export function Screen() {
       <div style={{ display: "{{byShown}}" }} data-node-chip="tab" data-node-key="by">
         <TabBar ariaLabel="Which direction" value="by" tabs={DIRECTIONS} node="tabRow" />
       </div>
-      <LegalDoors place="top" shown="{{doorsShown}}" />
       <div style={{ flex: 1, overflow: "hidden", display: "{{rowsShown}}", flexDirection: "column", paddingTop: 4 }} data-node="list">
         <StanceRow name="Tobias Lindqvist" handle="tobias" pDirected={0.7} pInterest={0.4} node="row" nodeKey={TOBIAS.id} />
         <div style={{ display: "{{solRow}}" }}>

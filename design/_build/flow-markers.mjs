@@ -4861,10 +4861,9 @@ Object.assign(FLOW_MARKERS, {
   AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });
 
-// THE LEGAL DOORS (round 89; jakob 2026-12-22): the foot line's three links on
-// every signed-out screen, and Settings' Imprint row; each board's next free
-// numbers. `GuestGate` and `ExploreFilter` draw the line under their scrim and
-// are scan-exempt.
+// THE LEGAL DOORS (round 89; jakob 2026-12-23): the line's three links in the
+// key places that carry it, `GuestGate`'s ask among them, and Settings' Imprint
+// row; each board's next free numbers.
 FLOW_MARKERS.Settings.push({ n: 35, find: ">Imprint</span>", tag: "button" });
 const LEGAL_DOORS = {
   Landing: [6, "landing.foot"],
@@ -4873,57 +4872,15 @@ const LEGAL_DOORS = {
   SignInError: [11, "signIn"],
   SignInExpired: [11, "signIn"],
   SignInLimited: [11, "signIn"],
-  Join: [15, "join"],
-  JoinErrors: [15, "join"],
-  InviteEntry: [6, "inviteEntry"],
-  InviteEntryError: [6, "inviteEntry"],
-  JoinInvalid: [6, "inviteEntry"],
-  Reset: [4, "reset"],
-  ResetNew: [6, "reset"],
-  ResetNewErrors: [5, "reset"],
-  ResetExpired: [3, "reset"],
-  ChangeEmailLinkedSignedOut: [2, "changeEmail"],
-  Verified: [3, "verify"],
-  VerifiedApp: [3, "verify"],
-  VerifyExpired: [3, "verify"],
-  DeleteAccountConfirmed: [5, "deleteAccount"],
-  DeleteLinkExpired: [2, "deleteAccount"],
   About: [3, "about"],
-  VouchAsk: [4, "vouchAsk"],
-  VouchAskUnusable: [3, "vouchAsk"],
-  VouchAskInvalid: [2, "vouchAsk"],
-  WalletComingSoon: [8, "wallet"],
-  PostDetail: [19, "postDetail"],
-  PostNotFound: [7],
-  ProfileNotFound: [7],
-  CommentNotFound: [7],
-  PostUnreachable: [8],
-  ProfileUnreachable: [8],
-  Explore: [11, "explore"],
-  TagPageEmpty: [5, "tagPage"],
-  FeedEntry: [9, "feedEntry"],
-  FeedEntryMoved: [7, "feedEntry"],
-  RankPath: [8, "feedEntry"],
-  RankHop: [8, "feedEntry"],
-  RankRecords: [7, "feedEntry"],
-  ExploreNone: [10, "explore"],
-  RemovedOther: [13, "postDetail"],
-  PostDetailVideo: [21],
-  FeedBare: [20, "feed"],
-  Main: [20],
-  TagPage: [22],
-  ProfileOther: [26, "profile"],
-  ExploreSearch: [13, "explore"],
-  ExploreUnscoped: [10, "explore"],
-  ProfileStances: [11, "profileStances"],
-  ProfileDeleted: [19, "profile"],
   Terms: [10, "terms"],
   Privacy: [10, "privacy"],
   Imprint: [10, "imprint"],
+  GuestGate: [4, "guestGate"],
 };
 for (const [board, [n, prefix]] of Object.entries(LEGAL_DOORS)) {
-  [["imprint", "Imprint"], ["privacy", "Privacy Policy"], ["terms", "Terms"]].forEach(([door, words], i) => {
-    FLOW_MARKERS[board].push({ n: n + i, find: prefix ? `data-node="${prefix}.legal.${door}"` : `>${words}</a>`, tag: "a", all: true });
+  ["imprint", "privacy", "terms"].forEach((door, i) => {
+    FLOW_MARKERS[board].push({ n: n + i, find: `data-node="${prefix}.legal.${door}"`, tag: "a" });
   });
 }
 // The guest's copy of the band on the two tab roots that draw it (the `reader`

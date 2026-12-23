@@ -1430,10 +1430,6 @@
       "keys": {},
       "nodes": {
         "changeEmail.body": [],
-        "changeEmail.legal": [],
-        "changeEmail.legal.imprint": [],
-        "changeEmail.legal.privacy": [],
-        "changeEmail.legal.terms": [],
         "changeEmail.onward": [],
         "changeEmail.title": []
       }
@@ -4747,10 +4743,6 @@
           "fault",
           "limited"
         ],
-        "deleteAccount.legal": [],
-        "deleteAccount.legal.imprint": [],
-        "deleteAccount.legal.privacy": [],
-        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.proof": [],
         "deleteAccount.sweep": [],
@@ -4830,10 +4822,6 @@
       "keys": {},
       "nodes": {
         "deleteAccount.body": [],
-        "deleteAccount.legal": [],
-        "deleteAccount.legal.imprint": [],
-        "deleteAccount.legal.privacy": [],
-        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.title": []
       }
@@ -5667,10 +5655,6 @@
         "explore.bottomBar.profileSlot": [],
         "explore.bottomBar.searchSlot": [],
         "explore.bottomBar.walletSlot": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.recent": [
           "sol-salt",
           "saltmaps",
@@ -5750,10 +5734,6 @@
         "explore.filterSheet.title": [],
         "explore.filterTrigger": [],
         "explore.help": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.result": [
           "1",
           "2"
@@ -5800,10 +5780,6 @@
         "explore.empty.title": [],
         "explore.filterTrigger": [],
         "explore.help": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.searchField": [],
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
@@ -5914,10 +5890,6 @@
         ],
         "explore.filterTrigger": [],
         "explore.help": [],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.result": [
           "1",
           "2",
@@ -5990,10 +5962,6 @@
           "comments",
           "mixed"
         ],
-        "explore.legal": [],
-        "explore.legal.imprint": [],
-        "explore.legal.privacy": [],
-        "explore.legal.terms": [],
         "explore.searchField": [],
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
@@ -6270,11 +6238,7 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ],
-        "feed.legal": [],
-        "feed.legal.imprint": [],
-        "feed.legal.privacy": [],
-        "feed.legal.terms": []
+        ]
       }
     },
     "FeedCommentMenu": {
@@ -6943,10 +6907,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -7100,10 +7060,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -9934,6 +9890,16 @@
         ]
       }
     },
+    "GuestGate": {
+      "prefix": "guestGate",
+      "keys": {},
+      "nodes": {
+        "guestGate.legal": [],
+        "guestGate.legal.imprint": [],
+        "guestGate.legal.privacy": [],
+        "guestGate.legal.terms": []
+      }
+    },
     "History": {
       "prefix": "history",
       "keys": {
@@ -12175,10 +12141,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12196,10 +12158,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12684,10 +12642,6 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
-        "join.legal": [],
-        "join.legal.imprint": [],
-        "join.legal.privacy": [],
-        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12737,10 +12691,6 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
-        "join.legal": [],
-        "join.legal.imprint": [],
-        "join.legal.privacy": [],
-        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12765,10 +12715,6 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
-        "inviteEntry.legal": [],
-        "inviteEntry.legal.imprint": [],
-        "inviteEntry.legal.privacy": [],
-        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -14399,10 +14345,6 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
-        "postDetail.legal": [],
-        "postDetail.legal.imprint": [],
-        "postDetail.legal.privacy": [],
-        "postDetail.legal.terms": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
           "refresh-failed",
@@ -15957,10 +15899,6 @@
         "profile.identity.removalMark.when": [
           "cogra"
         ],
-        "profile.legal": [],
-        "profile.legal.imprint": [],
-        "profile.legal.privacy": [],
-        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "d71c3a8e-5b29-4f60-9a14-2e8b7c05d913"
@@ -16761,10 +16699,6 @@
         "profile.identity.figures.stancesTaken.label": [],
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
-        "profile.legal": [],
-        "profile.legal.imprint": [],
-        "profile.legal.privacy": [],
-        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
@@ -18193,10 +18127,6 @@
         "profileStances.header": [],
         "profileStances.header.back": [],
         "profileStances.header.title": [],
-        "profileStances.legal": [],
-        "profileStances.legal.imprint": [],
-        "profileStances.legal.privacy": [],
-        "profileStances.legal.terms": [],
         "profileStances.list": [],
         "profileStances.list.redactedRow": [
           "9d3f6a1b-4c2e-4b8a-a7d5-2e6f1c0b3a98"
@@ -18302,10 +18232,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18338,10 +18264,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18396,10 +18318,6 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
-        "feedEntry.legal": [],
-        "feedEntry.legal.imprint": [],
-        "feedEntry.legal.privacy": [],
-        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -19981,11 +19899,7 @@
         ],
         "postDetail.header": [],
         "postDetail.header.back": [],
-        "postDetail.header.menu": [],
-        "postDetail.legal": [],
-        "postDetail.legal.imprint": [],
-        "postDetail.legal.privacy": [],
-        "postDetail.legal.terms": []
+        "postDetail.header.menu": []
       }
     },
     "ReplyCrop": {
@@ -21001,10 +20915,6 @@
         "reset.email.label": [],
         "reset.header": [],
         "reset.header.back": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.note": [],
         "reset.status": [],
         "reset.title": []
@@ -21016,10 +20926,6 @@
       "nodes": {
         "reset.again": [],
         "reset.body": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.onward": [],
         "reset.title": []
       }
@@ -21045,10 +20951,6 @@
           "fault",
           "limited"
         ],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.loading": [],
         "reset.note": [],
         "reset.password": [],
@@ -21071,10 +20973,6 @@
         "reset.confirm.label": [],
         "reset.confirm.reveal": [],
         "reset.confirm.support": [],
-        "reset.legal": [],
-        "reset.legal.imprint": [],
-        "reset.legal.privacy": [],
-        "reset.legal.terms": [],
         "reset.note": [],
         "reset.password": [],
         "reset.password.input": [],
@@ -25057,10 +24955,6 @@
         "tagPage.leftOut.line": [
           "all"
         ],
-        "tagPage.legal": [],
-        "tagPage.legal.imprint": [],
-        "tagPage.legal.privacy": [],
-        "tagPage.legal.terms": [],
         "tagPage.name": []
       }
     },
@@ -25135,11 +25029,7 @@
         "tagPage.empty.title": [],
         "tagPage.header": [],
         "tagPage.header.back": [],
-        "tagPage.header.title": [],
-        "tagPage.legal": [],
-        "tagPage.legal.imprint": [],
-        "tagPage.legal.privacy": [],
-        "tagPage.legal.terms": []
+        "tagPage.header.title": []
       }
     },
     "TagPageHeldPad": {
@@ -25774,10 +25664,6 @@
           "limited",
           "fault"
         ],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25797,10 +25683,6 @@
           "limited",
           "fault"
         ],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25811,10 +25693,6 @@
       "keys": {},
       "nodes": {
         "verify.body": [],
-        "verify.legal": [],
-        "verify.legal.imprint": [],
-        "verify.legal.privacy": [],
-        "verify.legal.terms": [],
         "verify.onward": [],
         "verify.resend": [],
         "verify.title": []
@@ -25834,11 +25712,7 @@
         "vouchAsk.ask.title": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.header.title": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": []
+        "vouchAsk.header.title": []
       }
     },
     "VouchAskInvalid": {
@@ -25848,10 +25722,6 @@
         "vouchAsk.body": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": [],
         "vouchAsk.title": []
       }
     },
@@ -25902,10 +25772,6 @@
       "nodes": {
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.legal": [],
-        "vouchAsk.legal.imprint": [],
-        "vouchAsk.legal.privacy": [],
-        "vouchAsk.legal.terms": [],
         "vouchAsk.profileDoor": [],
         "vouchAsk.title": []
       }
@@ -26101,11 +25967,7 @@
         "wallet.bottomBar.searchSlot": [],
         "wallet.bottomBar.walletSlot": [],
         "wallet.comingSoonCard": [],
-        "wallet.comingSoonCard.title": [],
-        "wallet.legal": [],
-        "wallet.legal.imprint": [],
-        "wallet.legal.privacy": [],
-        "wallet.legal.terms": []
+        "wallet.comingSoonCard.title": []
       }
     },
     "WhatsNew": {
