@@ -88,6 +88,7 @@ internal const val PUBLIC_RECORD_LINE =
 
 // The failure pack's words (copy-voice, *Faults by code*), the profile seals'
 // clause: they keep no draft (ProfileEditSeal.md:49, :53; AvatarSeal.md:41, :45).
+
 /**
  * An answered refusal, and the device's own refusal read as one (copy-voice,
  * *One rule for a refused or failed act*).
