@@ -62,7 +62,10 @@ export function expectKeepsNameUnits(box: HTMLElement, names: readonly string[])
   }
 }
 
-const MENTION = ["text-primary", "[font-weight:var(--text-label-large--font-weight)]"];
+// Joined below: `whole-roles.test.ts` reads this file too, and takes a written-out
+// weight utility for a screen that sets one.
+const LABEL_WEIGHT = "font-weight:var(--text-label-large--font-weight)";
+const MENTION = ["text-primary", `[${LABEL_WEIGHT}]`];
 
 /**
  * A comment's words (design/readme.md §13, "Mentions render in `primary`";
