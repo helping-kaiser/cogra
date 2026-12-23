@@ -96,6 +96,27 @@ export function parseInvitesOrigin(from: string | null | undefined): { from: str
   return { from: tail === "" ? null : tail };
 }
 
+/**
+ * The reader's own draft as an origin (ComposeDetailsReused.md:19; PostDetail.md:81):
+ * the post opened from the composer's already-published marker, `from=draft`,
+ * chaining the origin the composer itself was opened with, which the way back
+ * hands it again (ComposePick.md:9).
+ */
+export const DRAFT_ORIGIN = "draft";
+
+/** The `from` the post opened from the marker carries, chaining the composer's own. */
+export function draftOrigin(from: string | null = null): string {
+  return chained(DRAFT_ORIGIN, from);
+}
+
+/** The origin the composer was opened with, when `from` names the draft; null where it names something else. */
+export function parseDraftOrigin(from: string | null | undefined): { from: string | null } | null {
+  if (from === DRAFT_ORIGIN) return { from: null };
+  if (typeof from !== "string" || !from.startsWith(`${DRAFT_ORIGIN}/`)) return null;
+  const tail = from.slice(DRAFT_ORIGIN.length + 1);
+  return { from: tail === "" ? null : tail };
+}
+
 /** A tag's page as an origin: `from=tag:<name>`. */
 export const TAG_ORIGIN = "tag:";
 
@@ -230,6 +251,8 @@ export function carriedOrigin(from: string | null | undefined): string | null | 
   if (post !== null) return post.via;
   const thread = parseCommentsOrigin(from);
   if (thread !== null) return thread.via;
+  const draft = parseDraftOrigin(from);
+  if (draft !== null) return draft.from;
   if (streamClipOf(from) !== null) return streamViaOf(from);
   return undefined;
 }
@@ -277,6 +300,14 @@ export function backFor(from: string | null | undefined, cold: BackTarget = FEED
   if (invites !== null) {
     const via = invites.from === null ? "" : `?from=${encodeURIComponent(invites.from)}`;
     return { href: `/invites${via}`, label: "Back to Invites" };
+  }
+  // The post opened from the composer's already-published marker reads `Back to
+  // your draft` (PostDetail.md:81) and returns to the draft as it was left: the
+  // composer takes it up at once, its own `resume=1`.
+  const draft = parseDraftOrigin(from);
+  if (draft !== null) {
+    const via = draft.from === null ? "" : `&from=${encodeURIComponent(draft.from)}`;
+    return { href: `/compose?resume=1${via}`, label: "Back to your draft" };
   }
   // The stream reads `Back to the stream` and returns into it at the clip the
   // reader left (copy-voice.md:1016-1018; PostDetailVideo.md:33).
