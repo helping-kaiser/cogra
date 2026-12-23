@@ -4,9 +4,10 @@
 #   podman build -f deploy/Containerfile.api --build-arg GIT_SHA=$(git rev-parse HEAD) \
 #     -t cogra-api:$(git rev-parse --short=12 HEAD) .
 #
-# Two stages. The pinned toolchain builds the server and the two operator
-# binaries it ships with: `bootstrap` (run once, interactively) and
-# `release` (the registry CLI the deploy runs last). `l1-dev` stays out —
+# Two stages. The pinned toolchain builds the server and the three operator
+# binaries it ships with: `bootstrap` (run once, interactively), `release`
+# (the registry CLI the deploy runs last) and `account` (an account's
+# freeze, auth.md "A frozen account"). `l1-dev` stays out —
 # its dev money and clock surfaces have no place on a production host.
 #
 # The runtime is Ubuntu 24.04 for its ffmpeg: the
@@ -34,8 +35,9 @@ COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
     CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS} \
-    cargo build --release --locked -p api --bin api --bin bootstrap --bin release \
-    && install -D -m 0755 -t /out target/release/api target/release/bootstrap target/release/release
+    cargo build --release --locked -p api --bin api --bin bootstrap --bin release --bin account \
+    && install -D -m 0755 -t /out target/release/api target/release/bootstrap target/release/release \
+       target/release/account
 
 FROM docker.io/library/ubuntu:24.04
 RUN apt-get update \
