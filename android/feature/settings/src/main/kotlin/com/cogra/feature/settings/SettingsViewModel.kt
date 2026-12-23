@@ -13,6 +13,7 @@ import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.ReaderDefaults
+import com.cogra.domain.freeze.SignOutOverSealedSet
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.LockFault
 import com.cogra.domain.identity.LockedSignOut
@@ -190,6 +191,7 @@ class SettingsViewModel @Inject constructor(
     private val readerDefaults: ReaderDefaults,
     /** The picks kept while the key was elsewhere: the Key backup group's last row (Settings.md:75). */
     private val keptPicks: KeptPickStore,
+    private val sealedSet: SignOutOverSealedSet,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -496,6 +498,10 @@ class SettingsViewModel @Inject constructor(
      * a backup?`. An unknown backup state (the read did not answer) takes the
      * last: a needless dialog costs a tap, a wrong erase costs the only key
      * (custody packet §8, "unknown → ask").
+     *
+     * No key on this phone may also mean one still SEALED here, left so by a
+     * sign-in under a legal hold: that set is the only copy and is never
+     * cleared, so the session alone ends ([SignOutOverSealedSet]).
      */
     fun onSignOut() {
         if (_state.value.signingOut) return
@@ -507,7 +513,7 @@ class SettingsViewModel @Inject constructor(
             val keyHere = identity.actorSeed() != null
             val backedUp = _state.value.account?.keyBackupCreatedAt != null
             when {
-                !keyHere -> endSession()
+                !keyHere -> if (sealedSet.applies()) endSessionOverSealedSet() else endSession()
                 backedUp -> _state.update { it.copy(signOutClearOpen = true) }
                 else -> _state.update { it.copy(signOutConfirmOpen = true, lockFault = null) }
             }
@@ -571,6 +577,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { _events.send(SettingsEvent.FocusSignOut) }
     }
 
+    /** Neither sign-out ask stands any more, and none was answered: the surface that raised it gave way. */
+    fun closeSignOutAsks() = _state.update {
+        it.copy(signOutConfirmOpen = false, signOutClearOpen = false, lockFault = null)
+    }
+
     /** Make a recovery code: the dialog closes; the caller opens the backup, still signed in. */
     fun onMakeRecoveryCode() = _state.update { it.copy(signOutConfirmOpen = false) }
 
@@ -597,6 +608,11 @@ class SettingsViewModel @Inject constructor(
 
     /** Make a recovery code: the dialog closes; the caller opens the backup, still signed in (`:19`). */
     fun onMakeRecoveryCodeFromErase() = _state.update { it.copy(eraseConfirmOpen = false) }
+
+    private suspend fun endSessionOverSealedSet() {
+        _state.update { it.copy(signingOut = true) }
+        sealedSet()
+    }
 
     private suspend fun endSession() {
         _state.update { it.copy(signingOut = true) }

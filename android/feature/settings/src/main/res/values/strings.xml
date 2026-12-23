@@ -122,6 +122,8 @@
     <string name="settings_leaving_forget_status">Your key, your draft, any kept picks and what you\'ve seen are cleared from this app when you sign out.</string>
     <string name="settings_leaving_leave">Sign out</string>
     <string name="settings_leaving_signing_out">Signing out…</string>
+    <!-- A frozen account's screen; %1$s is the contact address. -->
+    <string name="frozen_line">This account is frozen. Write to %1$s.</string>
 
     <!-- The ending group: Settings.md :139-143, SettingsBody's `ending`. -->
     <string name="settings_ending">Delete account</string>

@@ -46,6 +46,7 @@ import com.cogra.domain.feed.FeedRepository
 import com.cogra.domain.feed.RankedEntry
 import com.cogra.domain.feed.ReaderDefaultStore
 import com.cogra.domain.feed.SettlingRow
+import com.cogra.domain.freeze.AccountFreezeStore
 import com.cogra.domain.hidden.HiddenRepository
 import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.SeenHistorySource
@@ -119,6 +120,7 @@ import com.cogra.domain.testing.FakeSeenRecordStore
 import com.cogra.domain.testing.FakeStorageHealth
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.FakeTraceRepository
+import com.cogra.domain.testing.InMemoryAccountFreezeStore
 import com.cogra.domain.testing.InMemoryAnnouncedReleaseStore
 import com.cogra.domain.testing.InMemoryCommittedFilterStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
@@ -946,6 +948,13 @@ object FakeBindingsModule {
 
     @Provides
     fun readerDefaultStore(fake: InMemoryReaderDefaultStore): ReaderDefaultStore = fake
+
+    @Provides
+    @Singleton
+    fun inMemoryAccountFreezeStore(): InMemoryAccountFreezeStore = InMemoryAccountFreezeStore()
+
+    @Provides
+    fun accountFreezeStore(fake: InMemoryAccountFreezeStore): AccountFreezeStore = fake
 
     @Provides
     @Singleton
