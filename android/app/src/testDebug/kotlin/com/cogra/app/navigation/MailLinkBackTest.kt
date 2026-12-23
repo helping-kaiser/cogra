@@ -433,7 +433,7 @@ class MailLinkBackTest {
         assertThat(topFeedCard()).isEqualTo(before)
     }
 
-    /** Open, over its post. Its offset is not claimed: the sheet reports its place only when a control in it leaves. */
+    /** Open, over its post. */
     @Test
     fun theCommentsSheetStandsOpen() {
         memberOnTheFeed()

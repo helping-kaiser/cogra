@@ -4,9 +4,10 @@
 // behavior/Reel.md, behavior/ReelSensitive.md; roadmap.md:596-609). The clip's
 // fit, the last-clip notice and the share's pause cite Reel.md of design round 89 reel fill, d0a3c5c6c.
 //
-// A portrait or square clip's tap opens it: the list the clip was tapped in,
-// narrowed to clips at least as tall as wide, in that list's order (Reel.md:3) — held by
-// `stream-session.ts`. This file is the SCREEN over that state:
+// A portrait or square clip's tap opens it, and so does a clip whose shape is
+// not stated: the list the clip was tapped in, narrowed to those clips, in
+// that list's order (Reel.md:3) — held by `stream-session.ts`. This file is
+// the SCREEN over that state:
 //
 // - THE GROUND is the stream's own black in the dark theme (`data-theme`),
 //   standing below the system status bar and drawing nothing outside its own
