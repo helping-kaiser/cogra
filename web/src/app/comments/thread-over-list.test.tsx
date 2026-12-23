@@ -1,7 +1,8 @@
 // THE COMMENTS SHEET OVER A LIST COMES BACK OVER THAT LIST (PostDetail.md:77: "a
 // way back to a screen the reader left with a sheet up finds that sheet up
 // again, the state they left it in"; jakob 2026-12-23, record 139, point 1): the
-// feed, Saved, History and a profile's posts. The pages are the routes' own.
+// feed, Saved, History, a profile's posts and a tag's page. The pages are the
+// routes' own.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -13,11 +14,14 @@ import FeedPage from "@/app/feed/page";
 import HistoryPage from "@/app/history/page";
 import OwnProfilePage from "@/app/profile/page";
 import SavedPage from "@/app/saved/page";
+import TopicPage from "@/app/topics/[name]/page";
 import ProfilePage from "@/app/u/[handle]/page";
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { emptyReply } from "@/lib/compose/reply-wizard";
 import { forgetAllProfileViews } from "@/lib/profile/profile-memory";
 import { forgetAllOrigins, holdOrigin } from "@/lib/reel/origin-memory";
 import { createTokenStore } from "@/lib/session/token-store";
-import { backFor } from "@/lib/ui/back-origin";
+import { backFor, commentsOrigin } from "@/lib/ui/back-origin";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { tripByTheAsk } from "@/test/ask-trip";
 import { borrowedViewHandler } from "@/test/borrowed-view";
@@ -28,6 +32,7 @@ import { profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
 import { stanceHandlers } from "@/test/stance";
+import { tagPageHandlers } from "@/test/tag-page";
 
 import { forgetThread, releaseThread } from "./thread-memory";
 
@@ -161,6 +166,17 @@ startMswServer(
       },
     });
   }),
+  gqlLink.query("HashtagDetail", () => {
+    listReads += 1;
+    return undefined;
+  }),
+  ...tagPageHandlers({
+    __typename: "Hashtag",
+    id: "ht-1",
+    name: words("coast"),
+    moderationStatus: "NORMAL",
+    taggedContent: [{ relevance: 0.1, confidence: 1, pending: false, node: P1 }],
+  }),
   gqlLink.query("UserProfile", ({ variables }) =>
     HttpResponse.json({ data: { user: variables.handle === "bob" ? { ...ADA, id: "u-bob", handle: "bob" } : ADA } }),
   ),
@@ -199,6 +215,13 @@ const personPage = (handle: string) =>
     searchParams: Promise.resolve(Object.fromEntries(search)),
   });
 
+/** A tag's page, as its route opens it at the address in `search`. */
+const tagPage = (name: string) =>
+  TopicPage({
+    params: Promise.resolve({ name }),
+    searchParams: Promise.resolve(Object.fromEntries(search)),
+  });
+
 const LISTS: List[] = [
   { name: "the feed", address: "/feed", via: "feed", card: "feed.card", page: () => <FeedPage /> },
   { name: "Saved", address: "/saved", via: "saved", card: "saved.card", page: () => <SavedPage /> },
@@ -211,6 +234,13 @@ const LISTS: List[] = [
     page: () => <OwnProfilePage />,
   },
   {
+    name: "a tag's page, opened from the search",
+    address: "/topics/coast?from=search",
+    via: "tag:coast/search",
+    card: "tagPage.card",
+    page: () => tagPage("coast"),
+  },
+  {
     name: "someone's posts, opened from the feed",
     address: "/u/ada?from=feed",
     via: "u:ada/feed",
@@ -218,7 +248,8 @@ const LISTS: List[] = [
     page: () => personPage("ada"),
   },
 ];
-const SHARING_THE_SLOT = LISTS.filter(({ via }) => via === "saved" || via === "history");
+const SHARING_THE_SLOT = LISTS.filter(({ via }) => ["saved", "history", "tag:coast/search"].includes(via));
+const onTheTag = LISTS.find(({ card }) => card === "tagPage.card")!;
 
 function signedIn() {
   const store = createTokenStore();
@@ -280,6 +311,7 @@ beforeEach(() => {
   threadReads = 0;
   forgetFeed();
   forgetThread();
+  forgetHeldReply();
   forgetAllOrigins();
   forgetAllProfileViews();
   scroller = document.createElement("div");
@@ -385,6 +417,30 @@ describe.each(LISTS)("a thread over $name", (list) => {
     expect(isUp()).toBe(false);
   });
 
+  // ReplySealKeyAbsent.md:7: the page a restored key returns the reply to leads
+  // back to this list, its thread up.
+  it("is where the restore begun at a reply's seal leads back to", async () => {
+    holdReplyForRestore("me", "p1", {
+      ...emptyReply({ id: "c1", kind: "comment", label: "", authorHandle: "ada", authorName: "Ada", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    const view = await arrive(list, list.address);
+    fireEvent.click(await screen.findByTestId(byNode(`${list.card}.actionRow.comments`, "p1")));
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    const origin = commentsOrigin("p1", "c1", list.via, true);
+    const post = `/posts/p1?from=${encodeURIComponent(origin)}`;
+    expect(push).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(post)}`);
+    view.unmount();
+    // The wizard's own history entries go with it.
+    await settled();
+
+    forgetHeldReply();
+    await arrive(list, backFor(origin).href);
+    expect(isUp()).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("is read again over the list where something was signed in it meanwhile", async () => {
     const back = await leaveThroughTheThread(list);
     releaseThread("p1");
@@ -438,11 +494,29 @@ it("a thread closed after its way back stays closed under a guest's ask", async 
   expect(isUp()).toBe(false);
 });
 
-// Next keeps a page's state when only its search params change, so a person's page
-// opened out of the thread over that same person's posts, and the way back to it,
-// are pages of their own only by their key.
-it("a person's page opened out of a thread over their own posts opens anew, both ways", async () => {
-  const list = LISTS.at(-1)!;
+// GuestGate.md:35: a guest reads a tag's page and its threads too.
+it("a guest's ask over the thread over a tag's page brings the thread back over it", async () => {
+  const guest = createTokenStore();
+  const left = await arrive(onTheTag, onTheTag.address, guest);
+  await raise(onTheTag);
+  tripByTheAsk(onTheTag.address, left.unmount);
+  scroller.scrollTop = 0;
+  await arrive(onTheTag, onTheTag.address, guest);
+  expect(isUp()).toBe(true);
+  await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+  expect(scroller.scrollTop).toBe(900);
+  await settled();
+  expect(threadReads).toBe(1);
+  expect(listReads).toBe(1);
+});
+
+// Next keeps a page's state when only its search params change, so a page opened
+// out of the thread over that same page, and the way back to it, are pages of
+// their own only by their key.
+it.each([
+  { name: "a person's page", list: LISTS.at(-1)!, route: "/u/ada", page: () => personPage("ada") },
+  { name: "a tag's page", list: onTheTag, route: "/topics/coast", page: () => tagPage("coast") },
+])("$name opened out of a thread over itself opens anew, both ways", async ({ list, route, page }) => {
   function Pages({ pages }: { pages: readonly ReactNode[] }) {
     const [at, setAt] = useState(0);
     return (
@@ -455,11 +529,11 @@ it("a person's page opened out of a thread over their own posts opens anew, both
   const goTo = (address: string) => {
     window.history.replaceState(null, "", address);
     search = new URLSearchParams(window.location.search);
-    return personPage("ada");
+    return page();
   };
-  const origin = "comments-list:p1:c1:u:ada/feed";
-  const opened = `/u/ada?from=${encodeURIComponent(origin)}`;
-  const back = "/u/ada?from=feed&thread=p1&comment=c1";
+  const origin = commentsOrigin("p1", "c1", list.via, true);
+  const opened = `${route}?from=${encodeURIComponent(origin)}`;
+  const back = `${list.address}&thread=p1&comment=c1`;
   const pages = [await goTo(list.address), await goTo(opened), await goTo(back)];
   await goTo(list.address);
   renderWithProviders(
