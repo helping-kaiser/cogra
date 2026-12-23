@@ -1078,6 +1078,7 @@ describe("every path the registry gives", () => {
   const HITS: Hit[] = [
     { node: tag("saltmaps"), score: 3.3 },
     { node: post("p1", "Salt maps of the coast road"), score: 9.1 },
+    { node: comment("c1", "The wax-stick ones", "Salt flats at first light"), score: 2.1 },
     { node: post("p2", "Salt rubbing"), score: null },
   ];
 
@@ -1085,7 +1086,7 @@ describe("every path the registry gives", () => {
     serveSearch(() => answer(HITS));
     const view = renderExplore({ guest });
     type("salt");
-    await waitFor(() => expect(rowNames()).toHaveLength(3));
+    await waitFor(() => expect(rowNames()).toHaveLength(4));
     return view;
   }
 
