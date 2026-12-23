@@ -15,11 +15,22 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGateResult
+import com.cogra.domain.AccountDeletionPath
+import com.cogra.domain.AuthTokens
+import com.cogra.domain.Outcome
 import com.cogra.domain.deletion.AccountDeletion
+import com.cogra.domain.deletion.DeletionStanding
+import com.cogra.domain.hidden.HiddenEntry
+import com.cogra.domain.hidden.HiddenPerson
+import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.identity.ExportedSecret
 import com.cogra.domain.identity.LockFault
 import com.cogra.domain.identity.SecretKind
+import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.RecordingHiddenRepository
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
@@ -113,6 +124,16 @@ class KeyFaultBoardsTest {
         grace(notGiven),
     )
 
+    /** One person hidden, so the row that opens their list has its chevron. */
+    private val hidden = HiddenSet(
+        RecordingHiddenRepository().apply {
+            val person = HiddenPerson("p1", "juno", "Juno Baptiste", avatarUrl = null, redacted = false)
+            served = Outcome.Success(listOf(HiddenEntry(person, NOW)))
+        },
+        FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u1") },
+        CoroutineScope(Dispatchers.Unconfined),
+    )
+
     private fun signOut(key: KeyExportUiState, fault: LockFault? = null): @Composable () -> Unit = {
         SettingsScreen(
             state = SettingsUiState(
@@ -121,11 +142,13 @@ class KeyFaultBoardsTest {
                 now = NOW,
                 signOutConfirmOpen = true,
                 lockFault = fault,
+                deletion = DeletionStanding(AccountDeletionPath.BY_LINK, null),
             ),
             versionName = "0.1.0",
             actions = SettingsActions(),
             doors = SettingsDoors(),
             keyStep = { Step(key, DataNode("settings.dialog.export")) },
+            hidden = hidden,
             keyGate = gate,
         )
     }
