@@ -168,7 +168,8 @@ fn platform_refusal_line(refusal: &PlatformRefusal) -> String {
     match refusal {
         PlatformRefusal::NoAccount => "no account with a login".into(),
         PlatformRefusal::NotAMember => {
-            "this is one of CoGra's own accounts, whose key CoGra holds; it is not a member's".into()
+            "this is one of CoGra's own accounts, whose key CoGra holds; it is not a member's"
+                .into()
         }
         PlatformRefusal::Executed(deletion) => {
             format!("already deleted {}", deletion_line(deletion))
@@ -188,7 +189,7 @@ fn platform_refusal_line(refusal: &PlatformRefusal) -> String {
         PlatformRefusal::InFlight => {
             "the account's registration was sent to Layer 1 and has not landed. Try again once it \
              has"
-                .into()
+            .into()
         }
         PlatformRefusal::NothingPublic => {
             "this is an applicant with nothing on Layer 1, so there is no public account to mark \
@@ -202,21 +203,27 @@ fn platform_refusal_line(refusal: &PlatformRefusal) -> String {
 /// for the full handle, and only then deletes. Every refusal is asked
 /// again at the claim, under the account lock, so what changed while the
 /// operator read is seen.
-async fn delete(pool: &PgPool, account: &ActorIdentity, cause: PlatformCause) -> anyhow::Result<()> {
+async fn delete(
+    pool: &PgPool,
+    account: &ActorIdentity,
+    cause: PlatformCause,
+) -> anyhow::Result<()> {
     if let Some(refusal) = deletion::platform_refusal(pool, account.id).await? {
         return refused(&refusal);
     }
     let address = account.realization_address.as_deref().unwrap_or_default();
     let families = [Family::Publish, Family::Review];
-    let content =
-        deletion::authored_content_nodes(pool, account.id, address, &families).await?;
+    let content = deletion::authored_content_nodes(pool, account.id, address, &families).await?;
     let posts = content
         .iter()
         .filter(|n| n.family == Family::Publish.as_str())
         .count();
     println!("now: {}", since(freeze::standing(pool, account.id).await?));
     println!("posts: {posts}, comments: {}", content.len() - posts);
-    println!("cause: {} (recorded, and shown to no reader)", cause.as_str());
+    println!(
+        "cause: {} (recorded, and shown to no reader)",
+        cause.as_str()
+    );
     println!(
         "This deletes the account, its name and profile, and every post and comment it wrote. \
          Readers see that CoGra deleted it."
@@ -375,7 +382,10 @@ mod tests {
     /// ´claim:deletion:the-command-has-no-default-cause´
     #[test]
     fn a_deletion_names_its_cause() {
-        for (spelled, cause) in [("rules", PlatformCause::Rules), ("legal", PlatformCause::Legal)] {
+        for (spelled, cause) in [
+            ("rules", PlatformCause::Rules),
+            ("legal", PlatformCause::Legal),
+        ] {
             assert_eq!(
                 parsed(&["delete", "@Noa", "--cause", spelled]).expect("a cause"),
                 (Command::Delete(cause), Named::Handle("noa".into()))

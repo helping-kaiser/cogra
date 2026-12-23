@@ -19,8 +19,8 @@ use chrono::{DateTime, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
 use postgres_store::removal::PlatformCause;
+use postgres_store::staged::{self, PreSignedParts, StagedState};
 use postgres_store::{PgPool, auth as auth_store, deletion as store, freeze};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -1996,7 +1996,11 @@ async fn a_removal_reason_names_its_agent(pool: PgPool) {
         ("user-content-removal", "AUTHOR", Value::Null),
         ("policy", "MODERATION", Value::Null),
     ] {
-        for table in ["post_versions", "comment_versions", "actor_profile_versions"] {
+        for table in [
+            "post_versions",
+            "comment_versions",
+            "actor_profile_versions",
+        ] {
             let relabelled = sqlx::query(&format!(
                 "UPDATE {table} SET redaction_reason = $1 WHERE redaction_reason IS NOT NULL"
             ))
@@ -2378,22 +2382,28 @@ async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
 
     let held = member(&rig, "held").await;
     freeze_with(&rig, held.id, freeze::Act::Hold).await;
-    cases.push(("a legal hold", held.id, |r| {
-        matches!(r, Refusal::Held(f) if f.kind == freeze::FreezeKind::Hold)
-    }));
+    cases.push((
+        "a legal hold",
+        held.id,
+        |r| matches!(r, Refusal::Held(f) if f.kind == freeze::FreezeKind::Hold),
+    ));
 
     let leaving = member(&rig, "leaving").await;
     confirmed(&rig, &leaving.token, &leaving.email, false).await;
     freeze_with(&rig, leaving.id, freeze::Act::Freeze).await;
-    cases.push(("the holder's own in grace", leaving.id, |r| {
-        matches!(r, Refusal::HolderConfirmed { due } if *due > Utc::now())
-    }));
+    cases.push((
+        "the holder's own in grace",
+        leaving.id,
+        |r| matches!(r, Refusal::HolderConfirmed { due } if *due > Utc::now()),
+    ));
 
     let gone = executed_member(&rig, "gone", false).await;
     tick(&rig).await;
-    cases.push(("deleted by its holder", gone.id, |r| {
-        matches!(r, Refusal::Executed(e) if e.cause.is_none() && e.finished)
-    }));
+    cases.push((
+        "deleted by its holder",
+        gone.id,
+        |r| matches!(r, Refusal::Executed(e) if e.cause.is_none() && e.finished),
+    ));
 
     let applicant = approved_applicant(&rig, &sol, "fresh", false).await;
     freeze_with(&rig, applicant, freeze::Act::Freeze).await;
@@ -2403,9 +2413,7 @@ async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
 
     let sent = approved_applicant(&rig, &sol, "sent", true).await;
     freeze_with(&rig, sent, freeze::Act::Freeze).await;
-    cases.push(("an applicant on the way", sent, |r| {
-        *r == Refusal::InFlight
-    }));
+    cases.push(("an applicant on the way", sent, |r| *r == Refusal::InFlight));
 
     let running = member(&rig, "running").await;
     claimed_by_cogra(&rig, running.id, PlatformCause::Rules).await;
@@ -2448,9 +2456,10 @@ async fn a_hold_first_refuses_the_platforms_claim(pool: PgPool) {
     );
     let pool = rig.pool.clone();
     let user = sol.id;
-    let claim = tokio::spawn(async move {
-        store::claim_for_platform(&pool, user, PlatformCause::Rules).await
-    });
+    let claim =
+        tokio::spawn(
+            async move { store::claim_for_platform(&pool, user, PlatformCause::Rules).await },
+        );
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(!claim.is_finished(), "the claim waits for the account lock");
     sqlx::query("UPDATE auth_account_freezes SET kind = 'hold' WHERE user_id = $1")
@@ -2572,7 +2581,11 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
     }
 
     for (args, typed, says) in [
-        (&delete[..], "@Sol_Brine\n", "deleted: the account is closed"),
+        (
+            &delete[..],
+            "@Sol_Brine\n",
+            "deleted: the account is closed",
+        ),
         (&["show", &id], "", "by CoGra, cause legal at "),
         (&delete[..], "", "still running"),
     ] {
@@ -2607,13 +2620,12 @@ async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
     let leaving = member(&rig, "leaving").await;
     confirmed(&rig, &leaving.token, &leaving.email, false).await;
     freeze_with(&rig, leaving.id, freeze::Act::Freeze).await;
-    let due: DateTime<Utc> = sqlx::query_scalar(
-        "SELECT scheduled_for FROM auth_account_deletions WHERE user_id = $1",
-    )
-    .bind(leaving.id)
-    .fetch_one(&rig.pool)
-    .await
-    .expect("due");
+    let due: DateTime<Utc> =
+        sqlx::query_scalar("SELECT scheduled_for FROM auth_account_deletions WHERE user_id = $1")
+            .bind(leaving.id)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("due");
     let gone = executed_member(&rig, "gone", false).await;
     tick(&rig).await;
     let gone = gone.id.to_string();

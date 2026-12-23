@@ -143,7 +143,10 @@ async fn an_account_removal_keeps_the_platforms_cause(pool: PgPool) {
         let removals = account_removals(&pool, &[deleted]).await.expect("reads");
         let reason = removals.get(&deleted).map(|r| r.reason.as_str());
         assert_eq!(reason, Some(cause.removal_reason()));
-        assert_eq!(reason.and_then(PlatformCause::of_removal_reason), Some(cause));
+        assert_eq!(
+            reason.and_then(PlatformCause::of_removal_reason),
+            Some(cause)
+        );
     }
     assert_eq!(PlatformCause::of_removal_reason(ACCOUNT_REMOVAL), None);
 }

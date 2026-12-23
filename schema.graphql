@@ -108,9 +108,11 @@ type AccountRemoval {
 
 """
 Who deleted an account. HOLDER: the person whose account it was.
+PLATFORM: CoGra.
 """
 enum AccountRemovalAgent {
 	HOLDER
+	PLATFORM
 }
 
 """
@@ -4477,13 +4479,15 @@ type Removal {
 
 """
 Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-author's account deletion with the content sweep. MODERATION: a passed
-moderation verdict. AUTHOR and ACCOUNT both read `Removed by its
-author`; the data keeps them distinct.
+author's account deletion with the content sweep. PLATFORM: CoGra, which
+deleted the author's account. MODERATION: a passed moderation verdict.
+AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
+them distinct.
 """
 enum RemovalAgent {
 	AUTHOR
 	ACCOUNT
+	PLATFORM
 	MODERATION
 }
 

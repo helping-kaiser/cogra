@@ -206,14 +206,7 @@ async fn sweep_content<B: L1Boundary>(
             continue;
         };
         let removed = removal::remove_authored_chain(
-            boundary,
-            pool,
-            areas,
-            user_id,
-            address,
-            family,
-            &n.node,
-            trigger,
+            boundary, pool, areas, user_id, address, family, &n.node, trigger,
         )
         .await?;
         acts.extend(removed.acts);

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO auth_account_deletions\n               (user_id, cause, include_content, token_expires_at,\n                confirmed_at, scheduled_for, executed_at)\n           SELECT $1, $2, TRUE, t.at, t.at, t.at, t.at\n           FROM (SELECT clock_timestamp() AS at) t\n           RETURNING id, executed_at AS \"executed_at!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "executed_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "8cd17167d8d822c5fa03c14a0f041982dbdefa66de706cd646ce6cb9a150d098"
+}
