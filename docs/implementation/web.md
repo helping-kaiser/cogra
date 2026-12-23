@@ -499,7 +499,8 @@ The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
 form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
-an address or in storage.
+an address or in storage, and are dropped when the trip ends any other way
+the app can tell: a way out of the form, another invite, an account change.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
