@@ -3,7 +3,9 @@
 // Actor restore (auth.md "Key recovery"; Android's RestoreScreen): the
 // recovery code fetches the newest blob and opens it on device. Success
 // pokes the poll loop — a staged Registration may be waiting on this key
-// — and returns where the restore began (its `from`; home when none).
+// and returns where the restore began (its `from`; home when none). The commit
+// waits on the code with no line above it, and only its spoken description says
+// so (Restore.md:55).
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -19,8 +21,8 @@ import { useRegistrationFlow } from "@/lib/signing/provider";
 import { keptOpinions, listKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { Button } from "@/lib/ui/button";
 import { RESTORE_HOME, restoreOrigin } from "@/lib/ui/restore-origin";
+import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 function restoreMessage(result: RestoreResult): string | null {
   switch (result.kind) {
@@ -64,12 +66,11 @@ export function RestoreForm({
   const [inProgress, setInProgress] = useState(false);
   const [result, setResult] = useState<RestoreResult | null>(null);
 
-  const canSubmit = code.trim() !== "" && !inProgress;
   const errorMessage = result === null ? null : restoreMessage(result);
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (code === "" || inProgress) return;
     setInProgress(true);
     setResult(null);
     const outcome = await restoreActor({ client, guard, store }, code);
@@ -145,19 +146,19 @@ export function RestoreForm({
             {errorMessage}
           </p>
         )}
-        {inProgress && (
-          <p role="status" data-testid="restore_progress" className="text-body-medium text-on-surface-variant">
-            Restoring…
-          </p>
-        )}
         {result?.kind === "restored" && (
           <p role="status" data-testid="restore_success" className="text-body-medium">
             Your key is back on this browser.
           </p>
         )}
-        <Button type="submit" testId="restore_submit" disabled={!canSubmit}>
-          Restore
-        </Button>
+        <WaitingCommit
+          label="Restore the key"
+          busyLabel="Restoring the key…"
+          reason="Waiting for your recovery code"
+          waiting={code === ""}
+          busy={inProgress}
+          testId="restore_submit"
+        />
       </form>
     </main>
   );
