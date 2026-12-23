@@ -110,7 +110,9 @@ class InviteEntryScreenTest {
         compose.onNode(hasText("Continuing…"), useUnmergedTree = true).assertExists()
         compose.mainClock.advanceTimeBy(5_000)
         compose.onNode(hasText("Continuing…"), useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("inviteEntry.commit.action").assertIsEnabled().performScrollTo().performClick()
+        // By its action: a scroll cannot settle on the clock this test holds still.
+        compose.onNodeWithTag("inviteEntry.commit.action").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertThat(presses).isEqualTo(0)
         compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
     }
