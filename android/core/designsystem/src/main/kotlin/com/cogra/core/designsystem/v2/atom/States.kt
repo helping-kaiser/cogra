@@ -54,6 +54,16 @@ fun LoadingState(
 }
 
 /**
+ * A FIRST READ'S FAULT WHILE ITS RETRY READS (jakob 2026-12-23): the [fault]
+ * stands until the read is 200ms late, then `Loading…` stands in its place
+ * until the answer. Never a spinner, and nothing blank between the two.
+ */
+@Composable
+fun RetriedFault(reading: Boolean, loadingTag: String, fault: @Composable () -> Unit) {
+    if (rememberParticiple(reading)) LoadingState(testTag = loadingTag) else fault()
+}
+
+/**
  * A list surface with nothing in it yet — the master this carries over
  * (`design/components/states/EmptyState.jsx`), whose own header calls it
  * "the stated requirement, built": design.md §6 names DESIGNED, NOT BLANK

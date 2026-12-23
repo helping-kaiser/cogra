@@ -72,6 +72,7 @@ import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
+import com.cogra.core.designsystem.v2.atom.RetriedFault
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -581,6 +582,8 @@ fun PostDetailScreen(
                 }
             }
             val refreshState = rememberPullToRefreshState()
+            // The pull's indicator is no answer to the fault's Retry (PostUnreachable.md:31).
+            val pulling = state.refreshing && !state.unreachable
             Box(
                 modifier = Modifier
                     .padding(padding)
@@ -591,7 +594,7 @@ fun PostDetailScreen(
                         // runs, and an indicator over content the reader can
                         // see says the screen is still arriving when it has
                         // arrived (HT-10).
-                        isRefreshing = state.refreshing,
+                        isRefreshing = pulling,
                         state = refreshState,
                         enabled = pullArmed && post != null && !unresolved,
                         onRefresh = onRefresh,
@@ -600,7 +603,7 @@ fun PostDetailScreen(
                 Box(Modifier.fillMaxSize()) {
                     when {
                         unresolved -> NotFoundPage(comment = state.commentNotFound)
-                        state.unreachable -> UnreachablePage(onRetry = onRefresh)
+                        state.unreachable -> UnreachablePage(reading = state.loading, onRetry = onRefresh)
                         // Nothing held and nothing arrived: the reader opened
                         // a post this device has never read. The surface says
                         // what it is doing in a line of text — the boards
@@ -638,7 +641,7 @@ fun PostDetailScreen(
                 }
                 PullToRefreshDefaults.Indicator(
                     state = refreshState,
-                    isRefreshing = state.refreshing,
+                    isRefreshing = pulling,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
@@ -734,26 +737,29 @@ private fun NotFoundPage(comment: Boolean) {
 /**
  * NO ANSWER AT ALL, `PostUnreachable`: the post's first read reached no server
  * and nothing is held, so the fault stands in the post's place over the one
- * way on, Retry (PostUnreachable.md:3-11; its board's `16px 24px` column).
+ * way on, Retry (PostUnreachable.md:3-11; its board's `16px 24px` column),
+ * and while Retry is [reading] as every first read's fault does (`:31`).
  */
 @Composable
-private fun UnreachablePage(onRetry: () -> Unit) {
+private fun UnreachablePage(reading: Boolean, onRetry: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.x6, vertical = Space.x4),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-            ErrorLine(R.string.content_post_refresh_fault, "detail_transport_error")
-            CograButton(
-                text = stringResource(R.string.content_retry),
-                onClick = onRetry,
-                kind = ButtonKind.Outlined,
-                size = ButtonSize.Compact,
-                testTag = "detail_retry",
-                drawnBox = true,
-            )
+        RetriedFault(reading, loadingTag = "detail_loading") {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+                ErrorLine(R.string.content_post_refresh_fault, "detail_transport_error")
+                CograButton(
+                    text = stringResource(R.string.content_retry),
+                    onClick = onRetry,
+                    kind = ButtonKind.Outlined,
+                    size = ButtonSize.Compact,
+                    testTag = "detail_retry",
+                    drawnBox = true,
+                )
+            }
         }
     }
 }

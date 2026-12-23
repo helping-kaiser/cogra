@@ -83,6 +83,7 @@ import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
+import com.cogra.core.designsystem.v2.atom.RetriedFault
 import com.cogra.core.designsystem.v2.atom.TabBar
 import com.cogra.core.designsystem.v2.atom.chronicleTabs
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
@@ -440,7 +441,7 @@ fun ProfileScreen(
             }
         },
     ) { padding ->
-        if (state.unread) return@Scaffold ProfileUnread(state.notFound, onRetry, Modifier.padding(padding))
+        if (state.unread) return@Scaffold ProfileUnread(state, onRetry, Modifier.padding(padding))
         // The pull-to-refresh box wires up inside the Scaffold's content
         // slot (design/readme.md, "The pull-down lives on every full-screen
         // scrolling root"), and the collapsing top's gate inside IT: the
@@ -570,33 +571,37 @@ private fun ProfileTopLines(
 /**
  * Nothing to read, and nothing a pull refreshes. Nobody by this name is the
  * answer no, `EmptyState` with no way on (ProfileNotFound.md:3-11); no answer
- * at all is the fault over Retry (ProfileUnreachable.md:3).
+ * at all is the fault over Retry (ProfileUnreachable.md:3), which stands until
+ * a Retry's read is late (`:19`).
  */
 @Composable
-private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+private fun ProfileUnread(state: ProfileUiState, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.x6, vertical = if (notFound) Space.x2 else Space.x4),
+            .padding(horizontal = Space.x6, vertical = if (state.notFound) Space.x2 else Space.x4),
     ) {
-        if (notFound) {
+        if (state.notFound) {
             EmptyState(
                 testTag = "profile_not_found",
                 title = stringResource(R.string.profile_not_found),
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-                ErrorLine(R.string.profile_refresh_fault, "profile_transport_error")
-                CograButton(
-                    text = stringResource(R.string.profile_more_retry),
-                    onClick = onRetry,
-                    kind = ButtonKind.Outlined,
-                    size = ButtonSize.Compact,
-                    testTag = "profile_retry",
-                    drawnBox = true,
-                )
+            RetriedFault(reading = state.loading, loadingTag = "profile_loading") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+                    ErrorLine(R.string.profile_refresh_fault, "profile_transport_error")
+                    CograButton(
+                        text = stringResource(R.string.profile_more_retry),
+                        // One read at a time: two could land out of order.
+                        onClick = { if (!state.loading) onRetry() },
+                        kind = ButtonKind.Outlined,
+                        size = ButtonSize.Compact,
+                        testTag = "profile_retry",
+                        drawnBox = true,
+                    )
+                }
             }
         }
     }

@@ -27,6 +27,7 @@ import com.cogra.domain.testing.testHashtag
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testSeenRecord
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -50,13 +51,19 @@ class TopicViewModelTest {
         var hashtagOutcome: Outcome<HashtagView?> = Outcome.Success(testHashtag(NAME))
         var contentOutcome: Outcome<List<TaggedContentView>> = Outcome.Success(emptyList())
 
+        /** Runs before the content's answer is given. */
+        var beforeContent: suspend () -> Unit = {}
+
         override suspend fun hashtag(name: String): Outcome<HashtagView?> = hashtagOutcome
 
         override suspend fun taggedContent(
             name: String,
             limit: Int?,
             includePending: Boolean,
-        ): Outcome<List<TaggedContentView>> = contentOutcome
+        ): Outcome<List<TaggedContentView>> {
+            beforeContent()
+            return contentOutcome
+        }
     }
 
     // Signed out: the tracker holds nothing and sends nothing, which no
@@ -305,6 +312,33 @@ class TopicViewModelTest {
         vm.refresh()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.transportFailed).isFalse()
+        assertThat(vm.state.value.content.map { it.id }).containsExactly("p-live")
+    }
+
+    // TagPage.md:121 — the page is one read: the fault stands over a Retry until both halves have answered.
+    @Test
+    fun aRetryKeepsTheFaultUntilTheWholePageHasAnswered() = runTest(dispatcher) {
+        topics.contentOutcome = Outcome.Failed(IllegalStateException("no route to host"))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.unread).isTrue()
+        assertThat(vm.state.value.retrying).isFalse()
+
+        val answer = CompletableDeferred<Unit>()
+        topics.beforeContent = { answer.await() }
+        topics.contentOutcome = Outcome.Success(listOf(liveRow))
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        // The name has answered, what carries it has not.
+        assertThat(vm.state.value.contentLoading).isTrue()
+        assertThat(vm.state.value.unread).isTrue()
+        assertThat(vm.state.value.retrying).isTrue()
+
+        answer.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.unread).isFalse()
+        assertThat(vm.state.value.retrying).isFalse()
         assertThat(vm.state.value.content.map { it.id }).containsExactly("p-live")
     }
 

@@ -173,6 +173,29 @@ class ResetNewLinkCheckTest {
         assertThat(expired).isEqualTo(0)
     }
 
+    // ResetNew.md:73: the fault until the new check is 200ms late, then the one word, and never a blank page.
+    @Test
+    fun theFaultStandsUntilARetryIsLateThenLoadingInItsPlace() {
+        show()
+        answer(noAnswer)
+        tag(RETRY).performClick()
+        advance(100)
+        theFaultStands(FAULT, UNCHECKED)
+        // A second press while the first is on its way asks nothing more.
+        tag(RETRY).performClick()
+        advance(FRAMES)
+        assertThat(asked).containsExactly(TOKEN, TOKEN)
+
+        advance(100)
+        assertThat(stands(FAULT)).isFalse()
+        assertThat(stands(RETRY)).isFalse()
+        tag(LOADING).assertIsDisplayed().assertTextEquals("Loading…")
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+
+        answer(refused(ErrorCode.RATE_LIMITED))
+        theFaultStands(LIMITED, "Too many tries. Wait a little, then try again.")
+    }
+
     // ResetNew.md:15, :59.
     @Test
     fun retryOnASpentLinkOpensResetExpiredAndNeverTheForm() {

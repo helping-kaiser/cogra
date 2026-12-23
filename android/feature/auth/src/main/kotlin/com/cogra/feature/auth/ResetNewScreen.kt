@@ -93,11 +93,16 @@ data class ResetNewUiState(
     val checked: Boolean = false,
     /** The check did not answer with the link: this stands in the form's place, over Retry. */
     val linkFault: ResetLinkFault? = null,
+    /** `Retry` is checking the link again; the fault is still the last answer. */
+    val rechecking: Boolean = false,
 ) {
     /** ResetNew.md:67 — Set the new password waits while either field is empty. */
     val waiting: Boolean get() = password.isEmpty() || confirm.isEmpty()
 
     val newPasswordLine: Int? get() = breachLine ?: passwordLine
+
+    /** The link's check is out, the first or a `Retry`'s. */
+    val checking: Boolean get() = !checked && !expired && (linkFault == null || rechecking)
 }
 
 /** Counted in Unicode scalar values, the unit every ruled length is stated in. */
@@ -148,8 +153,9 @@ class ResetNewViewModel @Inject constructor(
 
     /** `Retry` on the check's fault: the same link is checked again (ResetNew.md:15). */
     fun onRetry(token: String) {
-        if (_state.value.linkFault == null) return
-        _state.update { it.copy(linkFault = null) }
+        val state = _state.value
+        if (state.linkFault == null || state.rechecking) return
+        _state.update { it.copy(rechecking = true) }
         check(token)
     }
 
@@ -157,11 +163,12 @@ class ResetNewViewModel @Inject constructor(
         viewModelScope.launch {
             val outcome = account.passwordResetLinkCheck(token)
             _state.update {
+                val answered = it.copy(linkFault = null, rechecking = false)
                 when {
-                    outcome is Outcome.Success -> it.copy(checked = outcome.value, expired = !outcome.value)
+                    outcome is Outcome.Success -> answered.copy(checked = outcome.value, expired = !outcome.value)
                     outcome is Outcome.Refused && outcome.has(ErrorCode.RATE_LIMITED) ->
-                        it.copy(linkFault = ResetLinkFault.LIMITED)
-                    else -> it.copy(linkFault = ResetLinkFault.UNCHECKED)
+                        answered.copy(linkFault = ResetLinkFault.LIMITED)
+                    else -> answered.copy(linkFault = ResetLinkFault.UNCHECKED)
                 }
             }
         }
@@ -226,7 +233,7 @@ fun ResetNewRoute(
     if (!state.checked || state.expired) {
         ResetLinkCheckScreen(
             fault = state.linkFault,
-            waiting = !state.expired && state.linkFault == null,
+            waiting = state.checking,
             onRetry = { viewModel.onRetry(token) },
         )
         return
@@ -242,7 +249,8 @@ fun ResetNewRoute(
 /**
  * What stands before the form (ResetNew.md:5-15): nothing for the check's
  * first 200ms, then `Loading…` at the column's head; a check that did not
- * answer with the link reads its [fault] over an outlined `Retry`.
+ * answer with the link reads its [fault] over an outlined `Retry`, which
+ * leaves it standing until the new check is 200ms late (`:73`).
  */
 @Composable
 private fun ResetLinkCheckScreen(fault: ResetLinkFault?, waiting: Boolean, onRetry: () -> Unit) {
@@ -255,10 +263,10 @@ private fun ResetLinkCheckScreen(fault: ResetLinkFault?, waiting: Boolean, onRet
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 32.dp),
         ) {
-            if (fault != null) {
-                LinkFault(fault, onRetry)
-            } else if (late) {
+            if (late) {
                 LoadingState(testTag = (RESET / "loading").tag)
+            } else if (fault != null) {
+                LinkFault(fault, onRetry)
             }
         }
     }

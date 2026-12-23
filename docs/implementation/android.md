@@ -481,7 +481,10 @@ The Terms, the Privacy Policy and the Imprint are one reading page
 Settings rows, from each other's text and from the line of doors below. **The text is the API's, never the app's**:
 `Query.legalDocument` ([api-spec.md "Legal texts"](api-spec.md#legal-texts))
 serves it. A read that brings none says why over `Retry`, a server out of
-reach apart from one that answered with an error. The reader gets the version
+reach apart from one that answered with an error. That fault stands until the
+read `Retry` starts is 200 ms late, then `Loading…` stands in its place until
+the answer: what every first read's fault does (`RetriedFault`), on the reset
+link, a post, a profile and a tag page alike. The reader gets the version
 in force, in the app's language where it is published and in English
 otherwise (`core:domain`, `forReader`); one line above the text swaps between
 the German and the English of the same version, with nothing read again. The
@@ -526,7 +529,8 @@ it to its top.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form and over the other
-legal page, `Back to settings` over Settings. With nothing beneath it, the
+legal page, `Back to settings` over Settings. A trip that began at the join
+form keeps the form's door on every legal page it goes on to (`onward`). With nothing beneath it, the
 arrow opens the app's root, the feed signed in and the landing signed out. The
 join form's fields, passwords and date of birth included, stay in its own
 ViewModel under the page: in memory, never saved.
@@ -535,8 +539,8 @@ ViewModel under the page: in memory, never saved.
 text the Terms page shows, with `Accept` at its end
 (`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
 text and what waits, so the text never stands without its question; signed
-out, on the Privacy Policy, and from the join form whoever is signed in behind
-it, no account is asked for. The press names the
+out, on the Privacy Policy, and on the whole trip from the join form whoever
+is signed in behind it, no account is asked for. The press names the
 version shown, and an accepted one returns the reader to the page's door,
 whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
 result, the other doors have it on the shell's. A press that fails keeps the

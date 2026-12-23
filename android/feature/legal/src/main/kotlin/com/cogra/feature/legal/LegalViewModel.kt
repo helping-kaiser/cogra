@@ -35,7 +35,8 @@ import javax.inject.Inject
 sealed interface LegalUiState {
     data object Loading : LegalUiState
 
-    data class Failed(val fault: ReadFault) : LegalUiState
+    /** [reading]: a press of `Retry` is on its way, the fault still the last answer. */
+    data class Failed(val fault: ReadFault, val reading: Boolean = false) : LegalUiState
 
     /**
      * [toAccept]: the Terms version [text] is, while the reader still has to accept it.
@@ -125,10 +126,12 @@ class LegalViewModel @Inject constructor(
         _state.value = shown.copy(text = other, other = shown.text)
     }
 
-    /** The fault stands until the answer does (Terms.md:27); a press while one is on its way asks nothing more. */
+    /** Reads again under the fault (Terms.md:85); a press while one is on its way asks nothing more. */
     fun onRetry() {
         val request = asked ?: return
-        if (read?.isActive != true) read(request)
+        if (read?.isActive == true) return
+        _state.update { if (it is LegalUiState.Failed) it.copy(reading = true) else it }
+        read(request)
     }
 
     /**
