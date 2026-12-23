@@ -10,11 +10,12 @@
 //! reduces the act they belong to:
 //!
 //! - **Every version row of a removed act is blanked in place** — its
-//!   words, its title and description and its sensitive mark go, and its
-//!   `redaction_reason` says why. The row itself stays: it keeps its
-//!   place in the node's order, its landing coordinates and, for an edit
-//!   still in flight, its pending mark, so the record landing over it
-//!   later finds it and stamps its order onto a row that shows nothing.
+//!   words, its title and description, the description of each of its
+//!   pictures and its sensitive mark go, and its `redaction_reason` says
+//!   why. The row itself stays: it keeps its place in the node's order,
+//!   its landing coordinates and, for an edit still in flight, its
+//!   pending mark, so the record landing over it later finds it and
+//!   stamps its order onto a row that shows nothing.
 //! - **The head act also appends one tombstone row**, whose `created_at`
 //!   is the removal's own instant — the mark's moment, which no blanked
 //!   row can carry, since each keeps the instant it was authored at. It
@@ -23,9 +24,10 @@
 //!   gets; over a pending head it sorts below the pending row, which is
 //!   blanked and still the current version until its record lands.
 //!
-//! Nothing is deleted. The junction rows of a blanked version stay, the
-//! asset rows stay, and an asset leaves the live store only once
-//! `media_live_placed` sees no unredacted placement left.
+//! Nothing is deleted. The junction rows of a blanked version stay,
+//! emptied of their descriptions, the asset rows stay, and an asset
+//! leaves the live store only once `media_live_placed` sees no unredacted
+//! placement left.
 //!
 //! The post and comment halves are written twice for the reason
 //! `content`'s are: sqlx's macros take a string literal and nothing that
@@ -292,11 +294,52 @@ pub async fn tombstone_act(
         .await?
         .rows_affected(),
     };
+    clear_descriptions(conn, node).await?;
     let appended = !head.redacted && act.owns(head);
     if appended {
         append_tombstone(conn, node, head, reason).await?;
     }
     Ok(Tombstoned { blanked, appended })
+}
+
+/// Empties the picture descriptions on the node's tombstoned versions:
+/// they are the author's own text, held on the placement rather than on
+/// the version row. The placements stay.
+///
+/// Keyed on the tombstone rather than on the act, so it holds for every
+/// removed version of the node whichever call blanked it.
+async fn clear_descriptions(conn: &mut PgConnection, node: ContentNode) -> Result<(), sqlx::Error> {
+    match node {
+        ContentNode::Post(id) => {
+            sqlx::query!(
+                "UPDATE post_attachments a
+                 SET alt_text = NULL
+                 FROM post_versions v
+                 WHERE v.version_id = a.post_version_id
+                   AND v.post_id = $1
+                   AND v.redaction_reason IS NOT NULL
+                   AND a.alt_text IS NOT NULL",
+                id,
+            )
+            .execute(conn)
+            .await?;
+        }
+        ContentNode::Comment(id) => {
+            sqlx::query!(
+                "UPDATE comment_attachments a
+                 SET alt_text = NULL
+                 FROM comment_versions v
+                 WHERE v.version_id = a.comment_version_id
+                   AND v.comment_id = $1
+                   AND v.redaction_reason IS NOT NULL
+                   AND a.alt_text IS NOT NULL",
+                id,
+            )
+            .execute(conn)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 fn coordinates(order: Option<LandingOrder>) -> (Option<i64>, Option<i64>) {
