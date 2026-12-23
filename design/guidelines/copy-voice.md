@@ -1022,9 +1022,11 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
 
 - `Back to Saved` · `Back to History` · `Back to Notifications` — the
   three named surfaces, by their titles.
-- `Back to the stream` — from the reel (its score's trace, an author
-  chip, a tag or a reference from its tags-and-references sheet), the
-  stream's own common noun.
+- `Back to the stream` — from the reel: every page opened from the
+  stream itself or from a references or cited-by sheet raised over it
+  (its score's trace, an author chip, a tag, a reference, a citing
+  post), the stream's own common noun. A page reached from inside the
+  comments raised over it reads `Back to the comments`.
 - `Back to the opinions` — from a profile's opinions list
   (`@ada · Opinions`), the list named by what it holds.
 - `Share this post` — the share control everywhere it appears. The
