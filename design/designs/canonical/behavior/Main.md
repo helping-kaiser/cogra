@@ -70,6 +70,6 @@ WHEN tap a post's comment count -> the comments thread opens
 
 WHEN tap a post's share -> the platform's own share sheet opens
 
-ALWAYS the foot line is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it (proposed; the place waits for jakob)
+ALWAYS the foot line is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it (jakob 2026-12-23, D)
 
-WHEN press Imprint, Privacy Policy or Terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (proposed; the place waits for jakob)
+WHEN press Imprint, Privacy Policy or Terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-23, D)

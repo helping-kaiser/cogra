@@ -29,3 +29,7 @@ WHEN press Sign in or join GIVEN the invite link held no longer works -> JoinInv
 WHEN the guest signs in from the ask GIVEN the ask rose over an ask link's page -> the ask link's page comes back
 
 ALWAYS the three doors to the legal pages stay on the page beneath the scrim, where a press answers nothing until the gate closes
+
+ALWAYS a signed-out page whose list never ends carries the three doors to the legal pages, Imprint, Privacy Policy and Terms, as the last line of its collapsing top, leaving and returning with it (jakob 2026-12-23, D)
+
+ALWAYS the stream of reels and the crash screen carry no doors to the legal pages (jakob 2026-12-23, D)

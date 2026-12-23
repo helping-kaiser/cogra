@@ -118,9 +118,9 @@ ALWAYS a legal name nothing carries opens the tag page empty, reading Nothing ca
 
 ALWAYS a tagged post or comment removed under the platform's rules, by a passed proposal or by CoGra, stands as the author's removal does, its mark reading Removed under the platform's rules with the removal's date, GIVEN the feed's filter has Removed on
 
-ALWAYS tagPage.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (proposed; the place waits for jakob)
+ALWAYS tagPage.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it GIVEN the reader is a guest (jakob 2026-12-23, D)
 
-WHEN press tagPage.legal.imprint, tagPage.legal.privacy or tagPage.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (proposed; the place waits for jakob)
+WHEN press tagPage.legal.imprint, tagPage.legal.privacy or tagPage.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-23, D)
 
 ALWAYS no tagPage.legal stands GIVEN the reader is signed in
 

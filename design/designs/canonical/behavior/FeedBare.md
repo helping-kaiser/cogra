@@ -42,6 +42,6 @@ WHEN tap Feed on the bar GIVEN the feed stands at its top -> the feed refreshes
 
 ALWAYS the newer-version snackbar announces on this feed as on the member's, once per release on a cold open
 
-ALWAYS feed.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it (proposed; the place waits for jakob)
+ALWAYS feed.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and is the last line of the collapsing top, leaving and returning with it (jakob 2026-12-23, D)
 
-WHEN press feed.legal.imprint, feed.legal.privacy or feed.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (proposed; the place waits for jakob)
+WHEN press feed.legal.imprint, feed.legal.privacy or feed.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this page where the reader left it (jakob 2026-12-23, D)
