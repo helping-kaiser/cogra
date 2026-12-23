@@ -16,12 +16,14 @@ import com.cogra.crypto.HandshakeException
 import com.cogra.crypto.PreSignedProposal
 import com.cogra.crypto.WireException
 import com.cogra.crypto.decodeProposal
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
+import com.cogra.domain.faultClasses
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.store.IdentityStore
 import kotlinx.coroutines.delay
@@ -127,9 +129,9 @@ class WriteSigner @Inject constructor(
         }
         val key = actorKey()
         val refusal = intentRefusal(key.address(), prepared.map { it.canonicalProposal }, expected)
-        if (refusal != null) return prepared.map { write -> rejected(write.id, refusal) }
+        if (refusal != null) return prepared.map { write -> rejected(write.id, write.family, refusal) }
         return prepared.map { write ->
-            if (write.carried) keepCarried(write.id, write.canonicalProposal) else signOne(key, write)
+            if (write.carried) keepCarried(write.id, write.family, write.canonicalProposal) else signOne(key, write)
         }
     }
 
@@ -170,10 +172,10 @@ class WriteSigner @Inject constructor(
         }
         val key = actorKey()
         val refusal = intentRefusal(key.address(), batch.map { it.canonicalProposal }, expected)
-        if (refusal != null) return batch.map { staged -> rejected(staged.id, refusal) }
+        if (refusal != null) return batch.map { staged -> rejected(staged.id, staged.family, refusal) }
         return batch.map { staged ->
             if (staged.state == WriteState.CARRIED) {
-                keepCarried(staged.id, staged.canonicalProposal)
+                keepCarried(staged.id, staged.family, staged.canonicalProposal)
             } else {
                 signChecked(key, staged)
             }
@@ -202,7 +204,7 @@ class WriteSigner @Inject constructor(
         // released server-side and is checked against them again on the next
         // poll.
         val refusal = carriedRefusal(key.address(), batch)
-        if (refusal != null) return batch.map { staged -> rejected(staged.id, refusal) }
+        if (refusal != null) return batch.map { staged -> rejected(staged.id, staged.family, refusal) }
         val readiness = carriedGate.readiness(batch)
         if (readiness is CarriedLandingReadiness.NotReady) {
             return batch.map { staged ->
@@ -222,13 +224,13 @@ class WriteSigner @Inject constructor(
      * its digest, dependencies excluded — for the landing to sign against.
      * Nothing is pre-signed.
      */
-    private suspend fun keepCarried(id: String, canonicalProposal: ByteArray): WriteResult {
+    private suspend fun keepCarried(id: String, family: Family, canonicalProposal: ByteArray): WriteResult {
         val proposal = try {
             decodeProposal(canonicalProposal)
         } catch (e: WireException) {
             // Unreachable after the check decoded the same bytes; refused
             // rather than assumed.
-            return WriteResult.RejectedByDevice(id, e.message ?: "malformed proposal")
+            return deviceRefusal(id, family, DeviceRefusal(e, "malformed proposal"))
         }
         identity.saveCarriedExpectation(id, carriedDigest(proposal))
         return WriteResult.Carried(id)
@@ -239,10 +241,10 @@ class WriteSigner @Inject constructor(
      * prepare, or null when every write matches its kept expectation.
      * Dependencies are never compared: the landing completes them.
      */
-    private suspend fun carriedRefusal(author: String, batch: List<StagedWriteView>): String? {
+    private suspend fun carriedRefusal(author: String, batch: List<StagedWriteView>): DeviceRefusal? {
         for (staged in batch) {
             val kept = identity.carriedExpectation(staged.id)
-                ?: return "this device holds no prepare-time check for the released carried write"
+                ?: return DeviceRefusal("this device holds no prepare-time check for the released carried write")
             intentRefusal(author, listOf(staged.canonicalProposal), CarriedExpectation(kept))
                 ?.let { return it }
         }
@@ -275,7 +277,7 @@ class WriteSigner @Inject constructor(
         if (staged.family == Family.UNKNOWN) return unsupported(staged.id, "record family")
         val key = actorKey()
         val refusal = intentRefusal(key.address(), listOf(staged.canonicalProposal), intent)
-        if (refusal != null) return rejected(staged.id, refusal)
+        if (refusal != null) return rejected(staged.id, staged.family, refusal)
         return signChecked(key, staged)
     }
 
@@ -289,7 +291,7 @@ class WriteSigner @Inject constructor(
                     val step = try {
                         preSignStep(key, staged.canonicalProposal)
                     } catch (e: WireException) {
-                        return WriteResult.RejectedByDevice(staged.id, e.message ?: "malformed proposal")
+                        return deviceRefusal(staged.id, staged.family, DeviceRefusal(e, "malformed proposal"))
                     }
                     identity.saveHandshake(staged.id, step.pre)
                     when (val submitted = writes.submitProposal(staged.id, step.signatureBase64)) {
@@ -347,9 +349,9 @@ class WriteSigner @Inject constructor(
         ActorKey.fromSeed(identity.actorSeed() ?: throw NoActorKeyException())
 
     /** The device refused the write: nothing of it is signed, and its material is spent. */
-    private suspend fun rejected(id: String, reason: String): WriteResult {
+    private suspend fun rejected(id: String, family: Family, refusal: DeviceRefusal): WriteResult {
         identity.clearHandshake(id)
-        return WriteResult.RejectedByDevice(id, reason)
+        return deviceRefusal(id, family, refusal)
     }
 
     private suspend fun signOne(key: ActorKey, write: PreparedWriteView): WriteResult {
@@ -357,7 +359,7 @@ class WriteSigner @Inject constructor(
         val step = try {
             preSignStep(key, write.canonicalProposal)
         } catch (e: WireException) {
-            return WriteResult.RejectedByDevice(write.id, e.message ?: "malformed proposal")
+            return deviceRefusal(write.id, write.family, DeviceRefusal(e, "malformed proposal"))
         }
         identity.saveHandshake(write.id, step.pre)
         return when (val submitted = writes.submitProposal(write.id, step.signatureBase64)) {
@@ -465,10 +467,10 @@ class WriteSigner @Inject constructor(
             // The device refuses to sign; the material is spent — the
             // unapproved staging garbage-collects server-side.
             identity.clearHandshake(current.id)
-            return WriteResult.RejectedByDevice(current.id, e.message ?: "verification failed")
+            return deviceRefusal(current.id, current.family, DeviceRefusal(e, "verification failed"))
         } catch (e: WireException) {
             identity.clearHandshake(current.id)
-            return WriteResult.RejectedByDevice(current.id, e.message ?: "malformed verified act")
+            return deviceRefusal(current.id, current.family, DeviceRefusal(e, "malformed verified act"))
         }
         return when (val approved = writes.approveAct(current.id, witnessSignature)) {
             is Outcome.Success -> {
@@ -506,18 +508,36 @@ private fun preCommitmentSignature(pre: PreSignedProposal): String =
     java.util.Base64.getEncoder().encodeToString(com.cogra.crypto.encodePreCommitmentOf(pre))
 
 /**
+ * Why the device refuses a write: the [reason] its result carries, and what of
+ * it the log may say. An exception's words can quote the served proposal (an
+ * author's address, an identifier), so its classes stand in for them.
+ */
+internal class DeviceRefusal private constructor(val reason: String, val logged: String) {
+    /** A refusal in this file's own fixed words. */
+    constructor(reason: String) : this(reason, reason)
+
+    constructor(fault: Exception, step: String) : this(fault.message ?: step, "$step (${fault.faultClasses()})")
+}
+
+/** Ends write [id] as refused by this device, and writes down why. */
+private fun deviceRefusal(id: String, family: Family, refusal: DeviceRefusal): WriteResult {
+    CograLog.w("WriteSigner") { "this device refused a write of family ${family.name}: ${refusal.logged}" }
+    return WriteResult.RejectedByDevice(id, refusal.reason)
+}
+
+/**
  * Why the batch is not what [intent] says it must be, or null when it is.
  * A proposal that does not parse is a refusal too — the device cannot check
  * what it cannot read. [author] is this device's address.
  */
-internal fun intentRefusal(author: String, proposals: List<ByteArray>, intent: Intent): String? = try {
+internal fun intentRefusal(author: String, proposals: List<ByteArray>, intent: Intent): DeviceRefusal? = try {
     val batch = proposals.map { decodeProposal(it) }
     when (intent) {
         RegistrationExemption ->
             if (batch.all { it.body.family == Family.REGISTRATION }) {
                 null
             } else {
-                "only a Registration is exempt from the intent check"
+                DeviceRefusal("only a Registration is exempt from the intent check")
             }
         is Expectation -> {
             checkIntent(intent, author, batch)
@@ -529,11 +549,11 @@ internal fun intentRefusal(author: String, proposals: List<ByteArray>, intent: I
             if (batch.all { carriedDigest(it).contentEquals(intent.digest) }) {
                 null
             } else {
-                "the released carried write is not the one this device verified at its prepare"
+                DeviceRefusal("the released carried write is not the one this device verified at its prepare")
             }
     }
 } catch (e: IntentMismatchException) {
-    e.message ?: "the batch is not the gesture ordered"
+    DeviceRefusal(e, "the batch is not the gesture ordered")
 } catch (e: WireException) {
-    e.message ?: "malformed proposal"
+    DeviceRefusal(e, "malformed proposal")
 }
