@@ -590,7 +590,7 @@ private fun PeopleGroup(hidden: HiddenAccounts) {
 
 /**
  * THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS PHONE'S (#141): a group of its
- * own, because Reading's footnote promises "this device" and this does not.
+ * own, because Reading's "?" promises "this device" and this does not.
  * One switch, off by default, never a sheet — live in the app, since Play
  * has no web-only rule. No second line on or off and no footnote: a setting
  * that follows the account never says so (Settings.md:55, :57). Turned on, it
