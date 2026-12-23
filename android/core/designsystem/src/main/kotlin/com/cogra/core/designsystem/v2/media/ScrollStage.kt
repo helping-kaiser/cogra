@@ -187,30 +187,28 @@ internal data class StagePlace(
 internal class StageClip(val url: String?)
 
 /**
- * The clip on stage as its screen was left, for the return: whether it stands
- * still then. It does when the system had stopped it ([ScrollStage.stilled]),
- * and when the [headphones] came out while the reader was away.
+ * The clip on stage as its screen was left or a layer covered it, for the
+ * return: whether the [headphones] came out meanwhile, so that it is the
+ * device's stop ([DeviceStops]) and not the clip's turn to play on.
  *
  * Saved, because a page or a tab over the surface takes its stage with it.
  */
 internal class StageLeaving(
     private val headphones: Headphones? = null,
     private val clip: MutableState<String?> = mutableStateOf(null),
-    private val stilled: MutableState<Boolean> = mutableStateOf(false),
 ) {
-    /** [key]'s clip was on stage, standing still if [still]; an empty stage keeps what is still to be answered. */
-    fun left(key: Any?, still: Boolean) {
+    /** [key]'s clip was on stage; an empty stage keeps the clip still to be answered for. */
+    fun left(key: Any?) {
         headphones?.leaving()
         clip.value = (key as? StageClip)?.url ?: return
-        stilled.value = still
     }
 
-    /** Whether [key]'s clip, on stage now, stands still. The first clip on stage after the return settles it. */
-    fun stands(key: Any?): Boolean {
-        val left = clip.value ?: return false
-        clip.value = null
+    /** [key]'s clip is on stage now. The first one there after the return settles it. */
+    fun back(key: Any?) {
         val cameOut = headphones?.cameOut() == true
-        return (stilled.value || cameOut) && (key as? StageClip)?.url == left
+        val left = clip.value
+        clip.value = null
+        if (cameOut && left != null && (key as? StageClip)?.url == left) DeviceStops.stopped(left)
     }
 }
 
@@ -301,7 +299,7 @@ internal class ScrollStage(
         private set
 
     /** Whether the holder's clip stands still where it is: the opinion pad is over the surface. */
-    val paused: Boolean get() = padOver()
+    val paused: Boolean get() = padOver() || padHeld
 
     /** Whether autoplay is suppressed, as last asked: a clip that is not playing then wears its play disc. */
     var suppressed: Boolean by mutableStateOf(suppression())
@@ -312,12 +310,11 @@ internal class ScrollStage(
         private set
 
     /**
-     * The system stopped the holder's clip ([pausedBySystem]): it stays still
-     * through the pad's closing, a sheet's, and the reader's return
-     * ([StageLeaving]), for as long as it holds the stage. A clip scrolled back
-     * onto the stage starts as any does.
+     * The pad has been over the surface since the holder was noted for its
+     * lifting ([StageLeaving]); let go only once that is answered, so a clip the
+     * device stopped meanwhile never plays for a frame.
      */
-    var stilled: Boolean by mutableStateOf(false)
+    private var padHeld: Boolean by mutableStateOf(false)
 
     private var handStart: HandStart<Any>? = null
 
@@ -355,8 +352,7 @@ internal class ScrollStage(
     fun handStart(key: Any) {
         handStart = HandStart(key, qualifiedSinceTap = places[key]?.qualifies == true)
         rested = null
-        leaving.stands(null)
-        stilled = false
+        leaving.back(null)
         holder = key
     }
 
@@ -364,12 +360,14 @@ internal class ScrollStage(
      * The screen shows again after it was left. Suppressed, "NEVER a clip plays
      * AND the clip that was playing stands frozen on the frame it reached,
      * wearing its play disc" (Feed.md:87); otherwise the stage is as it was
-     * (:85), its clip still if the headphones came out meanwhile.
+     * (:85), its clip stopped if the headphones came out meanwhile.
      */
     fun returned() {
         suppressed = suppression()
         refused = null
-        if (holder != null && leaving.stands(holder)) stilled = true
+        if (holder != null) leaving.back(holder)
+        // The pad still stands over the clip: its lifting is a return too.
+        if (padHeld) leaving.left(holder)
         if (suppressed) rest()
     }
 
@@ -385,7 +383,7 @@ internal class ScrollStage(
             Reading(
                 places = if (suspended()) null else standing(),
                 resting = restingAtHardTop?.invoke() == true,
-                paused = paused,
+                paused = padOver(),
                 suppressed = suppressed,
             )
         }
@@ -395,11 +393,21 @@ internal class ScrollStage(
                 when {
                     now.places == null -> {
                         refused = null
-                        if (stilled) leaving.left(holder, still = true)
+                        leaving.left(holder)
+                        padHeld = false
                         rest()
                     }
 
-                    !now.paused -> decide(now.places, landed)
+                    now.paused -> if (!padHeld) {
+                        leaving.left(holder)
+                        padHeld = true
+                    }
+
+                    else -> {
+                        if (padHeld) leaving.back(holder)
+                        padHeld = false
+                        decide(now.places, landed)
+                    }
                 }
             }
     }
@@ -419,7 +427,7 @@ internal class ScrollStage(
             else -> {
                 handStart = null
                 rested = null
-                stilled = leaving.stands(next)
+                leaving.back(next)
                 holder = next
             }
         }
@@ -441,7 +449,6 @@ internal class ScrollStage(
         }
         holder = null
         handStart = null
-        stilled = false
     }
 
     /** One consistent read of the surface: who stands where, whether the list rests at its hard top, and the rest. */
@@ -503,13 +510,12 @@ internal fun rememberScrollStage(
     val context = LocalContext.current
     val headphones = rememberHeadphones()
     val clip = rememberSaveable { mutableStateOf<String?>(null) }
-    val stilled = rememberSaveable { mutableStateOf(false) }
-    val leaving = remember(headphones, clip, stilled) { StageLeaving(headphones, clip, stilled) }
+    val leaving = remember(headphones, clip) { StageLeaving(headphones, clip) }
     val stage = remember(list, hardTopReelects, layers, suppression, context, leaving) {
         ScrollStage(
             placedRows = list?.let { { it.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { item -> item.key } } },
             suspended = { covered.value },
-            padOver = { layers?.cover == SurfaceCover.Paused },
+            padOver = { layers?.padUp == true },
             suppression = { suppression.suppressed(context) },
             restingAtHardTop = list?.takeIf { hardTopReelects }
                 ?.let { { !it.isScrollInProgress && !it.canScrollBackward } },
@@ -524,7 +530,7 @@ internal fun rememberScrollStage(
         if (left.value) stage.returned()
         onStopOrDispose {
             left.value = true
-            leaving.left(stage.holder, still = stage.stilled)
+            leaving.left(stage.holder)
         }
     }
     return stage

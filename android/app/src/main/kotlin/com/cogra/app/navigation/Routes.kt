@@ -5,6 +5,7 @@ package com.cogra.app.navigation
 
 import com.cogra.feature.content.CHATS_FROM_FEED
 import com.cogra.feature.content.StreamOrigin
+import com.cogra.feature.legal.LegalDoor
 import kotlinx.serialization.Serializable
 
 /**
@@ -355,13 +356,13 @@ data class ChangeEmailLinked(val token: String)
 @Serializable
 data class About(val plainBack: Boolean = false)
 
-/** The Terms; [plainBack] when the join form's door opened them (Terms.md). */
+/** The Terms, opened from [door]: its arrow's words, and where an acceptance returns (TermsAccept.md). */
 @Serializable
-data class Terms(val plainBack: Boolean = false)
+data class Terms(val door: LegalDoor)
 
-/** The Privacy Policy; [plainBack] as the Terms carry it (Privacy.md). */
+/** The Privacy Policy, opened from [door] (Privacy.md). */
 @Serializable
-data class PrivacyPolicy(val plainBack: Boolean = false)
+data class PrivacyPolicy(val door: LegalDoor)
 
 /** The deletion's request screen (`DeleteAccount`), opened from the Settings row. */
 @Serializable

@@ -58,6 +58,9 @@ internal class DetailPlayback private constructor(
     /** What a surface binding the player now asserts (see the class note). */
     val bindPlays: Boolean get() = lastCover == null && plays
 
+    /** The clip plays on once nothing is in its way: it was playing, or its cover owes it the resume. */
+    val playsOn: Boolean get() = if (lastCover == null) plays else owed
+
     /** The fullscreen viewer shows the clip in this surface's stead. */
     private var lent = false
 
@@ -115,19 +118,22 @@ internal class DetailPlayback private constructor(
      * The reader is back. "GIVEN the device suppresses autoplay -> NEVER the
      * clip starts on its own" (:49, :57), whatever it was doing — read here, at
      * the return. An activity recreated by a turn hid nothing, so there the
-     * clip goes on as it was. [headphonesOut] while the reader was away stops it
-     * wherever they were ([Headphones]).
+     * clip goes on as it was.
      */
-    fun returned(suppressed: () -> Boolean, headphonesOut: Boolean = false) {
+    fun returned(suppressed: () -> Boolean) {
         if (!away) return
         away = false
         lent = false
-        val playsOn = plays || owed
-        val stays = headphonesOut || (hidden && playsOn && suppressed())
-        if (playsOn && stays) {
-            plays = false
-            owed = false
-        }
+        if (hidden && playsOn && suppressed()) deviceStopped()
+    }
+
+    /**
+     * Nothing plays the clip on but the reader: suppressed at the return, or its
+     * headphones came out while it was left or covered ([Headphones]).
+     */
+    fun deviceStopped() {
+        plays = false
+        owed = false
     }
 
     /** The fullscreen viewer took the clip over. */
