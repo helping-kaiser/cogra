@@ -119,6 +119,7 @@ private fun RemovedPlaceholderReasons() {
             RemovedPlaceholder(RemovalReason.Author, timestamp = "2h")
             RemovedPlaceholder(RemovalReason.Platform, timestamp = "20d")
             RemovedPlaceholder(RemovalReason.Account, timestamp = "3d")
+            RemovedPlaceholder(RemovalReason.AccountUnnamed)
         }
     }
 }
@@ -126,8 +127,8 @@ private fun RemovedPlaceholderReasons() {
 /**
  * The mark's own words for [this] reason — the placeholder's headline, and
  * what a quoted removed thing reads in its body's place (the score's trace
- * cover): the removed words never reach a quote. Null where who did it cannot
- * be named ([RemovalReason.AccountUnnamed]).
+ * cover): the removed words never reach a quote. Null where who did it is
+ * not known ([RemovalReason.AccountUnnamed]).
  */
 fun RemovalReason.headline(): String? = when (this) {
     RemovalReason.Author -> "Removed by its author"

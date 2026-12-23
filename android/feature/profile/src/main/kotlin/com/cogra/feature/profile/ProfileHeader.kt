@@ -103,13 +103,15 @@ internal fun ProfileHeader(
         Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), onFigures)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
-            // (ProfileDeleted.md:19), the person's deletion with its own moment in
-            // the one age ladder, as a removed post's mark reads its own. Where who
-            // did it cannot be named, the mark says neither who nor when.
-            val removal = profile.removal
+            // (ProfileDeleted.md:19): the person's line and the deletion's own moment,
+            // in the one age ladder, only where the server says the person did it.
+            // Until it says who, and for an agent this build cannot name, the body
+            // stands alone (jakob 2026-12-23, record 139): the redacted name by
+            // itself names nobody.
+            val own = profile.removal?.takeIf { it.by == AccountRemovalAgent.HOLDER }
             RemovedPlaceholder(
-                reason = accountRemovalReason(removal?.by),
-                timestamp = removal?.takeIf { it.by == AccountRemovalAgent.HOLDER }?.let { ageLadder(it.at, now) },
+                reason = if (own != null) RemovalReason.Account else RemovalReason.AccountUnnamed,
+                timestamp = own?.let { ageLadder(it.at, now) },
                 node = node / "removalMark",
             )
         } else {
@@ -125,16 +127,6 @@ internal fun ProfileHeader(
             under()
         }
     }
-}
-
-/**
- * Whose deletion the mark names. With no removal served (a deletion still
- * running) it reads the person's line, with no moment to give; an agent this
- * build cannot name is never given the person's line.
- */
-private fun accountRemovalReason(by: AccountRemovalAgent?): RemovalReason = when (by) {
-    AccountRemovalAgent.HOLDER, null -> RemovalReason.Account
-    AccountRemovalAgent.UNKNOWN -> RemovalReason.AccountUnnamed
 }
 
 /**

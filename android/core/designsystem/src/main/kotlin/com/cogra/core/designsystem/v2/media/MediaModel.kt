@@ -53,9 +53,9 @@ data class MediaItem(
  *
  * [Account] is the third mark (`SensitiveVeil.jsx` `REASONS.account`): a whole
  * account deleted by the person who had it, standing in a profile's bio place.
- * [AccountUnnamed] is that mark where who deleted the account is a value this
- * build cannot name: it says nothing of who, neither the person's choice nor a
- * verdict.
+ * [AccountUnnamed] is that mark where the server has not said who deleted the
+ * account, or names an agent this build does not know: its body alone, neither
+ * the person's choice nor a verdict.
  */
 enum class RemovalReason { Author, Platform, Account, AccountUnnamed }
 
