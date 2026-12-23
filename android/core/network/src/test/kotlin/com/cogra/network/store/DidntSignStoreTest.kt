@@ -26,6 +26,7 @@ import com.cogra.domain.testing.FakeDeviceData
 import com.cogra.domain.testing.FakeExploreDeviceStore
 import com.cogra.domain.testing.ThrowingSessionRepository
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -714,5 +715,91 @@ class DidntSignStoreTest {
 
         assertThat(store.entries(A)).isEmpty()
         assertThat(store.cardNames()).containsExactly("newer post", "a reply", "a vouch").inOrder()
+    }
+
+    /**
+     * docs/implementation/android.md "Degrade, never crash": a value that will
+     * not decode reads as absent, stays where it is, and sets the storage-loss
+     * mark, on every read of it.
+     */
+    @Test
+    fun aDamagedValueReadsAsNothingStaysInPlaceAndMarksTheLossOnEveryRead() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val health = StorageHealthImpl(w.counter)
+        val reads = listOf<suspend () -> Any?>(
+            { store.entries(A).ifEmpty { null } },
+            { store.watch().first().ifEmpty { null } },
+            { store.watchCards().first().ifEmpty { null } },
+            { store.newestPress(A, DidntSignKind.PROFILE_CHANGE) },
+        )
+        val damaged = listOf("not json", "", "null", """{"rows":[{"id":"r1"}]}""", """[{"id":"r1"}]""")
+        reads.forEachIndexed { i, read ->
+            damaged.forEach { text ->
+                // Padded, so each read meets a value of its own.
+                val value = text + " ".repeat(i)
+                w.encrypted.put(didntSignKey(A), value.encodeToByteArray())
+                assertWithMessage("read $i of $text").that(read()).isNull()
+                assertWithMessage("read $i of $text").that(health.storageLost.first()).isTrue()
+                assertThat(w.encrypted.get(didntSignKey(A))?.decodeToString()).isEqualTo(value)
+                health.acknowledge()
+            }
+        }
+    }
+
+    /** The notice is one-time (android.md, the same lines), though the value stays in place. */
+    @Test
+    fun anAcknowledgedLossIsNotToldAgain() = runTest {
+        val w = world()
+        w.signIn(A)
+        val health = StorageHealthImpl(w.counter)
+        w.encrypted.put(didntSignKey(A), "not json".encodeToByteArray())
+        w.rows().entries(A)
+        assertThat(health.storageLost.first()).isTrue()
+        health.acknowledge()
+
+        w.rows().entries(A)
+        w.rows().watch().first()
+        w.rows().watchCards().first()
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    /** Each write reads inside its own edit: what it replaces there is marked, though nothing read it before. */
+    @Test
+    fun aWriteOverADamagedValueMarksTheLossAndLands() = runTest {
+        val writes = listOf<suspend (DidntSignStoreImpl) -> Unit>(
+            { it.add(A, row("new", 1), DidntSignState.FAILED, null) },
+            { it.raiseCard(A, DidntSignKind.POST, "a post", at = 10) },
+            { it.supersede(A, DidntSignKind.PROFILE_CHANGE, at = 20) },
+        )
+        val w = world()
+        val health = StorageHealthImpl(w.counter)
+        writes.forEachIndexed { i, write ->
+            w.encrypted.put(didntSignKey(A), "not json $i".encodeToByteArray())
+            write(w.rows())
+            assertWithMessage("write $i").that(health.storageLost.first()).isTrue()
+            assertWithMessage("write $i").that(w.encrypted.get(didntSignKey(A))?.decodeToString()).startsWith("{")
+            health.acknowledge()
+        }
+    }
+
+    /** Nothing stored, a readable value, the older bare list, and a kind a newer build wrote are no loss of storage. */
+    @Test
+    fun anAbsentAReadableAndANewerBuildsValueMarkNoLoss() = runTest {
+        val w = world()
+        w.signIn(A)
+        val store = w.rows()
+        val health = StorageHealthImpl(w.counter)
+        assertThat(store.entries(A)).isEmpty()
+        store.add(A, row("mine", 1), DidntSignState.FAILED, null)
+        assertThat(store.names(A)).containsExactly("mine")
+
+        val later = """[{"id":"r1","kind":"LATER","name":"n","mark":{"kind":"comment"},"pressedAt":1,""" +
+            """"order":1,"state":"FAILED","retry":{"kind":"none"},"rev":0}]"""
+        w.encrypted.put(didntSignKey(A), later.encodeToByteArray())
+        assertThat(store.entries(A)).isEmpty()
+        assertThat(store.watch().first()).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
     }
 }

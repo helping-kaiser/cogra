@@ -6,12 +6,15 @@
 package com.cogra.network.store
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceTarget
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,9 +46,11 @@ class KeptPickStoreTest {
 
     private val file by lazy { File(tmp.newFolder(), "test.preferences_pb") }
 
-    private val store: EncryptedStore by lazy {
-        EncryptedStore(PreferenceDataStoreFactory.create(scope = scope) { file }, KeptPickCipher())
-    }
+    private val dataStore by lazy { PreferenceDataStoreFactory.create(scope = scope) { file } }
+
+    private val store: EncryptedStore by lazy { EncryptedStore(dataStore, KeptPickCipher()) }
+
+    private val health by lazy { StorageHealthImpl(dataStore) }
 
     private val tokens by lazy { TokenStoreImpl(store) }
 
@@ -117,5 +122,115 @@ class KeptPickStoreTest {
         kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
         IdentityStoreImpl(store, tokens).purgeCustodySet()
         assertThat(kept.list()).isEmpty()
+    }
+
+    /**
+     * docs/implementation/android.md "Degrade, never crash": a value that will
+     * not decode reads as absent, stays where it is, and sets the storage-loss
+     * mark, whatever shape the damage has.
+     */
+    @Test
+    fun aDamagedValueReadsAsNoPicksStaysInPlaceAndMarksTheLoss() = runTest {
+        DAMAGED.forEachIndexed { i, damaged ->
+            val account = "acct-$i"
+            signIn(account)
+            store.put(keptPicksKey(account), damaged.encodeToByteArray())
+
+            assertWithMessage(damaged).that(kept.list()).isEmpty()
+            assertWithMessage(damaged).that(health.storageLost.first()).isTrue()
+            assertWithMessage(damaged).that(store.get(keptPicksKey(account))?.decodeToString()).isEqualTo(damaged)
+            health.acknowledge()
+        }
+    }
+
+    @Test
+    fun theLiveReadOfADamagedValueMarksTheLossToo() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), DAMAGED.first().encodeToByteArray())
+        assertThat(kept.watch().first()).isEmpty()
+        assertThat(health.storageLost.first()).isTrue()
+    }
+
+    /**
+     * The notice is ONE-TIME (android.md, the same lines): the value stays in
+     * place, so a later read, or a fresh store over the same file, must not
+     * raise a loss the reader has already acknowledged. New damage is told anew.
+     */
+    @Test
+    fun anAcknowledgedLossIsNotToldAgainUntilTheValueIsDamagedAnew() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        kept.list()
+        assertThat(health.storageLost.first()).isTrue()
+        health.acknowledge()
+
+        kept.list()
+        kept.watch().first()
+        KeptPickStoreImpl(store, tokens).list()
+        assertThat(health.storageLost.first()).isFalse()
+
+        store.put(keptPicksKey("acct-1"), "damaged anew".encodeToByteArray())
+        kept.list()
+        assertThat(health.storageLost.first()).isTrue()
+    }
+
+    /** A keep reads the list inside its own edit: what it replaces there is marked, though nothing read it before. */
+    @Test
+    fun aKeepOverADamagedValueMarksTheLossAndKeepsTheNewPick() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
+        assertThat(health.storageLost.first()).isTrue()
+        assertThat(kept.list().map { it.target }).containsExactly(post)
+    }
+
+    @Test
+    fun aKeepOverAValueThatWillNotOpenMarksTheLoss() = runTest {
+        signIn("acct-1")
+        dataStore.edit { it[stringPreferencesKey(keptPicksKey("acct-1"))] = "not base64!" }
+        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
+        assertThat(health.storageLost.first()).isTrue()
+        assertThat(kept.list().map { it.target }).containsExactly(post)
+    }
+
+    /** A drop that read nothing takes nothing away: the damaged value stays, and is marked. */
+    @Test
+    fun aDropOverADamagedValueLeavesItInPlaceAndMarksTheLoss() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        kept.drop(listOf(post), KeptFamily.OPINION)
+        assertThat(store.get(keptPicksKey("acct-1"))?.decodeToString()).isEqualTo("not json")
+        assertThat(health.storageLost.first()).isTrue()
+    }
+
+    /** Nothing kept, a readable list, and a row a newer build wrote are no loss of storage. */
+    @Test
+    fun anAbsentAReadableAndANewerBuildsValueMarkNoLoss() = runTest {
+        signIn("acct-1")
+        assertThat(kept.list()).isEmpty()
+        kept.drop(listOf(post), KeptFamily.OPINION)
+        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
+        assertThat(kept.list()).hasSize(1)
+
+        store.put(
+            keptPicksKey("acct-1"),
+            """[{"address":"node","id":"p","pDirected":0.1,"pInterest":0.1,"family":"LATER","keptAt":1}]"""
+                .encodeToByteArray(),
+        )
+        assertThat(kept.list()).isEmpty()
+        assertThat(kept.watch().first()).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    private companion object {
+        /** Not JSON, cut short, empty, the wrong shape, and a row without its parts. */
+        val DAMAGED = listOf(
+            "not json",
+            """[{"address":"node","id":"p"""",
+            "",
+            """{"rows":[]}""",
+            "null",
+            """[{"address":"node","id":"p"}]""",
+        )
     }
 }
