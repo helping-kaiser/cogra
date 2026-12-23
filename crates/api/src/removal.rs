@@ -189,11 +189,25 @@ pub async fn remove_content<B: L1Boundary>(
         record,
         include_revisions,
     };
-    sweep_chain(boundary, pool, areas, &chain, node, store::AUTHOR_REMOVAL).await
+    let viewer = viewer.to_string();
+    let trigger = Trigger {
+        reason: store::AUTHOR_REMOVAL,
+        redacted_by: &viewer,
+    };
+    sweep_chain(boundary, pool, areas, &chain, node, trigger).await
+}
+
+/// What a removal writes beside each act it reduces: the reason on the
+/// archive unit and the tombstones, and who the archive names as the one
+/// who removed.
+#[derive(Debug, Clone, Copy)]
+pub struct Trigger<'a> {
+    pub reason: &'a str,
+    pub redacted_by: &'a str,
 }
 
 /// Removes the whole chain `author` wrote on one content node, under
-/// `reason` — the account deletion's content sweep (erasure.md §2
+/// `trigger` — the account deletion's content sweep (erasure.md §2
 /// "Content-level"), which owes no authorship check: the executor read
 /// the node off the author's own records. Every revision goes, landed and
 /// in flight, exactly as `removeContent` with `includeRevisions` takes it.
@@ -206,7 +220,7 @@ pub async fn remove_authored_chain<B: L1Boundary>(
     address: &str,
     family: Family,
     node: &str,
-    reason: &str,
+    trigger: Trigger<'_>,
 ) -> Result<Removed, RemovalError> {
     if !removable(family) {
         return Err(RemovalError::OutOfScope(family.as_str().to_string()));
@@ -220,7 +234,7 @@ pub async fn remove_authored_chain<B: L1Boundary>(
         record: "",
         include_revisions: true,
     };
-    sweep_chain(boundary, pool, areas, &chain, entity, reason).await
+    sweep_chain(boundary, pool, areas, &chain, entity, trigger).await
 }
 
 /// The display row a content node's version rows hang off — None for a
@@ -243,16 +257,18 @@ async fn content_node(
 /// Works one chain's scope act by act — each its own transaction of
 /// reduction, display tombstones and media hold, widened for edits staged
 /// under it — then releases the substrate's residue and the held bytes.
-/// `reason` is the archive's and the tombstones' trigger; the chain's
-/// author is the initiator.
 async fn sweep_chain<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     areas: &MediaAreas,
     chain: &Chain<'_>,
     node: Option<ContentNode>,
-    reason: &str,
+    trigger: Trigger<'_>,
 ) -> Result<Removed, RemovalError> {
+    let Trigger {
+        reason,
+        redacted_by,
+    } = trigger;
     let viewer = chain.viewer;
     let include_revisions = chain.include_revisions;
     let mut conn = pool.acquire().await?;
@@ -262,7 +278,6 @@ async fn sweep_chain<B: L1Boundary>(
         return Err(RemovalError::Carried(carried.act_id.clone()));
     }
 
-    let redacted_by = viewer.to_string();
     let mut done: Vec<(String, Redacted)> = Vec::with_capacity(scope.len());
     let mut finished: HashSet<String> = HashSet::new();
     let mut widenings = 0;
@@ -280,7 +295,7 @@ async fn sweep_chain<B: L1Boundary>(
             actor_id: viewer,
             act_id: &act.act_id,
             reason,
-            redacted_by: &redacted_by,
+            redacted_by,
         };
         let mut tx = pool.begin().await?;
         let reduced = redaction::reduce_in(&mut tx, &r).await?;

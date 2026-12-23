@@ -2,7 +2,8 @@
 //!
 //! The store half of an account deletion's execution (erasure.md §2, §5
 //! step 4, §6; auth.md "Self-service deletion"): what runs once a
-//! confirmed deletion's grace has passed. The executor in `api` drives it
+//! confirmed deletion's grace has passed, or once CoGra deleted the account
+//! itself (auth.md "Deletion by CoGra"). The executor in `api` drives it
 //! in three motions, each resumable:
 //!
 //! 1. **The claim** ([`claim`]) — one transaction, the point of no
@@ -36,10 +37,10 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::PgPool;
-use crate::auth::{self, RevokedReason};
+use crate::auth::{self, DeletionPath, RevokedReason};
 use crate::content::LandingOrder;
-use crate::freeze::{self, FreezeKind};
-use crate::removal::{ACCOUNT_REMOVAL, ActRows};
+use crate::freeze::{self, Freeze, FreezeKind};
+use crate::removal::{ACCOUNT_REMOVAL, ActRows, PlatformCause};
 use crate::retention;
 
 type Timestamp = chrono::DateTime<chrono::Utc>;
@@ -64,6 +65,37 @@ pub struct Execution {
     pub include_content: bool,
     /// The claim's moment.
     pub executed_at: Timestamp,
+    /// Why CoGra deleted the account; None when the holder did.
+    pub cause: Option<PlatformCause>,
+}
+
+impl Execution {
+    /// The archive and tombstone reason of everything this deletion
+    /// removes, on every step, so a resumed run writes the one its claim
+    /// recorded.
+    pub fn reason(&self) -> &'static str {
+        self.cause
+            .map_or(ACCOUNT_REMOVAL, PlatformCause::removal_reason)
+    }
+
+    /// Who the archive names as the one who removed: the account itself,
+    /// or CoGra by its fixed name, and never who ran the command.
+    pub fn redacted_by(&self) -> String {
+        match self.cause {
+            None => self.user_id.to_string(),
+            Some(_) => "cogra".to_string(),
+        }
+    }
+}
+
+/// A deletion row's cause; the decode is fallible.
+fn decode_cause(cause: Option<String>) -> Result<Option<PlatformCause>, sqlx::Error> {
+    cause
+        .map(|c| {
+            PlatformCause::parse(&c)
+                .ok_or_else(|| sqlx::Error::Decode(format!("unknown deletion cause {c:?}").into()))
+        })
+        .transpose()
 }
 
 /// The accounts whose confirmed deletion is due — oldest deadline first,
@@ -93,10 +125,9 @@ pub async fn due(pool: &PgPool, limit: i64) -> Result<Vec<Uuid>, sqlx::Error> {
 /// stopped between the claim and the close. Their accounts still carry
 /// their own handle, which the close redacts last.
 pub async fn incomplete(pool: &PgPool) -> Result<Vec<Execution>, sqlx::Error> {
-    sqlx::query_as!(
-        Execution,
-        r#"SELECT d.id AS deletion_id, d.user_id, a.realization_address AS address,
-                  d.include_content, d.executed_at AS "executed_at!"
+    sqlx::query!(
+        r#"SELECT d.id, d.user_id, a.realization_address,
+                  d.include_content, d.executed_at AS "executed_at!", d.cause
            FROM auth_account_deletions d
            JOIN actors a ON a.id = d.user_id
            WHERE d.executed_at IS NOT NULL
@@ -104,7 +135,19 @@ pub async fn incomplete(pool: &PgPool) -> Result<Vec<Execution>, sqlx::Error> {
            ORDER BY d.executed_at"#,
     )
     .fetch_all(pool)
-    .await
+    .await?
+    .into_iter()
+    .map(|r| {
+        Ok(Execution {
+            deletion_id: r.id,
+            user_id: r.user_id,
+            address: r.realization_address,
+            include_content: r.include_content,
+            executed_at: r.executed_at,
+            cause: decode_cause(r.cause)?,
+        })
+    })
+    .collect()
 }
 
 /// Claims the account's due deletion and forgets its identity
@@ -168,6 +211,187 @@ pub async fn claim(pool: &PgPool, user_id: Uuid) -> Result<Option<Execution>, sq
         address,
         include_content: row.include_content,
         executed_at,
+        cause: None,
+    }))
+}
+
+/// A deletion that was carried out, the holder's or CoGra's: when it was
+/// claimed, by whom, and whether the executor closed it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExecutedDeletion {
+    pub executed_at: Timestamp,
+    /// Why CoGra deleted the account; None when the holder did.
+    pub cause: Option<PlatformCause>,
+    /// False while the executor still has content to remove.
+    pub finished: bool,
+}
+
+/// The account's executed deletion; None while the account stands.
+pub async fn executed(
+    executor: impl sqlx::PgExecutor<'_>,
+    user_id: Uuid,
+) -> Result<Option<ExecutedDeletion>, sqlx::Error> {
+    sqlx::query!(
+        r#"SELECT d.executed_at AS "executed_at!", d.cause,
+                  a.handle = 'redacted-user-' || a.id::text AS "finished!"
+           FROM auth_account_deletions d
+           JOIN actors a ON a.id = d.user_id
+           WHERE d.user_id = $1 AND d.executed_at IS NOT NULL
+           ORDER BY d.executed_at DESC
+           LIMIT 1"#,
+        user_id,
+    )
+    .fetch_optional(executor)
+    .await?
+    .map(|r| {
+        Ok(ExecutedDeletion {
+            executed_at: r.executed_at,
+            cause: decode_cause(r.cause)?,
+            finished: r.finished,
+        })
+    })
+    .transpose()
+}
+
+/// Why CoGra may not delete this account now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlatformRefusal {
+    /// No account with a login has this id.
+    NoAccount,
+    /// A system actor, or the Genesis Moderator, whose key CoGra holds.
+    NotAMember,
+    /// A deletion was carried out already, finished or not.
+    Executed(ExecutedDeletion),
+    /// Only a frozen account is deleted, so that nothing is written, sent
+    /// or cancelled while the operator decides.
+    NotFrozen,
+    /// A legal hold keeps everything of the account.
+    Held(Freeze),
+    /// The holder's own deletion is confirmed and carried out on this day.
+    HolderConfirmed { due: Timestamp },
+    /// The account's Registration was sent to Layer 1 and has not landed.
+    InFlight,
+    /// An applicant with nothing on Layer 1: there is no public account to
+    /// mark as deleted.
+    NothingPublic,
+}
+
+/// Whether CoGra could delete the account now, asked before the operator
+/// confirms. A read only: [`claim_for_platform`] asks again under the lock.
+pub async fn platform_refusal(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> Result<Option<PlatformRefusal>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    refuse_platform(&mut tx, user_id).await
+}
+
+/// The one derivation both askers share. It takes the locks [`claim`]
+/// takes, in the same order: the account, then the standing deletion row,
+/// so a hold, a confirm or another claim either committed first and is
+/// seen here, or waits.
+async fn refuse_platform(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Option<PlatformRefusal>, sqlx::Error> {
+    let locked = auth::lock_account(&mut *conn, user_id).await?;
+    let Some(actor) = sqlx::query!(
+        r#"SELECT kind, EXISTS(
+                      SELECT 1 FROM system_actor_keys k WHERE k.actor_id = a.id
+                  ) AS "custodied!"
+           FROM actors a WHERE id = $1"#,
+        user_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    else {
+        return Ok(Some(PlatformRefusal::NoAccount));
+    };
+    if actor.kind != "user" || actor.custodied {
+        return Ok(Some(PlatformRefusal::NotAMember));
+    }
+    if let Some(executed) = executed(&mut *conn, user_id).await? {
+        return Ok(Some(PlatformRefusal::Executed(executed)));
+    }
+    if !locked || !freeze::has_login(&mut *conn, user_id).await? {
+        return Ok(Some(PlatformRefusal::NoAccount));
+    }
+    match freeze::standing(&mut *conn, user_id).await? {
+        None => return Ok(Some(PlatformRefusal::NotFrozen)),
+        Some(f) if f.kind == FreezeKind::Hold => return Ok(Some(PlatformRefusal::Held(f))),
+        Some(_) => {}
+    }
+    let due = sqlx::query_scalar!(
+        "SELECT scheduled_for FROM auth_account_deletions
+         WHERE user_id = $1
+           AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL
+         FOR UPDATE",
+        user_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .flatten();
+    if let Some(due) = due {
+        return Ok(Some(PlatformRefusal::HolderConfirmed { due }));
+    }
+    Ok(match auth::deletion_path(&mut *conn, user_id).await? {
+        Some(DeletionPath::ByLink) => None,
+        Some(DeletionPath::Locked) => Some(PlatformRefusal::InFlight),
+        Some(DeletionPath::Immediate) => Some(PlatformRefusal::NothingPublic),
+        None => Some(PlatformRefusal::NoAccount),
+    })
+}
+
+/// Deletes the account as CoGra's own act (auth.md "Deletion by CoGra"):
+/// the point of no return of [`claim`], without a link and without a
+/// grace. One transaction refuses, or ends the holder's unconfirmed
+/// request, writes the deletion claimed with its `cause`, and forgets the
+/// identity association. The content always goes too. The executor finds
+/// the row in [`incomplete`] and finishes it.
+pub async fn claim_for_platform(
+    pool: &PgPool,
+    user_id: Uuid,
+    cause: PlatformCause,
+) -> Result<Result<Execution, PlatformRefusal>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    if let Some(refusal) = refuse_platform(&mut tx, user_id).await? {
+        return Ok(Err(refusal));
+    }
+    sqlx::query!(
+        "UPDATE auth_account_deletions SET superseded_at = NOW()
+         WHERE user_id = $1
+           AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL",
+        user_id,
+    )
+    .execute(&mut *tx)
+    .await?;
+    let row = sqlx::query!(
+        r#"INSERT INTO auth_account_deletions
+               (user_id, cause, include_content, token_expires_at,
+                confirmed_at, scheduled_for, executed_at)
+           SELECT $1, $2, TRUE, t.at, t.at, t.at, t.at
+           FROM (SELECT clock_timestamp() AS at) t
+           RETURNING id, executed_at AS "executed_at!""#,
+        user_id,
+        cause.as_str(),
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    forget_identity(&mut tx, user_id).await?;
+    let address = sqlx::query_scalar!(
+        "SELECT realization_address FROM actors WHERE id = $1",
+        user_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Ok(Execution {
+        deletion_id: row.id,
+        user_id,
+        address,
+        include_content: true,
+        executed_at: row.executed_at,
+        cause: Some(cause),
     }))
 }
 
@@ -342,7 +566,8 @@ pub async fn authored_content_nodes(
 
 /// Blanks the profile rows one Registration act owns, on that act's
 /// redaction transaction — display name emptied, bio, avatar and website
-/// cleared, the reason set (data-model.md "Display-content versioning").
+/// cleared, the deletion's `reason` set (data-model.md "Display-content
+/// versioning").
 /// The rows stay, with their coordinates and their pending mark, so an
 /// update landing later lands onto a row that shows nothing. Returns the
 /// rows blanked; a blanked row is not touched again.
@@ -350,6 +575,7 @@ pub async fn blank_profile_rows(
     tx: &mut Transaction<'_, Postgres>,
     actor_id: Uuid,
     act: &ActRows,
+    reason: &str,
 ) -> Result<u64, sqlx::Error> {
     if act.is_empty() {
         return Ok(0);
@@ -363,7 +589,7 @@ pub async fn blank_profile_rows(
            AND ((landed_epoch = $3 AND position = $4)
                 OR created_at = $5)",
         actor_id,
-        ACCOUNT_REMOVAL,
+        reason,
         order.map(|o| o.landed_epoch),
         order.map(|o| o.position),
         act.instant,
@@ -433,12 +659,12 @@ pub async fn close(pool: &PgPool, execution: &Execution) -> Result<Closed, sqlx:
            WHERE v.version_id = o.version_id
            RETURNING o.avatar_id"#,
         user_id,
-        ACCOUNT_REMOVAL,
+        execution.reason(),
     )
     .fetch_all(&mut *tx)
     .await?;
     let avatars: Vec<Uuid> = avatars.into_iter().flatten().collect();
-    let tombstoned = append_profile_tombstone(&mut tx, user_id, execution.executed_at).await?;
+    let tombstoned = append_profile_tombstone(&mut tx, execution).await?;
     sqlx::query!(
         "UPDATE actors SET handle = $2 WHERE id = $1",
         user_id,
@@ -512,14 +738,14 @@ async fn delete_private_state(conn: &mut PgConnection, user_id: Uuid) -> Result<
 }
 
 /// Appends the profile tombstone unless this execution wrote it already —
-/// a row carrying the account-deletion reason authored at or after the
+/// a row carrying the deletion's reason authored at or after the
 /// claim, which no blanked row can be: each keeps the instant it was
 /// authored at, and nothing is authored for the account after the claim.
 async fn append_profile_tombstone(
     conn: &mut PgConnection,
-    user_id: Uuid,
-    executed_at: Timestamp,
+    execution: &Execution,
 ) -> Result<bool, sqlx::Error> {
+    let user_id = execution.user_id;
     let written = sqlx::query_scalar!(
         r#"SELECT EXISTS(
                SELECT 1 FROM actor_profile_versions
@@ -527,8 +753,8 @@ async fn append_profile_tombstone(
                  AND created_at >= $3
            ) AS "exists!""#,
         user_id,
-        ACCOUNT_REMOVAL,
-        executed_at,
+        execution.reason(),
+        execution.executed_at,
     )
     .fetch_one(&mut *conn)
     .await?;
@@ -554,7 +780,7 @@ async fn append_profile_tombstone(
              (actor_id, display_name, redaction_reason, landed_epoch, position)
          VALUES ($1, '', $2, $3, $4)",
         user_id,
-        ACCOUNT_REMOVAL,
+        execution.reason(),
         epoch,
         position,
     )
