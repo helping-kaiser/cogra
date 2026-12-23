@@ -172,7 +172,9 @@ fun CommentsSheetRoute(
     aimReply: Boolean = false,
     viewModel: CommentsViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val held by viewModel.state.collectAsStateWithLifecycle()
+    // THE THREAD AS THE READER SEES IT, the hidden people's comments out of it.
+    val state = remember(held) { held.shown() }
     LaunchedEffect(postId) { viewModel.start(postId) }
     LaunchedEffect(signedIn) { viewModel.onSession(signedIn) }
     LaunchedEffect(postId, landOn) { landOn?.let(viewModel.landing::landOn) }
@@ -281,12 +283,6 @@ internal fun AimedReply(
     }
 }
 
-/** [id]'s comment where the thread holds it — a top-level comment or an unfolded reply. */
-internal fun CommentsUiState.standing(id: String): CommentView? =
-    comments.firstOrNull { it.id == id } ?: replyThreads.values.firstNotNullOfOrNull { thread ->
-        thread.items.firstOrNull { it.id == id }
-    }
-
 /**
  * THE THREAD IS A SHEET OVER WHAT RAISED IT (`_shared.jsx:1247-1257`): the
  * title, the comments, and the entry row pinned at its foot. The surface below
@@ -339,8 +335,8 @@ fun CommentsSheet(
     saved: SavedWrites? = null,
     /**
      * The reader's one hidden set, which the comments' Hide rows hide through;
-     * null stands them inert. Nothing in the thread reads it: the hidden
-     * person's comments stand where they stood (CommentMenu.md:11).
+     * null stands them inert. The hidden people's comments are out of [state]
+     * already ([shown], CommentMenu.md:11).
      */
     hidden: HiddenSet? = null,
     /** The guest gate a signed-out reader's Save opens; null when signed in. */
@@ -713,7 +709,7 @@ private fun CommentsList(
             contentPadding = PaddingValues(horizontal = Space.x4, vertical = Space.x2),
             verticalArrangement = Arrangement.spacedBy(Space.x3),
         ) {
-            if (state.comments.isEmpty()) {
+            if (state.comments.isEmpty() && !state.hasMore) {
                 item {
                     when {
                         state.loading -> LoadingState(testTag = "comments_loading")
@@ -1377,7 +1373,9 @@ private fun CommentBranch(
         }
         // The collapsed branch, as `CommentCard` draws it: the count
         // stands in for the replies until a reader asks for them.
-        replies.isEmpty() && comment.replyCount > 0 -> TextButton(
+        // A branch read to its end with nothing in it the reader can see
+        // offers nothing (ReplyEntry.md:63).
+        replies.isEmpty() && comment.replyCount > 0 && (thread == null || hasMore) -> TextButton(
             onClick = { onLoadMoreReplies(comment) },
             modifier = Modifier.testTag("replies_more_${comment.id}"),
         ) {

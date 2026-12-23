@@ -15,10 +15,17 @@ import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.ContentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -32,7 +39,10 @@ data class ReplyThread(
     val hasMore: Boolean = false,
     val loading: Boolean = false,
     val failed: Boolean = false,
-)
+) {
+    /** Asked for, and nothing has arrived yet: the branch has no rows and no place to read on from. */
+    val unread: Boolean get() = items.isEmpty() && endCursor == null && (loading || failed)
+}
 
 /**
  * Where the reader was in the thread when the sheet gave way to a
@@ -85,8 +95,11 @@ data class CommentsUiState(
      * the read failed or the server names none: then the foot stands without it.
      */
     val lender: ActorRef? = null,
+    /** Comments the thread holds beside its pages; they stand through [shown]. */
     val aside: List<AsideComment> = emptyList(),
+    /** Who is hidden, as the reader's acts left it: [shown] cuts the thread by it. */
     val hides: HiddenView = HiddenView(),
+    /** The door that opened the thread at one comment; null when none did. */
     val door: ThreadDoor? = null,
 )
 
@@ -113,7 +126,7 @@ class CommentsViewModel @Inject constructor(
     private val standing: ReaderStanding,
     /** Whose view a guest borrows, read for the foot's face. */
     private val account: AccountRepository,
-    /** Who the reader hides. */
+    /** Who the reader hides: a hide and its Undo reach the open thread at the tap. */
     private val hidden: HiddenSet,
 ) : ViewModel() {
 
@@ -123,6 +136,21 @@ class CommentsViewModel @Inject constructor(
     private var postId: String? = null
 
     private var lenderRead: Job? = null
+
+    /** The reads of the thread bound now: binding another drops them, so none answers into it. */
+    private var bound = SupervisorJob(viewModelScope.coroutineContext.job)
+
+    /**
+     * ONE READ OF THE THREAD AT A TIME. Each takes its cursor once the one before
+     * it has written, so a further page never lands on a list that was replaced
+     * while the page was on its way.
+     */
+    private val turn = Mutex()
+
+    private val reread = ThreadReread(content, _state)
+
+    /** [HiddenSet.changes] as it stood when the rows held were read: behind it, they are stale. */
+    private var readAt = 0
 
     /**
      * The session the surface resolved. Signed out, the borrowed view is read
@@ -149,6 +177,12 @@ class CommentsViewModel @Inject constructor(
         viewModelScope.launch {
             standing.state.collect { s -> _state.update { it.copy(commentLocked = s == AccountState.APPLICANT) } }
         }
+        viewModelScope.launch {
+            hidden.view.collect { view -> _state.update { it.copy(hides = view, door = it.door?.knowing(view)) } }
+        }
+        // THE SERVER TOOK A HIDE OR AN UNHIDE: what it leaves out of the pages and
+        // the counts is another set now, so the open thread is read again.
+        viewModelScope.launch { hidden.changes.drop(1).collect { onThread {}?.join() } }
     }
 
     /**
@@ -164,25 +198,58 @@ class CommentsViewModel @Inject constructor(
      * unfolded — rather than reading it again.
      */
     fun start(id: String) {
-        if (postId == id) return
+        if (postId == id) {
+            // A reading that did not go through is asked again as the thread is raised.
+            onThread {}
+            return
+        }
         postId = id
-        // The reveals and the lock are the READER's, not the thread's: both are
+        bound.cancel()
+        bound = SupervisorJob(viewModelScope.coroutineContext.job)
+        // The reveals, the lock and the hides are the READER's, not the thread's: each is
         // collected once, so a fresh state here would lose them until the next
         // change — an applicant's `Add a comment` then opened the composer.
-        _state.value = CommentsUiState(reveals = _state.value.reveals, commentLocked = _state.value.commentLocked)
+        _state.value = CommentsUiState(
+            reveals = _state.value.reveals,
+            commentLocked = _state.value.commentLocked,
+            hides = _state.value.hides,
+        )
         read()
     }
 
     /** The reader's own re-pull, and what a landing fires. */
     fun refresh() = read()
 
+    /**
+     * Runs [read] in its turn on the thread bound now. Rows held from before the
+     * server took a hide or an unhide are read again first ([ThreadReread]),
+     * unless [fresh]: then [read] replaces them itself.
+     */
+    private fun onThread(fresh: Boolean = false, read: suspend (postId: String) -> Unit): Job? {
+        val id = postId ?: return null
+        return viewModelScope.launch(bound) {
+            turn.withLock {
+                val now = hidden.changes.value
+                if (!fresh && readAt != now && !_state.value.loading && reread.inPlace(id)) readAt = now
+                read(id)
+            }
+        }
+    }
+
     private fun read(then: (() -> Unit)? = null) {
-        val id = postId ?: return
-        val includePending = _state.value.includePending
-        viewModelScope.launch {
-            when (val outcome = content.comments(id, FEED_PAGE_SIZE, null, includePending)) {
+        onThread(fresh = true) { id ->
+            val now = hidden.changes.value
+            // The hidden set comes with the first page, as the feed's does; a set
+            // that cannot be read holds no thread back.
+            val outcome = coroutineScope {
+                val set = async { hidden.ensure() }
+                content.comments(id, FEED_PAGE_SIZE, null, _state.value.includePending).also { set.await() }
+            }
+            when (outcome) {
                 is Outcome.Success -> {
                     val thread = outcome.value
+                    val reached = doorsComments(content, _state.value)
+                    readAt = now
                     _state.update {
                         it.copy(
                             loading = false,
@@ -197,8 +264,11 @@ class CommentsViewModel @Inject constructor(
                             // start over rather than hanging off ids
                             // this page may not carry.
                             replyThreads = emptyMap(),
+                            // What a door reached stands on (ReplyEntry.md:67).
+                            aside = reached,
                         )
                     }
+                    landing.unfoldAgain()
                     then?.invoke()
                 }
                 // The thread is what failed, so the fault reads where the
@@ -211,11 +281,14 @@ class CommentsViewModel @Inject constructor(
     }
 
     fun loadMore() {
-        val id = postId ?: return
-        val s = _state.value
-        if (s.loadingMore || !s.hasMore) return
+        if (_state.value.loadingMore || !_state.value.hasMore) return
         _state.update { it.copy(loadingMore = true) }
-        viewModelScope.launch {
+        onThread { id ->
+            val s = _state.value
+            if (!s.hasMore) {
+                _state.update { it.copy(loadingMore = false) }
+                return@onThread
+            }
             when (val outcome = content.comments(id, FEED_PAGE_SIZE, s.endCursor, s.includePending)) {
                 is Outcome.Success -> _state.update {
                     val page = outcome.value?.page
@@ -238,38 +311,29 @@ class CommentsViewModel @Inject constructor(
     fun onLoadMoreReplies(comment: CommentView) = expand(comment.id)
 
     private fun expand(commentId: String) {
-        val s = _state.value
         // Nothing is prefetched (Q49), so the first expand starts from an
         // empty branch and the read fills it.
-        val seeded = s.replyThreads[commentId] ?: ReplyThread()
+        val seeded = _state.value.replyThreads[commentId] ?: ReplyThread()
         if (seeded.loading) return
-        _state.update {
-            it.copy(
-                replyThreads = it.replyThreads +
-                    (commentId to seeded.copy(loading = true, failed = false)),
+        val asked = seeded.copy(loading = true, failed = false)
+        _state.update { it.copy(replyThreads = it.replyThreads + (commentId to asked)) }
+        onThread { readBranch(commentId) }
+    }
+
+    /** The next page of one comment's branch, in its turn: read on from the branch as it stands then. */
+    private suspend fun readBranch(commentId: String) {
+        val s = _state.value
+        val seeded = s.replyThreads[commentId] ?: ReplyThread()
+        val outcome = content.commentReplies(commentId, FEED_PAGE_SIZE, seeded.endCursor, s.includePending)
+        val branch = when (outcome) {
+            is Outcome.Success -> ReplyThread(
+                items = seeded.items.appendPage(outcome.value.items) { c -> c.id },
+                endCursor = outcome.value.endCursor,
+                hasMore = outcome.value.hasNextPage,
             )
+            else -> seeded.copy(loading = false, failed = true)
         }
-        viewModelScope.launch {
-            when (
-                val outcome =
-                    content.commentReplies(commentId, FEED_PAGE_SIZE, seeded.endCursor, s.includePending)
-            ) {
-                is Outcome.Success -> _state.update {
-                    val thread = ReplyThread(
-                        items = seeded.items.appendPage(outcome.value.items) { c -> c.id },
-                        endCursor = outcome.value.endCursor,
-                        hasMore = outcome.value.hasNextPage,
-                    )
-                    it.copy(replyThreads = it.replyThreads + (commentId to thread))
-                }
-                else -> _state.update {
-                    it.copy(
-                        replyThreads = it.replyThreads +
-                            (commentId to seeded.copy(loading = false, failed = true)),
-                    )
-                }
-            }
-        }
+        _state.update { it.copy(replyThreads = it.replyThreads + (commentId to branch)) }
     }
 
     /**
@@ -295,5 +359,5 @@ class CommentsViewModel @Inject constructor(
     fun onCommentSignedShown() = _state.update { it.copy(commentSigned = false) }
 
     /** Opening the thread landed on one comment (Saved.md); see [CommentLanding]. */
-    internal val landing = CommentLanding(content, _state, { postId }, viewModelScope)
+    internal val landing = CommentLanding(content, _state, { read -> onThread(read = read) }, ::readBranch)
 }

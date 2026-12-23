@@ -44,5 +44,68 @@ data class ThreadDoor(val chain: Set<String>, val hiddenThen: Map<String, Instan
         }
 }
 
-/** The thread as the reader sees it. */
-internal fun CommentsUiState.shown(): CommentsUiState = this
+/**
+ * The top level's order (ReplyEntry.md:11): newest first, the comments still
+ * settling at the head. The landed ones go by epoch, then by when they were
+ * written: a comment carries no finer place, and the next page read has the
+ * exact one.
+ */
+internal val THREAD_ORDER: Comparator<CommentView> =
+    compareByDescending<CommentView> { it.landing.isPending }
+        .thenByDescending { it.landing.epoch ?: 0 }
+        .thenByDescending { it.createdAt }
+
+/** A branch's order (ReplyEntry.md:13): the top level's reversed, oldest first, the settling ones closing it. */
+internal val BRANCH_ORDER: Comparator<CommentView> = THREAD_ORDER.reversed()
+
+/** The order [parentId]'s list stands in; null is the top level. */
+internal fun threadOrder(parentId: String?): Comparator<CommentView> =
+    if (parentId == null) THREAD_ORDER else BRANCH_ORDER
+
+/** The comments served under [parentId], as the pages carried them; null is the top level. */
+internal fun CommentsUiState.served(parentId: String?): List<CommentView> =
+    if (parentId == null) comments else replyThreads[parentId]?.items.orEmpty()
+
+/** Whether [parentId]'s branch has been read, its first page at least. */
+internal fun CommentsUiState.unfolded(parentId: String): Boolean = replyThreads[parentId]?.unread == false
+
+/** [id]'s comment where the thread holds it: at the top level, in an unfolded branch, or beside the pages. */
+internal fun CommentsUiState.standing(id: String): CommentView? =
+    comments.firstOrNull { it.id == id }
+        ?: replyThreads.values.firstNotNullOfOrNull { thread -> thread.items.firstOrNull { it.id == id } }
+        ?: aside.firstOrNull { it.comment.id == id }?.comment
+
+/** Whether [comment]'s author is hidden and nothing holds it in the thread. */
+private fun CommentsUiState.leaves(comment: CommentView): Boolean =
+    hides.hides(comment.author?.id, comment.id) && door?.holds(comment, hides) != true
+
+/**
+ * THE THREAD AS THE READER SEES IT: the comments beside the pages each in its
+ * own place in the order, and the hidden people's out, a branch leaving with
+ * the comment it hangs from. The copy a page carries wins over one held beside it.
+ */
+internal fun CommentsUiState.shown(): CommentsUiState {
+    if (aside.isEmpty() && hides.entries.isEmpty()) return this
+    fun rows(parentId: String?): List<CommentView> {
+        val served = served(parentId)
+        val ids = served.mapTo(HashSet()) { it.id }
+        val order = threadOrder(parentId)
+        return aside.filter { it.parentId == parentId && it.comment.id !in ids }
+            .fold(served) { rows, held -> rows.withInOrder(held.comment, order) }
+            .filterNot(::leaves)
+    }
+    return copy(
+        comments = rows(null),
+        replyThreads = replyThreads.mapValues { (parentId, thread) -> thread.copy(items = rows(parentId)) },
+    )
+}
+
+/** [comment] before the first row that comes after it; past the last row loaded, at the end. */
+private fun List<CommentView>.withInOrder(comment: CommentView, order: Comparator<CommentView>): List<CommentView> {
+    val at = indexOfFirst { order.compare(comment, it) < 0 }
+    return if (at < 0) this + comment else take(at) + comment + drop(at)
+}
+
+/** [comment] held beside the pages under [parentId], in place of any copy already held. */
+internal fun CommentsUiState.withAside(parentId: String?, comment: CommentView): CommentsUiState =
+    copy(aside = aside.filterNot { it.comment.id == comment.id } + AsideComment(parentId, comment))
