@@ -18,8 +18,10 @@ package com.cogra.core.designsystem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +33,15 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +50,13 @@ import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 
 val LocalSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
+
+/**
+ * `--error-on-snackbar` (`inverseError`): the error colour legible on a
+ * snackbar's inverse ground. Material's scheme has no such role, so the theme
+ * hands it beside the scheme, the dark theme's inside a dark scope.
+ */
+val LocalErrorOnSnackbar = staticCompositionLocalOf { Color.Unspecified }
 
 /**
  * The app's snackbar host.
@@ -63,7 +77,13 @@ fun CograSnackbarHost(
     modifier: Modifier = Modifier,
     testTag: String? = null,
 ) {
-    SnackbarHost(hostState, modifier) { data -> CograSnackbar(data, testTag) }
+    SnackbarHost(hostState, modifier) { data ->
+        if ((data.visuals as? NodeSnackbarVisuals)?.error == true) {
+            SwipedAway(data) { CograSnackbar(data, testTag) }
+        } else {
+            CograSnackbar(data, testTag)
+        }
+    }
 }
 
 /**
@@ -72,9 +92,10 @@ fun CograSnackbarHost(
  * the node, the words its `message` and the action its `action`, wherever
  * the host that draws it happens to live.
  *
- * Always the short duration, action or not: the master clears itself after
+ * The short duration, action or not, for a confirmation: the master clears itself after
  * 4000ms either way (`design/components/core/Snackbar.jsx`), and an `Undo`
- * that stood until dismissed would be a dialog nobody asked for.
+ * that stood until dismissed would be a dialog nobody asked for. A failure
+ * says so in its [error] form.
  */
 data class NodeSnackbarVisuals(
     override val message: String,
@@ -86,9 +107,16 @@ data class NodeSnackbarVisuals(
      * did not happen (Saved.md, SG-9).
      */
     val cause: String? = null,
+    /**
+     * THE ERROR FORM (Snackbar.jsx, `tone="error"`): the `error` glyph before
+     * the words in the inverse ground's own error colour. With an action it has
+     * no timer and stays until it is answered or swiped away.
+     */
+    val error: Boolean = false,
 ) : SnackbarVisuals {
     override val withDismissAction: Boolean get() = false
-    override val duration: SnackbarDuration get() = SnackbarDuration.Short
+    override val duration: SnackbarDuration
+        get() = if (error && actionLabel != null) SnackbarDuration.Indefinite else SnackbarDuration.Short
 }
 
 /**
@@ -105,6 +133,34 @@ data class SpokenSnackbarVisuals(
     override val actionLabel: String? get() = null
     override val withDismissAction: Boolean get() = false
     override val duration: SnackbarDuration get() = SnackbarDuration.Short
+}
+
+/**
+ * What an error bar stands under, since it has no timer: a swipe either way
+ * puts it away (Snackbar.jsx: "Either can always be swiped away sooner"), by
+ * Material's own swipe to dismiss
+ * (developer.android.com/develop/ui/compose/touch-input/user-interactions/swipe-to-dismiss).
+ */
+@Composable
+private fun SwipedAway(data: SnackbarData, bar: @Composable () -> Unit) {
+    SwipeToDismissBox(
+        state = rememberSwipeToDismissBoxState(),
+        backgroundContent = {},
+        onDismiss = { data.dismiss() },
+    ) {
+        bar()
+    }
+}
+
+/** `Icon name="error" size={20}` before the message, in `--error-on-snackbar`; the words say what it marks. */
+@Composable
+private fun ErrorGlyph(node: DataNode?) {
+    Icon(
+        imageVector = Icons.Filled.Error,
+        contentDescription = null,
+        tint = LocalErrorOnSnackbar.current.takeOrElse { SnackbarDefaults.contentColor },
+        modifier = Modifier.size(20.dp).dataNode(node?.div("icon")),
+    )
 }
 
 @Composable
@@ -131,6 +187,7 @@ fun CograSnackbar(data: SnackbarData, testTag: String? = null) {
             // `gap: var(--space-4)` (Snackbar.jsx).
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if ((data.visuals as? NodeSnackbarVisuals)?.error == true) ErrorGlyph(node)
             // TEXT THAT WRAPS (NamesLong.md; `Snackbar.jsx`): a handle in the
             // message is one unit that moves whole to the next line.
             NameInText(
