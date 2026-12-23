@@ -48,6 +48,9 @@ const LEAD = "Your key is yours to keep. Copy it before you go.";
 /** DeleteAccount.md:63. */
 const UNKEPT = "This device won't keep it.";
 
+/** YourKeyGate.md:45, Restore.md:59: a code, and no backup for it to open. */
+export const NO_BACKUP_TO_OPEN = "There's no backup on the server to open.";
+
 const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 
@@ -63,7 +66,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
     case "noSeed":
       return { fault: "This browser no longer holds your key." };
     case "noBackup":
-      return { fault: "There's no backup on the server to open." };
+      return { fault: NO_BACKUP_TO_OPEN };
     case "refused":
       return { fault: fallbackMessage(result.errors[0].code) };
     case "failed":
