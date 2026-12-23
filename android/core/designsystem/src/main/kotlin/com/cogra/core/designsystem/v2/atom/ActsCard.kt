@@ -4,10 +4,9 @@
 // footer, and under the total, past 5s of signing, the slow line in the olive
 // ink, announced once as a status.
 //
-// The generic drawing, for a seal whose rows are plain facts (the kept picks'
-// seal first). The compose seal, the reply seal and the edits keep their own
-// row kinds — doors, refused lines, chips — and are not moved here in this
-// change (backlog: one ActsCard for every seal).
+// The generic drawing, for a seal whose rows are plain facts: the kept picks' and
+// the profile's. The compose seal, the reply seal and the edits draw their own row
+// kinds: doors, refused lines, chips.
 
 package com.cogra.core.designsystem.v2.atom
 
