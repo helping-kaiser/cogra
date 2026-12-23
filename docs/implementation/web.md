@@ -488,8 +488,13 @@ the page (`#4`) as its words.
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
 form comes back with every field as it was left, from About as from a legal
-page; its passwords make that one trip in memory, never in an address or in
-storage.
+page; its passwords and date of birth make that one trip in memory, never in
+an address or in storage.
+
+The join form's date of birth is three typed fields, sent as one
+`YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
+year included; the age check is the server's
+([auth.md "The age check"](auth.md#the-age-check)).
 
 ## The onboarding poll loop
 

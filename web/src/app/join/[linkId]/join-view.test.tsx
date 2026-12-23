@@ -51,19 +51,29 @@ const checkWith = (inviter: unknown) =>
 
 const usableCheck = checkWith(GRACE);
 
+type DatePart = "birthDate.day" | "birthDate.month" | "birthDate.year";
+const DATE_PARTS = ["birthDate.day", "birthDate.month", "birthDate.year"] as const;
+
+const typeDate = (day: string, month: string, year: string) =>
+  [day, month, year].forEach((value, at) => typeIn(DATE_PARTS[at]!, value));
+
 function fillForm({
   handle = "ada",
   email = "ada@example.org",
   password = "correct horse battery",
   repeat = password,
-}: { handle?: string; email?: string; password?: string; repeat?: string } = {}) {
+  day = "7",
+  month = "11",
+  year = "1996",
+}: Partial<Record<"handle" | "email" | "password" | "repeat" | "day" | "month" | "year", string>> = {}) {
   fireEvent.change(screen.getByTestId("join.handle.input"), { target: { value: handle } });
   fireEvent.change(screen.getByTestId("join.email.input"), { target: { value: email } });
   fireEvent.change(screen.getByTestId("join.password.input"), { target: { value: password } });
   fireEvent.change(screen.getByTestId("join.confirm.input"), { target: { value: repeat } });
+  typeDate(day, month, year);
 }
 
-const typeIn = (field: "handle" | "email" | "password" | "confirm", value: string) =>
+const typeIn = (field: "handle" | "email" | "password" | "confirm" | DatePart, value: string) =>
   fireEvent.change(screen.getByTestId(`join.${field}.input`), { target: { value } });
 const createAccount = () => fireEvent.click(screen.getByTestId("join.commit.action"));
 const MISMATCH = "The two passwords don't match.";
@@ -468,13 +478,13 @@ describe("JoinView", () => {
     });
 
     // Join.md: the commit stands disabled with no line above it and its
-    // spoken description reads Waiting for a handle, your email and a
-    // password until all four fields hold a character (design 80fd29912).
-    it("create_account_stands_disabled_with_its_spoken_wait_until_all_four_fields_hold_a_character", async () => {
+    // spoken description reads Waiting for a handle, your email, a password
+    // and your date of birth until all seven fields hold a character.
+    it("create_account_stands_disabled_with_its_spoken_wait_until_all_seven_fields_hold_a_character", async () => {
       server.use(usableCheck);
       renderWithProviders(<JoinView linkId={ID} />);
       await screen.findByTestId("join.handle.input");
-      const reason = "Waiting for a handle, your email and a password";
+      const reason = "Waiting for a handle, your email, a password and your date of birth";
       expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
       expect(screen.getByText(reason)).toHaveClass("sr-only");
       expect(screen.getByTestId("join.commit.action")).toBeDisabled();
@@ -484,6 +494,11 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.commit.action")).toBeDisabled();
       expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
       typeIn("confirm", "y");
+      typeIn("birthDate.day", "1");
+      typeIn("birthDate.month", "1");
+      expect(screen.getByTestId("join.commit.action")).toBeDisabled();
+      expect(screen.getByTestId("join.commit.action")).toHaveAccessibleDescription(reason);
+      typeIn("birthDate.year", "1");
       expect(screen.queryByText(reason)).not.toBeInTheDocument();
       expect(screen.getByTestId("join.commit.action")).toBeEnabled();
     });
@@ -500,7 +515,7 @@ describe("JoinView", () => {
       const confirm = screen.getByTestId("join.confirm.input");
       expect(confirm).toHaveAttribute("type", "password");
       expect(confirm).toHaveAttribute("autocomplete", "new-password");
-      expect(confirm).toHaveAttribute("enterkeyhint", "go");
+      expect(confirm).toHaveAttribute("enterkeyhint", "next");
       expect(screen.getByTestId("join.password.input")).toHaveAttribute("enterkeyhint", "next");
       expect(screen.queryByTestId("join.confirm.support")).not.toBeInTheDocument();
       expect(confirm).not.toHaveAttribute("aria-describedby");
@@ -634,6 +649,12 @@ describe("JoinView", () => {
         "join.email.label",
         "join.password.reveal",
         "join.confirm",
+        "join.birthDate",
+        "join.birthDate.label",
+        "join.birthDate.day.label",
+        "join.birthDate.month.input",
+        "join.birthDate.year.input",
+        "join.public",
         "join.terms",
         "join.terms.open",
         "join.commit",
@@ -729,7 +750,7 @@ describe("JoinView", () => {
       expect(await screen.findByRole("heading", { name: "This invite can't be used anymore" })).toBeInTheDocument();
     });
 
-    it("the_handle_and_email_outlive_a_way_out_and_both_passwords_do_not", async () => {
+    it("the_handle_and_email_outlive_a_way_out_and_the_passwords_and_date_of_birth_do_not", async () => {
       server.use(usableCheck);
       const first = renderWithProviders(<JoinView linkId={ID} />);
       await screen.findByTestId("join.handle.input");
@@ -741,6 +762,7 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.email.input")).toHaveValue("kept@example.org");
       expect(screen.getByTestId("join.password.input")).toHaveValue("");
       expect(screen.getByTestId("join.confirm.input")).toHaveValue("");
+      for (const part of DATE_PARTS) expect(screen.getByTestId(`join.${part}.input`)).toHaveValue("");
     });
   });
 });
