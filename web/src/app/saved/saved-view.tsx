@@ -119,6 +119,7 @@ type SavedHeld = {
   readonly entries: readonly Entry[];
   readonly endCursor: string | null;
   readonly hasNextPage: boolean;
+  readonly hasMorePeople: boolean;
   readonly query: string;
   readonly listQuery: string | null;
 };
@@ -167,7 +168,7 @@ export function SavedScreen({
   const [peopleOnly, setPeopleOnly] = useState(false);
   const peopleOnlyRef = useRef(false);
   // More saved people match than the capped section serves (SavedSearch.md:7).
-  const [hasMorePeople, setHasMorePeople] = useState(false);
+  const [hasMorePeople, setHasMorePeople] = useState(returned?.hasMorePeople ?? false);
   // The feed's own two hosted sheets: a post card's menu, and the thread its
   // comment count raises — over this page, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
@@ -337,7 +338,14 @@ export function SavedScreen({
   }, [shownIds, writes]);
 
   // The list as it stands, for its way back.
-  const asItStands = (): SavedHeld => ({ entries, endCursor, hasNextPage, query, listQuery: listQueryRef.current });
+  const asItStands = (): SavedHeld => ({
+    entries,
+    endCursor,
+    hasNextPage,
+    hasMorePeople,
+    query,
+    listQuery: listQueryRef.current,
+  });
 
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER SAVED'S CARDS (Saved.md: "the
   // stream opens on that clip, Saved's cards narrowed to their portrait clips
