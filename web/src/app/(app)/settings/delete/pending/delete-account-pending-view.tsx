@@ -22,6 +22,7 @@ import { NO_ANSWER, pendingBody } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import type { BackupManager } from "@/lib/identity/backup";
 import type { IdentityStore } from "@/lib/identity/store";
+import { useTokenStore } from "@/lib/session/provider";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { KeyStep } from "@/lib/ui2/key-step";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -40,6 +41,7 @@ export function DeleteAccountPendingView({
 } = {}) {
   const router = useRouter();
   const status = useAccountDeletion();
+  const tokens = useTokenStore();
   const refresh = status.refresh;
   const [canceling, setCanceling] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
@@ -65,8 +67,11 @@ export function DeleteAccountPendingView({
     if (canceling) return;
     setCanceling(true);
     setFault(null);
+    const pressedBy = tokens.activeAccountId();
     const outcome = await status.cancel();
     setCanceling(false);
+    // The answer is the account's that pressed; whoever is here now is not moved by it.
+    if (tokens.activeAccountId() !== pressedBy) return;
     if (outcome.kind === "success") {
       setCanceled(true);
       router.push("/settings?done=deletionCanceled");
