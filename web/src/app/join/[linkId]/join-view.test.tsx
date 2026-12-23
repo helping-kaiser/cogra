@@ -364,9 +364,9 @@ describe("JoinView", () => {
       renderWithProviders(<JoinView linkId={ID} />);
       expect(await screen.findByTestId("join.title")).toHaveTextContent("Grace Hopper invited you");
       expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
-      expect(
-        screen.getByText("CoGra is invite-only — a member vouches for you, and @grace's approval brings you in."),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("join.body").textContent).toBe(
+        "CoGra is invite-only — a member vouches for you, and @grace's approval brings you in.",
+      );
       fireEvent.click(screen.getByRole("button", { name: "About CoGra" }));
       expect(push).toHaveBeenCalledWith(`/about?from=join&invite=${ID}`);
     });
