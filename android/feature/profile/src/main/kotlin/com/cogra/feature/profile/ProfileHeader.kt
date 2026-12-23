@@ -103,11 +103,13 @@ internal fun ProfileHeader(
         Identity(profile, showHandle, node, figures?.let { profileFigures(it) }.orEmpty(), onFigures)
         if (profile.deleted) {
             // THE MARK STANDS IN THE BIO'S PLACE — a space kept, not lost
-            // (ProfileDeleted.md:19), the deletion's own moment in the one age
-            // ladder, as a removed post's mark reads its own.
+            // (ProfileDeleted.md:19), the person's deletion with its own moment in
+            // the one age ladder, as a removed post's mark reads its own. Where who
+            // did it cannot be named, the mark says neither who nor when.
+            val removal = profile.removal
             RemovedPlaceholder(
-                reason = accountRemovalReason(profile.removal?.by),
-                timestamp = profile.removal?.let { ageLadder(it.at, now) },
+                reason = accountRemovalReason(removal?.by),
+                timestamp = removal?.takeIf { it.by == AccountRemovalAgent.HOLDER }?.let { ageLadder(it.at, now) },
                 node = node / "removalMark",
             )
         } else {

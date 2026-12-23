@@ -452,13 +452,13 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
     }
 
-    // An agent this build cannot name: who deleted it goes unsaid, never the person's line.
+    // An agent this build cannot name: neither who nor when is said, the second sentence alone.
     @Test
-    fun anUnknownAgentsMarkNamesNobody() {
+    fun anUnknownAgentsMarkReadsItsSecondSentenceAlone() {
         render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.UNKNOWN)), onBack = {})
         compose.onNodeWithTag((id / "removalMark" / "line").tag).assertDoesNotExist()
         compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
-        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
     }
 
     @Test
