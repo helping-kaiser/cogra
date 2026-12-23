@@ -4083,14 +4083,21 @@ its way `Accept` reads `Accepting…` (*In-flight labels*).
 **What stands on a legal page beside its text** (jakob 2026-12-22). The
 text's words are the documents'; these are the app's:
 
-- `Contents`: the one folded row under the summary, which opens the list of
-  the text's own section headings. It reads the same on the German text.
-  **Drawn** on `Terms`', `TermsAccept`'s and `Privacy`'s `contents`.
+- `Contents`, and `Inhalt` on the German text (jakob 2026-12-23, M4): the one
+  folded row under the summary, which opens the list of the text's own section
+  headings. **Drawn** on `Terms`', `TermsAccept`'s and `Privacy`'s `contents`
+  and `language`.
 - `Deutsch` and `English`: the quiet line at the top of the text, naming the
   language a press brings, in that language: `Deutsch` on the English text,
   `English` on the German one. **Drawn** on the three boards' `language`.
 - `Loading…`: the text on its way, the tree's one waiting word (readme §4,
   *Loading*). **Drawn** on the three boards' `load` = `loading`.
+- `That didn't go through. Try again.`: the server answered the text's read
+  with an error, over the same outlined `Retry` as the read that reaches no
+  server, on the Imprint too (jakob 2026-12-23, M7).
+- `Back`: the arrow on a legal page opened from another one, and on one opened
+  by its address with nothing behind it, where it leads to the app's root
+  (jakob 2026-12-23, M6, M9).
 
 **The doors to the legal pages, and the Imprint** (jakob 2026-12-22):
 
@@ -4105,7 +4112,7 @@ text's words are the documents'; these are the app's:
   German first and in English after it. **Drawn** on `Imprint`.
 - `Can't reach the server — the Imprint can't load right now.`: the page's
   failed read, over an outlined `Retry`, in the house line the other two legal
-  pages use. *New, not blessed: waits for jakob.* **Drawn** on `Imprint`'s
+  pages use (*blessed (jakob 2026-12-23, M8)*). **Drawn** on `Imprint`'s
   `load` = `failed`.
 
 ## Deleting the account

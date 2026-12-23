@@ -14,8 +14,8 @@
    confirmed text.
 
    TWO CHIPS: `load`, whose `failed` reads `Can't reach the server — the
-   Imprint can't load right now.` over an outlined `Retry` (the house line; the
-   sentence awaits jakob's blessing); and `from`, `Terms`' own: `settings`,
+   Imprint can't load right now.` over an outlined `Retry` (the house line,
+   blessed, jakob 2026-12-23, M8); and `from`, `Terms`' own: `settings`,
    `Back to settings` and no foot line, or `signed-out`, a plain `Back` and
    the line of three doors under the text.
 

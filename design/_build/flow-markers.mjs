@@ -3955,7 +3955,7 @@ Object.assign(FLOW_MARKERS, {
   Terms: [
     { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
     { n: 3, find: 'data-node="terms.text.language"', tag: "button" },
-    { n: 4, find: ">Contents</span>", tag: "button" },
+    { n: 4, find: ">{{contentsWord}}</span>", tag: "button" },
     // Contents' entries and the links inside the text that point at this page:
     // one act, one number.
     { n: 5, find: 'href="#section-', tag: "a", all: true },
@@ -3967,7 +3967,7 @@ Object.assign(FLOW_MARKERS, {
   Privacy: [
     { n: 1, find: 'aria-label="{{pageBack}}"', tag: "a" },
     { n: 3, find: 'data-node="privacy.text.language"', tag: "button" },
-    { n: 4, find: ">Contents</span>", tag: "button" },
+    { n: 4, find: ">{{contentsWord}}</span>", tag: "button" },
     // Contents' entries and the links inside the text that point at this page:
     // one act, one number.
     { n: 5, find: 'href="#section-', tag: "a", all: true },
@@ -3989,7 +3989,7 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back to Notifications"', tag: "a" },
     { n: 2, find: 'data-node="terms.text.consent"', tag: "button" },
     { n: 3, find: 'data-node="terms.text.language"', tag: "button" },
-    { n: 4, find: ">Contents</span>", tag: "button" },
+    { n: 4, find: ">{{contentsWord}}</span>", tag: "button" },
     // Contents' entries and the links inside the text that point at this page:
     // one act, one number.
     { n: 5, find: 'href="#section-', tag: "a", all: true },

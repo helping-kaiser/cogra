@@ -4715,7 +4715,8 @@ function FoldRow({ title, open = false, expanded = open ? "true" : "false", turn
    THE LANGUAGE LINE heads the text (jakob 2026-12-22): one quiet underlined
    word in the secondary ink, `Deutsch` on the English text and `English` on the
    German one. A press swaps the text in place, the same version; the header and
-   its title stay, and so does `Contents`, the app's own word.
+   its title stay, and the app's own `Contents` reads `Inhalt` on the German
+   text (jakob 2026-12-23, M4).
 
    `CONTENTS` IS ONE FOLDED ROW under the summary (jakob 2026-12-22), `About`'s
    row (`FoldRow`). It stands where the Markdown has its own list of contents;
@@ -4869,7 +4870,7 @@ const LEGAL_PROPS = {
   contents: { editor: "enum", options: ["folded", "open"], default: "folded" },
   language: { editor: "enum", options: ["english", "german"], default: "english" },
 };
-const LEGAL_VALS = `textShown: this.props.load === "loading" || this.props.load === "failed" ? "none" : "flex", loadingShown: this.props.load === "loading" ? "flex" : "none", readFaultShown: this.props.load === "failed" ? "flex" : "none", contentsExpanded: this.props.contents === "open" ? "true" : "false", contentsTurn: this.props.contents === "open" ? "rotate(180deg)" : "none", contentsShown: this.props.contents === "open" ? "flex" : "none", englishShown: this.props.language === "german" ? "none" : "contents", germanShown: this.props.language === "german" ? "contents" : "none", languageLine: this.props.language === "german" ? "English" : "Deutsch", languageCode: this.props.language === "german" ? "en" : "de"`;
+const LEGAL_VALS = `textShown: this.props.load === "loading" || this.props.load === "failed" ? "none" : "flex", loadingShown: this.props.load === "loading" ? "flex" : "none", readFaultShown: this.props.load === "failed" ? "flex" : "none", contentsExpanded: this.props.contents === "open" ? "true" : "false", contentsTurn: this.props.contents === "open" ? "rotate(180deg)" : "none", contentsShown: this.props.contents === "open" ? "flex" : "none", englishShown: this.props.language === "german" ? "none" : "contents", germanShown: this.props.language === "german" ? "contents" : "none", languageLine: this.props.language === "german" ? "English" : "Deutsch", languageCode: this.props.language === "german" ? "en" : "de", contentsWord: this.props.language === "german" ? "Inhalt" : "Contents"`;
 
 const legalType = (role) => ({
   fontSize: `var(--text-${role})`,
@@ -5051,7 +5052,7 @@ function LegalPageBody({ title, unreachable, sections, tables = false, other, ba
             {"{{languageLine}}"}
           </button>
           {inEachLanguage((copy) => copy.head)}
-          <FoldRow title="Contents" expanded="{{contentsExpanded}}" turn="{{contentsTurn}}" shown="{{contentsShown}}" node="contents" bodyNode="list" bodyStyle={{ gap: 0 }}>
+          <FoldRow title="{{contentsWord}}" expanded="{{contentsExpanded}}" turn="{{contentsTurn}}" shown="{{contentsShown}}" node="contents" bodyNode="list" bodyStyle={{ gap: 0 }}>
             {inEachLanguage((copy) =>
               copy.text.sections.map((section, i) => (
                 <a
