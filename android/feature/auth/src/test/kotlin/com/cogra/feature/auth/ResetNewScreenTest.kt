@@ -109,20 +109,24 @@ class ResetNewScreenTest {
     }
 
     @Test
-    fun theCommitWaitsOnBothFieldsUnderItsLineThenWakes() {
-        // ResetNew.md:49-51.
+    fun theCommitWaitsOnBothFieldsWithNoLineAboveItAndTheReasonSpoken() {
+        // ResetNew.md:67.
+        val waits = "Waiting for a new password"
         show(ResetNewUiState(password = "a strong password"))
-        tag("reset.commit.action").assertIsNotEnabled()
-        tag("reset.commit.reason").assertTextEquals("Waiting for a new password")
+        tag("reset.commit.action")
+            .assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waits))
+        compose.onNode(hasText(waits), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
-    fun aFilledFormWakesTheCommitAndTheLineGoes() {
+    fun aFilledFormWakesTheCommitAndTheDescriptionGoes() {
+        // ResetNew.md:69.
         var presses = 0
         show(filled, onSubmit = { presses++ })
-        tag("reset.commit.action").assertIsEnabled()
-        assertThat(compose.onAllNodesWithTag("reset.commit.reason", useUnmergedTree = true).fetchSemanticsNodes())
-            .isEmpty()
+        tag("reset.commit.action")
+            .assertIsEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         compose.onNodeWithTag("reset.commit.action").performScrollTo().performClick()
         assertThat(presses).isEqualTo(1)
     }
