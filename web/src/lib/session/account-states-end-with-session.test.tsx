@@ -4,7 +4,7 @@
 // account A through the surface that fills it, ends or changes the session the
 // way a browser does, and asks what stands in A's place.
 
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ApolloClient } from "@apollo/client";
 import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
@@ -192,8 +192,10 @@ beforeEach(() => {
 });
 
 // `setup.ts` empties the storage without a word to this store: the session is
-// ended here, so the next test's sign-in is a change of account.
+// ended here, so the next test's sign-in is a change of account. The page goes
+// first: one left standing would read again as the guest, into the next test.
 afterEach(() => {
+  cleanup();
   act(() => tokenStore.clear());
   resetBell();
   resetMarks();
