@@ -365,11 +365,11 @@ class AndroidVideoProcessor(
         return try {
             reader.setDataSource(context, Uri.parse(uri))
             block(reader)
-        } catch (e: RuntimeException) {
+        } catch (expected: RuntimeException) {
             // What the platform throws for unreadable or unsupported
             // bytes: IllegalArgumentException from `setDataSource`, and
             // IllegalStateException from a reader that failed to bind.
-            CograLog.w(TAG) { "a picked clip could not be read: ${e.faultClasses()}" }
+            CograLog.w(TAG) { "a picked clip could not be read: ${expected.faultClasses()}" }
             null
         } finally {
             runCatching { reader.release() }
