@@ -457,7 +457,8 @@ export function BottomSheet({
         />
         {/* A heading is TEXT THAT WRAPS (NamesLong.md:11): `Report @…?` wraps
             at its spaces and the handle is one unit (`nameInText`), whole on a
-            line or end-cut past one. */}
+            line or end-cut past one, while a long word in a title a person
+            typed breaks anywhere (jakob 2026-12-21, long-text audit, Q1). */}
         {titleHidden ? null : titleTrailing === undefined ? (
           <h2
             ref={(title) => {
@@ -465,7 +466,7 @@ export function BottomSheet({
               handleZone.current = title;
             }}
             tabIndex={-1}
-            className="m-0 px-6 pb-2 text-title-medium outline-none"
+            className="m-0 px-6 pb-2 text-title-medium outline-none [overflow-wrap:anywhere]"
             {...testAttributes(part(node, "title"))}
           >
             {nameInText(title)}
@@ -478,7 +479,7 @@ export function BottomSheet({
             className="flex items-center gap-2 px-6 pb-2"
             {...testAttributes(part(node, "title"))}
           >
-            <h2 ref={titleRef} tabIndex={-1} className="m-0 min-w-0 flex-1 text-title-medium outline-none">
+            <h2 ref={titleRef} tabIndex={-1} className="m-0 min-w-0 flex-1 text-title-medium outline-none [overflow-wrap:anywhere]">
               {nameInText(title)}
             </h2>
             {titleTrailing}

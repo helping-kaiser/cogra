@@ -94,6 +94,12 @@ export type SettingsRowProps = {
   /** Overrides the chevron the variant implies. */
   chevron?: boolean;
   inert?: boolean;
+  /**
+   * Makes the label a one-line place, cut with "…", for a label that is not
+   * the product's own words: a session's device label (jakob 2026-12-21,
+   * long-text audit, Q2).
+   */
+  cut?: boolean;
   onOpen?: () => void;
   /** The row's own accessible description, where a busy word needs one. */
   busy?: boolean;
@@ -119,6 +125,7 @@ export function SettingsRow({
   action = false,
   chevron,
   inert = false,
+  cut = false,
   onOpen,
   busy = false,
   locked = false,
@@ -139,7 +146,7 @@ export function SettingsRow({
   const words = (
     <span className={`flex flex-1 flex-col gap-0.5 ${hasValue ? "min-w-min" : "min-w-0"}`}>
       <span
-        className={`text-label-large ${hasValue ? "min-w-max" : ""} ${action ? "text-primary" : ""}`}
+        className={`text-label-large ${hasValue ? "min-w-max" : ""} ${cut ? "truncate" : ""} ${action ? "text-primary" : ""}`}
         {...testAttributes(part(node, "label"))}
       >
         {label}

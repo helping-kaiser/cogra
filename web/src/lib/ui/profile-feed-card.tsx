@@ -30,6 +30,7 @@ import { ProfileMenu } from "@/lib/ui2/profile-menu";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import { Card } from "./card";
 import { part, testAttributes, type DataNode } from "./data-node";
+import { nameInText } from "./names";
 import { RowLine } from "./row-line";
 import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
@@ -134,7 +135,7 @@ export function ProfileFeedCard({
           {...testAttributes(part(node, "bio"), `${testId}-bio`)}
           className={`line-clamp-2 text-body-medium text-on-surface-variant ${WRITTEN}`}
         >
-          {bio}
+          {nameInText(bio)}
         </p>
       )}
       {/* The opinion's own `Still settling`, over the row: the card is

@@ -35,6 +35,7 @@ import { forgetThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 
 // The menu rows that go somewhere navigate rather than link, because a sheet
@@ -436,6 +437,17 @@ describe("PostView", () => {
     renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
     await openComments();
     expectWrapsLongWords(await within(await screen.findByTestId("post-comment-c1")).findByText(long));
+  });
+
+  // CommentCard.jsx `withMentions` (jakob 2026-12-21, long-text audit, Q1).
+  it("keeps a mention and a tag in a thread comment one unit each", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: `Ask @${LONG_HANDLE}, it is under #saltmaps too` }]));
+    renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+    await openComments();
+    expectKeepsNameUnits(await within(await screen.findByTestId("post-comment-c1")).findByText(/^Ask/), [
+      `@${LONG_HANDLE}`,
+      "#saltmaps",
+    ]);
   });
 
   // ROUND 27 REGISTERS `stance.pending` on the detail and the thread: a pick

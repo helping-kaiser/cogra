@@ -95,7 +95,7 @@ function Support({
     <span
       id={id}
       role={error ? "alert" : undefined}
-      className={`text-body-small ${error ? "text-error" : "text-on-surface-variant"}`}
+      className={`min-w-0 text-body-small [overflow-wrap:anywhere] ${error ? "text-error" : "text-on-surface-variant"}`}
       {...testAttributes(node)}
     >
       {line}

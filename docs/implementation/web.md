@@ -593,6 +593,13 @@ Web-side: the Material 3 roles land as CSS custom properties in
 raw Tailwind palette class in a component is a bug — screens
 read roles, never colours.
 
+**Long text a person typed never covers another element**
+([design/readme.md](../../design/readme.md) §13). A box that wraps it
+wears `WRITTEN` (`src/lib/ui/written.ts`), which breaks an unbroken word
+anywhere, and hands its words to `nameInText` (`src/lib/ui/names.tsx`),
+which keeps a handle or a tag one unit; a one-line place wears
+`truncate` and keeps the whole value as its text.
+
 **Transport faults never blank loaded content** (the shared rule —
 [android.md "Degrade, never crash"](android.md#degrade-never-crash)):
 a read surface that already holds content keeps showing it when a
