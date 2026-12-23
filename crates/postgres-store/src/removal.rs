@@ -3,7 +3,8 @@
 //! The display half of per-content removal (erasure.md §1; data-model.md
 //! "Display-content versioning"): the tombstones a removed post or
 //! comment leaves on its version rows, and the mark a reader reads off
-//! them.
+//! them. A deleted account's mark is read here too, off the tombstone its
+//! deletion wrote ([`account_removals`]).
 //!
 //! A removal tombstones in two motions, both inside the transaction that
 //! reduces the act they belong to:
@@ -46,6 +47,11 @@ pub const AUTHOR_REMOVAL: &str = "user-content-removal";
 
 /// The reason of a removal the author's account deletion swept in.
 pub const ACCOUNT_REMOVAL: &str = "user-account-deletion";
+
+/// The reasons that say an account was deleted, as against one display
+/// value of its profile being removed: a tombstone carrying any other
+/// reason is not the account's removal mark ([`account_removals`]).
+const ACCOUNT_DELETION_REASONS: [&str; 1] = [ACCOUNT_REMOVAL];
 
 /// The version rows one act owns: found by the landing coordinates of its
 /// record once it landed, or by the authoring instant its rows carry
@@ -432,6 +438,67 @@ pub async fn comment_removals(
         .map(|r| {
             (
                 r.comment_id,
+                Removal {
+                    reason: r.reason,
+                    at: r.at,
+                    updated_at: r.updated_at,
+                },
+            )
+        })
+        .collect())
+}
+
+/// The removal marks of the given accounts, keyed by actor id: who deleted
+/// the account, as the reason its profile tombstone carries, and when. An
+/// account that stands is absent, and so is one whose tombstone is missing
+/// or names no account deletion: nothing is guessed.
+///
+/// The tombstone is the newest row carrying the deletion's reason and an
+/// instant at or after the execution's claim. No other row can be it: a
+/// blanked row carries the same reason but keeps the instant it was
+/// authored at. It need not be the current version: the blanked row of an
+/// update in flight at the claim sorts above it until its record lands.
+///
+/// The redacted handle is the execution's completion mark
+/// (`deletion::close` writes it in the tombstone's own transaction), so an
+/// account whose execution is still running is absent too.
+pub async fn account_removals(
+    pool: &PgPool,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Removal>, sqlx::Error> {
+    let reasons = ACCOUNT_DELETION_REASONS.map(str::to_string);
+    let rows = sqlx::query!(
+        r#"SELECT t.actor_id AS "actor_id!", t.redaction_reason AS "reason!",
+                  t.created_at AS "at!",
+                  (SELECT created_at FROM actor_profile_versions
+                   WHERE actor_id = t.actor_id AND version_id <> t.version_id
+                   ORDER BY pending DESC,
+                            landed_epoch DESC NULLS LAST,
+                            position DESC NULLS LAST,
+                            created_at DESC, version_id DESC
+                   LIMIT 1) AS updated_at
+           FROM (SELECT DISTINCT ON (v.actor_id) v.actor_id, v.version_id,
+                        v.created_at, v.redaction_reason
+                 FROM actor_profile_versions v
+                 JOIN actors a ON a.id = v.actor_id
+                 JOIN auth_account_deletions d ON d.user_id = v.actor_id
+                 WHERE v.actor_id = ANY($1)
+                   AND a.handle = 'redacted-user-' || a.id::text
+                   AND d.executed_at IS NOT NULL
+                   AND v.created_at >= d.executed_at
+                   AND NOT v.pending
+                   AND v.redaction_reason = ANY($2)
+                 ORDER BY v.actor_id, v.created_at DESC, v.version_id DESC) t"#,
+        ids,
+        &reasons[..],
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.actor_id,
                 Removal {
                     reason: r.reason,
                     at: r.at,
