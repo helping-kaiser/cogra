@@ -30,8 +30,6 @@ internal class CommentLanding(
     private val state: MutableStateFlow<CommentsUiState>,
     /** Runs a read of the thread bound now, in its turn among the thread's other reads. */
     private val onThread: (suspend (postId: String) -> Unit) -> Unit,
-    /** Unfolds one comment's branch, within that turn. */
-    private val unfold: suspend (commentId: String) -> Unit,
 ) {
     private var landedOn: String? = null
 
@@ -69,7 +67,7 @@ internal class CommentLanding(
             if (!stand(postId, chain[at], chain[at + 1])) return true
         }
         val reached = state.value.standing(chain.last())
-        if (reached != null && reached.replyCount > 0 && reached.id !in state.value.replyThreads) unfold(reached.id)
+        if (reached != null && reached.replyCount > 0 && reached.id !in state.value.replyThreads) readBranch(content, state, reached.id)
         return true
     }
 

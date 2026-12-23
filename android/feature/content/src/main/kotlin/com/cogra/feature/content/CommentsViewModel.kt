@@ -230,7 +230,8 @@ class CommentsViewModel @Inject constructor(
         return viewModelScope.launch(bound) {
             turn.withLock {
                 val now = hidden.changes.value
-                if (!fresh && readAt != now && !_state.value.loading && reread.inPlace(id)) readAt = now
+                val stale = readAt != now && !_state.value.loading
+                if (stale && !fresh && reread.inPlace(id)) readAt = now
                 read(id)
             }
         }
@@ -317,23 +318,7 @@ class CommentsViewModel @Inject constructor(
         if (seeded.loading) return
         val asked = seeded.copy(loading = true, failed = false)
         _state.update { it.copy(replyThreads = it.replyThreads + (commentId to asked)) }
-        onThread { readBranch(commentId) }
-    }
-
-    /** The next page of one comment's branch, in its turn: read on from the branch as it stands then. */
-    private suspend fun readBranch(commentId: String) {
-        val s = _state.value
-        val seeded = s.replyThreads[commentId] ?: ReplyThread()
-        val outcome = content.commentReplies(commentId, FEED_PAGE_SIZE, seeded.endCursor, s.includePending)
-        val branch = when (outcome) {
-            is Outcome.Success -> ReplyThread(
-                items = seeded.items.appendPage(outcome.value.items) { c -> c.id },
-                endCursor = outcome.value.endCursor,
-                hasMore = outcome.value.hasNextPage,
-            )
-            else -> seeded.copy(loading = false, failed = true)
-        }
-        _state.update { it.copy(replyThreads = it.replyThreads + (commentId to branch)) }
+        onThread { readBranch(content, _state, commentId) }
     }
 
     /**
@@ -359,5 +344,5 @@ class CommentsViewModel @Inject constructor(
     fun onCommentSignedShown() = _state.update { it.copy(commentSigned = false) }
 
     /** Opening the thread landed on one comment (Saved.md); see [CommentLanding]. */
-    internal val landing = CommentLanding(content, _state, { read -> onThread(read = read) }, ::readBranch)
+    internal val landing = CommentLanding(content, _state, { read -> onThread(read = read) })
 }

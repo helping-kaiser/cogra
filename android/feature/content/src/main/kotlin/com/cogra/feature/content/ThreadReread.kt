@@ -65,7 +65,8 @@ internal class ThreadReread(
         var walked = read(null) ?: return null
         var pages = 1
         val most = rows.size / FEED_PAGE_SIZE + EXTRA_PAGES
-        while (walked.hasNextPage && last != null && walked.items.none { it.id == last } && pages < most) {
+        fun covered() = last == null || walked.items.any { it.id == last }
+        while (walked.hasNextPage && !covered() && pages < most) {
             pages++
             val next = read(walked.endCursor) ?: return null
             walked = next.copy(items = walked.items.appendPage(next.items) { it.id })
@@ -76,6 +77,26 @@ internal class ThreadReread(
     private companion object {
         const val EXTRA_PAGES = 10
     }
+}
+
+/** The next page of one comment's branch, in its turn: read on from the branch as it stands then. */
+internal suspend fun readBranch(
+    content: ContentRepository,
+    state: MutableStateFlow<CommentsUiState>,
+    commentId: String,
+) {
+    val s = state.value
+    val seeded = s.replyThreads[commentId] ?: ReplyThread()
+    val outcome = content.commentReplies(commentId, FEED_PAGE_SIZE, seeded.endCursor, s.includePending)
+    val branch = when (outcome) {
+        is Outcome.Success -> ReplyThread(
+            items = seeded.items.appendPage(outcome.value.items) { c -> c.id },
+            endCursor = outcome.value.endCursor,
+            hasMore = outcome.value.hasNextPage,
+        )
+        else -> seeded.copy(loading = false, failed = true)
+    }
+    state.update { it.copy(replyThreads = it.replyThreads + (commentId to branch)) }
 }
 
 /**
