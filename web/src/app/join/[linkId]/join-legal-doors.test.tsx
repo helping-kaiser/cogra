@@ -4,7 +4,7 @@
 
 import type { ComponentProps, MouseEvent } from "react";
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -138,8 +138,8 @@ describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra
     expect(values().slice(2)).toEqual(["", "", "", "", ""]);
   });
 
-  // Join.md: the screen's ways out refuse a press while the account is made.
-  it("refuses a press, undimmed, while the registration is out", async () => {
+  // Join.md:51 — the ways out refuse a press from 200ms after Create account until its answer.
+  it("leaves within 200ms of Create account, and from then refuses a press, undimmed, until the answer", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     server.use(
@@ -151,13 +151,16 @@ describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra
     await openForm();
     type(FILLED);
     fireEvent.click(screen.getByTestId("join.commit.action"));
-    await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(screen.getByTestId(door));
-    expect(navigated).not.toHaveBeenCalled();
+    expect(navigated).toHaveBeenCalledTimes(1);
+    await screen.findByText("Creating account…");
+    expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated).toHaveBeenCalledTimes(1);
     release();
     await screen.findByTestId("apply_error");
     expect(screen.getByTestId(door)).not.toHaveAttribute("aria-disabled");
     fireEvent.click(screen.getByTestId(door));
-    expect(navigated).toHaveBeenCalledTimes(1);
+    expect(navigated).toHaveBeenCalledTimes(2);
   });
 });
