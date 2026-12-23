@@ -1534,7 +1534,9 @@ class CograNavGraphTest {
             compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes().isNotEmpty()
         }
         assertThat(currentInviteEntry()).isNull()
-        assertThat(compose.onAllNodesWithTag("joinInvalid.header").fetchSemanticsNodes()).isEmpty()
+        // The door wears one set of names in both readings: its title tells the unusable one.
+        val unusable = compose.activity.getString(com.cogra.feature.onboarding.R.string.invite_invalid_title)
+        assertThat(compose.onAllNodes(hasText(unusable)).fetchSemanticsNodes()).isEmpty()
         assertThat(compose.onAllNodes(hasText("This invite link has expired.")).fetchSemanticsNodes()).hasSize(1)
     }
 
