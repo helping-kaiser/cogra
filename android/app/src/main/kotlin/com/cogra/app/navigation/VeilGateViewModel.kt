@@ -11,8 +11,8 @@ package com.cogra.app.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.Outcome
-import com.cogra.domain.repo.SettingsRepository
 import com.cogra.domain.settings.SensitiveContentChoice
+import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
