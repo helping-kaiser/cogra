@@ -15161,6 +15161,24 @@ Settings its three rows. Backlog 430 is closed.
   `profile`, `profileStances`, `reset`, `tagPage`, `verify`, `vouchAsk` and
   `wallet`.
 
+**The answers on the key step, Restore and the unreachable pages (jakob
+2026-12-23, answers 137).** The key step's code form reads `There's no backup
+on the server to open.` between the field and `Show my key`, the code kept, by
+the `gate` chip's `no-backup` on `DeleteAccount`, `DeleteAccountPending` and
+`AccountFrozen`; `AccountFrozen` draws the failed read too, `fault`. In that
+state `SignOutConfirm`'s body drops its first sentence. `Restore`'s `fault`
+chip draws the account with no backup and the restore past its rate limit, and
+with the box ticked the device lock is asked for first. A device that learnt
+that its account can never sign again keeps that fact after `Got it`. An
+unreachable page keeps its fault for 200 ms while `Retry` reads, then
+`Loading…`. `ProfileDeleted`'s `reader` chip shows a guest the borrowed view,
+as `ProfileOther` does. The Terms reached from the join form by way of another
+legal page never show `Accept`, and an unveiled comment stays unveiled for the
+session. Backlog 432 and 434 are closed.
+
+- **Registry:** nothing lost; 275 boards, 11052 board-paths, 2705 distinct
+  paths, 710 rule entries. Added: `frozen.export.fault`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
