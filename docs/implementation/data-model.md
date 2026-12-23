@@ -2389,10 +2389,10 @@ CREATE TABLE legal_versions (
 
 -- A version's text, one row per language (a BCP 47 tag). The Imprint's
 -- is one row tagged `mul`, multiple languages: the German text first and
--- the English after it, in the one text. body is
--- Markdown, its sections from the second heading level down; the page
--- supplies the document's title. The text of a version in use never
--- changes: a change is a new version.
+-- the English after it, in the one text. body is Markdown, its
+-- sections from the second heading level down; the page supplies the
+-- document's title. The text of a version in use never changes: a
+-- change is a new version.
 CREATE TABLE legal_texts (
     document TEXT    NOT NULL,
     version  INTEGER NOT NULL,
