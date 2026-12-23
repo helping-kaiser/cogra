@@ -111,6 +111,13 @@ data class ExploreUiState(
     /** Comments are on and no cue names a scope: the search-scope line stands (ExploreUnscoped.md:3-7). */
     val unscopedLine: Boolean get() = results?.let { unscopedComments(it.query, it.filter.kinds) } == true
 
+    /**
+     * The last answer left no result row, so the page ends; until an answer
+     * says so it is a list of results. A keystroke changes no answer, so the
+     * legal doors keep their place under it (ExploreSearch.md:107, ExploreUnscoped.md:15).
+     */
+    val rowless: Boolean get() = results?.hits?.isEmpty() == true
+
     /** The answer to the query standing in the field came back empty, for no other reason (ExploreNone.md:3). */
     val nothingLine: Boolean
         get() {
