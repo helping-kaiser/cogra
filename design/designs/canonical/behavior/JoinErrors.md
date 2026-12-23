@@ -90,7 +90,7 @@ ALWAYS nothing on the form names an age or a date that would pass, the refusal i
 
 WHEN the registration is refused because the date of birth is under 18 -> the line You can't create an account. stands under the three date fields AND the three fields take the error state AND they keep what was typed and can be corrected AND NEVER an account is made (jakob 2026-12-04, B2; 2026-12-08, B4; 2026-12-21, O-B2)
 
-ALWAYS a refused date of birth is kept nowhere on the device, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold)
+ALWAYS CoGra keeps a refused date of birth nowhere on the device, the browser's own form memory being the reader's tool, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold; jakob 2026-12-23, M16)
 
 WHEN press Create account GIVEN Day, Month and Year name no date that exists -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-21, O-B3)
 

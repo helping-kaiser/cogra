@@ -1450,9 +1450,11 @@ doesn't know which field is wrong.
   `JoinErrors`' `date` chip at `refused`. (*jakob 2026-12-04, B2;
   2026-12-08, B4; its place 2026-12-21, O-B2.*)
 - `That date doesn't exist.` — Join's date of birth, a local failure on
-  the press for a date that is no date (31 February), the same one line
-  under the three fields. **Drawn** on `JoinErrors`' `date` chip at
-  `nonexistent`. (*jakob 2026-12-21, O-B3.*)
+  the press for a date that is no date (31 February, a year that is not
+  four digits, a part that is not digits) or lies more than 120 years back,
+  the same one line under the three fields, gone as the date is corrected.
+  **Drawn** on `JoinErrors`' `date` chip at `nonexistent`. (*jakob
+  2026-12-21, O-B3; 2026-12-23, M17.*)
 
 The date's labels: `Date of birth` over the three typed fields `Day` ·
 `Month` · `Year`, empty, with no preset and no hint (*jakob 2026-12-04,
