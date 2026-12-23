@@ -59,7 +59,7 @@ class ResetNewScreenTest {
         show()
         tag("reset.title").assertTextEquals("Set a new password")
         tag("reset.body").assertTextEquals("Setting a new password signs out every device.")
-        // ResetNew.md:13 — the quiet note, in Reset's own words.
+        // ResetNew.md:25 — the quiet note, in Reset's own words.
         tag("reset.note").assertTextEquals(
             "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, " +
                 "with your recovery code.",
@@ -70,7 +70,7 @@ class ResetNewScreenTest {
 
     @Test
     fun theScreenCarriesNoHeaderAndNoBackArrow() {
-        // ResetNew.md:5.
+        // ResetNew.md:17.
         show()
         compose.onNode(hasContentDescription("Back")).assertDoesNotExist()
         assertThat(compose.onAllNodesWithTag("reset.header", useUnmergedTree = true).fetchSemanticsNodes()).isEmpty()
@@ -78,7 +78,7 @@ class ResetNewScreenTest {
 
     @Test
     fun twoPasswordFieldsMaskedAlikeEachWithItsOwnReveal() {
-        // ResetNew.md:7-11.
+        // ResetNew.md:19-23.
         show(filled)
         tag("reset.password.label").assertTextEquals("New password")
         tag("reset.confirm.label").assertTextEquals("Repeat password")
@@ -96,7 +96,7 @@ class ResetNewScreenTest {
 
     @Test
     fun eachRevealShowsOnlyItsOwnFieldAndIsNamedForWhatItDoes() {
-        // ResetNew.md:15-17.
+        // ResetNew.md:27-29.
         show(filled)
         reveal("reset.confirm", "Show password").assertExists()
         compose.onNodeWithTag("reset.confirm.reveal").performScrollTo().performClick()
@@ -131,7 +131,7 @@ class ResetNewScreenTest {
 
     @Test
     fun theMismatchLineIsRepeatPasswordsOnlyLineInItsErrorState() {
-        // ResetNew.md:11, 27.
+        // ResetNew.md:23, 39.
         show(filled.copy(confirm = "other", confirmLine = R.string.reset_new_differ))
         tag("reset.confirm.support").assertTextEquals("The two passwords don't match.")
         tag("reset.confirm.input").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
@@ -140,7 +140,7 @@ class ResetNewScreenTest {
 
     @Test
     fun anErroredNewPasswordReadsItsLineInPlaceOfTheHint() {
-        // ResetNew.md:25, 31.
+        // ResetNew.md:37, 43.
         show(filled.copy(breachLine = R.string.reset_new_breached))
         tag("reset.password.support")
             .assertTextEquals("That password has turned up in a data breach — pick another one.")
@@ -149,7 +149,7 @@ class ResetNewScreenTest {
 
     @Test
     fun theCommitWaitsWithoutDimmingOrASpinnerAndReadsItsParticiple() {
-        // ResetNew.md:19-21, 37.
+        // ResetNew.md:31-33, 53.
         var presses = 0
         compose.mainClock.autoAdvance = false
         show(filled.copy(inFlight = true), onSubmit = { presses++ })
@@ -167,7 +167,7 @@ class ResetNewScreenTest {
 
     @Test
     fun noAnswerStandsAboveTheCommitWhichStaysTheRetry() {
-        // ResetNew.md:33.
+        // ResetNew.md:45.
         show(filled.copy(fault = R.string.reset_new_no_answer))
         tag("reset.fault").assertTextEquals("That didn't send. Try again.")
         assertThat(top("reset.fault")).isLessThan(top("reset.commit.action"))
@@ -176,7 +176,7 @@ class ResetNewScreenTest {
 
     @Test
     fun thePageScrolls() {
-        // ResetNew.md:45.
+        // ResetNew.md:61.
         show()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).assertExists()
     }

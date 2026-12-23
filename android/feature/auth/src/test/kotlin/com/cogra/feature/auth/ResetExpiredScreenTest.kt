@@ -82,7 +82,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun resetNewStandsBareWhileItsLinkIsCheckedAndOpensNoFormOnASpentOne() {
-        // ResetNew.md:43 — the form never stands for a spent link.
+        // ResetNew.md:59 — the form never stands for a spent link.
         val answer = CompletableDeferred<Outcome<Boolean>>()
         val account = object : ThrowingAccountRepository() {
             override suspend fun passwordResetLinkCheck(token: String): Outcome<Boolean> = answer.await()
