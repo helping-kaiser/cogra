@@ -14,6 +14,7 @@ import { COMMENT_SETTLING, CommentEditDoor, type CommentEditRequest } from "@/li
 import { createTokenStore } from "@/lib/session/token-store";
 import { byNode } from "@/test/data-node";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { citingRecord, citingRecords } from "@/test/inbound";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { answersComment, profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
@@ -86,7 +87,7 @@ function mount({
     />
   );
   return renderWithProviders(
-    editor === undefined ? card : <CommentEditDoor editor={editor} openPost={(postId) => routerPush(`/posts/${postId}`)}>
+    editor === undefined ? card : <CommentEditDoor editor={editor} openPost={(postId, from) => routerPush(from ? `/posts/${postId}?from=${from}` : `/posts/${postId}`)}>
         {card}
       </CommentEditDoor>,
     {
@@ -404,8 +405,34 @@ describe("Edit on your own comment off the thread", () => {
     fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.edit"));
     fireEvent.click(await screen.findByTestId("stub-removed"));
     expect(screen.queryByTestId("stub-removed")).toBeNull();
-    expect(routerPush).toHaveBeenCalledWith("/posts/p1");
+    // It names the list the edit began on (PostDetail.md:75).
+    expect(routerPush).toHaveBeenCalledWith("/posts/p1?from=history");
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  // PostDetail.md:75: a restore begun at the edit's seal returns to the post's
+  // page, which names the list the edit began on (`commentEditReturn`).
+  it("the_edit_is_asked_for_with_the_list_it_began_on", async () => {
+    const asked: (string | null | undefined)[] = [];
+    mount({
+      reader: "u-ada",
+      editor: ({ threadFrom }) => {
+        asked.push(threadFrom);
+        return <p data-testid="stub-editor">editing</p>;
+      },
+    });
+    fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.edit"));
+    await screen.findByTestId("stub-editor");
+    expect(asked[0]).toBe("history");
+  });
+
+  // PostDetail.md:75: a comment card on a list takes its list's own label.
+  it("a_post_opened_through_the_cards_cited_by_names_the_list", async () => {
+    server.use(citingRecords([citingRecord("bob", { kind: "post", id: "p9", title: "A reply post" }, 0.5, 0.5)]));
+    mount({});
+    fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.citedBy"));
+    const row = await screen.findByTestId("card-cited-by-sheet-row-1");
+    expect(row.closest("a") ?? row).toHaveAttribute("href", "/posts/p9?from=history");
   });
 
   // Seam 316 item 7, design's lean (a) at jakob as question 21: the edit

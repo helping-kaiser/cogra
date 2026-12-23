@@ -13,9 +13,9 @@
 // this account is released with the password still in hand and put back,
 // and a ticked "don't remember" obtains its lock — the sign-in refuses to
 // complete until one is held (PR-61). Only then are the tokens committed, so
-// no signed-in render ever reads a locked slot. A leg that gets no answer
-// keeps the session and says the drawn no-answer line; the retry press runs
-// the leg again without a second login (SignIn.md:71).
+// no signed-in render ever reads a locked slot. A leg that is not ready keeps
+// the session and says why (SignIn.md:73-77); the retry press runs the leg
+// again without a second login.
 //
 // OVER THE JOIN LAYER (SignIn.md:7-11, :87): opened from the join form that
 // stands over a signed-in account, SignIn is a layer too — the signed-in visit
@@ -37,7 +37,7 @@ import { APK_HREF, APK_LINE } from "@/lib/ui/apk-download";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { answeredFaultLine, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { logIn, type LoginGrant } from "@/lib/api/auth-api";
-import type { DeviceLockEngine } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine, SignInLeg } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useLeftScreen } from "@/lib/legal/left-screen";
 import { deviceLabel } from "@/lib/session/device-label";
@@ -51,14 +51,14 @@ import { Checkbox } from "@/lib/ui2/checkbox";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
-import { TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { SystemBack, useOpenedOverPlace } from "./system-back";
 
 /** The sign-in family's registered prefix — SignIn, SignInError, SignInExpired, SignInLimited (nodes.json `signIn`, round 28). */
 const SIGN_IN: DataNode = { path: "signIn" };
 
-/** SignIn.md:71 — the drawn line when no answer reaches the device. */
+/** SignIn.md:75 — the drawn line when no answer reaches the device. */
 const NO_ANSWER = "That didn't send. Try again.";
 
 /** What the form holds while its reader is on a legal page it opened (SignIn.md:105). */
@@ -79,11 +79,22 @@ function loginMessage(code: ErrorCode): string {
     // whether or not the email has an account.
     case "RATE_LIMITED":
       return "Too many tries in a row. Wait a moment, then try again.";
-    // SignIn.md:73 — any other answered refusal (INTERNAL, a BAD_INPUT naming
+    // SignIn.md:77 — any other answered refusal (INTERNAL, a BAD_INPUT naming
     // no field) is the not-through line, never the shared generic copy.
     default:
       return NOT_THROUGH_LINE;
   }
+}
+
+/**
+ * The line of a leg that is not ready. A lock the server refuses, for its limit
+ * or otherwise, reads the refused lock's line (SignIn.md:73). No answer, and a
+ * locked set that could not be opened, read the no-answer line (:75). A leg that
+ * broke off here, null, is this device's own refusal (:77; NetworkError.md:7).
+ */
+function legLine(leg: Extract<SignInLeg, { ready: false }> | null): string {
+  if (leg === null) return NOT_THROUGH_LINE;
+  return leg.fault === "limited" || leg.fault === "refused" ? NOT_A_RETRY_LIMIT_LINE : NO_ANSWER;
 }
 
 export function LoginForm({
@@ -176,24 +187,19 @@ export function LoginForm({
         setInProgress(false);
         if (outcome.kind === "refused") setError(outcome.errors[0].code);
         // An INTERNAL rides the errors array, so it arrives as `failed`: it
-        // was answered (SignIn.md:73), only a lost request is SignIn.md:71.
+        // was answered (SignIn.md:77), only a lost request is SignIn.md:75.
         else setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
         return;
       }
       grant = outcome.value;
     }
     const { accountId, accessToken } = grant.auth;
-    let leg: { ready: boolean; lockLost: boolean };
-    try {
-      leg = await lock.signIn(accountId, password, accessToken, dontRemember);
-    } catch {
-      leg = { ready: false, lockLost: false };
-    }
-    if (leg.lockLost) lockLost.current.add(accountId);
-    if (!leg.ready) {
+    const leg = await lock.signIn(accountId, password, accessToken, dontRemember).catch(() => null);
+    if (leg?.lockLost) lockLost.current.add(accountId);
+    if (leg === null || !leg.ready) {
       held.current = grant;
       setInProgress(false);
-      setFailedLine(NO_ANSWER);
+      setFailedLine(legLine(leg));
       return;
     }
     held.current = null;

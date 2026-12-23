@@ -3,6 +3,7 @@ package com.cogra.feature.auth
 import com.cogra.crypto.ActorKey
 import com.cogra.crypto.RecoveryCode
 import com.cogra.crypto.sealKeyBackup
+import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.ActorRestorer
 import com.cogra.domain.identity.DeviceLock
@@ -40,6 +41,8 @@ class RestoreViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        tokens.tokens.value = AuthTokens("access", "refresh", "ada")
+        locks.sessionAccount = "ada"
     }
 
     @After
@@ -49,9 +52,11 @@ class RestoreViewModelTest {
 
     private val tokens = FakeTokenStore()
 
-    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, FakeDeviceLockRepository())
+    private val locks = FakeDeviceLockRepository()
 
-    private fun viewModel() = RestoreViewModel(ActorRestorer(identity, account, tokens, deviceLock))
+    private val deviceLock = DeviceLock(FakeLockCustodyStore(), tokens, locks)
+
+    private fun viewModel() = RestoreViewModel(ActorRestorer(identity, account, tokens, deviceLock), deviceLock, tokens)
 
     @Test
     fun aRestoredCodeLandsTheSeedWithoutAnOptIn() = runTest(dispatcher) {

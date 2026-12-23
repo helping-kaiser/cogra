@@ -175,7 +175,9 @@ export function PostView({
   useEffect(() => {
     if (resumed !== null && !handsOn) spendThread(resumed);
   }, [resumed, handsOn]);
-  const landTo = resumed === null ? landOn : null;
+  // The post's own id is the thread itself, no comment to land on
+  // (`commentsOrigin`): it rises at its top.
+  const landTo = resumed === null && landOn !== postId ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
@@ -183,7 +185,7 @@ export function PostView({
   // up with the reply's wizard over it, whatever page the thread was raised
   // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
   const [commentsOpen, setCommentsOpen] = useState(
-    resumed !== null || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+    resumed !== null || landOn === postId || hasHeldReply(viewerId, postId) || resumeEdit !== null,
   );
   useEffect(() => {
     if (landTo === null) return;
@@ -339,7 +341,7 @@ export function PostView({
   // The edit's value is dropped from the address at once, so a Back to this
   // entry, or a reload, is a meeting like any other. WHERE THE EDIT BEGAN
   // stays (`from`): the back arrow names it, Back to History or Back to Saved
-  // among them, and an edit begun from this page's own menu carries the
+  // among them, and an edit begun from this page's own menu lands with the
   // page's own origin, so the page comes back with its own label
   // (PostDetail.md:75, PostDetailVideo.md:67; jakob 2026-12-17).
   useEffect(() => {
@@ -676,8 +678,9 @@ export function PostView({
       {/* THE POST'S MENU AND WHAT ITS ROWS RAISE, over this page
           (ReaderPostMenu, ReportConfirm), the removed post's among them. */}
       <PostMenuHost
-        // An edit begun here lands on this page with its own way back.
-        editFrom={from}
+        // An edit begun here is left toward this page, opened as it was, and
+        // lands on it with its own way back (`post-edit-route.tsx`).
+        editFrom={postOrigin(postId, from)}
         post={post}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -725,6 +728,8 @@ export function PostView({
         onClose={() => setCitedByOpen(false)}
         artifacts={citing}
         node={{ path: "postDetail.citedBySheet" }}
+        // A citing post reads `Back to the post` (PostDetail.md:75).
+        from={postOrigin(postId, from)}
         testId="cited-by-sheet"
       />
       {/* Where the browser has no platform share sheet the control copies the

@@ -34,15 +34,26 @@ fragment ProfileFields on User {
   viewerBookmarkedAt
 }
 
+# `removal`, beside the fields both reads share: a deleted account's mark in
+# the bio's place, who deleted it and when (ProfileDeleted.md:19). The profile
+# page alone draws it, so the lists that spread ProfileFields do not read it.
 query UserByHandle($handle: String!) {
   user(handle: $handle) {
     ...ProfileFields
+    removal {
+      at
+      by
+    }
   }
 }
 
 query MyProfile {
   me {
     ...ProfileFields
+    removal {
+      at
+      by
+    }
   }
 }
 

@@ -6,6 +6,8 @@ package com.cogra.network
 
 import com.apollographql.apollo.ApolloClient
 import com.cogra.crypto.Family
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordAbout
@@ -25,6 +27,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 import javax.inject.Provider
 
 class ProfileRepositoryTest {
@@ -380,6 +383,44 @@ class ProfileRepositoryTest {
         assertThat(sent).doesNotContain("outgoingRecords")
         assertThat(unknown.items).isEmpty()
         assertThat(unknown.hasNextPage).isFalse()
+    }
+
+    /** An account's profile read, its name redacted, wearing [removal] (`User.removal`). */
+    private fun deletedAccount(removal: String): String {
+        val gone = """{"__typename":"ModeratedText","value":null,"status":"REDACTED"}"""
+        return """{"data":{"user":{"__typename":"User","id":"u9","handle":"x7q",
+            "updatedAt":"2026-09-01T00:00:00Z","displayName":$gone,"bio":$gone,"websiteUrl":$gone,
+            "avatar":null,"viewerBookmarkedAt":null,"removal":$removal}}}"""
+    }
+
+    private fun accountRemoval(by: String) =
+        """{"__typename":"AccountRemoval","at":"2026-10-19T12:00:00Z","by":"$by"}"""
+
+    private suspend fun removalRead(removal: String): AccountRemoval? {
+        enqueue(deletedAccount(removal))
+        return checkNotNull((repo().profileByHandle("x7q") as Outcome.Success).value).removal
+    }
+
+    /** ProfileDeleted.md:19 — who deleted the account, and the deletion's own moment. */
+    @Test
+    fun aDeletedAccountCarriesWhoDeletedItAndWhen() = runTest {
+        val at = Instant.parse("2026-10-19T12:00:00Z")
+        assertThat(removalRead(accountRemoval("HOLDER"))).isEqualTo(AccountRemoval(at, AccountRemovalAgent.HOLDER))
+        assertThat(server.takeRequest().body.readUtf8()).contains("removal { at by }")
+    }
+
+    /** An agent this build cannot name is never read as the person whose account it was. */
+    @Test
+    fun anAgentThisBuildDoesNotKnowIsNeverTheHolder() = runTest {
+        val removal = checkNotNull(removalRead(accountRemoval("SOMEONE_NEW")))
+        assertThat(removal.by).isEqualTo(AccountRemovalAgent.UNKNOWN)
+        assertThat(removal.at).isEqualTo(Instant.parse("2026-10-19T12:00:00Z"))
+    }
+
+    /** While a deletion still runs the name is redacted and no removal is served. */
+    @Test
+    fun aDeletionStillRunningCarriesNoRemoval() = runTest {
+        assertThat(removalRead("null")).isNull()
     }
 
     @Test
