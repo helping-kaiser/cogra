@@ -33,13 +33,11 @@ export function useKeyWentWithItsLock(notices: SecurityNotices = securityNotices
 }
 
 /**
- * Whether the active account can never sign again, for a surface whose key is
- * away from this browser (`keyAway`). The server is asked only once this
- * browser's half stands, and its answer counts for the account it was asked of
- * alone. An unread or failed answer is false.
+ * The server's half: whether the active account has a backup, asked only while
+ * `asked`. Its answer counts for the account it was asked of alone; null while
+ * it has not answered, and where the read failed.
  */
-export function useKeyGone(keyAway: boolean): boolean {
-  const asked = useKeyWentWithItsLock() && keyAway;
+export function useBackedUp(asked: boolean): boolean | null {
   const data = useOptionalStanceData();
   const account = useActiveAccountId();
   const [answer, setAnswer] = useState<{ account: string | null; backedUp: boolean | null } | null>(null);
@@ -53,7 +51,16 @@ export function useKeyGone(keyAway: boolean): boolean {
       live = false;
     };
   }, [asked, data, account]);
-  return asked && answer !== null && answer.account === account && answer.backedUp === false;
+  return asked && answer !== null && answer.account === account ? answer.backedUp : null;
+}
+
+/**
+ * Whether the active account can never sign again, for a surface whose key is
+ * away from this browser (`keyAway`). The server is asked only once this
+ * browser's half stands; an unread or failed answer is false.
+ */
+export function useKeyGone(keyAway: boolean): boolean {
+  return useBackedUp(useKeyWentWithItsLock() && keyAway) === false;
 }
 
 /**
