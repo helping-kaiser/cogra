@@ -120,7 +120,7 @@ class JoinPromptLegalDoorsTest {
         assertThat(navController.currentBackStackEntry?.id).isEqualTo(beneath)
     }
 
-    // The board's own width: a narrower screen wraps the two answers.
+    // The board's own width: on the 320 of the default test screen the doors themselves wrap.
     @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun theAskCarriesTheLineAsItsLastCentredUnderItsAnswers() {
@@ -135,8 +135,8 @@ class JoinPromptLegalDoorsTest {
         val ask = bounds(ASK)
         val doors = PAGES.map { bounds("guestGate.legal.$it") }
         val answers = listOf(bounds("join_prompt_dismiss"), bounds("join_prompt_signin"))
-        // Keep browsing stands first (:17).
-        assertThat(answers[0].right).isAtMost(answers[1].left)
+        // Keep browsing stands first (:17), and the dialog is too narrow for both on one line.
+        assertThat(answers[0].bottom).isAtMost(answers[1].top)
         assertThat(doors.minOf { it.top }).isAtLeast(answers.maxOf { it.bottom })
         assertThat(doors.map { it.top }.distinct()).hasSize(1)
         assertThat((doors.first().left + doors.last().right) / 2).isWithin(2f).of(ask.center.x)
