@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.domain.deletion.AccountDeletion
@@ -56,6 +57,34 @@ class DeletionScreensTest {
         assertThat(sent).isEqualTo(1)
         node("deleteAccount.note").assertExists()
         button("deleteAccount.commit:applicant").assertDoesNotExist()
+    }
+
+    /** DeleteAccount.md, the note's two readings and the words of what goes. */
+    @Test
+    fun `the_note_names_the_recovery_code_only_where_one_exists`() {
+        val case = DeleteAccountCase.MEMBER
+        request(DeleteAccountUiState(case = case, hasRecoveryCode = true))
+        node("deleteAccount.note").assertTextEquals(
+            "Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel " +
+                "from any device until it does. Your recovery code stops working once the account is gone.",
+        )
+        compose.onNodeWithText(
+            "Your sessions, and what this account kept for you alone: saved items, hidden accounts, what you " +
+                "have read, your notifications.",
+            useUnmergedTree = true,
+        ).assertExists()
+        node("deleteAccount.sweepHint").assertTextEquals(
+            "The words and pictures go out of your posts and comments, each leaving its mark.",
+        )
+    }
+
+    @Test
+    fun `an_account_without_a_recovery_code_reads_nothing_of_one`() {
+        request(DeleteAccountUiState(case = DeleteAccountCase.MEMBER))
+        node("deleteAccount.note").assertTextEquals(
+            "Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel " +
+                "from any device until it does.",
+        )
     }
 
     @Test

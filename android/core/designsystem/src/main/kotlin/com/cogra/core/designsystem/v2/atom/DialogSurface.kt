@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
@@ -100,11 +101,27 @@ fun DialogSurface(
     scrollBody: Boolean = false,
     /** How one paragraph is drawn; the house default keeps a name in it whole. */
     paragraph: @Composable (String) -> Unit = { DialogParagraph(it) },
+    /**
+     * A part that is not words, between the body and [extra] (JoinPrompt.jsx's
+     * `step`): the key step of `Sign out without a backup?`. A dialog that
+     * carries one keeps the inset above and below too and scrolls whole
+     * inside it, so every answer stays within reach.
+     */
+    step: (@Composable () -> Unit)? = null,
+    /**
+     * Keeps the dialog's window out of screenshots and the recents thumbnail.
+     * The dialog is a window of its own, so it says so itself
+     * (`SecureFlagPolicy`) and does not rest on its host's flag.
+     */
+    secure: Boolean = false,
 ) {
     BasicAlertDialog(
         onDismissRequest = onScrimPress,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = DialogInset),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+        ),
+        modifier = Modifier.padding(horizontal = DialogInset, vertical = if (step != null) DialogInset else 0.dp),
     ) {
         DialogScrim()
         Surface(
@@ -119,54 +136,96 @@ fun DialogSurface(
                 .then(if (node == null && testTag != null) Modifier.testTag(testTag) else Modifier)
                 .dataNode(node),
         ) {
-            Column(modifier = Modifier.padding(Space.x6)) {
-                // TEXT THAT WRAPS (NamesLong.md; `DialogSurface`, JoinPrompt.jsx):
-                // a handle in the title or a paragraph is one unit, whole on
-                // its line or end-cut past a full one.
-                NameInText(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier
-                        // A block across the surface, as the master's heading is.
-                        .fillMaxWidth()
-                        .then(
-                            if (titleFocus != null) {
-                                Modifier.semantics { heading() }.focusRequester(titleFocus).focusable()
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .dataNode(node?.div("title")),
-                )
-                Column(
-                    modifier = Modifier
-                        .padding(top = Space.x4)
-                        .then(bodyScroll(scrollBody))
-                        .dataNode(node?.div("body")),
-                    verticalArrangement = Arrangement.spacedBy(Space.x4),
-                ) {
-                    paragraphs.forEach { paragraph(it) }
-                    extra()
-                }
-                // THE DRAWN BOX IS THE LAYOUT'S (`cg-hit`, design/readme.md §10): the
-                // pills stand `space-6` under the body and the padding under them, as
-                // the master draws; Material's switch for its 48 reservation, the 48
-                // target kept by Compose's pointer input.
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Space.x6),
-                        horizontalArrangement = Arrangement.spacedBy(Space.x2, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(Space.x2),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                        content = actions,
-                    )
-                }
+            Column(modifier = wholeScroll(step != null).padding(Space.x6)) {
+                DialogTitle(title, titleFocus, node)
+                DialogParts(paragraphs, paragraph, node?.div("body"), bodyScroll(scrollBody), step, extra)
+                DialogActions(actions)
             }
         }
     }
 }
+
+/** The title: a heading taking the opening focus where the dialog asks for it. */
+@Composable
+private fun DialogTitle(title: String, titleFocus: FocusRequester?, node: DataNode?) {
+    // TEXT THAT WRAPS (NamesLong.md; `DialogSurface`, JoinPrompt.jsx): a
+    // handle in the title or a paragraph is one unit, whole on its line or
+    // end-cut past a full one.
+    NameInText(
+        text = title,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier
+            // A block across the surface, as the master's heading is.
+            .fillMaxWidth()
+            .then(
+                if (titleFocus != null) {
+                    Modifier.semantics { heading() }.focusRequester(titleFocus).focusable()
+                } else {
+                    Modifier
+                },
+            )
+            .dataNode(node?.div("title")),
+    )
+}
+
+/**
+ * What stands between the title and the actions, 16 apart: the paragraphs,
+ * then [step] where the dialog carries one, then [extra]. Without a step the
+ * extra stands in the body itself.
+ */
+@Composable
+private fun DialogParts(
+    paragraphs: List<String>,
+    paragraph: @Composable (String) -> Unit,
+    body: DataNode?,
+    scroll: Modifier,
+    step: (@Composable () -> Unit)?,
+    extra: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .padding(top = Space.x4)
+            .then(scroll)
+            .then(if (step == null) Modifier.dataNode(body) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(Space.x4),
+    ) {
+        if (step == null) {
+            paragraphs.forEach { paragraph(it) }
+        } else {
+            Column(Modifier.dataNode(body), verticalArrangement = Arrangement.spacedBy(Space.x4)) {
+                paragraphs.forEach { paragraph(it) }
+            }
+            step()
+        }
+        extra()
+    }
+}
+
+/** The actions, end-aligned and 8 apart, 24 under what stands over them, wrapping where they must. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DialogActions(actions: @Composable FlowRowScope.() -> Unit) {
+    // THE DRAWN BOX IS THE LAYOUT'S (`cg-hit`, design/readme.md §10): the
+    // pills stand `space-6` under the body and the padding under them, as
+    // the master draws; Material's switch for its 48 reservation, the 48
+    // target kept by Compose's pointer input.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Space.x6),
+            horizontalArrangement = Arrangement.spacedBy(Space.x2, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(Space.x2),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+    }
+}
+
+/** The whole surface's scroll, for a dialog that carries a step: `overflow-y: auto` in the master. */
+@Composable
+private fun wholeScroll(on: Boolean): Modifier =
+    if (on) Modifier.verticalScroll(rememberScrollState()) else Modifier
 
 /**
  * The body's scroll, where the dialog asks for one: weighted without fill, a

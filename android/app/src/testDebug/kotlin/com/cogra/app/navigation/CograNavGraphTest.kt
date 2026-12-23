@@ -1401,7 +1401,7 @@ class CograNavGraphTest {
         assertThat(navController.currentBackStackEntry?.destination?.hasRoute<KeyExport>()).isTrue()
         // Arriving reveals nothing: the screen's own gate stands first.
         compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("key_export_pem").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.pem").assertDoesNotExist()
 
         compose.onNodeWithTag("key_export_back").performClick()
         compose.waitForIdle()
