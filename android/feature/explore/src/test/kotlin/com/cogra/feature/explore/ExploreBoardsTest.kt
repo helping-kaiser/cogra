@@ -42,15 +42,19 @@ class ExploreBoardsTest {
     private val guest = ExploreUiState(resolved = true, reader = null, query = "salt")
     private val member = ExploreUiState(resolved = true, reader = "me", query = "salt")
 
-    private fun answer(vararg hits: SearchHit, filter: SearchFilter = SearchFilter()) =
-        ExploreResults(hits.toList(), null, false, false, "salt", filter)
+    private fun answer(vararg hits: SearchHit, query: String = "salt", filter: SearchFilter = SearchFilter()) =
+        ExploreResults(hits.toList(), null, false, false, query, filter)
 
-    /** Both sections, each with a row the reader reaches over one beyond their reach. */
+    /**
+     * Both sections, each with a row the reader reaches over one beyond their
+     * reach; a tag says by whom under a person's cue (ExploreSearch.md:67).
+     */
     private val ranked = answer(
         SearchHit(SearchNode.Tag("t1", "saltmaps"), 8.4),
         SearchHit(SearchNode.Tag("t2", "saltpans"), null),
         SearchHit(SearchNode.Post("p1", "Salt maps", now.minusSeconds(7_200), null), 9.1),
         SearchHit(SearchNode.Post("p2", "First try", now.minusSeconds(7_200), null), null),
+        query = "@sol salt",
     )
     private val comments = SearchFilter(kinds = setOf(FeedKind.COMMENT))
 
