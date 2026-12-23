@@ -73,3 +73,18 @@ describe("placeBeneath", () => {
     expect(pathOf(INVITE)).toBeNull();
   });
 });
+
+// InviteEntry.md:45: the door carries no id, so every form it opened is its own.
+describe("placeBeneath the invite door", () => {
+  const DOOR: LinkLanding = { kind: "door" };
+
+  it("walks past the forms it opened and the pages those opened", () => {
+    historyHolds("/wallet", "/join", `/join/${OTHER}?from=door`, `/terms?from=join&invite=${OTHER}`, `/join/${ID}?from=door`, "/join");
+    expect(pathOf(DOOR)).toBe("/wallet");
+  });
+
+  it("is nothing where only sign-in is beneath a signed-in reader", () => {
+    historyHolds("/login", "/join");
+    expect(pathOf(DOOR)).toBeNull();
+  });
+});
