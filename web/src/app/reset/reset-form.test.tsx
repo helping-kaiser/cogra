@@ -162,7 +162,8 @@ describe("the reset request (Reset)", () => {
     requestFor();
     expect(back).not.toHaveAttribute("aria-disabled");
     expect(await screen.findByText("Sending reset link…")).toBeInTheDocument();
-    expect(back).toHaveAttribute("aria-disabled", "true");
+    // The label and the ways out each count their own 200ms, the label first.
+    await waitFor(() => expect(back).toHaveAttribute("aria-disabled", "true"));
     expect(fireEvent.click(back)).toBe(false);
     answer();
     expect(await screen.findByTestId("reset_requested")).toBeInTheDocument();

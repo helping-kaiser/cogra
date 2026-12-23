@@ -661,7 +661,8 @@ describe("JoinView", () => {
       const signIn = screen.getByTestId("join.signInDoor");
       for (const exit of [back, help, signIn]) expect(exit).not.toHaveAttribute("aria-disabled");
       expect(await screen.findByText("Creating account…")).toBeInTheDocument();
-      expect(back).toHaveAttribute("aria-disabled", "true");
+      // The label and the ways out each count their own 200ms, the label first.
+      await waitFor(() => expect(back).toHaveAttribute("aria-disabled", "true"));
       expect(help).toHaveAttribute("aria-disabled", "true");
       expect(signIn).toHaveAttribute("aria-disabled", "true");
       expect(fireEvent.click(back)).toBe(false);

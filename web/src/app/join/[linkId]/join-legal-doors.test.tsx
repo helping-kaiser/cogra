@@ -4,7 +4,7 @@
 
 import type { ComponentProps, MouseEvent } from "react";
 
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -154,7 +154,8 @@ describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra
     fireEvent.click(screen.getByTestId(door));
     expect(navigated).toHaveBeenCalledTimes(1);
     await screen.findByText("Creating account…");
-    expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true");
+    // The label and the ways out each count their own 200ms, the label first.
+    await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(screen.getByTestId(door));
     expect(navigated).toHaveBeenCalledTimes(1);
     release();
