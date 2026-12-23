@@ -15179,6 +15179,19 @@ session. Backlog 432 and 434 are closed.
 - **Registry:** nothing lost; 275 boards, 11052 board-paths, 2705 distinct
   paths, 710 rule entries. Added: `frozen.export.fault`.
 
+**The draft's arrow, the mark before "who" is known, and no cause for a
+removal (jakob 2026-12-23, answers 139 and 140).** A post opened from the
+composer's already-published marker reads `Back to your draft`. A deleted
+account's mark stands with its two body sentences alone, no first line and no
+moment, while the server has not yet said who deleted it (`ProfileDeleted`,
+`deletedBy` = `unknown`). Every removal CoGra made reads `Removed under the
+platform's rules` over `CoGra removed it.`, and no cause is stated:
+`RedactedContent`'s `operator`, drawn on `ProfileComments` (`comments` =
+`operator`).
+
+- **Registry:** unchanged, nothing lost; 275 boards, 11052 board-paths, 2705
+  distinct paths, 710 rule entries.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor

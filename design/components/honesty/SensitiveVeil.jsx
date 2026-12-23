@@ -335,16 +335,13 @@ const REASONS = {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public.",
   },
-  /* Removed for cause by CoGra itself, one reason per cause (jakob 2026-12-04,
-     R1): the house rules, or the law. The first line is the platform's, the
-     same as a passed proposal's; only the second line names who struck it. */
-  operatorRules: {
+  /* Removed for cause by CoGra itself (jakob 2026-12-04, R1). The first line
+     is the platform's, the same as a passed proposal's; the second names who
+     struck it and never why, one reading for every cause (jakob 2026-12-23,
+     answers 139 and 140): a cause can be somebody's personal matter. */
+  operator: {
     line: "Removed under the platform's rules",
-    detail: "CoGra removed it for breaking the rules.",
-  },
-  operatorLaw: {
-    line: "Removed under the platform's rules",
-    detail: "CoGra removed it on legal grounds.",
+    detail: "CoGra removed it.",
   },
   /* Removed by choice (erasure §1). The docs are explicit that this must read
      differently from removed-for-cause — collapsing the two would let a
@@ -376,6 +373,13 @@ const REASONS = {
      the twin of the person's own mark. */
   accountEnded: {
     line: "Deleted under the platform's rules",
+    detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
+  },
+  /* A WHOLE ACCOUNT, deleted, the server not yet saying by whom (jakob
+     2026-12-23, answers 139, 3): the short window while a deletion runs. The
+     two sentences true of both stand alone; a first line would name a hand
+     nobody has named. */
+  accountUnknown: {
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
   },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,
@@ -446,9 +450,11 @@ export function RedactedContent({ reason = "illegal", when, note, node }) {
       {/* Each line sets its whole role (seam 245, ask 6) — size, leading,
           tracking and weight (§7) — so none of them borrows the page's
           body-large 24px leading and 0.5px tracking. */}
-      <span style={{ ...REDACTED_TYPE["body-medium"], color: "var(--text-body)" }} data-node={node && "line"}>
-        {copy.line}
-      </span>
+      {copy.line && (
+        <span style={{ ...REDACTED_TYPE["body-medium"], color: "var(--text-body)" }} data-node={node && "line"}>
+          {copy.line}
+        </span>
+      )}
       {(note ?? copy.detail) && (
         <span style={{ ...REDACTED_TYPE["body-small"], color: "var(--text-secondary)", textWrap: "pretty" }} data-node={node && "detail"}>
           {note ?? copy.detail}
