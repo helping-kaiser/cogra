@@ -242,8 +242,9 @@ const val DEFAULT_STANCE = 0.1
 /**
  * Who removed a node's payload (api-spec.md `RemovalAgent`). AUTHOR is the
  * author's own `removeContent`, ACCOUNT the content sweep their account
- * deletion chose, MODERATION a passed verdict. AUTHOR and ACCOUNT read the
- * same words — the data keeps them distinct, the reader does not.
+ * deletion chose, PLATFORM the sweep of an account CoGra deleted, MODERATION a
+ * passed verdict. AUTHOR and ACCOUNT read the same words — the data keeps them
+ * distinct, the reader does not.
  *
  * UNKNOWN is the forward-compatible fallback: an agent this build cannot
  * name is never read as a verdict.
@@ -251,6 +252,7 @@ const val DEFAULT_STANCE = 0.1
 enum class RemovalAgent {
     AUTHOR,
     ACCOUNT,
+    PLATFORM,
     MODERATION,
     UNKNOWN,
 }
@@ -268,13 +270,14 @@ data class Removal(
 
 /**
  * Who deleted an account (api-spec.md `AccountRemovalAgent`). HOLDER is the
- * person whose account it was.
+ * person whose account it was, PLATFORM is CoGra.
  *
  * UNKNOWN is the forward-compatible fallback: an agent this build cannot
  * name is never read as the person's own choice.
  */
 enum class AccountRemovalAgent {
     HOLDER,
+    PLATFORM,
     UNKNOWN,
 }
 

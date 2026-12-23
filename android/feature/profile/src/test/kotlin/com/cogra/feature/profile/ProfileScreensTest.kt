@@ -441,6 +441,16 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
     }
 
+    // ProfileDeleted.md:93 — CoGra's deletion, over the same sentence, with its moment.
+    @Test
+    fun cograsDeletionReadsThePlatformsLineAndTheMoment() {
+        render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.PLATFORM)), onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag)
+            .assertTextEquals("Deleted under the platform's rules")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
+    }
+
     // ProfileDeleted.md; jakob 2026-12-23, record 139, point 3 — until the server says
     // who deleted the account, the mark is its body alone: no line, no moment. The
     // redacted name by itself names nobody.

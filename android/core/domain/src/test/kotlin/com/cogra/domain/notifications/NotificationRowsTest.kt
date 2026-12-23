@@ -229,6 +229,9 @@ class NotificationRowsTest {
         val orphan = removedPost(ModerationState.NORMAL, null, false)
         val got = notificationRow(row(NotificationKind.CITATION, NotificationSubject.Content(orphan)))
         assertThat(got.second).isEqualTo("Removed by its author")
+        val cogras = removedComment(RemovalAgent.PLATFORM).copy(authorHandle = null)
+        assertThat(notificationRow(row(NotificationKind.MENTION, NotificationSubject.Content(cogras))).second)
+            .isEqualTo("Removed under the platform's rules")
     }
 
     private fun removedComment(by: RemovalAgent?) =
@@ -241,6 +244,7 @@ class NotificationRowsTest {
             RemovalAgent.AUTHOR to "Removed by its author",
             RemovalAgent.ACCOUNT to "Removed by its author",
             RemovalAgent.MODERATION to "Removed under the platform's rules",
+            RemovalAgent.PLATFORM to "Removed under the platform's rules",
             null to "Removed by its author",
         )
         listOf(NotificationKind.COMMENT, NotificationKind.REPLY).forEach { kind ->
@@ -259,7 +263,7 @@ class NotificationRowsTest {
     @Test
     fun `a mention or citation carried by a removed comment points at its author for every remover`() {
         listOf(NotificationKind.MENTION, NotificationKind.CITATION).forEach { kind ->
-            listOf(RemovalAgent.AUTHOR, RemovalAgent.ACCOUNT, RemovalAgent.MODERATION, null).forEach { by ->
+            (RemovalAgent.entries + null).forEach { by ->
                 val got = notificationRow(row(kind, NotificationSubject.Content(removedComment(by))))
                 assertWithMessage("%s removed by %s", kind, by).that(got.second)
                     .isEqualTo("in @tobias's removed comment")

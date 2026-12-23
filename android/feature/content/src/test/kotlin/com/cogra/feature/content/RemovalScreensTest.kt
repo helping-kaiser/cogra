@@ -322,12 +322,36 @@ class RemovalScreensTest {
         compose.onNodeWithText("Removed under the platform's rules").assertDoesNotExist()
     }
 
-    /** ALWAYS the author's mark never reads like Removed under the platform's rules; MODERATION alone does. */
+    /** ALWAYS the author's mark never reads like Removed under the platform's rules; a passed verdict does. */
     @Test
     fun onlyAModerationRemovalReadsThePlatformsRules() {
         renderDetail(post = ownPost.copy(removal = Removal(Instant.now(), RemovalAgent.MODERATION)))
         compose.onNodeWithText("Removed under the platform's rules").assertExists()
         compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
+    }
+
+    /**
+     * A post that went with an account CoGra deleted: the platform's first line and
+     * the moment, never the author's line, never the passed proposal's sentence. Its own
+     * second line is not built (LadderStates.md:37; record 139).
+     */
+    @Test
+    fun aPostCograRemovedReadsThePlatformsLineAlone() {
+        val at = Instant.now().minus(Duration.ofDays(3))
+        renderDetail(post = ownPost.copy(removal = Removal(at, RemovalAgent.PLATFORM)))
+        compose.onNodeWithText("Removed under the platform's rules").assertExists()
+        compose.onNodeWithText("3d").assertExists()
+        compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
+        compose.onNodeWithText("removed it", substring = true).assertDoesNotExist()
+    }
+
+    /** The trace cover quotes the mark's first line alone, by who removed the thing. */
+    @Test
+    fun aTraceCoverOfAThingCograRemovedReadsThePlatformsLine() {
+        val removal = Removal(Instant.now(), RemovalAgent.PLATFORM)
+        assertThat(postCover(ownPost.copy(removal = removal)).snippet).isEqualTo("Removed under the platform's rules")
+        assertThat(commentCover(testComment("c1").copy(removal = removal)).snippet)
+            .isEqualTo("Removed under the platform's rules")
     }
 
     /**
