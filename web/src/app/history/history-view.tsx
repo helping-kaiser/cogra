@@ -43,6 +43,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useApolloClient } from "@apollo/client/react";
 
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import type { PostView } from "@/lib/api/content-api";
 import { fetchHistoryPage, type HistoryEntry, type HistoryPost } from "@/lib/api/history-api";
 import { appendDeduped } from "@/lib/api/pagination";
@@ -177,7 +178,7 @@ function entriesOf(items: readonly HistoryEntry[], hidden: HiddenSet | null): En
     .map((entry) => ({ ...entry, id: entry.node.id }));
 }
 
-/** History as its clip left it for the stream: the pages and the narrowing they answer. */
+/** History as its clip, or a door in the thread over it, left it: the pages and the narrowing they answer. */
 type HistoryHeld = {
   readonly entries: readonly Entry[];
   readonly endCursor: string | null;
@@ -190,7 +191,10 @@ type HistoryHeld = {
 
 export function HistoryScreen({
   searchDebounceMs = HISTORY_SEARCH_DEBOUNCE_MS,
+  thread = null,
 }: {
+  /** The thread the address names, on the way back to it over this list. */
+  thread?: NamedThread | null;
   /** Test injection — how long the field waits for typing to settle. */
   searchDebounceMs?: number;
 } = {}) {
@@ -204,7 +208,9 @@ export function HistoryScreen({
   // An author hidden inside the stream leaves it, as a fresh read would cut them.
   const phase = useAuthPhase();
   const account = useActiveAccountId();
-  const origin = useOriginPlace<HistoryHeld>("history", phase === "signedIn" ? account : null, host);
+  const reader = phase === "signedIn" ? account : null;
+  const arrival = useThreadArrival(reader, (list) => list === FROM, thread);
+  const origin = useOriginPlace<HistoryHeld>("history", reader, host, arrival !== null);
   const returned = origin.returned;
 
   const [entries, setEntries] = useState<readonly Entry[]>(() =>
@@ -234,8 +240,11 @@ export function HistoryScreen({
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [help, setHelp] = useState(false);
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  // A door followed in the thread comes back to it, over this list
+  // (PostDetail.md:77).
+  const raised = useThreadOverList(reader, FROM, arrival, () => entries.map((entry) => entry.node));
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(raised !== null);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
   // Which read is live: a pull, a new query or new kinds fire a new one, and
   // an older one resolving afterwards must not overwrite it.
@@ -412,6 +421,17 @@ export function HistoryScreen({
     setKinds([]);
   };
 
+  // The list as it stands, for its way back.
+  const asItStands = (): HistoryHeld => ({
+    entries,
+    endCursor,
+    hasNextPage,
+    hasMorePeople,
+    hasMoreTags,
+    query,
+    listAsk: listAskRef.current,
+  });
+
   // The tail is watched on the approaching end of the list as served: the
   // sections keep the served order, so one index counts across them.
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER HISTORY'S ROWS (Reel.md:3,
@@ -420,7 +440,7 @@ export function HistoryScreen({
   // the narrowing this list answered — never a ranking.
   const openHistoryStream = (startId: string) => {
     const continued = listAskRef.current ?? { query: "", kinds: [] };
-    origin.hold({ entries, endCursor, hasNextPage, hasMorePeople, hasMoreTags, query, listAsk: listAskRef.current });
+    origin.hold(asItStands());
     openStream({
       origin: { kind: "history" },
       rows: entries.map((entry) => entry.node).filter((node): node is HistoryPost => node.__typename === "Post"),
@@ -737,8 +757,12 @@ export function HistoryScreen({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from History.
+          // Its doors come back to it, over History.
           from={FROM}
+          overList
+          holdList={() => origin.hold(asItStands(), true)}
+          resume={raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
       <HelpDialog open={help} onClose={() => setHelp(false)} topic={HELP_TOPICS.history} testId="history-help-dialog" />

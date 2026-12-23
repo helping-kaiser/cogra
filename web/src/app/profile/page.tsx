@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuthPhase } from "@/lib/session/provider";
-import { ProfileScreen } from "@/app/u/[handle]/profile-view";
+import { ProfileRoute } from "@/app/u/[handle]/profile-route";
 
 export default function OwnProfilePage() {
   const phase = useAuthPhase();
@@ -16,5 +16,5 @@ export default function OwnProfilePage() {
     if (phase === "signedOut") router.replace("/login");
   }, [phase, router]);
   if (phase !== "signedIn") return null;
-  return <ProfileScreen handle={null} />;
+  return <ProfileRoute handle={null} />;
 }

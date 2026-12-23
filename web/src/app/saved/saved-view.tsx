@@ -42,6 +42,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import type { PostView } from "@/lib/api/content-api";
 import { appendDeduped } from "@/lib/api/pagination";
 import { fetchSavedPage, type SavedEntry, type SavedPost } from "@/lib/api/saved-api";
@@ -113,7 +114,7 @@ function isCardKind(entry: SavedEntry): boolean {
   return kind === "Post" || kind === "Comment" || kind === "User";
 }
 
-/** Saved as its clip left it for the stream: the pages and the query they answer. */
+/** Saved as its clip, or a door in the thread over it, left it: the pages and the query they answer. */
 type SavedHeld = {
   readonly entries: readonly Entry[];
   readonly endCursor: string | null;
@@ -128,7 +129,10 @@ function entriesOf(items: readonly SavedEntry[]): Entry[] {
 
 export function SavedScreen({
   searchDebounceMs = SAVED_SEARCH_DEBOUNCE_MS,
+  thread = null,
 }: {
+  /** The thread the address names, on the way back to it over this list. */
+  thread?: NamedThread | null;
   /** Test injection — how long the field waits for typing to settle. */
   searchDebounceMs?: number;
 } = {}) {
@@ -141,7 +145,9 @@ export function SavedScreen({
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`).
   const phase = useAuthPhase();
   const account = useActiveAccountId();
-  const origin = useOriginPlace<SavedHeld>("saved", phase === "signedIn" ? account : null, host);
+  const reader = phase === "signedIn" ? account : null;
+  const arrival = useThreadArrival(reader, (list) => list === FROM, thread);
+  const origin = useOriginPlace<SavedHeld>("saved", reader, host, arrival !== null);
   const returned = origin.returned;
 
   const [entries, setEntries] = useState<readonly Entry[]>(returned?.entries ?? []);
@@ -167,8 +173,13 @@ export function SavedScreen({
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [help, setHelp] = useState(false);
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  // A door followed in the thread comes back to it, over this list
+  // (PostDetail.md:77).
+  const raised = useThreadOverList(reader, FROM, arrival, () =>
+    entries.filter((entry) => writes.kept(entry.id, entry.bookmarkedAt) !== null).map((entry) => entry.node),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(raised !== null);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
   // Which read is live: a pull or a new query fires a new one, and an older
   // one — a first page or a next page — resolving afterwards must not
@@ -325,13 +336,16 @@ export function SavedScreen({
     target?.focus();
   }, [shownIds, writes]);
 
+  // The list as it stands, for its way back.
+  const asItStands = (): SavedHeld => ({ entries, endCursor, hasNextPage, query, listQuery: listQueryRef.current });
+
   // A PORTRAIT CLIP'S TAP OPENS THE STREAM OVER SAVED'S CARDS (Saved.md: "the
   // stream opens on that clip, Saved's cards narrowed to their portrait clips
   // in Saved's order"; Reel.md:3), the cards on screen first and past them
   // Saved's own next pages under the query this list answers — never a
   // ranking. Its way back reads `Back to Saved` (`streamBack`).
   const openSavedStream = (startId: string) => {
-    origin.hold({ entries, endCursor, hasNextPage, query, listQuery: listQueryRef.current });
+    origin.hold(asItStands());
     openStream({
       origin: { kind: "saved" },
       rows: shown.map((entry) => entry.node).filter((node): node is SavedPost => node.__typename === "Post"),
@@ -581,8 +595,12 @@ export function SavedScreen({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from Saved.
+          // Its doors come back to it, over Saved.
           from={FROM}
+          overList
+          holdList={() => origin.hold(asItStands(), true)}
+          resume={raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
       <HelpDialog open={help} onClose={() => setHelp(false)} topic={HELP_TOPICS.searchingSaved} testId="saved-help-dialog" />

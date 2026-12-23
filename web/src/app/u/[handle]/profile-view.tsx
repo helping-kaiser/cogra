@@ -54,6 +54,7 @@ import {
 } from "@/lib/api/profile-api";
 import {
   forgetProfileView,
+  holdProfileUnderThread,
   recallProfileView,
   rememberProfilePlace,
   rememberProfileView,
@@ -67,6 +68,7 @@ import type { PostView as StreamCard } from "@/lib/api/content-api";
 import { openStream } from "@/lib/reel/stream-session";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import { COMMENTS_NODE, ProfileCommentsList } from "./profile-comments";
 import { POSTS_NODE, ProfilePostsList } from "./profile-posts";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -104,7 +106,7 @@ import {
 import { usePicturePick } from "@/app/profile/picture/use-picture-pick";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { Snackbar } from "@/lib/ui/snackbar";
-import { backFor, personOrigin } from "@/lib/ui/back-origin";
+import { backFor, parsePersonOrigin, personOrigin } from "@/lib/ui/back-origin";
 import { opinionsHref } from "@/lib/profile/opinions-route";
 import { knownOwnHandle, OWN_PROFILE_ROOT } from "@/lib/profile/own-profile-route";
 import { notificationsHref } from "@/lib/notifications/origin";
@@ -178,7 +180,10 @@ export function ProfileScreen({
   handle,
   store = identityStore,
   from = null,
+  thread = null,
 }: {
+  /** The thread the address names, on the way back to it over the posts view. */
+  thread?: NamedThread | null;
   handle: string | null;
   /** Test injection. */
   store?: IdentityStore;
@@ -211,8 +216,25 @@ export function ProfileScreen({
   // view, its cards, its paging and its place, and its own back arrow keeps the
   // origin it was opened with (`profile-memory.ts`). Read once, at mount.
   const memoryReader = phase === "signedIn" ? account : null;
-  const [returned] = useState(() => recallProfileView(memoryReader, handle, from));
+  const arrival = useThreadArrival(
+    memoryReader,
+    (list) =>
+      handle === null
+        ? list === "profile"
+        : parsePersonOrigin(list)?.handle.toLowerCase() === handle.toLowerCase(),
+    thread,
+  );
+  const [returned] = useState(() => recallProfileView(memoryReader, handle, from, arrival !== null));
   const openedFrom = from ?? returned?.from ?? null;
+  // A door followed in the thread over the posts view comes back to it there
+  // (PostDetail.md:77), once: a turn of the tabs is no way back.
+  const raised = useThreadOverList(
+    memoryReader,
+    handle === null ? "profile" : personOrigin(returned?.profile.handle ?? handle, openedFrom),
+    arrival,
+    () => (returned?.list.tab === "posts" ? returned.list.posts : []),
+  );
+  const [threadAgain, setThreadAgain] = useState(raised);
   const held: HeldProfileList | null = returned?.list ?? null;
 
   const [profile, setProfile] = useState<Profile | null>(returned?.profile ?? null);
@@ -462,6 +484,7 @@ export function ProfileScreen({
     // Off the view that was held, the profile's landing is the tab's own
     // again; the view now standing is held afresh, at its top.
     forgetProfileView(memoryReader, handle);
+    setThreadAgain(null);
     setFilter(next);
     setRows([]);
     setPosts([]);
@@ -985,6 +1008,8 @@ export function ProfileScreen({
                   scoreOrigin={scoreOrigin}
                   notify={notify}
                   onOpenStream={openPostsStream}
+                  raised={threadAgain}
+                  holdList={() => holdProfileUnderThread(memoryReader, handle)}
                   // The author's own Remove from a card's ⋮: the card stands as
                   // its mark where it stood (RM-G9's build word).
                   onRemoved={(removed) =>
