@@ -41,11 +41,11 @@ import type { ReactNode } from "react";
 
 import { bundleReadout } from "@/lib/stance/anchors";
 import { tagReadout } from "@/lib/topics/anchors";
-import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { SEVERED_LABEL } from "@/lib/ui/stance-readout";
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { targetView, untypedTargetView } from "@/lib/references/normalize";
 import type { ReferenceTargetView } from "@/lib/references/draft";
+import { doorWithOrigin } from "@/lib/references/row-door";
 import { personHref, tagPageHref } from "@/lib/ui/back-origin";
 import { Button } from "@/lib/ui/button";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -308,19 +308,15 @@ export function RefsSheet({
           const href =
             view.kind === "User" && view.href !== null && view.handle !== undefined
               ? personHref(view.handle, from)
-              : view.href !== null && citedPostFrom !== null
-                ? `${view.href}?from=${encodeURIComponent(citedPostFrom)}`
-                : view.href;
+              : doorWithOrigin(view.href, citedPostFrom);
           return (
             <ReferenceRow
               key={claim.targetId}
               kind="post"
-              name={view.removed && view.removedBy === "MODERATION" ? REMOVED_UNDER_RULES : view.label}
+              name={view.label}
               // A removed target's mark stands in the name's place in the
-              // system's voice, and the row opens nothing (RefsSheet.md:11):
-              // `href` is null for it, so the row is a plain row. A passed
-              // proposal's removal reads the platform's line (copy-voice, *Two
-              // removal marks*; seam 546).
+              // system's voice, and the row stays a door (RefsSheet.md:11, :31,
+              // :33). Whose mark it is, the label carries (RefsSheet.md:13).
               quiet={view.removed === true}
               spokenKind={referenceKind(view)}
               mark={referenceMark(view, row)}

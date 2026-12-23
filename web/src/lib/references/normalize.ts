@@ -20,6 +20,7 @@ import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
 import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 
 import type { ReferenceTargetView } from "./draft";
+import { commentDoor, postDoor } from "./row-door";
 
 /** D7: the creation-batch cap, mirrored client-side (server is authoritative). */
 export const REFERENCE_BATCH_CAP = 10;
@@ -84,31 +85,11 @@ export type ReferenceTargetNode = {
     readonly mimeType?: string;
     readonly coverMedia?: { readonly url: string } | null;
   }[];
-  /** `Comment` — where it hangs, walked up to find the post it reads on. */
-  readonly target?: CommentTargetNode;
+  /** `Comment` — the post its thread hangs under, at any depth of reply. */
+  readonly post?: { readonly id: string } | null;
   /** `Post`, `Comment` — the payload removal, where the citation's own read selects it. */
   readonly removal?: { readonly by: string } | null;
 };
-
-type CommentTargetNode =
-  | { readonly __typename: string; readonly id?: string; readonly target?: CommentTargetNode }
-  | null
-  | undefined;
-
-/**
- * The post a comment reads on. Comment permalinks are a parked item, so
- * a referenced comment opens the post carrying it; a nested reply walks
- * up until it finds one. Null when the selection did not reach a post,
- * which renders as a plain non-navigating chip.
- */
-function carryingPost(target: CommentTargetNode): string | null {
-  let node = target ?? null;
-  while (node !== null && node !== undefined) {
-    if (node.__typename === "Post" && node.id !== undefined) return node.id;
-    node = node.target ?? null;
-  }
-  return null;
-}
 
 /** An author's handle as a label prefix — "@ada: " — when one is known. */
 function attribution(handle: string | null | undefined): string {
@@ -151,8 +132,11 @@ export function targetView(
   node: ReferenceTargetNode,
   targetId: string,
 ): ReferenceTargetView {
-  if ((node.__typename === "Post" || node.__typename === "Comment") && node.removal) {
-    return removedTargetView(node.__typename, node.removal.by);
+  if (node.__typename === "Post" && node.removal) {
+    return removedTargetView("Post", node.removal.by, postDoor(node.id));
+  }
+  if (node.__typename === "Comment" && node.removal) {
+    return removedTargetView("Comment", node.removal.by, commentDoor(node.id, node.post));
   }
   switch (node.__typename) {
     case "User": {
@@ -172,20 +156,18 @@ export function targetView(
       return {
         kind: "Post",
         label: `${attribution(node.author?.handle)}${text}`,
-        href: node.id === undefined ? null : `/posts/${node.id}`,
+        href: postDoor(node.id),
         ...pickerFields(node, text),
         ...(node.attachments === undefined ? {} : { cover: coverOf(node) }),
       };
     }
-    case "Comment": {
-      const post = carryingPost(node.target);
+    case "Comment":
       return {
         kind: "Comment",
         label: `${attribution(node.author?.handle)}${snippet(node.content?.value)}`,
-        href: post === null ? null : `/posts/${post}`,
+        href: commentDoor(node.id, node.post),
         ...pickerFields(node, snippet(node.content?.value)),
       };
-    }
   }
   return untypedTargetView(targetId);
 }
@@ -194,15 +176,16 @@ export function targetView(
  * A cited post or comment since removed. The citation stands, so its row
  * keeps its place, its kind and its pair, and the removal mark stands where
  * the name stood: the label carries the mark and never the removed name
- * (RefPairEdit.md:21), and the row opens nothing, because the name was the
- * page's address (RefsSheet.md:11). `removedBy` keeps the agent: the
- * reference row reads a moderation verdict's own line by it (seam 546).
- * What CoGra removed never reads as its author's act (EditCompose.md:57,
- * CommentEdit.md:71).
+ * (RefPairEdit.md:21). The row stays a door (RefsSheet.md:11): the removed
+ * post's page and the removed comment's place in its thread show the mark
+ * themselves (RefsSheet.md:31, :33). What a passed proposal or CoGra removed
+ * never reads as its author's act (RefsSheet.md:13, EditCompose.md:57,
+ * CommentEdit.md:71). `removedBy` keeps the agent, which the pair's sheet
+ * titles itself by (`citationName`).
  */
-function removedTargetView(kind: "Post" | "Comment", by: string): ReferenceTargetView {
-  const label = by === "PLATFORM" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
-  return { kind, label, href: null, removed: true, removedBy: by };
+function removedTargetView(kind: "Post" | "Comment", by: string, href: string | null): ReferenceTargetView {
+  const label = by === "PLATFORM" || by === "MODERATION" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
+  return { kind, label, href, removed: true, removedBy: by };
 }
 
 /**
