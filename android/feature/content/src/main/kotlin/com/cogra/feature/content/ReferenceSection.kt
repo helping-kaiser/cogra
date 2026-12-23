@@ -28,8 +28,8 @@ import com.cogra.domain.stance.localLanding
 
 /**
  * One citation a submit will declare: the target's **L2 id**, the
- * typed target the chip renders from, the two parameters its sliders
- * carry, and the server's own words about it when a write was refused
+ * typed target the chip renders from, the two parameters its pair
+ * sheet sets, and the server's own words about it when a write was refused
  * on this chip.
  *
  * [targetId] is what `ReferenceInput.target` and the withdrawal
@@ -111,7 +111,7 @@ data class ReferenceSectionState(
     val references: List<ReferenceRow> = emptyList(),
     /** What a read loaded — what a change is measured against. */
     val loaded: List<ReferenceRow> = emptyList(),
-    /** Which chip has its parameter sliders open; null when none. */
+    /** Which chip has its pair sheet open; null when none. */
     val tuning: String? = null,
     /** The finder, while it is open. */
     val finder: ReferenceFinderState? = null,

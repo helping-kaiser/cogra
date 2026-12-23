@@ -1,6 +1,7 @@
 package com.cogra.core.designsystem
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.heading
@@ -10,6 +11,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -32,7 +37,7 @@ class NamesTest {
     private val longHandle = "@maximiliana_featherstone_haugh"
 
     /** Ten pixels a character, so a width is a count. */
-    private val tenEach: (String) -> Int = { it.filterNot { c -> c == WORD_JOINER }.length * 10 }
+    private val tenEach: (CharSequence) -> Int = { it.filterNot { c -> c == WORD_JOINER }.length * 10 }
 
     // NamesLong.md:7 — the handle standing in a one-line place is the part cut.
     @Test
@@ -103,7 +108,7 @@ class NamesTest {
     fun aTagPastAFullLineIsEndCutAndKeepsItsPunctuation() {
         val tag = "#" + "w".repeat(128)
         val text = "Signed $tag."
-        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 300, widthOf = tenEach)
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 300, widthOf = tenEach).text
         val plain = shown.filterNot { it == WORD_JOINER }
         assertThat(plain).isEqualTo("Signed #" + "w".repeat(27) + "$ELLIPSIS.")
     }
@@ -112,10 +117,10 @@ class NamesTest {
     // measured as it is drawn, so the drawn unit never outgrows its line.
     @Test
     fun theCutIsMeasuredWithItsJoinersAsItIsDrawn() {
-        val spaced: (String) -> Int = { it.length * 10 }
+        val spaced: (CharSequence) -> Int = { it.length * 10 }
         val tag = "#" + "w".repeat(128)
         val text = "Signed $tag."
-        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 300, widthOf = spaced)
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 300, widthOf = spaced).text
         val unit = shown.substring(shown.indexOf('#'))
         assertThat(spaced(unit)).isAtMost(300)
         assertThat(unit.filterNot { it == WORD_JOINER }).endsWith("$ELLIPSIS.")
@@ -136,7 +141,7 @@ class NamesTest {
     fun aUnitPastAFullLineIsEndCutAndKeepsItsPunctuation() {
         val handle = "@" + "m".repeat(30)
         val text = "Change your handle to $handle?"
-        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 200, widthOf = tenEach)
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 200, widthOf = tenEach).text
         val plain = shown.filterNot { it == WORD_JOINER }
         // 18 characters, the ellipsis and the `?` make the 200px line.
         assertThat(plain).isEqualTo("Change your handle to @" + "m".repeat(17) + "$ELLIPSIS?")
@@ -147,10 +152,10 @@ class NamesTest {
     @Test
     fun aUnitThatFitsALineIsOnlyJoinedAndTheWordsStayWhole() {
         val text = "$longHandle is hidden — their posts stay out of your feed."
-        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 400, widthOf = tenEach)
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 400, widthOf = tenEach).text
         assertThat(shown.filterNot { it == WORD_JOINER }).isEqualTo(text)
         assertThat(shown).startsWith(joined(longHandle))
-        assertThat(shapeNamesInText(text, nameUnits(text), lineWidth = null, widthOf = tenEach))
+        assertThat(shapeNamesInText(text, nameUnits(text), lineWidth = null, widthOf = tenEach).text)
             .isEqualTo(shown)
     }
 
@@ -190,6 +195,62 @@ class NamesTest {
         val node = compose.onNodeWithTag("text").assertTextEquals(text).fetchSemanticsNode()
         assertThat(node.config[NameUnits]).containsExactly("$longHandle?", longHandle).inOrder()
         assertThat(node.config[SemanticsProperties.Text].single().text).isEqualTo(text)
+    }
+
+    // -- A mention's look (`CommentCard.jsx` `withMentions`) --
+
+    private val look = SpanStyle(color = Color.Red, fontWeight = FontWeight.Medium)
+
+    /** What each styled run of [text] reads, its joiners aside. */
+    private fun styled(text: AnnotatedString): List<Pair<String, SpanStyle>> = text.spanStyles.map { run ->
+        text.text.substring(run.start, run.end).filterNot { it == WORD_JOINER } to run.item
+    }
+
+    @Test
+    fun aMentionWearsItsLookAndItsPunctuationAndATagDoNot() {
+        val text = "@ada, ask @mira about #saltmaps."
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = null, mention = look, widthOf = tenEach)
+        assertThat(styled(shown)).containsExactly("@ada" to look, "@mira" to look).inOrder()
+        assertThat(shown.text)
+            .isEqualTo(shapeNamesInText(text, nameUnits(text), lineWidth = null, widthOf = tenEach).text)
+    }
+
+    // The cut is measured at the look the handle is drawn in, and the cut handle wears it whole.
+    @Test
+    fun aCutMentionIsMeasuredInItsLookAndWearsItToTheEllipsis() {
+        val heavier: (AnnotatedString) -> Int = { piece ->
+            tenEach(piece) + piece.spanStyles.sumOf { tenEach(piece.subSequence(it.start, it.end)) }
+        }
+        val text = "Ask @${"m".repeat(30)}?"
+        val shown = shapeNamesInText(text, nameUnits(text), lineWidth = 210, mention = look, widthOf = heavier)
+        // Ten characters at twenty and the `?` at ten make the 210px line.
+        assertThat(styled(shown)).containsExactly("@${"m".repeat(8)}$ELLIPSIS" to look)
+        assertThat(shown.text.filterNot { it == WORD_JOINER }).isEqualTo("Ask @${"m".repeat(8)}$ELLIPSIS?")
+    }
+
+    @Test
+    fun aMentionIsDrawnInItsLookAndSpokenAsWritten() {
+        val text = "@ada, ask @mira about #saltmaps."
+        var drawn: TextLayoutResult? = null
+        compose.setContent {
+            Cogra2PreviewTheme {
+                NameInText(text, Modifier.testTag("text"), onTextLayout = { drawn = it }, mention = look)
+            }
+        }
+        val node = compose.onNodeWithTag("text").assertTextEquals(text).fetchSemanticsNode()
+        val mentions = listOf("@ada" to look, "@mira" to look)
+        assertThat(styled(node.config[SemanticsProperties.Text].single())).containsExactlyElementsIn(mentions).inOrder()
+        assertThat(styled(checkNotNull(drawn).layoutInput.text)).containsExactlyElementsIn(mentions).inOrder()
+    }
+
+    @Test
+    fun aHandleWearsNoLookUnlessTheTextAsksForOne() {
+        var drawn: TextLayoutResult? = null
+        compose.setContent {
+            Cogra2PreviewTheme { NameInText("Ask @mira", Modifier.testTag("text"), onTextLayout = { drawn = it }) }
+        }
+        compose.onNodeWithTag("text").assertTextEquals("Ask @mira")
+        assertThat(checkNotNull(drawn).layoutInput.text.spanStyles).isEmpty()
     }
 
     @Test

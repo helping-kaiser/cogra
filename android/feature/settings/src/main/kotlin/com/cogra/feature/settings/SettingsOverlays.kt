@@ -1,6 +1,7 @@
 // What opens over the settings page: the two sign-out asks (`SignOutConfirm`,
-// `SignOutClear`) and the default license sheet (`SettingsLicense`). All
-// register under the page's own `settings` prefix.
+// `SignOutClear`), the erase (`EraseConfirm`), the ask before sensitive content
+// always shows (`AlwaysShowConfirm`) and the default license sheet
+// (`SettingsLicense`). All register under the page's own `settings` prefix.
 
 package com.cogra.feature.settings
 
@@ -301,6 +302,39 @@ private fun EraseAnswer(chip: String, onErase: () -> Unit) {
         onClick = onErase,
         kind = ButtonKind.Text,
         modifier = Modifier.dataNode((Dialog / "erase").keyed(chip)),
+    )
+}
+
+/**
+ * `AlwaysShowConfirm` — `Always show sensitive content?`, raised when the
+ * switch is off and tapped; nothing turns on before an answer
+ * (AlwaysShowConfirm.md:3). The title and two answers, no body: `Cancel`
+ * quiet on the left, `Turn on` filled on the right (`:5`). Focus lands on the
+ * title and stays inside (`:9`); the scrim and Back answer Cancel (`:17`).
+ */
+@Composable
+internal fun AlwaysShowConfirm(onTurnOn: () -> Unit, onDismiss: () -> Unit) {
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    DialogSurface(
+        title = stringResource(R.string.always_show_confirm_title),
+        paragraphs = emptyList(),
+        onScrimPress = onDismiss,
+        node = Dialog,
+        titleFocus = titleFocus,
+        actions = {
+            CograButton(
+                text = stringResource(R.string.always_show_confirm_cancel),
+                onClick = onDismiss,
+                kind = ButtonKind.Text,
+                modifier = Modifier.dataNode(Dialog / "cancel"),
+            )
+            CograButton(
+                text = stringResource(R.string.always_show_confirm_turn_on),
+                onClick = onTurnOn,
+                modifier = Modifier.dataNode(Dialog / "unveil"),
+            )
+        },
     )
 }
 

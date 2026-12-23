@@ -354,6 +354,54 @@ query CommentParent($id: UUID!) {
   }
 }
 
+# ONE COMMENT AS ITS THREAD WEARS IT, BY ID (ReplyEntry.md:67, :69): a door
+# lands on a comment no page serves, a hidden person's or one far down the
+# thread. The page's own row (its reply count beside it), with what it answers
+# and whose thread it stands in, so it is stood in its own place or not at all.
+query ThreadComment($id: UUID!, $includePending: Boolean! = true) {
+  comment(id: $id) {
+    ...CommentFields
+    replies(first: 0, includePending: $includePending) {
+      totalCount
+    }
+    target {
+      __typename
+      ... on Comment {
+        id
+      }
+    }
+    post {
+      id
+    }
+  }
+}
+
+# THE COMMENT COUNTS OF THE CARDS ON SCREEN, READ AGAIN after a hide or an
+# unhide (ReplyEntry.md:63): a post's whole thread, a comment's direct replies.
+# The counts alone, so a card is never re-drawn for them; the page size is a
+# literal, as `FeedCards`' is.
+query ThreadCounts($ids: [UUID!]!) {
+  feed(orderedIds: $ids, first: 20) {
+    edges {
+      node {
+        __typename
+        ... on Post {
+          id
+          comments(first: 0, includePending: true) {
+            totalCount
+          }
+        }
+        ... on Comment {
+          id
+          replies(first: 0, includePending: true) {
+            totalCount
+          }
+        }
+      }
+    }
+  }
+}
+
 # The thread read (Q49). Replies are **counted, not carried**: the
 # board shows them collapsed behind "View n replies", and the count is
 # `totalCount` — cursor-independent, and filtered exactly as the edges

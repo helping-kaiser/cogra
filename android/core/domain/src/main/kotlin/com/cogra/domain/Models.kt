@@ -872,6 +872,13 @@ data class Page<T>(
 data class CommentPage(val page: Page<CommentView>, val total: Int)
 
 /**
+ * One comment as its thread wears it, read by id: [parentId] the comment it
+ * answers, null when it answers the post itself, and [postId] the post whose
+ * thread it stands in.
+ */
+data class ThreadComment(val comment: CommentView, val parentId: String?, val postId: String?)
+
+/**
  * One comment plus the author-only state an edit needs.
  *
  * The author's own sensitive mark on the node is not part of

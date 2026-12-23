@@ -314,7 +314,7 @@ The route map (Android parity per surface):
 | Route | Access | Surface (Android counterpart) |
 |---|---|---|
 | `/` | public | Landing for a signed-out browser (web only); signed in: redirect `/feed`; the installed app signed out: redirect `/login` |
-| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out, with no back arrow |
+| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out, there with no back arrow |
 | `/reset` (+`?token=` pre-fills the confirm form) | public | PasswordReset |
 | `/join` | public | InviteEntry — paste an invite to start an application; the link is checked here, and `JoinInvalid` stands in place for one that cannot be used |
 | `/join/<link-id>` | public, SSR for unfurl | Join — the application form (the same form signed in, auth.md §Application); a dead link opened from outside lands on the feed or where the app stood |
@@ -469,11 +469,20 @@ Where their arrow leads:
 | Screen | Back |
 |---|---|
 | Sign-in in a browser | the landing, `/` |
-| Sign-in in the installed app | no arrow: this screen is its root |
+| Sign-in in the installed app, opened from inside | the bare feed, `/feed` |
+| Sign-in as the installed app's first screen | no arrow: this screen is its root |
 | Sign-in opened from the join form over a signed-in account | that form |
 | The invite door | the landing; over a signed-in account, where the app stood |
 | `JoinInvalid` | the landing |
 | The join form | the door for a link pasted there; otherwise where the app stood, or the feed |
+
+In the installed app system Back on sign-in opens what the arrow links to
+(`src/app/login/system-back.ts`, on the wizards' stage history); on the first
+screen it stays the platform's, and a browser tab keeps its own Back
+everywhere. The first screen is the one with no place of the app beneath it in
+this window (`src/lib/ui/link-return.ts`); a browser without the Navigation API
+cannot say, and there the installed app's sign-in keeps no arrow and its own
+Back.
 
 A dead invite link opened from outside never shows `JoinInvalid`. A guest
 lands on the landing, `/`, or in the installed app, whose root it is not, on
@@ -533,6 +542,31 @@ The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
 year included; the age check is the server's
 ([auth.md "The age check"](auth.md#the-age-check)).
+
+### Hidden people in an open thread
+
+The API leaves the reader's hidden people out of a thread's pages and
+counts, and still serves each of their comments by its id
+([api-spec.md](api-spec.md)). The comments sheet
+(`src/app/comments/comments-sheet.tsx`) works on top of that:
+
+- **Drawing answers the tap.** A hidden person's rows stay in the
+  sheet's state and are not drawn, so a hide and its Undo need no
+  read and keep every row's place.
+- **A door's comment stands.** A comment the thread is opened at, and
+  each one it hangs under, is looked for in the pages and read by id
+  where the first page does not hold it, then set in the thread's
+  order by the time it was written (`thread-rows.ts`). It stands by
+  id: the same person's other comments stay out.
+- **The server's part is read again once it has the act.**
+  `HiddenSet.membership` moves when the confirmed set changes, in this
+  tab or found changed by a later read. The open thread and its
+  unfolded branches are then read as far as they were loaded and
+  swapped in one step; any change to the rows meanwhile drops the
+  answer and starts it over.
+- **Comment counts follow.** The posts read so far are marked, and a
+  marked card reads its own count when it is in view
+  (`src/lib/hidden/comment-counts.ts`).
 
 ## The onboarding poll loop
 
@@ -598,7 +632,9 @@ read roles, never colours.
 wears `WRITTEN` (`src/lib/ui/written.ts`), which breaks an unbroken word
 anywhere, and hands its words to `nameInText` (`src/lib/ui/names.tsx`),
 which keeps a handle or a tag one unit; a one-line place wears
-`truncate` and keeps the whole value as its text.
+`truncate` and keeps the whole value as its text. A comment's words go
+through `mentionsInText` instead, the same units with each handle in
+`primary`.
 
 **Transport faults never blank loaded content** (the shared rule —
 [android.md "Degrade, never crash"](android.md#degrade-never-crash)):
@@ -720,6 +756,26 @@ icons are rendered
 from existing assets, never redrawn: the tile (`icon.svg`) for the
 `any` icons, and Android's adaptive launcher icon for the `maskable`
 one, so the installed web app wears the native app's icon.
+
+**Settings offers it.** `Add CoGra to your home screen` leads the
+Clearing data group where the browser can install the app and does not
+run it installed. How it installs is read in one place
+(`src/lib/session/install-app.ts`):
+
+| Browser | How it is known | The tap |
+|---|---|---|
+| Chromium: Chrome, Edge, Samsung Internet, on a phone or a desktop | it fires `beforeinstallprompt`, once, usually at page load | the browser's own install prompt |
+| Safari on an iPhone | its user agent, matched whole; no API says it | the dialog with the steps (`SettingsInstallHelp`) |
+| Any other, a page inside another app, and the installed app | neither | no row |
+
+An iPad reports a Mac, and an iPhone asked for the desktop site does too,
+so neither is recognised. The root layout mounts `InstallOfferKeeper` so
+the event is heard on whichever page the visit began. It is not
+cancelled: the browser's own install hint is the browser's to show. An
+offer is spent by its prompt, and the row goes until the browser makes
+another. The dialog stands on a history entry of its own
+(`src/lib/compose/stage-history.ts`), since Safari's Back is a step in
+the history and would otherwise leave Settings.
 
 **The status bar takes the app's ground.** The app respects the
 status bar's strip — nothing is drawn under it — and colours it with

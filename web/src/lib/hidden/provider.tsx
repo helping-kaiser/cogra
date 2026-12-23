@@ -18,17 +18,35 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import type { ApolloClient } from "@apollo/client";
 
+import { fetchCommentCount } from "@/lib/api/content-api";
 import { fetchHiddenActors, hideActor, unhideActor } from "@/lib/api/hidden-api";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { CommentCounts } from "./comment-counts";
 import { HiddenSet, type HiddenIo } from "./hidden-set";
 
 const HiddenContext = createContext<HiddenSet | null>(null);
+const CountsContext = createContext<CommentCounts | null>(null);
+
+function countsOver(client: ApolloClient): CommentCounts {
+  return new CommentCounts(async (post) => {
+    const outcome = await fetchCommentCount(client, post);
+    return outcome.kind === "success" ? outcome.value : null;
+  });
+}
+
+/** Every post this client has read (`InMemoryCache.extract`, keyed `Post:<id>`). */
+function postsRead(client: ApolloClient): string[] {
+  return Object.keys(client.cache.extract() as Record<string, unknown>)
+    .filter((key) => key.startsWith("Post:"))
+    .map((key) => key.slice("Post:".length));
+}
 
 function io(client: ApolloClient, guard: AuthGuard): HiddenIo {
   return {
@@ -60,12 +78,25 @@ export function HiddenProvider({
   const account = useActiveAccountId();
   const phase = useAuthPhase();
   const value = useMemo(() => set ?? new HiddenSet(io(client, guard)), [set, client, guard]);
+  const counts = useMemo(() => countsOver(client), [client]);
   const seen = useRef(account);
   useEffect(() => {
     if (seen.current === account) return;
     seen.current = account;
     value.reset();
-  }, [account, value]);
+    counts.reset();
+  }, [account, value, counts]);
+  // WHAT THE SERVER SERVES PER READER IS OUT OF DATE ONCE IT HAS THE HIDE: the
+  // comment counts read so far are marked, and each card reads its own again
+  // when it is looked at (`useCommentCount`).
+  useEffect(() => {
+    let known = value.membership;
+    return value.subscribe(() => {
+      if (value.membership === known) return;
+      known = value.membership;
+      counts.expire(postsRead(client));
+    });
+  }, [value, counts, client]);
   // READ AT PAGE LOAD, AND AGAIN ON EVERY RETURN TO THE TAB (§5.1). Only a
   // signed-in reader has a set; a guest's feed hides nobody.
   useEffect(() => {
@@ -77,7 +108,52 @@ export function HiddenProvider({
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [phase, account, value]);
-  return <HiddenContext.Provider value={value}>{children}</HiddenContext.Provider>;
+  return (
+    <HiddenContext.Provider value={value}>
+      <CountsContext.Provider value={counts}>{children}</CountsContext.Provider>
+    </HiddenContext.Provider>
+  );
+}
+
+/** The app's comment counts, re-rendering the caller on every change. */
+export function useCommentCounts(): CommentCounts {
+  const shared = useContext(CountsContext);
+  const client = useApolloClient();
+  const [local] = useState(() => countsOver(client));
+  const counts = shared ?? local;
+  useSyncExternalStore(counts.subscribe, counts.snapshot, counts.snapshot);
+  return counts;
+}
+
+/**
+ * The comment count a card draws for `post`: `shown`, the number its surface
+ * holds, until this reader's hides put it out of date. The card then reads it
+ * again once `card` is in view; a surface that is all one post passes null and
+ * reads it at once.
+ */
+export function useCommentCount(
+  post: { readonly id: string; readonly comments: { readonly totalCount: number } },
+  shown: number,
+  card: RefObject<Element | null> | null,
+): number {
+  const counts = useCommentCounts();
+  const { id } = post;
+  const served = post.comments.totalCount;
+  const due = counts.dueRound(id, served);
+  useEffect(() => {
+    if (due === null) return;
+    const element = card?.current ?? null;
+    if (element === null) {
+      void counts.refresh(id, served);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void counts.refresh(id, served);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [due, counts, id, served, card]);
+  return counts.total(id, served) ?? shown;
 }
 
 /** The app's hidden set, re-rendering the caller on every change. */

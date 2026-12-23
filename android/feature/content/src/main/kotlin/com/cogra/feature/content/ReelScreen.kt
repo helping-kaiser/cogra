@@ -289,29 +289,31 @@ fun ReelRoute(
         return
     }
     val shown = held.shown(reads.edited, marks, hidden.viewState()::hides)
-    ReelScreen(
-        session = shown,
-        origin = origin,
-        originBusy = source.loading || source.failed,
-        originFailed = source.failed,
-        standing = { post -> reads.standings.of(viewerId, post.id, post.settlesIn(reads.edited)) },
-        traceViewer = reads.standings.viewerFor(viewerId),
-        revealed = { post -> reads.reveals.isRevealed(post.id, post.sensitiveMark()) },
-        onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
-        onWantMore = source.onLoadMore,
-        onRetry = source.onRetry,
-        onSeen = seen.onSeen,
-        onSeenCheckpoint = seen.onCheckpoint,
-        doors = doors,
-        pending = { post -> streamPending(reads.kept, post.id, reads.keyHere) },
-        playback = viewModel.playback(reads.paused),
-        covered = threadFor != null,
-        published = asks.published,
-        acts = rememberStreamActs(actDoors, viewerId, acts, snackbar, hidden) { id ->
-            if (thread != null) threadFor = id
-        },
-        snackbar = snackbar,
-    )
+    ProvideThreadCounts {
+        ReelScreen(
+            session = shown,
+            origin = origin,
+            originBusy = source.loading || source.failed,
+            originFailed = source.failed,
+            standing = { post -> reads.standings.of(viewerId, post.id, post.settlesIn(reads.edited)) },
+            traceViewer = reads.standings.viewerFor(viewerId),
+            revealed = { post -> reads.reveals.isRevealed(post.id, post.sensitiveMark()) },
+            onReveal = { post -> viewModel.onReveal(post.id, post.sensitiveMark()) },
+            onWantMore = source.onLoadMore,
+            onRetry = source.onRetry,
+            onSeen = seen.onSeen,
+            onSeenCheckpoint = seen.onCheckpoint,
+            doors = doors,
+            pending = { post -> streamPending(reads.kept, post.id, reads.keyHere) },
+            playback = viewModel.playback(reads.paused),
+            covered = threadFor != null,
+            published = asks.published,
+            acts = rememberStreamActs(actDoors, viewerId, acts, snackbar, hidden) { id ->
+                if (thread != null) threadFor = id
+            },
+            snackbar = snackbar,
+        )
+    }
     val over = threadFor?.let { id -> shown.clips.firstOrNull { it.id == id } }
     if (over != null && thread != null) {
         val landing = asks.takeIf { over.id == postId } ?: StreamDoorAsks()

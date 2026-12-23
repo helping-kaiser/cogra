@@ -78,10 +78,10 @@ export function fitFor(): "contain" | "cover" {
 
 /**
  * How a clip meets the frame reserved for it: `cover` fills it, `contain`
- * stands whole in it, and `height` is the stream's fit for an upright clip
- * (`FULL_HEIGHT`), which turns on the frame's own shape.
+ * stands whole in it, and `stage` is the stream's fit for an upright clip
+ * (`STAGE_FIT`), which turns on the frame's own shape.
  */
-export type ClipFit = "cover" | "contain" | "height";
+export type ClipFit = "cover" | "contain" | "stage";
 
 /**
  * AN UPRIGHT CLIP ON ITS FRAME, IN CSS ALONE, for a replaced element (the
@@ -100,7 +100,7 @@ export type ClipFit = "cover" | "contain" | "height";
  * declare `container-type: size`, and so take its size from its surroundings,
  * never from the clip.
  */
-export const FULL_HEIGHT = "block size-full object-cover [@container_(min-aspect-ratio:1/1)]:object-contain";
+export const STAGE_FIT = "block size-full object-cover [@container_(min-aspect-ratio:1/1)]:object-contain";
 
 /**
  * The post shape a published picture was cut to, read back off its ratio.

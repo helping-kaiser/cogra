@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import type { RestoreResult } from "@/lib/identity/restorer";
 import { createTokenStore } from "@/lib/session/token-store";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -32,6 +33,24 @@ function signedInStore() {
   return store;
 }
 
+/**
+ * A device lock that holds at once, so the ticked restore asks no server. The
+ * engine itself is covered by `device-lock.test.ts`.
+ */
+function fakeLock(): DeviceLockEngine {
+  const unused = () => Promise.reject(new Error("not part of the restore"));
+  return {
+    signIn: unused,
+    ensureHeld: vi.fn(async () => "held" as const),
+    hold: unused,
+    discard: unused,
+    lock: unused,
+    endLocalSession: unused,
+    unlock: unused,
+    recover: unused,
+  };
+}
+
 function submit(code = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE") {
   fireEvent.change(screen.getByTestId("restore_code"), { target: { value: code } });
   fireEvent.click(screen.getByTestId("restore_submit"));
@@ -50,7 +69,7 @@ describe("RestoreForm", () => {
   // for there too — never the feed (jakob's hand test 2026-12-10, 1.14.1).
   it("returns where the restore began", async () => {
     search.value = "from=%2Fsettings%2Fbackup";
-    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings/backup"));
   });
@@ -58,21 +77,21 @@ describe("RestoreForm", () => {
   it("hands the kept picks' review the restore's own origin", async () => {
     await keepPick("acct-1", { kind: "post", id: "post-1" }, { pDirected: 0.1, pInterest: 0.1 });
     search.value = "from=%2Fsettings%2Fbackup";
-    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/kept-picks?from=%2Fsettings%2Fbackup"));
   });
 
   it("never returns to the restore itself", async () => {
     search.value = "from=%2Frestore%3Ffrom%3D%252Fsettings";
-    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
 
   it("never follows an origin outside the app", async () => {
     search.value = "from=%2F%2Fevil.example";
-    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
@@ -93,7 +112,7 @@ describe("RestoreForm", () => {
         <RestoreForm />
         <CarriedSnackbar />
       </>,
-      { store: signedInStore() },
+      { store: signedInStore(), flow: fakeFlow().flow },
     );
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/kept-picks?from=%2F"));
@@ -103,7 +122,7 @@ describe("RestoreForm", () => {
 
   it("goes home as ever when only a kept approval waits", async () => {
     await keepPick("acct-1", { kind: "profile", id: "u-9" }, { pDirected: 0.1, pInterest: 0.1 }, "approval");
-    renderWithProviders(<RestoreForm />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
@@ -111,7 +130,10 @@ describe("RestoreForm", () => {
   it("flags the account ephemeral when don't-remember is checked", async () => {
     const identity = fakeIdentityStore();
     const setEphemeral = vi.spyOn(identity, "setEphemeral");
-    renderWithProviders(<RestoreForm store={identity} />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm store={identity} deviceLock={fakeLock()} />, {
+      store: signedInStore(),
+      flow: fakeFlow().flow,
+    });
     // The checkbox is reachable by its label (web.md § Accessibility).
     fireEvent.click(screen.getByLabelText(/don't remember this account/i));
     submit();
@@ -123,7 +145,7 @@ describe("RestoreForm", () => {
   it("clears any earlier ephemeral flag on a default restore", async () => {
     const identity = fakeIdentityStore({ ephemeral: true });
     const setEphemeral = vi.spyOn(identity, "setEphemeral");
-    renderWithProviders(<RestoreForm store={identity} />, { store: signedInStore() });
+    renderWithProviders(<RestoreForm store={identity} />, { store: signedInStore(), flow: fakeFlow().flow });
     submit();
     await waitFor(() => expect(setEphemeral).toHaveBeenCalledWith(false));
     // The restore runs on to its navigation; waited for, so it never lands in the next test.

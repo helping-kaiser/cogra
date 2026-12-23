@@ -13,7 +13,7 @@
 //   suspending, the pad pausing, a hidden page, ruling 96): `stage.ts`'s
 //   suites; here, each is pinned once on the stream itself.
 
-import { forgetThread, holdThread, recallThread } from "@/app/comments/thread-memory";
+import { forgetThread, holdThread, NO_DOOR, recallThread } from "@/app/comments/thread-memory";
 import { InMemoryCache } from "@apollo/client";
 import { streamFor } from "@/lib/reel/stream-session";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
@@ -43,7 +43,7 @@ import { citedByLabel, opinionsLabel } from "@/lib/ui2/post-menu";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { citingRecord, citingRecords, nodeOpinions, opinionRecord } from "@/test/inbound";
 import { openTrace, originOf, originParam, traceBack } from "@/lib/score/trace-session";
-import { FULL_HEIGHT } from "@/lib/ui2/media/aspect";
+import { STAGE_FIT } from "@/lib/ui2/media/aspect";
 import * as clipMemory from "@/lib/ui2/media/clip-memory";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { VeilGate } from "@/lib/ui2/media/veil-gate";
@@ -390,7 +390,7 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
     act(() => heldStream()!.replace(reelPost("p1", null)));
     expect(clip().className).toContain("object-contain");
     reports(clip(), 1080, 1918);
-    expect(clip().className).toBe(FULL_HEIGHT);
+    expect(clip().className).toBe(STAGE_FIT);
     expect(pictureOn(1080 / 1918, UNDER_BARS)).toEqual({ width: 390, height: 693 });
     reports(clip(), 1080, 1350);
     expect(pictureOn(1080 / 1350, UNDER_BARS)).toEqual({ width: 390, height: 488 });
@@ -405,7 +405,7 @@ describe("the stream's chrome (Reel.md:5-21)", () => {
   it("the_veiled_clip_stands_by_the_same_fit (ReelSensitive.md:13)", () => {
     mountStream({ rows: [reelPost("p1", "9:16", SENSITIVE)] });
     expect(screen.getByTestId(byNode("reel.stage.veil"))).toBeInTheDocument();
-    expect(clip().className).toBe(FULL_HEIGHT);
+    expect(clip().className).toBe(STAGE_FIT);
   });
 
   it("wears the sound control and a thin seek line, never a pause or the full transport (Reel.md:39)", async () => {
@@ -2992,6 +2992,8 @@ describe("the thread over the stream comes back as it was left", () => {
       endCursor: null,
       hasMore: false,
       branches: {},
+      door: NO_DOOR,
+      readUnder: 0,
       place: { offset: 240, anchorId: null, anchorTop: 0 },
     });
     renderWithProviders(

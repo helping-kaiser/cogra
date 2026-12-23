@@ -61,7 +61,7 @@ import {
   WRITE_RULE_ROW,
   type RowLineState,
 } from "@/lib/ui/row-line";
-import { useHiddenSet } from "@/lib/hidden/provider";
+import { useCommentCount, useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
@@ -840,6 +840,7 @@ function Clip({
   // went, so the clip, the sound disc and the seek line go with it, and the
   // title and the words with the caption — the rail and the handle stay.
   const removed = payloadIsRedacted(post);
+  const commentCount = useCommentCount(post, comments, null);
   const [media] = removed ? [] : galleryItems(post);
   const { veiled, reveal } = useStreamVeil(post);
   const standing = useStanding(post.id, isPending(post));
@@ -904,7 +905,7 @@ function Clip({
           Reel.md:29-45; jakob 2026-12-22): its own shape, centred, a clip of
           9:16 or taller filling an upright stage and standing whole on one at
           least as wide as tall, every other whole. The stage is the size query
-          container that decides it (`FULL_HEIGHT`). The shape is the post's,
+          container that decides it (`STAGE_FIT`). The shape is the post's,
           or the player's where the post states none (:37).
           The veiled clip follows the same fit (ReelSensitive.md:13): it
           stays mounted and blurred in place, so the unveil moves nothing and
@@ -1037,7 +1038,7 @@ function Clip({
             onLocked={onLocked}
           />
         }
-        comments={comments}
+        comments={commentCount}
         onOpenComments={onOpenComments}
         share={
           shareCapable

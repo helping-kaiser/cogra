@@ -74,6 +74,23 @@ describe("placeBeneath", () => {
   });
 });
 
+// SignIn.md:3, :101: with no place beneath, sign-in is the app's first screen.
+describe("placeBeneath sign-in", () => {
+  const SIGN_IN: LinkLanding = { kind: "signIn" };
+
+  it("is the page sign-in was opened from", () => {
+    historyHolds("/login", "/feed", "/posts/p1", "/login");
+    expect(pathOf(SIGN_IN, "signedOut")).toBe("/posts/p1");
+  });
+
+  it("walks past itself and the reset page its arrow leads back from", () => {
+    historyHolds("/login", "/reset", "/login");
+    expect(pathOf(SIGN_IN, "signedOut")).toBeNull();
+    historyHolds("/feed", "/login", "/reset", "/login");
+    expect(pathOf(SIGN_IN, "signedOut")).toBe("/feed");
+  });
+});
+
 // InviteEntry.md:45: the door carries no id, so every form it opened is its own.
 describe("placeBeneath the invite door", () => {
   const DOOR: LinkLanding = { kind: "door" };

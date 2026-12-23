@@ -1752,7 +1752,7 @@ private fun CardRow(
     Column {
         ProvideRowLineSlot(slot) {
             PostAffordanceRow(
-                commentCount = post.commentCount,
+                commentCount = rememberThreadCount(post.id, post.commentCount),
                 onOpenComments = onOpenComments,
                 onShare = { onShare(post.id) },
                 testTagPrefix = tag,

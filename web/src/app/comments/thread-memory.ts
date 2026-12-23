@@ -34,6 +34,17 @@ export type HeldBranch = {
   readonly failed: boolean;
 };
 
+/**
+ * What a door opened the thread at: the comment and those it hangs under, which
+ * stand whoever wrote them, and which of them no page brought.
+ */
+export type ThreadDoor = {
+  readonly reached: ReadonlySet<string>;
+  readonly placed: ReadonlySet<string>;
+};
+
+export const NO_DOOR: ThreadDoor = { reached: new Set(), placed: new Set() };
+
 export type HeldThread = {
   readonly reader: string | null;
   readonly postId: string;
@@ -51,6 +62,10 @@ export type HeldThread = {
   readonly endCursor: string | null;
   readonly hasMore: boolean;
   readonly branches: Readonly<Record<string, HeldBranch>>;
+  /** The comments the thread was opened at (ReplyEntry.md:67-69). */
+  readonly door: ThreadDoor;
+  /** The hidden set the rows were read under (`HiddenSet.membership`). */
+  readonly readUnder: number;
   /** The reader's place in the sheet's body (`scroll-pin.ts`). */
   readonly place: ScrollPlace;
 };

@@ -6268,7 +6268,7 @@ pub struct CommentConnectionFields {
 /// view).
 #[derive(Debug, Clone, Copy)]
 enum CommentScope {
-    Thread(Uuid),
+    Thread { target: Uuid, reader: Option<Uuid> },
     Author(Uuid),
 }
 
@@ -6283,11 +6283,14 @@ impl CommentConnectionFields {
     async fn total_count(&self, ctx: &Context<'_>) -> async_graphql::Result<i32> {
         let pool = ctx.data::<PgPool>()?;
         let total = match self.scope {
-            CommentScope::Thread(target) => {
+            CommentScope::Thread { target, reader } => {
                 postgres_store::content::count_comments_for_target(
                     pool,
-                    target,
-                    self.include_pending,
+                    postgres_store::content::Thread {
+                        target,
+                        reader,
+                        include_pending: self.include_pending,
+                    },
                 )
                 .await?
             }
@@ -6689,13 +6692,20 @@ async fn comments_connection(
 ) -> async_graphql::Result<CommentConnection> {
     let pool = ctx.data::<PgPool>()?;
     let page = keyset_page(first, after, last, before)?;
+    let reader = match ctx.data_opt::<Option<Viewer>>() {
+        Some(Some(viewer)) => Some(viewer.user_id),
+        _ => None,
+    };
     let listing = postgres_store::content::comments_for_target(
         pool,
-        thread.target,
+        postgres_store::content::Thread {
+            target: thread.target,
+            reader,
+            include_pending: thread.include_pending,
+        },
         content_cursor(page.cursor),
         page.backward,
         page.limit + 1,
-        thread.include_pending,
         thread.order,
     )
     .await?;
@@ -6706,7 +6716,10 @@ async fn comments_connection(
         |c| listing_cursor_key(c, horizon),
         CommentType,
         CommentConnectionFields {
-            scope: CommentScope::Thread(thread.target),
+            scope: CommentScope::Thread {
+                target: thread.target,
+                reader,
+            },
             include_pending: thread.include_pending,
         },
     ))

@@ -49,6 +49,7 @@ import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { CONTACT_ADDRESS } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
+import { askToInstall, useInstallWay } from "@/lib/session/install-app";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
@@ -82,6 +83,7 @@ import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { AlwaysShowConfirm } from "./always-show-confirm";
 import { EraseConfirm } from "./erase-confirm";
+import { INSTALL_TITLE, InstallHelp } from "./install-help";
 import { SettingsHiddenSheet } from "./settings-hidden-sheet";
 import { SettingsLicenseSheet } from "./settings-license-sheet";
 import { SettingsReadingSheet } from "./settings-reading-sheet";
@@ -202,6 +204,11 @@ export function SettingsView({
   // (Settings.md:113, round 87 lane G), never the snackbar.
   const [elsewhereFailed, setElsewhereFailed] = useState(false);
   const [eraseOpen, setEraseOpen] = useState(false);
+  // ADD COGRA TO YOUR HOME SCREEN (Settings.md:167-175): how this browser
+  // installs the app, and the steps where it installs by hand.
+  const installWay = useInstallWay();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const installRow = useRef<HTMLButtonElement | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its Retry. */
@@ -664,6 +671,16 @@ export function SettingsView({
           footnote={backupMade ? CLEARING_FOOTNOTE_MADE : CLEARING_FOOTNOTE_NONE}
           node={node("clearing")}
         >
+          {/* It leads the group, the wipe staying last, and stands only where
+              the browser can install the app and does not run it installed. */}
+          {installWay !== null && (
+            <SettingsRow
+              label={INSTALL_TITLE}
+              onOpen={() => (installWay === "ask" ? void askToInstall() : setInstallHelpOpen(true))}
+              rowRef={installRow}
+              node={node("clearing.install")}
+            />
+          )}
           <SettingsRow
             action
             label="Erase everything from this browser"
@@ -870,6 +887,10 @@ export function SettingsView({
           }}
           onDismiss={() => closeThenFocus(() => setUnveilAsking(false), unveilRow)}
         />
+      )}
+
+      {installHelpOpen && (
+        <InstallHelp onClose={() => closeThenFocus(() => setInstallHelpOpen(false), installRow)} />
       )}
 
       {eraseOpen && (

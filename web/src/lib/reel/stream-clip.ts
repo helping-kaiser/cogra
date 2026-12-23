@@ -71,12 +71,12 @@ const NEAR_NINE_SIXTEEN = 0.01;
 /**
  * How a clip meets the stream's stage, by its own shape (width over height):
  *
- * - 9:16 or taller (`height`): on a stage taller than it is wide the clip
+ * - 9:16 or taller (`stage`): on a stage taller than it is wide the clip
  *   FILLS it — where the stage is the taller shape, as tall as the stage and
  *   the sides cut evenly, however much that takes (Reel.md:31, :35); where the
  *   clip is, as wide as the stage and cut evenly above and below (:41). On a
  *   stage at least as wide as tall it is as tall as the stage, the black beside
- *   it (:45). The stage's shape is CSS's to read (`FULL_HEIGHT`).
+ *   it (:45). The stage's shape is CSS's to read (`STAGE_FIT`).
  * - wider than that: WHOLE (`contain`), the black above and below on a stage
  *   taller for its width (:39), beside it on a wider one (:43).
  *
@@ -84,7 +84,7 @@ const NEAR_NINE_SIXTEEN = 0.01;
  * not reported one (:37), so there is no picture on the stage to fit.
  */
 export function streamFit(ratio: number | null): ClipFit {
-  return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "height" : "contain";
+  return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "stage" : "contain";
 }
 
 /** A list narrowed to its stream clips, in the list's own order — never re-ordered. */

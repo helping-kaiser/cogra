@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { intersectEach, suppressesAutoplay } from "@/test/media-env";
 
-import { FULL_HEIGHT } from "./aspect";
+import { STAGE_FIT } from "./aspect";
 import * as clipMemory from "./clip-memory";
 import { pictureOf } from "./handover-still";
 import { MediaViewer } from "./media-viewer";
@@ -328,7 +328,7 @@ describe("detail clip → viewer: the viewer opens on the detail clip's frame", 
 function Upright() {
   return (
     <StageHost>
-      <VideoPlayer src={CLIP} mediaId={ID} testId="reel" surface="stream" framed fit="height" />
+      <VideoPlayer src={CLIP} mediaId={ID} testId="reel" surface="stream" framed fit="stage" />
     </StageHost>
   );
 }
@@ -343,8 +343,8 @@ describe("the stream's fit", () => {
     resetVideoStageForTests();
 
     render(<Upright />);
-    expect(video("reel").className).toBe(FULL_HEIGHT);
-    expect(still("reel")!.className).toContain(FULL_HEIGHT);
+    expect(video("reel").className).toBe(STAGE_FIT);
+    expect(still("reel")!.className).toContain(STAGE_FIT);
   });
 });
 

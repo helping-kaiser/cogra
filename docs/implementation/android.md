@@ -290,6 +290,8 @@ up is an AGP and Kotlin migration, not a dependency bump.
   switch only when the write has gone through; a write that fails says so
   on the error snackbar with `Retry`, on the topmost surface's own host
   (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  Settings' switch asks before it turns on, saves optimistically, and
+  turns off at one tap.
   A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
@@ -305,7 +307,9 @@ Long text a person typed never covers another element
 in wrapping text is one unit (`NameInText`), a one-line place cuts
 the name and keeps the words around it (`NameInLine`), and either way
 the node speaks the text whole. Selectable text of this kind stands in
-`SelectableNames`, so a copy reads as it was written.
+`SelectableNames`, so a copy reads as it was written. A mention in a
+comment's words is the same unit in `primary` at the label-large weight
+(`NameInText`'s `mention`); it is coloured text and opens nothing.
 
 ## Screens
 
@@ -365,9 +369,10 @@ participation, never viewing
 affordances swapped for join entries — the bar rides those read
 surfaces for anonymous viewers too, its account-needing slots
 (compose, profile) asking in place via the join prompt; the
-login screen carries the invite and browse entries, and the
-join entries on the read surfaces push it, so back returns to
-the reading context. No guest session
+login screen carries the invite and browse entries. Signed out, its
+arrow and system Back open the bare feed, wherever it was opened
+from; over the join form on a session they bring the form back, and a
+sign-in taken there opens the app afresh on the feed. No guest session
 exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
@@ -388,7 +393,9 @@ for the mail only when the link opened the app. A link that opens the app
 has the owning tab's root beneath it, and a session never finds sign-in
 there; signed out, an invite's form stands over `Login`. The
 App Links filter claims `http` beside `https`, and a link of the claimed
-host is moved onto the web origin before any pattern reads it.
+host is moved onto the web origin before any pattern reads it. A comments
+sheet left open beneath keeps the comment it stood at: its list state is held
+outside the drawn sheet and saved with the back-stack entry (`CommentsSheetRoute`).
 
 **The app stands upright; the fullscreen viewer alone turns.** The one
 activity is `portrait` in the manifest, and `MediaViewer` lifts that with
@@ -428,6 +435,29 @@ how it learns that a freeze has ended.
 signing material stay. The ordinary screen signs out as Settings' row does.
 The legal hold's sign-out ends the session and clears nothing, whatever the
 don't-remember choice says (`SignOutKeepingEverything`).
+
+### Hidden people in an open thread
+
+The law is `ReplyEntry` and `CommentMenu` in
+`design/designs/canonical/behavior/`. The thread's holder
+(`CommentsViewModel`) keeps every comment it was served and who the
+reader hides; what is drawn is cut from the two
+(`ThreadRows.kt`, `shown()`), so a hide empties its rows at the tap and
+an `Undo` fills them again without a read.
+
+- **After the server takes a hide or an unhide**
+  (`HiddenSet.changes`) the open thread is read again as deep as it was
+  held, with every open branch, and replaced at once or not at all
+  (`ThreadReread`). Reads of one thread take turns, each taking its
+  cursor when its turn comes, so a page never lands on a list it does
+  not continue.
+- **A door at one comment** (`CommentLanding`) pages to it, or to the
+  place the thread's order gives it; a comment no page serves is read by
+  id and stood there. What the door reached stands whoever wrote it,
+  until its author is hidden anew.
+- **Comment counts on cards** are read again on their own
+  (`ThreadCounts.kt`), in one request for the cards on screen; the lists
+  keep every card they had.
 
 ### The legal pages
 
