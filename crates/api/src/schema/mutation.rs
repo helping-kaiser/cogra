@@ -9,7 +9,9 @@
 //! Acting mutations require the MEMBER account state — a transport
 //! fault otherwise, never a userError: `EMAIL_NOT_VERIFIED` while the
 //! address is unproven, `FORBIDDEN` for every other non-member
-//! (api-spec "Authentication").
+//! (api-spec "Authentication"). A frozen account's writes never reach
+//! these resolvers ([`crate::write_gate`]); the few whose answer hangs on
+//! more than the session ask for the freeze themselves.
 
 use std::sync::Arc;
 
@@ -20,6 +22,7 @@ use chrono::{DateTime, Duration, Utc};
 use common::l1::proposal::PreCommitmentBlob;
 use common::l1::{crypto, device_lock, key_backup};
 use postgres_store::auth::RevokedReason;
+use postgres_store::freeze::{self, Freeze, FreezeKind};
 use postgres_store::staged::PreSignedParts;
 use postgres_store::{PgPool, auth as store, staged};
 use rand::RngCore;
@@ -43,6 +46,7 @@ use crate::ratelimit::{self, RateLimitConfig, RequestIp, Window, scope};
 use crate::references::ReferencesError;
 use crate::relay::{self, RelayError};
 use crate::stance::{self, StanceError};
+use crate::write_gate::Refusal;
 
 /// An email change stays live this long, and its code with it (auth.md
 /// "Email change"). A day, not an hour: mail can lag, and the two sides
@@ -239,6 +243,24 @@ fn ended_change(end: store::EmailChangeEnd) -> UserError {
             "the change ran out before both sides landed",
         ),
     }
+}
+
+/// Refuses while a freeze found by the mutation itself stands.
+fn refuse_frozen(standing: Option<Freeze>) -> async_graphql::Result<()> {
+    match standing {
+        Some(freeze) => Err(Refusal::Frozen(freeze.kind).into_error()),
+        None => Ok(()),
+    }
+}
+
+/// Refuses to touch a device lock the account's legal hold keeps shut
+/// (auth.md "A frozen account"). Never NOT_FOUND: that answer tells a
+/// device its locked key is lost, and it deletes what it holds.
+async fn refuse_shut_lock(pool: &PgPool, user_id: Uuid, lock: Uuid) -> async_graphql::Result<()> {
+    if freeze::keeps_shut(pool, user_id, lock).await? {
+        return Err(Refusal::Frozen(FreezeKind::Hold).into_error());
+    }
+    Ok(())
 }
 
 /// Counts the attempt against a per-IP or per-key window and refuses
@@ -524,10 +546,10 @@ fn relay_error(e: RelayError, list: &str, index: usize) -> UserError {
 }
 
 /// Register through an invite link (auth.md §Application step 2): the
-/// invite capability plus the login triple. Creates a real account in
-/// the applicant state and returns an ordinary session — there is no
-/// applicant token, no parallel auth surface. Pure L2: nothing touches
-/// L1.
+/// invite capability, the login triple and the date of birth. Creates a
+/// real account in the applicant state and returns an ordinary session —
+/// there is no applicant token, no parallel auth surface. Pure L2: nothing
+/// touches L1.
 #[derive(InputObject)]
 struct RegisterInput {
     invite_link: Uuid,
@@ -535,11 +557,16 @@ struct RegisterInput {
     email: String,
     password: String,
     device_label: Option<String>,
+    /// The applicant's date of birth, `YYYY-MM-DD`. Every registration must
+    /// carry it: without it, or with a date that does not exist, the answer
+    /// is BAD_INPUT at `dateOfBirth`. It is checked and forgotten, never
+    /// stored (auth.md "The age check").
+    date_of_birth: Option<String>,
 }
 
 /// On refusal, `userErrors` carries one of INVITE_UNUSABLE,
-/// HANDLE_TAKEN, EMAIL_IN_USE, or WEAK_PASSWORD — all surfaced at the
-/// form, before any later step.
+/// HANDLE_TAKEN, EMAIL_IN_USE, WEAK_PASSWORD, UNDERAGE, or BAD_INPUT at
+/// the field it names — all surfaced at the form, before any later step.
 #[derive(SimpleObject)]
 struct RegisterPayload {
     auth: Option<AuthSession>,
@@ -1862,10 +1889,10 @@ pub struct Mutation;
 impl Mutation {
     /// Register through an invite link: creates the account — the actor
     /// row (no key yet) and its credentials, in the applicant state —
-    /// records the application against the link, records the account's
-    /// acceptance of the Terms version in force, sends the verification
-    /// email, and returns an ordinary session. Rate-limited per IP and per
-    /// invite link (auth.md "Rate limiting").
+    /// records the application against the link, the account's acceptance
+    /// of the Terms version in force and that the age check passed, sends
+    /// the verification email, and returns an ordinary session.
+    /// Rate-limited per IP and per invite link (auth.md "Rate limiting").
     async fn register(
         &self,
         ctx: &Context<'_>,
@@ -1903,6 +1930,7 @@ impl Mutation {
                 email: input.email,
                 password: input.password,
                 device_label: input.device_label,
+                date_of_birth: input.date_of_birth.map(Into::into),
             },
         )
         .await
@@ -1926,7 +1954,8 @@ impl Mutation {
     /// pending change's link: it moves the address and verifies in one
     /// step, or answers EMAIL_IN_USE when the address was taken meanwhile
     /// — pinned to no field, since the address came from the pending
-    /// change, not this input.
+    /// change, not this input. The link of a frozen account is a
+    /// transport-tier ACCOUNT_FROZEN and proves nothing.
     async fn verify_email(
         &self,
         ctx: &Context<'_>,
@@ -1935,6 +1964,8 @@ impl Mutation {
         let pool = ctx.data::<PgPool>()?;
         let limits = ctx.data::<RateLimitConfig>()?;
         guard_window(ctx, scope::CONFIRM_IP, &request_ip(ctx)?, limits.confirm_ip).await?;
+        let link = auth::hash_of(&input.verification_token);
+        refuse_frozen(freeze::of_verification_link(pool, &link).await?)?;
         match onboarding::verify_email(pool, &input.verification_token).await {
             Ok(()) => Ok(VerifyEmailPayload {
                 ok: true,
@@ -1995,7 +2026,8 @@ impl Mutation {
     /// Always succeeds, to avoid revealing whether an application
     /// exists. The resend rate limit, per submitted address (auth.md "Rate
     /// limiting"), trips silently for the same reason: a visible refusal
-    /// would leak exactly what the verb is built to hide.
+    /// would leak exactly what the verb is built to hide. A frozen
+    /// account is sent nothing, as silently.
     async fn resend_verification_email(
         &self,
         ctx: &Context<'_>,
@@ -3372,6 +3404,9 @@ impl Mutation {
     /// INVALID_CREDENTIALS and spends the rate limit changePassword shares;
     /// another account's or an unknown lock is NOT_FOUND. Idempotent: a
     /// release never spends the lock, so a lost response costs nothing.
+    /// While a legal hold stands, a lock made before it stays shut: behind
+    /// the right password it answers ACCOUNT_FROZEN, and opens again once
+    /// the hold ended.
     async fn release_device_lock(
         &self,
         ctx: &Context<'_>,
@@ -3394,6 +3429,7 @@ impl Mutation {
                 vec!["password".to_string()],
             )));
         }
+        refuse_shut_lock(pool, v.user_id, input.lock).await?;
         let Some(secret) = store::release_device_lock(pool, v.user_id, input.lock).await? else {
             return Ok(refuse(UserError::at(
                 ErrorCode::NotFound,
@@ -3409,7 +3445,9 @@ impl Mutation {
 
     /// Deletes one of the viewer's locks (auth.md "Device lock").
     /// Idempotent and silent: an unknown id, or another account's, answers
-    /// exactly like a deleted one and touches nothing.
+    /// exactly like a deleted one and touches nothing. A lock made before
+    /// a legal hold is kept while the hold stands and answers
+    /// ACCOUNT_FROZEN: deleting it would destroy what it locks.
     async fn discard_device_lock(
         &self,
         ctx: &Context<'_>,
@@ -3417,6 +3455,7 @@ impl Mutation {
     ) -> async_graphql::Result<DiscardDeviceLockPayload> {
         let v = viewer(ctx)?;
         let pool = ctx.data::<PgPool>()?;
+        refuse_shut_lock(pool, v.user_id, input.lock).await?;
         store::discard_device_lock(pool, v.user_id, input.lock).await?;
         Ok(DiscardDeviceLockPayload {
             ok: Some(true),
@@ -3571,7 +3610,9 @@ impl Mutation {
     /// is the capability. A re-call with the same token inside the grace
     /// never moves the deadline, and can add the content sweep. Every dead
     /// link — unknown, superseded, cancelled, executed, or unopened past
-    /// its lifetime — is one DELETION_TOKEN_INVALID at deletionToken.
+    /// its lifetime — is one DELETION_TOKEN_INVALID at deletionToken. A
+    /// live link of a frozen account confirms and changes nothing: it
+    /// answers ACCOUNT_FROZEN.
     /// Spends the per-IP confirmation rate limit every token verb shares.
     async fn confirm_account_deletion(
         &self,
@@ -3581,10 +3622,12 @@ impl Mutation {
         let pool = ctx.data::<PgPool>()?;
         let limits = ctx.data::<RateLimitConfig>()?;
         guard_window(ctx, scope::CONFIRM_IP, &request_ip(ctx)?, limits.confirm_ip).await?;
+        let link = auth::hash_of(&input.deletion_token);
+        refuse_frozen(freeze::of_deletion_link(pool, &link).await?)?;
         let grace_secs = Duration::days(DELETION_GRACE_DAYS).num_seconds() as f64;
         match store::confirm_account_deletion(
             pool,
-            &auth::hash_of(&input.deletion_token),
+            &link,
             input.include_content.unwrap_or(false),
             grace_secs,
         )
@@ -3640,6 +3683,7 @@ impl Mutation {
             }),
             store::ApplicantDeletion::Gone => Err(unauthenticated()),
             store::ApplicantDeletion::WrongPath(path) => Err(path_refusal(path)),
+            store::ApplicantDeletion::Frozen(kind) => Err(Refusal::Frozen(kind).into_error()),
         }
     }
 

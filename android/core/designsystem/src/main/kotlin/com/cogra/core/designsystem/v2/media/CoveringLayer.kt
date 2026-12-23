@@ -43,9 +43,10 @@ enum class SurfaceCover { Suspended, Paused }
  * raised outside it: [beneath] is the registry the page stands in
  * ([rememberCoveringLayers]).
  *
- * Scoped by [CoveringLayersHost], never global: a sheet raised over the feed
- * announces into nothing, because the feed's own stage already takes its
- * suspension as a parameter ([ScrollStageHost]).
+ * Scoped by the page, never global. A scrolling surface's stage reads the pad
+ * here itself ([ScrollStage]), and is told of a sheet by its screen, as the
+ * parameter [ScrollStageHost] takes: a sheet's own stage stands in the page's
+ * registry too, and must not be suspended by the sheet it stands in.
  */
 @Stable
 class CoveringLayers(private val beneath: CoveringLayers? = null) {
@@ -59,6 +60,14 @@ class CoveringLayers(private val beneath: CoveringLayers? = null) {
             raised.isEmpty() -> beneath?.cover
             else -> beneath?.cover ?: SurfaceCover.Paused
         }
+
+    /**
+     * The opinion pad stands over the page, whatever else does: raised from a
+     * sheet it is over the sheet's own clips too (ReplyMedia.md:19 (design round
+     * 89 links, 0149ac61e)), which the sheet suspends only on the page below.
+     */
+    internal val padUp: Boolean
+        get() = raised.any { it.kind == CoverKind.Pause } || beneath?.padUp == true
 
     internal fun raise(token: Any, kind: CoverKind) {
         raised += Raised(token, kind)

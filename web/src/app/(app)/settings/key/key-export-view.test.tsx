@@ -169,7 +169,7 @@ describe("KeyExportView", () => {
     const { backup } = renderExport({ keyOnDevice: true });
     expect(
       await screen.findByText(
-        "On this browser your key is sealed inside its backup. Enter your recovery code to open it and see the key.",
+        "On this browser your key is sealed inside its backup.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Waiting for your recovery code")).toBeInTheDocument();

@@ -373,15 +373,18 @@ instead of being lost to the connection reset an early close
 causes (RFC 9112 §9.6). A body that declares or carries more is
 answered at once with `Connection: close`. A signed-in viewer's
 body is parsed only once the door has also spent the request's write
-attempt (auth.md "The attempt rate limit"), found the account a
+attempt (auth.md "The attempt rate limit"), found no freeze on the
+account (auth.md "A frozen account"), found the account a
 member, and counted the account's upload rate limit; a refusal on any
 of them is the one `uploadMedia` itself gives — `RATE_LIMITED`,
+`ACCOUNT_FROZEN`,
 `EMAIL_NOT_VERIFIED` for an unproven address, `FORBIDDEN` for any
 other non-member — in the same `200` shape, its body absorbed the same
 way. Both charges stand for the request's `uploadMedia`, which does
 not pay them again. The ceilings above, 413 included, are a member's
 request to meet. The upload part route keeps the same door: the
-bearer and its session, the write attempt, the member state and the
+bearer and its session, the write attempt, the freeze (a `403` with
+`accountFreeze` beside the `code`), the member state and the
 session's owner and part number are checked from the path and the
 headers, a refused part's body is absorbed up to one part the same
 way, and only the session's owner meets the route's body limit.
@@ -659,6 +662,12 @@ enum Sign { POSITIVE NEGATIVE ZERO }
  reserved — no flow creates one yet."
 enum AccountState { GUEST APPLICANT MEMBER }
 
+"The freeze CoGra put on an account (auth.md \"A frozen account\"). Both
+ kinds refuse every write and leave the session, the sign-in and the
+ reads as they are. Under a HOLD nothing of the account is deleted, and
+ a device lock made before the hold stays shut until the hold ends."
+enum AccountFreeze { ORDINARY HOLD }
+
 "The one error vocabulary, shared across both error tiers (governing
  principles): the `extensions.code` on a transport fault and the `code` on a
  `UserError` both draw from it. Grows as gestures add expected failures."
@@ -667,6 +676,7 @@ enum ErrorCode {
   UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
+  ACCOUNT_FROZEN               # a write of an account CoGra froze; `extensions.accountFreeze` names the kind
   NOT_FOUND                    # an id resolved to nothing
   BAD_INPUT                    # malformed args, or a constraint not modeled as data
   RATE_LIMITED                 # the attempt rate limit every operation spends first (reads, checks, writes), an auth or upload endpoint's per-IP / per-account rate limit (incl. the email change's request and resend mail rate limits, and the report mail rate limit), a re-authentication or login backoff, the device-lock issue rate limit, or a private-viewer-state rate limit (markSeen) — never the signing rate limit
@@ -680,6 +690,7 @@ enum ErrorCode {
   DISPLAY_NAME_RESERVED        # the display name is one CoGra reserves (auth.md "Reserved names")
   WEAK_PASSWORD                # under the length floor or in the breach corpus
   EMAIL_IN_USE                 # the email already belongs to an account
+  UNDERAGE                     # no account can be created with this date of birth (auth.md "The age check")
   ACTOR_KEY_IN_USE             # the actor key is bound to a different account
   VERIFICATION_TOKEN_INVALID   # email verification token invalid or expired
   EMAIL_CHANGE_EXPIRED         # the email change ran out before both sides landed
@@ -1499,6 +1510,10 @@ type User implements Node & Actor {
   "The account's service state — gates acting through CoGra
    (auth.md \"Account states\")."
   accountState: AccountState
+  "The freeze standing on the account; null while it is not frozen.
+   `register`, `logIn` and `refreshSession` carry it under
+   `auth.user`. Field-level: viewer-only."
+  accountFreeze: AccountFreeze
   "Whether the account's email is verified — one of the two
    approvability proofs while an application is pending."
   emailVerified: Boolean
@@ -3816,6 +3831,37 @@ These bind every mutation below.
   success, so surfacing a failure there would reintroduce the account
   enumeration they exist to prevent.
 
+### What a frozen account may call
+
+While CoGra has frozen an account
+([auth.md "A frozen account"](auth.md#a-frozen-account)), either kind
+refuses its mutations with the transport code `ACCOUNT_FROZEN`; the
+error's `extensions.accountFreeze` is `ORDINARY` or `HOLD`. The refusal
+comes after the attempt rate limit and before anything the mutation
+reads, account state included. Queries are untouched.
+
+| Mutation | While frozen |
+|---|---|
+| `logIn`, `refreshSession`, `revokeSession` | open |
+| `requestPasswordReset`, `confirmPasswordReset` | open: the way to sign in without the password |
+| `register` | open: it makes another account |
+| `issueDeviceLock` | open |
+| `releaseDeviceLock`, `discardDeviceLock` | open; under `HOLD`, refused for a lock made before the hold |
+| `verifyEmail`, `confirmAccountDeletion` | refused for a live link of the frozen account, session or none |
+| `resendVerificationEmail` | sends nothing and answers as always |
+| `attachActorKey`, `createKeyBackupChallenge`, `uploadKeyBackup` | refused |
+| `changePassword`, `changeHandle`, `requestEmailChange`, `resendEmailChange`, `confirmEmailChange`, `cancelEmailChange`, `revokeOtherSessions` | refused |
+| `requestAccountDeletion`, `cancelAccountDeletion`, `deleteApplicantAccount` | refused |
+| `acceptTerms`, `setPreferences`, `dismissVouchBack` | refused |
+| `createInviteLink`, `revokeInviteLink`, `stageApplicant`, `approveApplicants`, `rejectApplication`, `rejectLinkApplications` | refused |
+| `preparePost`, `preparePostEdit`, `prepareComment`, `prepareCommentEdit`, `prepareProfileUpdate`, `prepareReference`, `prepareReferenceWithdrawal`, `prepareSeverance`, `prepareStance`, `prepareTag` | refused |
+| `submitProposals`, `approveActs` | refused |
+| `uploadMedia`, `beginMediaUpload`, `completeMediaUpload`, `abortMediaUpload`, and the part route | refused |
+| `removeContent`, `sendReport` | refused |
+| `markSeen`, `markNotificationsSeen`, `markNotificationRead`, `setBookmark`, `removeBookmark`, `hideActor`, `unhideActor` | refused |
+
+A mutation the server's table does not name is refused.
+
 ### The write flow
 
 The system view is
@@ -5732,9 +5778,10 @@ never sees what the secret protects.
 ```graphql
 "Register through an invite link. Creates the account — the
  actor row (no key yet) and its credentials, in the applicant
- state — records the application against the link and the
- account's acceptance of the Terms version in force, sends the
- verification email, and returns an ordinary session. Pure L2:
+ state — records the application against the link, the account's
+ acceptance of the Terms version in force and that the age check
+ passed, sends the verification email, and returns an ordinary
+ session. Pure L2:
  nothing touches L1 (auth.md §Application)."
 input RegisterInput {
   inviteLink: UUID!
@@ -5742,10 +5789,16 @@ input RegisterInput {
   email: String!
   password: String!
   deviceLabel: String
+  "The applicant's date of birth, `YYYY-MM-DD`. Every registration must
+   carry it: without it, or with a date that does not exist, the answer
+   is BAD_INPUT at `dateOfBirth`. It is checked and forgotten, never
+   stored (auth.md \"The age check\")."
+  dateOfBirth: String
 }
 "On refusal, userErrors carries one of INVITE_UNUSABLE,
- HANDLE_TAKEN, EMAIL_IN_USE, or WEAK_PASSWORD — all surfaced at
- the form, before any later step."
+ HANDLE_TAKEN, EMAIL_IN_USE, WEAK_PASSWORD, UNDERAGE, or BAD_INPUT
+ at the field it names — all surfaced at the form, before any later
+ step."
 type RegisterPayload {
   auth: AuthSession
   "When the account expires unless its email is verified (7 days,
@@ -6454,12 +6507,14 @@ extend type Mutation {
    password. A wrong password is an INVALID_CREDENTIALS userError at
    [\"password\"] and spends the re-authentication rate limit
    changePassword shares; another account's or an unknown lock is a
-   NOT_FOUND userError at [\"lock\"]. Idempotent; never spends the
-   lock."
+   NOT_FOUND userError at [\"lock\"]. A lock made before a standing
+   legal hold is ACCOUNT_FROZEN, behind the right password. Idempotent;
+   never spends the lock."
   releaseDeviceLock(input: ReleaseDeviceLockInput!): ReleaseDeviceLockPayload!
   "Delete one of the viewer's locks. Idempotent and silent: an
    unknown id, or another account's, answers the same and touches
-   nothing."
+   nothing. A lock made before a standing legal hold is ACCOUNT_FROZEN
+   and stays."
   discardDeviceLock(input: DiscardDeviceLockInput!): DiscardDeviceLockPayload!
   "Report a post, a comment or a person to CoGra by mail (the MVP's
    report: no report machinery — moderation proposals come with

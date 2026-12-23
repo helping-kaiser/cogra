@@ -1,12 +1,14 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
 import { byNode } from "@/test/data-node";
+import { fakeIdentityStore } from "@/test/identity";
+import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -35,12 +37,43 @@ function requestAnswers(accountDeletion: unknown = null) {
   );
 }
 
-function renderScreen() {
+/** The account's own read: whether it has a recovery code. */
+function accountRead(keyBackupCreatedAt: string | null) {
+  return gqlLink.query("SettingsAccount", () =>
+    HttpResponse.json({
+      data: {
+        me: {
+          __typename: "User",
+          id: "u1",
+          handle: "sol",
+          email: "sol@solferreira.art",
+          emailVerified: true,
+          accountState: "MEMBER",
+          actorPubkey: "pk",
+          passwordChangedAt: null,
+          keyBackupCreatedAt,
+          pendingEmailChange: null,
+          preferences: null,
+          sessions: [],
+        },
+      },
+    }),
+  );
+}
+
+type Custody = { seed?: Uint8Array | null; keyOnDevice?: boolean; ephemeral?: boolean };
+
+function renderScreen({
+  seed = null,
+  keyOnDevice = false,
+  ephemeral = false,
+  backup = fakeReveals(),
+}: Custody & { backup?: ReturnType<typeof fakeReveals> } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   return renderWithProviders(
     <AccountDeletionProvider>
-      <DeleteAccountView />
+      <DeleteAccountView store={fakeIdentityStore({ keyOnDevice, seed, ephemeral })} backup={backup} />
     </AccountDeletionProvider>,
     { store },
   );
@@ -50,6 +83,166 @@ beforeEach(() => {
   window.localStorage.clear();
   push.mockReset();
   replace.mockReset();
+  server.use(accountRead(null));
+});
+
+afterEach(() => setClipboard(undefined));
+
+const follows = (first: Element, second: Element) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+function applicantDeletes() {
+  return gqlLink.mutation("DeleteApplicantAccount", () =>
+    HttpResponse.json({
+      data: { deleteApplicantAccount: { __typename: "DeleteApplicantAccountPayload", ok: true, userErrors: [] } },
+    }),
+  );
+}
+
+describe("DeleteAccount, the key step", () => {
+  const PATHS = [
+    ["BY_LINK", "member"],
+    ["IMMEDIATE", "applicant"],
+  ] as const;
+
+  // DeleteAccount.md:51
+  it.each(PATHS)("%s: the key stands above the commitment, both encodings under the lead", async (path, reader) => {
+    server.use(standing(path));
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED });
+    const step = await screen.findByTestId("deleteAccount.export");
+    expect(screen.getByTestId("deleteAccount.export.lead")).toHaveTextContent(
+      /^Your key is yours to keep\. Copy it before you go\.$/,
+    );
+    expect(screen.getByTestId("deleteAccount.export.pem.value").textContent).toBe(TEST_PEM);
+    expect(screen.getByTestId("deleteAccount.export.hex.value").textContent).toBe(TEST_HEX);
+    expect(follows(step, screen.getByTestId(byNode("deleteAccount.commit", reader)))).toBe(true);
+    if (path === "BY_LINK") expect(follows(screen.getByTestId("deleteAccount.sweepHint"), step)).toBe(true);
+  });
+
+  it.each(PATHS)("%s: a device without the key draws no step", async (path, reader) => {
+    server.use(standing(path));
+    renderScreen();
+    await screen.findByTestId(byNode("deleteAccount.commit", reader));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("deleteAccount.export")).not.toBeInTheDocument();
+  });
+
+  // DeleteAccount.md:53, :57
+  it.each([
+    ["the key shown and never copied", { keyOnDevice: true, seed: TEST_SEED }],
+    ["the key sealed and never opened", { keyOnDevice: true }],
+  ])("the mailed path never waits on it: %s", async (_case, custody) => {
+    server.use(standing("BY_LINK"), requestAnswers());
+    renderScreen(custody);
+    await screen.findByTestId("deleteAccount.export");
+    const commit = screen.getByTestId(byNode("deleteAccount.commit", "member"));
+    expect(commit).toBeEnabled();
+    fireEvent.click(commit);
+    await waitFor(() => expect(push).toHaveBeenCalledWith(mailRoute(false)));
+  });
+
+  it.each([
+    ["the key shown and never copied", { keyOnDevice: true, seed: TEST_SEED }],
+    ["the key sealed and never opened", { keyOnDevice: true }],
+  ])("the immediate path never waits on it: %s", async (_case, custody) => {
+    server.use(standing("IMMEDIATE"), applicantDeletes());
+    const { store } = renderScreen(custody);
+    await screen.findByTestId("deleteAccount.export");
+    fireEvent.click(screen.getByTestId(byNode("deleteAccount.commit", "applicant")));
+    await waitFor(() => expect(store.hasSession()).toBe(false));
+    // The key leaves the screen with the session.
+    await waitFor(() => expect(keyInDocument()).toBe(false));
+  });
+
+  // DeleteAccount.md:57
+  it("a sealed seed asks for the recovery code, a wrong one showing nothing", async () => {
+    server.use(standing("BY_LINK"));
+    const revealFromBackup = vi
+      .fn<ReturnType<typeof fakeReveals>["revealFromBackup"]>()
+      .mockResolvedValueOnce({ kind: "wrongCode" })
+      .mockImplementation(() => fakeReveals().revealRetained());
+    renderScreen({ keyOnDevice: true, backup: fakeReveals({ revealFromBackup }) });
+    expect(await screen.findByTestId("deleteAccount.export.sealed")).toHaveTextContent(
+      /^On this browser your key is sealed inside its backup\.$/,
+    );
+    expect(keyInDocument()).toBe(false);
+    fireEvent.change(screen.getByTestId("deleteAccount.export.current.input"), { target: { value: TEST_CODE } });
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    expect(await screen.findByText("That code doesn't check out.")).toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+    fireEvent.click(screen.getByTestId("deleteAccount.export.show.action"));
+    expect(await screen.findByTestId("deleteAccount.export.hex.value")).toHaveTextContent(TEST_HEX);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // DeleteAccount.md:61
+  it("a copy lands and answers Copied, and nothing is sent or deleted", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    setClipboard(writeText);
+    let sent = false;
+    server.use(
+      standing("BY_LINK"),
+      gqlLink.mutation("RequestAccountDeletion", () => {
+        sent = true;
+        return HttpResponse.json({ data: null });
+      }),
+    );
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED });
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the PEM block" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_PEM);
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy the raw hex" }));
+    expect(writeText).toHaveBeenLastCalledWith(TEST_HEX);
+    expect(sent).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // DeleteAccount.md:63
+  it("says the device won't keep it on the immediate path with the switch on", async () => {
+    server.use(standing("IMMEDIATE"));
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral: true });
+    expect(await screen.findByTestId("deleteAccount.export.unkept")).toHaveTextContent(/^This device won't keep it\.$/);
+  });
+
+  it.each([
+    ["IMMEDIATE", false],
+    ["BY_LINK", true],
+    ["BY_LINK", false],
+  ] as const)("%s with the switch %s never says it", async (path, ephemeral) => {
+    server.use(standing(path));
+    renderScreen({ keyOnDevice: true, seed: TEST_SEED, ephemeral });
+    await screen.findByTestId("deleteAccount.export");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("deleteAccount.export.unkept")).not.toBeInTheDocument();
+  });
+});
+
+describe("DeleteAccount, the note's recovery code", () => {
+  const LINK_NOTE =
+    "Nothing is deleted until you open that link. After that it runs in seven days, and you can cancel from any device until it does.";
+
+  // DeleteAccount.md:69
+  it("ends with the code's sentence where the account has one", async () => {
+    server.use(standing("BY_LINK"), accountRead("2026-08-12T10:00:00Z"));
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId("deleteAccount.note").textContent).toBe(
+        `${LINK_NOTE} Your recovery code stops working once the account is gone.`,
+      ),
+    );
+  });
+
+  // DeleteAccount.md:71, and an account not read is claimed nothing of.
+  it.each([
+    ["has none", () => accountRead(null)],
+    ["could not be read", () => gqlLink.query("SettingsAccount", () => HttpResponse.error())],
+  ])("never carries it where the account %s", async (_case, handler) => {
+    server.use(standing("BY_LINK"), handler());
+    renderScreen();
+    await screen.findByTestId("deleteAccount.note");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByTestId("deleteAccount.note").textContent).toBe(LINK_NOTE);
+  });
 });
 
 describe("DeleteAccount, the member's case (BY_LINK)", () => {
@@ -61,6 +254,13 @@ describe("DeleteAccount, the member's case (BY_LINK)", () => {
     expect(screen.getByTestId("deleteAccount.title")).toHaveTextContent("Delete account");
     expect(screen.getByTestId("deleteAccount.goes.label")).toHaveTextContent("What goes");
     expect(screen.getByTestId("deleteAccount.stays.label")).toHaveTextContent("What stays");
+    // DeleteAccount.md:9: the notifications go too.
+    expect(screen.getByTestId("deleteAccount.goes")).toHaveTextContent(
+      "saved items, hidden accounts, what you have read, your notifications.",
+    );
+    expect(screen.getByTestId("deleteAccount.sweepHint")).toHaveTextContent(
+      /^The words and pictures go out of your posts and comments, each leaving its mark\.$/,
+    );
     expect(screen.getByRole("checkbox", { name: "Also remove what I posted" })).not.toBeChecked();
     expect(screen.getByTestId(byNode("deleteAccount.commit", "member"))).toHaveTextContent("Send the confirmation link");
     expect(screen.queryByText("Delete my account")).not.toBeInTheDocument();

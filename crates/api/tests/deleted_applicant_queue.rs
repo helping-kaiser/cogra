@@ -127,6 +127,7 @@ async fn registered_and_asked(
             json!({ "input": {
                 "inviteLink": link, "handle": handle,
                 "email": email, "password": MEMBER_PASSWORD,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;
@@ -551,6 +552,7 @@ async fn an_approval_racing_an_immediate_deletion_reads_unknown(pool: PgPool) {
             json!({ "input": {
                 "inviteLink": link, "handle": "ida",
                 "email": "ida@example.com", "password": MEMBER_PASSWORD,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

@@ -317,6 +317,7 @@ async fn an_invite_link_becomes_a_landed_funded_reciprocated_member(pool: PgPool
                 "handle": "Joiner",
                 "email": "joiner@example.com",
                 "password": "another strong one",
+                "dateOfBirth": rig::ADULT_BIRTH,
                 "deviceLabel": "test phone",
             }}),
         )
@@ -691,6 +692,7 @@ async fn the_attached_key_reads_for_its_viewer_only(pool: PgPool) {
                 "handle": "joiner",
                 "email": "joiner@example.com",
                 "password": "a strong password",
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;
@@ -754,6 +756,7 @@ async fn registration_enforces_the_password_and_device_label_caps(pool: PgPool) 
                 "handle": "at_cap_pw",
                 "email": "atcap@example.com",
                 "password": at_cap,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;
@@ -775,6 +778,7 @@ async fn registration_enforces_the_password_and_device_label_caps(pool: PgPool) 
                 "handle": "over_cap_pw",
                 "email": "overcap@example.com",
                 "password": over,
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;
@@ -797,6 +801,7 @@ async fn registration_enforces_the_password_and_device_label_caps(pool: PgPool) 
                 "handle": "over_cap_label",
                 "email": "overcaplabel@example.com",
                 "password": "a perfectly fine password",
+                "dateOfBirth": rig::ADULT_BIRTH,
                 "deviceLabel": "x".repeat(api::auth::MAX_DEVICE_LABEL_CHARS + 1),
             }}),
         )
@@ -909,6 +914,7 @@ fn register_vars(link: &str, handle: &str) -> Value {
         "handle": handle,
         "email": format!("{handle}@example.com"),
         "password": "a strong password",
+        "dateOfBirth": rig::ADULT_BIRTH,
     }})
 }
 

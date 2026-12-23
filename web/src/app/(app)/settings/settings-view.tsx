@@ -98,6 +98,7 @@ import { SegmentedFilter } from "@/lib/ui2/segmented-filter";
 import { SettingsGroup, SettingsRow, Switch } from "@/lib/ui2/settings-row";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+import { AlwaysShowConfirm } from "./always-show-confirm";
 import { EraseConfirm } from "./erase-confirm";
 import { SettingsHiddenSheet } from "./settings-hidden-sheet";
 import { SettingsLicenseSheet } from "./settings-license-sheet";
@@ -293,6 +294,7 @@ export function SettingsView({
   const signOutRow = useRef<HTMLButtonElement | null>(null);
   const eraseRow = useRef<HTMLButtonElement | null>(null);
   const licenseRow = useRef<HTMLButtonElement | null>(null);
+  const unveilRow = useRef<HTMLElement | null>(null);
   // WHAT YOUR FEED SHOWS (SettingsReading.md): the reader's default on this
   // device, the row reading it back in the filter pill's words — against
   // CoGra's own default, so CoGra's reads `Posts`.
@@ -422,12 +424,14 @@ export function SettingsView({
   const unveilSave = useRef(0);
   /** The value whose write did not go through, kept for its Retry; null while none stands. */
   const [unveilFailed, setUnveilFailed] = useState<boolean | null>(null);
+  /** Turning the switch on asks first (AlwaysShowConfirm.md); off never does. */
+  const [unveilAsking, setUnveilAsking] = useState(false);
 
   const onUnveil = async (on: boolean) => {
     const before = accountFilterLevel();
     setUnveilFailed(null);
-    // Saved optimistically (R8; seam 044 K4.1): the switch flips at once,
-    // every veil in this tab answers it, and no dialog asks.
+    // Saved optimistically (R8; seam 044 K4.1): the switch flips at once and
+    // every veil in this tab answers it.
     setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
     const save = ++unveilSave.current;
     const outcome = await guard.run(() => setAlwaysUnveil(client, on));
@@ -825,7 +829,8 @@ export function SettingsView({
 
         {/* THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS DEVICE'S (#141): its own
             group, because Reading's footnote promises "this device" and this
-            does not. One switch, off by default, never a sheet. */}
+            does not. One switch, off by default, never a sheet; turning it on
+            asks first. */}
         <SettingsGroup label="Sensitive content" node={node("sensitive")}>
           {unveilFailed === null ? (
             // No second line on or off, and no footnote: a setting that follows
@@ -833,7 +838,8 @@ export function SettingsView({
             <SettingsRow
               checked={alwaysUnveil}
               label="Always unveil sensitive content"
-              onOpen={() => void onUnveil(!alwaysUnveil)}
+              onOpen={() => (alwaysUnveil ? void onUnveil(false) : setUnveilAsking(true))}
+              rowRef={unveilRow}
               node={node("sensitive.unveil")}
             />
           ) : (
@@ -917,11 +923,7 @@ export function SettingsView({
           />
         </SettingsGroup>
 
-        <SettingsGroup
-          label="Sessions"
-          footnote="A device you sign out can stay signed in for up to 15 minutes."
-          node={node("sessions")}
-        >
+        <SettingsGroup label="Sessions" node={node("sessions")}>
           {sessions.map((session, index) => (
             <SessionRow
               key={session.id}
@@ -1128,6 +1130,7 @@ export function SettingsView({
 
       {confirmOpen && (
         <SignOutConfirm
+          store={store}
           onMakeCode={() => {
             setConfirmOpen(false);
             router.push("/settings/backup");
@@ -1149,6 +1152,16 @@ export function SettingsView({
           }}
           // :33: closes onto settings, focus back on the Sign out row.
           onDismiss={() => closeThenFocus(() => setConfirmOpen(false), signOutRow)}
+        />
+      )}
+
+      {unveilAsking && (
+        <AlwaysShowConfirm
+          onTurnOn={() => {
+            closeThenFocus(() => setUnveilAsking(false), unveilRow);
+            void onUnveil(true);
+          }}
+          onDismiss={() => closeThenFocus(() => setUnveilAsking(false), unveilRow)}
         />
       )}
 
