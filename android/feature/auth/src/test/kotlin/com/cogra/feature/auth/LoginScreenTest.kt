@@ -103,8 +103,14 @@ class LoginScreenTest {
     fun theFormReadsInTheBoardsOrder() {
         render(LoginUiState())
         val order = listOf(
-            "signIn.title", "login_email", "signIn.password", "signIn.forget", "signIn.commit.action",
-            "login_forgot", "signIn.invite", "login_browse",
+            "signIn.title",
+            "login_email",
+            "signIn.password",
+            "signIn.forget",
+            "signIn.commit.action",
+            "login_forgot",
+            "signIn.invite",
+            "login_browse",
         )
         assertThat(order.map(::top)).isInStrictOrder()
         compose.onNodeWithTag("login_forgot").assertTextEquals("Forgot password?")
