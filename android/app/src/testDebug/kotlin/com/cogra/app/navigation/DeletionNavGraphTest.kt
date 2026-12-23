@@ -46,7 +46,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowBiometricManager
 import java.time.Instant
 import javax.inject.Inject
 
@@ -137,7 +138,8 @@ class DeletionNavGraphTest {
 
     /** A device with nothing to unlock: the one unlock a test can answer without the system's own prompt. */
     private fun withoutAScreenLock() =
-        shadowOf(compose.activity.getSystemService(BiometricManager::class.java)).setCanAuthenticate(false)
+        Shadow.extract<ShadowBiometricManager>(compose.activity.getSystemService(BiometricManager::class.java))
+            .setCanAuthenticate(false)
 
     /** The key step on a host, over the real holder: nothing is shown until the reader presses past the warning. */
     private fun showTheKeyOn(step: String) {
