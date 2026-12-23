@@ -29,7 +29,8 @@ class LegalViewModelTest {
     private val english = LegalText("en", "The text")
     private val german = LegalText("de", "Der Text")
     private val documents = ScriptedLegalDocumentRepository { Outcome.Success(listOf(english, german)) }
-    private val vm = viewModel()
+    // Made in the test, once Main is set: a page listens from its first moment.
+    private val vm by lazy { viewModel() }
 
     /** Signed out: the acceptance and the account's own read are TermsAcceptViewModelTest's. */
     private fun viewModel() = FakeTokenStore().let { tokens ->

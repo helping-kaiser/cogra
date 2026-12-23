@@ -36,7 +36,9 @@ class TermsAcceptViewModelTest {
     private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u1") }
     private val documents = ScriptedLegalDocumentRepository().apply { waits(2, NEW) }
     private val acceptance = TermsAcceptance(documents, session, TestScope(dispatcher))
-    private val vm = LegalViewModel(documents, acceptance, session)
+
+    // Made in the test, once Main is set: a page listens from its first moment.
+    private val vm by lazy { LegalViewModel(documents, acceptance, session) }
 
     private val newerAnnounced = refused(ErrorCode.BAD_INPUT)
 

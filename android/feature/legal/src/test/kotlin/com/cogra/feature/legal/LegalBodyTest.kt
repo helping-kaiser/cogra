@@ -334,6 +334,7 @@ class LegalBodyTest {
             }
             board = name
             state = LegalUiState.Loading
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(300)
             cross()
             state = LegalUiState.Failed(ReadFault.NO_SERVER)
