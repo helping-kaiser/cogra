@@ -7,7 +7,7 @@ import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gql, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { FeedDocument, type FeedQuery } from "@/__generated__/graphql";
 import { COMMENT_BODY_MAX_CHARS, emptyReply } from "@/lib/compose/reply-wizard";
@@ -22,12 +22,13 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { intersectEach, isObserved, whenObserved } from "@/test/media-env";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
 import { seenRecord } from "@/lib/history/seen-record";
 import { stanceBundle, stanceHandlers } from "@/test/stance";
 import { keepPick } from "@/lib/stance/kept-picks";
+import PostPage from "./page";
 import { PostView } from "./post-view";
 import { byNode } from "@/test/data-node";
 import { borrowedViewHandler } from "@/test/borrowed-view";
@@ -6345,10 +6346,14 @@ describe("the restore begun at a reply's seal carries the thread's origin", () =
   });
 });
 
-// CommentEdit.md:175, PostDetail.md:75: a comment removed under its edit, the
-// thread raised over a list: the post's page opens, naming that list.
-it("a comment edit closed by a removal opens the post's page naming the list under the thread", async () => {
+// CommentEdit.md:171, PostDetail.md:75: a comment removed under its edit, the
+// thread raised over a list: the post's page opens, and its way back raises the
+// thread the reader left, as they left it ("in the state they left it",
+// ProfileUnreachable.md:13).
+it("a comment edit closed by a removal opens the post's page, whose way back raises the thread as it was left", async () => {
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   window.history.replaceState(null, "", "/saved");
+  let threadReads = 0;
   server.use(
     ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
     gqlLink.mutation("PrepareCommentEdit", () =>
@@ -6378,13 +6383,67 @@ it("a comment edit closed by a removal opens the post's page naming the list und
       }),
     ),
   );
-  renderWithProviders(<PostView postId="p1" from="saved" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+  const first = renderWithProviders(<PostView postId="p1" from="saved" store={fakeIdentityStore({ keyOnDevice: true })} />, {
     store: storeFor("acct-1"),
     writeSigner: fakeWriteSigner(),
   });
   await openComments();
+  screen.getByTestId("comments-sheet-body").scrollTop = 260;
   await editFromMenu("c1");
+  // A closed dialog holds no offset: the place is the one the thread was left at.
+  screen.getByTestId("comments-sheet-body").scrollTop = 0;
   fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
   fireEvent.click(screen.getByTestId("commentEdit.sign"));
-  await waitFor(() => expect(routerPush).toHaveBeenLastCalledWith("/posts/p1?from=saved"));
+  const origin = commentsOrigin("p1", "c1", "saved");
+  await waitFor(() => expect(routerPush).toHaveBeenLastCalledWith(`/posts/p1?from=${encodeURIComponent(origin)}`));
+  first.unmount();
+
+  server.use(
+    gqlLink.query("PostComments", () => {
+      threadReads += 1;
+      return HttpResponse.json({ data: { post: null } });
+    }),
+  );
+  const page = renderWithProviders(<PostView postId="p1" from={origin} />, { store: storeFor("acct-1") });
+  const back = await screen.findByTestId("postDetail.header.back");
+  expect(back).toHaveAccessibleName("Back to the comments");
+  expect(back).toHaveAttribute("href", "/posts/p1?comment=c1&from=saved");
+  page.unmount();
+
+  renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" />, { store: storeFor("acct-1") });
+  expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+  expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
+  expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(260);
+  expect(threadReads).toBe(0);
+});
+
+// Next keeps a page's state when only its search params change (layout-router,
+// the segment's state key), so the way back from `/posts/p1?from=comments:…` to
+// `/posts/p1?comment=…` is a page of its own only by its key.
+it("the way back to the thread opens the page anew", async () => {
+  server.use(
+    ...thread("u1", [{ id: "c1", body: "First!" }]),
+    gqlLink.query("CommentParent", () =>
+      HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1", target: { __typename: "Post", id: "p1" } } } }),
+    ),
+  );
+  function Pages({ pages }: { pages: readonly ReactNode[] }) {
+    const [at, setAt] = useState(0);
+    return (
+      <>
+        <button onClick={() => setAt(at + 1)}>on</button>
+        {pages[at]}
+      </>
+    );
+  }
+  const at = (query: Record<string, string>) =>
+    PostPage({ params: Promise.resolve({ id: "p1" }), searchParams: Promise.resolve(query) });
+  const pages = [await at({ from: commentsOrigin("p1", "c1", "saved") }), await at({ comment: "c1", from: "saved" })];
+  renderWithProviders(<Pages pages={pages} />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+  await screen.findByTestId(byNode("postDetail.card.body"));
+  const before = screen.getByTestId("postDetail.threadSheet");
+  expect(before).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("on"));
+  await waitFor(() => expect(screen.getByTestId("postDetail.threadSheet")).toHaveAttribute("open"));
+  expect(screen.getByTestId("postDetail.threadSheet")).not.toBe(before);
 });
