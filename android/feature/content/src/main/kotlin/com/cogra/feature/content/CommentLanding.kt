@@ -66,8 +66,9 @@ internal class CommentLanding(
         for (at in 0 until chain.size - 1) {
             if (!stand(postId, chain[at], chain[at + 1])) return true
         }
-        val reached = state.value.standing(chain.last())
-        if (reached != null && reached.replyCount > 0 && reached.id !in state.value.replyThreads) readBranch(content, state, reached.id)
+        val reached = state.value.standing(chain.last()) ?: return true
+        val folded = reached.id !in state.value.replyThreads
+        if (reached.replyCount > 0 && folded) readBranch(content, state, reached.id)
         return true
     }
 
