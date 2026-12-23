@@ -79,17 +79,34 @@ steps of every write — the proposal pre-commitment, then the
 approval witness over the act the host sealed — its body and both
 commitments, not the seal
 ([substrate.md §6](../primitive/substrate.md#6-authoring-path-and-admission)).
-The key leaves the device only when its holder asks it to — the
-`KeyExport` screen, gated on `BiometricPrompt` with the device
-credential, over a `FLAG_SECURE` window
-([auth.md "Key export"](auth.md#key-export)) — and never over the
-wire. The same gate stands in front of replacing the recovery
-code, so no single tap destroys a backup. A displayed code is
-dismissed only by being typed or pasted back, and the copy button
-beside it flags its clip sensitive
+The key leaves the device only when its holder asks it to — on the
+`KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
+that can leave the key behind: signing out without a backup, the
+deletion request and its grace page. Both are gated on
+`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send
+it over the wire. One holder, `KeyExportViewModel`, keeps a shown key
+in memory only, until its surface closes or the active account changes.
+The step reports nothing to the surface it stands on, so none of that
+surface's acts can wait on the unlock or on a copy. The same gate
+stands in front of replacing the recovery code, so no single tap
+destroys a backup. A displayed code is dismissed only by being typed
+or pasted back, and the copy button beside it flags its clip sensitive
 ([auth.md "Key recovery"](auth.md#key-recovery)); both live in
 `core:designsystem`, since the ceremony and settings show the
 same code the same way.
+
+An applicant's immediate account deletion (`DeleteApplicantAccount`)
+follows the "don't remember me" opt-in of the account that pressed it
+([auth.md "Sign-out"](auth.md#sign-out)). Once the server has answered
+that the account is gone, the session ends, and a flagged account's
+things then leave the phone in one edit, locked or in the clear: its
+copy of the key, backed or not, the draft, kept picks, `Didn't sign`
+rows, did-not-land cards and the rest of its slot. A remembered
+account keeps them all. The removal names the account, so no other
+slot is touched, and it does not run when another account is signed in
+by then. A session that ends any other way never removes them.
+
 The app pre-signs each act under two nonces drawn independently —
 a content nonce and a dependency nonce — and keeps both on the
 device until approval; the sealed act the host returns carries
@@ -212,6 +229,36 @@ up is an AGP and Kotlin migration, not a dependency bump.
   sheet or dialog is a window of its own and announces itself
   (`CoversSurface`), the shell's dialogs included. The background also
   releases the decoder; the clip resumes from the frame it reached.
+- **A clip the reader paused stays paused.** The surfaces with a pause
+  of their own — the post detail, the fullscreen viewer, the stream —
+  remember what the clip was doing when its screen was left, and a
+  return plays on only what was playing, and only where the device
+  allows autoplay. The detail and the viewer share one driver
+  (`DrivesOpenedClip` over `DetailPlayback`); the stream's pause is its
+  view model's.
+- **The opinion pad pauses the clip under it.** The pad announces
+  itself (`CoversSurface`, kind `Pause`) and every scroll surface's
+  stage hears it: the holder keeps the stage, stands still, and plays
+  on when the pad closes. A sheet or a dialog is a suspension instead:
+  the stage holds nobody until it closes.
+- **Suppressed autoplay is read in one place.** `AutoplaySuppression`
+  answers for "Remove animations" and for Data Saver on a metered
+  network. Where it is on, no clip starts by itself: a card's clip
+  wears a play disc in the sound disc's place, and one started that way
+  keeps the stage as an elected clip does.
+- **A clip with its sound on takes the audio focus.** Media3 handles
+  the focus and the headphones coming out
+  ([Manage audio focus](https://developer.android.com/media/optimize/audio-focus)),
+  switched on with the sound (`takesPartInAudio`), so a muted feed never
+  stops the reader's music. A clip the system stopped for good counts as
+  paused (`DeviceStops`, kept by the clip until it plays again): on a card
+  and on a comment it stands still with its play disc, where autoplay is
+  allowed too, and it keeps the stage while it qualifies. A passing
+  interruption is waited out and shows nothing. The system reports the
+  headphones only while something plays, so each surface compares the
+  connected outputs when it is left or covered by a sheet or the pad, and
+  at the return (`Headphones`); a clip whose headphones came out meanwhile
+  is one the system stopped.
 - **The stream fits a clip by its own shape.** `streamScale` decides it,
   for the stream alone: a clip of 9:16 or taller, or within one percent
   of 9:16, stands as tall as the stage, its sides cut evenly and nothing
@@ -224,6 +271,16 @@ up is an AGP and Kotlin migration, not a dependency bump.
   the opinion pad does (`CoversSurface`). The sheet is another
   [activity](https://developer.android.com/guide/components/activities/activity-lifecycle)
   over the app's, so the screen's next `ON_RESUME` says it is down.
+- **A sensitive veil never unveils at one press.** Every veil hands its
+  tap to one gate in the shell (`LocalVeilGate`, `VeilWindow.kt`): a
+  signed-in reader is asked `Show sensitive content?` (`Show` unveils the
+  post for the session, `Always show` also turns the account's switch on),
+  a guest is asked to join and never unveils, and nothing answers while
+  the session resolves. `Always show` unveils at once and records the
+  switch only when the write has gone through; a write that fails says so
+  on the error snackbar with `Retry`, on the topmost surface's own host
+  (`VeilFaultsSpeakOn`). The window goes with its screen and its account.
+  A composition without the shell has no gate, and its veils lift at a tap.
 
 ## Accessibility
 
@@ -249,7 +306,10 @@ every read surface with the bottom bar
 ([design/readme.md §7](../../design/readme.md#7-components)) — the tabs plus the read
 drill-ins `PostDetail` and `Profile(handle)`; the task flows drop
 it. Tabs carry no back
-arrow, every inner screen carries one over `navigateUp()`. The
+arrow, every inner screen carries one over `navigateUp()`.
+`Invites(from)` carries the door's name for that arrow's words
+(`profile`, `notifications`, `kept-picks`); a link passes none and the
+arrow reads a plain `Back`. The
 account-status banners (the application cards, husk/restore, the
 reciprocation prompt — `feature:home`) ride above whichever tab
 is active until resolved.
@@ -275,6 +335,7 @@ is active until resolved.
 | `ComposePost(postId?)` (the bar's center action) | signed in | `/compose` (+`?post=<id>`) |
 | `Invites` (entry on the own profile) | signed in | `/invites` |
 | `Settings` (gear on the own profile) | signed in | `/settings` |
+| `Terms(door)`, `PrivacyPolicy(door)` | both (public read) | `/terms`, `/privacy` |
 | `KeyExport` | signed in | `/settings/key` |
 | `KeyCeremony` | signed in | `/key` |
 | `Restore` | signed in | `/restore` |
@@ -325,6 +386,47 @@ orientation sensor (`PhoneTurn.kt`), under the reader's auto-rotate
 setting. On displays of 600dp and more
 [Android 16 ignores the lock](https://developer.android.com/develop/ui/compose/layouts/adaptive/app-orientation-aspect-ratio-resizability),
 and the app leaves that to the platform.
+
+### The legal pages
+
+The Terms and the Privacy Policy are one reading page (`feature:legal`),
+opened from the join form's two legal lines and from the Settings rows.
+**The text is the API's, never the app's**: `Query.legalDocument`
+([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
+read that brings none says so over `Retry`. The reader gets the version in
+force, in the app's language where it is published and in English otherwise
+(`core:domain`, `forReader`).
+
+The body is Markdown, drawn in Compose by
+[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
+over JetBrains' parser. It draws the set the web draws
+([web.md "The legal pages"](web.md#the-legal-pages)), and what it has no
+drawing for keeps its words the same way. The library's defaults drop some
+of them (raw HTML, a picture's description, a long table cell), so
+`feature:legal` fills its inline and component hooks. Links leave the app
+through Compose's `LinkAnnotation.Url`; a target inside the page is plain
+words.
+
+The route names the door the page was opened from (`LegalDoor`), and the door
+names the back arrow: a plain `Back` over the join form, `Back to settings`
+over Settings. The join form's fields, passwords and date of birth included,
+stay in its own ViewModel under the page: in memory, never saved.
+
+**A Terms version that waits for the account** (`User.termsToAccept`) is the
+text the Terms page shows, with `Accept` at its end
+(`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
+text and what waits, so the text never stands without its question; signed
+out, and on the Privacy Policy, no account is asked for. The press names the
+version shown, and an accepted one returns the reader to the page's door,
+whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
+result, the join form has it on the shell's. A press that fails keeps the text
+and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top, and says nothing.
+
+The press belongs to the app, not to the page (`TermsAcceptance`,
+`core:domain`): going back never calls it off. An acceptance that lands after
+the page was left is said on the shell's snackbar wherever the reader is, to
+the account that pressed and to no other, and moves nobody.
 
 ## Module layout
 

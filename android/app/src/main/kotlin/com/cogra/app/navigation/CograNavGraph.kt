@@ -55,6 +55,7 @@ import com.cogra.app.ui.CograBottomBar
 import com.cogra.app.ui.DeviceLockKeeper
 import com.cogra.app.ui.DidntSignKeeper
 import com.cogra.app.ui.SecurityNoticeHost
+import com.cogra.app.ui.TermsAcceptedHost
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.LocalGuestGate
@@ -66,6 +67,9 @@ import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.media.LocalAlwaysUnveil
 import com.cogra.core.designsystem.v2.media.LocalCoveringLayers
+import com.cogra.core.designsystem.v2.media.LocalVeilFaultVoices
+import com.cogra.core.designsystem.v2.media.LocalVeilGate
+import com.cogra.core.designsystem.v2.media.VeilFaultVoices
 import com.cogra.core.designsystem.v2.media.rememberCoveringLayers
 import com.cogra.core.designsystem.v2.token.NavTransitions
 import com.cogra.domain.AccountState
@@ -334,8 +338,15 @@ private fun CograNavGraphContent(
     // Reel.md:253 (design round 89 reel fill, 3872f44e6)): they announce into
     // the registry every page's stands in.
     val shellLayers = rememberCoveringLayers()
+    // ONE GATE BEFORE EVERY SENSITIVE VEIL (`VeilWindow.kt`), whichever screen draws it.
+    val account by authState.accountId.collectAsStateWithLifecycle()
+    val veils: VeilGateViewModel = hiltViewModel()
+    val veilVoices = remember { VeilFaultVoices() }
+    val veilWindow = rememberVeilWindow(signedIn, account, backStackEntry?.id) { shellState.joinPrompt = true }
+    VeilFailureLine(veils, veilVoices, shellSnackbar)
     CompositionLocalProvider(LocalCoveringLayers provides shellLayers) {
         CoversSurface(open = shellState.joinPrompt, kind = CoverKind.Suspend)
+        VeilWindowHost(veilWindow, onAlwaysShow = veils::onAlwaysShow)
         // Above the NavHost so the login security notice shows wherever
         // the post-login navigation lands (auth.md "Reuse detection").
         SecurityNoticeHost()
@@ -390,6 +401,7 @@ private fun CograNavGraphContent(
         scope = shellScope,
         postLockedLine = stringResource(ProfileR.string.profile_mention_locked),
     )
+    TermsAcceptedHost(onSay = shell::announce)
 
     // The shell: one scaffold owning the bottom bar and the shell-level
     // snackbar host (design.md §6) — one frame for every viewer: the bar
@@ -407,7 +419,12 @@ private fun CograNavGraphContent(
     val guestGate: (() -> Unit)? = remember(signedIn) {
         if (signedIn == false) ({ shellState.joinPrompt = true }) else null
     }
-    CompositionLocalProvider(LocalGuestGate provides guestGate, LocalCoveringLayers provides shellLayers) {
+    CompositionLocalProvider(
+        LocalGuestGate provides guestGate,
+        LocalCoveringLayers provides shellLayers,
+        LocalVeilGate provides veilWindow,
+        LocalVeilFaultVoices provides veilVoices,
+    ) {
         CograShellScaffold(navController, shell, shellState, shellSnackbar, destination, barShown)
     }
 }

@@ -45,8 +45,8 @@ class KeyExportScreenTest {
     fun nothingIsShownBeforeTheDeviceConfirms() {
         render()
         compose.onNodeWithTag("key_export_reveal").assertExists()
-        compose.onNodeWithTag("key_export_pem").assertDoesNotExist()
-        compose.onNodeWithTag("key_export_hex").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.pem.value").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.hex.value").assertDoesNotExist()
     }
 
     @Test
@@ -83,8 +83,8 @@ class KeyExportScreenTest {
     @Test
     fun eachSecretShowsBothPortableForms() {
         render(KeyExportUiState(secrets = listOf(actorKey), revealed = true))
-        compose.onNodeWithTag("key_export_pem").assertExists()
-        compose.onNodeWithTag("key_export_hex").assertExists()
+        compose.onNodeWithTag("yourKey.exportCard.pem.value").assertExists()
+        compose.onNodeWithTag("yourKey.exportCard.hex.value").assertExists()
         compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
     }
 
@@ -92,7 +92,7 @@ class KeyExportScreenTest {
     fun aPhoneWithoutTheKeySaysSo() {
         render(KeyExportUiState(secrets = emptyList(), revealed = true))
         compose.onNodeWithTag("key_export_no_actor").assertExists()
-        compose.onNodeWithTag("key_export_pem").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.exportCard.pem.value").assertDoesNotExist()
     }
 
     // design/readme.md "Browse collapses, task pins" (backlog item 98): a

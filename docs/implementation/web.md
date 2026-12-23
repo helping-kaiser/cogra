@@ -287,10 +287,10 @@ The route map (Android parity per surface):
 | Route | Access | Surface (Android counterpart) |
 |---|---|---|
 | `/` | public | Landing for a signed-out browser (web only); signed in: redirect `/feed`; the installed app signed out: redirect `/login` |
-| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out |
+| `/login` | public; signed-in → redirect `/` | Login — sign in, plus the invite (`/join`) and feed-browse entries; the installed app's first screen signed out, with no back arrow |
 | `/reset` (+`?token=` pre-fills the confirm form) | public | PasswordReset |
-| `/join` | public | InviteEntry — paste an invite to start an application |
-| `/join/<link-id>` | public, SSR for unfurl | InviteEntry + Apply (the same form signed in, auth.md §Application) |
+| `/join` | public | InviteEntry — paste an invite to start an application; the link is checked here, and `JoinInvalid` stands in place for one that cannot be used |
+| `/join/<link-id>` | public, SSR for unfurl | Join — the application form (the same form signed in, auth.md §Application); a dead link opened from outside lands on the feed or where the app stood |
 | `/verify?token=` | public, sessionless | VerifyEmail — `Verified` here, `VerifiedApp` in the app; `VerifyExpired` for a dead link on both |
 | `/vouch/<link-id>` | public | VouchAsk — the ask link's landing; the id is the capability, so nothing renders about the asker until the client's own check reads it |
 | `/feed` | public | Feed — the chronological listing; the shell's root tab |
@@ -378,6 +378,7 @@ A link opened over the app returns to where the app stood
 history through the Navigation API and return to the nearest page
 beneath them (`web/src/lib/ui/link-return.ts`). Over nothing, and in a
 browser without the API, the arrow is a link to the feed.
+The invite door over a signed-in account closes the same way.
 
 Gating is client-side — tokens are client-held, so the server
 never knows the auth state. The `(app)` route group's layout
@@ -427,6 +428,34 @@ counts); `qrcode` has more, 43.3M, but installs the dependencies of
 its command line along.
 `landing-private.test.tsx` holds the whole page to it.
 
+### The entrance
+
+Sign-in, the invite door with `JoinInvalid`, and the join form carry CoGra's
+head (`src/lib/ui/entry-head.tsx`), drawn by the landing's own walk and
+wordmark components. The full head, on sign-in and the door, stands on the
+brand wash behind the header with the form on a sheet over its foot
+(`TaskPage entrance`); the quiet one, on the join form, stands behind the
+inviter's picture. Both are still and hidden from assistive technology.
+
+Where their arrow leads:
+
+| Screen | Back |
+|---|---|
+| Sign-in in a browser | the landing, `/` |
+| Sign-in in the installed app | no arrow: this screen is its root |
+| Sign-in opened from the join form over a signed-in account | that form |
+| The invite door | the landing; over a signed-in account, where the app stood |
+| `JoinInvalid` | the landing |
+| The join form | the door for a link pasted there; otherwise where the app stood, or the feed |
+
+A dead invite link opened from outside never shows `JoinInvalid`. A guest
+lands on the landing, `/`, or in the installed app, whose root it is not, on
+`/feed`. A signed-in reader returns to where they were, or to `/feed` where
+nothing is beneath. The shell's carried snackbar, mounted on every route, says
+`This invite link has expired.` once (`src/lib/ui/carried-snackbar.tsx`).
+A place in another document of the tab takes the words across the page load
+in `sessionStorage`.
+
 ### The legal pages
 
 `/terms` and `/privacy` are one reading page
@@ -447,7 +476,8 @@ signed-out reader's page never asks. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
-meanwhile, says nothing: the page reads the text again in place.
+meanwhile, says nothing: the page reads the text again in place, and a
+newer version than the one that stood is shown from its top.
 
 The body is Markdown, drawn by
 [`react-markdown`](https://github.com/remarkjs/react-markdown) as React
@@ -467,8 +497,14 @@ the page (`#4`) as its words.
 
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form that opened the page, else to the root. The join
-form comes back with every field as it was left; its passwords make that
-one trip in memory, never in an address or in storage.
+form comes back with every field as it was left, from About as from a legal
+page; its passwords and date of birth make that one trip in memory, never in
+an address or in storage.
+
+The join form's date of birth is three typed fields, sent as one
+`YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
+year included; the age check is the server's
+([auth.md "The age check"](auth.md#the-age-check)).
 
 ## The onboarding poll loop
 
@@ -578,6 +614,11 @@ rather than the largest.
   reached; a sheet or a dialog over the surface and a hidden page
   (`visibilitychange`) pause it too. So every list that draws clips
   wraps them in a `StageHost`: a clip outside one hears no layer.
+- **A clip the browser paused by itself stays stopped until it is
+  pressed** (`device-stops.ts`), as after another app took the sound.
+  A `pause` counts as the browser's when the app's last word on the
+  element was play, so every pause of the app's own goes through
+  `pauseByApp`.
 - **A device-local preview is a plain `<img>`.** The crop step's
   source is an object URL the optimizer cannot fetch, so it is
   not asked to; `next/image` is for what the server serves.
@@ -604,10 +645,13 @@ rather than the largest.
   device serial — is gone before upload, and the server strips
   again rather than trusting it.
 - **The stream fits a clip by its shape** (`streamFit`). A clip of
-  9:16 or taller, or within one percent of 9:16, stands as tall as
-  the stage, its sides cut evenly where the stage is the taller
-  shape; every wider clip stands whole. The fit is CSS alone, so
-  nothing measures the stage. Every other surface keeps its own fit.
+  9:16 or taller, or within one percent of 9:16, fills a stage that
+  is taller than wide, cut evenly at its sides where the stage is the
+  taller shape and above and below where the clip is; on a stage at
+  least as wide as tall it stands whole, as tall as the stage. Every
+  wider clip stands whole. The fit is CSS alone, a size container
+  query on the stage, so nothing measures it. Every other surface
+  keeps its own fit.
 - **The last-clip notice has one condition** (`saysLastClip`): the
   end of a list, a list of one clip included. A stream opened on one
   post as its own view (origin `door`: a landing, a notification, a

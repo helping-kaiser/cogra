@@ -54,6 +54,7 @@ import com.cogra.domain.history.ViewHistoryRepository
 import com.cogra.domain.intro.IntroAccount
 import com.cogra.domain.intro.IntroRepository
 import com.cogra.domain.invites.InvitesRepository
+import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.notifications.NotificationsRepository
@@ -136,6 +137,7 @@ import com.cogra.domain.testing.ScriptedAccountDeletionRepository
 import com.cogra.domain.testing.ScriptedHeldTopicsRepository
 import com.cogra.domain.testing.ScriptedHistoryRepository
 import com.cogra.domain.testing.ScriptedInvitesRepository
+import com.cogra.domain.testing.ScriptedLegalDocumentRepository
 import com.cogra.domain.testing.ScriptedReleaseRegistry
 import com.cogra.domain.testing.ScriptedRemovalRepository
 import com.cogra.domain.testing.ScriptedSearchRepository
@@ -392,6 +394,15 @@ class ScriptedSettingsRepository(private val accounts: ScriptedAccountRepository
     override suspend fun setDefaultLicense(license: LicenseChoice?): Outcome<LicenseChoice?> {
         defaultLicense = license
         return Outcome.Success(license)
+    }
+
+    /** What each save of `Always unveil` answers; a test may hold it open. */
+    var unveilSave: suspend (Boolean) -> Outcome<Int?> = { on -> Outcome.Success(if (on) 0 else null) }
+    val unveilSaves = mutableListOf<Boolean>()
+
+    override suspend fun setAlwaysUnveil(on: Boolean): Outcome<Int?> {
+        unveilSaves += on
+        return unveilSave(on)
     }
 
     override suspend fun confirmEmailChange(code: String): Outcome<AccountEmail> {
@@ -1002,6 +1013,13 @@ object FakeBindingsModule {
 
     @Provides
     fun releaseRegistry(fake: ScriptedReleaseRegistry): ReleaseRegistry = fake
+
+    @Provides
+    @Singleton
+    fun scriptedLegalDocumentRepository(): ScriptedLegalDocumentRepository = ScriptedLegalDocumentRepository()
+
+    @Provides
+    fun legalDocumentRepository(fake: ScriptedLegalDocumentRepository): LegalDocumentRepository = fake
 
     @Provides
     @Singleton

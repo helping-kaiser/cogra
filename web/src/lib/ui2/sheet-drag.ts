@@ -16,7 +16,14 @@
 // every other move stays the browser's, so a list that is not at its top
 // scrolls as it always did.
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 
 /** The positional threshold: the fraction of the sheet's height a drag must pass (readme §4). */
 export const SHEET_DISMISS_FRACTION = 0.25;
@@ -55,6 +62,25 @@ export function pressIsOnScrim(dialog: HTMLElement, event: { target: EventTarget
   const box = dialog.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return true;
   return event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right;
+}
+
+/**
+ * The handlers that drop a `<dialog>` on a press on its scrim, and only one
+ * that began there too. A press begun inside and let go outside clicks the
+ * dialog, at the release point (MDN, `click`: the nearest ancestor holding
+ * both), so where it began is read as well — in capture, so no child can keep
+ * the press from it.
+ */
+export function useScrimPress(dialog: RefObject<HTMLDialogElement | null>, onDismiss: () => void) {
+  const begunInside = useRef(false);
+  return {
+    onPointerDownCapture: (event: ReactPointerEvent<HTMLDialogElement>) => {
+      begunInside.current = dialog.current !== null && !pressIsOnScrim(dialog.current, event);
+    },
+    onClick: (event: ReactMouseEvent<HTMLDialogElement>) => {
+      if (dialog.current !== null && !begunInside.current && pressIsOnScrim(dialog.current, event)) onDismiss();
+    },
+  };
 }
 
 /** Whether a release at `travel` px, moving at `velocity` px/ms, dismisses a sheet `height` px tall. */

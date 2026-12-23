@@ -7,6 +7,9 @@
 // is wired to the field (`aria-describedby`; `aria-invalid` and
 // `role="alert"` in the error state).
 //
+// Join's date of birth is the one group of fields under a shared line, so it
+// draws its own inputs on the same box.
+//
 // WHAT A FIELD ASKS OF THE KEYBOARD comes from its kind (the K13 field-kind
 // table, `FIELD_KINDS`): its type, input mode, capitalization, correction and
 // what the platform may fill in. The return key follows the form — `next`
@@ -63,7 +66,8 @@ export const FIELD_KINDS = {
 
 export type FieldKind = keyof typeof FIELD_KINDS;
 
-const FIELD =
+/** The field's box, shared with Join's three date parts (`BirthDateFields`). */
+export const FIELD =
   "cg-focus box-border w-full min-w-0 rounded-extra-small border bg-transparent px-3 py-2 text-body-large text-on-surface";
 
 /**

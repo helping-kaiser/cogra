@@ -6,12 +6,14 @@ import { join } from "node:path";
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
+import PrivacyPage from "../privacy/page";
 import TermsPage from "../terms/page";
 
 let search = new URLSearchParams();
@@ -118,6 +120,10 @@ beforeEach(() => {
   resetCarriedSnackbarForTests();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("who meets Accept", () => {
   it("the account the announced version waits for, at the end of that version's text", async () => {
     waits(version(2, NEW));
@@ -216,7 +222,7 @@ describe("a press of Accept", () => {
     expect(snackbar()).toHaveTextContent("Terms accepted.");
   });
 
-  it("sends once however often it is pressed, the word as it stands", async () => {
+  it("sends once however often it is pressed", async () => {
     waits(version(2, NEW));
     const wait = held();
     const named = answersAccept(async () => {
@@ -235,6 +241,34 @@ describe("a press of Accept", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     // Accepted: nothing is left to press while the page leaves.
     fireEvent.click(accept());
+    expect(named).toEqual([2]);
+  });
+
+  // copy-voice "In-flight labels": the participle once the answer is 200ms late,
+  // the control inert and never dimmed.
+  it("reads Accepting… once its answer is 200ms late, and Accept again where it stays", async () => {
+    waits(version(2, NEW));
+    const wait = held();
+    const named = answersAccept(async () => {
+      await wait.gate;
+      return HttpResponse.error();
+    });
+    openTerms();
+    await text();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(accept());
+    act(() => vi.advanceTimersByTime(199));
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    act(() => vi.advanceTimersByTime(1));
+    expect(accept()).toHaveTextContent(/^Accepting…$/);
+    expect(accept()).toHaveAttribute("aria-disabled", "true");
+    expect(accept()).toBeEnabled();
+    fireEvent.click(accept());
+    vi.useRealTimers();
+    wait.release();
+    await screen.findByTestId("terms.text.fault");
+    expect(accept()).toHaveTextContent(/^Accept$/);
+    expect(accept()).not.toHaveAttribute("aria-disabled");
     expect(named).toEqual([2]);
   });
 
@@ -335,5 +369,115 @@ describe("a newer version announced while the page stood open", () => {
     fireEvent.click(accept());
     await waitFor(() => expect(screen.getByTestId("terms.text")).toHaveTextContent(NEWEST));
     expect(screen.queryByTestId("terms.text.fault")).toBeNull();
+  });
+});
+
+// The app's scroller is the shell's middle, never the document (`shell.tsx`),
+// so the page stands in one here and every move of it is counted.
+describe("where the page stands after another read (jakob 2026-12-22)", () => {
+  function openScrolled(page = <TermsPage />) {
+    search = new URLSearchParams("from=settings");
+    const store = createTokenStore();
+    store.save(SIGNED_IN);
+    const host: { current: HTMLDivElement | null } = { current: null };
+    renderWithProviders(
+      <ScrollHostProvider value={host}>
+        <div
+          ref={(element) => {
+            host.current = element;
+          }}
+        >
+          {page}
+        </div>
+      </ScrollHostProvider>,
+      { store },
+    );
+    let offset = 900;
+    const moved = vi.fn((to: number) => {
+      offset = to;
+    });
+    Object.defineProperty(host.current, "scrollTop", { configurable: true, get: () => offset, set: moved });
+    return moved;
+  }
+
+  let windowScroll: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    windowScroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    windowScroll.mockRestore();
+  });
+
+  const settled = () => waitFor(() => expect(accept()).not.toHaveAttribute("aria-busy"));
+
+  it("goes to the top once when a newer version takes the older one's place, focus left alone", async () => {
+    waits(version(2, NEW));
+    answersAccept(newerAnnounced);
+    const moved = openScrolled();
+    await text();
+    expect(moved).not.toHaveBeenCalled();
+    waits(version(3, NEWEST));
+    accept().focus();
+    fireEvent.click(accept());
+    await waitFor(() => expect(screen.getByTestId("terms.text")).toHaveTextContent(NEWEST));
+    await settled();
+    expect(moved.mock.calls).toEqual([[0]]);
+    expect(windowScroll).not.toHaveBeenCalled();
+    expect(accept()).toHaveFocus();
+  });
+
+  it("keeps its place when the same version is read again", async () => {
+    const reads = waits(version(2, NEW));
+    answersAccept(newerAnnounced);
+    const moved = openScrolled();
+    await text();
+    fireEvent.click(accept());
+    await waitFor(() => expect(reads.count).toBe(2));
+    await settled();
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("keeps its place when the newer text cannot be read", async () => {
+    waits(version(2, NEW));
+    answersAccept(newerAnnounced);
+    const moved = openScrolled();
+    await text();
+    server.use(gqlLink.query("TermsForAccount", () => HttpResponse.error()));
+    fireEvent.click(accept());
+    await screen.findByTestId("terms.text.fault");
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("keeps its place when the read finds nothing waiting any more", async () => {
+    waits(version(2, NEW));
+    answersAccept(newerAnnounced);
+    const moved = openScrolled();
+    await text();
+    waits(null);
+    fireEvent.click(accept());
+    await waitFor(() => expect(screen.queryByTestId("terms.text.consent")).toBeNull());
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("does not move on an acceptance", async () => {
+    waits(version(2, NEW));
+    answersAccept(accepted);
+    const moved = openScrolled();
+    await text();
+    fireEvent.click(accept());
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("does not move on the Privacy Policy", async () => {
+    server.use(
+      gqlLink.query("LegalDocument", () =>
+        HttpResponse.json({ data: { legalDocument: { ...document(version(1, OLD)), kind: "PRIVACY_POLICY" } } }),
+      ),
+    );
+    const moved = openScrolled(<PrivacyPage />);
+    expect(await screen.findByTestId("privacy.text")).toHaveTextContent(OLD);
+    expect(moved).not.toHaveBeenCalled();
+    expect(windowScroll).not.toHaveBeenCalled();
   });
 });

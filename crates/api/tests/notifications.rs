@@ -346,6 +346,7 @@ async fn applicant_through(rig: &WireRig, link: &str, handle: &str) -> Applicant
                 "handle": handle,
                 "email": format!("{handle}@example.com"),
                 "password": "an applicant password",
+                "dateOfBirth": rig::ADULT_BIRTH,
             }}),
         )
         .await;

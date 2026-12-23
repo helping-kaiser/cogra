@@ -22,6 +22,7 @@ import com.cogra.domain.history.SeenHistorySource
 import com.cogra.domain.history.SeenRecordStore
 import com.cogra.domain.history.HistoryRepository
 import com.cogra.domain.history.ViewHistoryRepository
+import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.BorrowedStanceRepository
@@ -70,6 +71,7 @@ import com.cogra.network.repo.AccountRepositoryImpl
 import com.cogra.network.repo.BorrowedStanceRepositoryImpl
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.cogra.network.repo.DeviceLockRepositoryImpl
+import com.cogra.network.repo.LegalDocumentRepositoryImpl
 import com.cogra.network.repo.MediaRepositoryImpl
 import com.cogra.network.repo.PartUploader
 import com.cogra.network.repo.ProfileRepositoryImpl
@@ -339,6 +341,9 @@ abstract class NetworkBindsModule {
 
     @Binds
     abstract fun releaseRegistry(impl: ReleaseRegistryImpl): ReleaseRegistry
+
+    @Binds
+    abstract fun legalDocumentRepository(impl: LegalDocumentRepositoryImpl): LegalDocumentRepository
 
     @Binds
     abstract fun announcedReleaseStore(impl: AnnouncedReleaseStoreImpl): AnnouncedReleaseStore

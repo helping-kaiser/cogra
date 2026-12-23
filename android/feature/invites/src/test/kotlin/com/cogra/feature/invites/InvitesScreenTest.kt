@@ -204,12 +204,30 @@ class InvitesScreenTest {
         }
     }
 
-    @Test
-    fun theBackArrowNamesItsDoor() {
-        // Invites.md:97.
-        render(read(), door = InvitesDoor.NOTIFICATIONS)
-        compose.onNodeWithContentDescription("Back to Notifications").assertExists()
+    /** The page opened by [from]: its arrow reads [words] exactly and still leads back. */
+    private fun assertBackArrow(from: String?, words: String) {
+        var back = 0
+        render(read(), door = invitesDoorOf(from), actions = InvitesActions(onBack = { back++ }))
+        compose.onNodeWithTag("invites.header.back").assertExists()
+        compose.onNodeWithContentDescription(words).performClick()
+        assertThat(back).isEqualTo(1)
     }
+
+    @Test
+    fun invites151_theOwnProfilesArrowNamesTheProfile() = assertBackArrow("profile", "Back to your profile")
+
+    @Test
+    fun invites151_theNotificationsArrowNamesNotifications() =
+        assertBackArrow("notifications", "Back to Notifications")
+
+    @Test
+    fun invites151_theKeptPicksArrowNamesKeptPicks() = assertBackArrow("kept-picks", "Back to Kept picks")
+
+    @Test
+    fun invites153_aLinksArrowReadsAPlainBack() = assertBackArrow(null, "Back")
+
+    @Test
+    fun invites153_anUnknownOriginReadsAPlainBack() = assertBackArrow("elsewhere", "Back")
 
     @Test
     fun theRowCloseDialogNamesTheRowWithKeepFilledOnTheRight() {

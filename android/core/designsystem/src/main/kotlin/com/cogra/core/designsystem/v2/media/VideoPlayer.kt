@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -207,7 +209,14 @@ fun VideoPlayer(
      * (`Reel.jsx:116-127`, the line at `zIndex: 3`).
      */
     overlay: @Composable BoxScope.() -> Unit = {},
+    /**
+     * The system stopped the clip — another app's sound, headphones coming out
+     * ([pausedBySystem]). A caller whose own state drives [autoplay] keeps the
+     * clip still from here; the full transport needs none, its Play says it.
+     */
+    onSystemPause: () -> Unit = {},
 ) {
+    val systemPaused by rememberUpdatedState(onSystemPause)
     val muted by VideoSound.muted.collectAsState()
     var playing by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
@@ -264,6 +273,11 @@ fun VideoPlayer(
             // ends it (developer.android.com/media/media3/exoplayer/listening-to-player-events).
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 player?.let { VideoStage.buffering(url, it.waitsForData()) }
+                if (playWhenReady) DeviceStops.played(url)
+                if (pausedBySystem(playWhenReady, reason)) {
+                    DeviceStops.stopped(url)
+                    systemPaused()
+                }
             }
 
             override fun onRenderedFirstFrame() {
@@ -309,8 +323,11 @@ fun VideoPlayer(
     // with what the reader last said, however it got here. Only the
     // surface actually showing the clip drives it — a screen on its way
     // out must not pause what its replacement just started.
-    AssertsAutoplay(autoplay, player)
-    LaunchedEffect(muted, player) { player?.volume = if (muted) 0f else 1f }
+    AssertsAutoplay(url, token, autoplay, controls, player)
+    LaunchedEffect(muted, player) {
+        player?.volume = if (muted) 0f else 1f
+        player?.takesPartInAudio(on = !muted)
+    }
 
     // A FEED CLIP LOOPS AND A CLIP UNDER THE REAL TRANSPORT STOPS (jakob
     // 2026-09-14, via the design loop). It sharpens the deliberate
@@ -572,9 +589,16 @@ private fun Modifier.scaledSurface(ratio: Float, scale: ContentScale): Modifier 
 @Composable
 private fun borrowFromStage(url: String, token: Any, traced: String): ExoPlayer? {
     val context = LocalContext.current
+    // WHERE THE CLIP STOOD WHEN ITS SCREEN WAS LEFT, saved with the screen: the
+    // page opened over it may play a clip of its own, which takes the one
+    // player, and the return stands on the frame it reached all the same
+    // (PostDetailVideo.md:45, Reel.md:193 (design round 89 clip return,
+    // e976035f5)). Given back once.
+    val left = rememberSaveable(url) { mutableStateOf<Long?>(null) }
 
     LifecycleStartEffect(url, token) {
-        VideoStage.claim(context, url, token)
+        VideoStage.claim(context, url, token, startMs = left.value)
+        left.value = null
         VideoStage.holding?.player?.let {
             VideoTrace.handover(traced, "claimed", it.currentPosition, it.isPlaying)
         }
@@ -585,6 +609,10 @@ private fun borrowFromStage(url: String, token: Any, traced: String): ExoPlayer?
             VideoStage.holding?.player?.let {
                 VideoTrace.handover(traced, "surrender", it.currentPosition, it.isPlaying)
             }
+            val reached = VideoStage.playerFor(token, url)?.currentPosition
+                ?: VideoStage.swappedOut?.takeIf { it.url == url }?.positionMs
+            // Told again when a stopped screen leaves the composition: the first says it.
+            if (left.value == null) left.value = reached
             VideoStage.surrender(token)
         }
     }
@@ -610,9 +638,24 @@ private fun rememberStageToken(url: String, given: Any?): Any {
 /**
  * Applies [autoplay] to the [player] this surface binds, whenever either
  * changes — or nothing, where the caller drives the player itself (null).
+ *
+ * Under the full transport the reader has a pause of their own, so there it is
+ * the open's answer alone: from then on the clip does what the reader last
+ * said, a return from the background included ([DrivesOpenedClip]).
  */
 @Composable
-private fun AssertsAutoplay(autoplay: Boolean?, player: ExoPlayer?) {
+private fun AssertsAutoplay(
+    url: String,
+    token: Any,
+    autoplay: Boolean?,
+    controls: VideoControls,
+    player: ExoPlayer?,
+) {
+    if (autoplay != null && controls == VideoControls.Full) {
+        val playback = rememberSaveable(url, saver = DetailPlayback.Saver) { DetailPlayback.opened(plays = autoplay) }
+        DrivesOpenedClip(url, token, playback, layers = null)
+        return
+    }
     LaunchedEffect(autoplay, player) {
         if (autoplay != null) player?.playWhenReady = autoplay
     }
@@ -629,7 +672,7 @@ private fun AssertsAutoplay(autoplay: Boolean?, player: ExoPlayer?) {
 private fun VideoControls.repeatMode(): Int = when (this) {
     VideoControls.Full -> Player.REPEAT_MODE_OFF
     // `Reel.md:123`: at its end the stream's clip plays again from its start.
-    VideoControls.SoundOnly, VideoControls.Stream -> Player.REPEAT_MODE_ONE
+    VideoControls.SoundOnly, VideoControls.Stream, VideoControls.Bare -> Player.REPEAT_MODE_ONE
 }
 
 /**
@@ -717,8 +760,11 @@ private fun FullTransport(
  * draws its own sound and play discs, because which of the two stands in
  * their corner is the stream's suppression rule (`Reel.md:135`). The clip
  * loops, and it never wears its cover.
+ *
+ * [Bare] is a card's clip standing still under suppressed autoplay: its play
+ * disc, the gallery's own, takes the sound disc's place (`FeedCover.md:21`).
  */
-enum class VideoControls { SoundOnly, Full, Stream }
+enum class VideoControls { SoundOnly, Full, Stream, Bare }
 
 /**
  * Whether the poster stands in front of the surface.

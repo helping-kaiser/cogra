@@ -78,22 +78,29 @@ export function fitFor(): "contain" | "cover" {
 
 /**
  * How a clip meets the frame reserved for it: `cover` fills it, `contain`
- * stands whole in it, and `height` stands as tall as it at the clip's own
- * shape (`FULL_HEIGHT`), the stream's fit for an upright clip.
+ * stands whole in it, and `height` is the stream's fit for an upright clip
+ * (`FULL_HEIGHT`), which turns on the frame's own shape.
  */
 export type ClipFit = "cover" | "contain" | "height";
 
 /**
- * AS TALL AS THE FRAME, IN CSS ALONE, for a replaced element (the clip's
- * `<video>`, its still's `<canvas>`). With the height definite and the width
- * `auto`, the used width is the height times the element's own ratio
- * (CSS 2.2 §10.3.2), and `max-width` holds it to the frame's (§10.4). So where
- * the frame is the wider shape the clip stands whole at full height, the ground
- * beside it; where the frame is the taller one the box is the frame, and
- * `object-fit: cover` cuts the sides evenly, `object-position` centring by
- * default (CSS Images 3 §5.5). Nothing is cut above or below in either.
+ * AN UPRIGHT CLIP ON ITS FRAME, IN CSS ALONE, for a replaced element (the
+ * clip's `<video>`, its still's `<canvas>`). The element takes the frame's box
+ * whole and `object-fit` does the rest, `object-position` centring by default
+ * (CSS Images 3 §5.5):
+ *
+ * - a frame taller than it is wide is FILLED (`cover`): the sides are cut
+ *   evenly where the frame is the taller shape, top and bottom where the clip is;
+ * - a frame at least as wide as it is tall stands the clip whole (`contain`),
+ *   as tall as the frame, the ground beside it.
+ *
+ * The frame's shape is read by a size container query (MDN, "Using container
+ * size and style queries"; the `aspect-ratio` feature, MDN, "@container"),
+ * which includes a square frame in `min-aspect-ratio: 1/1`. The frame must
+ * declare `container-type: size`, and so take its size from its surroundings,
+ * never from the clip.
  */
-export const FULL_HEIGHT = "mx-auto block h-full w-auto max-w-full object-cover";
+export const FULL_HEIGHT = "block size-full object-cover [@container_(min-aspect-ratio:1/1)]:object-contain";
 
 /**
  * The post shape a published picture was cut to, read back off its ratio.

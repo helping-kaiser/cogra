@@ -3,6 +3,7 @@ package com.cogra.feature.onboarding
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.domain.BirthDate
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MAX_PASSWORD_LENGTH
 import com.cogra.domain.MIN_PASSWORD_LENGTH
@@ -23,7 +24,8 @@ import javax.inject.Singleton
  * WHAT WAS TYPED OUTLIVES A WAY OUT (Join.md:29-31): leaving the form by
  * `Already have an account? Sign in` or the back arrow and coming back in
  * the same session finds the handle and the email as they were. The
- * password is never kept. Being held in memory only, a cold launch finds
+ * password and the date of birth are never kept here. Being held in memory
+ * only, a cold launch finds
  * nothing, as Join.md:31 asks.
  */
 @Singleton
@@ -49,6 +51,10 @@ enum class JoinLine {
 
     /** Repeat password's one line: `The two passwords don't match.` */
     PASSWORDS_DIFFER,
+
+    /** The date of birth's one line, under its three fields. */
+    DATE_UNDERAGE,
+    DATE_NONEXISTENT,
 }
 
 /** The form's own fault, standing above the commit: the fields keep what was typed. */
@@ -60,8 +66,9 @@ data class JoinLines(
     val email: JoinLine? = null,
     val password: JoinLine? = null,
     val confirm: JoinLine? = null,
+    val date: JoinLine? = null,
 ) {
-    val any: Boolean get() = listOf(handle, email, password, confirm).any { it != null }
+    val any: Boolean get() = listOf(handle, email, password, confirm, date).any { it != null }
 }
 
 data class JoinUiState(
@@ -70,6 +77,8 @@ data class JoinUiState(
     val password: String = "",
     /** Repeat password (seam 275-1: a new password is asked for twice). */
     val confirm: String = "",
+    /** Day, Month and Year as typed: in this ViewModel's memory and nowhere else (Join.md, B3). */
+    val birthDate: BirthDate = BirthDate(),
     val inFlight: Boolean = false,
     /** Lines a press's own check said: they re-check as the text changes. */
     val local: JoinLines = JoinLines(),
@@ -84,13 +93,15 @@ data class JoinUiState(
     /** The account is made: the applicant days begin. */
     val created: Boolean = false,
 ) {
-    /** Join.md:99 — Create account waits while any of the four fields is empty. */
-    val waiting: Boolean get() = listOf(handle, email, password, confirm).any { it.isEmpty() }
+    /** Join.md — Create account waits while any of the seven fields is empty. */
+    val waiting: Boolean
+        get() = listOf(handle, email, password, confirm).any { it.isEmpty() } || !birthDate.complete
 
     val handleLine: JoinLine? get() = answered.handle ?: local.handle
     val emailLine: JoinLine? get() = answered.email ?: local.email
     val passwordLine: JoinLine? get() = answered.password ?: local.password
     val confirmLine: JoinLine? get() = local.confirm
+    val dateLine: JoinLine? get() = answered.date ?: local.date
 }
 
 /**
@@ -149,8 +160,20 @@ class JoinViewModel @Inject constructor(
         }
     }
 
-    /** Leaving by Sign in: both passwords go, the handle and the email stay (Join.md:29). */
-    fun onLeave() = _state.update { it.copy(password = "", confirm = "", local = it.local.copy(confirm = null)) }
+    fun onBirthDateChange(value: BirthDate) = _state.update {
+        it.copy(birthDate = value, local = it.local.copy(date = it.local.date?.let { _ -> dateLine(value) }))
+    }
+
+    /** Leaving by Sign in: both passwords and the date of birth go, the handle and the email stay. */
+    fun onLeave() = _state.update {
+        it.copy(
+            password = "",
+            confirm = "",
+            birthDate = BirthDate(),
+            local = it.local.copy(confirm = null, date = null),
+            answered = it.answered.copy(date = null),
+        )
+    }
 
     fun onSubmit(inviteId: String) {
         val current = _state.value
@@ -164,6 +187,7 @@ class JoinViewModel @Inject constructor(
             emailLine(email),
             passwordLine(current.password),
             confirmLine(current.password, current.confirm),
+            dateLine(current.birthDate),
         )
         // A refusal the server already gave for this very value is said again
         // rather than asked again, so a press can show it beside a local line.
@@ -172,7 +196,8 @@ class JoinViewModel @Inject constructor(
             email = JoinLine.EMAIL_IN_USE.takeIf { email in current.inUse },
         )
         _state.update { it.copy(local = lines, answered = known, fault = null) }
-        if (lines.any || known.any) return
+        val born = current.birthDate.iso()
+        if (lines.any || known.any || born == null) return
         _state.update { it.copy(inFlight = true) }
         viewModelScope.launch {
             val outcome = register.register(
@@ -180,6 +205,7 @@ class JoinViewModel @Inject constructor(
                 handle = handle,
                 email = email,
                 password = current.password,
+                dateOfBirth = born,
                 deviceLabel = Build.MODEL,
             )
             when (outcome) {
@@ -206,24 +232,34 @@ class JoinViewModel @Inject constructor(
             )
             // The length half never reaches the server: the press checked it.
             ErrorCode.WEAK_PASSWORD -> state.copy(answered = JoinLines(password = JoinLine.PASSWORD_BREACHED))
+            ErrorCode.UNDERAGE -> state.copy(answered = JoinLines(date = JoinLine.DATE_UNDERAGE))
             ErrorCode.INVITE_UNUSABLE -> state.copy(spent = true)
             ErrorCode.RATE_LIMITED -> state.copy(fault = JoinFault.RATE_LIMITED)
-            // BAD_INPUT is said on the field it names, in the field's own words;
-            // with no field named it is said in place (copy-voice, the refusals).
-            ErrorCode.BAD_INPUT -> when (error.field?.lastOrNull()) {
-                "handle" -> state.copy(answered = JoinLines(handle = JoinLine.HANDLE_SHAPE))
-                "email" -> state.copy(answered = JoinLines(email = JoinLine.EMAIL_SHAPE))
-                "password" -> passwordLine(state.password)
-                    ?.let { state.copy(answered = JoinLines(password = it)) }
-                    ?: state.copy(fault = JoinFault.NOT_THROUGH)
-                else -> state.copy(fault = JoinFault.NOT_THROUGH)
-            }
+            ErrorCode.BAD_INPUT -> badInput(state, error.field?.lastOrNull())
             else -> state.copy(fault = JoinFault.NOT_THROUGH)
         }
     }
 }
 
+/**
+ * BAD_INPUT is said on the field it names, in the field's own words; with no
+ * field named it is said in place (copy-voice, the refusals).
+ */
+private fun badInput(state: JoinUiState, field: String?): JoinUiState {
+    val answered = when (field) {
+        "handle" -> JoinLines(handle = JoinLine.HANDLE_SHAPE)
+        "email" -> JoinLines(email = JoinLine.EMAIL_SHAPE)
+        "password" -> passwordLine(state.password)?.let { JoinLines(password = it) }
+        "dateOfBirth" -> JoinLines(date = JoinLine.DATE_NONEXISTENT)
+        else -> null
+    }
+    return answered?.let { state.copy(answered = it) } ?: state.copy(fault = JoinFault.NOT_THROUGH)
+}
+
 private fun handleLine(handle: String): JoinLine? = if (handleValid(handle)) null else JoinLine.HANDLE_SHAPE
+
+/** Three fields that name no date; whether it is old enough is the server's alone to say. */
+private fun dateLine(born: BirthDate): JoinLine? = if (born.iso() == null) JoinLine.DATE_NONEXISTENT else null
 
 private fun confirmLine(password: String, confirm: String): JoinLine? =
     if (password == confirm) null else JoinLine.PASSWORDS_DIFFER

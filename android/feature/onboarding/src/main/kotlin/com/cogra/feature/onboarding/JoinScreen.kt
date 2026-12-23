@@ -56,13 +56,16 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.CograDateFields
 import com.cogra.core.designsystem.v2.atom.CograPasswordField
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.CograTextField
+import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.media.CograAvatar
+import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
 import kotlin.math.roundToInt
 import com.cogra.core.designsystem.R as DesignR
@@ -76,6 +79,8 @@ fun JoinRoute(
     inviter: InviterView,
     onBack: () -> Unit,
     onAbout: () -> Unit,
+    onTerms: () -> Unit,
+    onPrivacy: () -> Unit,
     onSignIn: () -> Unit,
     /** The registration found the link spent: the door's unusable reading takes over. */
     onSpent: () -> Unit,
@@ -86,8 +91,8 @@ fun JoinRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.spent) { if (state.spent) onSpent() }
     LaunchedEffect(state.created) { if (state.created) onCreated() }
-    // Join.md:53 — the arrow, the "?" and Sign in refuse a press while
-    // Create account waits on its answer, and none of them dims.
+    // Join.md:53 — the arrow, the "?", Sign in and the two legal doors
+    // refuse a press while Create account waits on its answer, and none of them dims.
     val unlessWaiting: (() -> Unit) -> () -> Unit = { action -> { if (!state.inFlight) action() } }
     JoinScreen(
         state = state,
@@ -96,9 +101,12 @@ fun JoinRoute(
         onEmailChange = viewModel::onEmailChange,
         onPasswordChange = viewModel::onPasswordChange,
         onConfirmChange = viewModel::onConfirmChange,
+        onBirthDateChange = viewModel::onBirthDateChange,
         onSubmit = { viewModel.onSubmit(inviteId) },
         onBack = unlessWaiting(onBack),
         onAbout = unlessWaiting(onAbout),
+        onTerms = unlessWaiting(onTerms),
+        onPrivacy = unlessWaiting(onPrivacy),
         onSignIn = unlessWaiting {
             viewModel.onLeave()
             onSignIn()
@@ -115,8 +123,11 @@ fun JoinScreen(
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onConfirmChange: (String) -> Unit = {},
+    onBirthDateChange: (BirthDate) -> Unit = {},
     onBack: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onTerms: () -> Unit = {},
+    onPrivacy: () -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
     Scaffold(
@@ -146,16 +157,23 @@ fun JoinScreen(
         ) {
             Inviter(inviter)
             Spacer(Modifier.height(32.dp))
-            Fields(state, FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange), onSubmit)
+            val edits = FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange, onBirthDateChange)
+            Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
-            Actions(state, onSubmit, onSignIn)
+            Actions(state, onSubmit, onSignIn, onTerms, onPrivacy)
         }
     }
 }
 
-/** The commit stack: the fault, the accept sentence, Create account, Sign in, the notice. */
+/** The commit stack: the fault, the public line, the accept sentence, Create account, Sign in, the notice. */
 @Composable
-private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Unit) {
+private fun Actions(
+    state: JoinUiState,
+    onSubmit: () -> Unit,
+    onSignIn: () -> Unit,
+    onTerms: () -> Unit,
+    onPrivacy: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -171,12 +189,14 @@ private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Un
                     .dataNode(JOIN / "fault"),
             )
         }
+        PublicLine()
         // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:89-91): the line
         // stands directly above Create account, and no checkbox stands
         // anywhere on the form.
         LegalLine(
             sentence = stringResource(R.string.join_terms),
             door = stringResource(R.string.join_terms_door),
+            onOpen = onTerms,
             node = JOIN / "terms",
         )
         WaitingCommit(
@@ -203,15 +223,31 @@ private fun Actions(state: JoinUiState, onSubmit: () -> Unit, onSignIn: () -> Un
         LegalLine(
             sentence = stringResource(R.string.join_privacy),
             door = stringResource(R.string.join_privacy_door),
+            onOpen = onPrivacy,
             node = JOIN / "privacy",
         )
     }
 }
 
+/** `join.public`: always directly above the Terms line, under the failure line when one stands. */
+@Composable
+private fun PublicLine() {
+    Text(
+        text = stringResource(R.string.join_public),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .dataNode(JOIN / "public"),
+    )
+}
+
 /**
  * The face and the name over the form are the link's inviter's (Join.md:9):
  * their picture, or the monogram where there is none, and the heading naming
- * them by their written name, else their handle. The line under it keeps the
+ * them by their written name, else their handle with its @ (the monogram keeps
+ * the bare letter). The line under it keeps the
  * handle — `@mira's approval brings you in`, as the board writes it.
  */
 @Composable
@@ -222,7 +258,7 @@ private fun Inviter(inviter: InviterView) {
     ) {
         CograAvatar(name = inviter.name, size = 64.dp, url = inviter.avatarUrl, testTag = (JOIN / "avatar").tag)
         Text(
-            text = stringResource(R.string.join_heading, inviter.name),
+            text = stringResource(R.string.join_heading, inviter.displayName ?: "@${inviter.handle}"),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -242,12 +278,13 @@ private fun Inviter(inviter: InviterView) {
     }
 }
 
-/** What the form's four fields hand back as they are typed in. */
+/** What the form's fields hand back as they are typed in. */
 private class FieldEdits(
     val handle: (String) -> Unit,
     val email: (String) -> Unit,
     val password: (String) -> Unit,
     val confirm: (String) -> Unit,
+    val birthDate: (BirthDate) -> Unit,
 )
 
 @Composable
@@ -296,29 +333,70 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
             imeAction = ImeAction.Next,
             node = JOIN / "password",
         )
-        // Join.md:39 — masked like Password, its own reveal, no hint; the
-        // form's last field, so its return key submits.
+        // Join.md:39 — masked like Password, its own reveal, no hint.
         CograPasswordField(
             value = state.confirm,
             onValueChange = edits.confirm,
             label = stringResource(R.string.join_confirm),
             newPassword = true,
             error = state.confirmLine?.let { stringResource(it.text()) },
-            onImeAction = { if (!state.waiting) onSubmit() },
+            imeAction = ImeAction.Next,
             node = JOIN / "confirm",
         )
+        DateOfBirth(state, edits.birthDate, onSubmit)
     }
 }
 
 /**
+ * The date of birth, last among the fields (Join.md, B1): three empty typed
+ * fields, no preset and no hint, under one label. Its one line stands under
+ * all three, and the year's return key submits.
+ */
+@Composable
+private fun DateOfBirth(state: JoinUiState, onChange: (BirthDate) -> Unit, onSubmit: () -> Unit) {
+    val born = state.birthDate
+    CograDateFields(
+        label = stringResource(R.string.join_birth_date),
+        parts = listOf(
+            DatePart(
+                name = "day",
+                label = stringResource(R.string.join_birth_day),
+                value = born.day,
+                onValueChange = { onChange(born.copy(day = it)) },
+                contentType = ContentType.BirthDateDay,
+                weight = 1f,
+                imeAction = ImeAction.Next,
+            ),
+            DatePart(
+                name = "month",
+                label = stringResource(R.string.join_birth_month),
+                value = born.month,
+                onValueChange = { onChange(born.copy(month = it)) },
+                contentType = ContentType.BirthDateMonth,
+                weight = 1f,
+                imeAction = ImeAction.Next,
+            ),
+            DatePart(
+                name = "year",
+                label = stringResource(R.string.join_birth_year),
+                value = born.year,
+                onValueChange = { onChange(born.copy(year = it)) },
+                contentType = ContentType.BirthDateYear,
+                weight = 2f,
+                imeAction = ImeAction.Go,
+                onGo = { if (!state.waiting) onSubmit() },
+            ),
+        ),
+        error = state.dateLine?.let { stringResource(it.text()) },
+        node = JOIN / "birthDate",
+    )
+}
+
+/**
  * One of the registration's two legal lines, its [door] a link inside the
- * sentence (the board's `<a>`: `primary`, underlined).
- *
- * THE DOORS OPEN NOTHING YET. The Terms and the Privacy Policy are a launch
- * task — the documents are not written — so the link is drawn and named as
- * the board draws it but answers no tap, as the web's inert doors do.
- * Join.md:95-97 also asks that the form keep every field as it was left on
- * the way back from those pages, which is untestable until the pages exist.
+ * sentence (the board's `<a>`: `primary`, underlined). The page it opens goes
+ * over the form, whose fields stay as typed with the form's own ViewModel, in
+ * memory alone (Join.md:107, 109).
  *
  * THE DOOR IS ITS OWN NODE (`join.terms.open`, `join.privacy.open`): Compose
  * gives a text link no node a tag can reach, so the door's words are marked
@@ -326,7 +404,7 @@ private fun Fields(state: JoinUiState, edits: FieldEdits, onSubmit: () -> Unit) 
  * bounds the link answers on.
  */
 @Composable
-private fun LegalLine(sentence: String, door: String, node: DataNode) {
+private fun LegalLine(sentence: String, door: String, onOpen: () -> Unit, node: DataNode) {
     val doorStyle = TextLinkStyles(
         style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
     )
@@ -336,7 +414,7 @@ private fun LegalLine(sentence: String, door: String, node: DataNode) {
             append(sentence)
         } else {
             append(sentence.substring(0, start))
-            withLink(LinkAnnotation.Clickable(tag = door, styles = doorStyle) {}) { append(door) }
+            withLink(LinkAnnotation.Clickable(tag = door, styles = doorStyle) { onOpen() }) { append(door) }
             append(sentence.substring(start + door.length))
         }
     }
@@ -378,6 +456,8 @@ private fun JoinLine.text(): Int = when (this) {
     JoinLine.PASSWORD_LONG -> R.string.join_password_long
     JoinLine.PASSWORD_BREACHED -> R.string.join_password_breached
     JoinLine.PASSWORDS_DIFFER -> R.string.join_passwords_differ
+    JoinLine.DATE_UNDERAGE -> R.string.join_date_underage
+    JoinLine.DATE_NONEXISTENT -> R.string.join_date_nonexistent
 }
 
 private fun JoinFault.text(): Int = when (this) {
