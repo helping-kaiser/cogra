@@ -72,7 +72,7 @@ class SubpageScreensTest {
     fun thePasswordPageReadsAsDrawn() {
         password(ChangePasswordUiState(account = "sol@solferreira.art"))
         node("changePassword.title").assertTextEquals("Change your password")
-        // ChangePassword.md:45 — disabled, with no line above it.
+        // ChangePassword.md:55 — disabled, with no line above it.
         absent("changePassword.commit.reason")
         node("changePassword.commit.action").assertIsNotEnabled()
         // ChangePassword.md:5 — the new password twice, Repeat password with no hint.
@@ -84,6 +84,20 @@ class SubpageScreensTest {
         node("changePassword.password.support").assertTextEquals("At least 12 characters.")
         // No title in the band, and back says where it goes.
         absent("changePassword.header.title")
+    }
+
+    // ChangePassword.md:55.
+    @Test
+    fun changePasswordWaitsWithNoLineAboveItAndTheReasonSpoken() {
+        password(ChangePasswordUiState(current = "a", newPassword = "b"))
+        waitsUnseen("changePassword.commit.action", "Waiting for both passwords")
+    }
+
+    // ChangePassword.md:57.
+    @Test
+    fun allThreePasswordFieldsWakeTheCommitAndTheDescriptionGoes() {
+        password(ChangePasswordUiState(current = "a", newPassword = "b", confirm = "c"))
+        awake("changePassword.commit.action")
     }
 
     @Test
