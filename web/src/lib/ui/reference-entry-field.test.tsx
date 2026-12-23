@@ -244,4 +244,27 @@ describe("ReferenceEntryField", () => {
       );
     });
   });
+
+  // RefPairEdit.md:5-7 names the edit the sheet was opened from, at the raised
+  // class its board draws; RefPair.jsx asks no height class.
+  it.each([
+    [undefined, 10, "Signed with the post, as its own action.", /^min\(62dvh,/],
+    ["post", null, "Signed with the post, as its own action.", /^min\(88dvh,/],
+    ["comment", null, "Signed with the comment, as its own action.", /^min\(88dvh,/],
+  ] as const)("reads its foot's line and takes its height by what opened it (edit: %s)", (edit, cap, line, height) => {
+    render(
+      <ReferenceEntryField
+        references={[mention("u-ada", "ada")]}
+        onChange={vi.fn()}
+        cap={cap}
+        testIdPrefix="compose"
+        onOpenPicker={vi.fn()}
+        pairs="sheet"
+        edit={edit}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("compose-reference-0-select"));
+    expect(screen.getByTestId("compose-reference-pair-note").textContent).toBe(line);
+    expect(screen.getByTestId("compose-reference-pair").style.maxHeight).toMatch(height);
+  });
 });

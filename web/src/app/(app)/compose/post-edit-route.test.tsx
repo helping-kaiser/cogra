@@ -660,6 +660,26 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     expect(footer()).toHaveTextContent("Nothing to sign yet");
   });
 
+  it("TagPad.md:31 Un-tag in the tag's sheet stages the withdrawal the chip's × stages, asking nothing", async () => {
+    serve(editablePost({ topics: [topicClaim("coastroad")] }));
+    draw();
+    fireEvent.click(await screen.findByTestId("post-edit-tag-0-select"));
+    const sheet = screen.getByTestId("post-edit-tag-pair") as HTMLDialogElement;
+    expect(within(sheet).getByTestId("post-edit-tag-pair-note").textContent).toBe(
+      "Signed with the post, as its own action.",
+    );
+    fireEvent.click(within(sheet).getByTestId("post-edit-tag-pair-untag"));
+    expect(screen.queryByTestId("postEdit.tags.tag")).not.toBeInTheDocument();
+    expect(screen.getByTestId("postEdit.tags.withdrawn")).toHaveTextContent("Withdrawn: #coastroad");
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    await waitFor(() => expect(sheet.open).toBe(false));
+    expect(document.querySelector("dialog[open]")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("postEdit.tags.withdrawn.undo"));
+    expect(screen.getByTestId("postEdit.tags.tag")).toBeInTheDocument();
+    expect(footer()).toHaveTextContent("Nothing to sign yet");
+  });
+
   // EditCompose draws `+ Add a tag` and `+ Cite something` — the composer's
   // quiet doors — so the edit adds through the pickers, in the edit's place,
   // and Done brings the edit back with the pick already staged.
@@ -719,6 +739,23 @@ describe("PostEditRoute — one batch (EditCompose, EditActs)", () => {
     await screen.findByTestId("postEdit.header");
     expect(footer()).toHaveTextContent("You're signing 1 thing");
     fireEvent.click(screen.getByTestId("postEdit.tags.tag.remove"));
+    expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
+    expect(footer()).toHaveTextContent("Nothing to sign yet");
+  });
+
+  // EditCompose.md:45 from the sheet's own door: what never stood is unstaged.
+  it("unstages a tag picked in this same edit from its sheet's Un-tag too", async () => {
+    serve(editablePost());
+    draw();
+    fireEvent.click(await screen.findByTestId("postEdit.tags.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Name a tag" }), {
+      target: { value: "saltmaps" },
+    });
+    fireEvent.click(await screen.findByTestId(byNode("tagPicker.tag", "saltmaps")));
+    fireEvent.click(screen.getByTestId("tagPicker.done"));
+    await screen.findByTestId("postEdit.header");
+    fireEvent.click(screen.getByTestId("post-edit-tag-0-select"));
+    fireEvent.click(screen.getByTestId("post-edit-tag-pair-untag"));
     expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
     expect(footer()).toHaveTextContent("Nothing to sign yet");
   });

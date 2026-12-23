@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,10 +11,12 @@ function Harness({
   initial = [],
   fieldErrors,
   onOpenPicker = () => {},
+  edit,
 }: {
   initial?: readonly TagDraft[];
   fieldErrors?: Readonly<Record<number, string>>;
   onOpenPicker?: () => void;
+  edit?: "post" | "comment";
 }) {
   const [tags, setTags] = useState<readonly TagDraft[]>(initial);
   return (
@@ -25,6 +27,7 @@ function Harness({
         fieldErrors={fieldErrors}
         onOpenPicker={onOpenPicker}
         testIdPrefix="t"
+        edit={edit}
       />
       <output data-testid="state">{JSON.stringify(tags)}</output>
     </>
@@ -139,5 +142,52 @@ describe("TagEntryField — the pair in its sheet", () => {
     fireEvent.click(screen.getByTestId("t-tag-0-remove"));
     expect(staged()).toEqual([]);
     expect(screen.queryByTestId("t-tag-pair")).not.toBeInTheDocument();
+  });
+});
+
+// WHAT THE SHEET IS OPENED FROM: the composer's sheet (TagPadCompose.md) offers
+// no Un-tag; an edit's (TagPad.md) does, and it is the chip's × over again.
+describe("TagEntryField — the tag's sheet on the composer and on an edit", () => {
+  const rust: TagDraft = { name: "rust", relevance: 0.1, confidence: 1 };
+  const wasm: TagDraft = { name: "wasm", relevance: 0.4, confidence: 0.9 };
+  const pairSheet = () => screen.getByTestId("t-tag-pair") as HTMLDialogElement;
+
+  it.each([[undefined], ["post"], ["comment"]] as const)(
+    "TagPad.md:7, TagPadCompose.md:7 takes the raised 88%% class (edit: %s)",
+    (edit) => {
+      render(<Harness initial={[rust]} edit={edit} />);
+      fireEvent.click(screen.getByTestId("t-tag-0-select"));
+      expect(pairSheet().style.maxHeight).toMatch(/^min\(88dvh,/);
+    },
+  );
+
+  it("TagPadCompose.md:9 carries no Un-tag on the composer", () => {
+    render(<Harness initial={[rust]} />);
+    fireEvent.click(screen.getByTestId("t-tag-0-select"));
+    expect(screen.queryByTestId("t-tag-pair-untag")).not.toBeInTheDocument();
+  });
+
+  it("TagPad.md:31 Un-tag takes that tag alone off the row and closes, its title held through the exit", async () => {
+    render(<Harness initial={[rust, wasm]} edit="post" />);
+    fireEvent.click(screen.getByTestId("t-tag-0-select"));
+    fireEvent.click(screen.getByTestId("t-tag-pair-untag"));
+    expect(staged()).toEqual([wasm]);
+    // The sheet leaves as the tag it was opened on, never as its neighbour.
+    expect(pairSheet()).toHaveAttribute("aria-label", "#rust");
+    await waitFor(() => expect(pairSheet().open).toBe(false));
+    expect(staged()).toEqual([wasm]);
+    // The next chip opens its own pair.
+    fireEvent.click(screen.getByTestId("t-tag-0-select"));
+    expect(pairSheet()).toHaveAttribute("aria-label", "#wasm");
+    expect(screen.getByTestId("t-tag-pair-exact")).toHaveTextContent("+0.40 / 0.90");
+  });
+
+  it("closes by its exit when Un-tag takes the only tag", async () => {
+    render(<Harness initial={[rust]} edit="comment" />);
+    fireEvent.click(screen.getByTestId("t-tag-0-select"));
+    fireEvent.click(screen.getByTestId("t-tag-pair-untag"));
+    expect(staged()).toEqual([]);
+    expect(pairSheet()).toHaveAttribute("aria-label", "#rust");
+    await waitFor(() => expect(pairSheet().open).toBe(false));
   });
 });
