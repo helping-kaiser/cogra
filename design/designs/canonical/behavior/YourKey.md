@@ -37,3 +37,5 @@ ALWAYS the paragraph says the key lives only in this browser on the web and only
 ALWAYS the quiet note says the key is read from this browser on the web and from this app in the app
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+WHEN YourKey reads the key to show it GIVEN this browser holds no seed -> the page reads This browser no longer holds your key. in the failure voice AND NEVER the key is shown (jakob 2026-12-23, M14)

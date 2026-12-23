@@ -33,3 +33,7 @@ WHEN the phone's own unlock is cancelled GIVEN the grace page is open -> deleteA
 WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's own unlock is asked again AND deleteAccount.export shows the key once it passes (jakob 2026-12-21, K6)
 
 ALWAYS deleteAccount.body is one paragraph of two sentences, reading Your account is deleted in 6 days, on 08.10.2026. Until then nothing changes, and you can cancel from any device. over the sample's deadline (jakob 2026-12-23, M11)
+
+WHEN the grace page opens GIVEN a browser whose storage cannot be read -> deleteAccount.export draws nothing AND NEVER Cancel waits on it (jakob 2026-12-23, M12)
+
+WHEN reading a key this device keeps fails GIVEN deleteAccount.export stands -> under deleteAccount.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER Cancel waits on it (jakob 2026-12-23, M12)

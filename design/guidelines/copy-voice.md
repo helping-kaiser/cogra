@@ -3006,7 +3006,13 @@ sealed): `On this browser your key is sealed inside its backup.` — the field `
 recovery code`, the commitment `Show my key`, a refused code in
 Restore's line and a code of the wrong length in `RestoreLength`'s, `A
 recovery code is 26 characters.` (jakob 2026-10-05). Either copy on `YourKey` answers with the snackbar
-`Copied`.
+`Copied`. A reveal that finds nothing to show says why: `This browser no
+longer holds your key.` where this browser holds no seed, and `There's no
+backup on the server to open.` where the account has no backup there
+(*blessed (jakob 2026-12-23, M14)*). The key step on the deletion pages and
+the sign-out dialog reads the same line for the same failure, under its
+lead, and draws nothing where the browser's storage cannot be read (jakob
+2026-12-23, M12).
 
 **Signing out without a backup** (`SignOutConfirm`, the don't-remember
 switch on and no recovery code): `Sign out without a backup?` / `This

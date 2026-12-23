@@ -61,3 +61,7 @@ WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's
 ALWAYS the stance pad's taught mark, the application card's put-away mark and the pending lock-lost notice stay on this device as they were, unsealed, after Sign out, keep them locked, on the phone app as on the web (jakob 2026-12-21, point 35)
 
 ALWAYS the fact that this device's key is backed up is sealed with the key after Sign out, keep them locked, on the phone app (jakob 2026-12-21, point 35)
+
+WHEN the dialog opens GIVEN a browser whose storage cannot be read -> settings.dialog.export draws nothing AND NEVER one of the three answers waits on it (jakob 2026-12-23, M12)
+
+WHEN reading a key this device keeps fails GIVEN settings.dialog.export stands -> under settings.dialog.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER one of the three answers waits on it (jakob 2026-12-23, M12)
