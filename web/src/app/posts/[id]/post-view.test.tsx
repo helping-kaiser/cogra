@@ -55,6 +55,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
     refresh: vi.fn(),
     prefetch: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 // The post and every comment read their own standing, so the read is a
