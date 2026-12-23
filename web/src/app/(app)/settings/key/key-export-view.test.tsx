@@ -1,15 +1,18 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BackupManager, RevealResult } from "@/lib/identity/backup";
+import { createSecurityNotices } from "@/lib/session/security-notices";
 import { createTokenStore } from "@/lib/session/token-store";
 import { fakeIdentityStore } from "@/test/identity";
 import { keyInDocument, registeredStepPaths, seedGoneAtTheRead, unreadableStorage, wornStepPaths } from "@/test/key-reveal";
-import { startMswServer } from "@/test/msw";
+import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { KeyExportView } from "./key-export-view";
 
-startMswServer();
+const server = startMswServer();
+afterEach(() => window.localStorage.clear());
 
 const SECRETS = [
   {
@@ -39,8 +42,9 @@ function renderExport({
 } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-  const rendered = renderWithProviders(<KeyExportView store={identity} backup={backup} />, { store });
-  return { ...rendered, backup };
+  const notices = createSecurityNotices({ accounts: store });
+  const rendered = renderWithProviders(<KeyExportView store={identity} backup={backup} notices={notices} />, { store });
+  return { ...rendered, backup, notices };
 }
 
 describe("KeyExportView", () => {
@@ -318,5 +322,64 @@ describe("KeyExportView", () => {
         "This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.",
       ),
     ).toBeInTheDocument();
+  });
+
+  // YourKeyAbsent.md:29, :31; FeedLockLost.md:41
+  it("says the account can't sign anymore once a dead lock took its only key, with no help and no restore", async () => {
+    const { notices } = renderExport();
+    const notice = await screen.findByTestId("key_export_no_actor");
+    expect(notice).toHaveTextContent("Your key isn't on this browser");
+    act(() => {
+      notices.postLockLost("acct-1");
+      notices.dismissLockLost();
+    });
+    const said = screen.getByTestId("key_export_no_actor");
+    expect(said.textContent).toBe(
+      "This account can't sign anymoreIts only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.",
+    );
+    expect(said.querySelectorAll("a, button")).toHaveLength(0);
+    expect(screen.queryByTestId("key_export_restore")).toBeNull();
+    // YourKeyAbsent.md: the paragraph stands on every absent key.
+    expect(screen.getByTestId("yourKey.body")).toHaveTextContent(/^This key signs everything you publish/);
+  });
+
+  it("offers the restore all the same where the server holds a backup", async () => {
+    server.use(
+      gqlLink.query("SettingsAccount", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "acct-1",
+              handle: "sol",
+              email: "sol@example.com",
+              emailVerified: true,
+              accountState: "MEMBER",
+              actorPubkey: "pk",
+              passwordChangedAt: null,
+              keyBackupCreatedAt: "2026-08-12T10:00:00Z",
+              pendingEmailChange: null,
+              preferences: {
+                __typename: "UserPreferences",
+                contentFilteringSeverityLevel: null,
+                defaultLicense: null,
+              },
+              sessions: [],
+            },
+          },
+        }),
+      ),
+    );
+    const { notices } = renderExport();
+    await screen.findByTestId("key_export_no_actor");
+    act(() => notices.postLockLost("acct-1"));
+    expect(await screen.findByTestId("key_export_restore")).toBeInTheDocument();
+  });
+
+  it("a key this browser holds is shown, whatever was kept of a lost one", async () => {
+    const { notices } = renderExport({ keyOnDevice: true, seed: new Uint8Array(32) });
+    act(() => notices.postLockLost("acct-1"));
+    expect(await screen.findByTestId("yourKey.exportCard.hex.value")).toBeInTheDocument();
+    expect(screen.queryByTestId("key_export_no_actor")).toBeNull();
   });
 });

@@ -171,6 +171,33 @@ describe("securityNotices", () => {
     expect(Object.keys(window.localStorage).filter((key) => key.startsWith("cogra.lockLostNotice."))).toEqual([]);
   });
 
+  // FeedLockLost.md:41
+  it("got_it_on_a_lost_lock_keeps_that_the_key_is_gone_for_that_account_alone", () => {
+    const active = accounts("acct-1");
+    const notices = createSecurityNotices({ accounts: active });
+    expect(notices.keyGone()).toBe(false);
+    notices.postLockLost("acct-1");
+    expect(notices.keyGone()).toBe(true);
+    notices.dismissLockLost();
+    expect(notices.lockLost()).toBe(false);
+    expect(notices.keyGone()).toBe(true);
+    expect(createSecurityNotices({ accounts: active }).keyGone()).toBe(true);
+    active.switchTo("acct-2");
+    expect(notices.keyGone()).toBe(false);
+    active.switchTo(null);
+    expect(notices.keyGone()).toBe(false);
+  });
+
+  // auth.md "Sign-out": a forgetting account's device-local flags go with it.
+  it("forget_drops_that_the_key_is_gone", () => {
+    const notices = createSecurityNotices({ accounts: accounts("acct-1") });
+    notices.postLockLost("acct-1");
+    notices.dismissLockLost();
+    notices.forget("acct-1");
+    expect(notices.keyGone()).toBe(false);
+    expect(Object.keys(window.localStorage)).toEqual([]);
+  });
+
   describe("with storage refused", () => {
     let restore: (() => void) | null = null;
     afterEach(() => {
