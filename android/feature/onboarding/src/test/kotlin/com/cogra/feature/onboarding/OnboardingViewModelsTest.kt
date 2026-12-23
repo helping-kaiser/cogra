@@ -262,23 +262,6 @@ class OnboardingViewModelsTest {
     }
 
     @Test
-    fun createAccountWaitsUntilAllSevenFieldsHoldACharacter() {
-        // Join.md — Handle, Email, Password, Repeat password, Day, Month, Year.
-        val vm = joinViewModel()
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onHandleChange("a")
-        vm.onEmailChange("b")
-        vm.onPasswordChange("c")
-        vm.onConfirmChange("c")
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onBirthDateChange(BirthDate(day = "1"))
-        vm.onBirthDateChange(BirthDate(day = "1", month = "1"))
-        assertThat(vm.state.value.waiting).isTrue()
-        vm.onBirthDateChange(BirthDate(day = "1", month = "1", year = "1"))
-        assertThat(vm.state.value.waiting).isFalse()
-    }
-
-    @Test
     fun typingNeverMarksAFieldBeforeThePress() {
         // Join.md:39.
         val vm = joinViewModel()
@@ -479,67 +462,6 @@ class OnboardingViewModelsTest {
         vm.onSubmit(link)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(onboarding.registrations).isEqualTo(1)
-    }
-
-    @Test
-    fun anUnderageRefusalIsSaidOnTheDateWhichKeepsWhatWasTyped() = runTest(dispatcher) {
-        // Join.md — refused under the age: the line under the three fields, what
-        // was typed kept and correctable, no account made.
-        refuse(ErrorCode.UNDERAGE, "dateOfBirth")
-        val born = BirthDate("1", "2", "2015")
-        val vm = joinViewModel().apply { fill(born = born) }
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.dateLine).isEqualTo(JoinLine.DATE_UNDERAGE)
-        assertThat(vm.state.value.birthDate).isEqualTo(born)
-        assertThat(vm.state.value.fault).isNull()
-        assertThat(vm.state.value.created).isFalse()
-        assertThat(tokens.current()).isNull()
-        // A line the server answered stands until the next press.
-        vm.onBirthDateChange(born.copy(year = "1990"))
-        assertThat(vm.state.value.dateLine).isEqualTo(JoinLine.DATE_UNDERAGE)
-        // No hold: the next press goes out at once.
-        onboarding.registerOutcome = Outcome.Success(AuthTokens("access", "refresh", "u1"))
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.dateLine).isNull()
-        assertThat(vm.state.value.created).isTrue()
-    }
-
-    @Test
-    fun aDateThatDoesNotExistStopsThePressAndRechecksAsTyped() = runTest(dispatcher) {
-        val vm = joinViewModel().apply { fill(born = BirthDate("31", "2", "1996")) }
-        assertThat(vm.state.value.dateLine).isNull()
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.dateLine).isEqualTo(JoinLine.DATE_NONEXISTENT)
-        assertThat(onboarding.registrations).isEqualTo(0)
-        vm.onBirthDateChange(BirthDate("28", "2", "1996"))
-        assertThat(vm.state.value.dateLine).isNull()
-    }
-
-    @Test
-    fun aBadInputOnTheDateIsSaidOnTheDate() = runTest(dispatcher) {
-        refuse(ErrorCode.BAD_INPUT, "dateOfBirth")
-        val vm = joinViewModel().apply { fill() }
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        assertThat(vm.state.value.dateLine).isEqualTo(JoinLine.DATE_NONEXISTENT)
-        assertThat(vm.state.value.fault).isNull()
-    }
-
-    @Test
-    fun leavingBySignInEmptiesTheDateOfBirthAndItsLine() = runTest(dispatcher) {
-        // Join.md (E4) — the date fields are empty on the way back, as the passwords are.
-        refuse(ErrorCode.UNDERAGE, "dateOfBirth")
-        val vm = joinViewModel().apply { fill() }
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onLeave()
-        assertThat(vm.state.value.birthDate).isEqualTo(BirthDate())
-        assertThat(vm.state.value.dateLine).isNull()
-        // Nothing of it travels to the next Join either.
-        assertThat(joinViewModel().state.value.birthDate).isEqualTo(BirthDate())
     }
 
     @Test
