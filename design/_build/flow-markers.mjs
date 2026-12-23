@@ -4831,10 +4831,20 @@ FLOW_MARKERS.SignOutConfirm.push(
 FLOW_MARKERS.DeleteAccount.push(
   { n: 5, find: 'aria-label="Copy the PEM block"', tag: "button" },
   { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
+  // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
+  // numbers: the code's field and its Show my key, then the cancelled form's.
+  { n: 7, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 8, find: ">Show my key</button>", tag: "button" },
+  { n: 9, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 FLOW_MARKERS.DeleteAccountPending.push(
   { n: 3, find: 'aria-label="Copy the PEM block"', tag: "button" },
   { n: 4, find: 'aria-label="Copy the raw hex"', tag: "button" },
+  // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
+  // numbers: the code's field and its Show my key, then the cancelled form's.
+  { n: 5, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 6, find: ">Show my key</button>", tag: "button" },
+  { n: 7, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 Object.assign(FLOW_MARKERS, {
   AccountFrozen: [
