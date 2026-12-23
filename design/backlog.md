@@ -8450,7 +8450,7 @@ a limit, if he wants one.
 what follows when it then fails (impl seam 803). As built nothing follows the reader: the version stays
 unaccepted and every door still asks. Waits for: jakob's sentence.
 
-### 425 · The Terms page opened from Join over a signed-in account · *design* · **filed 2026-12-22**
+### 425 · The Terms page opened from Join over a signed-in account · *design* · **filed 2026-12-22** · **closed 2026-12-23**
 
 `TermsAccept.md:5` gives `Accept` "from whichever door the page was opened" (jakob 2026-12-21, T2), and
 `Join.md:7` lets Join stand as a layer over a signed-in state. Through the join form's door that shows
@@ -8458,15 +8458,20 @@ the signed-in account's waiting version with `Accept`, which lands on that accou
 account` records the version in force for the new one (impl seam 806). It cannot occur while one
 version exists. Proposed: from the join form's door the page shows the version in force and never
 `Accept`. Waits for: jakob's word.
+Closed on jakob's answer of 2026-12-23 (M1, as recommended): the Terms page opened from the join
+form shows the version in force and never `Accept`, also when another account is signed in behind the
+form (`Terms.md:73`, `TermsAccept.md:47`, `Join.md:139`).
 
-### 426 · A real table on a wide screen has no surface · *design* · **filed 2026-12-22**
+### 426 · A real table on a wide screen has no surface · *design* · **filed 2026-12-22** · **closed 2026-12-23**
 
 `Privacy.md` keeps a real table for a wide screen (jakob 2026-12-22), and readme §2 keeps the app behind
 the landing at phone width on every screen, so no board draws one and no width is named for "wide". As
 drawn the table is stacked wherever the page stands. Waits for: jakob's word on whether the wide rule
 stays, and at which width.
+Closed on jakob's answer of 2026-12-23 (M3, "fine for now"): a table is stacked at every width
+(`Privacy.md:63`), so no wide surface is owed. Item 431 keeps the way back open.
 
-### 427 · Small moments on the legal pages no line decides · *design* · **filed 2026-12-22**
+### 427 · Small moments on the legal pages no line decides · *design* · **filed 2026-12-22** · **closed 2026-12-23**
 
 - Whether `Contents` folds after a jump, and whether the system's Back undoes a jump.
 - The back arrow's words when one legal page was opened from the other.
@@ -8474,8 +8479,13 @@ stays, and at which width.
 - Whether `Contents` reads a German word on the German text; as drawn it stays `Contents`.
 
 Waits for: jakob's word on each.
+Closed on jakob's answer of 2026-12-23 (M4 to M7): the list stays open after a jump and the system's Back
+leaves the page (`Terms.md:75`, `Privacy.md:77`, `TermsAccept.md:49`); one legal page opened from another
+carries a plain `Back` (`Terms.md:77`, `Privacy.md:79`, `Imprint.md:47`); an answered fault reads `That
+didn't go through. Try again.` over `Retry` (`Terms.md:79`, `Privacy.md:81`, `Imprint.md:49`); `Contents`
+reads `Inhalt` on the German text (`Terms.md:39`, `Privacy.md:39`).
 
-### 428 · Where the legal doors sit on pages that never end, and three small gaps · *design* · **filed 2026-12-22**
+### 428 · Where the legal doors sit on pages that never end, and three small gaps · *design* · **filed 2026-12-22** · **closed 2026-12-23**
 
 - **The place on the endless signed-out pages.** Drawn as a proposal: the line of three doors last in the
   collapsing top, on `FeedBare`, `Main`, `TagPage` and `ProfileOther` for a guest. The search results, the
@@ -8486,6 +8496,11 @@ Waits for: jakob's word on each.
 - **A legal page opened by its address**, with nothing behind it: where `Back` leads.
 
 Waits for: jakob's word on each.
+Closed on jakob's answer of 2026-12-23 (D, as recommended, and M9): the doors are the last line of the
+collapsing top on every signed-out page whose list never ends, and the stream and the crash surface carry
+none (`GuestGate.md:33` and `:35`); a legal page opened by its address leads `Back` to the app's root, the
+landing signed out and the feed signed in (`Terms.md:81`, `Privacy.md:83`, `Imprint.md:51`). Item 430
+files the pages not drawn with the doors.
 
 ### 429 · The score trace's words for a guest · *design* · **filed 2026-12-23**
 
@@ -8493,3 +8508,22 @@ Waits for: jakob's word on each.
 view"). `RankPath`, `RankHop` and `RankRecords` draw no borrowed state: their `guest` state, added for
 the legal doors, still reads the member's words (`Your opinion of @ada`, `You have given @ada two
 opinions`). Waits for: the borrowed words drawn on the three boards.
+
+### 430 · The legal doors on the endless pages not drawn with them · *design* · **filed 2026-12-23**
+
+The search results, the profile's other tabs and `ProfileStances`, read signed out, never end, so the line
+of three doors stands last in their collapsing top (jakob 2026-12-23, D; `GuestGate.md:33`). Their boards
+do not draw it: it stands on `FeedBare`, `Main`, `TagPage` and `ProfileOther`. Waits for: the drawing.
+
+### 431 · A real table on a wide screen, if wide layouts are ever drawn · *design* · **filed 2026-12-23**
+
+The legal pages' tables are stacked at every width (jakob 2026-12-23, M3, "fine for now"), as readme §2
+keeps the app behind the landing at phone width. If a wide layout is ever drawn, a real table, its columns
+side by side, can come back with it. Waits for: a wide layout.
+
+### 432 · The frozen screen's key step with nothing to show · *design* · **filed 2026-12-23**
+
+On the deletion's request, its grace page and the sign-out dialog the key step draws nothing where the
+browser's storage cannot be read, and reads the Your key page's line where reading a kept key fails (jakob
+2026-12-23, M12). `AccountFrozen` carries the same step (`frozen.export`) and no line says either for it;
+his answer covered the other three. Recommended: the same two lines. Waits for: jakob's word.

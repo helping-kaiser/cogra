@@ -591,8 +591,8 @@ function JoinPublicLine() {
    the row, `FieldSupport`'s slot (the field family's), and every part takes
    the error state with it: `You can't create an account.` for a date under
    the age, `That date doesn't exist.` for one that is no date. The fields
-   keep what was typed and stay open to correction (B4); nothing of a
-   refusal is kept on the device (B3).
+   keep what was typed and stay open to correction (B4); CoGra keeps nothing
+   of a refusal on the device (B3; jakob 2026-12-23, M16).
 
    The parts take the numeric keyboard and the platform's own birthday fill
    tokens (`bday-day`, `bday-month`, `bday-year`, HTML's autofill field
