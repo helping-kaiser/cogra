@@ -96,6 +96,8 @@ internal fun ReferenceEntry(
     onOpenPicker: (() -> Unit)? = null,
     /** False where the host's own group wears [node] — its label and lines beside the section (the edit). */
     wearsRoot: Boolean = true,
+    /** What the citation's pair sheet was opened from: the noun of its foot's line (RefPairEdit.md:5-7). */
+    pairOpener: PairOpener = PairOpener.Post,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(sectionGap(staged)),
@@ -184,6 +186,11 @@ internal fun ReferenceEntry(
                 onDoneTuningReference()
             },
             onDismiss = onDoneTuningReference,
+            opener = pairOpener,
+            // Only a citation the content already carries has records to counter.
+            removal = section.loaded.firstOrNull { it.targetId == row.targetId }?.let { standing ->
+                CitationRemoval(standing.withdrawalCost) { onRemoveReference(row.targetId) }
+            },
         )
     }
 }

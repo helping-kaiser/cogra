@@ -74,6 +74,10 @@ internal fun TopicEntry(
     onOpenPicker: (() -> Unit)? = null,
     /** False where the host's own group wears [node] — its label and lines beside the section (the edit). */
     wearsRoot: Boolean = true,
+    /** What the tag's pair sheet was opened from: the noun of its foot's line (TagPad.md:17-19). */
+    pairOpener: PairOpener = PairOpener.Post,
+    /** The pair sheet's data-node where its board registers it (`postEdit.pairSheet`, TagPad). */
+    pairSheetNode: DataNode? = null,
 ) {
     val tagInput = section.input
     Column(
@@ -175,6 +179,10 @@ internal fun TopicEntry(
                 onDoneTuningTag()
             },
             onDismiss = onDoneTuningTag,
+            opener = pairOpener,
+            node = pairSheetNode,
+            // Only a tag the content already carries has a record to withdraw.
+            onUntag = { onRemoveTag(row.name) }.takeIf { section.loaded.any { it.name == row.name } },
         )
     }
 }
