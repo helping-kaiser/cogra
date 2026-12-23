@@ -57,7 +57,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun setTheNewPasswordWaitsUntilBothFieldsHoldACharacter() {
-        // ResetNew.md:49-51.
+        // ResetNew.md:67-69.
         val vm = ResetNewViewModel(account)
         assertThat(vm.state.value.waiting).isTrue()
         vm.onPasswordChange("a")
@@ -70,7 +70,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aTakenPasswordOpensSignIn() = runTest(dispatcher) {
-        // ResetNew.md:23 — the link's token and the password go out together.
+        // ResetNew.md:35 — the link's token and the password go out together.
         val vm = viewModel()
         vm.onSubmit(token)
         dispatcher.scheduler.advanceUntilIdle()
@@ -80,7 +80,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aMismatchIsSaidOnRepeatPasswordAndThePasswordNeverChanges() = runTest(dispatcher) {
-        // ResetNew.md:27.
+        // ResetNew.md:39.
         val vm = viewModel(confirm = "a strong passwort")
         vm.onSubmit(token)
         dispatcher.scheduler.advanceUntilIdle()
@@ -91,7 +91,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun theMismatchLineReChecksAsEitherPasswordChangesAndGoesOnceTheyMatch() = runTest(dispatcher) {
-        // ResetNew.md:29.
+        // ResetNew.md:41.
         val vm = viewModel(confirm = "a strong")
         vm.onSubmit(token)
         vm.onConfirmChange("a strong passwor")
@@ -108,7 +108,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun typingNeverMarksAFieldBeforeThePress() {
-        // ResetNew.md:35 — only a press raises a line.
+        // ResetNew.md:51 — only a press raises a line.
         val vm = viewModel(password = "short", confirm = "other")
         assertThat(vm.state.value.newPasswordLine).isNull()
         assertThat(vm.state.value.confirmLine).isNull()
@@ -116,7 +116,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun theLengthLinesAreSaidOnThePressAndReCheckAsTheTextChanges() = runTest(dispatcher) {
-        // ResetNew.md:25, 39.
+        // ResetNew.md:37, 55.
         val vm = viewModel(password = "short")
         vm.onSubmit(token)
         assertThat(vm.state.value.newPasswordLine).isEqualTo(R.string.reset_new_short)
@@ -137,7 +137,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun theBreachLineStandsUntilTheNextPress() = runTest(dispatcher) {
-        // ResetNew.md:31, 35.
+        // ResetNew.md:43, 51.
         account.outcome = refused(ErrorCode.WEAK_PASSWORD)
         val vm = viewModel()
         vm.onSubmit(token)
@@ -153,7 +153,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun noAnswerKeepsBothFieldsAndTheCommitIsTheRetry() = runTest(dispatcher) {
-        // ResetNew.md:33.
+        // ResetNew.md:45.
         account.outcome = Outcome.Failed(IOException("offline"))
         val vm = viewModel()
         vm.onSubmit(token)
@@ -168,7 +168,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aSpentLinkHandsOnToTheExpiredReading() = runTest(dispatcher) {
-        // ResetNew.md:41.
+        // ResetNew.md:57.
         account.outcome = refused(ErrorCode.RESET_TOKEN_INVALID)
         val vm = viewModel()
         vm.onSubmit(token)
@@ -179,7 +179,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aSecondPressIsRefusedWhileTheResetWaits() = runTest(dispatcher) {
-        // ResetNew.md:19.
+        // ResetNew.md:31.
         val vm = viewModel()
         vm.onSubmit(token)
         assertThat(vm.state.value.inFlight).isTrue()
@@ -199,7 +199,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aLiveLinkOpensTheFormAfterOneCheck() = runTest(dispatcher) {
-        // ResetNew.md:1, :43 — the link is read once, before the form stands.
+        // ResetNew.md:3, :5 — the link is read once, before the form stands.
         val vm = ResetNewViewModel(account)
         assertThat(vm.state.value.checked).isFalse()
         vm.start(token)
@@ -212,7 +212,7 @@ class ResetNewViewModelTest {
 
     @Test
     fun aSpentLinkOnItsCheckOpensTheExpiredReadingAndNeverTheForm() = runTest(dispatcher) {
-        // ResetNew.md:43, ResetExpired.md:1.
+        // ResetNew.md:59, ResetExpired.md:3.
         account.check = Outcome.Success(false)
         val vm = ResetNewViewModel(account)
         vm.start(token)
@@ -222,16 +222,19 @@ class ResetNewViewModelTest {
     }
 
     @Test
-    fun aCheckWithoutAnAnswerOpensTheForm() = runTest(dispatcher) {
-        // Not drawn (a design gap named by the lane): no answer, or the
-        // rate limit refusing the check, opens the form, whose press still
-        // meets a spent link with RESET_TOKEN_INVALID (:41).
-        for (answer in listOf(Outcome.Failed(IOException("offline")), refused(ErrorCode.RATE_LIMITED))) {
+    fun aCheckThatDoesNotAnswerWithTheLinkNeverOpensTheForm() = runTest(dispatcher) {
+        // ResetNew.md:9-13: no answer, an answered fault and the rate limit.
+        val faults = listOf(
+            Outcome.Failed(IOException("offline")),
+            refused(ErrorCode.INTERNAL),
+            refused(ErrorCode.RATE_LIMITED),
+        )
+        for (answer in faults) {
             account.check = answer
             val vm = ResetNewViewModel(account)
             vm.start(token)
             dispatcher.scheduler.advanceUntilIdle()
-            assertThat(vm.state.value.checked).isTrue()
+            assertThat(vm.state.value.checked).isFalse()
             assertThat(vm.state.value.expired).isFalse()
         }
     }

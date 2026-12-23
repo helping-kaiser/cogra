@@ -473,4 +473,9 @@
     <string name="content_row_deleted_account">Deleted account</string>
     <!-- A row not yet opened (ContentRow.jsx `unread`). -->
     <string name="content_row_new">New</string>
+
+    <!-- The doors to the legal pages under every signed-out screen (`LegalDoors`; jakob 2026-12-22). -->
+    <string name="legal_door_imprint">Imprint</string>
+    <string name="legal_door_privacy">Privacy Policy</string>
+    <string name="legal_door_terms">Terms</string>
 </resources>

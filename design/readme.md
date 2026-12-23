@@ -15051,6 +15051,87 @@ in the copy rule, and nothing stands in its place.
   agreed with the implementation side (seam 781); 273 boards,
   10898 board-paths, 2623 distinct paths, 683 rule entries.
 
+**The legal pages' body (jakob 2026-12-22; `Terms`, `Privacy`,
+`TermsAccept`).** The three boards drew a title over three placeholder
+paragraphs; they now draw every element a real legal text uses, the words
+still placeholder. The summary, and the Privacy Policy's notice of the right
+to object, stand as one style of set-apart block on the filled card's ground.
+`Contents` is one folded row under the summary, `About`'s row shared as
+`FoldRow`, and its entries jump to their sections, as a link inside the text
+to the same page does. Lists have two levels. A table is stacked at every
+width (jakob 2026-12-23). One quiet line, `Deutsch` or `English`, swaps the
+text in place at the same version. The read's wait and fault are drawn, and
+`Accept` waits as `Accepting…`. After the silent re-read of a newer Terms text
+the page stands at that text's top. Derived, with no ruling of their own:
+Back while `Accept` is on its way, and the re-read that fails. Backlog 424
+files an acceptance that fails after the reader left.
+
+- **Registry:** nothing lost; 273 boards, 10944 board-paths, 2654
+  distinct paths, 702 rule entries. Added under both `terms` and `privacy`:
+  `loading`, `fault`, `fault.retry`, `text.language`, `text.contents`, its
+  `row`, `row.title`, `row.chevron`, `list` and `list.jump`, `text.quote`,
+  `text.heading`, `text.subheading`, `text.paragraph`, `text.list`; under
+  `privacy` alone `text.table`.
+
+**The doors to the legal pages, and the Imprint (jakob 2026-12-22;
+`Imprint`, `Settings`, every signed-out board).** A signed-out screen ends
+with one quiet line of three links, `Imprint`, `Privacy Policy` and `Terms`
+(`LegalDoors`): at the screen's bottom where the content is shorter, after
+the last line where it is longer, scrolling with it and never pinned. The
+landing's foot takes it after `About CoGra`. A screen a signed-in reader
+shares draws the line for the signed-out one alone, by the board's `reader`,
+`session` or `from` chip; a signed-in reader's doors are Settings' About
+rows, where `Imprint` joins after `Terms` (Settings' frame is 3160px). The
+Imprint is a third reading page on the legal pages' body: the door reads
+`Imprint`, the title `Impressum`, the German text stands first and the
+English after it, with no language line, no version line, no `Contents` and
+no `Accept`; its words are placeholder and name nobody. On a page whose list
+never ends (`FeedBare`, `Main`, `TagPage`, `ProfileOther`) no foot can be
+reached: the line stands last in the collapsing top (jakob 2026-12-23).
+
+- **Registry:** nothing lost; 274 boards, 11158 board-paths, 2747 distinct
+  paths, 704 rule entries. Added: `legal` with `imprint`, `privacy` and
+  `terms` under `about`, `changeEmail`, `deleteAccount`, `explore`, `feed`,
+  `feedEntry`, `imprint`, `inviteEntry`, `join`, `landing.foot`,
+  `postDetail`, `privacy`, `profile`, `reset`, `signIn`, `tagPage`, `terms`,
+  `verify`, `vouchAsk` and `wallet`; the Imprint's `header`, `header.back`,
+  `header.title`, `text`, `text.heading`, `text.paragraph`, `loading`,
+  `fault` and `fault.retry`; `deleteAccount.proof`; and
+  `settings.about.imprint` with its `label` and `chevron`.
+
+**The key step's two other forms on the deletion pages (drawing only).**
+`DeleteAccount` and `DeleteAccountPending` gain `AccountFrozen`'s `gate`
+chip: `code` draws a browser whose seed is sealed behind its backup,
+`cancelled` Android after the phone's own unlock was cancelled. The rules
+stood already (`DeleteAccount.md:57` and `:65`, `DeleteAccountPending.md:25`
+and `:31`); no rule and no word is new.
+
+- **Registry:** nothing lost; 274 boards, 11170 board-paths, 2753
+  distinct paths, 706 rule entries. Added under
+  `deleteAccount.export`: `sealed`, `current` with `input` and `label`,
+  `show` with `action`.
+
+**The answers on the legal pages, the key step, Join and About (jakob
+2026-12-23, D and M1 to M18).** On every signed-out page whose list never
+ends the legal doors are the last line of the collapsing top; the stream of
+reels and the crash screen carry none. The Terms opened from the join form
+show the version in force and never `Accept`. `Contents` reads `Inhalt` on
+the German text and stays open after a jump, a table is stacked at every
+width, an answered fault reads the house line, and a legal page opened from
+another or by its address carries a plain `Back`, the second to the app's
+root; the Imprint's fault sentence is blessed. After a newer Terms text the
+focus goes to the title. A comment's veil takes the post veil's window and
+the guest's ask. The grace page says that nothing changes until the deadline;
+the key step draws nothing where storage cannot be read and reads the Your
+key page's line where a kept key cannot, two of those sentences blessed.
+Join's refused date is kept nowhere by CoGra, and `That date doesn't exist.`
+covers a year not of four digits, a part that is no digit and a date more
+than 120 years back. About's `Everything here is public` opens with the intro
+card's words. Backlog 425 to 428 are closed, 430 to 432 filed.
+
+- **Registry:** unchanged, nothing lost; 274 boards, 11170 board-paths,
+  2753 distinct paths, 706 rule entries.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor

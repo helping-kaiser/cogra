@@ -38,6 +38,7 @@ function faultOf(outcome: Outcome<unknown>): string {
 export function TermsConsent({
   version,
   returnTo,
+  returnBeneath,
   reread,
   onNewer,
   node,
@@ -46,6 +47,8 @@ export function TermsConsent({
   version: number;
   /** Where the page was opened from. */
   returnTo: string;
+  /** Goes back there where it is the page directly beneath, and says whether it did. */
+  returnBeneath: (() => boolean) | undefined;
   reread: () => Promise<Outcome<LegalReading>>;
   onNewer: (newer: LegalReading) => void;
   /** The text this ends. */
@@ -76,7 +79,7 @@ export function TermsConsent({
     if (accepted.kind === "success") {
       // Said even to a reader who went back while it was sent: it is accepted.
       carrySnackbar("Terms accepted.");
-      if (mounted.current) router.replace(returnTo);
+      if (mounted.current && returnBeneath?.() !== true) router.replace(returnTo);
       return;
     }
     if (!hasCode(accepted, "BAD_INPUT")) {
@@ -90,7 +93,7 @@ export function TermsConsent({
   };
 
   return (
-    <div className="mt-6 flex flex-col gap-2">
+    <div className="mt-8 flex flex-col gap-2">
       {fault !== null && <TransportError testId={part(node, "fault").path} message={fault} />}
       <button
         type="button"

@@ -21,3 +21,9 @@ ALWAYS the fold's note names who gave the opinions in the third person and leave
 ALWAYS the step carries the limit an opinion can reach and the fold's note closes with Added up, they go past the limit an opinion can reach, so the step carries the limit. GIVEN the opinions behind it add up past that limit
 
 WHEN tap Show them -> the signed records the step folds open
+
+ALWAYS feedEntry.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
+
+WHEN press feedEntry.legal.imprint, feedEntry.legal.privacy or feedEntry.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
+
+ALWAYS no feedEntry.legal stands GIVEN the reader is signed in

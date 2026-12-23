@@ -83,7 +83,7 @@ const LEGAL = [
 describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   it("is a link to its page that names this form and the way it was reached", async () => {
     const leave = await openForm();
-    expect(screen.getByRole("link", { name })).toBe(screen.getByTestId(door));
+    expect(screen.getByTestId(door)).toHaveAccessibleName(name);
     expect(screen.getByTestId(door)).toHaveAttribute("href", `${path}?from=join&invite=${ID}`);
     leave();
     await openForm(ID, "door");
@@ -91,7 +91,14 @@ describe.each(LEGAL)("the $name door", ({ door, name, path }) => {
   });
 });
 
-describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
+// The line of three doors at the page's end takes the same trip (Join.md:135).
+const FOOT = [
+  { door: "join.legal.imprint", name: "Imprint", path: "/imprint" },
+  { door: "join.legal.privacy", name: "Privacy Policy", path: "/privacy" },
+  { door: "join.legal.terms", name: "Terms", path: "/terms" },
+];
+
+describe.each([...LEGAL, ...FOOT, { door: "join.header.help", name: "About CoGra", path: "/about" }])("the trip to $name", ({ door }) => {
   it.each([
     { state: "filled", typed: FILLED },
     { state: "half-filled", typed: ["ada", "", "correct ho", "", "12", "", ""] },
@@ -131,8 +138,8 @@ describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: 
     expect(values().slice(2)).toEqual(["", "", "", "", ""]);
   });
 
-  // Join.md: the screen's ways out refuse a press while the account is made.
-  it("refuses a press, undimmed, while the registration is out", async () => {
+  // Join.md:51 — the ways out refuse a press from 200ms after Create account until its answer.
+  it("leaves within 200ms of Create account, and from then refuses a press, undimmed, until the answer", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     server.use(
@@ -144,13 +151,17 @@ describe.each([...LEGAL, { door: "join.header.help", name: "About CoGra", path: 
     await openForm();
     type(FILLED);
     fireEvent.click(screen.getByTestId("join.commit.action"));
+    fireEvent.click(screen.getByTestId(door));
+    expect(navigated).toHaveBeenCalledTimes(1);
+    await screen.findByText("Creating account…");
+    // The label and the ways out each count their own 200ms, the label first.
     await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(screen.getByTestId(door));
-    expect(navigated).not.toHaveBeenCalled();
+    expect(navigated).toHaveBeenCalledTimes(1);
     release();
     await screen.findByTestId("apply_error");
     expect(screen.getByTestId(door)).not.toHaveAttribute("aria-disabled");
     fireEvent.click(screen.getByTestId(door));
-    expect(navigated).toHaveBeenCalledTimes(1);
+    expect(navigated).toHaveBeenCalledTimes(2);
   });
 });

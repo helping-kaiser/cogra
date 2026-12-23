@@ -795,6 +795,11 @@ export function SettingsView({
             node={node("about.privacy")}
           />
           <SettingsRow label="Terms" onOpen={() => router.push("/terms?from=settings")} node={node("about.terms")} />
+          <SettingsRow
+            label="Imprint"
+            onOpen={() => router.push("/imprint?from=settings")}
+            node={node("about.imprint")}
+          />
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node={node("leaving")}>

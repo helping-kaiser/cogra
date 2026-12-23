@@ -13,19 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -40,40 +35,72 @@ import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.dataNode
+import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberKeyGate
-import com.cogra.core.designsystem.surfaceTopAppBarColors
+import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.domain.identity.ExportedSecret
 import com.cogra.domain.identity.SecretKind
+
+/** The page's registered root (`nodes.json` "YourKey", prefix `yourKey`). */
+private val Page = DataNode("yourKey")
 
 @Composable
 fun KeyExportRoute(
     onBack: () -> Unit,
+    /** Whether the phone's own unlock passed for this opening; asked once, and spent by the asking. */
+    takeUnlock: () -> Boolean,
+    onRestoreKey: () -> Unit,
     /** The deletion band under the header, while a confirmed deletion runs its grace. */
     deletionBand: @Composable () -> Unit = {},
     viewModel: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    KeyExportScreen(state = state, onReveal = viewModel::onReveal, onBack = onBack, deletionBand = deletionBand)
+    LaunchedEffect(viewModel) { viewModel.onPageOpened(takeUnlock()) }
+    KeyExportScreen(
+        state = state,
+        onReveal = viewModel::onReveal,
+        onBack = onBack,
+        noBackup = state.absent && rememberNoBackup(),
+        onRestoreKey = onRestoreKey,
+        deletionBand = deletionBand,
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The paragraph, then the key in its card over the quiet note. A page the
+ * system brought back has no unlock behind it: `Show my key` asks for one.
+ * Without the key the notice leads instead, and no card is drawn.
+ */
 @Composable
 fun KeyExportScreen(
     state: KeyExportUiState,
     onReveal: () -> Unit,
     onBack: () -> Unit,
     keyGate: KeyGate = rememberKeyGate(),
+    /** The account has no backup to restore from; read only where the key is absent. */
+    noBackup: Boolean = false,
+    onRestoreKey: () -> Unit = {},
     deletionBand: @Composable () -> Unit = {},
 ) {
     SecureWindow()
-    val gate = rememberKeyGateRunner(keyGate)
-    val revealSubtitle = stringResource(R.string.key_gate_export)
     val snackbar = remember { SnackbarHostState() }
-    KeyGateWarning(gate)
     // A CEREMONY PINS ITS TOP (design/readme.md "Browse collapses, task pins",
     // backlog item 98): the way back never leaves mid-task.
     Scaffold(
-        topBar = { KeyExportTopBar(onBack, deletionBand) },
+        modifier = Modifier.dataNodeSurface(),
+        topBar = {
+            Column {
+                PageHeader(
+                    title = stringResource(R.string.key_export_title),
+                    onBack = onBack,
+                    backContentDescription = stringResource(R.string.back_to_settings),
+                    node = Page / "header",
+                )
+                // Directly under the pinned header (FeedDeleting.md:5).
+                deletionBand()
+            }
+        },
         snackbarHost = { CograSnackbarHost(snackbar, testTag = "key_export_snackbar") },
     ) { padding ->
         Column(
@@ -81,61 +108,51 @@ fun KeyExportScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.key_export_body))
-            when {
-                state.secrets.isNotEmpty() ->
-                    state.secrets.forEach { secret -> SecretCard(secret, snackbar) }
-                state.revealed -> Text(
-                    text = stringResource(R.string.key_export_no_actor),
-                    modifier = Modifier.testTag("key_export_no_actor"),
-                )
-                else -> Button(
-                    onClick = { gate.run(revealSubtitle, onReveal) },
-                    modifier = Modifier.testTag("key_export_reveal"),
-                ) {
-                    Text(stringResource(R.string.key_export_reveal))
-                }
-            }
+            if (state.absent) KeyAbsentNotice(noBackup, onRestoreKey, Page / "notice")
+            Text(
+                text = stringResource(if (state.absent) R.string.key_absent_body else R.string.key_export_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.dataNode(Page / "body"),
+            )
+            KeyExportStand(state, onReveal, keyGate, snackbar)
         }
     }
 }
 
-/** The page's pinned header, with the deletion band directly under it (`FeedDeleting.md:5`). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What stands under the paragraph: the key and the note, a line, or the button that asks for the unlock. */
 @Composable
-private fun KeyExportTopBar(onBack: () -> Unit, deletionBand: @Composable () -> Unit) {
-    Column {
-        TopAppBar(
-            colors = surfaceTopAppBarColors(),
-            title = {
-                Text(
-                    text = stringResource(R.string.key_export_title),
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            navigationIcon = {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("key_export_back"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                    )
-                }
-            },
-        )
-        deletionBand()
+private fun KeyExportStand(
+    state: KeyExportUiState,
+    onReveal: () -> Unit,
+    keyGate: KeyGate,
+    snackbar: SnackbarHostState,
+) {
+    val gate = rememberKeyGateRunner(keyGate)
+    val revealSubtitle = stringResource(R.string.key_gate_export)
+    KeyGateWarning(gate)
+    when {
+        state.secrets.isNotEmpty() -> {
+            state.secrets.forEach { secret -> SecretCard(secret, snackbar) }
+            QuietNote(stringResource(R.string.key_export_note), Modifier.dataNode(Page / "note"))
+        }
+        state.stand == KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_export_no_actor")
+        state.refused -> Button(
+            onClick = { gate.run(revealSubtitle, onReveal) },
+            modifier = Modifier.testTag("key_export_reveal"),
+        ) {
+            Text(stringResource(R.string.key_export_reveal))
+        }
     }
 }
 
 /** One secret under its name, in its two encodings ([KeyEncodings]). */
 @Composable
 private fun SecretCard(secret: ExportedSecret, snackbar: SnackbarHostState) {
-    val node = DataNode("yourKey") / "exportCard"
+    val node = Page / "exportCard"
     val name = when (secret.kind) {
         SecretKind.ACTOR_KEY -> R.string.key_export_actor_key
     }

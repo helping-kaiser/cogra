@@ -4,6 +4,7 @@
 
 package com.cogra.feature.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,8 +66,10 @@ import com.cogra.core.designsystem.v2.atom.DatePart
 import com.cogra.core.designsystem.v2.atom.EntryHeadQuiet
 import com.cogra.core.designsystem.v2.atom.EntryQuietPick
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.domain.BirthDate
 import com.cogra.domain.InviterView
@@ -94,9 +97,6 @@ fun JoinRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.spent) { if (state.spent) onSpent() }
     LaunchedEffect(state.created) { if (state.created) onCreated() }
-    // Join.md:53 — the arrow, the "?", Sign in and the two legal doors
-    // refuse a press while Create account waits on its answer, and none of them dims.
-    val unlessWaiting: (() -> Unit) -> () -> Unit = { action -> { if (!state.inFlight) action() } }
     JoinScreen(
         state = state,
         inviter = inviter,
@@ -106,11 +106,11 @@ fun JoinRoute(
         onConfirmChange = viewModel::onConfirmChange,
         onBirthDateChange = viewModel::onBirthDateChange,
         onSubmit = { viewModel.onSubmit(inviteId) },
-        onBack = unlessWaiting(onBack),
-        onAbout = unlessWaiting(onAbout),
-        onTerms = unlessWaiting(onTerms),
-        onPrivacy = unlessWaiting(onPrivacy),
-        onSignIn = unlessWaiting {
+        onBack = onBack,
+        onAbout = onAbout,
+        onTerms = onTerms,
+        onPrivacy = onPrivacy,
+        onSignIn = {
             viewModel.onLeave()
             onSignIn()
         },
@@ -133,15 +133,20 @@ fun JoinScreen(
     onPrivacy: () -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
+    // Join.md:51: every way out refuses a press, undimmed, from 200ms after
+    // the press of Create account until its answer.
+    val held = rememberParticiple(state.inFlight)
+    BackHandler(enabled = held) {}
+    val unlessHeld: (() -> Unit) -> () -> Unit = { action -> { if (!held) action() } }
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
         topBar = {
             PageHeader(
-                onBack = onBack,
+                onBack = unlessHeld(onBack),
                 // Join.md:23 — the screen's one explanation, named for where it goes.
                 action = {
                     HelpDot(
-                        onHelp = onAbout,
+                        onHelp = unlessHeld(onAbout),
                         contentDescription = stringResource(R.string.join_help),
                         testTag = (JOIN / "header" / "help").tag,
                     )
@@ -163,7 +168,8 @@ fun JoinScreen(
             val edits = FieldEdits(onHandleChange, onEmailChange, onPasswordChange, onConfirmChange, onBirthDateChange)
             Fields(state, edits, onSubmit)
             Spacer(Modifier.height(24.dp))
-            Actions(state, onSubmit, onSignIn, onTerms, onPrivacy)
+            Actions(state, onSubmit, unlessHeld(onSignIn), unlessHeld(onTerms), unlessHeld(onPrivacy))
+            LegalDoorsFoot(JOIN / "legal", everyReader = true, held = held)
         }
     }
 }
@@ -193,7 +199,7 @@ private fun Actions(
             )
         }
         PublicLine()
-        // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:89-91): the line
+        // THE TERMS ARE ACCEPTED BY THE PRESS (Join.md:101-103): the line
         // stands directly above Create account, and no checkbox stands
         // anywhere on the form.
         LegalLine(
@@ -204,7 +210,8 @@ private fun Actions(
         )
         WaitingCommit(
             label = stringResource(R.string.join_create),
-            reason = stringResource(R.string.join_waiting),
+            reason = null,
+            spokenReason = stringResource(R.string.join_waiting),
             waiting = state.waiting,
             onCommit = onSubmit,
             inFlight = state.inFlight,
@@ -222,7 +229,7 @@ private fun Actions(
             testTag = (JOIN / "signInDoor").tag,
         )
         // The Privacy Policy is a notice, never part of the acceptance
-        // (Join.md:93): its own line at the form's foot.
+        // (Join.md:105): its own line at the form's foot.
         LegalLine(
             sentence = stringResource(R.string.join_privacy),
             door = stringResource(R.string.join_privacy_door),

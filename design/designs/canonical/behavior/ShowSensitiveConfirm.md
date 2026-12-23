@@ -27,3 +27,7 @@ WHEN a guest taps a veil's Show or a media veil's face -> the ask Join the conve
 ALWAYS no window opens for a reader whose Always unveil sensitive content is on, nothing being veiled for them
 
 ALWAYS feed.dialog.cancel, feed.dialog.show and feed.dialog.always stand one per row, end-aligned, in that order, as every dialog with three answers stands them (jakob 2026-12-21, V-a)
+
+WHEN tap the Show or the face of a comment's veil GIVEN the reader is a member and Always unveil sensitive content is off -> feed.dialog opens over the screen the veil stands on as over a post's veil, feed.dialog.title reading Show sensitive content? AND NEVER the comment unveils before an answer (jakob 2026-12-23, M2)
+
+WHEN press feed.dialog.show GIVEN the dialog rose from a comment's veil -> the dialog closes AND that comment unveils AND NEVER another comment or the post unveils (jakob 2026-12-23, M2)

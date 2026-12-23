@@ -375,6 +375,10 @@ data class Terms(val door: LegalDoor)
 @Serializable
 data class PrivacyPolicy(val door: LegalDoor)
 
+/** The Imprint, opened from [door] (Imprint.md). */
+@Serializable
+data class Imprint(val door: LegalDoor)
+
 /** The deletion's request screen (`DeleteAccount`), opened from the Settings row. */
 @Serializable
 data object DeleteAccount

@@ -13,14 +13,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -64,11 +64,18 @@ import com.cogra.core.designsystem.SelectableNames
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.rememberRowLineSlot
+import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
+import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
+import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
+import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
+import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -275,8 +282,8 @@ private const val POST_FROM_TAG_PREFIX = "tag:"
 fun postFromProfile(handle: String): String = "u:$handle"
 
 /**
- * The origin-naming table (`Back to Saved`, `Back to Notifications`); null for
- * the plain arrow. The stream holding one clip names where its door stood by
+ * The origin-naming table (`Back to Saved`, `Back to Notifications`); null where
+ * no origin is named. The stream holding one clip names where its door stood by
  * the same table (Reel.md:247). The page that opens as the landing after an
  * edit begun elsewhere than `postDetail.menuSheet` names where the edit began
  * by it too, `Back to History` or `Back to Saved` among them: the edit's return
@@ -300,9 +307,13 @@ internal fun postOriginBack(from: String?): String? = when {
     else -> null
 }
 
-/** The back arrow's spoken name: the origin's when one is named, else the plain `Back`. */
+/**
+ * The back arrow's spoken name: the origin's when one is named, else the
+ * feed's, which the origin table gives to a post opened from the feed and to
+ * one opened from a link (design/readme.md; PostDetail.md:75).
+ */
 @Composable
-private fun backLabel(named: String?): String = named ?: stringResource(R.string.content_back)
+private fun backLabel(named: String?): String = named ?: stringResource(R.string.content_trace_back_feed)
 
 /** The thread the detail raises over the post: the same sheet the feed raises. */
 @Composable
@@ -586,28 +597,14 @@ fun PostDetailScreen(
                         // arrived (HT-10).
                         isRefreshing = state.refreshing,
                         state = refreshState,
-                        enabled = pullArmed && !unresolved,
+                        enabled = pullArmed && post != null && !unresolved,
                         onRefresh = onRefresh,
                     ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     when {
                         unresolved -> NotFoundPage(comment = state.commentNotFound)
-                        state.transportFault != null && state.post == null -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            ErrorLine(R.string.content_error_transport, "detail_transport_error")
-                            TextButton(
-                                onClick = onRefresh,
-                                modifier = Modifier.testTag("detail_retry"),
-                            ) {
-                                Text(stringResource(R.string.content_retry))
-                            }
-                        }
+                        state.unreachable -> UnreachablePage(onRetry = onRefresh)
                         // Nothing held and nothing arrived: the reader opened
                         // a post this device has never read. The surface says
                         // what it is doing in a line of text — the boards
@@ -727,14 +724,44 @@ private fun NotFoundPage(comment: Boolean) {
     } else {
         R.string.content_post_not_found to "detail_not_found"
     }
-    EmptyState(
-        testTag = testTag,
-        title = stringResource(title),
-        // The screen's column stretches the state across its gutters.
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.x6, vertical = Space.x2),
-    )
+    ) {
+        // The screen's column stretches the state across its gutters.
+        EmptyState(testTag = testTag, title = stringResource(title), modifier = Modifier.fillMaxWidth())
+        LegalDoorsFoot(node = null)
+    }
+}
+
+/**
+ * NO ANSWER AT ALL, `PostUnreachable`: the post's first read reached no server
+ * and nothing is held, so the fault stands in the post's place over the one
+ * way on, Retry (PostUnreachable.md:3-11; its board's `16px 24px` column).
+ */
+@Composable
+private fun UnreachablePage(onRetry: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.x6, vertical = Space.x4),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+            ErrorLine(R.string.content_post_refresh_fault, "detail_transport_error")
+            CograButton(
+                text = stringResource(R.string.content_retry),
+                onClick = onRetry,
+                kind = ButtonKind.Outlined,
+                size = ButtonSize.Compact,
+                testTag = "detail_retry",
+                drawnBox = true,
+            )
+        }
+        LegalDoorsFoot(node = null)
+    }
 }
 
 /**
@@ -902,6 +929,7 @@ private fun PostDetailBody(
 
     PostBlockSeen(listState, post.id, seen, viewerUp = viewerAt != null)
 
+    val doorsStand = legalDoorsStand()
     // The post is a card here too, edge to edge — on the boards the post
     // wears the card and the thread stands in its own sheet over it, not as
     // a second half of this page.
@@ -914,7 +942,7 @@ private fun PostDetailBody(
         // padding `0 0 8px 0`): the clip, the newer-version line or the card
         // heads the column with no seam above it.
         contentPadding = PaddingValues(bottom = Space.x4),
-        verticalArrangement = Arrangement.spacedBy(Space.x2),
+        verticalArrangement = legalDoorsArrangement(doorsStand, Space.x2),
     ) {
         item(key = DETAIL_BLOCK_KEY) {
             // THE CLIP HEADS THE COLUMN, FLUSH ON THE CARD (ruling 100,
@@ -958,6 +986,7 @@ private fun PostDetailBody(
                 )
             }
         }
+        legalDoorsFoot(POST_DETAIL / "legal", doorsStand)
     }
 
     // Over everything, answering to nothing behind it.

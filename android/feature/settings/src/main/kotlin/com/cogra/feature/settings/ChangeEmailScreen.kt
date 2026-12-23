@@ -215,7 +215,8 @@ fun ChangeEmailScreen(
         Spacer(Modifier.height(24.dp))
         WaitingCommit(
             label = stringResource(R.string.change_email_commit),
-            reason = stringResource(R.string.change_email_reason),
+            reason = null,
+            spokenReason = stringResource(R.string.change_email_reason),
             waiting = state.waiting,
             onCommit = onCommit,
             inFlight = state.inFlight,

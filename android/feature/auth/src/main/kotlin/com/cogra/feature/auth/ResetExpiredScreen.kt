@@ -31,6 +31,7 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.token.Space
 
 /** ResetExpired's registered prefix (`nodes.json` `ResetExpired` → `reset`). */
@@ -51,7 +52,7 @@ fun ResetExpiredRoute(
 
 /**
  * ONE SCREEN FOR A USED AND AN EXPIRED LINK, never saying which and never
- * whose (ResetExpired.md:3-9): no header, no back arrow, no mark — a mail
+ * whose (ResetExpired.md:3-11): no header, no back arrow, no mark — a mail
  * link has no previous screen of ours — the blessed heading and paragraph,
  * and the pair following the words, `Reset your password` outlined over a
  * plain `Sign in`.
@@ -109,6 +110,7 @@ fun ResetExpiredScreen(onReset: () -> Unit, onSignIn: () -> Unit) {
                     )
                 }
             }
+            LegalDoorsFoot(RESET / "legal", everyReader = true)
         }
     }
 }

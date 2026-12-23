@@ -69,3 +69,7 @@ WHEN press Show my key GIVEN the phone's own unlock was cancelled -> the phone's
 ALWAYS deleteAccount.note ends with Your recovery code stops working once the account is gone. GIVEN User.deletionPath reads BY_LINK and the account has a recovery code (jakob 2026-12-21, K5; Z2-1)
 
 WHEN the board opens GIVEN User.deletionPath reads BY_LINK and the account has no recovery code -> deleteAccount.note ends with its seven days and the cancel from any device AND NEVER deleteAccount.note carries Your recovery code stops working once the account is gone. (jakob 2026-12-21, K5; Z2-1)
+
+WHEN the board opens GIVEN a browser whose storage cannot be read -> deleteAccount.export draws nothing AND NEVER the commitment waits on it (jakob 2026-12-23, M12)
+
+WHEN reading a key this device keeps fails GIVEN deleteAccount.export stands -> under deleteAccount.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER the commitment waits on it (jakob 2026-12-23, M12)

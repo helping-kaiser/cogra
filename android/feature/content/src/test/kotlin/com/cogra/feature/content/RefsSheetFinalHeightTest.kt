@@ -117,6 +117,39 @@ class RefsSheetFinalHeightTest {
         compose.onNodeWithTag("p_refs_rows_place").assertDoesNotExist()
     }
 
+    // RefsSheet.md:41 — the fault takes the rows' place and the sheet keeps the height it rose at.
+    @Test
+    fun theSheetKeepsItsHeightWhenTheRowsDoNotArrive() {
+        val gate = CompletableDeferred<Unit>()
+        reads.gate = gate
+        reads.answer = Outcome.Failed(IOException("offline"))
+        sheet(count = 2)
+        compose.onNodeWithTag("p_refs_rows_place").assertHeightIsEqualTo(48.dp * 2)
+        val waiting = compose.onNodeWithTag("p_refs_sheet").getUnclippedBoundsInRoot().height
+        gate.complete(Unit)
+        compose.onNodeWithTag("p_refs_error", useUnmergedTree = true).assertExists()
+        val faulted = compose.onNodeWithTag("p_refs_sheet").getUnclippedBoundsInRoot().height
+        assertThat(faulted).isEqualTo(waiting)
+    }
+
+    // RefsSheet.md:41, `RefsSheetRows` — 12 into the rows' place, the house line's noun form over an outlined Retry.
+    @Test
+    fun thePostsFaultNamesTheReferencesOverItsRetry() {
+        reads.answer = Outcome.Failed(IOException("offline"))
+        sheet(count = 4, registered = DataNode("postDetail.refsSheet"))
+        compose.onNodeWithTag("p_refs_error")
+            .assertTextEquals("Can't reach the server — references can't load right now.")
+        compose.onNodeWithTag("postDetail.refsSheet.fault").assertExists()
+        compose.onNodeWithTag("postDetail.refsSheet.fault.retry").assertTextEquals("Retry")
+        val place = compose.onNodeWithTag("p_refs_rows_place").getUnclippedBoundsInRoot()
+        val line = compose.onNodeWithTag("p_refs_error").getUnclippedBoundsInRoot()
+        val retry = compose.onNodeWithTag("postDetail.refsSheet.fault.retry").getUnclippedBoundsInRoot()
+        assertThat((line.top - place.top).value).isWithin(0.5f).of(12f)
+        assertThat((line.left - place.left).value).isWithin(0.5f).of(24f)
+        assertThat((retry.top - line.bottom).value).isWithin(0.5f).of(12f)
+        assertThat((retry.left - line.left).value).isWithin(0.5f).of(0f)
+    }
+
     @Test
     fun aCountOfZeroHoldsNoPlace() {
         sheet(count = 0)

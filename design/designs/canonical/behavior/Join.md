@@ -120,7 +120,7 @@ ALWAYS nothing on the form names an age or a date that would pass, the refusal i
 
 WHEN the registration is refused because the date of birth is under 18 -> the line You can't create an account. stands under the three date fields AND the three fields take the error state AND they keep what was typed and can be corrected AND NEVER an account is made (jakob 2026-12-04, B2; 2026-12-08, B4; 2026-12-21, O-B2)
 
-ALWAYS a refused date of birth is kept nowhere on the device, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold)
+ALWAYS CoGra keeps a refused date of birth nowhere on the device, the browser's own form memory being the reader's tool, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold; jakob 2026-12-23, M16)
 
 WHEN press Create account GIVEN Day, Month and Year name no date that exists -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-21, O-B3)
 
@@ -129,3 +129,21 @@ ALWAYS the date's line, You can't create an account. or That date doesn't exist.
 WHEN Join opens again in the same session GIVEN the reader left it by Already have an account? Sign in or the back arrow -> the Day, Month and Year fields are empty, as the Password and Repeat password fields are (jakob 2026-12-21, E4)
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, N7, L4)
+
+ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
+
+ALWAYS join.terms and join.privacy keep their own doors above join.legal
+
+WHEN tap Terms or join.legal.terms GIVEN another account is signed in behind the form -> the Terms page reads the version in force AND NEVER Accept stands on it (jakob 2026-12-23, M1)
+
+WHEN press Create account GIVEN Year is not four digits, or Day, Month or Year holds a character that is no digit -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-23, M17)
+
+WHEN press Create account GIVEN the date lies more than 120 years back -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-23, M17)
+
+WHEN Day, Month or Year is corrected so that the three name a date GIVEN That date doesn't exist. stands -> the line goes at once (jakob 2026-12-23, M17)
+
+WHEN typing in Day, Month or Year GIVEN You can't create an account. stands -> the line stands until the next press of Create account (jakob 2026-12-23, M17)
+
+WHEN the reader comes back from the Terms page, the Privacy page or About GIVEN the server refused the date -> Day, Month and Year hold the refused date, kept in memory only AND NEVER CoGra writes it to the device's storage (jakob 2026-12-23, M17)

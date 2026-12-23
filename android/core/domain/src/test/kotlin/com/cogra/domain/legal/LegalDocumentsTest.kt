@@ -42,4 +42,23 @@ class LegalDocumentsTest {
         assertThat(published("de").forReader("fr")).isNull()
         assertThat(emptyList<LegalText>().forReader("en")).isNull()
     }
+
+    @Test
+    fun theTwoTogetherAreTheGermanThenTheEnglish() {
+        fun together(texts: List<LegalText>) = texts.germanThenEnglish().map { it.language }
+        assertThat(together(published("en", "fr", "de"))).containsExactly("de", "en").inOrder()
+        assertThat(together(published("en-GB", "de-AT"))).containsExactly("de-AT", "en-GB").inOrder()
+        assertThat(together(published("en"))).containsExactly("en")
+        assertThat(together(emptyList())).isEmpty()
+    }
+
+    @Test
+    fun germanAndEnglishAreEachOthersOtherLanguage() {
+        fun other(texts: List<LegalText>, shown: String) = texts.inTheOtherLanguage(LegalText(shown, "shown"))?.language
+        assertThat(other(published("en", "de"), "en")).isEqualTo("de")
+        assertThat(other(published("en-GB", "de"), "de-AT")).isEqualTo("en-GB")
+        assertThat(other(published("en"), "en")).isNull()
+        assertThat(other(published("en", "fr"), "en")).isNull()
+        assertThat(other(published("fr", "en", "de"), "fr")).isNull()
+    }
 }

@@ -13,12 +13,14 @@ import { fakeIdentityStore } from "@/test/identity";
 import {
   fakeReveals,
   keyInDocument,
+  seedGoneAtTheRead,
   setClipboard,
   TEST_CODE,
   TEST_HEX,
   TEST_PEM,
   TEST_PEM_BODY,
   TEST_SEED,
+  unreadableStorage,
 } from "@/test/key-reveal";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -53,6 +55,8 @@ async function typeCode(value = TEST_CODE) {
   fireEvent.change(await screen.findByTestId(at("current.input")), { target: { value } });
 }
 const press = () => fireEvent.click(screen.getByTestId(at("show.action")));
+/** A read that finds the seed gone. */
+const noSeed = () => vi.fn(() => Promise.resolve({ kind: "noSeed" } as const));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -199,6 +203,25 @@ describe("a browser whose seed is sealed behind its backup", () => {
     expect(revealFromBackup).toHaveBeenCalledTimes(1);
     await act(async () => answer({ kind: "wrongCode" }));
   });
+
+  // YourKeyGate.md:45
+  it("no backup on the server: the line stands above Show my key and the field keeps what was typed", async () => {
+    renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }) });
+    await typeCode();
+    press();
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^There's no backup on the server to open\.$/);
+    expect(screen.getByTestId(at("current.input"))).toHaveValue(TEST_CODE);
+    expect(screen.getByTestId(at("show.action"))).toHaveTextContent(/^Show my key$/);
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a backup that breaks while opening frees Show my key and says the press did not land", async () => {
+    renderStep({ backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.reject(new Error("broke"))) }) });
+    await typeCode();
+    press();
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.getByTestId(at("show.action"))).not.toHaveAttribute("aria-busy");
+  });
 });
 
 describe("where there is nothing to show", () => {
@@ -209,10 +232,61 @@ describe("where there is nothing to show", () => {
   });
 
   it("a browser whose storage cannot be read draws no step", async () => {
-    const blocked = () => Promise.reject(new Error("storage blocked"));
-    renderStep({ identity: { ...fakeIdentityStore(), actorKey: blocked, actorSeed: blocked } });
+    renderStep({ identity: unreadableStorage() });
     await settle();
     expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+  });
+});
+
+// DeleteAccount.md:75, DeleteAccountPending.md:39, SignOutConfirm.md:67: the
+// line Your key reads for the same failure, under the lead.
+describe("a kept key whose read fails", () => {
+  const FAULT = "key-step-fault";
+
+  it("a seed gone at the read, no key left: the line alone under the lead", async () => {
+    renderStep({ identity: seedGoneAtTheRead("none") });
+    expect(await screen.findByTestId(FAULT)).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    await settle();
+    expect(screen.getByTestId(FAULT).previousElementSibling).toBe(screen.getByTestId(at("lead")));
+    expect(screen.getByRole("alert")).toBe(screen.getByTestId(FAULT));
+    expect(screen.queryByTestId(at("sealed"))).not.toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a seed gone into its backup: the line, and the gate that still opens the key", async () => {
+    renderStep({ identity: seedGoneAtTheRead("sealed"), backup: fakeReveals({ revealRetained: noSeed() }) });
+    expect(await screen.findByTestId(at("sealed"))).toBeInTheDocument();
+    expect(screen.getByTestId(FAULT)).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    expect(keyInDocument()).toBe(false);
+    // The read's line is not the gate's: typing brings no second one, and a press ends it.
+    await typeCode();
+    expect(screen.getAllByRole("alert")).toEqual([screen.getByTestId(FAULT)]);
+    press();
+    expect(await screen.findByTestId(at("hex.value"))).toHaveTextContent(TEST_HEX);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the storage fails at the read", { identity: () => seedGoneAtTheRead("unreadable") }],
+    ["the read breaks", { backup: fakeReveals({ revealRetained: vi.fn(() => Promise.reject(new Error("broke"))) }) }],
+  ])("%s: the page's own line, and no gate", async (_case, { identity, backup }: { identity?: () => IdentityStore; backup?: BackupManager }) => {
+    renderStep({ seed: TEST_SEED, identity: identity?.(), backup });
+    expect(await screen.findByTestId(FAULT)).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.getByTestId(at("lead"))).toBeInTheDocument();
+    expect(screen.queryByTestId(at("show"))).not.toBeInTheDocument();
+    expect(keyInDocument()).toBe(false);
+  });
+
+  it("a seed gone and the storage with it still reads the line", async () => {
+    renderStep({ identity: seedGoneAtTheRead("unreadable"), backup: fakeReveals({ revealRetained: noSeed() }) });
+    expect(await screen.findByTestId(FAULT)).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    await settle();
+    expect(screen.getByTestId(FAULT)).toBeInTheDocument();
+  });
+
+  it("stands under This device won't keep it. where that line stands", async () => {
+    renderStep({ identity: seedGoneAtTheRead("none"), unkept: true });
+    expect((await screen.findByTestId(FAULT)).previousElementSibling).toBe(screen.getByTestId(at("unkept")));
   });
 });
 

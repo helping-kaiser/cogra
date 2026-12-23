@@ -15,8 +15,8 @@
 package com.cogra.feature.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -45,6 +45,8 @@ import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograMark
+import com.cogra.core.designsystem.v2.atom.LegalDoorsAlone
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.settings.EmailChangeLinkState
@@ -194,7 +196,7 @@ fun ChangeEmailLinkedScreen(
     onSignIn: (holdsLink: Boolean) -> Unit,
     onRetry: () -> Unit = {},
 ) {
-    val words = landing.words() ?: return
+    val words = landing.words() ?: return LegalDoorsAlone(Page / "legal")
     Scaffold(modifier = Modifier.dataNodeSurface()) { padding ->
         Column(
             modifier = Modifier
@@ -203,8 +205,8 @@ fun ChangeEmailLinkedScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
+            Spacer(Modifier.weight(1f))
             if (words.mark) {
                 CograMark(size = 56.dp, modifier = Modifier.dataNode(Page / "mark"))
             }
@@ -247,6 +249,7 @@ fun ChangeEmailLinkedScreen(
                     .padding(top = 24.dp)
                     .dataNode(Page / "onward"),
             )
+            LegalDoorsFoot(Page / "legal", Modifier.padding(bottom = 32.dp), top = 0.dp)
         }
     }
 }

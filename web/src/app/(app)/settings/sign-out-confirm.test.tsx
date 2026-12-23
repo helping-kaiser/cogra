@@ -6,10 +6,20 @@ import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
+import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
-import { fakeReveals, keyInDocument, setClipboard, TEST_CODE, TEST_HEX, TEST_PEM, TEST_SEED } from "@/test/key-reveal";
+import {
+  fakeReveals,
+  keyInDocument,
+  setClipboard,
+  TEST_CODE,
+  TEST_HEX,
+  TEST_PEM,
+  TEST_SEED,
+  unreadableStorage,
+} from "@/test/key-reveal";
 import { renderWithProviders } from "@/test/providers";
 import { SignOutConfirm } from "./sign-out-confirm";
 import type { LockFault } from "./sign-out-locked";
@@ -21,7 +31,19 @@ function renderDialog(fault: LockFault | null) {
 }
 
 /** The dialog over an account whose key this browser holds: retained by default, sealed with `sealed`. */
-function renderWithKey({ sealed = false, backup = fakeReveals(), ...props }: { sealed?: boolean; backup?: ReturnType<typeof fakeReveals>; pressed?: "lock"; slow?: boolean; fault?: LockFault } = {}) {
+function renderWithKey({
+  sealed = false,
+  backup = fakeReveals(),
+  identity = fakeIdentityStore({ keyOnDevice: true, seed: sealed ? null : TEST_SEED }),
+  ...props
+}: {
+  sealed?: boolean;
+  backup?: ReturnType<typeof fakeReveals>;
+  identity?: IdentityStore;
+  pressed?: "lock";
+  slow?: boolean;
+  fault?: LockFault;
+} = {}) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const answers = { onMakeCode: vi.fn(), onLock: vi.fn(), onErase: vi.fn(), onDismiss: vi.fn() };
@@ -29,7 +51,7 @@ function renderWithKey({ sealed = false, backup = fakeReveals(), ...props }: { s
     <SignOutConfirm
       {...answers}
       {...props}
-      store={fakeIdentityStore({ keyOnDevice: true, seed: sealed ? null : TEST_SEED })}
+      store={identity}
       backup={backup}
     />,
     { store },
@@ -123,6 +145,40 @@ describe("the sign-out dialog's key step", () => {
     expect(keyInDocument()).toBe(false);
     fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
     expect(await screen.findByTestId("settings.dialog.export.hex.value")).toHaveTextContent(TEST_HEX);
+  });
+
+  /** Every answer is live and acts at its press. */
+  function pressEach({ onMakeCode, onLock, onErase }: Pick<ReturnType<typeof renderWithKey>, "onMakeCode" | "onLock" | "onErase">) {
+    for (const [answer, act] of [
+      ["recovery", onMakeCode],
+      ["lock", onLock],
+      ["erase", onErase],
+    ] as const) {
+      fireEvent.click(screen.getByTestId(`settings.dialog.${answer}`));
+      expect(act).toHaveBeenCalledTimes(1);
+    }
+  }
+
+  // SignOutConfirm.md:65
+  it("draws nothing where the browser's storage cannot be read, and holds no answer", async () => {
+    const answers = renderWithKey({ identity: unreadableStorage() });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId("settings.dialog.export")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    pressEach(answers);
+  });
+
+  // SignOutConfirm.md:67
+  it("says under the lead that a kept key could not be read, and holds no answer", async () => {
+    const answers = renderWithKey({
+      backup: fakeReveals({ revealRetained: vi.fn(() => Promise.resolve({ kind: "noSeed" } as const)) }),
+    });
+    const line = await screen.findByTestId("key-step-fault");
+    expect(line).toHaveTextContent(/^This browser no longer holds your key\.$/);
+    expect(line.previousElementSibling).toBe(screen.getByTestId("settings.dialog.export.lead"));
+    expect(screen.getByTestId("settings.dialog")).toContainElement(line);
+    expect(keyInDocument()).toBe(false);
+    pressEach(answers);
   });
 
   // JoinPrompt.jsx `DialogSurface`: a dialog with a step scrolls inside its

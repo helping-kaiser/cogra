@@ -82,11 +82,20 @@ commitments, not the seal
 The key leaves the device only when its holder asks it to — on the
 `KeyExport` screen, or in the key step (`KeyStep`) of the surfaces
 that can leave the key behind: signing out without a backup, the
-deletion request and its grace page. Both are gated on
-`BiometricPrompt` with the device credential, over a `FLAG_SECURE`
-window ([auth.md "Key export"](auth.md#key-export)), and never send
-it over the wire. One holder, `KeyExportViewModel`, keeps a shown key
-in memory only, until its surface closes or the active account changes.
+deletion request, its grace page and the frozen screen. Both are gated
+on `BiometricPrompt` with the device credential, over a `FLAG_SECURE`
+window ([auth.md "Key export"](auth.md#key-export)), and never send it
+over the wire. `KeyExport` opens once the unlock has passed on the page
+that leads to it, and shows the key at once; the pass is spent by the
+opening and is worth nothing to a later process, so a page the system
+restores asks for its own. A kept key that will not open is said in
+one line, the same on `KeyExport` and in the step, and no unlock is
+asked where the store already says so; the frozen screen draws no step
+then. Without a key here the step draws nothing and `KeyExport` leads
+with the notice to restore it. A store that cannot be read at all draws
+no step, and behind the unlock leaves the button that asks again. One
+holder, `KeyExportViewModel`, keeps a shown key in memory only, until
+its surface closes or the active account changes.
 The step reports nothing to the surface it stands on, so none of that
 surface's acts can wait on the unlock or on a copy. The same gate
 stands in front of replacing the recovery code, so no single tap
@@ -377,7 +386,10 @@ exists anywhere: an anonymous read simply carries no
 token. The reset mail's `/reset?token=` link lands on `ResetNew`
 as an App Link, which reads the link first
 (`passwordResetLinkCheck`) and opens `ResetExpired` in its place for a
-link already used or past its time; the verification mail's `/verify?token=` link
+link already used or past its time. A check with no answer, an answered
+fault or the rate limit's refusal stands in the form's place over `Retry`,
+which checks the same link again: the form stands only on a live link. The
+verification mail's `/verify?token=` link
 lands on `VerifyEmail`, which sends the token at once and pokes an
 applicant's poll/sign loop into an immediate pass, so the verified state
 shows without a refresh.
@@ -461,44 +473,75 @@ an `Undo` fills them again without a read.
 
 ### The legal pages
 
-The Terms and the Privacy Policy are one reading page (`feature:legal`),
-opened from the join form's two legal lines and from the Settings rows.
-**The text is the API's, never the app's**: `Query.legalDocument`
-([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
-read that brings none says so over `Retry`. The reader gets the version in
-force, in the app's language where it is published and in English otherwise
-(`core:domain`, `forReader`).
+The Terms, the Privacy Policy and the Imprint are one reading page
+(`feature:legal`), opened from the join form's two legal lines, from the
+Settings rows, from each other's text and from the line of doors below. **The text is the API's, never the app's**:
+`Query.legalDocument` ([api-spec.md "Legal texts"](api-spec.md#legal-texts))
+serves it. A read that brings none says why over `Retry`, a server out of
+reach apart from one that answered with an error. The reader gets the version
+in force, in the app's language where it is published and in English
+otherwise (`core:domain`, `forReader`); one line above the text swaps between
+the German and the English of the same version, with nothing read again. The
+Imprint, titled `Impressum`, is one text for every reader: the German, then the
+English (`germanThenEnglish`), with no language line and no `Contents` row.
 
 The body is Markdown, drawn in Compose by
 [multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
 over JetBrains' parser. It draws the set the web draws
 ([web.md "The legal pages"](web.md#the-legal-pages)), and what it has no
 drawing for keeps its words the same way. The library's defaults drop some
-of them (raw HTML, a picture's description, a long table cell), so
-`feature:legal` fills its inline and component hooks. Links leave the app
-through Compose's `LinkAnnotation.Url`; a target inside the page is plain
-words.
+of them (raw HTML, a picture's description), so `feature:legal` writes every
+block's words itself (`LegalInline`) and hands them to the library's component
+hooks. A table is stacked at every width, each cell under its column's name.
+
+`LegalOutline` reads the page's plan from the parsed text: what stands before
+the sections, the sections, and each heading's address in GitHub's form
+(`#2-what-you-do`), which is how a text links into itself. The text's own list
+of contents, a heading over nothing but such links, is not drawn: a folded
+`Contents` row stands in its place, one jump for each section. A jump scrolls
+the page and puts the focus on the heading; it is no navigation, so Back
+leaves the page.
+
+A link to `/terms`, `/privacy` or `/imprint` opens that page in the app over the one it
+stands on. Any other address, a mail address written bare among them, leaves
+the app through Compose's `LinkAnnotation.Url`. A target the text has no
+section for, and any scheme but `http`, `https` and `mailto`, is plain words.
+
+**The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
+`LegalDoors` in `core:designsystem`) stands on the signed-out screens. The
+shell hands it the session and the press through `LocalLegalDoors`; each screen
+says where it stands and when it holds. A page that ends carries it at its foot
+(`LegalDoorsFoot`, `legalDoorsFoot` in a lazy list), a list that never ends as
+the last line of its collapsing top (`LegalDoorsTop`). A legal page opens over
+the screen the line stands on, whose back stack entry keeps its ViewModel and
+its saved state, so Back finds the form and the scroll as they were left. On a
+legal page its own door returns it to its top.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
-names the back arrow: a plain `Back` over the join form, `Back to settings`
-over Settings. The join form's fields, passwords and date of birth included,
-stay in its own ViewModel under the page: in memory, never saved.
+names the back arrow: a plain `Back` over the join form and over the other
+legal page, `Back to settings` over Settings. With nothing beneath it, the
+arrow opens the app's root, the feed signed in and the landing signed out. The
+join form's fields, passwords and date of birth included, stay in its own
+ViewModel under the page: in memory, never saved.
 
 **A Terms version that waits for the account** (`User.termsToAccept`) is the
 text the Terms page shows, with `Accept` at its end
 (`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
 text and what waits, so the text never stands without its question; signed
-out, and on the Privacy Policy, no account is asked for. The press names the
+out, on the Privacy Policy, and from the join form whoever is signed in behind
+it, no account is asked for. The press names the
 version shown, and an accepted one returns the reader to the page's door,
 whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
-result, the join form has it on the shell's. A press that fails keeps the text
-and says why above `Accept`; one refused because CoGra announced a newer
-version reads that text in place, from its top, and says nothing.
+result, the other doors have it on the shell's. A press that fails keeps the
+text and says why above `Accept`; one refused because CoGra announced a newer
+version reads that text in place, from its top with the focus on the page's
+title, and says nothing.
 
 The press belongs to the app, not to the page (`TermsAcceptance`,
 `core:domain`): going back never calls it off. An acceptance that lands after
 the page was left is said on the shell's snackbar wherever the reader is, to
-the account that pressed and to no other, and moves nobody.
+the account that pressed and to no other, and moves nobody. A Terms page still
+open for the accepted version drops its `Accept`.
 
 ### A citation's pair
 

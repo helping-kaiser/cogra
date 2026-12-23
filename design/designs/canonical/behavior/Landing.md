@@ -59,3 +59,7 @@ WHEN Landing opens -> NEVER Landing carries a field, a form or a box to tick (ja
 WHEN Landing opens -> NEVER Landing asks for anything: no consent banner, no permission, no install prompt opened by itself, no sign-up (jakob 2026-12-21, L1-10)
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size (jakob 2026-12-21, L1-11)
+
+ALWAYS landing.foot.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, after landing.foot.about in the same foot (jakob 2026-12-22)
+
+WHEN press landing.foot.legal.imprint, landing.foot.legal.privacy or landing.foot.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns Landing (jakob 2026-12-22)

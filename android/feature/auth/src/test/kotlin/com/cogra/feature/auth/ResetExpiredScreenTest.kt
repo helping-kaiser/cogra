@@ -39,19 +39,16 @@ class ResetExpiredScreenTest {
 
     @Test
     fun oneScreenNeverSayingWhichHappenedOrWhose() {
-        // ResetExpired.md:3, :7, :9.
+        // ResetExpired.md:5, :9, :11.
         compose.setContent { ResetExpiredScreen(onReset = {}, onSignIn = {}) }
         tag("reset.title").assertTextEquals("This link doesn't work anymore")
         tag("reset.title").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        tag("reset.body").assertTextEquals(
-            "It may have expired or already been used. A reset link works once and expires after 15 minutes — " +
-                "ask for a fresh one.",
-        )
+        tag("reset.body").assertTextEquals("A reset link works once and expires after 15 minutes.")
     }
 
     @Test
     fun noHeaderNoBackArrowNoMark() {
-        // ResetExpired.md:5.
+        // ResetExpired.md:7.
         compose.setContent { ResetExpiredScreen(onReset = {}, onSignIn = {}) }
         compose.onNode(hasContentDescription("Back")).assertDoesNotExist()
         absent("reset.header")
@@ -60,7 +57,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun resetYourPasswordStandsOverAPlainSignInBelowTheWords() {
-        // ResetExpired.md:11-17.
+        // ResetExpired.md:13-17.
         var resets = 0
         var signIns = 0
         compose.setContent { ResetExpiredScreen(onReset = { resets++ }, onSignIn = { signIns++ }) }
@@ -85,7 +82,7 @@ class ResetExpiredScreenTest {
 
     @Test
     fun resetNewStandsBareWhileItsLinkIsCheckedAndOpensNoFormOnASpentOne() {
-        // ResetNew.md:43 — the form never stands for a spent link.
+        // ResetNew.md:59 — the form never stands for a spent link.
         val answer = CompletableDeferred<Outcome<Boolean>>()
         val account = object : ThrowingAccountRepository() {
             override suspend fun passwordResetLinkCheck(token: String): Outcome<Boolean> = answer.await()

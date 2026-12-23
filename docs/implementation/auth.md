@@ -703,11 +703,11 @@ their approved Registration lands.
 
 ### Accepting the Terms
 
-The Terms and the Privacy Policy are published in numbered versions,
-their text served by the API (`legalDocument`,
+The Terms, the Privacy Policy and the Imprint are published in numbered
+versions, their text served by the API (`legalDocument`,
 [api-spec.md "Legal texts"](api-spec.md#legal-texts)). Each version
 has the moment CoGra announced it and the day it applies from. The
-Terms are accepted; the Privacy Policy is a notice and never is.
+Terms are accepted; the Privacy Policy and the Imprint never are.
 
 - **At registration.** Creating the account accepts the Terms version
   in force at that moment, written in the registration's transaction.

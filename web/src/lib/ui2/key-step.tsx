@@ -71,6 +71,11 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
   }
 }
 
+async function readCustody(store: IdentityStore): Promise<Custody> {
+  const [seed, key] = await Promise.all([store.actorSeed(), store.actorKey()]);
+  return seed !== null ? "retained" : key !== null ? "sealed" : "none";
+}
+
 /** What the gate draws and answers with. */
 export type KeyGateState = {
   readonly code: string;
@@ -96,6 +101,8 @@ export function useKeyReveal({
   readonly custody: Custody | null;
   readonly secrets: readonly ExportedSecret[] | null;
   readonly gate: KeyGateState;
+  /** Why the kept seed, read without a gate, showed nothing (YourKey.md:41); null otherwise. */
+  readonly readFault: string | null;
 } {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -109,14 +116,16 @@ export function useKeyReveal({
   const [secrets, setSecrets] = useState<readonly ExportedSecret[] | null>(null);
   /** `length` re-checks live; `wrong` stands until the next press. */
   const [fieldLine, setFieldLine] = useState<{ kind: "length" | "wrong"; text: string } | null>(null);
-  const [fault, setFault] = useState<string | null>(null);
+  /** Which reveal the line answers: the kept seed's own read, or a press of the gate. */
+  const [fault, setFault] = useState<{ of: "read" | "gate"; text: string } | null>(null);
 
   const reveal = useCallback(
-    async (run: () => Promise<RevealResult>) => {
+    async (of: "read" | "gate", run: () => Promise<RevealResult>) => {
       setBusy(true);
       setFieldLine(null);
       setFault(null);
-      const result = await run();
+      // A reveal that breaks is a failed one: it says its line and frees the press.
+      const result = await run().catch((cause: unknown): RevealResult => ({ kind: "failed", cause }));
       setBusy(false);
       if (result.kind === "revealed") {
         setSecrets(result.secrets);
@@ -128,11 +137,14 @@ export function useKeyReveal({
       if (line !== null && "field" in line) {
         setFieldLine({ kind: line.field === CODE_LENGTH ? "length" : "wrong", text: line.field });
       } else if (line !== null) {
-        setFault(line.fault);
+        setFault({ of, text: line.fault });
       }
       if (result.kind === "noSeed") {
-        const [seed, key] = await Promise.all([store.actorSeed(), store.actorKey()]);
-        setCustody(seed !== null ? "retained" : key !== null ? "sealed" : "none");
+        try {
+          setCustody(await readCustody(store));
+        } catch {
+          // Storage gone with the seed: custody stays as last read, under the line.
+        }
       }
     },
     [store],
@@ -140,13 +152,12 @@ export function useKeyReveal({
 
   useEffect(() => {
     let live = true;
-    void Promise.all([store.actorSeed(), store.actorKey()]).then(
-      ([seed, key]) => {
+    void readCustody(store).then(
+      (read) => {
         if (!live) return;
-        const read: Custody = seed !== null ? "retained" : key !== null ? "sealed" : "none";
         setCustody(read);
         // YourKey.md: a browser that still keeps the seed asks nothing first.
-        if (read === "retained") void reveal(() => backup.revealRetained());
+        if (read === "retained") void reveal("read", () => backup.revealRetained());
       },
       () => {
         // Storage this browser blocks: custody stays unread and nothing is shown.
@@ -170,13 +181,14 @@ export function useKeyReveal({
       setFieldLine({ kind: "length", text: CODE_LENGTH });
       return;
     }
-    void reveal(() => backup.revealFromBackup(code));
+    void reveal("gate", () => backup.revealFromBackup(code));
   };
 
   return {
     custody,
     secrets,
-    gate: { code, onCode, onSubmit, busy, fieldLine: fieldLine?.text ?? null, fault },
+    gate: { code, onCode, onSubmit, busy, fieldLine: fieldLine?.text ?? null, fault: fault?.of === "gate" ? fault.text : null },
+    readFault: fault?.of === "read" ? fault.text : null,
   };
 }
 
@@ -318,6 +330,8 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
+  /** The frozen screen has no words for a failed read (AccountFrozen.md): the step then draws nothing of it. */
+  quietReadFault?: boolean;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -325,8 +339,11 @@ type KeyStepProps = {
 
 /**
  * The key step: the lead over the key, or over the gate where the seed is
- * sealed. It draws nothing on a browser that holds no key, and nothing until
- * there is a key or a gate to stand under the lead.
+ * sealed. Where reading the kept key fails, the line `Your key` reads for that
+ * failure stands under the lead (DeleteAccount.md:75, DeleteAccountPending.md:39,
+ * SignOutConfirm.md:67). It draws nothing on a browser that holds no key or
+ * whose storage cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
+ * SignOutConfirm.md:65), and nothing until there is something under the lead.
  */
 export function KeyStep(props: KeyStepProps) {
   // The key is one account's. Keyed by it, the step starts over when the active
@@ -337,10 +354,18 @@ export function KeyStep(props: KeyStepProps) {
   return <AccountKeyStep key={account} {...props} />;
 }
 
-function AccountKeyStep({ node, className = "", unkept = false, store = identityStore, backup }: KeyStepProps) {
-  const { custody, secrets, gate } = useKeyReveal({ store, backup });
+function AccountKeyStep({
+  node,
+  className = "",
+  unkept = false,
+  quietReadFault = false,
+  store = identityStore,
+  backup,
+}: KeyStepProps) {
+  const { custody, secrets, gate, readFault } = useKeyReveal({ store, backup });
+  const line = quietReadFault ? null : readFault;
   const { copy, answer } = useKeyCopy("key-step-snackbar");
-  if (secrets === null && custody !== "sealed") return null;
+  if (secrets === null && custody !== "sealed" && line === null) return null;
   return (
     <>
       <div className={`flex flex-col gap-3 text-left ${className}`} {...testAttributes(node)}>
@@ -352,9 +377,13 @@ function AccountKeyStep({ node, className = "", unkept = false, store = identity
             {UNKEPT}
           </p>
         )}
-        {secrets !== null ? (
-          secrets.map((secret) => <KeyEncodings key={secret.kind} secret={secret} onCopy={copy} node={node} />)
-        ) : (
+        {line !== null && (
+          <p role="alert" data-testid="key-step-fault" className="m-0 text-body-medium text-error">
+            {line}
+          </p>
+        )}
+        {secrets?.map((secret) => <KeyEncodings key={secret.kind} secret={secret} onCopy={copy} node={node} />)}
+        {secrets === null && custody === "sealed" && (
           <>
             <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "sealed"))}>
               {SEALED_LINE}

@@ -11,3 +11,7 @@ WHEN typing in New password or Repeat password GIVEN reset.confirm.support reads
 ALWAYS Set the new password stands live, the retry
 
 ALWAYS the screen carries no header and no back arrow, as ResetNew
+
+ALWAYS reset.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press reset.legal.imprint, reset.legal.privacy or reset.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)

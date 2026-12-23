@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.v2.atom.GraphGlyph
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.MarkKind
 import com.cogra.core.designsystem.v2.atom.NodeMark
 import com.cogra.core.designsystem.v2.atom.QuotedRow
@@ -71,18 +73,24 @@ internal data class TraceEnd(val kind: TraceThingKind, val src: String?, val nam
 
 /**
  * The drill-down's column — the read surface's own gutter, `8 16 0` with 12
- * between its children (`ScoreColumn`), scrolling under the header.
+ * between its children (`ScoreColumn`), scrolling under the header; the legal
+ * doors end it for a guest.
  */
 @Composable
 internal fun ScoreColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x4),
-        verticalArrangement = Arrangement.spacedBy(Space.x3),
-        content = content,
-    )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Space.x3),
+            content = content,
+        )
+        LegalDoorsFoot(DataNode("feedEntry.legal"), top = Space.x3 + Space.x6)
+    }
 }
 
 private fun TraceThingKind.mark(): MarkKind = when (this) {

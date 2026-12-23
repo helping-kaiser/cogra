@@ -18,13 +18,14 @@
     <string name="restore_explainer">Enter your recovery code to bring your actor key onto this device. Your posts and relationships all flow from it.</string>
     <string name="restore_code">Recovery code</string>
     <string name="restore_submit">Restore</string>
+    <string name="restore_waiting">Waiting for your recovery code</string>
     <string name="restore_malformed">A recovery code is 26 letters and digits — check for missing ones.</string>
     <string name="restore_wrong_code">The code doesn\'t open your backup. Check it character by character.</string>
     <string name="restore_no_backup">This account has no key backup. Without one, the actor can\'t be restored.</string>
 
     <!-- Reset (Reset.dc.html, Reset.md). copy-voice: "The reset", RATE_LIMITED. -->
     <string name="reset_title">Reset your password</string>
-    <string name="reset_body">Enter the email you signed up with and we send a reset link. Resetting the password signs out every device.</string>
+    <string name="reset_body">Resetting the password signs out every device.</string>
     <string name="reset_request">Send reset link</string>
     <string name="reset_in_flight">Sending reset link…</string>
     <string name="reset_waiting">Waiting for your email</string>
@@ -36,14 +37,14 @@
 
     <!-- ResetExpired (ResetExpired.dc.html, ResetExpired.md). copy-voice: "A spent or expired reset link". -->
     <string name="reset_expired_title">This link doesn\'t work anymore</string>
-    <string name="reset_expired_body">It may have expired or already been used. A reset link works once and expires after 15 minutes — ask for a fresh one.</string>
+    <string name="reset_expired_body">A reset link works once and expires after 15 minutes.</string>
     <string name="reset_expired_again">Reset your password</string>
     <string name="reset_expired_sign_in">Sign in</string>
 
 
     <!-- ResetNew (ResetNew.dc.html, ResetNew.md). copy-voice: "Reset your password", the refusals. -->
     <string name="reset_new_title">Set a new password</string>
-    <string name="reset_new_body">Setting a new password signs out every device. You sign in again with the new one.</string>
+    <string name="reset_new_body">Setting a new password signs out every device.</string>
     <string name="reset_new_password_label">New password</string>
     <string name="reset_new_hint">At least 12 characters.</string>
     <string name="reset_new_confirm">Repeat password</string>
@@ -58,6 +59,9 @@
     <string name="reset_new_no_answer">That didn\'t send. Try again.</string>
     <string name="reset_new_rate_limited">Too many tries. Wait a little, then try again.</string>
     <string name="reset_new_not_through">That didn\'t go through. Try again.</string>
+    <!-- ResetNew.md:9-15: the link's check that did not answer with the link (jakob 2026-11-13, N9). -->
+    <string name="reset_new_unchecked">Can\'t reach the server — this link can\'t be checked right now.</string>
+    <string name="reset_new_retry">Retry</string>
 
     <string name="error_transport">Can\'t reach the server. Check your connection and try again.</string>
     <!-- SignIn.md:75: no answer reached the device; Sign in is the retry. -->

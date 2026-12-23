@@ -77,6 +77,9 @@ data class PostDetailUiState(
      */
     val unresolved: Boolean get() = notFound || commentNotFound
 
+    /** The first read reached no server and nothing is held (PostUnreachable.md:3). */
+    val unreachable: Boolean get() = transportFault != null && post == null
+
     /** The thread may stand over the post: it is there, and so is any comment to land on. */
     val threadMayOpen: Boolean get() = !unresolved && !landingPending
 }
@@ -282,10 +285,8 @@ class PostDetailViewModel @Inject constructor(
                         }
                     }
                 }
-                is Outcome.Refused -> _state.update {
-                    it.copy(loading = false, refreshing = false, notFound = true)
-                }
-                is Outcome.Failed -> _state.update {
+                // A refusal is no answer about the post, so never the answer no.
+                is Outcome.Refused, is Outcome.Failed -> _state.update {
                     it.copy(loading = false, refreshing = false, transportFault = TransportFault.REFRESH)
                 }
             }

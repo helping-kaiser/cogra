@@ -40,8 +40,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.v2.atom.DeletionBand
 import com.cogra.core.designsystem.v2.atom.HouseSwitch
 import com.cogra.core.designsystem.v2.atom.InlineAction
@@ -75,7 +77,8 @@ data class SettingsDoors(
     val onBack: () -> Unit = {},
     /** The interim backup route (DRIFT: the SettingsBackup* boards are the backup-replacement packet's). */
     val onOpenBackup: () -> Unit = {},
-    val onExportKey: () -> Unit = {},
+    /** Your key: whether the phone's own unlock passed on this page; without a key here none is asked. */
+    val onExportKey: (unlocked: Boolean) -> Unit = {},
     val onOpenKeyCeremony: () -> Unit = {},
     val onChangePassword: () -> Unit = {},
     val onChangeHandle: () -> Unit = {},
@@ -91,6 +94,7 @@ data class SettingsDoors(
     val onContact: () -> Unit = {},
     val onOpenPrivacy: () -> Unit = {},
     val onOpenTerms: () -> Unit = {},
+    val onOpenImprint: () -> Unit = {},
     /** The Delete account row's two doors: the request screen, or the grace page. */
     val onOpenDeletion: (DeletionDoor) -> Unit = {},
     /** The kept picks' review, reopened from the Key backup group (Settings.md:83). */
@@ -241,6 +245,7 @@ fun SettingsScreen(
     hidden: HiddenSet? = null,
     /** The key step in `Sign out without a backup?`; it answers nothing back. */
     keyStep: @Composable () -> Unit = {},
+    keyGate: KeyGate = rememberKeyGate(),
 ) {
     val snackbar = remember { SnackbarHostState() }
     val hiddenAccounts = rememberHiddenAccounts(hidden, snackbar)
@@ -276,7 +281,7 @@ fun SettingsScreen(
             ReadingGroup(state, actions, readingFocus)
             PeopleGroup(hiddenAccounts)
             SensitiveGroup(state, actions, focus.unveil)
-            BackupGroup(state, doors)
+            BackupGroup(state, doors, keyGate)
             ClearingGroup(state, actions, focus.erase, ClearingInView(clearingInView, scroll, onClearingShown))
             SessionsGroup(state, actions, focus.sessions)
             CredentialsGroup(state, doors)
@@ -639,8 +644,20 @@ private fun SensitiveGroup(state: SettingsUiState, actions: SettingsActions, unv
     )
 }
 
+/**
+ * The recovery code, the key and the kept picks. The `Your key` row asks the
+ * phone's own unlock over this page and opens the key once it passes; a
+ * cancelled one leaves the page as it was (Settings.md:75-79). With no key
+ * here there is nothing to unlock, and the page opens to say so (:85).
+ */
 @Composable
-private fun BackupGroup(state: SettingsUiState, doors: SettingsDoors) {
+private fun BackupGroup(state: SettingsUiState, doors: SettingsDoors, keyGate: KeyGate) {
+    val gate = rememberKeyGateRunner(keyGate)
+    val unlockSubtitle = stringResource(R.string.key_gate_export)
+    KeyGateWarning(gate)
+    val onYourKey = {
+        if (state.actorKeyHere) gate.run(unlockSubtitle) { doors.onExportKey(true) } else doors.onExportKey(false)
+    }
     val group = Page / "backup"
     val notMade = stringResource(R.string.settings_backup_not_made)
     val made = state.account?.keyBackupCreatedAt
@@ -669,7 +686,7 @@ private fun BackupGroup(state: SettingsUiState, doors: SettingsDoors) {
                     label = stringResource(R.string.settings_backup_key),
                     status = if (beforeCeremony) notMade else null,
                     kind = SettingsRowKind.Opens,
-                    onClick = if (beforeCeremony) doors.onOpenKeyCeremony else doors.onExportKey,
+                    onClick = if (beforeCeremony) doors.onOpenKeyCeremony else onYourKey,
                     node = group / "key",
                 )
             },
@@ -940,6 +957,7 @@ private fun AboutGroup(versionName: String, doors: SettingsDoors) {
             ),
             row(R.string.settings_about_privacy, "privacy", onClick = doors.onOpenPrivacy),
             row(R.string.settings_about_terms, "terms", onClick = doors.onOpenTerms),
+            row(R.string.settings_about_imprint, "imprint", onClick = doors.onOpenImprint),
         ),
     )
 }

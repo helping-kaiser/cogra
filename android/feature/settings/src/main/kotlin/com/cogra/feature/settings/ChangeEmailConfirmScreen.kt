@@ -401,7 +401,8 @@ private fun CodeAndCommit(state: ConfirmEmailUiState, email: String, onCode: (St
         Spacer(Modifier.height(24.dp))
         WaitingCommit(
             label = stringResource(R.string.confirm_email_commit),
-            reason = stringResource(R.string.confirm_email_reason),
+            reason = null,
+            spokenReason = stringResource(R.string.confirm_email_reason),
             waiting = state.waiting,
             onCommit = onConfirm,
             inFlight = state.inFlight,

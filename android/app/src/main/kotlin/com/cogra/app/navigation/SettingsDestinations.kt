@@ -7,11 +7,17 @@ package com.cogra.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.app.BuildConfig
+import com.cogra.core.designsystem.v2.atom.LegalDoorPage
+import com.cogra.core.designsystem.v2.atom.LegalDoors
 import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.feature.legal.LegalDoor
 import com.cogra.feature.legal.LegalRoute
@@ -59,9 +65,15 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<PrivacyPolicy> { entry ->
         LegalDestination(LegalDocumentKind.PRIVACY_POLICY, entry.toRoute<PrivacyPolicy>().door)
     }
-    composable<KeyExport> {
-        // Arriving reveals nothing; the screen's own gate does.
-        KeyExportRoute(onBack = { navController.navigateUp() }, deletionBand = deletionBand(node = null))
+    composable<Imprint> { entry -> LegalDestination(LegalDocumentKind.IMPRINT, entry.toRoute<Imprint>().door) }
+    composable<KeyExport> { entry ->
+        KeyExportRoute(
+            // "Back to settings", from the backup page as well (YourKey.md:31-33).
+            onBack = { if (!navController.popBackStack<Settings>(inclusive = false)) navController.navigateUp() },
+            takeUnlock = { entry.takeResult(keyUnlockedKey) == thisProcess },
+            onRestoreKey = { navController.navigate(Restore) },
+            deletionBand = deletionBand(node = null),
+        )
     }
     composable<WhatsNew> {
         // Back pops to Settings, which keeps its own scroll — the
@@ -83,7 +95,7 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     composable<SettingsBackup> {
         BackupRoute(
             onBack = { navController.navigateUp() },
-            onExportKey = { navController.navigate(KeyExport) },
+            onExportKey = { navController.openYourKey(unlocked = true) },
             onDone = { notice ->
                 navController.report(settingsNoticeKey, notice)
                 navController.popBackStack()
@@ -93,9 +105,15 @@ private fun NavGraphBuilder.settingsPages(shell: ShellScope) = with(shell) {
     }
 }
 
+/** Your key, told whether the phone's own unlock passed on the page it opens from. */
+private fun NavController.openYourKey(unlocked: Boolean) {
+    navigate(KeyExport) { launchSingleTop = true }
+    reportToCurrent(keyUnlockedKey, thisProcess.takeIf { unlocked })
+}
+
 /**
  * One legal text, over whichever surface opened it; back returns there
- * (Terms.md, Privacy.md), and so does an accepted Terms version, said on that
+ * (Terms.md, Privacy.md, Imprint.md), and so does an accepted Terms version, said on that
  * surface's snackbar (TermsAccept.md:15).
  */
 @Composable
@@ -104,17 +122,65 @@ private fun ShellScope.LegalDestination(kind: LegalDocumentKind, door: LegalDoor
     LegalRoute(
         kind = kind,
         door = door,
-        onBack = { navController.navigateUp() },
+        webOrigin = BuildConfig.WEB_ORIGIN,
+        onBack = { leaveLegalPage() },
+        // Over the page that named it, which stands as the reader left it (Terms.md:55).
+        onOpenDocument = { other -> navController.openLegalPage(other, LegalDoor.LEGAL_PAGE) },
         onAccepted = {
             when (door) {
                 LegalDoor.SETTINGS -> navController.report(settingsNoticeKey, accepted)
-                // The form reads no result: the shell's snackbar stands over it.
-                LegalDoor.JOIN -> announce(accepted)
+                // Neither reads a result: the shell's snackbar stands over them.
+                LegalDoor.JOIN, LegalDoor.LEGAL_PAGE, LegalDoor.FOOT_LINE -> announce(accepted)
             }
-            navController.popBackStack()
+            leaveLegalPage()
         },
         deletionBand = deletionBand(node = null),
     )
+}
+
+private fun NavController.openLegalPage(kind: LegalDocumentKind, door: LegalDoor) {
+    val route: Any = when (kind) {
+        LegalDocumentKind.TERMS -> Terms(door)
+        LegalDocumentKind.PRIVACY_POLICY -> PrivacyPolicy(door)
+        LegalDocumentKind.IMPRINT -> Imprint(door)
+    }
+    navigate(route) { launchSingleTop = true }
+}
+
+/**
+ * A press on the line of doors ([LegalDoors]): the page opens over the screen
+ * the line stands on, which keeps everything the reader left in it. A second
+ * press while the first one's page is on its way opens nothing more.
+ */
+internal fun NavController.openFromLegalDoors(page: LegalDoorPage) {
+    val from = currentBackStackEntry?.takeIf { it.lifecycle.currentState == Lifecycle.State.RESUMED } ?: return
+    val door = when {
+        // The Terms of the join form are the version in force, whoever is signed in (Join.md:139).
+        from.destination.hasRoute<Join>() -> LegalDoor.JOIN
+        from.destination.isLegalPage() -> LegalDoor.LEGAL_PAGE
+        else -> LegalDoor.FOOT_LINE
+    }
+    val kind = when (page) {
+        LegalDoorPage.IMPRINT -> LegalDocumentKind.IMPRINT
+        LegalDoorPage.PRIVACY -> LegalDocumentKind.PRIVACY_POLICY
+        LegalDoorPage.TERMS -> LegalDocumentKind.TERMS
+    }
+    openLegalPage(kind, door)
+}
+
+private fun NavDestination.isLegalPage(): Boolean =
+    hasRoute<Terms>() || hasRoute<PrivacyPolicy>() || hasRoute<Imprint>()
+
+/**
+ * Back to the surface the page was opened from; with nothing beneath it, to the
+ * app's root: the feed signed in, the landing signed out (Terms.md:81).
+ */
+private fun ShellScope.leaveLegalPage() {
+    when {
+        navController.previousBackStackEntry != null -> navController.popBackStack()
+        signedIn == true -> navController.startOnFeedRoot()
+        else -> navController.startOnSignIn()
+    }
 }
 
 /** The credential changes: password, handle, email. */
@@ -211,7 +277,7 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
             // The own profile — or ProfileApplicant — where the gear was.
             onBack = { navController.navigateUp() },
             onOpenBackup = { navController.navigate(SettingsBackup) },
-            onExportKey = { navController.navigate(KeyExport) },
+            onExportKey = { unlocked -> navController.openYourKey(unlocked) },
             onOpenKeyCeremony = { navController.navigate(KeyCeremony) },
             onChangePassword = { navController.navigate(ChangePassword) },
             onChangeHandle = { navController.navigate(ChangeHandle) },
@@ -230,6 +296,7 @@ private fun ShellScope.SettingsDestination(entry: NavBackStackEntry) {
             onOpenReport = { navController.navigate(ReportProblem) },
             onOpenPrivacy = { navController.navigate(PrivacyPolicy(LegalDoor.SETTINGS)) },
             onOpenTerms = { navController.navigate(Terms(LegalDoor.SETTINGS)) },
+            onOpenImprint = { navController.navigate(Imprint(LegalDoor.SETTINGS)) },
             onOpenKeptPicks = { navController.navigate(KeptPicks) },
             onOpenDeletion = { door ->
                 navController.navigate(

@@ -8,11 +8,21 @@
     <string name="legal_terms_error">Can\'t reach the server — the Terms can\'t load right now.</string>
     <string name="legal_privacy_error">Can\'t reach the server — the Privacy Policy can\'t load right now.</string>
     <string name="legal_retry">Retry</string>
+    <string name="legal_not_through">That didn\'t go through. Try again.</string>
+
+    <!-- In the language of the text they stand on, whatever the app's own is: never translated. -->
+    <string name="legal_in_german" translatable="false">Deutsch</string>
+    <string name="legal_in_english" translatable="false">English</string>
+    <string name="legal_contents" translatable="false">Contents</string>
+    <string name="legal_contents_german" translatable="false">Inhalt</string>
 
     <!-- TermsAccept.md: accepting a changed Terms version, and why a press did not go through. -->
     <string name="legal_accept">Accept</string>
     <string name="legal_accepting">Accepting…</string>
     <string name="legal_accepted">Terms accepted.</string>
     <string name="legal_accept_not_sent">That didn\'t send. Try again.</string>
-    <string name="legal_accept_not_through">That didn\'t go through. Try again.</string>
+
+    <!-- Imprint.md: the page is titled in German in every language; its doors read Imprint. -->
+    <string name="legal_imprint_title" translatable="false">Impressum</string>
+    <string name="legal_imprint_error">Can\'t reach the server — the Imprint can\'t load right now.</string>
 </resources>

@@ -90,10 +90,16 @@ ALWAYS nothing on the form names an age or a date that would pass, the refusal i
 
 WHEN the registration is refused because the date of birth is under 18 -> the line You can't create an account. stands under the three date fields AND the three fields take the error state AND they keep what was typed and can be corrected AND NEVER an account is made (jakob 2026-12-04, B2; 2026-12-08, B4; 2026-12-21, O-B2)
 
-ALWAYS a refused date of birth is kept nowhere on the device, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold)
+ALWAYS CoGra keeps a refused date of birth nowhere on the device, the browser's own form memory being the reader's tool, and the form can be filled in again at once (jakob 2026-12-08, B3: no hold; jakob 2026-12-23, M16)
 
 WHEN press Create account GIVEN Day, Month and Year name no date that exists -> the line That date doesn't exist. stands under the three date fields AND the three fields take the error state (jakob 2026-12-21, O-B3)
 
 ALWAYS the date's line, You can't create an account. or That date doesn't exist., is the one line of all three date fields, under them, and no date field carries a line of its own
 
 ALWAYS the board's date chip draws the date's two refusals one at a time: refused reads You can't create an account. under a date under the age, nonexistent reads That date doesn't exist. under a date that is no date, the three fields in the error state and keeping what was typed
+
+ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
+
+ALWAYS join.terms and join.privacy keep their own doors above join.legal

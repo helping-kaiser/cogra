@@ -223,6 +223,20 @@ class OnboardingViewModelsTest {
         assertThat(vm.state.value.exit).isEqualTo(InviteEntryExit.Join(link, InviterView("inviter")))
     }
 
+    // Imprint.md:23, InviteEntry.md:49: the door the reader left for a legal page is as they left it.
+    @Test
+    fun theSameLinkArrivingAgainKeepsWhatTheReaderTyped() = runTest(dispatcher) {
+        onboarding.check = Outcome.Failed(IOException("offline"))
+        val vm = InviteEntryViewModel(onboarding)
+        vm.onArrival(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onInputChange("another")
+        vm.onArrival(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.input).isEqualTo("another")
+        assertThat(onboarding.checks).isEqualTo(1)
+    }
+
     @Test
     fun aDeadArrivalNeverShowsTheUnusableReading() = runTest(dispatcher) {
         onboarding.check = Outcome.Success(InviteCheck(false, "inviter", Instant.MAX))
@@ -278,7 +292,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun typingNeverMarksAFieldBeforeThePress() {
-        // Join.md:39.
+        // Join.md:45.
         val vm = joinViewModel()
         vm.fill(handle = "a-b", password = "short")
         vm.onEmailChange("not an address")
@@ -289,7 +303,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun aPressSaysEachFieldsShapeAndNothingGoesOut() = runTest(dispatcher) {
-        // Join.md:57-63.
+        // Join.md:67-73.
         val vm = joinViewModel()
         vm.fill(handle = "ab", password = "short")
         vm.onEmailChange("joiner@")
@@ -310,7 +324,7 @@ class OnboardingViewModelsTest {
         vm.fill(handle = "a".repeat(31))
         vm.onSubmit(link)
         assertThat(vm.state.value.handleLine).isEqualTo(JoinLine.HANDLE_SHAPE)
-        // A local line re-checks as the text changes (Join.md:75).
+        // A local line re-checks as the text changes (Join.md:97).
         vm.onHandleChange("joiner.two")
         assertThat(vm.state.value.handleLine).isEqualTo(JoinLine.HANDLE_SHAPE)
         vm.onHandleChange("joiner_two")
@@ -319,7 +333,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun thePasswordLineGoesOnceThePasswordReachesTwelve() = runTest(dispatcher) {
-        // JoinErrors.md:11.
+        // JoinErrors.md:21.
         val vm = joinViewModel()
         vm.fill(password = "fieldday")
         vm.onSubmit(link)
@@ -330,7 +344,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun eachServerRefusalLandsOnItsField() = runTest(dispatcher) {
-        // Join.md:53, 55, 65; copy-voice, the refusals.
+        // Join.md:61, 65, 79; copy-voice, the refusals.
         val cases = listOf(
             Triple(ErrorCode.HANDLE_TAKEN, "handle", Triple(JoinLine.HANDLE_TAKEN, null, null)),
             Triple(ErrorCode.EMAIL_IN_USE, "email", Triple(null, JoinLine.EMAIL_IN_USE, null)),
@@ -352,7 +366,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun aServerLineStandsThroughTypingUntilTheNextPress() = runTest(dispatcher) {
-        // JoinErrors.md:13, Join.md:75.
+        // JoinErrors.md:25, Join.md:97.
         refuse(ErrorCode.HANDLE_TAKEN, "handle")
         val vm = joinViewModel()
         vm.fill(handle = "noor")
@@ -366,29 +380,8 @@ class OnboardingViewModelsTest {
     }
 
     @Test
-    fun aTakenHandleAShortPasswordAndAMismatchStandTogetherAndTheEmailNeverChanges() = runTest(dispatcher) {
-        // JoinErrors.md:3,5 — the board's three errors at once, each field checked on its own.
-        refuse(ErrorCode.HANDLE_TAKEN, "handle")
-        val vm = joinViewModel()
-        vm.fill(handle = "noor")
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onPasswordChange("fieldday")
-        vm.onConfirmChange("fielday")
-        vm.onSubmit(link)
-        dispatcher.scheduler.advanceUntilIdle()
-        val state = vm.state.value
-        assertThat(state.handleLine).isEqualTo(JoinLine.HANDLE_TAKEN)
-        assertThat(state.passwordLine).isEqualTo(JoinLine.PASSWORD_SHORT)
-        assertThat(state.confirmLine).isEqualTo(JoinLine.PASSWORDS_DIFFER)
-        assertThat(state.emailLine).isNull()
-        assertThat(state.email).isEqualTo("joiner@example.com")
-        assertThat(onboarding.registrations).isEqualTo(1)
-    }
-
-    @Test
     fun aMismatchIsSaidOnThePressAndNothingGoesOut() = runTest(dispatcher) {
-        // Join.md:71 — the line on Repeat password, the field in its error state, no registration.
+        // Join.md:75 — the line on Repeat password, the field in its error state, no registration.
         val vm = joinViewModel()
         vm.fill(confirm = "a strong passwort")
         assertThat(vm.state.value.confirmLine).isNull()
@@ -401,7 +394,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun theMismatchLineReChecksAsEitherPasswordChangesAndGoesOnceTheyMatch() = runTest(dispatcher) {
-        // Join.md:73, JoinErrors.md:15.
+        // Join.md:77, JoinErrors.md:23.
         val vm = joinViewModel()
         vm.fill(confirm = "a strong passwort")
         vm.onSubmit(link)
@@ -429,7 +422,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun noAnswerKeepsTheFieldsAndSaysSoAboveTheCommit() = runTest(dispatcher) {
-        // Join.md:69.
+        // Join.md:83.
         onboarding.registerOutcome = Outcome.Failed(IOException("offline"))
         val vm = joinViewModel()
         vm.fill()
@@ -469,7 +462,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun createAccountRefusesASecondPressWhileItWaits() = runTest(dispatcher) {
-        // Join.md:41.
+        // Join.md:47.
         val vm = joinViewModel()
         vm.fill()
         vm.onSubmit(link)
@@ -481,7 +474,7 @@ class OnboardingViewModelsTest {
 
     @Test
     fun theHandleAndEmailOutliveAWayOutButThePasswordNever() {
-        // Join.md:25 — the same session finds Handle and Email as typed, Password empty.
+        // Join.md:29 — the same session finds Handle and Email as typed, Password empty.
         val first = joinViewModel()
         first.fill()
         first.onLeave()

@@ -7,6 +7,7 @@ package com.cogra.domain
 
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** What the Day, Month and Year fields hold, as typed. */
 data class BirthDate(val day: String = "", val month: String = "", val year: String = "") {
@@ -18,14 +19,19 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
      * The date as the contract's `YYYY-MM-DD`, or null where the three name
      * no date. The year is all four digits: a shorter one would be padded
      * into a year long past and pass as an age nobody typed.
+     *
+     * A date more than 120 years before [today] does not exist either
+     * (Join.md:143); who is old enough stays the server's answer alone.
+     * The years are added to the typed date: taken from a 29 February [today]
+     * they would clamp to the 28th and let that day of 120 years ago pass.
      */
-    fun iso(): String? {
+    fun iso(today: LocalDate = LocalDate.now(ZoneOffset.UTC)): String? {
         val d = number(day, DAY_OR_MONTH)
         val m = number(month, DAY_OR_MONTH)
         val y = number(year, YEAR)
         if (d == null || m == null || y == null) return null
         return try {
-            LocalDate.of(y, m, d).toString()
+            LocalDate.of(y, m, d).takeUnless { it.plusYears(OLDEST_YEARS).isBefore(today) }?.toString()
         } catch (_: DateTimeException) {
             null
         }
@@ -39,3 +45,4 @@ data class BirthDate(val day: String = "", val month: String = "", val year: Str
 
 private val DAY_OR_MONTH = Regex("[0-9]{1,2}")
 private val YEAR = Regex("[0-9]{4}")
+private const val OLDEST_YEARS = 120L

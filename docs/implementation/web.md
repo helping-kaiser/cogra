@@ -338,7 +338,7 @@ The route map (Android parity per surface):
 | `/notifications` (+`?from=` names the root the bell was tapped on) | gated | Notifications |
 | `/chats` (+`?from=`) | public | ChatsComingSoon |
 | `/about` (+`?from=`) | public | About |
-| `/terms`, `/privacy` (+`?from=`) | public | Terms, Privacy (the two legal pages) |
+| `/terms`, `/privacy`, `/imprint` (+`?from=`) | public | Terms, Privacy, Imprint (the three legal pages) |
 | `/compose` (+`?post=<id>` opens edit mode) | gated | ComposePost |
 | `/kept-picks` (+`?from=`) | gated | KeptPicks — the kept picks' review and seal |
 | `/key` | gated; key attached → redirect `/` | KeyCeremony |
@@ -387,8 +387,8 @@ the `(app)` group alike — `/feed`, `/explore`, `/wallet`, `/posts/<id>`,
 `/history`, and `/notifications`. `/reel/<id>` draws its own bar on the
 stream's ground. The task flows (`/compose`, `/profile/edit`,
 `/settings` and its subpages, `/invites`, `/key`, `/restore`) and the
-auth surfaces (login, join, vouch, reset, verify), like `/about`, `/terms`
-and `/privacy`, stand without it.
+auth surfaces (login, join, vouch, reset, verify), like `/about` and the
+legal pages, stand without it.
 One frame for every viewer: an anonymous visitor gets the same
 bar on the public read surfaces, its account-needing slots
 (compose, profile) opening the join prompt in place — sign in or
@@ -494,26 +494,33 @@ in `sessionStorage`.
 
 ### The legal pages
 
-`/terms` and `/privacy` are one reading page
+`/terms`, `/privacy` and `/imprint` are one reading page
 (`src/app/legal/`), readable signed in or signed out. **The text is the
 API's, never the client's**: `Query.legalDocument`
 ([api-spec.md "Legal texts"](api-spec.md#legal-texts)) serves it, and a
 read that brings none says so over `Retry`. The page shows the version in
-force, in this client's language where it is published and in English
-otherwise (`src/lib/legal/language.ts`).
+force. The Terms and the Privacy Policy open in English, and one quiet line at
+the text's top brings the German text of the same version in its place, where
+one is published (`src/lib/legal/language.ts`). The Imprint, titled
+`Impressum`, shows both at once, the German text first, with no such line and
+no Contents row. A read the server answered with an error says
+`That didn't go through. Try again.`; only a read with no answer says that the
+server cannot be reached.
 
 **A Terms version that waits for the account** (`User.termsToAccept`,
 [auth.md "Accepting the Terms"](auth.md#accepting-the-terms)) stands in its
-place for that account, from whichever door the page was opened, with
+place for that account, from whichever door but the join form's, with
 `Accept` at the text's end
 ([TermsAccept.md](../../design/designs/canonical/behavior/TermsAccept.md)).
 The text and the waiting version come from one read, `TermsForAccount`; a
-signed-out reader's page never asks. `acceptTerms` names the version whose
+signed-out reader's page never asks, nor does the page the join form opens:
+the form accepts the version in force. `acceptTerms` names the version whose
 text is shown, and the page then returns to where its back arrow leads,
 under `Terms accepted.` on the shell's snackbar. A failed press reads its
 line by cause above `Accept`. A `BAD_INPUT`, a newer version announced
 meanwhile, says nothing: the page reads the text again in place, and a
-newer version than the one that stood is shown from its top.
+newer version than the one that stood is shown from its top, its title
+holding the focus.
 
 The body is Markdown, drawn by
 [`react-markdown`](https://github.com/remarkjs/react-markdown) as React
@@ -521,27 +528,55 @@ elements, with tables from `micromark-extension-gfm-table` and
 `mdast-util-gfm-table`, all pinned exactly. What it draws:
 
 - sections (`##`), subsections (`###`), paragraphs and hard line breaks;
-- **bold**, *italic*, and links, which open outside the app (`https:`) or
-  in the reader's mail (`mailto:`);
-- bulleted and numbered lists, nested, and tables, which scroll in their
-  own frame when wider than the phone.
+- **bold**, *italic*, and links: into the same text, to another legal page
+  (`/terms`, `/privacy`, `/imprint`, by path or in full at `cogra.me`), to an outside page
+  in a tab of its own, and to the reader's mail (`mailto:`);
+- bulleted and numbered lists, nested, and block quotes as set-apart blocks;
+- tables, stacked at every width: a row is a block, its first cell a bold
+  line, every other cell under its column's name.
+
+`src/app/legal/legal-shape.ts` gives the parsed text this shape. **The text's
+own list of contents**, its first heading over a list of nothing but links
+into the text, is not drawn: the folded Contents row stands in its place, with
+one jump for each `##`. **A heading's anchor is GitHub's**
+([`github-slugger`](https://github.com/Flet/github-slugger)): lower case,
+punctuation dropped, a hyphen for each space, `-1` on a second heading of the
+same words, so `## 4. What stays — and what goes` is `#4-what-stays--and-what-goes`.
+A jump moves the page and never the address, so Back leaves the page.
 
 Anything else keeps its words and loses its look, so no word of a legal
 text goes missing in silence: raw HTML and footnote marks stand as the
-characters typed, a picture as its description, a link to a place inside
-the page (`#4`) as its words.
+characters typed, a picture as its description, a link to a section the text
+does not have as its words. A mail address opens the reader's mail, marked as a
+link (`<privacy@cogra.me>`) or written bare, except in a code span; a bare web
+address stays words.
 
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
-`Back` to the join form that opened the page, else to the root. The join
-form comes back with every field as it was left, from About as from a legal
+`Back` to the join form or another legal page. A page whose address names no
+door goes back to the page beneath it in the window, and to the root over
+nothing. A page left for another keeps the reader's place, language and open
+Contents row for its entry in the window's history
+(`src/lib/legal/reading-place.ts`); a browser without the Navigation API opens
+it at its top again. The join form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
 an address or in storage, and are dropped when the trip ends any other way
-the app can tell: a way out of the form, another invite, an account change.
+the app can tell: a way out of the form, a move to a page that does not lead
+back to it, another invite, an account change.
+
+**The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
+`src/lib/ui2/legal-doors.tsx`) stands on the signed-out screens whose rule files
+give it: at the end of a page that ends, as the last line of the collapsing
+top on one that does not (the feed, a profile, a tag's page). A door's address
+names nothing about the screen, which may hold a mail link's secret. A screen
+that keeps no state of its own across a visit leaves it with
+`src/lib/legal/left-screen.ts` for the one trip, in memory and by its history
+entry, so Back finds the fields, the link's answer and the place. The trip
+leads through legal pages alone: a move to any other page drops what was held.
 
 The join form's date of birth is three typed fields, sent as one
 `YYYY-MM-DD`. The client decides only whether the date exists, a four-digit
-year included; the age check is the server's
-([auth.md "The age check"](auth.md#the-age-check)).
+year included, and a date more than 120 years back does not; the age check is
+the server's ([auth.md "The age check"](auth.md#the-age-check)).
 
 ### Hidden people in an open thread
 

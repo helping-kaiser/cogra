@@ -23,7 +23,11 @@
    the step's `trace`, the place line `note`, its three facts `carries`,
    `behind` (with `Show them` as its `action`) and `newest`, and the fold's
    line `foldNote`. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
 export const NODE = "feedEntry";
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -49,6 +53,7 @@ export function Screen() {
         <QuietNote node="foldNote">
           You have given @ada two opinions. They add up to one, and that one is what carries.
         </QuietNote>
+        <LegalDoors shown="{{doorsShown}}" />
       </ScoreColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

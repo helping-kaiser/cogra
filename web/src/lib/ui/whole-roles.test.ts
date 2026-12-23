@@ -57,6 +57,7 @@ const LICENSED: Record<string, string> = {
   "lib/ui/name-fit.ts lineHeight:": "ProfileHeader.jsx nameFitSize: the rule's { size, lineHeight }, read by the two hosts below",
   "app/topics/[name]/topic-view.tsx fontSize:": "_shared.jsx TagFullName: fontSize size, the two-line rule's fitted size, floor 12px",
   "app/topics/[name]/topic-view.tsx lineHeight:": "_shared.jsx TagFullName: lineHeight, round(size × 28 / 22)",
+  "app/legal/legal-shape.ts [font-weight:600]": "_shared.jsx LegalWords, a bold run: fontWeight 600",
   "app/landing/landing.tsx fontWeight:": "_shared.jsx LandingPage, a menu's own word in a step: fontWeight 600",
   "lib/ui/wordmark.tsx fontSize:": "Wordmark.jsx: fontSize size, a drawing of the name and on no role",
   "lib/ui/wordmark.tsx fontWeight:": "Wordmark.jsx: fontWeight 700",

@@ -171,7 +171,7 @@
     <string name="delete_mail_resent">Sent again — the link is on its way to %1$s.</string>
 
     <!-- DeleteAccountPending (DeleteAccountPending.jsx). -->
-    <string name="delete_pending_body">Your account is deleted in %1$s, on %2$s. Until then nothing has changed, and canceling keeps everything as it is.</string>
+    <string name="delete_pending_body">Your account is deleted in %1$s, on %2$s. Until then nothing changes, and you can cancel from any device.</string>
     <string name="delete_pending_cancel">Cancel</string>
     <string name="delete_pending_canceling">Canceling…</string>
 
@@ -232,6 +232,7 @@
     <string name="change_password_commit">Change password</string>
     <string name="change_password_confirm">Repeat password</string>
     <string name="passwords_differ">The two passwords don\'t match.</string>
+    <string name="change_password_waiting">Waiting for both passwords</string>
     <string name="change_password_in_flight">Changing password…</string>
     <string name="change_password_note">Your current password is asked for even though you are signed in: a live session is not proof enough to change the credential behind it.</string>
     <string name="change_password_done">Password changed — other devices are signed out.</string>
@@ -342,13 +343,13 @@
     <string name="key_gate_title">Confirm it\'s you</string>
     <string name="key_gate_replace">Unlock to create a new recovery code</string>
     <string name="key_gate_export">Unlock to show your key</string>
-    <string name="key_gate_no_lock_title">This phone has no lock</string>
-    <string name="key_gate_no_lock_body">With no screen lock or fingerprint, anyone holding this phone can reveal or replace your key. Set a lock up first — or continue if you\'re sure this phone is safe.</string>
-    <string name="key_gate_no_lock_set">Set a lock</string>
-    <string name="key_gate_no_lock_continue">Continue anyway</string>
+    <string name="key_gate_no_lock_title">This phone has no screen lock</string>
+    <string name="key_gate_no_lock_body">Anyone who picks it up could see your key or replace your recovery code. You can go on, or set a screen lock first.</string>
+    <string name="key_gate_no_lock_continue">Go on anyway</string>
 
     <string name="key_export_title">Your key</string>
-    <string name="key_export_body">This key is what signs everything you publish, and it lives only on this phone. Write it down or store it somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
+    <string name="key_export_body">This key signs everything you publish, and it lives only in this app. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
+    <string name="key_export_note">Nothing here is sent anywhere — the key is read from this app and shown.</string>
     <string name="key_export_reveal">Show my key</string>
     <string name="key_export_no_actor">This phone doesn\'t hold your key. Restore it first from the home screen.</string>
     <string name="key_export_actor_key">Your actor key</string>
@@ -373,4 +374,15 @@
     <string name="whats_new_door_description">See version %1$s on GitHub</string>
     <string name="whats_new_footnote">Newest first.</string>
     <string name="whats_new_transport">Can\'t reach the server. Check your connection and try again.</string>
+
+    <!-- Your key with the key elsewhere (YourKeyAbsent.jsx, YourKeyAbsent.md). -->
+    <string name="key_absent_title">Your key isn\'t in this app</string>
+    <string name="key_absent_body">This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
+    <string name="key_absent_restore">Restore the key</string>
+
+    <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
+    <string name="key_gate_no_lock_cancel">Cancel</string>
+
+    <!-- The Imprint's row in the About group (Settings.md:239). -->
+    <string name="settings_about_imprint">Imprint</string>
 </resources>

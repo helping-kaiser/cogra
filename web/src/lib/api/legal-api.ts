@@ -1,4 +1,4 @@
-// The Terms and the Privacy Policy, lifted into outcomes (api-spec.md
+// The Terms, the Privacy Policy and the Imprint, lifted into outcomes (api-spec.md
 // `legalDocument`, `User.termsToAccept`, `acceptTerms`). The documents need no
 // session: the join form opens both before an account exists.
 //
@@ -15,21 +15,21 @@ import {
   type LegalDocumentKind,
   type LegalVersionFieldsFragment,
 } from "@/__generated__/graphql";
-import { textForReader } from "@/lib/legal/language";
+import { inLanguage, legalTexts, type LegalLanguage, type LegalTexts } from "@/lib/legal/language";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 
-/** One document's text as the page shows it, in the language the reader gets. */
+/** One version of a document as the page shows it, in the languages it switches between. */
 export type LegalReading = {
-  readonly language: string;
-  readonly body: string;
+  readonly version: number;
+  readonly texts: LegalTexts<{ readonly language: string; readonly body: string }>;
   /** The Terms version this text is, while the reader still has to accept it; else null. */
   readonly toAccept: number | null;
 };
 
 function readingOf(version: LegalVersionFieldsFragment | null | undefined, toAccept: number | null): Outcome<LegalReading> {
-  const text = textForReader(version?.texts ?? []);
-  if (text === null) return failed(new Error("no legal text for this reader"));
-  return success({ language: text.language, body: text.body, toAccept });
+  const texts = legalTexts(version?.texts ?? []);
+  if (version == null || texts === null) return failed(new Error("no legal text for this reader"));
+  return success({ version: version.version, texts, toAccept });
 }
 
 /** A document's version in force, for a reader with nothing to accept. */
@@ -39,6 +39,30 @@ export async function fetchLegalText(client: ApolloClient, kind: LegalDocumentKi
   );
   if (fetched.kind !== "success") return fetched;
   return readingOf(fetched.value.legalDocument.inForce, null);
+}
+
+/** The Imprint as its page shows it: every language there is, in the page's own order. */
+export type ImprintReading = {
+  readonly version: number;
+  readonly halves: readonly { readonly language: LegalLanguage; readonly body: string }[];
+};
+
+/**
+ * The Imprint in force, the German text before the English one (Imprint.md):
+ * the API's order is no promise, so the page's is made here.
+ */
+export async function fetchImprint(client: ApolloClient): Promise<Outcome<ImprintReading>> {
+  const fetched = await fetchOutcome(() =>
+    client.query({ query: LegalDocumentDocument, variables: { kind: "IMPRINT" }, fetchPolicy: "network-only" }),
+  );
+  if (fetched.kind !== "success") return fetched;
+  const inForce = fetched.value.legalDocument.inForce;
+  const halves = (["de", "en"] as const).flatMap((language) => {
+    const text = inLanguage(inForce?.texts ?? [], language);
+    return text === null ? [] : [{ language, body: text.body }];
+  });
+  if (inForce == null || halves.length === 0) return failed(new Error("no imprint for this reader"));
+  return success({ version: inForce.version, halves });
 }
 
 /**

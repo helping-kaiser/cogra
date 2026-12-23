@@ -57,4 +57,17 @@ class TermsAcceptanceSessionTest {
 
         assertThat(acceptance.unsaid.value).isTrue()
     }
+
+    @Test
+    fun anAcceptedVersionIsKnownToEveryPageOfThatAccountAlone() = runTest {
+        val acceptance = TermsAcceptance(ScriptedLegalDocumentRepository(), session, backgroundScope)
+        runCurrent()
+        assertThat(acceptance.accepted.value).isNull()
+        acceptance.press(2)
+        runCurrent()
+        assertThat(acceptance.accepted.value).isEqualTo(2)
+        session.save(AuthTokens("a2", "r2", "u2"))
+        runCurrent()
+        assertThat(acceptance.accepted.value).isNull()
+    }
 }

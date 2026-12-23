@@ -33,7 +33,7 @@
       "x": 1440,
       "y": 0,
       "w": 390,
-      "h": 1854,
+      "h": 1910,
       "page": "entry"
     },
     {
@@ -61,7 +61,7 @@
       "x": 0,
       "y": 1060,
       "w": 390,
-      "h": 1016,
+      "h": 1088,
       "page": "entry"
     },
     {
@@ -86,7 +86,7 @@
       "file": "KeyCeremony.dc.html",
       "title": "Your key",
       "x": 0,
-      "y": 2168,
+      "y": 2240,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -160,7 +160,7 @@
       "x": 2400,
       "y": 5204,
       "w": 390,
-      "h": 892,
+      "h": 964,
       "page": "entry"
     },
     {
@@ -259,7 +259,7 @@
       "x": 2400,
       "y": 8244,
       "w": 390,
-      "h": 920,
+      "h": 992,
       "page": "entry"
     },
     {
@@ -268,7 +268,7 @@
       "x": 0,
       "y": 4240,
       "w": 390,
-      "h": 900,
+      "h": 972,
       "page": "entry"
     },
     {
@@ -302,9 +302,9 @@
       "file": "JoinErrors.dc.html",
       "title": "Join · the errors in place",
       "x": 0,
-      "y": 5232,
+      "y": 5304,
       "w": 390,
-      "h": 1028,
+      "h": 1100,
       "page": "entry"
     },
     {
@@ -313,7 +313,7 @@
       "x": 480,
       "y": 5204,
       "w": 390,
-      "h": 900,
+      "h": 972,
       "page": "entry"
     },
     {
@@ -329,7 +329,7 @@
       "file": "KeptPicksReview.dc.html",
       "title": "Restore · the kept picks' review",
       "x": 2400,
-      "y": 9256,
+      "y": 9328,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -356,7 +356,7 @@
       "file": "ResetNew.dc.html",
       "title": "Set a new password",
       "x": 0,
-      "y": 6352,
+      "y": 6496,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -410,7 +410,7 @@
       "file": "OnboardingSteps.dc.html",
       "title": "Intro · your own steps",
       "x": 0,
-      "y": 7288,
+      "y": 7432,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -466,7 +466,7 @@
       "x": 2880,
       "y": 7240,
       "w": 390,
-      "h": 844,
+      "h": 3237,
       "page": "entry"
     },
     {
@@ -475,7 +475,7 @@
       "x": 3360,
       "y": 7240,
       "w": 390,
-      "h": 844,
+      "h": 4553,
       "page": "entry"
     },
     {
@@ -484,7 +484,16 @@
       "x": 3840,
       "y": 7240,
       "w": 390,
-      "h": 844,
+      "h": 3257,
+      "page": "entry"
+    },
+    {
+      "file": "Imprint.dc.html",
+      "title": "Imprint · the reading page",
+      "x": 4320,
+      "y": 7240,
+      "w": 390,
+      "h": 1144,
       "page": "entry"
     },
     {
@@ -582,7 +591,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 7711,
+      "h": 9189,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -591,7 +600,7 @@
       "x": -980,
       "y": 0,
       "w": 560,
-      "h": 762,
+      "h": 969,
       "page": "money",
       "title": "Money & Wallet · flow map"
     },

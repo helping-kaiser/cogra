@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -490,6 +491,16 @@ class TopicScreenTest {
         assertThat(top("topic_transport_error").bottom).isAtMost(top("topic_retry").top)
         assertThat(shown("tagPage.actionRow")).isFalse()
         assertThat(drawn).isEmpty()
+    }
+
+    // TagPage.jsx: a 12 gap from the line to the drawn Retry, on one left edge.
+    @Test
+    fun retryStandsTwelveUnderItsLine() {
+        render(TopicUiState(loading = false, transportFailed = true))
+        val line = compose.onNodeWithTag("topic_transport_error").getUnclippedBoundsInRoot()
+        val retry = compose.onNodeWithTag("topic_retry").getUnclippedBoundsInRoot()
+        assertThat(retry.top.value - line.bottom.value).isWithin(0.5f).of(12f)
+        assertThat(retry.left.value).isWithin(0.5f).of(line.left.value)
     }
 
     // :67 — Retry reads the page again.

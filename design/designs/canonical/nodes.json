@@ -10,6 +10,10 @@
         "about.header": [],
         "about.header.back": [],
         "about.header.title": [],
+        "about.legal": [],
+        "about.legal.imprint": [],
+        "about.legal.privacy": [],
+        "about.legal.terms": [],
         "about.topic": [
           "what-this-is",
           "your-feed-is-your-own-steps",
@@ -127,6 +131,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -1423,6 +1430,10 @@
       "keys": {},
       "nodes": {
         "changeEmail.body": [],
+        "changeEmail.legal": [],
+        "changeEmail.legal.imprint": [],
+        "changeEmail.legal.privacy": [],
+        "changeEmail.legal.terms": [],
         "changeEmail.onward": [],
         "changeEmail.title": []
       }
@@ -4531,7 +4542,8 @@
     "DeleteAccount": {
       "prefix": "deleteAccount",
       "keys": {
-        "deleteAccount.commit": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "deleteAccount.commit": "the reader chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "deleteAccount.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "deleteAccount.body": [],
@@ -4539,17 +4551,46 @@
           "member",
           "applicant"
         ],
-        "deleteAccount.export": [],
+        "deleteAccount.export": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.current": [
+          "code"
+        ],
+        "deleteAccount.export.current.input": [
+          "code"
+        ],
+        "deleteAccount.export.current.label": [
+          "code"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
-        "deleteAccount.export.lead": [],
+        "deleteAccount.export.lead": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
-        "deleteAccount.export.unkept": [],
+        "deleteAccount.export.sealed": [
+          "code"
+        ],
+        "deleteAccount.export.show": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.show.action": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.unkept": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.goes": [],
         "deleteAccount.goes.label": [],
         "deleteAccount.header": [],
@@ -4700,7 +4741,12 @@
           "fault",
           "limited"
         ],
+        "deleteAccount.legal": [],
+        "deleteAccount.legal.imprint": [],
+        "deleteAccount.legal.privacy": [],
+        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
+        "deleteAccount.proof": [],
         "deleteAccount.sweep": [],
         "deleteAccount.sweep.box": [],
         "deleteAccount.sweep.label": [],
@@ -4721,20 +4767,48 @@
     },
     "DeleteAccountPending": {
       "prefix": "deleteAccount",
-      "keys": {},
+      "keys": {
+        "deleteAccount.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
         "deleteAccount.body": [],
         "deleteAccount.cancel": [],
-        "deleteAccount.export": [],
+        "deleteAccount.export": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.current": [
+          "code"
+        ],
+        "deleteAccount.export.current.input": [
+          "code"
+        ],
+        "deleteAccount.export.current.label": [
+          "code"
+        ],
         "deleteAccount.export.hex": [],
         "deleteAccount.export.hex.copy": [],
         "deleteAccount.export.hex.label": [],
         "deleteAccount.export.hex.value": [],
-        "deleteAccount.export.lead": [],
+        "deleteAccount.export.lead": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.export.pem": [],
         "deleteAccount.export.pem.copy": [],
         "deleteAccount.export.pem.label": [],
         "deleteAccount.export.pem.value": [],
+        "deleteAccount.export.sealed": [
+          "code"
+        ],
+        "deleteAccount.export.show": [
+          "code",
+          "cancelled"
+        ],
+        "deleteAccount.export.show.action": [
+          "code",
+          "cancelled"
+        ],
         "deleteAccount.header": [],
         "deleteAccount.header.back": [],
         "deleteAccount.title": []
@@ -4745,6 +4819,10 @@
       "keys": {},
       "nodes": {
         "deleteAccount.body": [],
+        "deleteAccount.legal": [],
+        "deleteAccount.legal.imprint": [],
+        "deleteAccount.legal.privacy": [],
+        "deleteAccount.legal.terms": [],
         "deleteAccount.onward": [],
         "deleteAccount.title": []
       }
@@ -5410,6 +5488,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -5575,6 +5656,10 @@
         "explore.bottomBar.profileSlot": [],
         "explore.bottomBar.searchSlot": [],
         "explore.bottomBar.walletSlot": [],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.recent": [
           "sol-salt",
           "saltmaps",
@@ -5700,6 +5785,10 @@
         "explore.empty.title": [],
         "explore.filterTrigger": [],
         "explore.help": [],
+        "explore.legal": [],
+        "explore.legal.imprint": [],
+        "explore.legal.privacy": [],
+        "explore.legal.terms": [],
         "explore.searchField": [],
         "explore.searchField.clear": [],
         "explore.searchField.glyph": [],
@@ -6158,7 +6247,11 @@
         ],
         "feed.card.title": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ]
+        ],
+        "feed.legal": [],
+        "feed.legal.imprint": [],
+        "feed.legal.privacy": [],
+        "feed.legal.terms": []
       }
     },
     "FeedCommentMenu": {
@@ -6827,6 +6920,10 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
+        "feedEntry.legal": [],
+        "feedEntry.legal.imprint": [],
+        "feedEntry.legal.privacy": [],
+        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -6980,6 +7077,10 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
+        "feedEntry.legal": [],
+        "feedEntry.legal.imprint": [],
+        "feedEntry.legal.privacy": [],
+        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -11895,6 +11996,50 @@
         "history.tagsLabel": []
       }
     },
+    "Imprint": {
+      "prefix": "imprint",
+      "keys": {
+        "imprint.text.heading": "the heading's position among the text's own headings, counted from 1 (the legal pages' text)",
+        "imprint.text.paragraph": "the paragraph's position among the text's own paragraphs, counted from 1, what stands inside another element not counted (the legal pages' text)"
+      },
+      "nodes": {
+        "imprint.fault": [],
+        "imprint.fault.retry": [],
+        "imprint.header": [],
+        "imprint.header.back": [],
+        "imprint.header.title": [],
+        "imprint.legal": [],
+        "imprint.legal.imprint": [],
+        "imprint.legal.privacy": [],
+        "imprint.legal.terms": [],
+        "imprint.loading": [],
+        "imprint.text": [],
+        "imprint.text.heading": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "imprint.text.paragraph": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
+        ]
+      }
+    },
     "InviteCreated": {
       "prefix": "invites",
       "keys": {
@@ -12007,6 +12152,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12024,6 +12173,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12508,6 +12661,10 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
+        "join.legal": [],
+        "join.legal.imprint": [],
+        "join.legal.privacy": [],
+        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12557,6 +12714,10 @@
         "join.header": [],
         "join.header.back": [],
         "join.header.help": [],
+        "join.legal": [],
+        "join.legal.imprint": [],
+        "join.legal.privacy": [],
+        "join.legal.terms": [],
         "join.password": [],
         "join.password.input": [],
         "join.password.label": [],
@@ -12581,6 +12742,10 @@
         "inviteEntry.commit.action": [],
         "inviteEntry.header": [],
         "inviteEntry.header.back": [],
+        "inviteEntry.legal": [],
+        "inviteEntry.legal.imprint": [],
+        "inviteEntry.legal.privacy": [],
+        "inviteEntry.legal.terms": [],
         "inviteEntry.link": [],
         "inviteEntry.link.input": [],
         "inviteEntry.link.label": [],
@@ -12984,6 +13149,10 @@
         "landing.foot": [],
         "landing.foot.about": [],
         "landing.foot.inviteOnly": [],
+        "landing.foot.legal": [],
+        "landing.foot.legal.imprint": [],
+        "landing.foot.legal.privacy": [],
+        "landing.foot.legal.terms": [],
         "landing.install": [],
         "landing.install.android": [],
         "landing.install.android.apk": [],
@@ -13010,6 +13179,10 @@
         "landing.foot": [],
         "landing.foot.about": [],
         "landing.foot.inviteOnly": [],
+        "landing.foot.legal": [],
+        "landing.foot.legal.imprint": [],
+        "landing.foot.legal.privacy": [],
+        "landing.foot.legal.terms": [],
         "landing.install": [],
         "landing.install.android": [],
         "landing.install.android.apk": [],
@@ -14203,6 +14376,10 @@
         "postDetail.header": [],
         "postDetail.header.back": [],
         "postDetail.header.menu": [],
+        "postDetail.legal": [],
+        "postDetail.legal.imprint": [],
+        "postDetail.legal.privacy": [],
+        "postDetail.legal.terms": [],
         "postDetail.newerVersion": [],
         "postDetail.refreshFault": [
           "refresh-failed",
@@ -14605,12 +14782,123 @@
     },
     "Privacy": {
       "prefix": "privacy",
-      "keys": {},
+      "keys": {
+        "privacy.text.contents.list.jump": "the section's position in the text, counted from 1, its heading's key (the legal pages' Contents)",
+        "privacy.text.heading": "the heading's position among the text's own headings, counted from 1 (the legal pages' text)",
+        "privacy.text.list": "the list's position among the text's own lists, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "privacy.text.paragraph": "the paragraph's position among the text's own paragraphs, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "privacy.text.quote": "the set-apart block's position among the text's own set-apart blocks, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "privacy.text.subheading": "the subheading's position among the text's own subheadings, counted from 1 (the legal pages' text)",
+        "privacy.text.table": "the table's position among the text's own tables, counted from 1, what stands inside another element not counted (the legal pages' text)"
+      },
       "nodes": {
+        "privacy.fault": [],
+        "privacy.fault.retry": [],
         "privacy.header": [],
         "privacy.header.back": [],
         "privacy.header.title": [],
-        "privacy.text": []
+        "privacy.legal": [],
+        "privacy.legal.imprint": [],
+        "privacy.legal.privacy": [],
+        "privacy.legal.terms": [],
+        "privacy.loading": [],
+        "privacy.text": [],
+        "privacy.text.contents": [],
+        "privacy.text.contents.list": [],
+        "privacy.text.contents.list.jump": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22"
+        ],
+        "privacy.text.contents.row": [],
+        "privacy.text.contents.row.chevron": [],
+        "privacy.text.contents.row.title": [],
+        "privacy.text.heading": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22"
+        ],
+        "privacy.text.language": [],
+        "privacy.text.list": [
+          "1",
+          "2"
+        ],
+        "privacy.text.paragraph": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25"
+        ],
+        "privacy.text.quote": [
+          "1",
+          "2"
+        ],
+        "privacy.text.subheading": [
+          "1",
+          "2"
+        ],
+        "privacy.text.table": [
+          "1"
+        ]
       }
     },
     "Profile": {
@@ -16446,6 +16734,10 @@
         "profile.identity.figures.stancesTaken.label": [],
         "profile.identity.figures.stancesTaken.value": [],
         "profile.identity.name": [],
+        "profile.legal": [],
+        "profile.legal.imprint": [],
+        "profile.legal.privacy": [],
+        "profile.legal.terms": [],
         "profile.posts": [],
         "profile.posts.card": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
@@ -17979,6 +18271,10 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
+        "feedEntry.legal": [],
+        "feedEntry.legal.imprint": [],
+        "feedEntry.legal.privacy": [],
+        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18011,6 +18307,10 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
+        "feedEntry.legal": [],
+        "feedEntry.legal.imprint": [],
+        "feedEntry.legal.privacy": [],
+        "feedEntry.legal.terms": [],
         "feedEntry.newest": [],
         "feedEntry.newest.label": [],
         "feedEntry.newest.value": [],
@@ -18065,6 +18365,10 @@
         "feedEntry.header": [],
         "feedEntry.header.back": [],
         "feedEntry.header.title": [],
+        "feedEntry.legal": [],
+        "feedEntry.legal.imprint": [],
+        "feedEntry.legal.privacy": [],
+        "feedEntry.legal.terms": [],
         "feedEntry.note": [],
         "feedEntry.origin": [],
         "feedEntry.origin.flag": [],
@@ -19646,7 +19950,11 @@
         ],
         "postDetail.header": [],
         "postDetail.header.back": [],
-        "postDetail.header.menu": []
+        "postDetail.header.menu": [],
+        "postDetail.legal": [],
+        "postDetail.legal.imprint": [],
+        "postDetail.legal.privacy": [],
+        "postDetail.legal.terms": []
       }
     },
     "ReplyCrop": {
@@ -20662,6 +20970,10 @@
         "reset.email.label": [],
         "reset.header": [],
         "reset.header.back": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.note": [],
         "reset.status": [],
         "reset.title": []
@@ -20673,6 +20985,10 @@
       "nodes": {
         "reset.again": [],
         "reset.body": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.onward": [],
         "reset.title": []
       }
@@ -20698,6 +21014,10 @@
           "fault",
           "limited"
         ],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.loading": [],
         "reset.note": [],
         "reset.password": [],
@@ -20720,6 +21040,10 @@
         "reset.confirm.label": [],
         "reset.confirm.reveal": [],
         "reset.confirm.support": [],
+        "reset.legal": [],
+        "reset.legal.imprint": [],
+        "reset.legal.privacy": [],
+        "reset.legal.terms": [],
         "reset.note": [],
         "reset.password": [],
         "reset.password.input": [],
@@ -22288,6 +22612,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22504,6 +22831,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22658,6 +22988,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -22809,6 +23142,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23014,6 +23350,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23171,6 +23510,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23371,6 +23713,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23593,6 +23938,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -23795,6 +24143,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23821,6 +24173,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23847,6 +24203,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23873,6 +24233,10 @@
         "signIn.header": [],
         "signIn.header.back": [],
         "signIn.invite": [],
+        "signIn.legal": [],
+        "signIn.legal.imprint": [],
+        "signIn.legal.privacy": [],
+        "signIn.legal.terms": [],
         "signIn.password": [],
         "signIn.password.input": [],
         "signIn.password.label": [],
@@ -23895,6 +24259,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -24059,6 +24426,9 @@
         "settings.about.contact.chevron": [],
         "settings.about.contact.label": [],
         "settings.about.contact.value": [],
+        "settings.about.imprint": [],
+        "settings.about.imprint.chevron": [],
+        "settings.about.imprint.label": [],
         "settings.about.intro": [],
         "settings.about.intro.chevron": [],
         "settings.about.intro.label": [],
@@ -24638,6 +25008,10 @@
         "tagPage.leftOut.line": [
           "all"
         ],
+        "tagPage.legal": [],
+        "tagPage.legal.imprint": [],
+        "tagPage.legal.privacy": [],
+        "tagPage.legal.terms": [],
         "tagPage.name": []
       }
     },
@@ -24712,7 +25086,11 @@
         "tagPage.empty.title": [],
         "tagPage.header": [],
         "tagPage.header.back": [],
-        "tagPage.header.title": []
+        "tagPage.header.title": [],
+        "tagPage.legal": [],
+        "tagPage.legal.imprint": [],
+        "tagPage.legal.privacy": [],
+        "tagPage.legal.terms": []
       }
     },
     "TagPageHeldPad": {
@@ -25138,24 +25516,198 @@
     },
     "Terms": {
       "prefix": "terms",
-      "keys": {},
+      "keys": {
+        "terms.text.contents.list.jump": "the section's position in the text, counted from 1, its heading's key (the legal pages' Contents)",
+        "terms.text.heading": "the heading's position among the text's own headings, counted from 1 (the legal pages' text)",
+        "terms.text.list": "the list's position among the text's own lists, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.paragraph": "the paragraph's position among the text's own paragraphs, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.quote": "the set-apart block's position among the text's own set-apart blocks, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.subheading": "the subheading's position among the text's own subheadings, counted from 1 (the legal pages' text)"
+      },
       "nodes": {
+        "terms.fault": [],
+        "terms.fault.retry": [],
         "terms.header": [],
         "terms.header.back": [],
         "terms.header.title": [],
-        "terms.text": []
+        "terms.legal": [],
+        "terms.legal.imprint": [],
+        "terms.legal.privacy": [],
+        "terms.legal.terms": [],
+        "terms.loading": [],
+        "terms.text": [],
+        "terms.text.contents": [],
+        "terms.text.contents.list": [],
+        "terms.text.contents.list.jump": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "terms.text.contents.row": [],
+        "terms.text.contents.row.chevron": [],
+        "terms.text.contents.row.title": [],
+        "terms.text.heading": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "terms.text.language": [],
+        "terms.text.list": [
+          "1",
+          "2"
+        ],
+        "terms.text.paragraph": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20"
+        ],
+        "terms.text.quote": [
+          "1"
+        ],
+        "terms.text.subheading": [
+          "1",
+          "2"
+        ]
       }
     },
     "TermsAccept": {
       "prefix": "terms",
-      "keys": {},
+      "keys": {
+        "terms.text.contents.list.jump": "the section's position in the text, counted from 1, its heading's key (the legal pages' Contents)",
+        "terms.text.heading": "the heading's position among the text's own headings, counted from 1 (the legal pages' text)",
+        "terms.text.list": "the list's position among the text's own lists, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.paragraph": "the paragraph's position among the text's own paragraphs, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.quote": "the set-apart block's position among the text's own set-apart blocks, counted from 1, what stands inside another element not counted (the legal pages' text)",
+        "terms.text.subheading": "the subheading's position among the text's own subheadings, counted from 1 (the legal pages' text)"
+      },
       "nodes": {
+        "terms.fault": [],
+        "terms.fault.retry": [],
         "terms.header": [],
         "terms.header.back": [],
         "terms.header.title": [],
+        "terms.loading": [],
         "terms.text": [],
         "terms.text.consent": [],
-        "terms.text.fault": []
+        "terms.text.contents": [],
+        "terms.text.contents.list": [],
+        "terms.text.contents.list.jump": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "terms.text.contents.row": [],
+        "terms.text.contents.row.chevron": [],
+        "terms.text.contents.row.title": [],
+        "terms.text.fault": [],
+        "terms.text.heading": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "terms.text.language": [],
+        "terms.text.list": [
+          "1",
+          "2"
+        ],
+        "terms.text.paragraph": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20"
+        ],
+        "terms.text.quote": [
+          "1"
+        ],
+        "terms.text.subheading": [
+          "1",
+          "2"
+        ]
       }
     },
     "Verified": {
@@ -25173,6 +25725,10 @@
           "limited",
           "fault"
         ],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25192,6 +25748,10 @@
           "limited",
           "fault"
         ],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.mark": [],
         "verify.onward": [],
         "verify.title": []
@@ -25202,6 +25762,10 @@
       "keys": {},
       "nodes": {
         "verify.body": [],
+        "verify.legal": [],
+        "verify.legal.imprint": [],
+        "verify.legal.privacy": [],
+        "verify.legal.terms": [],
         "verify.onward": [],
         "verify.resend": [],
         "verify.title": []
@@ -25221,7 +25785,11 @@
         "vouchAsk.ask.title": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
-        "vouchAsk.header.title": []
+        "vouchAsk.header.title": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": []
       }
     },
     "VouchAskInvalid": {
@@ -25231,6 +25799,10 @@
         "vouchAsk.body": [],
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": [],
         "vouchAsk.title": []
       }
     },
@@ -25281,6 +25853,10 @@
       "nodes": {
         "vouchAsk.header": [],
         "vouchAsk.header.back": [],
+        "vouchAsk.legal": [],
+        "vouchAsk.legal.imprint": [],
+        "vouchAsk.legal.privacy": [],
+        "vouchAsk.legal.terms": [],
         "vouchAsk.profileDoor": [],
         "vouchAsk.title": []
       }
@@ -25476,7 +26052,11 @@
         "wallet.bottomBar.searchSlot": [],
         "wallet.bottomBar.walletSlot": [],
         "wallet.comingSoonCard": [],
-        "wallet.comingSoonCard.title": []
+        "wallet.comingSoonCard.title": [],
+        "wallet.legal": [],
+        "wallet.legal.imprint": [],
+        "wallet.legal.privacy": [],
+        "wallet.legal.terms": []
       }
     },
     "WhatsNew": {

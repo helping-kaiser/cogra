@@ -1,12 +1,12 @@
-// The Terms and the Privacy Policy, as the app reads them (api-spec.md "Legal
-// texts"). The text is the server's: the app carries none of it, not even as a
+// The Terms, the Privacy Policy and the Imprint, as the app reads them
+// (api-spec.md "Legal texts"). The text is the server's: the app carries none of it, not even as a
 // stand-in.
 
 package com.cogra.domain.legal
 
 import com.cogra.domain.Outcome
 
-enum class LegalDocumentKind { TERMS, PRIVACY_POLICY }
+enum class LegalDocumentKind { TERMS, PRIVACY_POLICY, IMPRINT }
 
 /** A document's text in one language: a BCP 47 tag, and the text as Markdown. */
 data class LegalText(val language: String, val body: String)
@@ -39,6 +39,7 @@ interface LegalDocumentRepository {
 }
 
 private const val FALLBACK_LANGUAGE = "en"
+private const val GERMAN = "de"
 
 /**
  * The text for a reader of [languageTag]: the tag itself, else any text of its
@@ -47,6 +48,17 @@ private const val FALLBACK_LANGUAGE = "en"
  */
 fun List<LegalText>.forReader(languageTag: String): LegalText? =
     inLanguage(languageTag) ?: inLanguage(FALLBACK_LANGUAGE)
+
+/** The text a reader of [text] can swap it for: German for the English one, English for the German one. */
+fun List<LegalText>.inTheOtherLanguage(text: LegalText): LegalText? = when (text.language.primary().lowercase()) {
+    FALLBACK_LANGUAGE -> inLanguage(GERMAN)
+    GERMAN -> inLanguage(FALLBACK_LANGUAGE)
+    else -> null
+}
+
+/** The Imprint's one text for every reader: the German first, the English after it (Imprint.md:7). */
+fun List<LegalText>.germanThenEnglish(): List<LegalText> =
+    listOfNotNull(inLanguage(GERMAN), inLanguage(FALLBACK_LANGUAGE))
 
 private fun List<LegalText>.inLanguage(tag: String): LegalText? =
     firstOrNull { it.language.equals(tag, ignoreCase = true) }

@@ -19,7 +19,8 @@
    too AND turns the account's switch on, the same state as Settings'
    `Always unveil sensitive content`, so no window comes again (V2 (b)); the
    two verbs stay as they are in their places (C5). `Cancel`, the scrim and
-   system Back close it, the post still veiled.
+   system Back close it, the post still veiled. Raised from a comment's
+   veil, `Show` unveils that comment only (jakob 2026-12-23, M2).
 
    A GUEST NEVER MEETS IT. A guest's tap on a veil opens the usual join ask,
    `GuestGate`, unchanged (V3; O-V2 (a)).

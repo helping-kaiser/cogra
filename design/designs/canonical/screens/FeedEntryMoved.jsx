@@ -30,9 +30,11 @@
 
    REGISTERED under the `feedEntry` prefix (round 7), named as `FeedEntry`
    names the same screen: the quiet line stands where its note does, as `note`. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
 export const NODE = "feedEntry";
-export const PROPS = { cause: { editor: "enum", options: ["moved", "settling"], default: "moved" } };
-export const VALS = `traceLine: this.props.cause === "settling" ? "Still settling — its paths count once it lands." : "The paths that carried it here have moved on."`;
+export const PROPS = { ...READER_CHIP, cause: { editor: "enum", options: ["moved", "settling"], default: "moved" } };
+export const VALS = `traceLine: this.props.cause === "settling" ? "Still settling — its paths count once it lands." : "The paths that carried it here have moved on.", ${READER_DOORS_VALS}`;
 
 export function Screen() {
   return (
@@ -41,6 +43,7 @@ export function Screen() {
       <ScoreColumn>
         <ScoreOrigin score="—" />
         <QuietNote node="note">{"{{traceLine}}"}</QuietNote>
+        <LegalDoors shown="{{doorsShown}}" />
       </ScoreColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

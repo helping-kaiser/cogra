@@ -67,3 +67,9 @@ WHEN press system Back GIVEN the mail link opened this screen over the app as it
 ALWAYS Set the new password stands disabled with no line above it and its spoken description reads Waiting for a new password GIVEN New password or Repeat password is empty
 
 WHEN both password fields hold a character -> Set the new password wakes AND its spoken description Waiting for a new password goes
+
+ALWAYS reset.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
+
+WHEN press reset.legal.imprint, reset.legal.privacy or reset.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)
+
+ALWAYS reset.legal stands while the link is checked and beside a check that failed, as beside the form

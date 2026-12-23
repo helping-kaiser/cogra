@@ -25,6 +25,7 @@ import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -44,6 +45,7 @@ import { DetailClip } from "@/lib/ui2/media/detail-clip";
 import { PostCard } from "@/lib/ui/post-card";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
@@ -143,6 +145,8 @@ export function PostView({
     (apollo): Freeze<Post> => ({ post: readCachedPost(apollo, postId), newer: null }),
   );
   const [loading, setLoading] = useState(post === null);
+  // Back from a legal page stands the reader where they were (PostDetail.md:79).
+  const { leave } = useLeftScreen<null>("post", !loading);
   // The read in flight while the post is already on screen — distinct
   // from `loading`, which gates the nothing-loaded page. A pull-to-
   // refresh must not fall back to that blank page over content the
@@ -428,11 +432,12 @@ export function PostView({
   // shell's. A removed post or comment never reaches here: it resolves, and
   // stands as its mark.
   const nothingHere = (title: string, node: string) => (
-    <main className="mx-auto flex w-full max-w-2xl flex-col">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       {header(false)}
       <div className="flex flex-col px-6 py-2">
         <EmptyState title={title} testId={node} node={{ path: node }} />
       </div>
+      <GuestLegalDoors onLeave={() => leave(null)} />
     </main>
   );
   if (toStream) return null;
@@ -443,11 +448,12 @@ export function PostView({
   // link named a comment, and its answer is the one the screen gives.
   if (loading || (notFound && landing === "asking")) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 pb-6">
         {header(false)}
         <p className="px-6" data-testid="post-loading">
           Loading…
         </p>
+        <GuestLegalDoors onLeave={() => leave(null)} />
       </main>
     );
   }
@@ -459,7 +465,7 @@ export function PostView({
   // outlined Retry under it, in the page's 16px 24px column.
   if (post === null) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
         {header(false)}
         <div className="flex flex-col items-start gap-3 px-6 py-4">
           <TransportError testId="post-transport-error" message={POST_UNREACHABLE} />
@@ -476,6 +482,7 @@ export function PostView({
             Retry
           </Button>
         </div>
+        <GuestLegalDoors onLeave={() => leave(null)} />
       </main>
     );
   }
@@ -507,7 +514,7 @@ export function PostView({
     // THE DETAIL'S COLUMN (`DetailColumn`): the post stands directly under the
     // header and the column ends 8px above the bar. No gap of its own between
     // the header and the post: PostDetail draws the card at y 48.
-    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
+    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-2">
       {/* A REMOVED POST KEEPS THE HEADER'S ⋮ (Removed.md:11, RemovedOther.md:5):
           the reader's post menu whole, or the author's less Edit, Mark as
           sensitive and Remove — `postMenuItems`' `removed`, which the host
@@ -643,6 +650,9 @@ export function PostView({
           onOpenCitedBy={() => setCitedByOpen(true)}
         />
       </div>
+      {/* A guest's page ends with the doors to the legal pages, on a removed post
+          too (PostDetail.md:77, PostDetailVideo.md:87, RemovedOther.md:17). */}
+      <GuestLegalDoors node={{ path: "postDetail.legal" }} onLeave={() => leave(null)} />
       {/* THE ONE COMMENTS SURFACE, raised over this page by the card's count.
           It owns its own read, its expansions and both composers, so the same
           thread stands whether it was raised from here or from a feed card. */}

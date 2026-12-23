@@ -24,6 +24,16 @@ android {
     }
 }
 
+// SignedOutDoorsTest reads the boards' registered names from the repo root at
+// test time (Gradle user manual, "Incremental build"): undeclared, a registry
+// edit would reuse a stale pass. The relative path rests on `workingDir`.
+tasks.withType<Test>().configureEach {
+    workingDir = projectDir
+    inputs.file(file("../../../design/designs/canonical/nodes.json"))
+        .withPropertyName("designNodes")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
@@ -36,7 +46,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.navigation.compose)
-    // ResetNew's system Back leaves the app (ResetNew.md:47): `BackHandler` is activity-compose.
+    // ResetNew's system Back leaves the app (ResetNew.md:63): `BackHandler` is activity-compose.
     implementation(libs.androidx.activity.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

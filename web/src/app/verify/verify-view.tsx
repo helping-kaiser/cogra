@@ -24,6 +24,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { resendVerificationEmail, verifyEmail } from "@/lib/api/onboarding-api";
 import { hasCode } from "@/lib/api/outcome";
+import { useLeftScreen } from "@/lib/legal/left-screen";
 import { answeredFaultLine } from "@/lib/ui/error-messages";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { useAuthPhase } from "@/lib/session/provider";
@@ -33,12 +34,14 @@ import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { FormTextField } from "@/lib/ui2/form-fields";
+import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
 import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** The verification family's registration — Verified and VerifyExpired (`nodes.json`, prefix `verify`). */
 const NODE: DataNode = { path: "verify" };
+const DOORS = part(NODE, "legal");
 
 type VerifyState =
   | { kind: "missingToken" }
@@ -48,16 +51,43 @@ type VerifyState =
   /** The check did not answer with the link: refused by its rate limit, or no answer. */
   | { kind: "fault"; answer: LinkFault };
 
+/** The one request a link gets, by its token and attempt, with its answer once that comes. */
+type Sent = { readonly key: string; readonly answer: ReturnType<typeof verifyEmail> };
+
+/** VerifyExpired's own state: the Email field and what a press of Resend answered. */
+type Resend = {
+  readonly fieldOpen: boolean;
+  readonly typed: string;
+  readonly sent: string | null;
+  readonly fault: string | null;
+};
+
+/** What the landing holds while its reader is on a legal page it opened (Verified.md:35, VerifyExpired.md:61). */
+type LeftLanding = {
+  readonly state: VerifyState;
+  readonly attempt: number;
+  readonly sent: Sent | null;
+  readonly resend?: Resend;
+};
+
 export function VerifyView() {
   const client = useApolloClient();
   const flow = useRegistrationFlow();
   const token = useSearchParams().get("token");
 
-  const [state, setState] = useState<VerifyState>({ kind: token === null ? "missingToken" : "verifying" });
-  const [attempt, setAttempt] = useState(0);
-  // A verification token is consumed by its first use; the ref keeps
-  // React's double-invoked dev effects from burning it twice.
-  const fired = useRef<string | null>(null);
+  const { returned, leave } = useLeftScreen<LeftLanding>("verify");
+  const [state, setState] = useState<VerifyState>(
+    returned?.state ?? { kind: token === null ? "missingToken" : "verifying" },
+  );
+  const [attempt, setAttempt] = useState(returned?.attempt ?? 0);
+  // A verification token is consumed by its first use; the request is kept so
+  // that neither React's double-invoked dev effects nor a reader back from a
+  // legal page burns it twice. A return to a landing whose answer stands has
+  // nothing left to wait for.
+  const sent = useRef<Sent | null>(returned?.sent ?? null);
+  const fired = useRef<string | null>(
+    returned !== null && returned.state.kind !== "verifying" ? (returned.sent?.key ?? null) : null,
+  );
 
   // THE ANSWER IS KEPT WHILE THE PAGE STANDS, not per effect run: the one
   // request a token gets must still land when the effect re-runs without
@@ -76,8 +106,11 @@ export function VerifyView() {
     const attemptKey = `${token}:${attempt}`;
     if (fired.current === attemptKey) return;
     fired.current = attemptKey;
-    setState({ kind: "verifying" });
-    void verifyEmail(client, token).then((outcome) => {
+    if (sent.current?.key !== attemptKey) {
+      setState({ kind: "verifying" });
+      sent.current = { key: attemptKey, answer: verifyEmail(client, token) };
+    }
+    void sent.current.answer.then((outcome) => {
       if (!live.current || fired.current !== attemptKey) return;
       if (outcome.kind === "success") {
         setState({ kind: "verified" });
@@ -94,8 +127,12 @@ export function VerifyView() {
     });
   }, [client, token, attempt, flow]);
 
-  if (state.kind === "verified") return <Verified />;
-  if (state.kind === "invalid" || state.kind === "missingToken") return <VerifyExpired />;
+  const onLeave = (resend?: Resend) => leave({ state, attempt, sent: sent.current, resend });
+
+  if (state.kind === "verified") return <Verified onLeave={() => onLeave()} />;
+  if (state.kind === "invalid" || state.kind === "missingToken") {
+    return <VerifyExpired left={returned?.resend} onLeave={onLeave} />;
+  }
 
   // The check in flight is not drawn: it stands in the landing's own column.
   return (
@@ -109,43 +146,47 @@ export function VerifyView() {
         // Verified.md:29 (and its twin :31): the same link is checked again.
         <LinkCheckFault node={NODE} answer={state.answer} onRetry={() => setAttempt((n) => n + 1)} />
       )}
+      <GuestLegalDoors node={DOORS} onLeave={() => onLeave()} />
     </TaskPage>
   );
 }
 
 /** Verified.jsx: the mark, the heading and the line centred, one text button on. */
-function Verified() {
+function Verified({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const phase = useAuthPhase();
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 text-center">
-      <span className="inline-flex text-primary" aria-hidden="true" {...testAttributes(part(NODE, "mark"))}>
-        <Icon name="mark" size={56} />
-      </span>
-      <h1 className="m-0 mt-6 text-headline-small" {...testAttributes(part(NODE, "title"))}>
-        Email verified
-      </h1>
-      <p
-        className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant"
-        {...testAttributes(part(NODE, "body"))}
-      >
-        You can go back to the app — it already knows.
-      </p>
-      <div className="mt-6">
-        <button
-          type="button"
-          {...testAttributes(part(NODE, "onward"))}
-          onClick={() => router.replace(phase === "signedIn" ? "/" : "/login")}
-          className={buttonClassName({ variant: "text" })}
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <span className="inline-flex text-primary" aria-hidden="true" {...testAttributes(part(NODE, "mark"))}>
+          <Icon name="mark" size={56} />
+        </span>
+        <h1 className="m-0 mt-6 text-headline-small" {...testAttributes(part(NODE, "title"))}>
+          Email verified
+        </h1>
+        <p
+          className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant"
+          {...testAttributes(part(NODE, "body"))}
         >
-          Back to CoGra
-        </button>
+          You can go back to the app — it already knows.
+        </p>
+        <div className="mt-6">
+          <button
+            type="button"
+            {...testAttributes(part(NODE, "onward"))}
+            onClick={() => router.replace(phase === "signedIn" ? "/" : "/login")}
+            className={buttonClassName({ variant: "text" })}
+          >
+            Back to CoGra
+          </button>
+        </div>
       </div>
+      <GuestLegalDoors node={DOORS} padding="px-6 pb-8" onLeave={onLeave} />
     </main>
   );
 }
 
-function VerifyExpired() {
+function VerifyExpired({ left, onLeave }: { left?: Resend; onLeave: (resend: Resend) => void }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const router = useRouter();
@@ -161,11 +202,12 @@ function VerifyExpired() {
     });
   }, [client, guard, signedIn]);
 
-  const [fieldOpen, setFieldOpen] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [fieldOpen, setFieldOpen] = useState(left?.fieldOpen ?? false);
+  const [typed, setTyped] = useState(left?.typed ?? "");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
-  const [fault, setFault] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(left?.sent ?? null);
+  const [fault, setFault] = useState<string | null>(left?.fault ?? null);
+  // The ways out refuse a press from 200ms after Resend until its answer (VerifyExpired.md:49).
   const slow = useSlowAnswer(busy);
 
   const onResend = async () => {
@@ -249,7 +291,10 @@ function VerifyExpired() {
         </button>
         <button
           type="button"
-          onClick={() => router.replace(signedIn ? "/" : "/login")}
+          aria-disabled={slow || undefined}
+          onClick={() => {
+            if (!slow) router.replace(signedIn ? "/" : "/login");
+          }}
           className={`${buttonClassName({ variant: "text" })} w-full`}
           {...testAttributes(part(NODE, "onward"))}
         >
@@ -261,6 +306,7 @@ function VerifyExpired() {
           {sent}
         </p>
       )}
+      <GuestLegalDoors node={DOORS} held={slow} onLeave={() => onLeave({ fieldOpen, typed, sent, fault })} />
     </TaskPage>
   );
 }

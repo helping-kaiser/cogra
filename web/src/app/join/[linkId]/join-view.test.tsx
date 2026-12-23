@@ -371,6 +371,50 @@ describe("JoinView", () => {
       expect(push).toHaveBeenCalledWith(`/about?from=join&invite=${ID}`);
     });
 
+    // Join.md:51 — before the 200ms a way out still works; :57 — the account
+    // that is made meanwhile begins all the same.
+    it.each([
+      ["the arrow", "join.header.back", "/feed"],
+      ["Sign in", "join.signInDoor", "/login"],
+    ])("a_press_of_%s_within_200ms_leaves_and_the_registration_goes_on", async (_exit, exit, target) => {
+      let release: () => void = () => {};
+      const answered = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        usableCheck,
+        gqlLink.mutation("Register", async () => {
+          await answered;
+          return HttpResponse.json({
+            data: {
+              register: {
+                __typename: "RegisterPayload",
+                auth: {
+                  __typename: "AuthSession",
+                  accessToken: "access-1",
+                  refreshToken: "refresh-1",
+                  user: { __typename: "User", id: "acct-1" },
+                },
+                expiresAt: "2026-08-08T00:00:00Z",
+                userErrors: [],
+              },
+            },
+          });
+        }),
+      );
+      followed.length = 0;
+      const { store, unmount } = renderWithProviders(<JoinView linkId={ID} />);
+      await screen.findByTestId("join.handle.input");
+      fillForm();
+      createAccount();
+      fireEvent.click(screen.getByTestId(exit));
+      expect(followed).toEqual([target]);
+      unmount();
+      release();
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+      expect(store.hasSession()).toBe(true);
+    });
+
     // Join.md:9 — the face and the name over the form are the inviter's.
     // Join.md:131.
     it("wears the quiet head behind the inviter, hidden from assistive technology", async () => {
@@ -589,12 +633,12 @@ describe("JoinView", () => {
       expect(screen.queryByTestId("join.confirm.support")).not.toBeInTheDocument();
     });
 
-    // Join.md: "ALWAYS the header's arrow, the "?" and Already have an
-    // account? Sign in refuse a press, never dimmed, while Create account
-    // waits on its answer" · "WHEN press Create account -> Create account
+    // Join.md:51 — "ALWAYS the screen's ways out refuse a press, undimmed and
+    // unchanged in face, from 200ms after the press of Create account until
+    // its answer comes" · :47 "WHEN press Create account -> Create account
     // refuses a second press until the registration answers AND NEVER Create
     // account dims".
-    it("the_exits_refuse_a_press_never_dimmed_while_create_account_waits", async () => {
+    it("the_exits_refuse_a_press_undimmed_from_200ms_after_create_account_until_the_answer", async () => {
       let calls = 0;
       let release: () => void = () => {};
       const answered = new Promise<void>((resolve) => {
@@ -615,6 +659,9 @@ describe("JoinView", () => {
       const back = screen.getByTestId("join.header.back");
       const help = screen.getByTestId("join.header.help");
       const signIn = screen.getByTestId("join.signInDoor");
+      for (const exit of [back, help, signIn]) expect(exit).not.toHaveAttribute("aria-disabled");
+      expect(await screen.findByText("Creating account…")).toBeInTheDocument();
+      // The label and the ways out each count their own 200ms, the label first.
       await waitFor(() => expect(back).toHaveAttribute("aria-disabled", "true"));
       expect(help).toHaveAttribute("aria-disabled", "true");
       expect(signIn).toHaveAttribute("aria-disabled", "true");

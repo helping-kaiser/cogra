@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.Hairline
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.R as DesignR
 
@@ -74,8 +75,8 @@ val AboutTopics = listOf(
     AboutTopic(
         "Everything here is public",
         listOf(
-            "Posts, comments, opinions, tags, citations — and chats, once they arrive. Anything written on CoGra " +
-                "can be read, quoted and cited by anyone.",
+            "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by " +
+                "anyone, with or without an account.",
             "There is no private side to this. If something is not meant to be read by strangers, it is not " +
                 "meant for here.",
         ),
@@ -183,6 +184,7 @@ fun AboutScreen(
                 val isOpen = topic.key in open
                 Topic(topic, isOpen) { if (isOpen) open.remove(topic.key) else open.add(topic.key) }
             }
+            LegalDoorsFoot(Page / "legal")
         }
     }
 }

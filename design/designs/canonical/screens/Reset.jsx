@@ -21,6 +21,8 @@
    on its way. The link works once and expires after 15 minutes.` The field
    keeps the typed address and the commit stays awake. The sent field and commit are drawn copies; the rest ones alone
    carry the names, as `ChangeEmail`'s pending copies do. */
+/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
+   screen's bottom. */
 export const NODE = "reset";
 export const PROPS = { request: { editor: "enum", options: ["rest", "sent"], default: "rest" } };
 export const VALS = `restShown: this.props.request === "sent" ? "none" : "block", sentShown: this.props.request === "sent" ? "block" : "none"`;
@@ -97,6 +99,7 @@ export function Screen() {
             recovery code.
           </QuietNote>
         </div>
+        <LegalDoors />
       </div>
     </>
   );

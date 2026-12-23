@@ -5,6 +5,7 @@
 
 package com.cogra.feature.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,9 +43,11 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograTextField
+import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.has
@@ -65,12 +68,12 @@ const val RESET_STATUS_TAG = "reset_requested"
 data class ResetUiState(
     val email: String = "",
     val inFlight: Boolean = false,
-    /** A press was answered: the status line stands (Reset.md:11, :31). */
+    /** A press was answered: the status line stands (Reset.md:11, :29). */
     val requested: Boolean = false,
     /** The form's own fault above the commit; the field keeps what was typed (:19). */
     @StringRes val fault: Int? = null,
 ) {
-    /** Reset.md:35 — Send reset link waits while Email is empty. */
+    /** Reset.md:33 — Send reset link waits while Email is empty. */
     val waiting: Boolean get() = email.isEmpty()
 }
 
@@ -113,7 +116,7 @@ class PasswordResetViewModel @Inject constructor(
 
 @Composable
 fun PasswordResetRoute(
-    /** The header's back arrow: SignIn opens (Reset.md:3). */
+    /** The header's back arrow: SignIn opens (Reset.md:5). */
     onBack: () -> Unit,
     viewModel: PasswordResetViewModel = hiltViewModel(),
 ) {
@@ -134,9 +137,13 @@ fun PasswordResetScreen(
     onRequest: () -> Unit,
     onBack: () -> Unit = {},
 ) {
+    // Reset.md:27: every way out refuses a press, undimmed, from 200ms after
+    // the press of Send reset link until its answer.
+    val held = rememberParticiple(state.inFlight)
+    BackHandler(enabled = held) {}
     Scaffold(
         modifier = Modifier.dataNodeSurface(),
-        topBar = { PageHeader(onBack = onBack, node = RESET / "header") },
+        topBar = { PageHeader(onBack = { if (!held) onBack() }, node = RESET / "header") },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -183,7 +190,8 @@ fun PasswordResetScreen(
             Spacer(Modifier.height(24.dp))
             WaitingCommit(
                 label = stringResource(R.string.reset_request),
-                reason = stringResource(R.string.reset_waiting),
+                reason = null,
+                spokenReason = stringResource(R.string.reset_waiting),
                 waiting = state.waiting,
                 onCommit = onRequest,
                 inFlight = state.inFlight,
@@ -209,6 +217,7 @@ fun PasswordResetScreen(
                 text = stringResource(R.string.reset_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
+            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }

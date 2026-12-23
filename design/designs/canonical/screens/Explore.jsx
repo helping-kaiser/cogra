@@ -46,13 +46,25 @@
    `band`, the field `searchField`, the Sky's card `skyCard` (its `field`,
    `title`, `description`), the door `topics`, the recents' `recentLabel` and
    each row a `recent`, keyed by its query's words. */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, under the recent searches; the guest's
+   page has no bell and no `Your tags`, by this page's rules. */
 export const NODE = "explore";
+export const PROPS = READER_CHIP;
+export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
-      <CograBand node="band">
-        <SearchBar query="" placeholder="Search people, posts, tags…" node="searchField" />
-      </CograBand>
+      <div style={{ display: "{{memberDrawn}}" }}>
+        <CograBand node="band">
+          <SearchBar query="" placeholder="Search people, posts, tags…" node="searchField" />
+        </CograBand>
+      </div>
+      <div style={{ display: "{{guestDrawn}}" }}>
+        <CograBand bell={false}>
+          <SearchBar query="" placeholder="Search people, posts, tags…" />
+        </CograBand>
+      </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "0 0 8px 0" }}>
           <Card style={{ flex: "none" }} node="skyCard">
@@ -73,13 +85,16 @@ export function Screen() {
             </p>
           </Card>
         </div>
-        <div style={{ padding: "0 var(--space-6) var(--space-2)" }}>
-          <ContentRow variant="door" title="Your tags" second="5 held" letter="#" onOpen={() => {}} node="yourTagsDoor" />
+        <div style={{ display: "{{memberDrawn}}" }}>
+          <div style={{ padding: "0 var(--space-6) var(--space-2)" }}>
+            <ContentRow variant="door" title="Your tags" second="5 held" letter="#" onOpen={() => {}} node="yourTagsDoor" />
+          </div>
         </div>
         <SectionLabel node="recentLabel">Recent</SectionLabel>
         <RecentRow text="@sol salt" node="recent" nodeKey="sol-salt" />
         <RecentRow text="#saltmaps" node="recent" nodeKey="saltmaps" />
         <RecentRow text="coast road" node="recent" nodeKey="coast-road" />
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="search" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

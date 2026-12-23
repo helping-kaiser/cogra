@@ -25,6 +25,17 @@ android {
     }
 }
 
+// LegalBodyTest walks the registered paths in `nodes.json` at test time, so the
+// file is declared as an input (Gradle user manual, "Incremental build"):
+// undeclared, a registry edit would reuse a stale pass. The relative path rests
+// on `workingDir`.
+tasks.withType<Test>().configureEach {
+    workingDir = projectDir
+    inputs.file(file("../../../design/designs/canonical/nodes.json"))
+        .withPropertyName("designNodes")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))

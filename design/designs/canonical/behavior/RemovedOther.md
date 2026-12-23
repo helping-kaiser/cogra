@@ -13,3 +13,9 @@ WHEN tap postDetail.card.actionRow.comments -> the thread opens with every respo
 ALWAYS postDetail.header.back names the screen the post was opened from by the post detail's origin table, as Back to feed from the feed, Back to the profile from a card on another's profile and Back to the comments from postDetail.refsSheet or postDetail.citedBySheet raised over a comment in the thread, a comment card on a list taking its list's own label (jakob 2026-12-15)
 
 WHEN press postDetail.header.back -> the screen the post was opened from comes back, in the state it was left
+
+ALWAYS postDetail.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
+
+WHEN press postDetail.legal.imprint, postDetail.legal.privacy or postDetail.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
+
+ALWAYS no postDetail.legal stands GIVEN the reader is signed in
