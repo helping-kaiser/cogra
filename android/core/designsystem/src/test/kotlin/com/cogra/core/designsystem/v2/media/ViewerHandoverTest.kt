@@ -121,6 +121,27 @@ class ViewerHandoverTest {
         compose.onNode(transportIn(DETAIL), useUnmergedTree = true).assertExists()
     }
 
+    /** PostDetailVideo.md:77 (design round 89 clip return, e976035f5) — paused there, paused here. */
+    @Test
+    fun closingAPausedViewerLeavesTheClipPausedWhereItStands() {
+        showDetail()
+        val player = checkNotNull(VideoStage.holding?.player)
+        compose.runOnIdle { viewerUp = true }
+        compose.waitForIdle()
+        assertThat(player.playWhenReady).isTrue()
+        compose.runOnIdle {
+            player.seekTo(REACHED_MS)
+            player.pause()
+        }
+
+        compose.runOnIdle { viewerUp = false }
+        compose.waitForIdle()
+
+        assertThat(VideoStage.holding?.owner).isNotNull()
+        assertThat(player.playWhenReady).isFalse()
+        assertThat(player.currentPosition).isEqualTo(REACHED_MS)
+    }
+
     private fun showDetail() {
         compose.runOnUiThread { destination.follow(compose.activity.lifecycle) }
         compose.setContent {

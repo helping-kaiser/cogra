@@ -38,6 +38,7 @@ import { FROM_YOUR_TOPICS } from "@/lib/topics/your-topics";
 import { carriedOrigin, parseInvitesOrigin } from "@/lib/ui/back-origin";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { VeilGate } from "@/lib/ui2/media/veil-gate";
 import { scrollHostToTopAnimated, scrollOffsetOf } from "@/lib/ui/scroll-host";
 
 /** The bar slot each bell root lights. */
@@ -225,6 +226,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           end by leaving confirm on the surface they land on (`carried-snackbar`).
           A comment's edit asked for off its thread rises here, over the
           surface its menu was opened on (`comment-edit-door.tsx`). */}
+      {/* Every veil's tap asks here first (`veil-gate.tsx`). */}
+      <VeilGate>
       <KeptPicksNavigation navigate={router.push}>
       <CommentEditDoor editor={CommentEditor} openPost={(postId) => router.push(`/posts/${postId}`)}>
       <ScrollHostProvider value={scroller}>
@@ -248,6 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </ScrollHostProvider>
       </CommentEditDoor>
       </KeptPicksNavigation>
+      </VeilGate>
       <CarriedSnackbar />
     </div>
   );

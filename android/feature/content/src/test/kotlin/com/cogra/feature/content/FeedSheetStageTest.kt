@@ -1,9 +1,20 @@
 package com.cogra.feature.content
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.media3.common.util.UnstableApi
+import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.StanceControl
+import com.cogra.core.designsystem.StanceControlState
+import com.cogra.core.designsystem.StancePadMode
+import com.cogra.core.designsystem.v2.media.AutoplaySuppression
+import com.cogra.core.designsystem.v2.media.LocalAutoplaySuppression
 import com.cogra.core.designsystem.v2.media.VideoSound
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.domain.CommentView
@@ -43,6 +54,12 @@ class FeedSheetStageTest {
     val compose = createComposeRule()
 
     private var dismissThread: () -> Unit = {}
+
+    private var suppressed = false
+
+    private var opened = 0
+
+    private var pad by mutableStateOf(StancePadMode.CLOSED)
 
     @After
     fun tearDown() {
@@ -87,40 +104,97 @@ class FeedSheetStageTest {
         assertHolds(POST_CLIP)
     }
 
+    /** Feed.md:69, :71 (design round 89 clip return, e976035f5) — the real opinion pad over the real feed. */
+    @Test
+    fun theOpinionPadPausesTheFeedsClipAndItsClosingPlaysItOn() {
+        renderFeed(thread = emptyList())
+        assertThat(plays()).isTrue()
+
+        pad = StancePadMode.STICKY
+        compose.waitForIdle()
+        assertHolds(POST_CLIP)
+        assertThat(plays()).isFalse()
+
+        pad = StancePadMode.CLOSED
+        compose.waitForIdle()
+        assertHolds(POST_CLIP)
+        assertThat(plays()).isTrue()
+    }
+
+    /** Feed.md:43-57, FeedCover.md:21-31 — the device's no-autoplay setting, through the real card. */
+    @Test
+    fun suppressedTheFeedsClipWaitsForItsPlayDisc() {
+        suppressed = true
+        renderFeed(thread = emptyList())
+        assertThat(VideoStage.holding).isNull()
+
+        compose.onNodeWithTag(PLAY_DISC, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+
+        assertHolds(POST_CLIP)
+        assertThat(plays()).isTrue()
+        assertThat(opened).isEqualTo(0)
+        compose.onNodeWithTag(PLAY_DISC, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun plays(): Boolean = VideoStage.holding?.player?.playWhenReady == true
+
     private fun renderFeed(thread: List<CommentView>) {
         compose.setContent {
-            FeedScreen(
-                state = FeedUiState(loading = false, posts = listOf(clipPost())),
-                onRefresh = {},
-                onLoadMore = {},
-                onOpenPost = {},
-                onOpenActor = {},
-                onOpenTopic = {},
-                commentsSheet = { _, onDismiss ->
-                    dismissThread = onDismiss
-                    CommentsSheet(
-                        state = CommentsUiState(loading = false, comments = thread),
-                        viewerId = null,
-                        signedIn = true,
-                        onDismiss = onDismiss,
-                        onLoadMoreComments = {},
-                        onAddComment = {},
-                        onReplyTo = {},
-                        onEditComment = {},
-                        onCommentSignedShown = {},
-                        onLoadMoreReplies = {},
-                        onReveal = { _, _ -> },
-                        onOpenActor = {},
-                        onOpenTopic = {},
-                        onOpenPost = {},
-                        onReference = {},
-                        onLicense = {},
-                        onSignInOrJoin = {},
-                    )
-                },
-            )
+            CompositionLocalProvider(LocalAutoplaySuppression provides AutoplaySuppression { suppressed }) {
+                FeedScreen(
+                    state = FeedUiState(loading = false, posts = listOf(clipPost())),
+                    onRefresh = {},
+                    onLoadMore = {},
+                    onOpenPost = { opened++ },
+                    onOpenActor = {},
+                    onOpenTopic = {},
+                    stanceControl = { _, prefix, node -> Stance(prefix, node) },
+                    commentsSheet = { _, onDismiss ->
+                        dismissThread = onDismiss
+                        CommentsSheet(
+                            state = CommentsUiState(loading = false, comments = thread),
+                            viewerId = null,
+                            signedIn = true,
+                            onDismiss = onDismiss,
+                            onLoadMoreComments = {},
+                            onAddComment = {},
+                            onReplyTo = {},
+                            onEditComment = {},
+                            onCommentSignedShown = {},
+                            onLoadMoreReplies = {},
+                            onReveal = { _, _ -> },
+                            onOpenActor = {},
+                            onOpenTopic = {},
+                            onOpenPost = {},
+                            onReference = {},
+                            onLicense = {},
+                            onSignInOrJoin = {},
+                        )
+                    },
+                )
+            }
         }
         compose.waitForIdle()
+    }
+
+    @Composable
+    private fun Stance(prefix: String, node: DataNode?) {
+        StanceControl(
+            state = StanceControlState(pad = pad),
+            onHoldDefault = {},
+            onOpenPad = { pad = StancePadMode.STICKY },
+            onPick = {},
+            onCommit = {},
+            onDismissPad = { pad = StancePadMode.CLOSED },
+            onOpenAlternates = {},
+            onOpenSeverance = {},
+            onConfirmSeverance = {},
+            onDismissSeverance = {},
+            onConfirmationShown = {},
+            testTagPrefix = prefix,
+            node = node,
+        )
     }
 
     /** Through the card's own count, the way a reader raises it. */
@@ -161,6 +235,7 @@ class FeedSheetStageTest {
 
     private companion object {
         const val POST = "p1"
+        const val PLAY_DISC = "feed.card.media.frame.playDisc"
         const val POST_CLIP = "https://example.invalid/post.mp4"
         const val COMMENT_CLIP = "https://example.invalid/comment.mp4"
     }
