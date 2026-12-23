@@ -29,3 +29,7 @@ WHEN press Sign in or join GIVEN the invite link held no longer works -> JoinInv
 WHEN the guest signs in from the ask GIVEN the ask rose over an ask link's page -> the ask link's page comes back
 
 WHEN a guest reaches for a sensitive comment's veil, its Show or its face -> the ask Join the conversation opens over the screen they were on, as from a post's veil, AND NEVER the comment unveils (jakob 2026-12-23, M2)
+
+ALWAYS the ask carries guestGate.legal as its last line, one quiet line of three doors reading Imprint, Privacy Policy and Terms under its two answers, whichever screen it opened over (jakob 2026-12-23)
+
+WHEN press guestGate.legal.imprint, guestGate.legal.privacy or guestGate.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow brings the ask back over the screen the reader was on

@@ -4861,10 +4861,9 @@ Object.assign(FLOW_MARKERS, {
   AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });
 
-// THE LEGAL DOORS (round 89; jakob 2026-12-22): the foot line's three links on
-// every signed-out screen, and Settings' Imprint row; each board's next free
-// numbers. `GuestGate` and `ExploreFilter` draw the line under their scrim and
-// are scan-exempt.
+// THE LEGAL DOORS (round 89; jakob 2026-12-23): the line's three links in the
+// key places that carry it, `GuestGate`'s ask among them, and Settings' Imprint
+// row; each board's next free numbers.
 FLOW_MARKERS.Settings.push({ n: 35, find: ">Imprint</span>", tag: "button" });
 const LEGAL_DOORS = {
   Landing: [6, "landing.foot"],
@@ -4877,10 +4876,11 @@ const LEGAL_DOORS = {
   Terms: [10, "terms"],
   Privacy: [10, "privacy"],
   Imprint: [10, "imprint"],
+  GuestGate: [4, "guestGate"],
 };
 for (const [board, [n, prefix]] of Object.entries(LEGAL_DOORS)) {
-  [["imprint", "Imprint"], ["privacy", "Privacy Policy"], ["terms", "Terms"]].forEach(([door, words], i) => {
-    FLOW_MARKERS[board].push({ n: n + i, find: prefix ? `data-node="${prefix}.legal.${door}"` : `>${words}</a>`, tag: "a", all: true });
+  ["imprint", "privacy", "terms"].forEach((door, i) => {
+    FLOW_MARKERS[board].push({ n: n + i, find: `data-node="${prefix}.legal.${door}"`, tag: "a" });
   });
 }
 // The guest's copy of the band on the two tab roots that draw it (the `reader`

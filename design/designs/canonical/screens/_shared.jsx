@@ -489,7 +489,8 @@ function JoinPrivacyNotice() {
    where the content is shorter than the screen, after the last line where it
    is longer, scrolling with it, so it never stands over a field's keyboard.
    The landing's foot takes it among what that foot holds (`place` =
-   `landing`).
+   `landing`); the ask carries it as its last line, under its answers
+   (`place` = `ask`).
 
    `here` is the legal page the line stands on: its own door stays, marked as
    the current page, and a press returns the page to its top.
@@ -503,6 +504,7 @@ const LEGAL_DOORS = [
 const LEGAL_DOORS_PLACE = {
   foot: { justifyContent: "center", marginTop: "auto", paddingTop: "var(--space-6)" },
   landing: { justifyContent: "flex-start", marginLeft: "calc(-1 * var(--space-2))" },
+  ask: { justifyContent: "center", marginTop: "var(--space-2)" },
 };
 function LegalDoors({ shown = "flex", place = "foot", here, style }) {
   return (

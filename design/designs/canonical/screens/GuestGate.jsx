@@ -23,6 +23,13 @@
    `Sign in or join` — `Join` carries its own way to sign in. Over the ask
    page (`VouchAsk`), a guest who signs in comes back to the ask (audit
    K3.8). */
+/* THE LEGAL DOORS (jakob 2026-12-23): `LegalDoors` is the ask's last line,
+   under its two answers, for every screen the ask opens over. The page
+   beneath the scrim carries none.
+
+   REGISTERED under the `guestGate` prefix: the line `legal` and its three
+   doors. The page beneath carries no name. */
+export const NODE = "guestGate";
 export function Screen() {
   return (
     <>
@@ -34,7 +41,7 @@ export function Screen() {
         <PostCard {...ADA_POST} signedIn={false} targetLabel="this post" />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
-      <JoinPrompt />
+      <JoinPrompt foot={<LegalDoors place="ask" />} />
     </>
   );
 }
