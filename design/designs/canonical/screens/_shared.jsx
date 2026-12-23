@@ -5197,7 +5197,6 @@ function SettingsBody({ handleChip = false, formsChip = false, helpChip = false,
 
         <SettingsGroup
           label="Sessions"
-          footnote="A device you sign out can stay signed in for up to 15 minutes."
           node="sessions"
         >
           <SettingsRow label="Firefox on Ubuntu" status="This browser" inert cut node="session" nodeKey="1" />

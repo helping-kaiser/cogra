@@ -1,0 +1,37 @@
+// The Terms and the Privacy Policy, as the app reads them (api-spec.md "Legal
+// texts"). The text is the server's: the app carries none of it, not even as a
+// stand-in.
+
+package com.cogra.domain.legal
+
+import com.cogra.domain.Outcome
+
+enum class LegalDocumentKind { TERMS, PRIVACY_POLICY }
+
+/** A document's text in one language: a BCP 47 tag, and the text as Markdown. */
+data class LegalText(val language: String, val body: String)
+
+interface LegalDocumentRepository {
+    /**
+     * The version in force, in every language it is published in; empty while
+     * none applies. Read signed in or signed out: the join form opens both
+     * documents before an account exists.
+     */
+    suspend fun inForce(kind: LegalDocumentKind): Outcome<List<LegalText>>
+}
+
+private const val FALLBACK_LANGUAGE = "en"
+
+/**
+ * The text for a reader of [languageTag]: the tag itself, else any text of its
+ * language, else English by the same two steps. Null when neither is published,
+ * which is a failed read: the reader is never handed a language no rule gave.
+ */
+fun List<LegalText>.forReader(languageTag: String): LegalText? =
+    inLanguage(languageTag) ?: inLanguage(FALLBACK_LANGUAGE)
+
+private fun List<LegalText>.inLanguage(tag: String): LegalText? =
+    firstOrNull { it.language.equals(tag, ignoreCase = true) }
+        ?: firstOrNull { it.language.primary().equals(tag.primary(), ignoreCase = true) }
+
+private fun String.primary(): String = substringBefore('-')

@@ -152,6 +152,7 @@ dependencies {
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:home"))
     implementation(project(":feature:invites"))
+    implementation(project(":feature:legal"))
     implementation(project(":feature:profile"))
     implementation(project(":feature:saved"))
     implementation(project(":feature:notifications"))
