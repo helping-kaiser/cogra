@@ -240,7 +240,7 @@ export function KeptPicksView() {
     const left = opinions.length - 1;
     if (left === 0) {
       // The last drop leaves the review with the snackbar, where it was
-      // opened from (KeptPicksReview.md:17).
+      // opened from (KeptPicksReview.md:31).
       leaving.current = true;
       await dropKeptPicks(account, [kept.target]);
       carrySnackbar(NOTHING_LEFT);
@@ -374,9 +374,8 @@ export function KeptPicksView() {
       key: keyOf(kept.target),
       value: (
         <span className="flex min-w-0 flex-col py-1.5">
-          <span
-            className={`truncate${preview.removed ? " text-on-surface-variant" : ""}`}
-          >
+          {/* A name is cut at its end; a removal mark wraps (KeptPicksSeal.md:17). */}
+          <span className={preview.removed ? "text-on-surface-variant" : "truncate"}>
             {preview.removed || preview.name}
           </span>
           <span className="inline-flex flex-none items-baseline gap-2">

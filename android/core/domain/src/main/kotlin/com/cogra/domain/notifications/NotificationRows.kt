@@ -24,7 +24,9 @@
 
 package com.cogra.domain.notifications
 
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.saved.REMOVED_BY_AUTHOR
+import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 import com.cogra.domain.saved.SavedNode
 import com.cogra.domain.saved.oneLine
 import com.cogra.domain.saved.postTitle
@@ -125,9 +127,9 @@ private fun contentOf(row: Notification): SavedNode? = (row.subject as? Notifica
 /**
  * The second line. A comment's or a reply's row (Notifications.md:19, :21): a
  * removed comment reads the removal mark's first line by who removed it —
- * AUTHOR and ACCOUNT `Removed by its author`, a passed proposal `Removed under
- * the platform's rules`; with no mark served, the author's line. A standing
- * one carries its words.
+ * AUTHOR and ACCOUNT `Removed by its author`, a passed proposal or CoGra
+ * `Removed under the platform's rules`; with no mark served, the author's
+ * line. A standing one carries its words.
  */
 private fun secondLine(row: Notification): String? = when (row.kind) {
     NotificationKind.COMMENT, NotificationKind.REPLY -> (contentOf(row) as? SavedNode.Comment)?.let { comment ->
@@ -179,12 +181,14 @@ private fun removedPostPointer(post: SavedNode.Post): String = when {
  * standing one reads its own first words; a removed one points at its author
  * by handle, or a deleted account once the account is gone, never its words,
  * whoever removed it. A removed comment whose author does not resolve keeps
- * the removal's words, as the post's pointer does.
+ * the removal's words, as the post's pointer does: CoGra's removal the
+ * platform's line, never the author's.
  */
 private fun commentCarryingLine(node: SavedNode.Comment): String? = when {
     !node.removed -> commentWords(node)
     node.authorDeleted -> "in a deleted account's removed comment"
     node.authorHandle != null -> "in @${node.authorHandle}'s removed comment"
+    node.removedBy == RemovalAgent.PLATFORM -> REMOVED_BY_THE_PLATFORM
     else -> REMOVED_BY_AUTHOR
 }
 

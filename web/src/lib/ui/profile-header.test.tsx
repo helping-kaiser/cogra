@@ -315,16 +315,21 @@ describe("a deleted account's mark", () => {
     expect(accountMark({ at, by: "HOLDER" }, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: "3d" });
   });
 
+  // ProfileDeleted.md:93.
+  it("names the platform's rules and the moment for PLATFORM", () => {
+    expect(accountMark({ at, by: "PLATFORM" }, NOW)).toEqual({ line: "Deleted under the platform's rules", when: "3d" });
+  });
+
   it("says neither where no record says who", () => {
     expect(accountMark(null, NOW)).toEqual({ line: null, when: null });
     expect(accountMark(undefined, NOW)).toEqual({ line: null, when: null });
   });
 
-  it.each(["PLATFORM", "", "holder"])("says neither for an agent it does not know: %j", (by) => {
+  it.each(["COURT", "", "holder", "platform"])("says neither for an agent it does not know: %j", (by) => {
     expect(accountMark({ at, by }, NOW)).toEqual({ line: null, when: null });
   });
 
-  it.each([{ at, by: "PLATFORM" }, null, undefined])("draws the second sentence alone for %j", (removal) => {
+  it.each([{ at, by: "COURT" }, null, undefined])("draws the second sentence alone for %j", (removal) => {
     render(
       <ProfileHeader node={IDENTITY} handle="ada" redacted removal={removal}>
         <span />

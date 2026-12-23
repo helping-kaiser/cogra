@@ -50,10 +50,55 @@ pub const AUTHOR_REMOVAL: &str = "user-content-removal";
 /// The reason of a removal the author's account deletion swept in.
 pub const ACCOUNT_REMOVAL: &str = "user-account-deletion";
 
+/// Why CoGra deleted an account itself (auth.md "Deletion by CoGra"): the
+/// cause the operator names, recorded with the deletion and in the reason
+/// of everything it removed. Recorded, never served.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlatformCause {
+    /// The account broke CoGra's rules.
+    Rules,
+    /// A legal reason.
+    Legal,
+}
+
+impl PlatformCause {
+    const ALL: [Self; 2] = [Self::Rules, Self::Legal];
+
+    /// The cause as the deletion's row and the operator spell it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Rules => "rules",
+            Self::Legal => "legal",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.as_str() == s)
+    }
+
+    /// The archive and tombstone reason of everything the deletion removes.
+    pub const fn removal_reason(self) -> &'static str {
+        match self {
+            Self::Rules => "platform-rules",
+            Self::Legal => "platform-legal",
+        }
+    }
+
+    /// The cause a reason names; None for every reason that is not a
+    /// deletion CoGra carried out.
+    pub fn of_removal_reason(reason: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.removal_reason() == reason)
+    }
+}
+
 /// The reasons that say an account was deleted, as against one display
 /// value of its profile being removed: a tombstone carrying any other
 /// reason is not the account's removal mark ([`account_removals`]).
-const ACCOUNT_DELETION_REASONS: [&str; 1] = [ACCOUNT_REMOVAL];
+const ACCOUNT_DELETION_REASONS: [&str; 3] = [
+    ACCOUNT_REMOVAL,
+    PlatformCause::Rules.removal_reason(),
+    PlatformCause::Legal.removal_reason(),
+];
 
 /// The version rows one act owns: found by the landing coordinates of its
 /// record once it landed, or by the authoring instant its rows carry

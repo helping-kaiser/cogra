@@ -62,6 +62,7 @@ import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
+import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -138,7 +139,8 @@ const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 const REMOVED_LINE: Record<RemovalReason, string> = {
   author: REMOVED_BY_AUTHOR,
-  platform: "Removed under the platform's rules",
+  platform: REMOVED_UNDER_RULES,
+  cogra: REMOVED_UNDER_RULES,
 };
 
 type Moderated = { readonly value?: string | null; readonly status: string } | null | undefined;
@@ -208,8 +210,8 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   if (target.__typename === "Comment") {
     // A removed comment keeps its row: its author's handle over the removal
     // mark's line where its words were, the tile empty, never its words
-    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
-    // line, seam 546).
+    // (FeedCommentShapes.md:25; the platform's line where a passed proposal or
+    // CoGra removed it, :27).
     if (
       (target.removal !== null && target.removal !== undefined) ||
       target.content?.status === "REDACTED"

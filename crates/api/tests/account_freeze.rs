@@ -728,6 +728,12 @@ async fn operate(pool: &PgPool, command: &str, account: &str) -> (bool, String) 
     use sqlx::ConnectOptions;
     let ran = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
         .args([command, account])
+        .args(if command == "delete" {
+            &["--cause", "rules"][..]
+        } else {
+            &[]
+        })
+        .stdin(std::process::Stdio::null())
         .env(
             "DATABASE_URL",
             pool.connect_options().to_url_lossy().as_str(),
@@ -773,7 +779,14 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
     }
 }
 
-const COMMANDS: [&str; 5] = ["freeze", "hold", "release-hold", "unfreeze", "show"];
+const COMMANDS: [&str; 6] = [
+    "freeze",
+    "hold",
+    "release-hold",
+    "unfreeze",
+    "show",
+    "delete",
+];
 
 /// Every subcommand exits with an error and prints `line`.
 async fn every_command_refuses(pool: &PgPool, account: &str, line: &str) {

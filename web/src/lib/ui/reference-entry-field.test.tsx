@@ -214,9 +214,42 @@ describe("ReferenceEntryField", () => {
       expect(screen.getByTestId("compose-reference-pair-exact")).toHaveTextContent("+0.40 / +0.20");
     });
 
-    // Seam 546: the staged row cuts the platform's line at its width, so it
-    // is not written there and the row keeps what it reads today for every
-    // agent until jakob answers (design backlog 352).
+    // EditCompose.md:57, CommentEdit.md:71: the platform's line, wrapping and
+    // never cut, and every control named by it. RefPairEdit.md:21: never the name.
+    it("reads a target CoGra removed by the platform's line, whole, in the row and its sheet", () => {
+      const [removed] = referenceDrafts([
+        {
+          targetId: "l1-tide",
+          relevance: 0.4,
+          support: 0.2,
+          withdrawalCost: 1,
+          rawRelevance: 0.4,
+          rawSupport: 0.2,
+          pending: false,
+          target: {
+            __typename: "Post",
+            id: "p-tide",
+            title: { value: "Sunday at the tide market" },
+            author: { handle: "mira" },
+            removal: { by: "PLATFORM" },
+          },
+        },
+      ]);
+      render(<SheetHost initial={[removed!]} />);
+      const name = screen.getByTestId("compose-reference-0-name");
+      expect(name).toHaveTextContent(/^Removed under the platform's rules$/);
+      expect(name).not.toHaveClass("truncate");
+      expect(screen.getByTestId("compose-reference-0-remove")).toHaveAccessibleName(
+        "Remove this citation: Post, Removed under the platform's rules",
+      );
+      fireEvent.click(screen.getByTestId("compose-reference-0-select"));
+      expect(pairSheet()).toHaveAttribute("aria-label", "Post, Removed under the platform's rules");
+      expect(document.body).not.toHaveTextContent("Removed by its author");
+      expect(document.body).not.toHaveTextContent("Sunday at the tide market");
+    });
+
+    // The row's words for a passed proposal's removal are as built; the rule
+    // now asks for the platform's line there too (EditCompose.md:57).
     it("keeps the staged row's line unchanged for a target a passed proposal removed", () => {
       const [removed] = referenceDrafts([
         {
