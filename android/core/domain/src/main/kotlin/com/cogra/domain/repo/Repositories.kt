@@ -56,12 +56,16 @@ interface OnboardingRepository {
     /** Null when the id references no link. */
     suspend fun checkInviteLink(id: String): Outcome<InviteCheck?>
 
-    /** Creates the account in the applicant state; the first session. */
+    /**
+     * Creates the account in the applicant state; the first session.
+     * [dateOfBirth] is `YYYY-MM-DD`, checked by the server and stored nowhere.
+     */
     suspend fun register(
         inviteLink: String,
         handle: String,
         email: String,
         password: String,
+        dateOfBirth: String,
         deviceLabel: String?,
     ): Outcome<AuthTokens>
 

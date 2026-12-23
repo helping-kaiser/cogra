@@ -44,7 +44,10 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     var returns by remember { mutableIntStateOf(0) }
     val headphones = rememberHeadphones()
     LifecycleStartEffect(playback, url) {
-        playback.returned({ suppression.suppressed(context) }, headphonesOut = headphones.cameOut())
+        headphones.answer(playback, url)
+        playback.returned { suppression.suppressed(context) }
+        // The layer still stands over the clip: its lifting is a return too.
+        if (layers?.cover != null) headphones.leaving()
         returns++
         onStopOrDispose {
             playback.left(clipLeft(url), hidden = activity?.isChangingConfigurations != true)
@@ -78,6 +81,7 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
     LaunchedEffect(playback, url, token, layers, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             snapshotFlow { layers?.cover }.collect { next ->
+                if (next == null) headphones.answer(playback, url) else headphones.leaving()
                 val command = playback.coverChanged(next, clipNow(url)) { suppression.suppressed(context) }
                 val held = VideoStage.holding?.takeIf { it.url == url }?.player
                 when (command) {
@@ -95,6 +99,13 @@ internal fun DrivesOpenedClip(url: String, token: Any, playback: DetailPlayback,
             }
         }
     }
+}
+
+/** The headphones came out meanwhile: a clip that would have played on is one the device stopped. */
+private fun Headphones.answer(playback: DetailPlayback, url: String) {
+    if (!cameOut() || !playback.playsOn) return
+    DeviceStops.stopped(url)
+    playback.deviceStopped()
 }
 
 /** One reading of the stage for one surface: its returns, its player, and whether another surface shows its clip. */

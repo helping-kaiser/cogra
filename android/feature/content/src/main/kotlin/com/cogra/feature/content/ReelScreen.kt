@@ -816,6 +816,8 @@ private class ClipPlay(
     suppressed: Boolean,
     paused: Boolean,
     private val started: MutableState<Boolean>,
+    /** A layer covers the clip, or its lifting is still to be answered ([rememberHeadphones]). */
+    val held: Boolean,
     private val onPlay: () -> Unit,
 ) {
     val showsPlay: Boolean = (suppressed && !started.value) || paused
@@ -831,6 +833,7 @@ private fun rememberClipPlay(
     postId: String,
     onStage: Boolean,
     paused: Boolean,
+    covered: Boolean,
     onPause: () -> Unit,
     onPlay: () -> Unit,
 ): ClipPlay {
@@ -846,23 +849,39 @@ private fun rememberClipPlay(
     // stream like the reader's own, and standing from this frame on.
     val headphones = rememberHeadphones()
     val pause by rememberUpdatedState(onPause)
+    val under by rememberUpdatedState(covered)
+    fun hearHeadphones() {
+        if (headphones.cameOut() && onStage) {
+            suppressed = true
+            started.value = false
+            pause()
+        }
+    }
     LifecycleStartEffect(postId, onStage) {
         if (left) {
             suppressed = onStage && suppression.suppressed(context)
             started.value = false
             left = false
         }
-        if (headphones.cameOut() && onStage) {
-            suppressed = true
-            pause()
-        }
+        hearHeadphones()
+        // The layer still stands over the clip: its lifting is a return too.
+        if (under) headphones.leaving()
         onStopOrDispose {
             left = true
             headphones.leaving()
         }
     }
+    // Held until the lifting is answered, so a stopped clip never plays for a frame.
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(covered, onStage) {
+        when {
+            covered -> headphones.leaving()
+            held -> hearHeadphones()
+        }
+        held = covered
+    }
     val play by rememberUpdatedState(onPlay)
-    return ClipPlay(suppressed, paused, started) { play() }
+    return ClipPlay(suppressed, paused, started, held = covered || held) { play() }
 }
 
 /** The clip on its stage, under its veil; [onTap] null takes no tap. */
@@ -959,7 +978,7 @@ private fun BoxScope.StreamClip(
     covered: Boolean,
 ) {
     val clip = post.attachments.single()
-    val play = rememberClipPlay(post.id, onStage, paused, onPause, onPlay)
+    val play = rememberClipPlay(post.id, onStage, paused, covered, onPause, onPlay)
     val live = onStage && !veiled
     val cannotLoad = live && clipCannotLoad(clip.url)
     StreamStage(
@@ -969,7 +988,7 @@ private fun BoxScope.StreamClip(
         onReveal = onReveal,
         // Stopped under a sheet; played on when it closes only if the
         // reader had not paused it (`Reel.md:85`, `:169`).
-        playing = !play.showsPlay && !covered,
+        playing = !play.showsPlay && !play.held,
         // A TAP ON THE CLIP PAUSES IT, A TAP AGAIN PLAYS IT (`Reel.md:39`,
         // `:41`): only once its first picture has come, so a clip still
         // loading — or one that cannot load — answers nothing, and carries no

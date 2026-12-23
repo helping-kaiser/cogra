@@ -87,6 +87,7 @@ describe("register", () => {
     email: "ada@example.org",
     password: "correct horse battery",
     deviceLabel: "Chrome on Linux",
+    dateOfBirth: "1996-11-07",
   };
 
   it("returns the session pair", async () => {

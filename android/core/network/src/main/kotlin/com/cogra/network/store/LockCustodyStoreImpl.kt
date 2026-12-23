@@ -228,6 +228,22 @@ class LockCustodyStoreImpl @Inject constructor(private val store: EncryptedStore
         }
     }
 
+    // ONE edit over the names `IdentityStoreImpl.purgeCustodySet` removes and
+    // the locked prefix beside them. Together, because a lock racing this one
+    // needs the secret this edit takes: split in two, it could seal between.
+    override suspend fun purgeIfForgets(account: String) {
+        store.edit {
+            if (get(scoped(account, FORGET)) == null) return@edit
+            names(slot(account)).forEach(::remove)
+            names(lockedPrefix(account)).forEach(::remove)
+            names(composeSealedPrefix(account)).forEach(::remove)
+            remove(composeDraftKey(account))
+            remove(keptPicksKey(account))
+            remove(didntSignKey(account))
+            remove(seenRecordKey(account))
+        }
+    }
+
     override suspend fun removeLeftoverDraft(account: String) {
         store.edit {
             if (names(lockedPrefix(account)).isEmpty()) return@edit
