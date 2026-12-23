@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.crypto.Family
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ProfileFigures
@@ -113,13 +115,14 @@ class ProfileScreensTest {
         applicant = applicant,
     )
 
-    private fun deleted() = ProfileUiState(
+    private fun deleted(removal: AccountRemoval? = null) = ProfileUiState(
         loading = false,
         tab = ProfileTab.EVERYTHING,
         profile = testProfile(id = "u9", handle = "x7q").copy(
             displayName = ModeratedField(null, FieldStatus.REDACTED),
             bio = ModeratedField(null, FieldStatus.REDACTED),
             websiteUrl = ModeratedField(null, FieldStatus.REDACTED),
+            removal = removal,
         ),
     )
 
@@ -423,10 +426,37 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "name").tag).assertTextEquals("Deleted account")
         compose.onNodeWithTag((id / "handle").tag).assertDoesNotExist()
         compose.onNodeWithTag("profile.header.title").assertDoesNotExist()
-        compose.onNodeWithTag((id / "removalMark" / "line").tag)
-            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
         compose.onNodeWithTag((row / "message").tag).assertDoesNotExist()
         assertThat(slots.distinct().map { it.label }).containsExactly("this account")
+    }
+
+    // ProfileDeleted.md:19 — the person's own deletion, with its moment.
+    @Test
+    fun theHoldersMarkReadsItsLineAndTheMomentOfTheDeletion() {
+        render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.HOLDER)), onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag)
+            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
+    }
+
+    // ProfileDeleted.md; jakob 2026-12-23, record 139, point 3 — until the server says
+    // who deleted the account, the mark is its body alone: no line, no moment. The
+    // redacted name by itself names nobody.
+    @Test
+    fun aMarkWithNoRemovalServedReadsItsBodyAlone() = assertBodyAlone(deleted(removal = null))
+
+    // The same for an agent this build cannot name.
+    @Test
+    fun anUnknownAgentsMarkReadsItsBodyAlone() =
+        assertBodyAlone(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.UNKNOWN)))
+
+    private fun assertBodyAlone(state: ProfileUiState) {
+        render(state, onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag).assertDoesNotExist()
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
     }
 
     @Test
@@ -657,6 +687,10 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 }
+
+/** What every deleted account's mark reads under its line (ProfileDeleted.md:19). */
+private const val ACCOUNT_GONE =
+    "Their name and profile are gone. What they signed stays on the graph and still credits them."
 
 /**
  * A profile field's over-cap refusal as copy-voice words it ("Every over-cap
