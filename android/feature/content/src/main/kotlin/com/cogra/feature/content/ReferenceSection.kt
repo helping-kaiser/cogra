@@ -22,6 +22,9 @@ import com.cogra.domain.references.REFERENCE_DEFAULT_SUPPORT
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.signing.WithdrawnReference
+import com.cogra.domain.stance.StancePair
+import com.cogra.domain.stance.exactSum
+import com.cogra.domain.stance.localLanding
 
 /**
  * One citation a submit will declare: the target's **L2 id**, the
@@ -60,14 +63,40 @@ data class ReferenceRow(
      */
     val rawRelevance: Double = relevance,
     val rawSupport: Double = support,
+    /**
+     * THE ONE RECORD THIS EDIT ADDS TO A CITATION THAT ALREADY STANDS
+     * (RefPairEdit.md): a citation's records net, so what is signed is this
+     * pick, and [relevance] / [support] are what the citation then reads as.
+     * Null on a citation the edit has not revised, and on every citation that
+     * does not stand yet, whose pair is the whole of its first record.
+     */
+    val added: StancePair? = null,
 ) {
-    fun sameClaimAs(other: ReferenceRow): Boolean =
-        targetId == other.targetId && relevance == other.relevance && support == other.support
-
     fun toClaim(): ReferenceClaim = ReferenceClaim(targetId, relevance, support)
 
     /** This row taken off, as the edit's walk-back is checked against it. */
     fun toWithdrawn(): WithdrawnReference = WithdrawnReference(targetId, rawRelevance, rawSupport, withdrawalCost)
+
+    /** This standing citation with one coordinate of the added pick moved. */
+    internal fun adding(block: (StancePair) -> StancePair): ReferenceRow {
+        val pick = block(added ?: StancePair.Origin)
+        val landing = landingOf(pick)
+        return copy(relevance = landing.pDirected, support = landing.pInterest, added = pick)
+    }
+
+    /**
+     * What this citation reads as once [pick] lands on it: its raw sums plus
+     * the pick, exact decimals, then the clip. The server's own order
+     * (`fold.rs`, `project`), and off the raw sums, because the pair the claim
+     * serves has already lost what the clip took.
+     */
+    internal fun landingOf(pick: StancePair): StancePair = localLanding(
+        raw = StancePair(
+            pDirected = exactSum(listOf(rawRelevance, pick.pDirected)),
+            pInterest = exactSum(listOf(rawSupport, pick.pInterest)),
+        ),
+        pick = StancePair.Origin,
+    ).net
 }
 
 /**
@@ -92,13 +121,25 @@ data class ReferenceSectionState(
     /** The per-kind batch cap (D7) — the section blocks the 11th chip itself. */
     val capReached: Boolean get() = references.size >= MAX_REFERENCES
 
+    /** The citations the content already carries, by target. */
+    private val standing: Map<String, ReferenceRow> get() = loaded.associateBy { it.targetId }
+
     /**
-     * Every citation this submit declares that the content does not
-     * already carry at these parameters — re-declaring one at a new
-     * relevance is its own Reference act, not a no-op.
+     * Every Reference record this submit signs, each row at the pair its
+     * record carries: a new citation's own, and for one that already stands
+     * the pick this edit adds to it, because the graph sums a citation's
+     * records. A standing citation nobody picked on, or whose pick is at the
+     * origin, signs nothing (RefPairEdit.md:27).
      */
     val adds: List<ReferenceRow>
-        get() = references.filter { row -> loaded.none { it.sameClaimAs(row) } }
+        get() {
+            val carried = standing.keys
+            return references.mapNotNull { row ->
+                if (row.targetId !in carried) return@mapNotNull row
+                row.added?.takeIf { it.pDirected != 0.0 || it.pInterest != 0.0 }
+                    ?.let { row.copy(relevance = it.pDirected, support = it.pInterest) }
+            }
+        }
 
     /**
      * Citations the author took off. Each is a *withdrawal*: the bundle
@@ -126,10 +167,12 @@ data class ReferenceSectionState(
      * Adds a target as a chip: capped at ten (D7) and never duplicated —
      * picking a target already staged is a no-op, the same as the tag
      * section's re-entry of a staged name.
+     * A target the content already carries, taken off in this edit, returns as
+     * it stood: the withdrawal is unstaged and no second record is.
      */
     fun added(targetId: String, target: ReferenceTargetView?): ReferenceSectionState {
         if (capReached || references.any { it.targetId == targetId }) return this
-        return copy(references = references + ReferenceRow(targetId, target))
+        return copy(references = references + (standing[targetId] ?: ReferenceRow(targetId, target)))
     }
 
     fun removed(targetId: String) = copy(
@@ -140,11 +183,15 @@ data class ReferenceSectionState(
     /** Tapping a staged chip opens its parameters. */
     fun tuned(targetId: String?) = copy(tuning = targetId)
 
-    fun withRelevance(targetId: String, value: Double) =
-        mapRow(targetId) { it.copy(relevance = value) }
+    /** Sets a new citation's relevance; on one that already stands, the added pick's. */
+    fun withRelevance(targetId: String, value: Double) = mapRow(targetId) { row ->
+        if (targetId in standing) row.adding { it.copy(pDirected = value) } else row.copy(relevance = value)
+    }
 
-    fun withSupport(targetId: String, value: Double) =
-        mapRow(targetId) { it.copy(support = value) }
+    /** Sets a new citation's support; on one that already stands, the added pick's. */
+    fun withSupport(targetId: String, value: Double) = mapRow(targetId) { row ->
+        if (targetId in standing) row.adding { it.copy(pInterest = value) } else row.copy(support = value)
+    }
 
     /** A fresh staging pass starts with no stale refusals on the chips. */
     fun withoutErrors() = copy(references = references.map { it.copy(error = null) })

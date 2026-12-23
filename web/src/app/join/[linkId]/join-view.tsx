@@ -40,7 +40,9 @@
 // (Join.md; About.md, Terms.md, Privacy.md): its Back brings the form back with
 // every field as it was left, so the passwords and the date of birth make that
 // one trip too, in this module's memory alone and never in the URL or the
-// browser's storage. The next form to open takes them and they are gone.
+// browser's storage. The next invite to open here takes them or drops them, and
+// any other end of the trip drops them too: a way out of the form, or an account
+// that begins, ends or changes in this browser.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,6 +55,7 @@ import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinBackHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
+import { onAccountChange } from "@/lib/session/account-change";
 import { deviceLabel } from "@/lib/session/device-label";
 import { useInstalledApp } from "@/lib/session/installed-app";
 import { useAuthPhase, useTokenStore } from "@/lib/session/provider";
@@ -107,20 +110,27 @@ const typed = { handle: "", email: "" };
 type Unkept = { readonly password: string; readonly repeat: string; readonly birth: BirthDate };
 
 /** The passwords and date of birth of a form whose reader is on a page it opened, and whose form it is. */
-let onTrip: (Unkept & { readonly inviteId: string }) | null = null;
+let onTrip: (Unkept & { readonly inviteId: string; readonly origin: JoinOrigin }) | null = null;
 
-/** What the form `inviteId` left behind for the page it opened, or empty fields. */
-function leftBehind(inviteId: string | null): Unkept {
-  return onTrip !== null && onTrip.inviteId === inviteId ? onTrip : { password: "", repeat: "", birth: NO_BIRTH_DATE };
+/**
+ * What the form `inviteId` left behind for the page it opened, or empty fields.
+ * The page's Back keeps the form's origin, so another one is another opening.
+ */
+function leftBehind(inviteId: string | null, origin: JoinOrigin): Unkept {
+  return onTrip !== null && onTrip.inviteId === inviteId && onTrip.origin === origin
+    ? onTrip
+    : { password: "", repeat: "", birth: NO_BIRTH_DATE };
 }
 
-function leaveForPage(inviteId: string, { password, repeat, birth }: Unkept) {
-  onTrip = { inviteId, password, repeat, birth };
+function leaveForPage(inviteId: string, origin: JoinOrigin, { password, repeat, birth }: Unkept) {
+  onTrip = { inviteId, origin, password, repeat, birth };
 }
 
 function endTrip() {
   onTrip = null;
 }
+
+onAccountChange(endTrip);
 
 /** Drops what the form kept — on an account made, and between tests. */
 export function forgetTyped() {
@@ -150,7 +160,7 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
   // A registration refused as INVITE_UNUSABLE turns the form into the door.
   const [spent, setSpent] = useState(false);
   // Held here, above the form, because the header's "?" takes them along too.
-  const [unkept, setUnkept] = useState(() => leftBehind(inviteId));
+  const [unkept, setUnkept] = useState(() => leftBehind(inviteId, origin));
   // Reset during render when the route param changes — the App Router
   // reuses this component across /join/<id> navigations.
   const [checkedId, setCheckedId] = useState(inviteId);
@@ -158,8 +168,10 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
     setCheckedId(inviteId);
     setCheckState({ status: "checking" });
     setSpent(false);
-    setUnkept(leftBehind(inviteId));
+    setUnkept(leftBehind(inviteId, origin));
   }
+  // Here and not in the form: an invite whose check fails never draws one.
+  useEffect(endTrip, [inviteId]);
   // The registration out: the page's exits hold until it answers.
   const [registering, setRegistering] = useState(false);
 
@@ -223,8 +235,11 @@ export function JoinView({ linkId, origin = "arrival" }: { linkId: string; origi
       inviter={inviterOf(check)}
       origin={origin}
       held={registering}
-      returnBeneath={returnBeneath}
-      onLeave={() => leaveForPage(inviteId, unkept)}
+      returnBeneath={() => {
+        endTrip();
+        return returnBeneath?.() ?? false;
+      }}
+      onLeave={() => leaveForPage(inviteId, origin, unkept)}
     >
       {/* AN INVITE LINK IGNORES SIGN-IN (Join.md:7, auth.md "Application"):
           one person may hold several accounts, so a signed-in reader — an
@@ -284,8 +299,8 @@ function JoinPage({
   origin: JoinOrigin;
   /** The registration is out: the arrow and the "?" refuse a press. */
   held: boolean;
-  /** Takes the arrow's press when the link opened over a place in the app. */
-  returnBeneath: (() => boolean) | undefined;
+  /** Hears the arrow's press, and takes it when the link opened over a place in the app. */
+  returnBeneath: () => boolean;
   /** The "?" was pressed: the form is left for the page it opens. */
   onLeave: () => void;
   children: React.ReactNode;
@@ -404,7 +419,6 @@ function ApplyForm({
   const [handle, setHandleState] = useState(typed.handle);
   const [email, setEmailState] = useState(typed.email);
   const { password, repeat, birth } = unkept;
-  useEffect(endTrip, []);
   /** Lines a press's own check said — they re-check as the text changes. */
   const [local, setLocal] = useState<FieldLines>(NO_LINES);
   /** Lines the server answered — they stand until the next press. */
@@ -495,7 +509,7 @@ function ApplyForm({
     inviteId,
     origin,
     held: busy,
-    onLeave: () => leaveForPage(inviteId, unkept),
+    onLeave: () => leaveForPage(inviteId, origin, unkept),
   };
 
   return (
@@ -577,6 +591,7 @@ function ApplyForm({
           href={overSignedIn ? signInOverJoinHref(inviteId, origin) : "/login"}
           aria-disabled={busy || undefined}
           onClick={busy ? (event) => event.preventDefault() : undefined}
+          onNavigate={endTrip}
           className={`${buttonClassName({ variant: "text" })} w-full`}
           {...testAttributes(part(JOIN, "signInDoor"))}
         >

@@ -86,6 +86,8 @@ export function TagsSheet({
           }}
           onDiscard={() => setPairing(null)}
           testId={`${testId}-pair`}
+          // TagPadCompose.md:7: the tag's pair takes the raised class too.
+          maxHeight={SHEET_RAISED}
         />
       )}
     </>
