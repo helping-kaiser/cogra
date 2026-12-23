@@ -513,6 +513,11 @@ function ApplyForm({
             {fault}
           </p>
         )}
+        {/* SAID BEFORE THE ACCOUNT EXISTS (Join.md): under the failure line
+            when one stands, directly above the Terms line. */}
+        <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(part(JOIN, "public"))}>
+          Everything you put on CoGra is public, to everyone.
+        </p>
         {/* THE TERMS ARE ACCEPTED BY THE PRESS (Join.md: no checkbox): the
             line stands directly above Create account. */}
         <p className="m-0 text-center text-body-small text-on-surface-variant" {...testAttributes(JOIN_TERMS)}>

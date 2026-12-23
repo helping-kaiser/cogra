@@ -420,6 +420,25 @@ describe("JoinView", () => {
       expect(screen.getByTestId("join.avatar").querySelector("img")).toBeNull();
     });
 
+    // Join.md: "the line Everything you put on CoGra is public, to everyone.
+    // stands directly above the Terms line, with or without a failure line
+    // above it".
+    it("the_public_line_stands_directly_above_the_terms_line_with_or_without_a_failure_line", async () => {
+      server.use(
+        usableCheck,
+        gqlLink.mutation("Register", () => HttpResponse.error()),
+      );
+      renderWithProviders(<JoinView linkId={ID} />);
+      const line = await screen.findByTestId("join.public");
+      expect(line.textContent).toBe("Everything you put on CoGra is public, to everyone.");
+      expect(line.nextElementSibling).toBe(screen.getByTestId("join.terms"));
+      fillForm();
+      createAccount();
+      const failure = await screen.findByTestId("apply_error");
+      expect(failure.nextElementSibling).toBe(screen.getByTestId("join.public"));
+      expect(screen.getByTestId("join.public").nextElementSibling).toBe(screen.getByTestId("join.terms"));
+    });
+
     // Join.md:13 — pasted at the invite door, Back returns to it.
     it("press_the_back_arrow_given_the_link_was_pasted_at_the_invite_door_opens_invite_entry", async () => {
       server.use(usableCheck);
