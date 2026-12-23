@@ -281,6 +281,20 @@ private const val POST_FROM_TAG_PREFIX = "tag:"
 /** The `from` another's profile opens a post with (`Back to the profile`, ProfilePosts.md:47): web's `u:<handle>`. */
 fun postFromProfile(handle: String): String = "u:$handle"
 
+/** The origins with a noun of their own; a profile and a tag carry theirs behind a prefix. */
+private val ORIGIN_NOUNS: Map<String?, Int> = mapOf(
+    "saved" to R.string.content_back_saved,
+    "history" to R.string.content_back_history,
+    "notifications" to R.string.content_back_notifications,
+    // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
+    POST_FROM_SEARCH to R.string.content_back_search,
+    POST_FROM_DRAFT to R.string.content_back_draft,
+    POST_FROM_OWN_PROFILE to R.string.content_back_own_profile,
+    POST_FROM_STREAM to R.string.content_back_stream,
+    POST_FROM_COMMENTS to R.string.content_back_comments,
+    POST_FROM_POST to R.string.content_trace_back_post,
+)
+
 /**
  * The origin-naming table (`Back to Saved`, `Back to Notifications`); null where
  * no origin is named. The stream holding one clip names where its door stood by
@@ -292,16 +306,7 @@ fun postFromProfile(handle: String): String = "u:$handle"
  */
 @Composable
 internal fun postOriginBack(from: String?): String? = when {
-    from == "saved" -> stringResource(R.string.content_back_saved)
-    from == "history" -> stringResource(R.string.content_back_history)
-    from == "notifications" -> stringResource(R.string.content_back_notifications)
-    // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
-    from == POST_FROM_SEARCH -> stringResource(R.string.content_back_search)
-    from == POST_FROM_DRAFT -> stringResource(R.string.content_back_draft)
-    from == POST_FROM_OWN_PROFILE -> stringResource(R.string.content_back_own_profile)
-    from == POST_FROM_STREAM -> stringResource(R.string.content_back_stream)
-    from == POST_FROM_COMMENTS -> stringResource(R.string.content_back_comments)
-    from == POST_FROM_POST -> stringResource(R.string.content_trace_back_post)
+    from in ORIGIN_NOUNS -> stringResource(ORIGIN_NOUNS.getValue(from))
     from != null && from.startsWith("u:") -> stringResource(R.string.content_back_profile)
     from != null && from.startsWith(POST_FROM_TAG_PREFIX) ->
         stringResource(R.string.content_reel_back_tag, from.removePrefix(POST_FROM_TAG_PREFIX))
