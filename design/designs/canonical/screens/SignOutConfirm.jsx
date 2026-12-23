@@ -86,18 +86,21 @@
    THE `gate` CHIP DRAWS THE STEP'S FAILED READ, as `AccountFrozen`'s draws
    the step's forms: `open`, the key shown, and `fault`, a kept key that could
    not be read, `YourKey`'s line under the step's lead (`SignOutConfirm.md:67`).
-   None of the three answers waits on it. */
+   None of the three answers waits on it. In `fault` the body drops its first
+   sentence, the only copy's, since the line under the step says otherwise
+   (jakob 2026-12-23, answers 137, 1). */
 export const NODE = "settings";
+const SIGN_OUT_ONLY_COPY = "This browser holds the only copy of your key. ";
+const SIGN_OUT_BODY = `${SIGN_OUT_ONLY_COPY}Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.`;
 export const PROPS = { answer: { editor: "enum", options: ["asking", "signing", "failed", "refused", "limited"], default: "asking" }, gate: { editor: "enum", options: ["open", "fault"], default: "open" } };
-export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none", openShown: this.props.gate === "open" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
-const SIGN_OUT_BODY = "This browser holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.";
+export const VALS = `askingShown: this.props.answer === "asking" ? "block" : "none", signingShown: this.props.answer === "signing" ? "block" : "none", failedShown: this.props.answer === "failed" ? "block" : "none", refusedShown: this.props.answer === "refused" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none", openShown: this.props.gate === "open" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none", signOutBody: this.props.gate === "fault" ? ${JSON.stringify(SIGN_OUT_BODY.slice(SIGN_OUT_ONLY_COPY.length))} : ${JSON.stringify(SIGN_OUT_BODY)}`;
 function SignOutDialog({ line, lockLabel = "Sign out, keep them locked" }) {
   return (
     <DialogSurface
       node="dialog"
       onScrimPress={() => {}}
       title="Sign out without a backup?"
-      body={SIGN_OUT_BODY}
+      body="{{signOutBody}}"
       step={
         <>
           <div style={{ display: "{{openShown}}" }}>
