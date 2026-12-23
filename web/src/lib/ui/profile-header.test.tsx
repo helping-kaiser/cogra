@@ -305,7 +305,9 @@ describe("ProfileHeader's figures", () => {
   });
 });
 
-describe("a deleted account's mark (ProfileDeleted.md:19)", () => {
+// ProfileDeleted.md; the body alone until a record says who deleted the
+// account (jakob 2026-12-23, record 139, 3).
+describe("a deleted account's mark", () => {
   const NOW = Date.parse("2026-12-23T12:00:00Z");
   const at = "2026-12-20T11:00:00Z";
 
@@ -313,18 +315,18 @@ describe("a deleted account's mark (ProfileDeleted.md:19)", () => {
     expect(accountMark({ at, by: "HOLDER" }, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: "3d" });
   });
 
-  it("keeps the undated line where no record says who", () => {
-    expect(accountMark(null, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: null });
-    expect(accountMark(undefined, NOW)).toEqual({ line: ACCOUNT_REMOVAL_LINE, when: null });
+  it("says neither where no record says who", () => {
+    expect(accountMark(null, NOW)).toEqual({ line: null, when: null });
+    expect(accountMark(undefined, NOW)).toEqual({ line: null, when: null });
   });
 
   it.each(["PLATFORM", "", "holder"])("says neither for an agent it does not know: %j", (by) => {
     expect(accountMark({ at, by }, NOW)).toEqual({ line: null, when: null });
   });
 
-  it("draws the second sentence alone for such an agent", () => {
+  it.each([{ at, by: "PLATFORM" }, null, undefined])("draws the second sentence alone for %j", (removal) => {
     render(
-      <ProfileHeader node={IDENTITY} handle="ada" redacted removal={{ at, by: "PLATFORM" }}>
+      <ProfileHeader node={IDENTITY} handle="ada" redacted removal={removal}>
         <span />
       </ProfileHeader>,
     );

@@ -656,9 +656,7 @@ describe("ProfileScreen", () => {
     expect(name).toHaveTextContent("Deleted account");
     expect(name.className).toContain("text-on-surface-variant");
     expect(screen.queryByTestId(byNode("profile.header.title"))).not.toBeInTheDocument();
-    expect(screen.getByTestId(byNode("profile.identity.removalMark.line"))).toHaveTextContent(
-      "Deleted by the person whose account it was",
-    );
+    expect(screen.getByTestId(byNode("profile.identity.removalMark"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("profile.identity.actionRow.message"))).not.toBeInTheDocument();
     expect(
       await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor")),
@@ -671,8 +669,9 @@ describe("ProfileScreen", () => {
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
   });
 
-  // ProfileDeleted.md:19 — the mark says who deleted the account and when, as
-  // the API's own record has it.
+  // ProfileDeleted.md — the mark says who deleted the account and when, once
+  // the API's own record has it; until then, and for an agent this build has
+  // no words for, its body stands alone (jakob 2026-12-23, record 139, 3).
   describe("a deleted account's mark", () => {
     const DETAIL = "Their name and profile are gone. What they signed stays on the graph and still credits them.";
     const HOLDER_LINE = "Deleted by the person whose account it was";
@@ -715,11 +714,11 @@ describe("ProfileScreen", () => {
       expect(when).toHaveTextContent(/^15\.01\.2026$/);
     });
 
-    it("with no record of who, it reads as it did, no moment", async () => {
+    it("before a record says who, the second sentence stands alone", async () => {
       const { mark, line, when } = await markOf(null);
-      expect(line).toHaveTextContent(HOLDER_LINE);
+      expect(line).toBeNull();
       expect(when).toBeNull();
-      expect(mark).toHaveTextContent(DETAIL);
+      expect(mark.textContent).toBe(DETAIL);
     });
 
     it("by an agent this build does not know, the second sentence stands alone", async () => {
