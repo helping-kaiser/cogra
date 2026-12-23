@@ -123,7 +123,7 @@ export function Screen() {
 
         <Topic title="Everything here is public">
           {[
-            "Posts, comments, opinions, tags, citations — and chats, once they arrive. Anything written on CoGra can be read, quoted and cited by anyone.",
+            "Your profile, posts, comments, opinions — and chats. Anything on CoGra can be read, and cited, by anyone, with or without an account.",
             "There is no private side to this. If something is not meant to be read by strangers, it is not meant for here.",
           ]}
         </Topic>
