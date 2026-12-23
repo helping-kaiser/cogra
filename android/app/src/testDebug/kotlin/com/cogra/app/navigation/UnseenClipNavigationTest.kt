@@ -315,6 +315,7 @@ class UnseenClipNavigationTest {
         tapSlot("feed")
         waitUntil("Feed on top") { onTop<Feed>() }
         assertStandsPausedAt(reached)
+        waitForTag("feed.card.media.frame.playDisc")
     }
 
     @Test

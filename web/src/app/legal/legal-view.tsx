@@ -20,10 +20,14 @@
 // The boards draw neither the wait nor the failed read; both follow the house
 // laws (design readme §4 *Loading*, copy-voice *Faults by code*, a whole
 // surface's read), and wear no registered node.
+//
+// A NEWER VERSION IS READ FROM ITS BEGINNING (jakob 2026-12-22): when another
+// version than the one that stood comes to wait, the page goes to its top,
+// once. Every other read keeps the reader's place.
 
 import { useApolloClient } from "@apollo/client/react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { LegalDocumentKind } from "@/__generated__/graphql";
 import { fetchLegalText, fetchTermsForAccount, type LegalReading } from "@/lib/api/legal-api";
@@ -33,6 +37,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { PageHeader } from "@/lib/ui/page-header";
+import { scrollHostTo, useScrollHost } from "@/lib/ui/scroll-host";
 import { TransportError } from "@/lib/ui/transport-error";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
@@ -109,6 +114,17 @@ function LegalBody({ page, returnTo }: { page: keyof typeof PAGES; returnTo: str
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const slow = useSlowAnswer(read.status === "loading");
+
+  // Before the paint, so the newer text is never seen at the older one's offset.
+  // An effect of this body and not of the press: the answer to a press can
+  // arrive after the reader left, when the scroller belongs to another page.
+  const scroller = useScrollHost();
+  const waiting = read.status === "ready" ? read.reading.toAccept : null;
+  const stood = useRef(waiting);
+  useLayoutEffect(() => {
+    if (stood.current !== null && waiting !== null && waiting !== stood.current) scrollHostTo(scroller, 0);
+    stood.current = waiting;
+  }, [scroller, waiting]);
 
   const load = useCallback(
     () => (asAccount ? guard.run(() => fetchTermsForAccount(client)) : fetchLegalText(client, kind)),

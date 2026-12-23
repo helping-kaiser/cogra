@@ -826,7 +826,7 @@ export function ProfileScreen({
                     </button>
                   ) : (
                     <Link
-                      href="/invites"
+                      href="/invites?from=profile"
                       data-testid="profile.identity.actionRow.invites"
                       className={`${buttonClassName({ variant: "outline", size: "sm" })} min-w-0 flex-1`}
                     >

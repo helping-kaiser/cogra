@@ -6,15 +6,12 @@
 
 package com.cogra.feature.settings
 
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,21 +22,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cogra.core.designsystem.CograSnackbarHost
+import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGate
+import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.surfaceTopAppBarColors
 import com.cogra.domain.identity.ExportedSecret
@@ -68,11 +68,13 @@ fun KeyExportScreen(
     SecureWindow()
     val gate = rememberKeyGateRunner(keyGate)
     val revealSubtitle = stringResource(R.string.key_gate_export)
+    val snackbar = remember { SnackbarHostState() }
     KeyGateWarning(gate)
     // A CEREMONY PINS ITS TOP (design/readme.md "Browse collapses, task pins",
     // backlog item 98): the way back never leaves mid-task.
     Scaffold(
         topBar = { KeyExportTopBar(onBack, deletionBand) },
+        snackbarHost = { CograSnackbarHost(snackbar, testTag = "key_export_snackbar") },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -85,7 +87,7 @@ fun KeyExportScreen(
             Text(stringResource(R.string.key_export_body))
             when {
                 state.secrets.isNotEmpty() ->
-                    state.secrets.forEach { secret -> SecretCard(secret) }
+                    state.secrets.forEach { secret -> SecretCard(secret, snackbar) }
                 state.revealed -> Text(
                     text = stringResource(R.string.key_export_no_actor),
                     modifier = Modifier.testTag("key_export_no_actor"),
@@ -130,58 +132,21 @@ private fun KeyExportTopBar(onBack: () -> Unit, deletionBand: @Composable () -> 
     }
 }
 
-/**
- * One secret, both encodings. The labels name the formats exactly —
- * an export nobody can feed to another tool is not an export
- * (design.md §7 keeps implementation vocabulary out of copy elsewhere;
- * here the format IS the content).
- */
+/** One secret under its name, in its two encodings ([KeyEncodings]). */
 @Composable
-private fun SecretCard(secret: ExportedSecret) {
+private fun SecretCard(secret: ExportedSecret, snackbar: SnackbarHostState) {
+    val node = DataNode("yourKey") / "exportCard"
     val name = when (secret.kind) {
         SecretKind.ACTOR_KEY -> R.string.key_export_actor_key
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().dataNode(node)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(name),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.semantics { heading() }.dataNode(node / "title"),
             )
-            SecretBlock(
-                label = stringResource(R.string.key_export_pem),
-                value = secret.pem,
-                testTag = "key_export_pem",
-            )
-            SecretBlock(
-                label = stringResource(R.string.key_export_hex),
-                value = secret.hex,
-                testTag = "key_export_hex",
-            )
+            KeyEncodings(secret, node, snackbar)
         }
-    }
-}
-
-@Composable
-private fun SecretBlock(label: String, value: String, testTag: String) {
-    Text(text = label, style = MaterialTheme.typography.labelLarge)
-    // Selectable so the key can leave by hand; the clipboard entry is
-    // its own change.
-    SelectionContainer {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            modifier = Modifier.testTag(testTag),
-        )
-    }
-}
-
-/** Keeps the window out of screenshots and the recents thumbnail. */
-@Composable
-private fun SecureWindow() {
-    val window = LocalActivity.current?.window
-    DisposableEffect(window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }

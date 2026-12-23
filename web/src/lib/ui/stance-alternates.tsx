@@ -31,6 +31,7 @@ import { StanceSlider } from "@/lib/ui/stance-slider";
 import { TransportError } from "@/lib/ui/transport-error";
 import { WriteRuleNotice } from "@/lib/ui/write-rule-notice";
 import { useCoversSurface } from "@/lib/ui2/covering-layer";
+import { useScrimPress } from "@/lib/ui2/sheet-drag";
 
 function DirectEntry({
   label,
@@ -149,6 +150,7 @@ export function StanceAlternates({
   // PAUSE, not a suspension (Feed.md:39/41; `covering-layer.tsx`). Mounted
   // only while open, so it covers for as long as it is mounted.
   useCoversSurface(true, "pause");
+  const scrim = useScrimPress(ref, onCancel);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog !== null && !dialog.open) dialog.showModal();
@@ -167,10 +169,8 @@ export function StanceAlternates({
       data-testid="stance-alternates"
       aria-label="Choose your opinion"
       onClose={onCancel}
-      onClick={(event) => {
-        // The scrim is Cancel: nothing is staged by leaving.
-        if (event.target === ref.current) onCancel();
-      }}
+      // The scrim is Cancel: nothing is staged by leaving.
+      {...scrim}
       className="cg-dialog-in m-auto w-[min(calc(100vw_-_4rem),20rem)] overflow-visible rounded-extra-large border-0 bg-surface-container-high p-6 text-left text-on-surface backdrop:bg-scrim/50"
     >
       <div className="relative">

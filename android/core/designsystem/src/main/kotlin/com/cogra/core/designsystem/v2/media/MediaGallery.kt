@@ -215,7 +215,10 @@ private fun GalleryFrame(
     val key = remember(videoUrl) { StageClip(videoUrl) }
     val veiled = LocalStageVeil.current
     val stand = clipStand(videoUrl, stage, key, veiled)
-    val play = { stage.handStart(key) }
+    val play = {
+        videoUrl?.let(DeviceStops::played)
+        stage.handStart(key)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,14 +302,24 @@ private fun clipStand(videoUrl: String?, stage: ScrollStage, key: Any, veiled: B
     // item 103): the stage never elects a veiled frame, and this frame will
     // not play under one even for the pass before the stage re-decides — no
     // playback and no sound disc behind the blur the reader chose.
-    val playing = videoUrl != null && onStage && !veiled
+    val playable = videoUrl != null && !veiled
+    // STOPPED BY THE DEVICE IT WEARS ITS PLAY DISC TOO, autoplay allowed or not
+    // (FeedCover.md:23 (design round 89 links, 0149ac61e)). It keeps its place on
+    // the stage: another clip starting by itself would make the very sound the
+    // device has just stopped.
+    val stopped by remember(videoUrl) { derivedStateOf { videoUrl != null && DeviceStops.holds(videoUrl) } }
+    val playing = playable && onStage && !stopped
     // SUPPRESSED, A CLIP THAT IS NOT PLAYING WAITS FOR ITS PLAY DISC
     // (FeedCover.md:21), standing on the frame it reached for as long as the
     // one player still holds it (Feed.md:67, :87 (design round 89 clip return,
     // e976035f5)); once another clip has the player its cover is its face.
-    val waits = videoUrl != null && stage.suppressed && !playing && !veiled
+    val waits = playable && !playing && (stage.suppressed || stopped)
     val rested by remember(stage, key, videoUrl) {
-        derivedStateOf { stage.rested === key && VideoStage.holding?.url == videoUrl }
+        derivedStateOf {
+            val here = stopped || stage.rested === key
+            // The clip on stage has the player for the asking; off it, only while it is still its own.
+            (stopped && stage.holder === key) || (here && VideoStage.holding?.url == videoUrl)
+        }
     }
     return ClipStand(playing, waits, rested)
 }
@@ -326,10 +339,8 @@ private fun CardClip(
         // The poster is the cover asset: what the author chose
         // as the clip's face on `ComposeCover`.
         posterUrl = item.imageModel(),
-        // The pad over the surface stops the clip where it is, on stage;
-        // so does the system, for longer.
-        autoplay = playing && !stage.paused && !stage.stilled,
-        onSystemPause = { if (stage.holder === key) stage.stilled = true },
+        // The pad over the surface stops the clip where it is, on stage.
+        autoplay = playing && !stage.paused,
         controls = if (playing) VideoControls.SoundOnly else VideoControls.Bare,
         durationMs = item.durationMs,
         // The gallery's own scale, so a clip is framed the way

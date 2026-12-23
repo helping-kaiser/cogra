@@ -207,6 +207,7 @@ private fun ShellScope.VouchAskDestination(entry: NavBackStackEntry) {
             announce(line)
         },
         // Invites joins the Profile tab, its home (`ProfileHeader`'s Invites).
+        // A link opened it, so it names no origin (Invites.md:153).
         onInvites = { notice ->
             navController.popBackStack()
             if (navController.currentBackStackEntry?.destination.tab() == null) navController.startOnFeedRoot()
