@@ -17,6 +17,7 @@ import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.legal.LegalText
 import com.cogra.domain.legal.TermsAcceptance
 import com.cogra.domain.legal.forReader
+import com.cogra.domain.legal.germanThenEnglish
 import com.cogra.domain.legal.inTheOtherLanguage
 import com.cogra.domain.map
 import com.cogra.domain.store.SessionRead
@@ -47,6 +48,9 @@ sealed interface LegalUiState {
         val other: LegalText? = null,
         val swaps: Int = 0,
     ) : LegalUiState
+
+    /** The Imprint: every language it is published in at once, in the page's own order. */
+    data class Together(val texts: List<LegalText>) : LegalUiState
 }
 
 /** Why the text did not come (Terms.md:23, :79). */
@@ -162,12 +166,20 @@ class LegalViewModel @Inject constructor(
     private fun read(request: Request) {
         read?.cancel()
         read = viewModelScope.launch {
-            _state.value = when (val answer = reading(request)) {
+            _state.value = when (val answer = answerTo(request)) {
                 is Outcome.Success -> answer.value
                 is Outcome.Refused -> LegalUiState.Failed(ReadFault.NOT_THROUGH)
                 is Outcome.Failed -> LegalUiState.Failed(ReadFault.NO_SERVER)
             }
         }
+    }
+
+    private suspend fun answerTo(request: Request): Outcome<LegalUiState> = when (request.kind) {
+        LegalDocumentKind.IMPRINT -> documents.inForce(request.kind).flatMap { published ->
+            val texts = published.germanThenEnglish()
+            if (texts.isEmpty()) noAnswerToShow("no Imprint") else Outcome.Success(LegalUiState.Together(texts))
+        }
+        LegalDocumentKind.TERMS, LegalDocumentKind.PRIVACY_POLICY -> reading(request)
     }
 
     /** Reads the text again under the one that stands, which stays unless a newer one comes. */

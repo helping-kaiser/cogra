@@ -10,11 +10,15 @@ import com.cogra.domain.legal.LegalDocumentKind
 /** The schemes a link leaves the app by: the browser's and the mail app's. */
 private val OUTSIDE = setOf("http", "https", "mailto")
 
-/** The two pages' addresses on the web app, which is how a text names them. */
-private val PAGES = mapOf("/terms" to LegalDocumentKind.TERMS, "/privacy" to LegalDocumentKind.PRIVACY_POLICY)
+/** The three pages' addresses on the web app, which is how a text names them. */
+private val PAGES = mapOf(
+    "/terms" to LegalDocumentKind.TERMS,
+    "/privacy" to LegalDocumentKind.PRIVACY_POLICY,
+    "/imprint" to LegalDocumentKind.IMPRINT,
+)
 
 /**
- * The links of the text of [page]. A place in the page is gone to, the other
+ * The links of the text of [page]. A place in the page is gone to, another
  * legal page opens in the app, and what else has an address leaves by it. The
  * rest (null) are plain words: a section the text does not have, another scheme.
  */

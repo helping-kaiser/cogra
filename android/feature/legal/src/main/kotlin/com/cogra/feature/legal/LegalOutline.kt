@@ -55,24 +55,42 @@ internal class LegalOutline(
 )
 
 /**
+ * What of the page stands above a text: how many blocks of each registered name,
+ * and how many headings. A page of two texts counts through both.
+ */
+internal class LegalAbove(val blocks: Map<String, Int> = emptyMap(), val headings: Int = 0) {
+    operator fun plus(outline: LegalOutline): LegalAbove {
+        val counts = blocks.toMutableMap()
+        val all = outline.head + outline.sections.flatMap { listOf(it.heading) + it.blocks }
+        all.forEach { block -> block.name?.let { counts.merge(it, 1, Int::plus) } }
+        return LegalAbove(counts, headings + outline.anchors.size)
+    }
+}
+
+/**
  * The text's own list of contents is left out: the page's folded row stands in
  * its place (Terms.md:41). [words] are a heading's, without its marks.
  */
-internal fun outlineOf(content: String, root: ASTNode, words: (ASTNode) -> String): LegalOutline {
+internal fun outlineOf(
+    content: String,
+    root: ASTNode,
+    above: LegalAbove = LegalAbove(),
+    words: (ASTNode) -> String,
+): LegalOutline {
     val all = root.drawn()
     val own = all.indices.firstOrNull { index ->
         all[index].type in SECTIONS &&
             all.getOrNull(index + 1)?.listsOnlyJumps(content) == true &&
             all.getOrNull(index + 2).let { it == null || it.type in SECTIONS }
     }
-    val counts = mutableMapOf<String, Int>()
+    val counts = above.blocks.toMutableMap()
     val anchors = LinkedHashMap<String, Int>()
     val addresses = Addresses()
     val blocks = all.mapIndexedNotNull { index, node ->
         // Addressed even where it is not drawn, so a repeated heading keeps its number.
         val address = if (node.isHeading()) addresses.of(words(node)) else null
         if (own != null && (index == own || index == own + 1)) return@mapIndexedNotNull null
-        val anchor = address?.let { anchors.size.also { place -> anchors[address] = place } }
+        val anchor = address?.let { (above.headings + anchors.size).also { place -> anchors[address] = place } }
         val name = node.registeredName()
         LegalBlock(node, name, key = name?.let { counts.merge(it, 1, Int::plus) }.toString(), anchor)
     }
