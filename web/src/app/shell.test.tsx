@@ -6,6 +6,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { carrySnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
+import { BodyRegion } from "@/lib/ui/post-media";
 import { byNode } from "@/test/data-node";
 import { startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -192,6 +193,21 @@ describe("AppShell", () => {
     // The profile slot asks the same way.
     fireEvent.click(screen.getByTestId(byNode("feed.bottomBar.profileSlot")));
     expect(prompt.open).toBe(true);
+  });
+
+  // Every veil under the shell asks before it unveils (ShowSensitiveConfirm.md).
+  it("mounts the veil gate over every screen", () => {
+    renderWithProviders(
+      <AppShell>
+        <BodyRegion veiled testId="body" nodeId="post-1" signature="SENSITIVE|SENSITIVE">
+          <p>the body</p>
+        </BodyRegion>
+      </AppShell>,
+      { store: signedInStore() },
+    );
+    fireEvent.click(screen.getByTestId("body-veil-reveal"));
+    expect(screen.getByTestId(byNode("feed.dialog"))).toBeInTheDocument();
+    expect(screen.getByTestId("body-veil")).toBeInTheDocument();
   });
 
   // A DRILL-IN KEEPS ITS ORIGIN'S ROOT LIT (PostDetail.md:57-59;
