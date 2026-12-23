@@ -150,6 +150,11 @@ loop is also session-bound: it watches the token store, and the
 end of the session — sign-out, the reuse-detected token clear, an
 account switch — cancels it and resets the flow's state, so a
 signed-out device never polls and a new session starts clean.
+The bell's dot and its unsent marks, the picks just signed and an
+acceptance not yet said go the same way (`NotificationBell`,
+`StanceSignals`, `TermsAcceptance`). The deletion standing
+(`AccountDeletionState`) goes when another account takes the place; at a
+plain session end the shell reads its deadline first, then forgets it.
 
 ## Degrade, never crash
 
