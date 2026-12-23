@@ -11,6 +11,7 @@ import { useSyncExternalStore } from "react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { NotificationsScreen } from "@/app/notifications/notifications-view";
 import { PostView } from "@/app/posts/[id]/post-view";
 import TermsPage from "@/app/terms/page";
@@ -310,7 +311,7 @@ describe("the read marks still owed", () => {
     signInAs(A);
     const app = screens(<NotificationsScreen from="feed" />);
     const { client } = renderWithProviders(app.current, { store: tokenStore });
-    fireEvent.click(await screen.findByTestId(byNode("notifications.list.notification", "1")));
+    fireEvent.click(await screen.findByTestId("notification-note-of-a-open"));
     await landed();
     app.show(null);
     return { app, client, marks, network };
@@ -573,13 +574,19 @@ describe("the last read copy of a post", () => {
   it.each([...TO_GUEST, ...TO_B])("is not what the next reader's page opens on once $way", async ({ go }) => {
     const { answer } = posts({ kept: KEPT }, { kept: null, updatedAt: "2026-11-11T10:00:00Z" });
     signInAs(A);
-    const app = screens(page);
+    const app = screens(null);
     const { client } = renderWithProviders(app.current, providers());
-    await menuDot();
-    // A's second opening paints at once, off the cache: the copy is there to be met.
-    app.show(null);
+    // What A's feed read left in the cache, which the page paints first.
+    client.writeFragment({
+      fragment: FeedPostFragmentDoc,
+      fragmentName: "FeedPost",
+      id: "Post:p1",
+      variables: { includePending: true },
+      data: { ...postOf({ kept: KEPT }), comments: { __typename: "CommentConnection", totalCount: 0 } } as unknown as FeedPostFragment,
+    });
     app.show(page);
     expect(screen.getByTestId(byNode("postDetail.header.menu"))).toBeInTheDocument();
+    await landed();
 
     app.show(null);
     await go(client);
