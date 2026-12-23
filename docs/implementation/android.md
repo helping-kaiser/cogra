@@ -463,6 +463,20 @@ The press belongs to the app, not to the page (`TermsAcceptance`,
 the page was left is said on the shell's snackbar wherever the reader is, to
 the account that pressed and to no other, and moves nobody.
 
+### A citation's pair
+
+A citation nobody has signed yet carries its own pair: the composers, and an
+edit that adds one, open `RefPair` at that pair and stage it whole. A citation
+the edited post or comment already carries opens `RefPairEdit`
+(`StandingCitationSheet`), because a citation's records net
+([api-spec.md](api-spec.md)): the pick starts at the origin, `Done` stages it
+as one record added to what stands, and a pick left at the origin stages
+nothing. `ReferenceRow.landingOf` works out `Resulting` as the server folds
+it: the claim's raw sums plus the pick as exact decimals, then the clip to
+[−1, +1]. A row in the edit reads that result, while
+`ReferenceSectionState.adds` hands the batch, and the check against what
+comes back to be signed, the pick alone.
+
 ## Module layout
 
 Gradle modules mirror the backend's crate discipline — every module

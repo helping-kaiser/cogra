@@ -176,22 +176,33 @@ internal fun ReferenceEntry(
         )
     }
     section.references.firstOrNull { it.targetId == section.tuning }?.let { row ->
-        ReferencePairSheet(
-            row = row,
-            testTagPrefix = testTagPrefix,
-            node = pairSheetNode,
-            onDone = { relevance, support ->
-                onReferenceRelevanceChange(row.targetId, relevance)
-                onReferenceSupportChange(row.targetId, support)
-                onDoneTuningReference()
-            },
-            onDismiss = onDoneTuningReference,
-            opener = pairOpener,
-            // Only a citation the content already carries has records to counter.
-            removal = section.loaded.firstOrNull { it.targetId == row.targetId }?.let { standing ->
-                CitationRemoval(standing.withdrawalCost) { onRemoveReference(row.targetId) }
-            },
-        )
+        val onDone: (Double, Double) -> Unit = { relevance, support ->
+            onReferenceRelevanceChange(row.targetId, relevance)
+            onReferenceSupportChange(row.targetId, support)
+            onDoneTuningReference()
+        }
+        // A citation the content already carries has records: its sheet adds
+        // one, and can take them all back. A new one has only its own pair.
+        val standing = section.loaded.firstOrNull { it.targetId == row.targetId }
+        if (standing != null) {
+            StandingCitationSheet(
+                standing = standing,
+                testTagPrefix = testTagPrefix,
+                opener = pairOpener,
+                onDone = onDone,
+                onRemove = { onRemoveReference(row.targetId) },
+                onDismiss = onDoneTuningReference,
+            )
+        } else {
+            ReferencePairSheet(
+                row = row,
+                testTagPrefix = testTagPrefix,
+                node = pairSheetNode,
+                onDone = onDone,
+                onDismiss = onDoneTuningReference,
+                opener = pairOpener,
+            )
+        }
     }
 }
 

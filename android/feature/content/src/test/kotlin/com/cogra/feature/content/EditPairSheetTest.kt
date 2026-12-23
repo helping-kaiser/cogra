@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,11 +21,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.references.ReferenceClaim
 import com.cogra.feature.content.edit.PostEditActions
 import com.cogra.feature.content.edit.PostEditScreen
 import com.cogra.feature.content.edit.PostEditUiState
@@ -323,6 +326,144 @@ class EditPairSheetTest {
 
         node("post_edit_reference_pair_sheet").assertDoesNotExist()
         assertThat(references.changeCount).isEqualTo(0)
+    }
+
+    // -- The pick over a standing citation --
+
+    private val cited = "The long way home — @ada"
+
+    private fun standingAt(row: ReferenceRow) {
+        references = ReferenceSectionState(references = listOf(row), loaded = listOf(row), tuning = "p2")
+    }
+
+    /** The field's non-drag route, by the name the board gives it. */
+    private fun openTheExactRoute(prefix: String = "post_edit") {
+        val actions = node("${prefix}_reference_pair_field").fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+        compose.runOnIdle { actions.single { it.label == "Set exact values for $cited" }.action() }
+    }
+
+    private fun slide(tag: String, value: Float) =
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+
+    /** RefPairEdit.md:3; RefPairEdit.jsx's `Current`, `Your pick`, `Resulting`, spoken by the axes. */
+    @Test
+    fun theSheetOpensAtTheOriginBetweenWhatStandsAndWhatItComesTo() {
+        standingAt(citation().copy(relevance = 0.4, support = -0.2, rawRelevance = 0.4, rawSupport = -0.2))
+        postEdit(geek = true)
+
+        node("post_edit_reference_pair_current").assertContentDescriptionEquals(
+            "Current: How much it leans on this +0.40, For or against −0.20",
+        )
+        node("post_edit_reference_pair_readout").assertContentDescriptionEquals(
+            "Your pick: How much it leans on this +0.00, For or against +0.00",
+        )
+        node("post_edit_reference_pair_landing").assertContentDescriptionEquals(
+            "Resulting: How much it leans on this +0.40, For or against −0.20",
+        )
+        node("post_edit_reference_pair_current_pair").assertExists()
+        node("post_edit_reference_pair_landing_pair").assertExists()
+    }
+
+    /** RefPairEdit.jsx: what stands and the pick over the field, what it comes to under it. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun theReadoutsStandOverAndUnderTheField() {
+        standingCitation()
+        postEdit()
+        val current = bounds("post_edit_reference_pair_current")
+        val pick = bounds("post_edit_reference_pair_readout")
+        val field = bounds("post_edit_reference_pair_field")
+        val landing = bounds("post_edit_reference_pair_landing")
+
+        assertThat((pick.top - current.bottom).value).isWithin(0.5f).of(8f)
+        assertThat(field.top.value).isGreaterThan(pick.bottom.value)
+        assertThat(landing.top.value).isGreaterThan(field.bottom.value)
+        assertThat(bounds("post_edit_reference_pair_foot").top.value).isGreaterThan(landing.bottom.value)
+    }
+
+    /**
+     * RefPairEdit.md:13-15, :25: 0.10 + 0.20 = 0.30. The route keeps the
+     * readouts and Done, and what Done stages is the 0.20.
+     */
+    @Test
+    fun theExactRouteStagesThePickAndNotWhatItComesTo() {
+        standingCitation()
+        postEdit()
+        openTheExactRoute()
+        node("post_edit_reference_pair_field").assertDoesNotExist()
+        slide("post_edit_reference_pair_exact_directed", 0.2f)
+
+        node("post_edit_reference_pair_readout")
+            .assertContentDescriptionContains("leans on this +0.20, For or against +0.00", substring = true)
+        node("post_edit_reference_pair_landing")
+            .assertContentDescriptionContains("leans on this +0.30, For or against +0.10", substring = true)
+        assertThat(references.changeCount).isEqualTo(0)
+        compose.onNodeWithTag("post_edit_reference_pair_done").performClick()
+
+        node("post_edit_reference_pair_sheet").assertDoesNotExist()
+        assertThat(references.adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.2, 0.0))
+        assertThat(references.references.single().relevance).isEqualTo(0.3)
+    }
+
+    /** RefPairEdit.md:15: typed values one tap away, in the same place, over the same pick. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun typedValuesMoveTheSamePickOnTheCommentEditToo() {
+        standingAt(citation().copy(relevance = 0.9, rawRelevance = 0.9))
+        commentEdit()
+        openTheExactRoute("comment_edit")
+        compose.onNodeWithText("Type exact values").performClick()
+        compose.onNodeWithTag("comment_edit_reference_pair_typed_directed").performTextReplacement("0.5")
+        // Nothing a number can be read from moves nothing.
+        compose.onNodeWithTag("comment_edit_reference_pair_typed_interest").performTextReplacement("-")
+
+        // 0.90 + 0.50 = 1.40, clipped to 1.00.
+        node("comment_edit_reference_pair_landing")
+            .assertContentDescriptionContains("leans on this +1.00, For or against +0.10", substring = true)
+        compose.onNodeWithTag("comment_edit_reference_pair_done").performClick()
+        assertThat(references.adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.5, 0.0))
+    }
+
+    /** The master's words where the pick leaves no pair to read: 0.10 - 0.10 = 0 on one number, then on both. */
+    @Test
+    fun aPickThatLandsOnZeroSaysSoInTheMastersWords() {
+        standingCitation()
+        postEdit()
+        openTheExactRoute()
+        slide("post_edit_reference_pair_exact_interest", -0.1f)
+        node("post_edit_reference_pair_landing").assertContentDescriptionEquals(
+            "Resulting: For it, no interest either way — this won't shape anyone's feed.",
+        )
+        slide("post_edit_reference_pair_exact_directed", -0.1f)
+        node("post_edit_reference_pair_landing").assertContentDescriptionEquals("This takes you back to zero.")
+    }
+
+    /** RefPairEdit.md:3 on every opening, an edit that already holds a pick included. */
+    @Test
+    fun aSecondOpeningStartsAtTheOriginOverWhatStillStands() {
+        standingCitation()
+        references = references.withRelevance("p2", 0.2).withSupport("p2", 0.0)
+        postEdit()
+
+        node("post_edit_reference_pair_current")
+            .assertContentDescriptionContains("leans on this +0.10, For or against +0.10", substring = true)
+        node("post_edit_reference_pair_readout")
+            .assertContentDescriptionContains("leans on this +0.00, For or against +0.00", substring = true)
+        compose.onNodeWithTag("post_edit_reference_pair_done").performClick()
+        assertThat(references.adds.single().toClaim()).isEqualTo(ReferenceClaim("p2", 0.2, 0.0))
+    }
+
+    /** A citation picked in this edit opens the composer's `RefPair`: one readout, at its own pair. */
+    @Test
+    fun aCitationPickedInThisEditOpensAtItsOwnPair() {
+        references = ReferenceSectionState(references = listOf(citation()), tuning = "p2")
+        postEdit()
+
+        node("post_edit_reference_pair_readout")
+            .assertContentDescriptionContains("leans on this +0.10, For or against +0.10", substring = true)
+        node("post_edit_reference_pair_current").assertDoesNotExist()
+        node("post_edit_reference_pair_landing").assertDoesNotExist()
     }
 
     /** RefPairEdit.md:17, :21, :23. */
