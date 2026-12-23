@@ -33,7 +33,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,6 +63,8 @@ import kotlinx.coroutines.launch
 /**
  * The step on a host's surface, opened with it and closed with it. [node] is
  * the host's registered `export`; [unkept] draws `This device won't keep it.`
+ * [saysNotGiven] is off on the frozen screen alone: no rule gives it a line
+ * for a kept key that is not given, so it draws no step there.
  */
 @Composable
 internal fun KeyStepRoute(
@@ -66,6 +72,7 @@ internal fun KeyStepRoute(
     viewModel: KeyExportViewModel,
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
+    saysNotGiven: Boolean = true,
     keyGate: KeyGate = rememberKeyGate(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -73,6 +80,7 @@ internal fun KeyStepRoute(
         viewModel.onStepOpened()
         onDispose { viewModel.onStepClosed() }
     }
+    if (state.stand == KeyStepStand.NOT_GIVEN && !saysNotGiven) return
     KeyStep(
         state = state,
         onReveal = viewModel::onReveal,
@@ -115,6 +123,7 @@ internal fun KeyStep(
             when (stand) {
                 KeyStepStand.SHOWN -> state.secrets.forEach { KeyEncodings(it, node, snackbar) }
                 KeyStepStand.REFUSED -> ShowMyKey(keyGate, onReveal, node / "show")
+                KeyStepStand.NOT_GIVEN -> KeyNotGiven("key_step_no_key")
                 KeyStepStand.ASKING, KeyStepStand.NONE -> Unit
             }
         }
@@ -124,6 +133,23 @@ internal fun KeyStep(
             CograSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter), testTag = "key_step_snackbar")
         }
     }
+}
+
+/**
+ * A key this device keeps and did not give after the unlock: one line in the
+ * failure voice, the same on Your key and in the step (DeleteAccount.md:75,
+ * DeleteAccountPending.md:39, SignOutConfirm.md:67). No board registers it.
+ */
+@Composable
+internal fun KeyNotGiven(tag: String) {
+    Text(
+        text = stringResource(R.string.key_export_no_actor),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag(tag),
+    )
 }
 
 /** A line of the step: `body-medium` in the secondary ink. */

@@ -1,6 +1,9 @@
 package com.cogra.feature.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -38,6 +41,34 @@ class BackupScreenTest {
             )
         }
         compose.waitForIdle()
+    }
+
+    /** YourKey.md:3, :5: the way to the key asks the unlock here, and a cancelled one leaves this page. */
+    @Test
+    fun theWayToTheKeyOpensOnlyOnceTheUnlockPasses() {
+        var opened = 0
+        var gate by mutableStateOf(FakeKeyGate(KeyGateResult.Denied))
+        compose.setContent {
+            BackupScreen(
+                state = BackupUiState(actorPresent = true, loaded = true),
+                onBack = {},
+                onCreateBackup = {},
+                onBackupCodeSaved = {},
+                onExportKey = { opened++ },
+                onFaultShown = {},
+                keyGate = gate,
+            )
+        }
+        compose.onNodeWithTag("settings_export_key").performClick()
+        compose.waitForIdle()
+        assertThat(gate.asked).isEqualTo(1)
+        assertThat(opened).isEqualTo(0)
+
+        gate = FakeKeyGate(KeyGateResult.Granted)
+        compose.waitForIdle()
+        compose.onNodeWithTag("settings_export_key").performClick()
+        compose.waitForIdle()
+        assertThat(opened).isEqualTo(1)
     }
 
     /** Road 5 (facts-63 A9): RecoveryCode.md:13 — Back is answered with the snackbar and the screen stays. */
