@@ -15074,30 +15074,28 @@ files an acceptance that fails after the reader left.
   `privacy` alone `text.table`.
 
 **The doors to the legal pages, and the Imprint (jakob 2026-12-22;
-`Imprint`, `Settings`, every signed-out board).** A signed-out screen ends
-with one quiet line of three links, `Imprint`, `Privacy Policy` and `Terms`
-(`LegalDoors`): at the screen's bottom where the content is shorter, after
-the last line where it is longer, scrolling with it and never pinned. The
-landing's foot takes it after `About CoGra`. A screen a signed-in reader
-shares draws the line for the signed-out one alone, by the board's `reader`,
-`session` or `from` chip; a signed-in reader's doors are Settings' About
-rows, where `Imprint` joins after `Terms` (Settings' frame is 3160px). The
-Imprint is a third reading page on the legal pages' body: the door reads
-`Imprint`, the title `Impressum`, the German text stands first and the
-English after it, with no language line, no version line, no `Contents` and
-no `Accept`; its words are placeholder and name nobody. On a page whose list
-never ends (`FeedBare`, `Main`, `TagPage`, `ProfileOther`) no foot can be
-reached: the line stands last in the collapsing top (jakob 2026-12-23).
+2026-12-23; `Imprint`, `Settings`, the key places).** One quiet line of three
+links, `Imprint`, `Privacy Policy` and `Terms` (`LegalDoors`), stands in key
+places only: the landing, sign in in all its states, About CoGra, the three
+legal pages, and the foot of the ask `Join the conversation`. On a page it is
+the last line: at the screen's bottom where the content is shorter, after the
+last line where it is longer, scrolling with it and never pinned. The
+landing's foot takes it after `About CoGra`. About and the legal pages draw
+the line for the signed-out reader alone, by the board's `from` chip; a
+signed-in reader's doors are Settings' About rows, where `Imprint` joins
+after `Terms` (Settings' frame is 3160px). The Imprint is a third reading
+page on the legal pages' body: the door reads `Imprint`, the title
+`Impressum`, the German text stands first and the English after it, with no
+language line, no version line, no `Contents` and no `Accept`; its words are
+placeholder and name nobody.
 
 - **Registry:** nothing lost; 274 boards, 11158 board-paths, 2747 distinct
   paths, 704 rule entries. Added: `legal` with `imprint`, `privacy` and
-  `terms` under `about`, `changeEmail`, `deleteAccount`, `explore`, `feed`,
-  `feedEntry`, `imprint`, `inviteEntry`, `join`, `landing.foot`,
-  `postDetail`, `privacy`, `profile`, `reset`, `signIn`, `tagPage`, `terms`,
-  `verify`, `vouchAsk` and `wallet`; the Imprint's `header`, `header.back`,
-  `header.title`, `text`, `text.heading`, `text.paragraph`, `loading`,
-  `fault` and `fault.retry`; `deleteAccount.proof`; and
-  `settings.about.imprint` with its `label` and `chevron`.
+  `terms` under `about`, `imprint`, `landing.foot`, `privacy`, `signIn` and
+  `terms`; the Imprint's `header`, `header.back`, `header.title`, `text`,
+  `text.heading`, `text.paragraph`, `loading`, `fault` and `fault.retry`;
+  `deleteAccount.proof`; and `settings.about.imprint` with its `label` and
+  `chevron`.
 
 **The key step's two other forms on the deletion pages (drawing only).**
 `DeleteAccount` and `DeleteAccountPending` gain `AccountFrozen`'s `gate`
@@ -15112,44 +15110,56 @@ and `:31`); no rule and no word is new.
   `show` with `action`.
 
 **The answers on the legal pages, the key step, Join and About (jakob
-2026-12-23, D and M1 to M18).** On every signed-out page whose list never
-ends the legal doors are the last line of the collapsing top; the stream of
-reels and the crash screen carry none. The Terms opened from the join form
-show the version in force and never `Accept`. `Contents` reads `Inhalt` on
-the German text and stays open after a jump, a table is stacked at every
-width, an answered fault reads the house line, and a legal page opened from
-another or by its address carries a plain `Back`, the second to the app's
-root; the Imprint's fault sentence is blessed. After a newer Terms text the
-focus goes to the title. A comment's veil takes the post veil's window and
-the guest's ask. The grace page says that nothing changes until the deadline;
-the key step draws nothing where storage cannot be read and reads the Your
-key page's line where a kept key cannot, two of those sentences blessed.
-Join's refused date is kept nowhere by CoGra, and `That date doesn't exist.`
-covers a year not of four digits, a part that is no digit and a date more
-than 120 years back. About's `Everything here is public` opens with the intro
-card's words. Backlog 425 to 428 are closed, 430 to 432 filed.
+2026-12-23, M1 to M18).** The Terms opened from the join form show the
+version in force and never `Accept`. `Contents` reads `Inhalt` on the German
+text and stays open after a jump, a table is stacked at every width, an
+answered fault reads the house line, and a legal page opened from another or
+by its address carries a plain `Back`, the second to the app's root; the
+Imprint's fault sentence is blessed. After a newer Terms text the focus goes
+to the title. A comment's veil takes the post veil's window and the guest's
+ask. The grace page says that nothing changes until the deadline; the key
+step draws nothing where storage cannot be read and reads the Your key page's
+line where a kept key cannot, two of those sentences blessed. Join's refused
+date is kept nowhere by CoGra, and `That date doesn't exist.` covers a year
+not of four digits, a part that is no digit and a date more than 120 years
+back. About's `Everything here is public` opens with the intro card's words.
+Backlog 425 to 428 are closed, 430 to 432 filed.
 
 - **Registry:** unchanged, nothing lost; 274 boards, 11170 board-paths,
   2753 distinct paths, 706 rule entries.
 
-**The key step's failure line, and the doors on the pages left without them
-(jakob 2026-12-22; 2026-12-23, D, M12 and M14).** The key step gains a fourth
+**The key step's failure line, and the held ways out (jakob 2026-12-23, M12
+and M14).** The key step gains a fourth
 form, `fault`: the lead and under it `This browser no longer holds your key.`
 in the failure voice, with no key, field or button. `DeleteAccount`,
 `DeleteAccountPending` and `SignOutConfirm` draw it by their `gate` chip,
 `YourKey` reads the same line by its `read` chip's `failed`, and `YourKeyGate`
 reads `There's no backup on the server to open.` above `Show my key` by its
-`fault` chip's `no-backup`, the field keeping what was typed. For a guest the
-legal doors stand last in the collapsing top of `ExploreSearch`,
-`ExploreFilter`, `ProfileStances` and `ProfileDeleted`, and end the page on
-`ExploreUnscoped`. The ways out of Join and of the new password form are held
+`fault` chip's `no-backup`, the field keeping what was typed. The ways out of Join and of the new password form are held
 from 200ms after the press until its answer comes (`Join.md:55`,
-`ResetNew.md:77`; jakob 2026-11-11). Backlog 430 is closed.
+`ResetNew.md:71`; jakob 2026-11-11).
 
 - **Registry:** nothing lost; 274 boards, 11195 board-paths, 2760 distinct
   paths, 710 rule entries. Added: `deleteAccount.export.fault`,
-  `settings.dialog.export.fault`, `yourKey.fault`, and
-  `profileStances.legal` with `imprint`, `privacy` and `terms`.
+  `settings.dialog.export.fault` and `yourKey.fault`.
+
+**The legal doors in key places, and the ask's last line (jakob 2026-12-23;
+`GuestGate`, `Landing`, `LandingWide`, `SignIn` and its three states, `About`,
+`Imprint`, `Privacy`, `Terms`).** The line `Imprint`, `Privacy Policy`,
+`Terms` stands on these boards alone. In `GuestGate` it is the last line of
+the ask, under `Keep browsing` and `Sign in or join`, centred
+(`DialogSurface`'s `foot`); its three doors open the pages with a plain
+`Back`, which brings the ask back over the screen it was raised on. The join
+form keeps its consent sentence and its notice with their own doors, and
+Settings its three rows. Backlog 430 is closed.
+
+- **Registry:** 275 boards, 11051 board-paths, 2704 distinct paths, 710 rule
+  entries. Added: `guestGate.legal` with `imprint`, `privacy` and `terms`,
+  the first names on `GuestGate`. Taken out, agreed with the implementation
+  side: `legal` with the same three under `changeEmail`, `deleteAccount`,
+  `explore`, `feed`, `feedEntry`, `inviteEntry`, `join`, `postDetail`,
+  `profile`, `profileStances`, `reset`, `tagPage`, `verify`, `vouchAsk` and
+  `wallet`.
 
 ## 14. The canvases
 
