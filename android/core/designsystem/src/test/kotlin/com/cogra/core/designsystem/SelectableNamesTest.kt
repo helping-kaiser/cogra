@@ -12,7 +12,7 @@ class SelectableNamesTest {
 
     /** [text] as [NameInText] draws it on a line of [width] characters. */
     private fun drawn(text: String, width: Int? = null): String =
-        shapeNamesInText(text, nameUnits(text), width) { piece -> piece.count { it != WORD_JOINER } }
+        shapeNamesInText(text, nameUnits(text), width) { piece -> piece.count { it != WORD_JOINER } }.text
 
     @Test
     fun aWholeUnitLosesItsJoiners() {
