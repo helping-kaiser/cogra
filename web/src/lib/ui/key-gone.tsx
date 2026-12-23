@@ -63,17 +63,31 @@ export function useKeyGone(keyAway: boolean): boolean {
   return useBackedUp(useKeyWentWithItsLock() && keyAway) === false;
 }
 
+/** A key-absent notice, or one that reads by whether the server says there is no backup (KeyElsewhereNoBackup.md:17). */
+type KeyAbsentReading = ReactNode | ((noBackup: boolean) => ReactNode);
+
+const read = (notice: KeyAbsentReading, noBackup: boolean) =>
+  typeof notice === "function" ? notice(noBackup) : notice;
+
 /**
  * Stands in a key-absent notice's place: `gone` where the account can never
- * sign again, the notice itself (`children`) otherwise.
+ * sign again, the notice itself (`children`) otherwise. A notice that reads by
+ * the backup takes the same answer; unread or failed, it keeps its restore.
  */
-export function KeyGoneOr({ gone, children }: { gone: ReactNode; children: ReactNode }) {
+export function KeyGoneOr({ gone, children }: { gone: ReactNode; children: KeyAbsentReading }) {
   const lost = useKeyWentWithItsLock();
-  return lost ? <AskedOfTheServer gone={gone}>{children}</AskedOfTheServer> : children;
+  const answerable = useOptionalStanceData() !== null;
+  if (!answerable || (!lost && typeof children !== "function")) return read(children, false);
+  return (
+    <AskedOfTheServer lost={lost} gone={gone}>
+      {children}
+    </AskedOfTheServer>
+  );
 }
 
-function AskedOfTheServer({ gone, children }: { gone: ReactNode; children: ReactNode }) {
-  return useKeyGone(true) ? gone : children;
+function AskedOfTheServer({ lost, gone, children }: { lost: boolean; gone: ReactNode; children: KeyAbsentReading }) {
+  const noBackup = useBackedUp(true) === false;
+  return lost && noBackup ? gone : read(children, noBackup);
 }
 
 /** The words in the key notice's panel: no "?", no control (ComposeKeyAbsent.md:23, PadKeyAbsent.md:61). */

@@ -28,6 +28,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
 import { fallbackMessage } from "@/lib/ui/error-messages";
+import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { dateline } from "@/lib/ui/timestamp";
@@ -215,21 +216,29 @@ export function BackupView({
     return (
       <TaskPage backHref="/settings" backLabel="Back to settings">
         <KeyGoneOr gone={<KeyGonePanel corner="large" testId="settings_backup_no_actor" />}>
-          <NoticePanel
-            title="Your key isn't on this browser"
-            help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
-            corner="large"
-            testId="settings_backup_no_actor"
-          >
-            <NoticeLine>Making a new code needs the key itself. Your current recovery code keeps working.</NoticeLine>
-            <Link
-              href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
-              data-testid="settings_backup_restore"
-              className={pillClassName({ variant: "inverse", full: true })}
+          {(noBackup) => (
+            <NoticePanel
+              title="Your key isn't on this browser"
+              help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
+              corner="large"
+              testId="settings_backup_no_actor"
             >
-              Restore the key
-            </Link>
-          </NoticePanel>
+              <NoticeLine>
+                {noBackup
+                  ? NO_BACKUP_LINE
+                  : "Making a new code needs the key itself. Your current recovery code keeps working."}
+              </NoticeLine>
+              {!noBackup && (
+                <Link
+                  href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
+                  data-testid="settings_backup_restore"
+                  className={pillClassName({ variant: "inverse", full: true })}
+                >
+                  Restore the key
+                </Link>
+              )}
+            </NoticePanel>
+          )}
         </KeyGoneOr>
         <h1 className="m-0 mt-6 text-headline-small">A new recovery code</h1>
         <p className="m-0 mt-2 text-body-medium text-on-surface-variant">{replaceLead(madeAt)}</p>
