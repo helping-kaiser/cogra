@@ -302,7 +302,7 @@ class ReelListsNavigationTest {
 
         waitUntil { onTop<PostDetail>() }
         waitForTag(PAGE_BACK)
-        compose.onNodeWithTag(PAGE_BACK, useUnmergedTree = true).assertContentDescriptionEquals("Back to Saved")
+        compose.onNodeWithTag(PAGE_BACK).assertContentDescriptionEquals("Back to Saved")
         pressBack()
         waitUntil { onTop<Saved>() }
     }
