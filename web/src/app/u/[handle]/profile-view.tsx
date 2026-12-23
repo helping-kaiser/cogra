@@ -744,8 +744,8 @@ export function ProfileScreen({
             )}
             {/* The rows never end, so a guest's doors to the legal pages are the
                 last line of the collapsing top (ProfileOther.md:147; jakob
-                2026-12-23, D). No board draws them on a deleted account. */}
-            {!unanswered && !deleted && <GuestLegalDoors node={{ path: "profile.legal" }} place="top" />}
+                2026-12-23, D), a deleted account's too (ProfileDeleted.md:95). */}
+            {!unanswered && <GuestLegalDoors node={{ path: "profile.legal" }} place="top" />}
           </>
         )}
       </CollapsingTop>
