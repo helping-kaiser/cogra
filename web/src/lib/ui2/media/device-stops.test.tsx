@@ -23,6 +23,7 @@ import {
 import { BottomSheet } from "../bottom-sheet";
 import { useCoversSurface } from "../covering-layer";
 import { DetailClip } from "./detail-clip";
+import { isStoppedByDevice } from "./device-stops";
 import { MediaGallery } from "./media-gallery";
 import { isMuted, resetMuteForTests, setMuted } from "./mute";
 import { StageHost } from "./stage-host";
@@ -497,9 +498,9 @@ describe("the post's own page (PostDetailVideo.md)", () => {
     const element = video("a");
     Object.defineProperty(element, "ended", { configurable: true, value: true });
     act(() => element.pause());
-    endsClip(element);
+    act(() => endsClip(element));
     expect(transportPlay()).toHaveAccessibleName("Replay");
-    expect(screen.queryByTestId("detail-media-play")).toBeNull();
+    expect(isStoppedByDevice("a")).toBe(false);
   });
 
   it("the pad over the comments sheet pauses the thread's clip and resumes that same clip, the post's own staying stopped (ReplyMedia.md:19, :21)", () => {
