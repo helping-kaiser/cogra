@@ -178,8 +178,8 @@ class DeletionScreensTest {
         }
         node("deleteAccount.title").assertTextEquals("Delete account")
         node("deleteAccount.body").assertTextEquals(
-            "Your account is deleted in 6 days, on 13.10.2026. Until then nothing has changed, " +
-                "and canceling keeps everything as it is.",
+            "Your account is deleted in 6 days, on 13.10.2026. Until then nothing changes, " +
+                "and you can cancel from any device.",
         )
         button("deleteAccount.cancel").assertTextEquals("Cancel").performClick()
         assertThat(canceled).isEqualTo(1)

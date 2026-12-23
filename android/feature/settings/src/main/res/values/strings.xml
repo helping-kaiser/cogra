@@ -171,7 +171,7 @@
     <string name="delete_mail_resent">Sent again — the link is on its way to %1$s.</string>
 
     <!-- DeleteAccountPending (DeleteAccountPending.jsx). -->
-    <string name="delete_pending_body">Your account is deleted in %1$s, on %2$s. Until then nothing has changed, and canceling keeps everything as it is.</string>
+    <string name="delete_pending_body">Your account is deleted in %1$s, on %2$s. Until then nothing changes, and you can cancel from any device.</string>
     <string name="delete_pending_cancel">Cancel</string>
     <string name="delete_pending_canceling">Canceling…</string>
 
