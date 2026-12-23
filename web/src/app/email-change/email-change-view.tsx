@@ -252,36 +252,36 @@ export function EmailChangeView() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col">
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
-      {unreachable && <TransportError testId="email-change-unreachable" />}
-      {landing !== null && (
-        <>
-          {landing.mark && (
-            <span className="text-primary" {...testAttributes(node("mark"))}>
-              <Icon name="mark" size={56} />
-            </span>
-          )}
-          <h1
-            className={`m-0 text-headline-small ${landing.mark ? "mt-6" : ""}`}
-            {...testAttributes(node("title"))}
-          >
-            {landing.title}
-          </h1>
-          <p
-            className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
-            {...testAttributes(node("body"))}
-          >
-            {landing.body}
-          </p>
-          <Link
-            href={landing.onward.href}
-            onClick={(event) => onward(event, landing.onward)}
-            className={`${buttonClassName({ variant: "text" })} mt-6`}
-            {...testAttributes(node("onward"))}
-          >
-            {landing.onward.label}
-          </Link>
-        </>
-      )}
+        {unreachable && <TransportError testId="email-change-unreachable" />}
+        {landing !== null && (
+          <>
+            {landing.mark && (
+              <span className="text-primary" {...testAttributes(node("mark"))}>
+                <Icon name="mark" size={56} />
+              </span>
+            )}
+            <h1
+              className={`m-0 text-headline-small ${landing.mark ? "mt-6" : ""}`}
+              {...testAttributes(node("title"))}
+            >
+              {landing.title}
+            </h1>
+            <p
+              className="m-0 mt-2 max-w-[300px] text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
+              {...testAttributes(node("body"))}
+            >
+              {landing.body}
+            </p>
+            <Link
+              href={landing.onward.href}
+              onClick={(event) => onward(event, landing.onward)}
+              className={`${buttonClassName({ variant: "text" })} mt-6`}
+              {...testAttributes(node("onward"))}
+            >
+              {landing.onward.label}
+            </Link>
+          </>
+        )}
       </div>
       {/* Back opens the link's read-only check again, which answers as it did. */}
       <GuestLegalDoors node={node("legal")} padding="px-6 pb-8" />

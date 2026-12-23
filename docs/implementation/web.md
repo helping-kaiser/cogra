@@ -553,11 +553,10 @@ makes it one (`<privacy@cogra.me>`).
 The back arrow follows the door (`?from=`): `Back to settings`, a plain
 `Back` to the join form or another legal page. A page whose address names no
 door goes back to the page beneath it in the window, and to the root over
-nothing. A page
-left for another keeps the reader's place, language and open Contents row for
-its entry in the window's history (`src/lib/legal/reading-place.ts`); a browser
-without the Navigation API opens it at its top again. The join
-form comes back with every field as it was left, from About as from a legal
+nothing. A page left for another keeps the reader's place, language and open
+Contents row for its entry in the window's history
+(`src/lib/legal/reading-place.ts`); a browser without the Navigation API opens
+it at its top again. The join form comes back with every field as it was left, from About as from a legal
 page; its passwords and date of birth make that one trip in memory, never in
 an address or in storage, and are dropped when the trip ends any other way
 the app can tell: a way out of the form, another invite, an account change.
