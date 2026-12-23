@@ -1,8 +1,8 @@
 package com.cogra.domain
 
 import com.google.common.truth.Truth.assertThat
-import java.time.LocalDate
 import org.junit.Test
+import java.time.LocalDate
 
 /** The date of birth's shape on the client (auth.md "The age check"). */
 class BirthDateTest {
