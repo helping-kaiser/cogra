@@ -282,7 +282,10 @@ function FeedTaskCard({
         </span>
       </div>
       {body !== undefined && (
-        <p className="m-0 text-body-medium text-on-surface-variant" {...testAttributes(part(node, "body"))}>
+        <p
+          className="m-0 text-body-medium text-on-surface-variant [overflow-wrap:anywhere]"
+          {...testAttributes(part(node, "body"))}
+        >
           {body}
         </p>
       )}
