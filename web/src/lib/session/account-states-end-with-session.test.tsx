@@ -150,6 +150,25 @@ const TO_B: readonly Way[] = [
   ...SWITCHES,
 ];
 
+/** A leaves and is back: with a render between the two, and within one. */
+const BACK_TO_A: readonly Way[] = [
+  {
+    way: "A signs out and in again",
+    go: async () => {
+      act(() => tokenStore.clear());
+      act(() => signInAs(A, 2));
+    },
+  },
+  {
+    way: "A signs out and in again before the page renders",
+    go: async () =>
+      act(() => {
+        tokenStore.clear();
+        signInAs(A, 2);
+      }),
+  },
+];
+
 /** Every way A's session ends and leaves a guest. */
 const TO_GUEST: readonly Way[] = [
   { way: "A signs out", go: async () => act(() => tokenStore.clear()) },
@@ -483,6 +502,29 @@ describe("the account's deletion", () => {
     expect(screen.queryByText("Canceled — your account stays.")).toBeNull();
   });
 
+  it.each(BACK_TO_A)("takes A's Cancel again after the first got no answer once $way", async ({ go }) => {
+    const answer = held();
+    let sent = 0;
+    server.use(
+      gqlLink.mutation("CancelAccountDeletion", async () => {
+        sent += 1;
+        await answer.gate;
+        return HttpResponse.error();
+      }),
+    );
+    const { client } = await deletingA(6, () => HttpResponse.error());
+    fireEvent.click(screen.getByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(sent).toBe(1));
+    await go(client);
+    answer.release();
+    await landed();
+    // The band that saw the fault offers Retry in Cancel's place.
+    fireEvent.click(
+      screen.queryByTestId("feed.deletionBand.fault.retry") ?? screen.getByTestId("feed.deletionBand.cancel"),
+    );
+    await waitFor(() => expect(sent).toBe(2));
+  });
+
   it.each([...TO_GUEST, ...TO_B])("moves nobody else to settings for A's Cancel once $way", async ({ go }) => {
     const cancel = heldCancel();
     server.use(
@@ -514,19 +556,19 @@ describe("Terms accepted.", () => {
   });
   const legalDocument = { __typename: "LegalDocument", kind: "TERMS", inForce: version(1, "The text in force.") };
 
-  /** A pressed Accept and its answer is still out. */
-  async function pressedByA() {
+  /** A pressed Accept and its answer is still out. `waitsFor`: whose Terms wait. */
+  async function pressedByA(waitsFor: readonly string[] = [A]) {
     const answer = held();
-    let sent = 0;
+    const sent: (string | null)[] = [];
     server.use(
       gqlLink.query("LegalDocument", () => HttpResponse.json({ data: { legalDocument } })),
       gqlLink.query("TermsForAccount", ({ request }) => {
         const who = senderOf(request);
-        const termsToAccept = who === A ? version(2, "The announced text.") : null;
+        const termsToAccept = who !== null && waitsFor.includes(who) ? version(2, "The announced text.") : null;
         return HttpResponse.json({ data: { legalDocument, me: { __typename: "User", id: who, termsToAccept } } });
       }),
-      gqlLink.mutation("AcceptTerms", async () => {
-        sent += 1;
+      gqlLink.mutation("AcceptTerms", async ({ request }) => {
+        sent.push(senderOf(request));
         await answer.gate;
         return HttpResponse.json({
           data: {
@@ -548,8 +590,8 @@ describe("Terms accepted.", () => {
       { store: tokenStore },
     );
     fireEvent.click(await screen.findByTestId("terms.text.consent"));
-    await waitFor(() => expect(sent).toBe(1));
-    return { answer, client };
+    await waitFor(() => expect(sent).toEqual([A]));
+    return { answer, client, sent };
   }
 
   it.each([...TO_GUEST, ...TO_B])("is said to nobody else once $way", async ({ go }) => {
@@ -558,6 +600,33 @@ describe("Terms accepted.", () => {
     answer.release();
     await landed();
     expect(screen.queryByText("Terms accepted.")).toBeNull();
+  });
+
+  it.each(TO_B)("leaves B's own Accept free to press once $way", async ({ go }) => {
+    const { answer, client, sent } = await pressedByA([A, B]);
+    // Past the moment a slow press says so.
+    await screen.findByText("Accepting…");
+    await go(client);
+    const free = async () => {
+      const accept = await screen.findByTestId("terms.text.consent");
+      expect(accept).toHaveTextContent(/^Accept$/);
+      expect(accept).not.toHaveAttribute("aria-disabled");
+      return accept;
+    };
+    await free();
+    answer.release();
+    await landed();
+    fireEvent.click(await free());
+    await waitFor(() => expect(sent).toEqual([A, B]));
+  });
+
+  it.each(TO_GUEST)("leaves a guest no Accept once $way", async ({ go }) => {
+    const { answer, client } = await pressedByA();
+    await go(client);
+    answer.release();
+    await screen.findByText("The text in force.");
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+    expect(screen.queryByTestId("terms.text.fault")).toBeNull();
   });
 
   it("is said to A through a rotation of its tokens", async () => {
