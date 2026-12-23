@@ -47,11 +47,11 @@ const WORDING: Record<RemovalReason, { line: string; detail?: string }> = {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public.",
   },
-  // Removed by CoGra itself, with the account it deleted. The platform's first
-  // line and no second: no proposal passed, and what CoGra says of its own
-  // removals is not settled (LadderStates.md:33-37).
+  // Removed by CoGra itself. One second line whatever the cause, which is
+  // never stated: LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140).
   cogra: {
     line: "Removed under the platform's rules",
+    detail: "CoGra removed it.",
   },
 };
 
