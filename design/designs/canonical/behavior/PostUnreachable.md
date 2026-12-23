@@ -27,3 +27,5 @@ WHEN tap the bottom bar's New post -> a new post's pick stage opens
 WHEN tap the bottom bar's Wallet -> the wallet's coming-soon door opens
 
 WHEN tap the bottom bar's Profile -> the reader's own profile opens
+
+WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)

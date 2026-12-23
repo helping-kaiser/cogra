@@ -117,3 +117,5 @@ ALWAYS the page for a name that cannot be a tag is the answer no, never the fail
 ALWAYS a legal name nothing carries opens the tag page empty, reading Nothing carries this tag right now., and never This tag doesn't exist.
 
 ALWAYS a tagged post or comment removed under the platform's rules, by a passed proposal or by CoGra, stands as the author's removal does, its mark reading Removed under the platform's rules with the removal's date, GIVEN the feed's filter has Removed on
+
+WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)

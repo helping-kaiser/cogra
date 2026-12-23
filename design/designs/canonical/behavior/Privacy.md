@@ -83,3 +83,5 @@ WHEN the server answers the text's read with an error, at the page's opening or 
 WHEN press the header back arrow, a plain Back, GIVEN Privacy was opened by its address with nothing behind it -> the app's root opens, the landing signed out and the feed signed in (jakob 2026-12-23, M9)
 
 WHEN press privacy.legal.terms or a link in the text to the Terms GIVEN Privacy was reached from the join form, by its own door or by way of another legal page -> Terms opens on the version in force AND NEVER Accept stands on it (jakob 2026-12-23, answers 137, 11)
+
+WHEN press privacy.fault.retry -> privacy.fault stands until the read is 200ms late AND privacy.loading, reading Loading…, then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)
