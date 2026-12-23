@@ -12,6 +12,7 @@
 // WORDS in the body's place — the removed words never reach a cover.
 
 import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
+import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";
 import type { TraceThingKind } from "./trace-model";
 
 export type TraceCover = {
@@ -47,10 +48,11 @@ export type CoverPost = Parameters<typeof payloadIsRedacted>[0] & {
   readonly createdAt: string;
 };
 
-const REMOVED_WORDS = {
+const REMOVED_WORDS: Record<RemovalReason, string> = {
   author: "Removed by its author",
   platform: "Removed under the platform's rules",
-} as const;
+  cogra: "Removed under the platform's rules",
+};
 
 function words(text: string | null | undefined): string | null {
   const trimmed = text?.trim() ?? "";

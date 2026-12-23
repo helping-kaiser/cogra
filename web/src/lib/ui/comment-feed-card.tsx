@@ -62,6 +62,7 @@ import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
+import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -138,7 +139,8 @@ const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 const REMOVED_LINE: Record<RemovalReason, string> = {
   author: REMOVED_BY_AUTHOR,
-  platform: "Removed under the platform's rules",
+  platform: REMOVED_UNDER_RULES,
+  cogra: REMOVED_UNDER_RULES,
 };
 
 type Moderated = { readonly value?: string | null; readonly status: string } | null | undefined;

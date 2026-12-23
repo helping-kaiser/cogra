@@ -2,9 +2,9 @@
 // SensitiveVeil.jsx): a calm statement of fact where the content was, never a
 // silent gap.
 //
-// TWO REASONS, TWO WORDINGS, and they must never read alike. Collapsing them
-// would let a moderation verdict hide behind an author's own decision, or the
-// reverse; the docs require the two to be distinguishable, and this is the
+// THE AUTHOR'S WORDING AND THE PLATFORM'S must never read alike. Collapsing
+// them would let a moderation verdict hide behind an author's own decision, or
+// the reverse; the docs require the two to be distinguishable, and this is the
 // component that keeps them so. An author's own removal and the sweep their
 // account deletion chose are ONE wording (copy-voice, ER-G3: "the author chose
 // the sweep") — the data keeps them apart (`Removal.by`), the reader does not.
@@ -28,7 +28,8 @@
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 
-export type RemovalReason = "author" | "platform";
+/** `platform` is a passed proposal's removal, `cogra` CoGra's own. */
+export type RemovalReason = "author" | "platform" | "cogra";
 
 const WORDING: Record<RemovalReason, { line: string; detail?: string }> = {
   // Removed by choice (erasure §1). Reads as the author's decision, because it
@@ -45,6 +46,12 @@ const WORDING: Record<RemovalReason, { line: string; detail?: string }> = {
   platform: {
     line: "Removed under the platform's rules",
     detail: "A passed proposal removed it. The decision is public.",
+  },
+  // Removed by CoGra itself, with the account it deleted. The platform's first
+  // line and no second: no proposal passed, and what CoGra says of its own
+  // removals is not settled (LadderStates.md:33-37).
+  cogra: {
+    line: "Removed under the platform's rules",
   },
 };
 
