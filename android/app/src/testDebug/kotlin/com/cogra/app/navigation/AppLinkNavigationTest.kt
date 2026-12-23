@@ -14,6 +14,7 @@ package com.cogra.app.navigation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -171,6 +172,9 @@ class AppLinkNavigationTest {
         waitUntilOn { onPost("p1") }
         assertThat(current()?.destination.tab()).isEqualTo(TopLevelTab.EXPLORE)
         assertThat(below()?.destination?.hasRoute<Explore>()).isTrue()
+        // "nowhere — a link": `Back to feed`, wherever the reader stood (the post detail's origin table).
+        waitForTag("postDetail.header.back")
+        compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to feed")
 
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitUntilOn { current()?.destination?.hasRoute<Explore>() == true }

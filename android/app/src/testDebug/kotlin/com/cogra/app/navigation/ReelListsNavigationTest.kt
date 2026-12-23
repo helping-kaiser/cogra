@@ -289,6 +289,40 @@ class ReelListsNavigationTest {
         assertThat(onTop<Reel>()).isTrue()
     }
 
+    /** EditCompose.md:165, PostDetail.md:75 — a removed post's edit closes onto a page naming its list. */
+    @Test
+    fun aRemovedPostsEditBegunOnSavedClosesOntoAPageReadingBackToSaved() {
+        member()
+        compose.runOnIdle { navController.navigate(Saved) }
+        waitUntil { onTop<Saved>() }
+        compose.runOnIdle { navController.navigate(ComposePost("w1")) }
+        waitUntil { onTop<ComposePost>() }
+
+        compose.runOnIdle { navController.closeOntoPostPage("w1") }
+
+        waitUntil { onTop<PostDetail>() }
+        waitForTag(PAGE_BACK)
+        compose.onNodeWithTag(PAGE_BACK, useUnmergedTree = true).assertContentDescriptionEquals("Back to Saved")
+        pressBack()
+        waitUntil { onTop<Saved>() }
+    }
+
+    /** ReplySealKeyAbsent.md:7, Reel.md:287 — a tall clip's page hands on to its stream, the origin with it. */
+    @Test
+    fun aReplyRestoredOverSavedLeavesOverAStreamReadingBackToSaved() {
+        member()
+        compose.runOnIdle { navController.navigate(Saved) }
+        waitUntil { onTop<Saved>() }
+        val route = ReplyWizard("q1", isComment = false, "Title q1", "", "jakob", postId = "q1")
+        openReply(route)
+
+        compose.runOnIdle { navController.leaveReply(route, overPost = true) }
+
+        waitUntil { onTop<Reel>() }
+        waitForTag("reel.backDisc")
+        backDisc().assertContentDescriptionEquals("Back to Saved")
+    }
+
     /** As built â no restore, the reply leaves to the page the thread was raised over. */
     @Test
     fun aReplyWithNoRestoreLeavesToItsHost() {
@@ -393,6 +427,7 @@ class ReelListsNavigationTest {
         const val PORTRAIT = 9f / 16f
         const val WIDE = 16f / 9f
         const val CHRONICLE_ROW = "chronicle_row_open"
+        const val PAGE_BACK = "postDetail.header.back"
 
         // The thread's own word for a just-signed comment (content_post_saved).
         const val SIGNED_LANDING = "Signed — landing on the graph"
