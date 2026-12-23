@@ -4834,8 +4834,10 @@ FLOW_MARKERS.DeleteAccount.push(
   { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
   // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
   // numbers: the code's field and its Show my key, then the cancelled form's.
-  { n: 7, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 7, find: 'data-field="Current recovery code"', tag: "div", all: true },
   { n: 8, find: ">Show my key</button>", tag: "button" },
+  // The same button on the `no-backup` form, live.
+  { n: 8, find: 'data-node="deleteAccount.export.show.action" data-node-key="no-backup"', tag: "button" },
   { n: 9, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 FLOW_MARKERS.DeleteAccountPending.push(
@@ -4843,16 +4845,20 @@ FLOW_MARKERS.DeleteAccountPending.push(
   { n: 4, find: 'aria-label="Copy the raw hex"', tag: "button" },
   // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
   // numbers: the code's field and its Show my key, then the cancelled form's.
-  { n: 5, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 5, find: 'data-field="Current recovery code"', tag: "div", all: true },
   { n: 6, find: ">Show my key</button>", tag: "button" },
+  // The same button on the `no-backup` form, live.
+  { n: 6, find: 'data-node="deleteAccount.export.show.action" data-node-key="no-backup"', tag: "button" },
   { n: 7, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 Object.assign(FLOW_MARKERS, {
   AccountFrozen: [
     { n: 1, find: 'aria-label="Copy the PEM block"', tag: "button" },
     { n: 2, find: 'aria-label="Copy the raw hex"', tag: "button" },
-    { n: 3, find: 'data-field="Current recovery code"', tag: "div" },
+    { n: 3, find: 'data-field="Current recovery code"', tag: "div", all: true },
     { n: 4, find: ">Show my key</button>", tag: "button" },
+    // The same button on the `no-backup` form, live.
+    { n: 4, find: 'data-node="frozen.export.show.action" data-node-key="no-backup"', tag: "button" },
     { n: 5, find: ">Sign out</button>", tag: "button" },
     // The `cancelled` gate's Show my key, which asks the phone's unlock again
     // (jakob 2026-12-21, K6), the next free number.
