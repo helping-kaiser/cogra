@@ -87,6 +87,11 @@ export class HiddenSet {
   private state: HiddenStatus = "unread";
   private generation = 0;
   private version = 0;
+  /** The confirmed set as last counted, and how often it has changed. */
+  private members = "";
+  private changes = 0;
+  /** Whom the reader acted on while a read was out: its answer may predate the act. */
+  private actedSinceRead = new Set<string>();
 
   constructor(
     private readonly io: HiddenIo,
@@ -136,6 +141,22 @@ export class HiddenSet {
   /** A counter that moves with every change, for `useSyncExternalStore`. */
   snapshot = (): number => this.version;
 
+  /**
+   * A counter that moves when the set the SERVER holds changes: a hide or an
+   * unhide it confirmed, or a read that found another set. What the API serves
+   * per reader (a thread, its counts) is worth reading again then, and not at
+   * the tap, whose request may still be on its way. The first read of all
+   * moves nothing: what was read beside it was already served for this set.
+   */
+  get membership(): number {
+    return this.changes;
+  }
+
+  /** Whether no hide or unhide is on its way. */
+  get settled(): boolean {
+    return [...this.acts.values()].every((act) => !act.inFlight);
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -163,7 +184,9 @@ export class HiddenSet {
   refetch(): Promise<boolean> {
     if (this.reading !== null) return this.reading;
     const generation = this.generation;
+    const first = this.state === "unread";
     if (this.state !== "read") this.state = "reading";
+    this.actedSinceRead = new Set([...this.acts].filter(([, act]) => act.inFlight).map(([actor]) => actor));
     const reading = this.io.load().then((entries) => {
       this.reading = null;
       // An account change meanwhile: the answer was the last reader's.
@@ -175,7 +198,7 @@ export class HiddenSet {
       }
       this.server = new Map(entries.map((entry) => [entry.id, entry]));
       this.state = "read";
-      this.settle();
+      this.settle(!first);
       return true;
     });
     this.reading = reading;
@@ -207,18 +230,34 @@ export class HiddenSet {
     this.failures.clear();
     this.reading = null;
     this.state = "unread";
+    this.recount(true);
     this.bump();
   }
 
-  private settle(): void {
+  private settle(announce: boolean): void {
     this.failures.clear();
     for (const [actor, act] of this.acts) {
-      if (!act.inFlight && act.queued === null) this.acts.delete(actor);
+      if (!act.inFlight && act.queued === null && !this.actedSinceRead.has(actor)) this.acts.delete(actor);
     }
+    this.recount(announce);
     this.bump();
+  }
+
+  /** Counts a change of the confirmed set, where there is one. */
+  private recount(announce: boolean): void {
+    const confirmed = new Set(this.server.keys());
+    for (const [actor, act] of this.acts) {
+      if (act.confirmed === null) confirmed.delete(actor);
+      else confirmed.add(actor);
+    }
+    const members = [...confirmed].sort().join(" ");
+    if (members === this.members) return;
+    this.members = members;
+    if (announce) this.changes += 1;
   }
 
   private act(actor: string, intent: Intent, shown: HiddenEntry | null, kind: HiddenComfort, origin: string) {
+    this.actedSinceRead.add(actor);
     // Another act on the same target clears its line (RowSigning.md:17).
     this.failures.delete(origin);
     let state = this.acts.get(actor);
@@ -248,7 +287,10 @@ export class HiddenSet {
       if (generation !== this.generation) return;
       state.inFlight = false;
       const ok = result !== undefined;
-      if (ok) state.confirmed = result;
+      if (ok) {
+        state.confirmed = result;
+        this.recount(true);
+      }
       const next = state.queued;
       state.queued = null;
       if (next !== null) {

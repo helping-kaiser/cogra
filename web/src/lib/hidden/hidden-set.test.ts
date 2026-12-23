@@ -158,4 +158,50 @@ describe("the hidden set", () => {
     expect(set.count).toBe(0);
     expect(set.failure("post-1")).toBeNull();
   });
+
+  // What the API serves per reader is read again on this counter.
+  it("membership moves when the server has an act, not at the tap and not for a refusal", async () => {
+    const { io, answer } = scripted([entry(juno, "2026-10-01T00:00:00Z")]);
+    const set = new HiddenSet(io, () => NOW);
+    await set.ensure();
+    const start = set.membership;
+    set.hide(ada, "c1");
+    expect([set.membership, set.settled]).toEqual([start, false]);
+    await answer(true);
+    expect([set.membership, set.settled]).toEqual([start + 1, true]);
+    set.unhide("a", "c1");
+    await answer(false);
+    expect([set.membership, set.settled]).toEqual([start + 1, true]);
+  });
+
+  it("membership moves for a read that found another set, never for the first", async () => {
+    const { io, nextLoads } = scripted([entry(ada, "2026-10-01T00:00:00Z")]);
+    const set = new HiddenSet(io, () => NOW);
+    const start = set.membership;
+    await set.ensure();
+    expect(set.membership).toBe(start);
+    await set.refetch();
+    expect(set.membership).toBe(start);
+    nextLoads([[]]);
+    await set.refetch();
+    expect(set.membership).toBe(start + 1);
+  });
+
+  it("a read sent before a hide does not take the hide back when it answers after it", async () => {
+    const { io, answer } = scripted();
+    let release: (entries: readonly HiddenEntry[]) => void = () => {};
+    const set = new HiddenSet(
+      { ...io, load: () => new Promise((resolve) => (release = resolve)) },
+      () => NOW,
+    );
+    const first = set.ensure();
+    release([]);
+    await first;
+    const again = set.refetch();
+    set.hide(ada, "c1");
+    await answer(true);
+    release([]);
+    await again;
+    expect(set.has("a")).toBe(true);
+  });
 });
