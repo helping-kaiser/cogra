@@ -15,13 +15,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGateResult
 import com.google.common.truth.Truth.assertThat
@@ -169,6 +176,21 @@ class KeyStepTest {
         node("export.hex.copy").assertContentDescriptionEquals("Copy the raw hex").performClick()
         compose.waitForIdle()
         assertThat(copied() == secret(device).hex).isTrue()
+        assertThat(flagged()).isTrue()
+    }
+
+    /** Text taken by hand out of a block, not by its copy, leaves as a flagged clip too. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aHandCopyOfTheKeyIsFlaggedSensitiveToo() {
+        shown(KeyStepDevice())
+
+        node("export.hex.value").performTouchInput { longClick() }
+        compose.waitForIdle()
+        node("export.hex.value").performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.C) } }
+        compose.waitForIdle()
+
+        assertThat(clipboard.writes).isEqualTo(1)
         assertThat(flagged()).isTrue()
     }
 
