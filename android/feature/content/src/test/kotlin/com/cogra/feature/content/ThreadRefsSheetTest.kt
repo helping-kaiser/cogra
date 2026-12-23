@@ -147,13 +147,13 @@ class ThreadRefsSheetTest {
         thread(counted(1))
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
-        compose.onNodeWithTag("comment_c1_refs_loading").assertTextEquals("Loading…")
+        compose.onNodeWithTag("postDetail.refsSheet.loading").assertTextEquals("Loading…")
         compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertDoesNotExist()
         // The tags are on the card already and never wait.
         compose.onNodeWithTag("postDetail.refsSheet.tag:saltmaps").assertExists()
         gate.complete(Unit)
         compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertExists()
-        compose.onNodeWithTag("comment_c1_refs_loading").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.loading").assertDoesNotExist()
     }
 
     // CommentRefsSheet.md:21, :23.
@@ -182,7 +182,7 @@ class ThreadRefsSheetTest {
         )
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("postDetail.refsSheet.tag:roads").assertExists()
-        compose.onNodeWithTag("comment_c1_refs_loading").assertDoesNotExist()
+        compose.onNodeWithTag("postDetail.refsSheet.loading").assertDoesNotExist()
         compose.onNodeWithTag("comment_c1_refs_error").assertDoesNotExist()
         assertThat(reads.asked).isEmpty()
     }
