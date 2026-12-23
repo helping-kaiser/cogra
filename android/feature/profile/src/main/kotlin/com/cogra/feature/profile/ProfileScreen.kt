@@ -575,19 +575,24 @@ private fun ProfileTopLines(
     if (!state.unread && state.profile?.deleted != true) LegalDoorsTop(top, PROFILE / "legal")
 }
 
-/** Nobody by this name, or no answer: nothing to read, and nothing a pull refreshes. */
+/**
+ * Nothing to read, and nothing a pull refreshes. Nobody by this name is the
+ * answer no, `EmptyState` with no way on (ProfileNotFound.md:3-11); no answer
+ * at all is the fault over Retry (ProfileUnreachable.md:3).
+ */
 @Composable
 private fun ProfileUnread(notFound: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Space.x6, vertical = if (notFound) Space.x6 else Space.x4),
+            .padding(horizontal = Space.x6, vertical = if (notFound) Space.x2 else Space.x4),
     ) {
         if (notFound) {
-            Text(
-                text = stringResource(R.string.profile_not_found),
-                modifier = Modifier.testTag("profile_not_found"),
+            EmptyState(
+                testTag = "profile_not_found",
+                title = stringResource(R.string.profile_not_found),
+                modifier = Modifier.fillMaxWidth(),
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
