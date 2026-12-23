@@ -67,14 +67,12 @@
    path; the block above the form is padded down to the walk's pick. The
    head is decoration (L4): it names nothing and wraps no named element.
    `JoinErrors` wears the same look (L6). */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page under the
-   form's own notice, which keeps its door to the Privacy Policy. */
 export const NODE = "join";
 /* THE WHOLE FORM IS DRAWN (round 89): with the date of birth, the public
    line and the quiet head the form outgrows a 844px phone and scrolls (the
    sidecar's own rule), so the board is drawn tall enough to show the scroll
    whole, down to the privacy notice, as History draws its whole list. */
-export const FRAME = { width: 390, height: 1088 };
+export const FRAME = { width: 390, height: 1016 };
 /* THE `answer` CHIP'S `failed` IS A REGISTRATION THAT GOT NO ANSWER (round
    46; jakob 2026-11-12, 20): the fields keep what was typed, `That didn't
    send. Try again.` stands first under them, then the public line, then
@@ -164,7 +162,6 @@ export function Screen() {
           </Button>
           <JoinPrivacyNotice />
         </div>
-        <LegalDoors />
       </div>
     </>
   );

@@ -78,15 +78,12 @@
    REGISTERED under the `profile` prefix (design ⇄ impl seam 059/061), named as
    `ProfileOther` is: the shells keep their paths, and the mark is
    `removalMark`. */
-/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
-   the line stands last in the collapsing top, for a guest (the `reader`
-   chip), as on `ProfileOther`. */
 export const NODE = "profile";
 /* It lands on Posts, as every profile does (jakob 2026-11-17): the `tab` chip
    draws the landing and the chronicle, the `contents` chip both tabs with the
    contents kept or removed (`ProfileDeletedBody`). */
-export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP, ...DELETED_BY_CHIP, ...READER_CHIP };
-export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}, ${DELETED_BY_VALS}, ${READER_DOORS_VALS}`;
+export const PROPS = { ...TAB_CHIP, ...CONTENTS_CHIP, ...DELETED_BY_CHIP };
+export const VALS = `${TAB_VALS}, ${CONTENTS_VALS}, ${DELETED_BY_VALS}`;
 export function Screen() {
-  return <ProfileDeletedBody tab="chip" deletedByChip doorsShown="{{doorsShown}}" />;
+  return <ProfileDeletedBody tab="chip" deletedByChip />;
 }

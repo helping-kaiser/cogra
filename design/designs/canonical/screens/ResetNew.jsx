@@ -49,8 +49,6 @@
    `Too many tries. Wait a little, then try again.`, over the same control,
    as `DeleteAccountConfirmed`'s `limited` draws it. Named `loading`, `fault` and
    its `retry`, each fault copy keyed by the chip's value; `live` is the form. */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page in every state
-   of the link. */
 export const NODE = "reset";
 export const PROPS = { link: { editor: "enum", options: ["live", "checking", "fault", "limited"], default: "live" } };
 export const VALS = `liveShown: this.props.link === "live" ? "flex" : "none", checkingShown: this.props.link === "checking" ? "block" : "none", faultShown: this.props.link === "fault" ? "block" : "none", limitedShown: this.props.link === "limited" ? "block" : "none"`;
@@ -122,7 +120,6 @@ export function Screen() {
         </QuietNote>
       </div>
       </div>
-      <LegalDoors />
     </div>
   );
 }

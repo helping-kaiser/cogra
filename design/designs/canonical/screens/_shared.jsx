@@ -477,11 +477,13 @@ function JoinPrivacyNotice() {
   );
 }
 
-/* THE DOORS TO THE LEGAL PAGES, SIGNED OUT (jakob 2026-12-22): one quiet foot
-   line of three links, `Imprint`, `Privacy Policy`, `Terms`, on every
-   signed-out screen, on the web and in the app. A signed-in reader's doors
-   are Settings' About rows, so a screen both can read draws the line for the
-   signed-out reader alone (`shown`, the board's own display hole).
+/* THE DOORS TO THE LEGAL PAGES, SIGNED OUT (jakob 2026-12-23): one quiet line
+   of three links, `Imprint`, `Privacy Policy`, `Terms`, in key places only, on
+   the web and in the app: the landing, sign in in all its states, About CoGra,
+   the three legal pages, and the foot of the ask `Join the conversation`
+   (`GuestGate`). A signed-in reader's doors are Settings' About rows, so a
+   page both can read draws the line for the signed-out reader alone (`shown`,
+   the board's own display hole).
 
    THE FOOT IS THE CONTENT'S END, never a pinned bar: at the screen's bottom
    where the content is shorter than the screen, after the last line where it
@@ -489,16 +491,10 @@ function JoinPrivacyNotice() {
    The landing's foot takes it among what that foot holds (`place` =
    `landing`).
 
-   A PAGE WHOSE LIST NEVER ENDS HAS NO FOOT TO REACH (`place` = `top`): the
-   same line stands as the last line of the collapsing top, leaving and
-   returning with it, on every one of them (jakob 2026-12-23, D). The stream
-   of reels and the crash screen carry no doors.
-
    `here` is the legal page the line stands on: its own door stays, marked as
    the current page, and a press returns the page to its top.
 
-   Named `legal` under the board's own prefix, each door by its document;
-   `named` false draws a second copy of a page's line without names. */
+   Named `legal` under the board's own prefix, each door by its document. */
 const LEGAL_DOORS = [
   ["imprint", "Imprint"],
   ["privacy", "Privacy Policy"],
@@ -507,11 +503,10 @@ const LEGAL_DOORS = [
 const LEGAL_DOORS_PLACE = {
   foot: { justifyContent: "center", marginTop: "auto", paddingTop: "var(--space-6)" },
   landing: { justifyContent: "flex-start", marginLeft: "calc(-1 * var(--space-2))" },
-  top: { justifyContent: "flex-start", padding: "0 var(--space-2)" },
 };
-function LegalDoors({ shown = "flex", place = "foot", here, style, named = true }) {
+function LegalDoors({ shown = "flex", place = "foot", here, style }) {
   return (
-    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node={named ? "legal" : undefined}>
+    <div style={{ flex: "none", display: shown, flexWrap: "wrap", columnGap: "var(--space-2)", ...LEGAL_DOORS_PLACE[place], ...style }} data-node="legal">
       {LEGAL_DOORS.map(([page, words]) => (
         <a
           key={page}
@@ -534,7 +529,7 @@ function LegalDoors({ shown = "flex", place = "foot", here, style, named = true 
             color: "var(--text-secondary)",
             textDecoration: "underline",
           }}
-          data-node={named ? page : undefined}
+          data-node={page}
         >
           {words}
         </a>
@@ -543,12 +538,12 @@ function LegalDoors({ shown = "flex", place = "foot", here, style, named = true 
   );
 }
 
-/* The chips that draw the line on a screen a signed-in reader also sees: who
-   is reading (`reader`), whether this device holds a session (`session`), and
-   which door opened a reading page (`from`, whose back arrow it words). */
-const READER_DOORS_VALS = `doorsShown: this.props.reader === "guest" ? "flex" : "none", memberDrawn: this.props.reader === "guest" ? "none" : "contents", guestDrawn: this.props.reader === "guest" ? "contents" : "none"`;
+/* What a chip draws for a signed-out reader on a screen a signed-in one also
+   sees: who is reading (`reader`), whether this device holds a session
+   (`session`), and which door opened a reading page (`from`, which words its
+   back arrow and draws the legal doors). */
+const READER_DRAWN_VALS = `memberDrawn: this.props.reader === "guest" ? "none" : "contents", guestDrawn: this.props.reader === "guest" ? "contents" : "none"`;
 const SESSION_CHIP = { session: { editor: "enum", options: ["in", "out"], default: "in" } };
-const SESSION_DOORS_VALS = `doorsShown: this.props.session === "out" ? "flex" : "none"`;
 const LEGAL_FROM_CHIP = { from: { editor: "enum", options: ["settings", "signed-out"], default: "settings" } };
 const LEGAL_FROM_VALS = `doorsShown: this.props.from === "signed-out" ? "flex" : "none", pageBack: this.props.from === "signed-out" ? "Back" : "Back to settings"`;
 
@@ -1837,11 +1832,10 @@ function ProfileOwnBody({ tail = null, headLine = null, tab = "posts", chronicle
 
    Named as `ProfileOwnBody` names its page, under the same `profile` prefix:
    `ProfileOther` and `ProfileMenu` register it. */
-function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false, doorsShown } = {}) {
+function ProfileOtherBody({ bundle, backLabel = "Back to feed", displayName = "Ada Okonkwo", nameSize, nameLineHeight, tab = "posts", chronicle = false, aside = false, vantageHoles, load = false } = {}) {
   return (
     <>
       <PageHeader title="@ada" backHref="#" backLabel={backLabel} node="header" />
-      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
@@ -1950,7 +1944,7 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false, doorsShown } = {}) {
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1972,7 +1966,6 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
   return (
     <>
       <PageHeader backHref="#" backLabel="Back to feed" node="header" />
-      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
@@ -6746,7 +6739,7 @@ function TagFullName({ name, display, size = "var(--text-title-large)", lineHeig
     </p>
   );
 }
-function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight, doorsShown } = {}) {
+function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, leftOut = false, removed, commentRemoved, ownComment, scrolledBy = 0, vantageHoles, title = "#saltmaps", heading, headingSize, headingLineHeight } = {}) {
   /* A guest's page (`vantageHoles`, the `reader` chip): the topic hollow for
      both readers, @tobias's post held for both (the view holds the member's
      opinion there), @sol's post and @ada's comment held for the member and
@@ -6864,7 +6857,6 @@ function TagPageBody({ bundle, stanceOpen, stanceDefaultPick, named = false, lef
   return (
     <>
       <PageHeader title={title} backHref="#" backLabel="Back to Explore" node={named ? "header" : undefined} />
-      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       {scrolledBy > 0 ? (
         <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
           <div aria-hidden="true" style={{ flex: "none", height: 0, marginTop: -scrolledBy }} />
