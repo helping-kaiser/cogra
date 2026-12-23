@@ -32,6 +32,14 @@ describe("a kept pick's preview", () => {
     expect(removalMark({ by: "MODERATION" })).toBe("Removed under the platform's rules");
   });
 
+  // KeptPicksReview.md:17: a passed proposal or CoGra.
+  it("wears Removed under the platform's rules for CoGra's own removal", () => {
+    expect(postPreview({ ...post, removal: { by: "PLATFORM" } }).removed).toBe("Removed under the platform's rules");
+    expect(commentPreview({ content: null, author: null, removal: { by: "PLATFORM" } }).removed).toBe(
+      "Removed under the platform's rules",
+    );
+  });
+
   it("names a deleted account by its mark", () => {
     expect(
       profilePreview({ handle: "mira", displayName: { value: null, status: "REDACTED" }, avatar: null }),

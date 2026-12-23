@@ -123,6 +123,7 @@ describe("CitedBySheet", () => {
   it.each([
     ["AUTHOR", "Removed by its author"],
     ["ACCOUNT", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
     ["MODERATION", "Removed under the platform's rules"],
   ])("names a citing post removed by %s by its own line", (by, line) => {
     render(

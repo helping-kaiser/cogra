@@ -1538,6 +1538,23 @@ describe("PostView", () => {
       );
     });
 
+    // LadderStates.md:37 — swept with an account CoGra ended: the platform's
+    // first line and the date, on the post and in its thread. No proposal
+    // passed, and CoGra's own second line waits for the owner's words.
+    it("reads CoGra's sweep as the platform's first line alone, on the post and a comment", async () => {
+      const removal = { at: removedAt(), by: "PLATFORM" };
+      server.use(
+        ...thread("u1", [{ id: "c1", body: "gone", removal }], undefined, false, [], [], { content: null, removal }),
+      );
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      const mark = await screen.findByTestId(byNode("postDetail.card.removalMark"));
+      expect(mark.textContent).toBe("Removed under the platform's rulesnow");
+      await openComments();
+      expect(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1")).textContent,
+      ).toBe("Removed under the platform's rulesnow");
+    });
+
     // The mark is read off `removal`, never `moderationStatus` (the packet's
     // item 11): a removed post whose fields still read NORMAL wears it.
     it("reads the mark off the node's removal, whatever its fields still say", async () => {

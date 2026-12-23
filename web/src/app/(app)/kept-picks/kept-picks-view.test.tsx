@@ -157,6 +157,18 @@ describe("the kept picks' review", () => {
     ).toBeInTheDocument();
   });
 
+  // KeptPicksReview.md:17, KeptPicksSeal.md:17: a mark wraps, never cut; a name still is.
+  it("never cuts a removal mark, on the review or the seal", async () => {
+    await keepTheBoardsPicks();
+    mount();
+    await waitFor(() => expect(screen.getByText("Removed by its author")).toBeInTheDocument());
+    expect(screen.getByText("Removed by its author")).not.toHaveClass("truncate");
+    expect(screen.getByText("The long way home — @ada")).toHaveClass("truncate");
+    await openSeal();
+    const third = screen.getByTestId(byNode("keptPicksSeal.acts.actRow.value", "3"));
+    expect(within(third).getByText("Removed by its author")).not.toHaveClass("truncate");
+  });
+
   it("states on its own row a pick that would net its bundle to nothing", async () => {
     // KeptPicksReview.md:11.
     await keepTheBoardsPicks();

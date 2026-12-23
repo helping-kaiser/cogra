@@ -55,6 +55,7 @@ describe("headRowOf", () => {
   it.each([
     ["AUTHOR", "Removed by its author"],
     ["ACCOUNT", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
     ["MODERATION", "Removed under the platform's rules"],
   ])("a_post_removed_by_%s_reads_its_own_line_in_the_titles_place", (by, line) => {
     const row = headRowOf(
@@ -71,6 +72,7 @@ describe("headRowOf", () => {
   it.each([
     ["AUTHOR", "Removed by its author"],
     ["ACCOUNT", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
     ["MODERATION", "Removed under the platform's rules"],
   ])("a_comment_removed_by_%s_reads_its_author_over_its_own_line", (by, line) => {
     const row = headRowOf({

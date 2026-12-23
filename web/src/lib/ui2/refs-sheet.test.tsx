@@ -206,6 +206,8 @@ describe("RefsSheet", () => {
     ["a deleted account's swept post", "Post", "ACCOUNT", "Removed by its author"],
     ["a removed comment", "Comment", "AUTHOR", "Removed by its author"],
     ["a swept comment", "Comment", "ACCOUNT", "Removed by its author"],
+    ["a post CoGra removed", "Post", "PLATFORM", "Removed under the platform's rules"],
+    ["a comment CoGra removed", "Comment", "PLATFORM", "Removed under the platform's rules"],
     ["a post a passed proposal removed", "Post", "MODERATION", "Removed under the platform's rules"],
     ["a comment a passed proposal removed", "Comment", "MODERATION", "Removed under the platform's rules"],
   ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by, line) => {

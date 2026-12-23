@@ -192,9 +192,20 @@ describe("targetView — a removed target", () => {
       },
       "l1-n1",
     );
-    // `label` is the staged row's line for every agent (seam 546: that row
-    // waits for jakob); the reference row reads `removedBy`.
+    // `label` is the staged row's line; the reference row reads `removedBy`.
     expect(view).toEqual({ kind: typename, label: "Removed by its author", href: null, removed: true, removedBy: by });
+  });
+
+  // EditCompose.md:57, CommentEdit.md:71: CoGra's own removal is never the author's.
+  it.each(["Post", "Comment"])("reads a %s CoGra removed by the platform's line", (typename) => {
+    const view = targetView({ __typename: typename, id: "n1", removal: { by: "PLATFORM" } }, "l1-n1");
+    expect(view).toEqual({
+      kind: typename,
+      label: "Removed under the platform's rules",
+      href: null,
+      removed: true,
+      removedBy: "PLATFORM",
+    });
   });
 
   it("reads a target with no removal as it always has", () => {

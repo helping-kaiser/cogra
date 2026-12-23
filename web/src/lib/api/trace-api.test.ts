@@ -59,6 +59,36 @@ describe("fetchTraceNodes", () => {
     });
   });
 
+  // A removed thing's cover reads its mark's own words (cover.ts): a comment
+  // CoGra removed is never the author's own act.
+  it.each([
+    ["AUTHOR", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
+  ])("covers a comment removed by %s with its mark's words", async (by, words) => {
+    server.use(
+      gqlLink.query("TraceNodes", () =>
+        HttpResponse.json({
+          data: {
+            nodes: [
+              {
+                __typename: "Comment",
+                id: "c-1",
+                createdAt: "2026-12-01T10:00:00Z",
+                content: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+                removal: { __typename: "Removal", at: "2026-12-02T10:00:00Z", by },
+                author: null,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const outcome = await fetchTraceNodes(client(), ["c-1"]);
+    expect(outcome.kind).toBe("success");
+    if (outcome.kind !== "success") return;
+    expect(outcome.value.covers.get("c-1")?.snippet).toBe(words);
+  });
+
   it("fails the whole read when one chunk fails, as a failed read fails", async () => {
     let call = 0;
     server.use(
