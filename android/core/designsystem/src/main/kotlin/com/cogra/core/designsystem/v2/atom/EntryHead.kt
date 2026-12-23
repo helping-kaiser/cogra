@@ -103,6 +103,7 @@ private val QUIET_WORDMARK_TOP = 4.dp
  * role of the scheme, so it is written here and `EntryHeadTest` pins all three
  * to `design/tokens.json`.
  */
+@Suppress("MagicNumber")
 internal fun ColorScheme.heroWash(): List<Color> = if (isDark) {
     listOf(Color(0xFF743918), Color(0xFF3A2417), Color(0xFF151312))
 } else {

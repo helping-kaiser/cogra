@@ -160,7 +160,8 @@ class EntryHeadTest {
     private fun field(colors: ColorScheme, onWash: Boolean) =
         colors.walkColors(onWash).let { it[WalkRole.Field] to it[WalkRole.FieldAlt] }
 
-    private fun washOf(colors: ColorScheme) = colors.heroWash().zip(colors.heroWashStops().map { (it * 100).roundToInt() })
+    private fun washOf(colors: ColorScheme) =
+        colors.heroWash().zip(colors.heroWashStops().map { (it * 100).roundToInt() })
 
     /** `--surface-hero`'s stops as the token file writes them: `#feaa81 0%, …`. */
     private fun heroToken(theme: String): List<Pair<Color, Int>> {
