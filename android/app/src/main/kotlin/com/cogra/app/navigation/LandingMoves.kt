@@ -43,8 +43,13 @@ internal fun NavBackStackEntry.openedOnTop(): Boolean = savedStateHandle[openedO
 @Composable
 internal fun ShellScope.rememberOpenedCold(entry: NavBackStackEntry): Boolean = remember(entry) { openedCold(entry) }
 
-/** Opens [route] in the place of the landing [entry], over whatever that landing stood over. */
+/**
+ * Opens [route] in the place of the landing [entry], over whatever that landing
+ * stood over. A landing that has already given way opens nothing: asked twice,
+ * a second [route] would stand beneath the first, where Back finds it.
+ */
 internal fun ShellScope.replaceLanding(entry: NavBackStackEntry, route: Any) {
+    if (navController.currentBackStackEntry?.id != entry.id) return
     val onTop = entry.openedOnTop()
     navController.navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
     if (onTop) navController.reportToCurrent(openedOnTopKey, true)
