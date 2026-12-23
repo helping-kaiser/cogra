@@ -12,6 +12,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { BorrowedViewBand } from "@/lib/ui/borrowed-view-band";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { PageHeader } from "@/lib/ui/page-header";
+import { composeKeys, deviceThings, plantDeviceThings } from "@/test/device-things";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -30,7 +31,7 @@ const DAY = 86_400_000;
 
 function standing(accountDeletion: unknown, deletionPath = "BY_LINK") {
   return gqlLink.query("AccountDeletion", () =>
-    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath, accountDeletion } } }),
+    HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath, accountDeletion } } }),
   );
 }
 
@@ -80,7 +81,7 @@ describe("the deletion band", () => {
     server.use(
       gqlLink.query("AccountDeletion", () => {
         asked = true;
-        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath: "BY_LINK", accountDeletion: null } } });
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: null } } });
       }),
     );
     renderUnder(<PageHeader title="Settings" />);
@@ -217,7 +218,7 @@ describe("the band arbitration (ER-G4)", () => {
     server.use(
       gqlLink.query("AccountDeletion", () => {
         asked = true;
-        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", deletionPath: "BY_LINK", accountDeletion: null } } });
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: null } } });
       }),
     );
     renderUnder(
@@ -311,10 +312,10 @@ describe("the deadline met with a session on this device (ER-G6)", () => {
   });
 });
 
-function Leave() {
+function Leave({ pressedBy = "acct-1" }: { pressedBy?: string }) {
   const status = useAccountDeletion();
   return (
-    <button type="button" onClick={status.leaveDeleted}>
+    <button type="button" onClick={() => status.leaveDeleted(pressedBy)}>
       leave
     </button>
   );
@@ -332,14 +333,13 @@ describe("leaving after an applicant's deletion", () => {
   });
 });
 
-// DeleteAccount.md:33, :37 (the phone app's `endLocalSession.end()`): an
-// immediate deletion leaves this browser as a session ended elsewhere leaves
-// it — the device lock's remote ending, which seals a flagged account's
-// custody (the did-not-land cards with the rows) under its held lock and
-// erases nothing — and the landing says the account is deleted, never that
-// the session ended.
+// DeleteAccount.md:33, :37: an immediate deletion ends this browser's session
+// as one ended elsewhere ends, then removes a "don't remember" account's things
+// and keeps a remembered one's. The landing says the account is deleted, never
+// that the session ended. What goes in each custody state is
+// `device-removal.test.ts`; here, which account and which path reach it.
 describe("the device after an applicant's deletion", () => {
-  it("deleteaccount_md_33_37_ends_the_session_as_a_remote_end_erasing_nothing", async () => {
+  it("deleteaccount_md_33_37_ends_the_session_as_a_remote_end", async () => {
     server.use(standing(null, "IMMEDIATE"));
     const { store, client } = renderUnder(<Leave />);
     const engine = deviceLockOf(client);
@@ -351,10 +351,72 @@ describe("the device after an applicant's deletion", () => {
     expect(ended.mock.calls[0]![0]).toBe("acct-1");
     // The tokens went inside the remote ending, by its own hand.
     expect(store.hasSession()).toBe(false);
-    // Nothing purged: no lock discarded (the purge's first step).
+    // The lock went with the account: no call names it.
     expect(discarded).not.toHaveBeenCalled();
     // The landing's reason is the deletion's, not a session ended elsewhere.
     expect(takeSessionEnded()).toBe(false);
     expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
+  });
+
+  /** The removal runs behind the landing: long enough for one that must not happen to show. */
+  const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+  it("deleteaccount_md_37_a_dont_remember_account_s_things_leave_this_browser", async () => {
+    server.use(standing(null, "IMMEDIATE"));
+    await plantDeviceThings("acct-1", { forget: true });
+    await plantDeviceThings("acct-2", { forget: true });
+    const other = await deviceThings("acct-2");
+    // A pick the first build kept outside custody goes with the rest.
+    window.localStorage.setItem("cogra.keptPicks.acct-1", JSON.stringify({ "post:p": { pDirected: 1, pInterest: 1 } }));
+    renderUnder(<Leave />);
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(async () => expect(await deviceThings("acct-1")).toEqual([]));
+    await waitFor(() => expect(window.localStorage.getItem("cogra.keptPicks.acct-1")).toBeNull());
+    await settled();
+    expect(await deviceThings("acct-1")).toEqual([]);
+    expect(await deviceThings("acct-2")).toEqual(other);
+  });
+
+  it("deleteaccount_md_37_a_remembered_account_s_things_all_stay", async () => {
+    server.use(standing(null, "IMMEDIATE"));
+    await plantDeviceThings("acct-1", { forget: false });
+    const before = await deviceThings("acct-1");
+    expect(before.length).toBe(composeKeys("acct-1").length + 4);
+    const { store } = renderUnder(<Leave />);
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(() => expect(store.hasSession()).toBe(false));
+    await settled();
+    expect(await deviceThings("acct-1")).toEqual(before);
+  });
+
+  // Another tab signed another account in, or ended the session, while the
+  // answer was out: which account the server deleted is not certain here.
+  it.each([
+    ["another account signed in", { accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }],
+    ["no session left", null],
+  ])("removes nothing of either account with %s by the answer", async (_case, session) => {
+    server.use(standing(null, "IMMEDIATE"));
+    await plantDeviceThings("acct-1", { forget: true });
+    await plantDeviceThings("acct-2", { forget: true });
+    const before = [await deviceThings("acct-1"), await deviceThings("acct-2")];
+    const store = createTokenStore();
+    if (session !== null) store.save(session);
+    renderUnder(<Leave pressedBy="acct-1" />, store);
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(() => expect(store.hasSession()).toBe(false));
+    await settled();
+    expect([await deviceThings("acct-1"), await deviceThings("acct-2")]).toEqual(before);
+  });
+
+  it("a_deletion_by_link_meeting_its_deadline_removes_nothing", async () => {
+    await plantDeviceThings("acct-1", { forget: true });
+    const before = await deviceThings("acct-1");
+    server.use(standing(grace(-1)));
+    const { store } = renderUnder(<PageHeader title="Settings" />);
+    await screen.findByTestId("deletion-band");
+    act(() => store.clear());
+    expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
+    await settled();
+    expect(await deviceThings("acct-1")).toEqual(before);
   });
 });

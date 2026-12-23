@@ -79,6 +79,7 @@ import com.cogra.core.designsystem.v2.media.LocalVideoSurfaceType
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
 import com.cogra.core.designsystem.v2.media.SensitiveSource
+import com.cogra.core.designsystem.v2.media.VeilFaultsSpeakOn
 import com.cogra.core.designsystem.v2.media.VideoSurfaceType
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.core.designsystem.v2.token.StateTokens
@@ -353,6 +354,7 @@ fun CommentsSheet(
     // host on the surface behind would render the confirmation for a
     // comment that landed in THIS thread behind the thread it landed in.
     val snackbar = remember { SnackbarHostState() }
+    VeilFaultsSpeakOn(snackbar)
     val savedHost = rememberSavedHost(saved, snackbar, THREAD_SNACKBAR, onRequireAccount, hidden)
     AnnounceCommentSigned(state.commentSigned, snackbar, onCommentSignedShown)
     // AN APPLICANT'S TWO DOORS INTO THE COMPOSER ANSWER IN PLACE ([rememberCommentGuard]).
