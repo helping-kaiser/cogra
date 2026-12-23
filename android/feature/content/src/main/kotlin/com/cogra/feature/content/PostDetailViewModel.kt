@@ -285,10 +285,8 @@ class PostDetailViewModel @Inject constructor(
                         }
                     }
                 }
-                is Outcome.Refused -> _state.update {
-                    it.copy(loading = false, refreshing = false, notFound = true)
-                }
-                is Outcome.Failed -> _state.update {
+                // A refusal is no answer about the post, so never the answer no.
+                is Outcome.Refused, is Outcome.Failed -> _state.update {
                     it.copy(loading = false, refreshing = false, transportFault = TransportFault.REFRESH)
                 }
             }
