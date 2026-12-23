@@ -788,6 +788,9 @@
     { "from": "ExploreSearch", "via": 10, "kind": "nav", "label": "nav · Profile", "to": [{ "board": "Profile" }] },
     { "from": "ExploreSearch", "via": 11, "kind": "advance", "label": "tag result", "to": [{ "board": "TagPage" }] },
     { "from": "ExploreSearch", "via": 12, "kind": "back", "label": "clear × (search field)", "to": [{ "board": "Explore", "case": "the query empties, the field keeps its focus — Explore at rest, with its recent searches (seam 248)" }] },
+    { "from": "ExploreSearch", "via": 13, "kind": "detour", "label": "Imprint (the legal doors)", "to": [{ "board": "Imprint", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ExploreSearch", "via": 14, "kind": "detour", "label": "Privacy Policy (the legal doors)", "to": [{ "board": "Privacy", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ExploreSearch", "via": 15, "kind": "detour", "label": "Terms (the legal doors)", "to": [{ "board": "Terms", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
 
     { "from": "ExplorePerson", "via": 1, "kind": "advance", "label": "search field", "to": [{ "terminal": "self", "case": "typing refines" }, { "board": "ExploreSearch", "case": "a query scoped by @handle or #tag with text after it — the matched people's own work, and no profile row" }, { "board": "ExploreNone", "case": "nothing carries that name" }] },
     { "from": "ExplorePerson", "via": 2, "kind": "advance", "label": "Everything (filter trigger)", "to": [{ "board": "ExploreFilter" }] },
@@ -832,6 +835,9 @@
     { "from": "ExploreUnscoped", "via": 7, "kind": "nav", "label": "nav · Wallet", "to": [{ "board": "WalletComingSoon" }] },
     { "from": "ExploreUnscoped", "via": 8, "kind": "nav", "label": "nav · Profile", "to": [{ "board": "Profile" }] },
     { "from": "ExploreUnscoped", "via": 9, "kind": "back", "label": "clear × (search field)", "to": [{ "board": "Explore", "case": "the query empties, the field keeps its focus — Explore at rest, with its recent searches (seam 248)" }] },
+    { "from": "ExploreUnscoped", "via": 10, "kind": "detour", "label": "Imprint (the legal doors)", "to": [{ "board": "Imprint", "case": "signed out, where the foot line stands: the page's arrow is a plain `Back` from here and returns this screen (jakob 2026-12-22)" }] },
+    { "from": "ExploreUnscoped", "via": 11, "kind": "detour", "label": "Privacy Policy (the legal doors)", "to": [{ "board": "Privacy", "case": "signed out, where the foot line stands: the page's arrow is a plain `Back` from here and returns this screen (jakob 2026-12-22)" }] },
+    { "from": "ExploreUnscoped", "via": 12, "kind": "detour", "label": "Terms (the legal doors)", "to": [{ "board": "Terms", "case": "signed out, where the foot line stands: the page's arrow is a plain `Back` from here and returns this screen (jakob 2026-12-22)" }] },
 
     { "from": "Feed", "via": 1, "kind": "advance", "label": "Posts (filter chip)", "to": [{ "board": "FeedSheet" }] },
     { "from": "Feed", "via": 2, "kind": "advance", "label": "author chip", "to": [{ "board": "ProfileOther" }] },
@@ -2845,6 +2851,9 @@
     { "from": "ProfileDeleted", "via": 16, "kind": "detour", "label": "Feed score", "to": [{"board":"FeedEntry"}] },
     { "from": "ProfileDeleted", "via": 17, "kind": "advance", "label": "comment count", "to": [{"board":"ReplyEntry"}] },
     { "from": "ProfileDeleted", "via": 18, "kind": "advance", "label": "share", "to": [{"terminal":"os","case":"the platform's own share sheet"}] },
+    { "from": "ProfileDeleted", "via": 19, "kind": "detour", "label": "Imprint (the legal doors)", "to": [{ "board": "Imprint", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ProfileDeleted", "via": 20, "kind": "detour", "label": "Privacy Policy (the legal doors)", "to": [{ "board": "Privacy", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ProfileDeleted", "via": 21, "kind": "detour", "label": "Terms (the legal doors)", "to": [{ "board": "Terms", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
 
     { "from": "ProfileUnreachable", "via": 1, "kind": "back", "label": "back arrow", "to": [{ "terminal": "back", "case": "to wherever the reader came from — the layer law: the state they left, exactly — and the label names that origin by the profile's noun table (readme §13, the navigation-and-sheets round) — `Back to feed`, `Back to the post`, `Back to the comments`, `Back to the stream`, `Back to Notifications`, `Back to Saved`, `Back to History`, `Back to the opinions`, `Back to the search`, `Back to #<thattag>`, `Back to the profile` from a card on another's profile and `Back to your profile` from a card on the reader's own (round 45); a cold entry with no history lands on Feed under `Back to feed`, the state the boards draw" }] },
     { "from": "ProfileUnreachable", "via": 2, "kind": "advance", "label": "Retry", "to": [{ "board": "ProfileOther", "case": "reaches this time — the profile loads" }, { "terminal": "self", "case": "still nothing — the fault stays in place", "info": true }] },
@@ -2938,6 +2947,9 @@
     { "from": "ProfileStances", "via": 8, "kind": "nav", "label": "nav · New post", "to": [{ "board": "ComposePick" }] },
     { "from": "ProfileStances", "via": 9, "kind": "nav", "label": "nav · Wallet", "to": [{ "board": "WalletComingSoon" }] },
     { "from": "ProfileStances", "via": 10, "kind": "nav", "label": "nav · Profile", "to": [{ "board": "Profile" }] },
+    { "from": "ProfileStances", "via": 11, "kind": "detour", "label": "Imprint (the legal doors)", "to": [{ "board": "Imprint", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ProfileStances", "via": 12, "kind": "detour", "label": "Privacy Policy (the legal doors)", "to": [{ "board": "Privacy", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
+    { "from": "ProfileStances", "via": 13, "kind": "detour", "label": "Terms (the legal doors)", "to": [{ "board": "Terms", "case": "signed out, the line in the collapsing top: the page's arrow is a plain `Back` from here and returns this page where the reader left it" }] },
 
     { "from": "ProfileEdit", "via": 1, "kind": "cancel", "label": "back arrow", "to": [{ "terminal": "back", "case": "to the profile" }] },
     { "from": "ProfileEdit", "via": 2, "kind": "advance", "label": "Change picture", "to": [{ "board": "AvatarCrop", "case": "the system picker, then the crop — Next returns here; one seal covers everything" }] },

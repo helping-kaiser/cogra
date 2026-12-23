@@ -49,15 +49,19 @@
    newest first, the topics section first, a tag bare-edged and a post with
    its age (`ExploreSearch`'s guest law). Beneath the wash the sections wear
    `ExploreSearch`'s captions, `Tags` and `Posts and comments`. */
+/* THE LEGAL DOORS (jakob 2026-12-23, D): on a page whose list never ends,
+   the line stands last in the collapsing top, under the trigger row, for a
+   guest; the sheet's scrim covers it as it covers the results. */
 export const NODE = "explore";
 export const PROPS = { reader: { editor: "enum", options: ["member", "guest"], default: "member" } };
-export const VALS = `memberShown: this.props.reader === "guest" ? "none" : "flex", guestShown: this.props.reader === "guest" ? "flex" : "none", orderShown: this.props.reader === "guest" ? "none" : "block"`;
+export const VALS = `memberShown: this.props.reader === "guest" ? "none" : "flex", guestShown: this.props.reader === "guest" ? "flex" : "none", orderShown: this.props.reader === "guest" ? "none" : "block", ${READER_DOORS_VALS}`;
 export function Screen() {
   return (
     <>
       <div style={{ flex: "none", paddingTop: 12 }}>
         <SearchBar query="@sol salt" onClear={() => {}} node="searchField" />
         <SearchTriggerRow reading="Everything" />
+        <LegalDoors place="top" shown="{{doorsShown}}" />
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <div style={{ display: "{{memberShown}}", flexDirection: "column" }} data-node-chip="reader" data-node-key="member">

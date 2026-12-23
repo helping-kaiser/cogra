@@ -4863,7 +4863,8 @@ Object.assign(FLOW_MARKERS, {
 
 // THE LEGAL DOORS (round 89; jakob 2026-12-22): the foot line's three links on
 // every signed-out screen, and Settings' Imprint row; each board's next free
-// numbers. `GuestGate` draws the line under its scrim and is scan-exempt.
+// numbers. `GuestGate` and `ExploreFilter` draw the line under their scrim and
+// are scan-exempt.
 FLOW_MARKERS.Settings.push({ n: 35, find: ">Imprint</span>", tag: "button" });
 const LEGAL_DOORS = {
   Landing: [6, "landing.foot"],
@@ -4912,6 +4913,10 @@ const LEGAL_DOORS = {
   Main: [20],
   TagPage: [22],
   ProfileOther: [26, "profile"],
+  ExploreSearch: [13, "explore"],
+  ExploreUnscoped: [10, "explore"],
+  ProfileStances: [11, "profileStances"],
+  ProfileDeleted: [19, "profile"],
   Terms: [10, "terms"],
   Privacy: [10, "privacy"],
   Imprint: [10, "imprint"],

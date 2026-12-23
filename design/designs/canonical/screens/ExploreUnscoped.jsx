@@ -27,9 +27,11 @@
    alone, never `ExploreNone`'s line beside it, because the one honest
    reason nothing stands is the one the scope line names. Only the trigger
    moves, reading the two kinds as `2 kinds` (the filter's reading rule). */
+/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
+   with `LegalDoors`, above the bottom bar. */
 export const NODE = "explore";
-export const PROPS = { kinds: { editor: "enum", options: ["comments", "mixed"], default: "comments" } };
-export const VALS = `commentsShown: this.props.kinds === "mixed" ? "none" : "block", mixedShown: this.props.kinds === "mixed" ? "block" : "none"`;
+export const PROPS = { kinds: { editor: "enum", options: ["comments", "mixed"], default: "comments" }, ...READER_CHIP };
+export const VALS = `commentsShown: this.props.kinds === "mixed" ? "none" : "block", mixedShown: this.props.kinds === "mixed" ? "block" : "none", ${READER_DOORS_VALS}`;
 export function Screen() {
   return (
     <>
@@ -44,6 +46,7 @@ export function Screen() {
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 24px" }}>
         <EmptyState title="Found through people and tags — start with @handle or #tag." node="empty" />
+        <LegalDoors shown="{{doorsShown}}" />
       </div>
       <BottomNav active="search" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

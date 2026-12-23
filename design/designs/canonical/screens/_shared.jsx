@@ -1950,7 +1950,7 @@ const DELETED_POST_MENU = [...DELETED_POST.menuItems.filter((row) => row !== REP
 /* `contents` fixes the `contents` chip's state for a board drawing one state
    alone (`ProfileDeletedPostMenu`, `ProfileDeletedRemovedMenu`); left as
    `chip`, both copies stand behind the chip. */
-function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false } = {}) {
+function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByChip = false, doorsShown } = {}) {
   /* The chronicle follows the `contents` chip too (round 58): swept, each
      post's and comment's act reads the mark's line where its words were, the
      opinion's act as it stands. */
@@ -1972,6 +1972,7 @@ function ProfileDeletedBody({ tab = "everything", contents = "chip", deletedByCh
   return (
     <>
       <PageHeader backHref="#" backLabel="Back to feed" node="header" />
+      {doorsShown && <LegalDoors place="top" shown={doorsShown} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "0 16px" }}>
           <ProfileHeader
