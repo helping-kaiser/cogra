@@ -125,9 +125,7 @@ export function VeilGate({ children }: { children: ReactNode }) {
     if (sheet === null) return;
     const leave = () => setFailure((now) => (now === null ? null : { ...now, sheet: null }));
     sheet.addEventListener("close", leave);
-    // The dialog is the outside system this effect reads; before paint, so the
-    // line is never drawn in the closed sheet.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // Before paint, so the line is never drawn in the closed sheet.
     if (!sheet.open) leave();
     return () => sheet.removeEventListener("close", leave);
   }, [sheet]);
