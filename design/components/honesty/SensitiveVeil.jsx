@@ -378,6 +378,13 @@ const REASONS = {
     line: "Deleted under the platform's rules",
     detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
   },
+  /* A WHOLE ACCOUNT, deleted, the server not yet saying by whom (jakob
+     2026-12-23, answers 139, 3): the short window while a deletion runs. The
+     two sentences true of both stand alone; a first line would name a hand
+     nobody has named. */
+  accountUnknown: {
+    detail: "Their name and profile are gone. What they signed stays on the graph and still credits them.",
+  },
   /* A CHAT'S VERSION, REMOVED BY THE CHAT (the chats governance round,
      2026-09-23; chats.md §8). A chat has no author, so no single hand empties
      one of its versions — a passed `decision:redact_version` does. Neither
@@ -446,9 +453,11 @@ export function RedactedContent({ reason = "illegal", when, note, node }) {
       {/* Each line sets its whole role (seam 245, ask 6) — size, leading,
           tracking and weight (§7) — so none of them borrows the page's
           body-large 24px leading and 0.5px tracking. */}
-      <span style={{ ...REDACTED_TYPE["body-medium"], color: "var(--text-body)" }} data-node={node && "line"}>
-        {copy.line}
-      </span>
+      {copy.line && (
+        <span style={{ ...REDACTED_TYPE["body-medium"], color: "var(--text-body)" }} data-node={node && "line"}>
+          {copy.line}
+        </span>
+      )}
       {(note ?? copy.detail) && (
         <span style={{ ...REDACTED_TYPE["body-small"], color: "var(--text-secondary)", textWrap: "pretty" }} data-node={node && "detail"}>
           {note ?? copy.detail}

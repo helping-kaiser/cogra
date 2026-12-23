@@ -4298,7 +4298,10 @@ them.` The verb is the account's, the twin of `Deleted by the person whose
 account it was`; the mark is the platform's verdict, because it is one:
 the person's own mark would name a choice they never made. **drawn** on
 `ProfileDeleted`'s
-`deletedBy` = `cogra`.
+`deletedBy` = `cogra`. While a deletion runs and the server has not yet
+said who deleted the account, the mark is that second line alone, with no
+first line and no moment (jakob 2026-12-23); **drawn** as `deletedBy` =
+`unknown`.
 
 ## The frozen account
 
