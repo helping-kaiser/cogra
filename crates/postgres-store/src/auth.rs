@@ -331,7 +331,8 @@ pub enum RegisterOutcome {
 /// against the link, in its issuer's queue. A dead account — never
 /// verified and past `dead_before` — holding the handle or email is
 /// deleted first, so the experience never depends on the reaper's
-/// schedule.
+/// schedule; a frozen one is not dead ([`reap_unverified_accounts`]), so
+/// its handle and email stay taken.
 ///
 /// The link row is locked for the transaction and its usability read
 /// again under the lock, so two registrations racing for one single-use
@@ -369,13 +370,16 @@ pub async fn register_account(
          JOIN actors a ON a.id = c.actor_id
          WHERE c.email_verified_at IS NULL
            AND c.created_at < $1
-           AND (a.handle = $2 OR c.email = $3)",
+           AND (a.handle = $2 OR c.email = $3)
+         ORDER BY c.actor_id
+         FOR UPDATE OF c",
         dead_before,
         handle,
         email,
     )
     .fetch_all(&mut *tx)
     .await?;
+    let dead = crate::freeze::not_frozen(&mut tx, &dead).await?;
     delete_account_rows(&mut tx, &dead).await?;
 
     let inserted = sqlx::query!(
@@ -1969,7 +1973,10 @@ pub async fn dismiss_vouch_back(pool: &PgPool, account_id: Uuid) -> Result<bool,
 /// The reaper (auth.md "Reaper"): deletes never-verified accounts past
 /// their bound, whole — freeing handle and email. Verified accounts are
 /// never reaped; deletion is legitimate exactly because nothing has
-/// touched L1.
+/// touched L1. Nor is an account under a freeze of either kind, which
+/// refuses the holder the verification that would keep it (auth.md "A
+/// frozen account"): the rows are locked before the freezes are read, so
+/// one placed meanwhile either is seen here or finds the account gone.
 pub async fn reap_unverified_accounts(
     pool: &PgPool,
     dead_before: DateTime<Utc>,
@@ -1977,11 +1984,14 @@ pub async fn reap_unverified_accounts(
     let mut tx = pool.begin().await?;
     let dead: Vec<Uuid> = sqlx::query_scalar!(
         "SELECT actor_id FROM user_credentials
-         WHERE email_verified_at IS NULL AND created_at < $1",
+         WHERE email_verified_at IS NULL AND created_at < $1
+         ORDER BY actor_id
+         FOR UPDATE",
         dead_before,
     )
     .fetch_all(&mut *tx)
     .await?;
+    let dead = crate::freeze::not_frozen(&mut tx, &dead).await?;
     let count = dead.len() as u64;
     delete_account_rows(&mut tx, &dead).await?;
     tx.commit().await?;
@@ -3366,6 +3376,8 @@ pub enum ApplicantDeletion {
     /// ([`DeletionPath::ByLink`]); one whose Registration was sent waits
     /// for it to land ([`DeletionPath::Locked`]).
     WrongPath(DeletionPath),
+    /// The account is under this freeze, which refuses it.
+    Frozen(crate::freeze::FreezeKind),
 }
 
 /// Deletes an applicant account at once and whole (auth.md
@@ -3388,7 +3400,7 @@ pub enum ApplicantDeletion {
 ///
 /// It answers only on [`DeletionPath::Immediate`], read by
 /// [`deletion_path`] under, in this order: the account lock every
-/// approval takes ([`lock_account`]); the session-chain lock
+/// approval takes ([`lock_account`]), under which a freeze refuses it; the session-chain lock
 /// ([`lock_session_chains`]), so a rotation in flight finishes first —
 /// it holds its token row and then needs the actor row, which the
 /// cascade below would otherwise meet the other way round; the account's staged rows, which
@@ -3413,6 +3425,9 @@ pub async fn delete_applicant_account(
     let mut tx = pool.begin().await?;
     if !lock_account(&mut tx, account_id).await? {
         return Ok(ApplicantDeletion::Gone);
+    }
+    if let Some(freeze) = crate::freeze::standing(&mut *tx, account_id).await? {
+        return Ok(ApplicantDeletion::Frozen(freeze.kind));
     }
     lock_session_chains(&mut tx, account_id).await?;
     let acts = sqlx::query_scalar!(
@@ -3631,7 +3646,9 @@ pub async fn device_locks_held(pool: &PgPool, user_id: Uuid) -> Result<i64, sqlx
 /// Stores a fresh device lock (data-model.md `auth_device_locks`) under
 /// the account's live-lock cap. The count and the insert run under the
 /// account's credentials-row lock, so two issues racing at one below the
-/// cap cannot both pass it.
+/// cap cannot both pass it. A freeze takes the same lock and the row's
+/// instant is read under it, so a lock issued after a hold began is never
+/// taken for one made before ([`crate::freeze::keeps_shut`]).
 pub async fn issue_device_lock(
     pool: &PgPool,
     user_id: Uuid,
@@ -3653,7 +3670,8 @@ pub async fn issue_device_lock(
         return Ok(IssueLockOutcome::AtCap);
     }
     sqlx::query!(
-        "INSERT INTO auth_device_locks (id, user_id, secret) VALUES ($1, $2, $3)",
+        "INSERT INTO auth_device_locks (id, user_id, secret, created_at)
+         VALUES ($1, $2, $3, clock_timestamp())",
         id,
         user_id,
         secret,

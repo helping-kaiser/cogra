@@ -18,6 +18,7 @@ import type { HoldAnswer } from "@/lib/identity/device-lock";
 import type { IdentityStore } from "@/lib/identity/store";
 import { buttonClassName } from "@/lib/ui/button";
 import { fakeIdentityStore } from "@/test/identity";
+import { keyInDocument, TEST_HEX, TEST_SEED } from "@/test/key-reveal";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -828,21 +829,67 @@ describe("sensitive content (B5)", () => {
     expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
   });
 
-  it("unveil_switch_flips_without_a_dialog_and_saves_to_the_account", async () => {
+  /** The switch's two taps while off: the row, then the window's `Turn on`. */
+  function turnUnveilOn() {
+    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    fireEvent.click(screen.getByTestId("settings.dialog.unveil"));
+  }
+
+  it("turning_the_switch_on_asks_first_and_changes_nothing_before_an_answer", async () => {
     const sent: unknown[] = [];
     server.use(recordingSave(sent));
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
     fireEvent.click(row);
-    // Optimistic: on at once, no dialog.
+    expect(screen.getByTestId("settings.dialog.title")).toHaveTextContent("Always show sensitive content?");
+    expect(screen.getByTestId("settings.dialog.title")).toHaveFocus();
+    expect(row).toHaveAttribute("aria-checked", "false");
+    const buttons = within(screen.getByTestId("settings.dialog")).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["Cancel", "Turn on"]);
+    expect(screen.getByTestId("settings.dialog.unveil").className).toMatch(/\bbg-primary\b/);
+    expect(screen.getByTestId("settings.dialog.cancel").className).not.toMatch(/\bbg-primary\b/);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["Cancel", () => fireEvent.click(screen.getByTestId("settings.dialog.cancel"))],
+    ["a tap on the scrim", () => fireEvent.click(screen.getByTestId("settings.dialog"))],
+    [
+      "Escape",
+      () => void fireEvent(screen.getByTestId("settings.dialog"), new Event("cancel", { cancelable: true })),
+    ],
+  ])("%s closes the window with the switch off and focus back on it", async (_, close) => {
+    const sent: unknown[] = [];
+    server.use(recordingSave(sent));
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    const row = screen.getByTestId("settings.sensitive.unveil");
+    fireEvent.click(row);
+    close();
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
+    expect(row).toHaveAttribute("aria-checked", "false");
+    expect(row).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("turn_on_saves_to_the_account_and_turning_off_asks_nothing", async () => {
+    const sent: unknown[] = [];
+    server.use(recordingSave(sent));
+    renderSettings();
+    await screen.findByTestId("settings.credentials.password.status");
+    const row = screen.getByTestId("settings.sensitive.unveil");
+    turnUnveilOn();
+    // Optimistic: on at once, the window closed, focus back on the switch.
     expect(row).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(row).toHaveFocus();
     await waitFor(() => expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }]));
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
     expect(screen.queryByTestId("settings.sensitive.unveil.status")).toBeNull();
 
     fireEvent.click(row);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(row).toHaveAttribute("aria-checked", "false");
     // Off writes the explicit null that restores the default veil.
     await waitFor(() =>
@@ -894,7 +941,7 @@ describe("sensitive content (B5)", () => {
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
     const row = screen.getByTestId("settings.sensitive.unveil");
-    fireEvent.click(row);
+    turnUnveilOn();
     expect(row).toHaveAttribute("aria-checked", "true");
     const line = await within(screen.getByTestId("settings.sensitive")).findByRole("alert");
     expect(line).toHaveTextContent(/^That didn't go through\.$/);
@@ -924,8 +971,10 @@ describe("sensitive content (B5)", () => {
     );
     renderSettings();
     await screen.findByTestId("settings.credentials.password.status");
-    fireEvent.click(screen.getByTestId("settings.sensitive.unveil"));
+    turnUnveilOn();
+    // Retry asks the write again, with no second window.
     fireEvent.click(await screen.findByTestId("settings-unveil-retry"));
+    expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(accountFilterLevel()).toBe(0));
     // The same write, asked again.
     expect(sent).toEqual([{ contentFilteringSeverityLevel: 0 }, { contentFilteringSeverityLevel: 0 }]);
@@ -1184,10 +1233,14 @@ describe("signing out", () => {
 
   it("sign_out_forgotten_with_the_only_key_asks_first", async () => {
     server.use(accountHandler({ keyBackupCreatedAt: null }));
-    const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true });
+    const { identity, drafts, seals, forgetSeenRecord, tokens } = renderSettings({ ephemeral: true, seed: TEST_SEED });
     await screen.findByTestId("settings.backup.recovery.status");
+    // Nothing of the key stands on settings itself.
+    expect(keyInDocument()).toBe(false);
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     const dialog = await screen.findByTestId("settings.dialog");
+    // The key this browser holds is in view before any answer (SignOutConfirm.md:47).
+    expect(await within(dialog).findByTestId("settings.dialog.export.hex.value")).toHaveTextContent(TEST_HEX);
     // Nothing ends or is cleared before an answer.
     expect(tokens.accessToken()).toBe("access-1");
     expect(await identity.actorKey()).not.toBeNull();
@@ -1209,6 +1262,8 @@ describe("signing out", () => {
     // `Sign out, keep them locked` and `Erase them and sign out` are quiet.
     expect(within(dialog).getByTestId("settings.dialog.lock")).toHaveTextContent("Sign out, keep them locked");
     expect(within(dialog).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual([
+      "settings.dialog.export.pem.copy",
+      "settings.dialog.export.hex.copy",
       "settings.dialog.recovery",
       "settings.dialog.lock",
       "settings.dialog.erase",
@@ -1287,12 +1342,15 @@ describe("signing out", () => {
 
   it("scrim_and_back_close_still_signed_in_focus_on_sign_out", async () => {
     server.use(accountHandler({ keyBackupCreatedAt: null }));
-    const { identity, tokens } = renderSettings({ ephemeral: true });
+    const { identity, tokens } = renderSettings({ ephemeral: true, seed: TEST_SEED });
     await screen.findByTestId("settings.backup.recovery.status");
     fireEvent.click(screen.getByTestId("settings.leaving.leave"));
     const dialog = await screen.findByTestId("settings.dialog");
+    await screen.findByTestId("settings.dialog.export.hex.value");
     fireEvent.click(dialog);
     await waitFor(() => expect(screen.queryByTestId("settings.dialog")).not.toBeInTheDocument());
+    // The key goes with the dialog.
+    expect(keyInDocument()).toBe(false);
     expect(tokens.accessToken()).toBe("access-1");
     expect(await identity.actorKey()).not.toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("settings.leaving.leave")));

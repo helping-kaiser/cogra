@@ -451,6 +451,7 @@ object VideoStage {
         putAwayAt = holding
             ?.takeIf { keepPlace }
             ?.let { SwappedOut(it.url, it.player.currentPosition, playing = false) }
+        if (!keepPlace) DeviceStops.clear()
         holding?.player?.release()
         // The preload manager shares the player's thread and load control,
         // and a backgrounded app needs neither — nor the memory it holds.

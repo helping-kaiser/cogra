@@ -446,6 +446,27 @@ For a hand test, the same CLI seeds a dev database: an `android` row
 matching the debug build's `versionName`, then a newer one, shows the
 behind state.
 
+### The account CLI
+
+Freezes an account and ends the freeze
+([auth.md "A frozen account"](auth.md#a-frozen-account)). Operator state
+like a release row, so it is written by this binary against whatever
+`DATABASE_URL` names; the running server follows at the account's next
+request.
+
+```bash
+cargo run -p api --bin account -- freeze <handle|id>        # an ordinary freeze
+cargo run -p api --bin account -- hold <handle|id>          # a legal hold, from either other state
+cargo run -p api --bin account -- release-hold <handle|id>  # the hold becomes an ordinary freeze
+cargo run -p api --bin account -- unfreeze <handle|id>      # ends whichever stands
+cargo run -p api --bin account -- show <handle|id>          # what stands, and every earlier freeze
+```
+
+Each act can be repeated. `freeze` on a held account and `release-hold`
+without a hold change nothing and exit with an error. The output names
+the handle, the id, the states with their times, and a confirmed
+deletion's date if one is running.
+
 ### Postgres
 
 Connect with any Postgres client using credentials from `.env`:

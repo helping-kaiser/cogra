@@ -13,6 +13,7 @@ import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
 import com.cogra.domain.identity.EndLocalSession
+import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ScriptedAccountDeletionRepository
@@ -40,6 +41,7 @@ class DeletionViewModelsTest {
     private val standing = AccountDeletionState(deletions)
     private val tokens = FakeTokenStore()
     private val custody = FakeLockCustodyStore()
+    private val identity = FakeIdentityStore()
     private val settings = ScriptedSettings()
     private val grace = AccountDeletion(NOW.plusSeconds(7 * 86_400), includesContent = false)
 
@@ -59,7 +61,8 @@ class DeletionViewModelsTest {
         deletions.standing = Outcome.Success(DeletionStanding(path, deletion))
     }
 
-    private fun request() = DeleteAccountViewModel(deletions, standing, EndLocalSession(custody, tokens))
+    private fun request() =
+        DeleteAccountViewModel(deletions, standing, EndLocalSession(custody, tokens), identity, settings)
 
     private val rateLimited = Outcome.Refused(listOf(UserError(ErrorCode.RATE_LIMITED, "slow down")))
 
@@ -76,6 +79,40 @@ class DeletionViewModelsTest {
         val applicant = request()
         idle()
         assertThat(applicant.state.value.case).isEqualTo(DeleteAccountCase.APPLICANT)
+    }
+
+    /** DeleteAccount.md: `This device won't keep it.` GIVEN an immediate deletion on a don't-remember device. */
+    @Test
+    fun `only_an_immediate_deletion_on_a_dont_remember_device_leaves_no_key`() = runTest(dispatcher) {
+        for (path in listOf(AccountDeletionPath.BY_LINK, AccountDeletionPath.IMMEDIATE)) {
+            for (forget in listOf(false, true)) {
+                path(path)
+                identity.setForgetOnSignOut(forget)
+                val vm = request()
+                idle()
+                assertThat(vm.state.value.keyUnkept).isEqualTo(path == AccountDeletionPath.IMMEDIATE && forget)
+            }
+        }
+    }
+
+    /** The note names the recovery code where one is known; an account without one, or an unread one, claims none. */
+    @Test
+    fun `the_recovery_code_is_named_only_where_the_read_says_one_exists`() = runTest(dispatcher) {
+        path(AccountDeletionPath.BY_LINK)
+        val with = request()
+        idle()
+        assertThat(with.state.value.hasRecoveryCode).isTrue()
+
+        settings.read = Outcome.Success(account(keyBackupCreatedAt = null))
+        val without = request()
+        idle()
+        assertThat(without.state.value.hasRecoveryCode).isFalse()
+
+        settings.read = Outcome.Failed(IOException("offline"))
+        val unread = request()
+        idle()
+        assertThat(unread.state.value.hasRecoveryCode).isFalse()
+        assertThat(unread.state.value.case).isEqualTo(DeleteAccountCase.MEMBER)
     }
 
     @Test

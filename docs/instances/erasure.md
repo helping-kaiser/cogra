@@ -121,8 +121,8 @@ mechanism itself is the same one-way transition either way.
 - **Private per-user state** (preferences, bookmarks,
   hidden-actor lists, the seen-list, chat read state, the
   notification list and its seen pointer, the records of
-  the Terms versions it accepted and of the age check it
-  passed) is
+  the Terms versions it accepted, of the age check it
+  passed and of the freezes it was under) is
   **deleted outright** — the
   named operational carve-outs of
   [layers.md §4](../primitive/layers.md#4-layers-on-postgres-side-display-content).
@@ -253,9 +253,12 @@ lives in [api-spec.md](../implementation/api-spec.md).
    can still opt in to content-level redaction.
 3. **Grace period.** For 7 days, the request is reversible — the
    user can cancel from any logged-in session, restoring full
-   account state. Nothing is redacted yet; the request is a
+   account state, save while the account is frozen
+   ([auth.md "A frozen account"](../implementation/auth.md#a-frozen-account)). Nothing is redacted yet; the request is a
    pending intent.
-4. **Execution.** At deadline, the redaction runs (§6).
+4. **Execution.** At deadline, the redaction runs (§6). While a
+   legal hold stands on the account it waits, and runs once the hold
+   ended.
    Identity-level is automatic; content-level is included only if
    the user opted in during request or confirmation.
 5. **Irreversibility.** After execution, the user's PII is in the

@@ -61,6 +61,14 @@ class CoveringLayers(private val beneath: CoveringLayers? = null) {
             else -> beneath?.cover ?: SurfaceCover.Paused
         }
 
+    /**
+     * The opinion pad stands over the page, whatever else does: raised from a
+     * sheet it is over the sheet's own clips too (ReplyMedia.md:19 (design round
+     * 89 links, 0149ac61e)), which the sheet suspends only on the page below.
+     */
+    internal val padUp: Boolean
+        get() = raised.any { it.kind == CoverKind.Pause } || beneath?.padUp == true
+
     internal fun raise(token: Any, kind: CoverKind) {
         raised += Raised(token, kind)
     }
