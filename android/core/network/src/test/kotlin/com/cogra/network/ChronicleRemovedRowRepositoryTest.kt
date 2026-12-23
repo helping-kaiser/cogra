@@ -10,8 +10,8 @@ package com.cogra.network
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_THE_PLATFORM
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.network.repo.ProfileRepositoryImpl
 import com.google.common.truth.Truth.assertThat

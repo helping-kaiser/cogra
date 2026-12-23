@@ -90,6 +90,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.removal.RemovalKind
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.stance.StanceTarget
@@ -841,7 +842,7 @@ private fun DetailMenu(
             rowNode = { row -> menuSheet / row.nodeName },
             saveRow = saved?.menuRow(post.id, post.viewerBookmarkedAt, "detail_menu_save"),
             hideRow = post.author?.let { saved?.hideRow(it.asHiddenPerson(), post.id, "detail_menu_hide") },
-            removed = post.removed,
+            removed = post.payloadRemoved,
         ),
         contentDescription = stringResource(R.string.content_menu_post),
         testTag = node.tag,
@@ -914,7 +915,7 @@ private fun PostDetailBody(
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
-    val removed = post.removed
+    val removed = post.payloadRemoved
     val clip = post.detailClip()
     // THE FULLSCREEN VIEWER, over one of this post's attachments (DV-01/H-25).
     // Null is closed; the number is which attachment it opened on. It is held

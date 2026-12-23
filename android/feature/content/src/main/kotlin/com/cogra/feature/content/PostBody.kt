@@ -178,7 +178,7 @@ internal fun PostBody(
      */
     selectable: Boolean = false,
 ) {
-    if (removal != null || isRemoved(content, attachments, attachmentsStatus)) {
+    if (removal != null || payloadRemoved(content, attachments, attachmentsStatus)) {
         RemovedBody(removal, moderation, testTagPrefix, modifier, node)
         return
     }
@@ -556,21 +556,6 @@ internal fun removalReason(removal: Removal?, moderation: ModerationState): Remo
     moderation == ModerationState.ILLEGAL -> RemovalReason.Platform
     else -> RemovalReason.Author
 }
-
-/** Whether the post's whole payload is gone: its own mark, or every field it answers ([payloadRemoved]). */
-internal val PostView.removed: Boolean
-    get() = payloadRemoved
-
-/** Whether the comment's whole payload is gone, as [PostView.removed]. */
-internal val CommentView.removed: Boolean
-    get() = payloadRemoved
-
-/** Whether the whole body is gone — the domain's one reading ([payloadRemoved]). */
-internal fun isRemoved(
-    content: ModeratedField,
-    attachments: List<MediaAssetView>,
-    attachmentsStatus: FieldStatus,
-): Boolean = payloadRemoved(content, attachments, attachmentsStatus)
 
 /**
  * The node's sensitive state, as a reveal is remembered against.

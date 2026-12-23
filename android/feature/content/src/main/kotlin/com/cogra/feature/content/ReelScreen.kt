@@ -116,6 +116,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.removal.marked
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.score.SCORE_DASH
 import com.cogra.domain.score.Standing
 import com.cogra.domain.score.Standings
@@ -698,7 +699,7 @@ private fun StreamPage(
         // A REMOVAL TAKEN WHILE THE STREAM STANDS ON IT (ReelMenu.md:69-73): its
         // mark in the clip's place, the rail and the handle staying, the discs
         // and the seek line gone, and never the next clip by itself.
-        if (post.removed) {
+        if (post.payloadRemoved) {
             StreamRemovalMark(post)
         } else {
             StreamClip(post, onStage, veiled, onReveal, paused, onPause, onPlay, covered)

@@ -9,7 +9,7 @@ package com.cogra.network
 import com.cogra.domain.Outcome
 import com.cogra.domain.references.CitingKind
 import com.cogra.domain.references.CitingView
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.network.repo.CitedByRepositoryImpl

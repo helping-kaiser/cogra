@@ -35,6 +35,7 @@ import com.cogra.domain.LicenseChoice
 import com.cogra.domain.PostView
 import com.cogra.domain.removal.RemovalKind
 import com.cogra.domain.removal.marked
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.feature.content.R
 import com.cogra.feature.saved.LocalSavedHost
@@ -349,7 +350,7 @@ private fun CardMenuHeader(
             hideRow = post.author?.let {
                 LocalSavedHost.current?.hideRow(it.asHiddenPerson(), post.id, "${tag}_menu_hide")
             },
-            removed = post.removed,
+            removed = post.payloadRemoved,
         ),
         menuContentDescription = stringResource(R.string.content_menu_post),
         menuSheetNode = menuSheet,

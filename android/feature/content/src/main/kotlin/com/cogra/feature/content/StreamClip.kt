@@ -1,6 +1,7 @@
 package com.cogra.feature.content
 
 import com.cogra.domain.PostView
+import com.cogra.domain.removal.payloadRemoved
 
 /**
  * WHETHER A POST IS ONE OF THE STREAM'S CLIPS — the one predicate the card's
@@ -24,7 +25,7 @@ import com.cogra.domain.PostView
  */
 internal fun PostView.isStreamClip(): Boolean {
     val clip = attachments.singleOrNull() ?: return false
-    if (!clip.isVideo || isRemoved(content, attachments, attachmentsStatus)) return false
+    if (!clip.isVideo || payloadRemoved(content, attachments, attachmentsStatus)) return false
     return clip.aspectRatio <= SQUARE
 }
 

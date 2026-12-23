@@ -12,10 +12,7 @@
 package com.cogra.domain.stance
 
 import com.cogra.domain.Outcome
-import com.cogra.domain.RemovalAgent
 import com.cogra.domain.saved.DELETED_ACCOUNT
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 
 /** A kept pick's target as its row and its seal row name it. */
 data class KeptPreview(
@@ -41,17 +38,6 @@ interface KeptPreviewRepository {
 const val KEPT_A_POST = "A post"
 const val KEPT_A_COMMENT = "A comment"
 const val KEPT_A_PERSON = "A person"
-
-/**
- * A removal's mark in the system's voice (copy-voice, *The kept picks'
- * review*): AUTHOR and ACCOUNT read `Removed by its author`, a moderation
- * verdict and CoGra's removal `Removed under the platform's rules`.
- */
-fun removalMark(by: RemovalAgent?): String? = when (by) {
-    null -> null
-    RemovalAgent.MODERATION, RemovalAgent.PLATFORM -> REMOVED_BY_THE_PLATFORM
-    else -> REMOVED_BY_AUTHOR
-}
 
 /** A deleted account's row reads its mark where the name stood. */
 const val KEPT_DELETED_ACCOUNT = DELETED_ACCOUNT

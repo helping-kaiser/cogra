@@ -3,6 +3,7 @@ package com.cogra.feature.content
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import com.cogra.domain.PostView
+import com.cogra.domain.removal.payloadRemoved
 
 /**
  * The feed's clips, in the order the reader meets them, and which of them
@@ -50,7 +51,7 @@ internal class FeedClips private constructor(
 /** The clip a post's card leads with, or null when its body plays none. */
 internal fun PostView.leadClip(): String? =
     attachments.firstOrNull()
-        ?.takeIf { it.isVideo && !isRemoved(content, attachments, attachmentsStatus) }
+        ?.takeIf { it.isVideo && !payloadRemoved(content, attachments, attachmentsStatus) }
         ?.url
 
 /**

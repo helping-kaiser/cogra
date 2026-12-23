@@ -9,6 +9,7 @@ import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.map
+import com.cogra.domain.removal.removalMark
 import com.cogra.domain.saved.postTitle
 import com.cogra.domain.stance.KEPT_A_COMMENT
 import com.cogra.domain.stance.KEPT_DELETED_ACCOUNT
@@ -16,7 +17,6 @@ import com.cogra.domain.stance.KeptPreview
 import com.cogra.domain.stance.KeptPreviewRepository
 import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StanceTarget
-import com.cogra.domain.stance.removalMark
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.KeptPickCommentQuery
