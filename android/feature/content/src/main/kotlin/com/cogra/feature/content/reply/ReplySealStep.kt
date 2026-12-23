@@ -53,6 +53,7 @@ import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.actsTotal
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
@@ -70,7 +71,6 @@ import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
-import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.actsCountReading
 import com.cogra.feature.content.wizard.sealLabel
 import com.cogra.feature.content.wizard.uploadsLimited

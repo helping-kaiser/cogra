@@ -41,6 +41,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.compose.ActsFooter
@@ -71,7 +72,6 @@ import com.cogra.feature.content.edit.ActsSheet
 import com.cogra.feature.content.edit.ClipField
 import com.cogra.feature.content.edit.CoverField
 import com.cogra.feature.content.edit.EDIT_COUNT_CHANGED_LINE
-import com.cogra.feature.content.edit.EDIT_SLOW_LINE
 import com.cogra.feature.content.edit.EditCropActions
 import com.cogra.feature.content.edit.EditCropStage
 import com.cogra.feature.content.edit.EditFieldGroup
@@ -696,7 +696,7 @@ private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswe
             if (state.gallery.clip != null && state.gallery.uploadsPending > 0) "uploading" else "none",
         ),
         subline = when {
-            state.slow -> EDIT_SLOW_LINE
+            state.slow -> SEAL_SLOW_LINE
             state.countChanged -> EDIT_COUNT_CHANGED_LINE
             else -> null
         },

@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.compose.ActsFooter
@@ -529,7 +530,7 @@ private fun EditFoot(
         node = (POST_EDIT / "acts").keyed(state.actsKey()),
         sublinePart = "slow".takeIf { state.slow },
         subline = when {
-            state.slow -> EDIT_SLOW_LINE
+            state.slow -> SEAL_SLOW_LINE
             state.countChanged -> EDIT_COUNT_CHANGED_LINE
             else -> null
         },

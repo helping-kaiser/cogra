@@ -40,9 +40,6 @@ private val ACT_ROW_MIN = 44.dp
 /** `ActsCard.jsx` LABEL's 76px column. */
 private val ACT_LABEL = 76.dp
 
-/** The slow line past 5s of signing (copy-voice *Commits that wait*). */
-const val ACTS_SLOW_LINE = "Still signing — the network is slow right now."
-
 /** `4 things, signed together`, `1 thing, signed` at one. */
 fun actsTotal(acts: Int): String = if (acts == 1) "1 thing, signed" else "$acts things, signed together"
 
@@ -122,7 +119,7 @@ private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
         )
         if (slow) {
             Text(
-                text = ACTS_SLOW_LINE,
+                text = SEAL_SLOW_LINE,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier

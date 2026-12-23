@@ -32,6 +32,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSubject
@@ -61,7 +62,6 @@ import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.COMPOSE_CROP
 import com.cogra.feature.content.wizard.CropFrames
 import com.cogra.feature.content.wizard.RefusedPick
-import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.WizardBody
 import com.cogra.feature.content.wizard.WizardFooter
 import com.cogra.feature.content.wizard.faultLine

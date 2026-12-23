@@ -72,9 +72,6 @@ fun rememberSlowAnswer(busy: Boolean): Boolean {
 /** The commit's label: `Sign the edit`, or `Signing the edit…` once the answer is slow. */
 fun signLabel(slow: Boolean): String = if (slow) "Signing the edit…" else "Sign the edit"
 
-/** Shown under the count once the signing has gone 5s unanswered. */
-const val EDIT_SLOW_LINE = "Still signing — the network is slow right now."
-
 /** Shown under the count when the prepared batch was not the one the foot read. */
 const val EDIT_COUNT_CHANGED_LINE = "The count changed while you were editing — check it, then sign again."
 

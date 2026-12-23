@@ -78,12 +78,6 @@ private const val REFERENCE_TARGET_PATH = 3
 // The failure pack's words (copy-voice, *Faults by code*; `_shared.jsx`).
 internal const val SEAL_UNLANDED_POST = "This post didn't land, so it can't be cited."
 internal const val SEAL_UNLANDED_COMMENT = "This comment didn't land, so it can't be cited."
-internal const val SEAL_BUG_TITLE = "This shouldn't have happened"
-internal const val SEAL_BUG_FACT =
-    "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it."
-internal const val WRITE_RULE_TITLE = "You've reached the signing limit"
 internal const val WRITE_RULE_FACT =
     "Only so much can be signed in a short time. " +
         "Nothing was signed — your draft is kept."
-internal const val SEAL_SLOW_LINE = "Still signing — the network is slow right now."
-internal const val SEAL_OFFLINE_LINE = "That didn't send. Try again."

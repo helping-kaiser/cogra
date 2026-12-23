@@ -84,7 +84,13 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.PageHeader
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
+import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
@@ -556,7 +562,7 @@ private fun SealFoot(
             modifier = Modifier.fillMaxWidth().dataNode(SEAL / "foot"),
         ) {
             val offline = state.fault == KeptSealFault.OFFLINE && !state.signing
-            if (offline) ErrorLine(KEPT_OFFLINE_LINE, testTag = "kept_picks_seal_fault")
+            if (offline) ErrorLine(SEAL_OFFLINE_LINE, testTag = "kept_picks_seal_fault")
             CograButton(
                 text = when {
                     swapped -> KEPT_SIGNING
@@ -578,7 +584,7 @@ private fun SealFoot(
 @Composable
 private fun WriteRuleFoot(actions: KeptPicksActions, onHelp: (HelpTopic) -> Unit) {
     NoticePanel(
-        title = KEPT_WRITE_RULE_TITLE,
+        title = WRITE_RULE_TITLE,
         helpLabel = KEPT_WRITE_RULE_HELP,
         onHelp = { onHelp(HelpTopic.WhySigningWaitsKept) },
         helpTestTag = "kept_picks_seal_write_rule_help",
@@ -592,10 +598,10 @@ private fun WriteRuleFoot(actions: KeptPicksActions, onHelp: (HelpTopic) -> Unit
 /** `This shouldn't have happened` (SealFaultBug.md:43-:45): `Try again`, then `Report a problem` and `Not now`. */
 @Composable
 private fun BugFoot(actions: KeptPicksActions) {
-    NoticePanel(title = KEPT_BUG_TITLE, testTag = "kept_picks_seal_bug") {
-        NoticeLine(KEPT_BUG_FACT)
+    NoticePanel(title = SEAL_BUG_TITLE, testTag = "kept_picks_seal_bug") {
+        NoticeLine(SEAL_BUG_FACT)
         CograButton(
-            text = KEPT_TRY_AGAIN,
+            text = SEAL_TRY_AGAIN,
             onClick = actions.onSign,
             kind = ButtonKind.Inverse,
             modifier = Modifier.fillMaxWidth(),
@@ -603,7 +609,7 @@ private fun BugFoot(actions: KeptPicksActions) {
         )
     }
     Column(Modifier.fillMaxWidth()) {
-        FootText(KEPT_REPORT, actions.onReport, "kept_picks_seal_report")
+        FootText(SEAL_REPORT, actions.onReport, "kept_picks_seal_report")
         FootText(KEPT_NOT_NOW, actions.onBackToReview, "kept_picks_seal_not_now")
     }
 }

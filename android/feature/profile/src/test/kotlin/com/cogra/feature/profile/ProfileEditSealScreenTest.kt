@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.cogra.core.designsystem.v2.atom.ACTS_SLOW_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -108,7 +108,7 @@ class ProfileEditSealScreenTest {
 
         compose.mainClock.advanceTimeBy(PAST_PARTICIPLE)
         compose.onNodeWithTag("profileEditSeal.foot.sign").assert(hasText("Signing the change…"))
-        compose.onNodeWithText(ACTS_SLOW_LINE).assertDoesNotExist()
+        compose.onNodeWithText(SEAL_SLOW_LINE).assertDoesNotExist()
 
         compose.mainClock.advanceTimeBy(PAST_SLOW)
         compose.onNodeWithText("Still signing — the network is slow right now.").assertExists()
