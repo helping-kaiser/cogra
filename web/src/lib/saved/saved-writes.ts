@@ -61,6 +61,7 @@ export class SavedWrites {
   private readonly failures = new Map<string, Failure>();
   private readonly listeners = new Set<() => void>();
   private readonly revertListeners = new Set<RevertListener>();
+  private generation = 0;
   private version = 0;
 
   constructor(
@@ -125,6 +126,7 @@ export class SavedWrites {
 
   /** Signing out or switching accounts: nothing of the last reader's survives. */
   reset(): void {
+    this.generation += 1;
     this.nodes.clear();
     this.failures.clear();
     this.bump();
@@ -149,7 +151,11 @@ export class SavedWrites {
 
   private dispatch(node: string, state: NodeState, intent: Intent, kind: ComfortKind): void {
     state.inFlight = true;
+    const generation = this.generation;
     void this.send(node, intent).then((result) => {
+      // The last reader's: its fault is not the next one's to read, nor its
+      // waiting intent the next one's to send.
+      if (generation !== this.generation) return;
       state.inFlight = false;
       if (result.ok) state.confirmed = result.kept;
       const next = state.queued;

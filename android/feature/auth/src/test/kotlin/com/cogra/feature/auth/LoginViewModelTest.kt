@@ -230,7 +230,7 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun aRefusalSurfacesAndTypingClearsIt() = runTest(dispatcher) {
+    fun aRefusalStandsUntilTheNextPress() = runTest(dispatcher) {
         sessions.logInOutcome =
             Outcome.Refused(listOf(UserError(ErrorCode.INVALID_CREDENTIALS, "no match")))
         val vm = viewModel()
@@ -241,6 +241,9 @@ class LoginViewModelTest {
         assertThat(vm.state.value.error).isEqualTo(ErrorCode.INVALID_CREDENTIALS)
         assertThat(tokens.current()).isNull()
         vm.onPasswordChange("wrong2")
+        // SignIn.md:79 — a line the server answered stands until the next press.
+        assertThat(vm.state.value.error).isEqualTo(ErrorCode.INVALID_CREDENTIALS)
+        vm.onSubmit()
         assertThat(vm.state.value.error).isNull()
     }
 

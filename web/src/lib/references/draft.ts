@@ -15,6 +15,11 @@
 // `(0, 0)`. That is why the edit surfaces come out of here as acts
 // rather than as a diff to apply.
 
+import { exactSum } from "@/lib/stance/exact";
+import { localLanding } from "@/lib/stance/landing";
+import { ORIGIN, samePair, type StancePair } from "@/lib/stance/model";
+import type { StanceLanding } from "@/lib/stance/stance-data";
+
 /**
  * The classes a reference may point at (`union ReferenceTarget`).
  * D21: a topic is TAGGED, never referenced — referencing is for the
@@ -89,6 +94,14 @@ export type ReferenceDraft = {
    */
   readonly rawRelevance: number;
   readonly rawSupport: number;
+  /**
+   * THE ONE RECORD THIS EDIT ADDS TO A CITATION THAT ALREADY STANDS
+   * (RefPairEdit.md): a citation's records net, so what an edit signs is the
+   * pick, and `relevance` / `support` above are what the citation then reads
+   * as. Absent on a citation the edit has not revised, and on every citation
+   * that does not stand yet, whose pair is the whole of its first record.
+   */
+  readonly added?: StancePair;
 };
 
 export const DEFAULT_RELEVANCE = 0.1;
@@ -119,15 +132,42 @@ export type ReferenceChange =
   | { readonly kind: "reference"; readonly reference: ReferenceDraft }
   | { readonly kind: "withdraw"; readonly reference: ReferenceDraft };
 
-function sameParameters(a: ReferenceDraft, b: ReferenceDraft): boolean {
-  return a.relevance === b.relevance && a.support === b.support;
+/**
+ * Where a pick lands a standing citation: its raw sums plus the pick, exact
+ * decimals, then clipped — the server's own order (`fold.rs` `project`), so the
+ * edit reads the pair the citation reads once the record lands. Off the raw
+ * sums and never the served pair, which has already lost what the clip took.
+ */
+export function citationLanding(
+  standing: Pick<ReferenceDraft, "rawRelevance" | "rawSupport">,
+  pick: StancePair,
+): StanceLanding {
+  return localLanding(
+    {
+      pDirected: exactSum([standing.rawRelevance, pick.pDirected]),
+      pInterest: exactSum([standing.rawSupport, pick.pInterest]),
+    },
+    ORIGIN,
+  );
 }
 
 /**
- * What an edit surface has to stage: a reference the author added, one
- * whose parameters they moved (a fresh declaration at the new values),
- * and one they took off (a withdrawal, which is a BATCH of
+ * A standing citation as the edit holds it once `pick` is staged on it: the
+ * row reads the pair it comes to, the batch signs the pick.
+ */
+export function withAddedPick(standing: ReferenceDraft, pick: StancePair): ReferenceDraft {
+  const { landing } = citationLanding(standing, pick);
+  return { ...standing, relevance: landing.pDirected, support: landing.pInterest, added: pick };
+}
+
+/**
+ * What an edit surface has to stage: a reference the author added, one whose
+ * pair they revised, and one they took off (a withdrawal, which is a BATCH of
  * `withdrawalCost` records). An untouched section yields nothing.
+ *
+ * A CHANGE'S `relevance` AND `support` ARE WHAT ITS RECORD SIGNS. For a new
+ * reference that is its pair; for a standing one it is the pick added to it
+ * (RefPairEdit.md:25), because the graph sums a citation's records.
  */
 export function referenceChanges(
   original: readonly ReferenceDraft[],
@@ -138,8 +178,14 @@ export function referenceChanges(
   const changes: ReferenceChange[] = [];
   for (const reference of draft) {
     const was = before.get(reference.targetId);
-    if (was === undefined || !sameParameters(was, reference)) {
+    if (was === undefined) {
       changes.push({ kind: "reference", reference });
+    } else if (reference.added !== undefined && !samePair(reference.added, ORIGIN)) {
+      const { pDirected, pInterest } = reference.added;
+      changes.push({
+        kind: "reference",
+        reference: { ...was, relevance: pDirected, support: pInterest },
+      });
     }
   }
   for (const reference of original) {

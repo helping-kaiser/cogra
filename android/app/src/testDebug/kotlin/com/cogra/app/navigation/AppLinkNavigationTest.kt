@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
@@ -268,7 +269,7 @@ class AppLinkNavigationTest {
         compose.runOnUiThread { navController.navigate(InviteEntry()) }
         waitForTag("inviteEntry.link.input")
         compose.onNodeWithTag("inviteEntry.link.input").performTextInput(INVITE_ID)
-        compose.onNodeWithTag("inviteEntry.commit.action").performClick()
+        compose.onNodeWithTag("inviteEntry.commit.action").performScrollTo().performClick()
         waitForTag("join.handle.input")
         compose.onNodeWithTag("join.handle.input").performTextInput("noor")
 

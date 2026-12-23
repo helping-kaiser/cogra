@@ -854,6 +854,16 @@ describe("the compose wizard", () => {
     expect(screen.queryByTestId("wizard-draft-card")).not.toBeInTheDocument();
   });
 
+  // `_shared.jsx` `ComposeDraftBody` (jakob 2026-12-21, long-text audit, Q3):
+  // the title is one line, cut with "…", in a column that may shrink.
+  it("stands a held draft's long title on one line, cut at its end", async () => {
+    const title = "W".repeat(300);
+    render(fakeDrafts({ ...emptyWizard(), mode: "words", words: "an unfinished thought", title }));
+    const line = await within(await screen.findByTestId("wizard-draft-card")).findByText(title);
+    expect(line).toHaveClass("truncate");
+    expect(line.parentElement).toHaveClass("min-w-0", "flex-1");
+  });
+
   // CW-42 (ComposeDraft.jsx): the pick step underneath the offer is present,
   // dimmed to 55%, and not the subject — Android's ComposeWizardScreen.kt
   // gates the same alpha on `draftOffer != null`.

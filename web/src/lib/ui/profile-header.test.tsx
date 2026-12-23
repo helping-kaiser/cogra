@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { expectKeepsNameUnits } from "@/test/names";
 import { expectWrapsLongWords } from "@/test/written";
 import { nameFitSize } from "./name-fit";
 import { ProfileHeader } from "./profile-header";
@@ -317,4 +318,34 @@ describe("ProfileHeader's website row", () => {
     expect(website.className.split(" ")).not.toContain("self-start");
     expect(website).toHaveAttribute("href", "https://ada.example");
   });
+});
+
+// design/readme.md §13, *Long text a person typed never covers another
+// element* (jakob 2026-12-21, Q1 and Q5; ProfileHeader.jsx).
+describe("ProfileHeader's typed text", () => {
+  it("keeps a handle and a tag in the bio one unit each", () => {
+    render(
+      <ProfileHeader node={IDENTITY} handle="ada" bio={`Maps with @${HANDLE}, all of #saltmaps`}>
+        <span />
+      </ProfileHeader>,
+    );
+    expectKeepsNameUnits(screen.getByTestId("profile.identity.bio"), [`@${HANDLE}`, "#saltmaps"]);
+  });
+
+  // A value that is no address is drawn as words, a real one as a link; both
+  // are the one-line place, and the whole value stays the text it reads.
+  it.each([`https://ada.example/${"m".repeat(300)}`, `javascript:${"m".repeat(300)}`])(
+    "stands the website on one line, cut at its end (%#)",
+    (website) => {
+      render(
+        <ProfileHeader node={IDENTITY} handle="ada" website={website}>
+          <span />
+        </ProfileHeader>,
+      );
+      const row = screen.getByTestId("profile.identity.website");
+      expect(row).toHaveClass("truncate");
+      expect(row).not.toHaveClass("[overflow-wrap:anywhere]");
+      expect(row).toHaveTextContent(website);
+    },
+  );
 });

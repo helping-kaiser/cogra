@@ -6,6 +6,7 @@ import type { PostView } from "@/lib/api/content-api";
 import { byNode } from "@/test/data-node";
 import { fakeClampLayout } from "@/test/fake-clamp-layout";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { expectKeepsNameUnits, LONG_HANDLE } from "@/test/names";
 import { renderWithProviders } from "@/test/providers";
 import { expectWrapsLongWords } from "@/test/written";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -839,5 +840,23 @@ describe("PostCard's row-line slot", () => {
     expect(screen.getAllByText(/^Still settling$/)).toHaveLength(1);
     expect(screen.getByTestId("card-pending")).toHaveTextContent(/^Still settling$/);
     expect(screen.queryByTestId("card-stance-settling")).toBeNull();
+  });
+});
+
+// design/readme.md §13, *Long text a person typed never covers another
+// element* (jakob 2026-12-21, Q1; PostCard.jsx `nameInText`): a handle or a tag
+// in the title, the words and the description is one unit, on the card and the
+// read surface.
+describe("PostCard's names in typed text", () => {
+  it.each(["summary", "detail"] as const)("keeps a handle and a tag one unit each (%s)", (variant) => {
+    const text = `Thanks @${LONG_HANDLE}, more under #saltmaps soon`;
+    mount(
+      post({ title: moderated(text), content: moderated(text), description: moderated(text) }),
+      variant === "detail" ? { variant } : {},
+    );
+    for (const id of ["card-title", "card-body", "card-description"]) {
+      expectKeepsNameUnits(screen.getByTestId(id), [`@${LONG_HANDLE}`, "#saltmaps"]);
+      expect(screen.getByTestId(id)).toHaveTextContent(text);
+    }
   });
 });

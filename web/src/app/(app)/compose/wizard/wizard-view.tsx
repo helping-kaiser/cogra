@@ -1624,8 +1624,10 @@ function DraftCard({
             testId="wizard-draft-cover"
           />
         )}
-        <span className="flex flex-1 flex-col">
-          <span className="text-body-medium">{summary.title}</span>
+        {/* The title is a row title: one line, cut with "…" (jakob 2026-12-21,
+            long-text audit, Q3). */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body-medium">{summary.title}</span>
           <span className="text-body-small text-on-surface-variant">{summary.detail}</span>
         </span>
       </div>
