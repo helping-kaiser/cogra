@@ -106,14 +106,9 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
-import com.cogra.core.designsystem.v2.atom.LegalDoorsTop
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.hitTarget
-import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
-import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
-import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.media.ScrollStageHost
 import com.cogra.core.designsystem.v2.media.ScrollStageRow
 import com.cogra.core.designsystem.v2.token.Space
@@ -327,12 +322,8 @@ fun TopicScreen(
         // A registered surface: its tags reach UiAutomator as resource ids.
         modifier = Modifier.dataNodeSurface(),
         topBar = {
-            Column {
-                CollapsingTopBand(collapsingTop) {
-                    TagPageHeader(name, onBack, backDescription, deletionBand) { titleCut = it }
-                }
-                // A tag nothing carries and a tag that did not come end, and carry the doors at their foot.
-                if (!state.emptied && !state.unread) LegalDoorsTop(collapsingTop, TAG_PAGE / "legal")
+            CollapsingTopBand(collapsingTop) {
+                TagPageHeader(name, onBack, backDescription, deletionBand) { titleCut = it }
             }
         },
         snackbarHost = { CograSnackbarHost(snackbarHostState) },
@@ -454,7 +445,6 @@ private fun UnreadPage(notFound: Boolean, onRetry: () -> Unit) {
                 )
             }
         }
-        LegalDoorsFoot(node = null, top = if (notFound) Space.x6 else Space.x3 + Space.x6)
     }
 }
 
@@ -539,7 +529,6 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
         onCheckpoint = seen.onCheckpoint,
         suspended = cards.covered,
     )
-    val doorsStand = legalDoorsStand() && state.emptied
     ScrollStageHost(listState, suspended = cards.covered, hardTopReelects = true) {
         LazyColumn(
             state = listState,
@@ -549,7 +538,7 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
             // THE CLAIM IS FLUSH WITH THE LIST'S LEFT EDGE (`TaggedRow`): the
             // rows run edge to edge, 8 apart, as the feed's cards do.
             contentPadding = PaddingValues(top = Space.x1, bottom = Space.x4),
-            verticalArrangement = legalDoorsArrangement(doorsStand, Space.x2),
+            verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
             emptied(state, onHelp)
             items(rows, key = { it.listKey() }) { entry ->
@@ -577,8 +566,6 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
                     )
                 }
             }
-            // 32 under the line (TagPageEmpty.jsx), the list's own 16 among them.
-            legalDoorsFoot(TAG_PAGE / "legal", doorsStand, Modifier.padding(bottom = Space.x4))
         }
     }
 }

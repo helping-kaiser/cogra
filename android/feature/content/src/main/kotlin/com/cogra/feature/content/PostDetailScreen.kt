@@ -69,13 +69,9 @@ import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.CograOverflowMenu
 import com.cogra.core.designsystem.v2.atom.EmptyState
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RefreshFault
-import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
-import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
-import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoveringLayersHost
 import com.cogra.core.designsystem.v2.media.CoversSurface
@@ -732,7 +728,6 @@ private fun NotFoundPage(comment: Boolean) {
     ) {
         // The screen's column stretches the state across its gutters.
         EmptyState(testTag = testTag, title = stringResource(title), modifier = Modifier.fillMaxWidth())
-        LegalDoorsFoot(node = null)
     }
 }
 
@@ -760,7 +755,6 @@ private fun UnreachablePage(onRetry: () -> Unit) {
                 drawnBox = true,
             )
         }
-        LegalDoorsFoot(node = null)
     }
 }
 
@@ -929,7 +923,6 @@ private fun PostDetailBody(
 
     PostBlockSeen(listState, post.id, seen, viewerUp = viewerAt != null)
 
-    val doorsStand = legalDoorsStand()
     // The post is a card here too, edge to edge — on the boards the post
     // wears the card and the thread stands in its own sheet over it, not as
     // a second half of this page.
@@ -942,7 +935,7 @@ private fun PostDetailBody(
         // padding `0 0 8px 0`): the clip, the newer-version line or the card
         // heads the column with no seam above it.
         contentPadding = PaddingValues(bottom = Space.x4),
-        verticalArrangement = legalDoorsArrangement(doorsStand, Space.x2),
+        verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         item(key = DETAIL_BLOCK_KEY) {
             // THE CLIP HEADS THE COLUMN, FLUSH ON THE CARD (ruling 100,
@@ -986,7 +979,6 @@ private fun PostDetailBody(
                 )
             }
         }
-        legalDoorsFoot(POST_DETAIL / "legal", doorsStand)
     }
 
     // Over everything, answering to nothing behind it.

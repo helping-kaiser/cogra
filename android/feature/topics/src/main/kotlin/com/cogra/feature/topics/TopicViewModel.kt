@@ -47,9 +47,6 @@ data class TopicUiState(
 
     /** The tag could not be read, or there is no such tag. */
     val unread: Boolean get() = !loading && (notFound || transportFailed)
-
-    /** Nothing carries the tag at all: `TagPageEmpty`, a page that ends. */
-    val emptied: Boolean get() = !loading && !unread && !contentLoading && content.isEmpty() && leftOut == 0
 }
 
 @HiltViewModel
