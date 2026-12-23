@@ -770,6 +770,7 @@ export function CommentEditView({
                 onChange={onTags}
                 fieldErrors={tagErrors}
                 testIdPrefix="comment-edit"
+                edit="comment"
                 onOpenPicker={onOpenTagPicker}
                 node={part(NODE, "tags")}
                 after={withdrawnTags(loadedTags, tags).map((tag) => (
@@ -789,6 +790,7 @@ export function CommentEditView({
                 fieldErrors={referenceErrors}
                 cap={null}
                 testIdPrefix="comment-edit"
+                edit="comment"
                 pairs="sheet"
                 onOpenPicker={onOpenReferencePicker}
                 node={part(NODE, "references")}

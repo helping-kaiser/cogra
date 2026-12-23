@@ -1,8 +1,9 @@
 "use client";
 
-// THE COMPOSER'S PAIR SHEETS — `TagPadCompose` (a staged tag's pair) and
-// `RefPair` (a staged citation's pair), design/designs/canonical/screens/
-// TagPadCompose.jsx and RefPair.jsx, with their behaviour sidecars.
+// THE PAIR SHEETS — `TagPadCompose` (a staged tag's pair) and `RefPair` (a
+// staged citation's pair) on the composers, `TagPad` (a tag's pair) on an edit,
+// whose citations open this sheet too: design/designs/canonical/screens/, with
+// their behaviour sidecars.
 //
 // ONE SHEET, TWO FAMILIES. The two boards are the same gesture on the same
 // kind of surface — a sheet titled by the thing it edits, the pick's readout
@@ -137,6 +138,12 @@ export const CITATION_FAMILY: PairFamily = {
   spoken: (pair) => `Your pick: ${axesSpoken(CITATION_FAMILY_BASE, pair)}`,
 };
 
+/** The line over the foot, by what opened the sheet (TagPad.md:17-19, RefPairEdit.md:5-7). */
+const SIGNED_WITH = {
+  post: "Signed with the post, as its own action.",
+  comment: "Signed with the comment, as its own action.",
+} as const;
+
 export function PairSheet({
   open,
   title,
@@ -146,9 +153,24 @@ export function PairSheet({
   onDiscard,
   testId,
   maxHeight,
+  signedWith = "post",
+  onUntag,
 }: {
-  /** The height class its board draws: `RefPairEdit` asks the raised 88%; the composer's default. */
+  /**
+   * The height class its board draws: `TagPad`, `TagPadCompose` and
+   * `RefPairEdit` ask the raised 88%; `RefPair` keeps the default.
+   */
   maxHeight?: string;
+  /**
+   * What opened the sheet, named over its foot (TagPad.md:17-19,
+   * RefPairEdit.md:5-7). The composers' boards draw the post's line.
+   */
+  signedWith?: keyof typeof SIGNED_WITH;
+  /**
+   * `Un-tag`, on a tag's sheet over an edit alone (TagPad.md:31): the host's own
+   * act for taking the tag off its row. The pair in the sheet goes nowhere.
+   */
+  onUntag?: () => void;
   open: boolean;
   /** What the sheet edits — the tag (`#name`) or the citation's label. */
   title: string;
@@ -176,6 +198,21 @@ export function PairSheet({
       setExactRoute(false);
     }
   }
+
+  const note = (
+    <span
+      data-testid={`${testId}-note`}
+      // Beside `Done` the line takes the row; over it, its own height.
+      className={`${onUntag === undefined ? "flex-1 " : ""}text-body-small text-on-surface-variant`}
+    >
+      {SIGNED_WITH[signedWith]}
+    </span>
+  );
+  const done = (
+    <PillButton testId={`${testId}-done`} onClick={() => onDone(pick)}>
+      Done
+    </PillButton>
+  );
 
   return (
     <BottomSheet
@@ -264,16 +301,26 @@ export function PairSheet({
           )}
         </div>
 
-        {/* No walk-away: nothing on this path has been signed, so there is no
-            withdrawal to ask for — the chip's × is the whole of taking it out. */}
-        <div className="flex items-center gap-2 border-t border-outline-variant pt-2.5">
-          <span className="flex-1 text-body-small text-on-surface-variant">
-            Signed with the post, as its own action.
-          </span>
-          <PillButton testId={`${testId}-done`} onClick={() => onDone(pick)}>
-            Done
-          </PillButton>
-        </div>
+        {/* On a composer the chip's × is the whole of taking a thing out, and the
+            line stands beside Done (TagPadCompose.jsx, RefPair.jsx). An edit's
+            tag has `Un-tag`: the line carries both outcomes, so it stands over
+            the row, the walk-away left and Done right (TagPad.jsx). */}
+        {onUntag === undefined ? (
+          <div className="flex items-center gap-2 border-t border-outline-variant pt-2.5">
+            {note}
+            {done}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5 border-t border-outline-variant pt-2.5">
+            {note}
+            <div className="flex items-center justify-between gap-2">
+              <PillButton testId={`${testId}-untag`} variant="text" onClick={onUntag}>
+                Un-tag
+              </PillButton>
+              {done}
+            </div>
+          </div>
+        )}
       </div>
     </BottomSheet>
   );

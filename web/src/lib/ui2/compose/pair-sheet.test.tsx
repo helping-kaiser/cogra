@@ -515,6 +515,51 @@ describe("RefPair — a staged citation's pair", () => {
   });
 });
 
+// THE EDITS' FOOT (TagPad.md:17-31, RefPairEdit.md:5-7): the line names what
+// opened the sheet, and a tag's sheet carries Un-tag on the left of Done.
+describe("the pair sheet on an edit", () => {
+  const PAIR = { pDirected: 0.1, pInterest: 1 };
+  const draw = (props: Partial<Parameters<typeof PairSheet>[0]> = {}) =>
+    render(
+      <PairSheet
+        open
+        title="#saltmaps"
+        value={PAIR}
+        family={TAG_FAMILY}
+        onDone={vi.fn()}
+        onDiscard={vi.fn()}
+        testId="sheet"
+        {...props}
+      />,
+    );
+
+  it("reads the post's line on a composer, which names no opener", () => {
+    draw();
+    expect(screen.getByTestId("sheet-note").textContent).toBe("Signed with the post, as its own action.");
+  });
+
+  it.each([
+    ["post", "Signed with the post, as its own action."],
+    ["comment", "Signed with the comment, as its own action."],
+  ] as const)("names the %s it was opened from over the foot", (signedWith, line) => {
+    draw({ signedWith, onUntag: vi.fn() });
+    expect(screen.getByTestId("sheet-note").textContent).toBe(line);
+  });
+
+  it("stands the line over the row, Un-tag before Done, and Un-tag hands out no pair", () => {
+    const onUntag = vi.fn();
+    const onDone = vi.fn();
+    draw({ signedWith: "comment", onUntag, onDone });
+    const untag = screen.getByTestId("sheet-untag");
+    expect(untag).toHaveTextContent(/^Un-tag$/);
+    const row = untag.parentElement!;
+    expect([...row.children]).toEqual([untag, screen.getByTestId("sheet-done")]);
+    expect(row.previousElementSibling).toBe(screen.getByTestId("sheet-note"));
+    fireEvent.click(untag);
+    expect(onUntag).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
 
 // 16 stand between the last content and the foot's hairline (BottomSheet.jsx:126-129):
 // the composer's sheet draws its foot in the column, whose gap 16 stands between
