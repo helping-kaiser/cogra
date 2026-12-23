@@ -153,6 +153,7 @@ label.
 | `test:integration:the-instant-repair-searches-epochs-from-one`                        | the_instant_repair_searches_epochs_from_one                        |
 | `test:integration:the-kind-comes-from-the-registry`                                   | the_kind_comes_from_the_registry                                   |
 | `test:integration:the-listing-pages-by-the-key-of-record`                             | the_listing_pages_by_the_key_of_record                             |
+| `test:integration:the-migration-clears-the-descriptions-of-removed-versions-alone`    | the_migration_clears_the_descriptions_of_removed_versions_alone    |
 | `test:integration:the-mirror-stores-the-published-replay-floor`                       | the_mirror_stores_the_published_replay_floor                       |
 | `test:integration:the-mirror-tables-refuse-a-numbering-without-an-order-of-record`    | the_mirror_tables_refuse_a_numbering_without_an_order_of_record    |
 | `test:integration:the-payload-mark-follows-carriage`                                  | the_payload_mark_follows_carriage                                  |
