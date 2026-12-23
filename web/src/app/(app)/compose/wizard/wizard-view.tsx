@@ -97,7 +97,7 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { PINNED_FLOOR, PINNED_FLOOR_STILL, PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { SealStep, type SealSheet } from "./seal-step";
-import { backFor } from "@/lib/ui/back-origin";
+import { backFor, draftOrigin, postPageHref } from "@/lib/ui/back-origin";
 
 /** A stable empty list, so the preview effect does not re-run on every render. */
 const NO_ASSETS: readonly PickedAsset[] = [];
@@ -191,6 +191,8 @@ export function ComposeWizard({
   // (Restore.md:39; ComposeKeyAbsent.md:17; jakob 2026-12-16, point 20): the
   // restore comes back to this composer's address with `resume=1`, and the
   // draft on the device is taken up at once, step and all, with no offer.
+  // The post the already-published marker opened comes back the same way
+  // (ComposeDetailsReused.md:11).
   const resuming = params.get(RESUME) === "1";
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
@@ -1358,7 +1360,7 @@ export function ComposeWizard({
           // matching post opens").
           onOpenPublished={(postId) => {
             keep();
-            router.push(`/posts/${postId}`);
+            router.push(postPageHref(postId, draftOrigin(params.get("from"))));
           }}
         />
       )}

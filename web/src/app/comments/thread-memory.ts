@@ -16,7 +16,8 @@
 // comment the door was taken from, opened with the detail's own origin
 // (`backFor`). So an arrival on that post, for the same reader, with that
 // origin and either that comment to land on (the arrow) or none (the browser's
-// back, onto the detail the thread was raised over) finds it — once: a return
+// back, onto the detail the thread was raised over) finds it; a thread raised
+// over a list comes back over that list (`thread-over-list.ts`). Once: a return
 // spends the memory, and holding another thread replaces it. With nothing held
 // — a reload, a link — the arrow's link still lands on the comment, the
 // thread's own landing (`CommentsSheet`'s `landOn`), which is the cold
@@ -57,8 +58,7 @@ export type HeldThread = {
   readonly via: string | null;
   /**
    * The thread was raised over the post's own detail, so the browser's back
-   * onto that detail is a return too; raised over a list, only the arrow's
-   * link — which names the comment — is.
+   * onto that detail, which names no comment, is a return too.
    */
   readonly overDetail: boolean;
   readonly comments: readonly CommentView[];

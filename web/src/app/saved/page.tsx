@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuthPhase } from "@/lib/session/provider";
+import { useNamedThread } from "@/app/comments/thread-over-list";
 import { SavedScreen } from "./saved-view";
 
 export default function SavedPage() {
@@ -16,5 +17,10 @@ export default function SavedPage() {
     if (phase === "signedOut") router.replace("/login");
   }, [phase, router]);
   if (phase !== "signedIn") return null;
-  return <SavedScreen />;
+  return <NamedThreadSaved />;
+}
+
+/** Mounted only once signed in, so the static page never waits on its address. */
+function NamedThreadSaved() {
+  return <SavedScreen thread={useNamedThread()} />;
 }

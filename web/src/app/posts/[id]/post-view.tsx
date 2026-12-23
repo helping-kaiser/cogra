@@ -57,7 +57,7 @@ import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
-import { backFor, postOrigin } from "@/lib/ui/back-origin";
+import { backFor, parseDraftOrigin, postOrigin } from "@/lib/ui/back-origin";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamDoorHref } from "@/lib/reel/stream-door";
 import { hasHeldReply } from "@/lib/compose/reply-hold";
@@ -390,7 +390,9 @@ export function PostView({
     // the address at once (above), and the stream must still know it.
     router.replace(
       streamDoorHref(postId, {
-        from,
+        // No rule names the stream's way back to a draft: it opens as from no
+        // origin (ComposeDetailsReused.md:19 names the post's arrow alone).
+        from: parseDraftOrigin(from) === null ? from : null,
         comment: headRow ? null : landOn,
         reply: headRow ? false : aimReply,
         editing: resumeEdit,

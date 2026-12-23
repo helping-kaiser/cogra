@@ -93,6 +93,7 @@ import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
 import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import { useNamedThread, useThreadArrival, useThreadOverList } from "@/app/comments/thread-over-list";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
@@ -618,8 +619,13 @@ export function FeedView({
   // The way back of the guest's ask raised over the sheet brings the sheet too
   // (GuestGate.md:35).
   const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? null);
-  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null);
+  // So does the way back of a door followed in it (PostDetail.md:77).
+  const arrival = useThreadArrival(reader, (list) => list === FROM, useNamedThread());
+  const raised = useThreadOverList(reader, FROM, beneathAsk === null ? arrival : null, () =>
+    posts.filter((item) => !hides(item)),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
   // What the raised thread last said its length was, and which post's it is:
   // one sheet answers whichever count was tapped, so the number it reports
   // belongs to that card alone and not to whatever card is drawn next.
@@ -1352,9 +1358,11 @@ export function FeedView({
           post={commentsPost}
           store={store}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from the feed.
+          // Its doors come back to it, over the feed.
           from={FROM}
-          resume={beneathAsk?.thread ?? null}
+          overList
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
     </main>
