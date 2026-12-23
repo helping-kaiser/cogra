@@ -118,6 +118,11 @@ class RestoreFormTest {
         "That didn't go through. Try again.",
     )
 
+    // Restore.md:59.
+    @Test
+    fun anAccountWithoutABackupReadsSoAboveTheButton() =
+        aLineAboveTheButton(RestoreResult.NoBackup, "There's no backup on the server to open.")
+
     // Restore.md:23, 25, 47.
     @Test
     fun theWaitingButtonRenamesAtTwoHundredMillisecondsAndNeverSpinsOrDims() {
