@@ -602,7 +602,9 @@ reader then closed stays closed on the way back to that history entry
 address, which the router may answer from what it rendered before. The page
 heeds it only where the browser already stands at the address it is rendered
 for: the router renders a door's page before that page's entry stands, and the
-entry still on screen speaks for the page the door was pressed on.
+entry still on screen speaks for the page the door was pressed on. On the
+post's page a tapped row that names that same comment asks for the thread again:
+it rises, landed at the comment.
 
 ### Hidden people in an open thread
 
