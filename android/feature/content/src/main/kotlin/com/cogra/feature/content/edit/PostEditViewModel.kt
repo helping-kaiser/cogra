@@ -18,6 +18,7 @@ import com.cogra.domain.content.isDescriptionTooLong
 import com.cogra.domain.content.isPostBodyTooLong
 import com.cogra.domain.content.isSensitiveReasonTooLong
 import com.cogra.domain.content.isTitleTooLong
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -39,6 +40,7 @@ import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.editExpectation
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
+import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
 import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
@@ -59,8 +61,11 @@ import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.ratio
 import com.cogra.feature.content.wizard.refusesTheWholeAct
+import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.signingFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -166,7 +171,7 @@ data class PostEditUiState(
     /** What became of a press that did not go through, the edit standing open (EditCompose.md:77, :79). */
     val fault: SealFault? = null,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     /** One-shot: the edit signed; the caller returns to the post. */
     val saved: Boolean = false,
@@ -763,7 +768,7 @@ class PostEditViewModel @Inject constructor(
     private suspend fun expectation(s: PostEditUiState, postId: String): Expectation? {
         val refs = s.referenceSection
         val ids = listOf(postId) + (refs.adds + refs.removes).map { it.targetId }
-        val graphIds = when (val read = content.graphIds(ids)) {
+        val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -775,7 +780,7 @@ class PostEditViewModel @Inject constructor(
         // are held to the digests this device computed (PayloadExpectation.kt).
         val record = if (s.recordStaged) {
             val sent = sentContent(s)
-            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown)) {
+            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown).faultAsAnswer()) {
                 is Outcome.Success -> read.value
                 is Outcome.Refused -> return null.also { refuse(read.errors) }
                 is Outcome.Failed -> return null.also { failTransport() }
@@ -804,7 +809,7 @@ class PostEditViewModel @Inject constructor(
                 countChanged = false,
                 refusal = null,
                 bugNotice = false,
-                signingFailed = false,
+                fault = null,
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
                 referenceSection = it.referenceSection.withoutErrors(),
@@ -884,7 +889,7 @@ class PostEditViewModel @Inject constructor(
             sensitive = sent.sensitive,
             sensitiveReason = sent.sensitiveReason,
             pDirected = s.pick,
-        )
+        ).faultAsAnswer()
         return when (outcome) {
             is Outcome.Success -> outcome.value.writes
             is Outcome.Refused -> null.also { refuseRecord(postId, outcome.errors) }
@@ -908,9 +913,9 @@ class PostEditViewModel @Inject constructor(
     private fun staged(
         outcome: Outcome<List<PreparedWriteView>>,
         onRefused: (List<UserError>) -> Unit,
-    ): List<PreparedWriteView>? = when (outcome) {
-        is Outcome.Success -> outcome.value
-        is Outcome.Refused -> null.also { onRefused(outcome.errors) }
+    ): List<PreparedWriteView>? = when (val told = outcome.faultAsAnswer()) {
+        is Outcome.Success -> told.value
+        is Outcome.Refused -> null.also { onRefused(told.errors) }
         is Outcome.Failed -> null.also { failTransport() }
     }
 
@@ -920,10 +925,11 @@ class PostEditViewModel @Inject constructor(
         } catch (_: NoActorKeyException) {
             return end { it.copy(keyAbsent = true) }
         }
-        if (results.all { it is WriteResult.Done }) {
-            end { it.copy(saved = true) }
-        } else {
-            end { it.copy(signingFailed = true) }
+        when {
+            results.all { it is WriteResult.Done } -> end { it.copy(saved = true) }
+            // A batch that ran out is refused whole: Retry prepares it anew.
+            results.any { it.expired() } -> end { it.standing(SealFault.NotThrough) }
+            else -> end { it.standing(signingFaultOf(results, emptyList())) }
         }
     }
 
@@ -935,33 +941,44 @@ class PostEditViewModel @Inject constructor(
 
     /**
      * A refusal from the edit record: the write rule's notice; a refusal of
-     * the whole act says its piece once (F2); any other — an act refused
+     * the whole act, its line and Retry (EditCompose.md:79); any other — an act refused
      * whose target landed — is the bug's notice in the commit's place, never
      * the server's words (EditCompose.md:119, :129).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
-        when {
-            isWriteRule(errors) -> st.copy(writeRuleRefused = true)
-            refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
-            else -> st.copy(bugNotice = true)
+        val fault = sealFaultOf(errors, emptyList())
+        if (fault == SealFault.Bug && refusesTheWholeAct(errors)) {
+            st.copy(refusal = errors.firstOrNull()?.message)
+        } else {
+            st.standing(fault)
         }
     }
 
-    /** A standalone Tag's refusal lands on its chip; a withdrawal's, on its own. */
+    /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
+    private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
+        SealFault.WriteRule -> copy(writeRuleRefused = true)
+        SealFault.Offline, SealFault.NotThrough -> copy(fault = fault)
+        SealFault.Bug, is SealFault.Row -> copy(bugNotice = true)
+    }
+
+    /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */
     private fun refuseTag(name: String, errors: List<UserError>) = end { st ->
         if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
+        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
         val (section, unplaced) = st.tagSection.withError(name, errors.firstOrNull()?.message)
         st.copy(tagSection = section, refusal = unplaced)
     }
 
-    /** A standalone Reference's refusal lands on its chip; a withdrawal's, on its own. */
+    /** A standalone Reference's refusal, read as [refuseTag] reads a tag's. */
     private fun refuseReference(targetId: String, errors: List<UserError>) = end { st ->
         if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
+        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
         val (section, unplaced) = st.referenceSection.withError(targetId, errors.firstOrNull()?.message)
         st.copy(referenceSection = section, refusal = unplaced)
     }
 
-    private fun failTransport() = end { it.copy(transportFailed = true) }
+    /** No answer reached the edit: its line and Retry (EditCompose.md:77). */
+    private fun failTransport() = end { it.standing(SealFault.Offline) }
 
     companion object {
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */

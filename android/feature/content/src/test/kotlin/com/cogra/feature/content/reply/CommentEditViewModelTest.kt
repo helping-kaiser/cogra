@@ -583,7 +583,7 @@ class CommentEditViewModelTest {
         vm.onSign()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(vm.state.value.fault).isEqualTo(SealFault.Offline)
         assertThat(vm.state.value.submitting).isFalse()
         assertThat(vm.state.value.saved).isFalse()
     }

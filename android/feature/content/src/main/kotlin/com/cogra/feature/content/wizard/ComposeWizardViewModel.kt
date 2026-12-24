@@ -16,6 +16,7 @@ import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.compose.fateOf
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.faultClasses
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
@@ -824,9 +825,9 @@ class ComposeWizardViewModel @Inject constructor(
      * failed — already reported.
      */
     private suspend fun citedGraphIds(references: List<ReferenceClaim>): Map<String, String>? =
-        when (val read = content.graphIds(references.map { it.targetId })) {
+        when (val read = content.graphIds(references.map { it.targetId }).faultAsAnswer()) {
             is Outcome.Success -> read.value
-            is Outcome.Refused -> null.also { fail(SealFault.Bug) }
+            is Outcome.Refused -> null.also { fail(sealFaultOf(read.errors, emptyList())) }
             is Outcome.Failed -> null.also { fail(SealFault.Offline) }
         }
 
@@ -849,9 +850,9 @@ class ComposeWizardViewModel @Inject constructor(
         val own = current.picked.mapNotNull { asset ->
             (asset.upload as? AssetUpload.Done)?.let { done -> done.known?.let { done.mediaId to it } }
         }.toMap()
-        val ledger = when (val read = media.ledgerFor(sent.attachments, own)) {
+        val ledger = when (val read = media.ledgerFor(sent.attachments, own).faultAsAnswer()) {
             is Outcome.Success -> read.value
-            is Outcome.Refused -> return null.also { fail(SealFault.Bug) }
+            is Outcome.Refused -> return null.also { fail(sealFaultOf(read.errors, emptyList())) }
             is Outcome.Failed -> return null.also { fail(SealFault.Offline) }
         }
         val payload = contentExpectation(node, sent, ContentShape.POST, ledger)
@@ -985,9 +986,7 @@ class ComposeWizardViewModel @Inject constructor(
             else -> {
                 // The draft keeps the attempt, so the Retry asks THIS signing again.
                 keepDraft()
-                // A refusal reads by its codes; anything else never answered.
-                val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
-                fail(refused?.let { sealFaultOf(it.errors, current.referenceSection.references) } ?: SealFault.Offline)
+                fail(signingFaultOf(results, current.referenceSection.references))
             }
         }
     }
@@ -1120,5 +1119,5 @@ internal fun attachmentFieldIndex(field: List<String>?): Int? =
     field?.takeIf { it.size >= 2 && it[0] == "attachments" }?.getOrNull(1)?.toIntOrNull()
 
 /** Whether one signing result is the expiry the calm notice speaks for. */
-private fun WriteResult.expired(): Boolean =
+internal fun WriteResult.expired(): Boolean =
     this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }

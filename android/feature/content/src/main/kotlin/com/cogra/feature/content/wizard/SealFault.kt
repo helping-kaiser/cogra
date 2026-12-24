@@ -2,6 +2,9 @@ package com.cogra.feature.content.wizard
 
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.UserError
+import com.cogra.domain.signing.WriteResult
+import com.cogra.domain.signing.answeredNo
+import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.stance.isWriteRule
 import com.cogra.feature.content.ReferenceRow
 import com.cogra.feature.content.referenceFieldIndex
@@ -22,7 +25,8 @@ import com.cogra.feature.content.referenceFieldIndex
  *   so this is a cited post or comment that never landed — said on its row;
  * - ANY OTHER refusal of a staged act: a bug the picking stage should have
  *   blocked — the notice in the bug's own words, and no row marked.
- * And [Offline]: no answer reached the seal at all.
+ * A refusal of the WHOLE act is none of the three: [NotThrough], its own line
+ * and Retry. And [Offline]: no answer reached the seal at all.
  */
 sealed interface SealFault {
     /** No answer reached the seal — the fault line and Retry take the commit's place. */
@@ -55,7 +59,20 @@ fun sealFaultOf(errors: List<UserError>, references: List<ReferenceRow>): SealFa
             return SealFault.Row(reference.targetId)
         }
     }
-    return SealFault.Bug
+    return if (refusesWholeAct(errors)) SealFault.NotThrough else SealFault.Bug
+}
+
+/**
+ * What a signing that did not finish reads as: a refusal by its codes, else by
+ * whether anything answered at all (NetworkError.md:5, :7).
+ */
+internal fun signingFaultOf(results: List<WriteResult>, references: List<ReferenceRow>): SealFault {
+    val refused = results.filterIsInstance<WriteResult.Refused>().flatMap { it.errors }
+    return when {
+        refused.isNotEmpty() -> sealFaultOf(refused, references)
+        results.answeredNo() -> SealFault.NotThrough
+        else -> SealFault.Offline
+    }
 }
 
 /**

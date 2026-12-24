@@ -525,18 +525,13 @@ private val PAD_BOTTOM_INSET = 24.dp
 /**
  * The one line the wizard shows when a submit did not go through.
  *
- * A refusal the server placed on a field is already drawn on that field;
- * this is for the ones that named nothing, and for the two failures that
- * are about the attempt rather than the content.
+ * A refusal the server placed on a field is already drawn on that field; this
+ * is for the ones that named nothing. A signing that did not go through is the
+ * seal's own line (ReplySeal.md:19), and a failed upload is the row's
+ * (ReplyPictures.md, ReplyVideoFailed.md) and the seal's gate
+ * (ReplySealUploadFailed.md) alone.
  */
-internal fun ReplyWizardState.problem(): String? = when {
-    refusal != null -> refusal
-    transportFailed -> "That could not reach the server. Try again."
-    signingFailed -> "That could not be signed. Try again."
-    // A failed upload is the row's line (ReplyPictures.md, ReplyVideoFailed.md)
-    // and the seal's gate (ReplySealUploadFailed.md) alone: no third sentence.
-    else -> null
-}
+internal fun ReplyWizardState.problem(): String? = refusal
 
 /** The staged citation being tuned, if any, in its pair sheet (`RefPair`). */
 @Composable

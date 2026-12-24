@@ -90,6 +90,7 @@ import com.cogra.feature.content.edit.isClip
 import com.cogra.feature.content.edit.label
 import com.cogra.feature.content.edit.signLabel
 import com.cogra.feature.content.edit.withdrawn
+import com.cogra.feature.content.wizard.EditFaultFoot
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.SealFault
@@ -677,7 +678,7 @@ private fun FactRows(state: CommentEditState, actions: CommentEditActions, facts
 
 /**
  * The foot: the gate over the count over the commit — or, in the commit's
- * place, the write rule's notice or the bug notice (CommentEdit.md).
+ * place, the write rule's notice, the bug notice or the fault line (CommentEdit.md).
  */
 @Composable
 private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswer: Boolean) {
@@ -716,6 +717,13 @@ private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswe
             testTagPrefix = "comment_edit",
         )
         state.fault == SealFault.Bug -> BugNotice(actions)
+        // CommentEdit.md:135, :137: the acts footer stays above, and the line and Retry take the commit's place.
+        state.fault == SealFault.Offline || state.fault == SealFault.NotThrough -> EditFaultFoot(
+            refused = state.fault == SealFault.NotThrough,
+            onRetry = actions.onSign,
+            retryEnabled = state.canSign,
+            fault = COMMENT_EDIT / "fault",
+        )
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading; a
         // press while the signing is out is refused without the button
@@ -798,10 +806,9 @@ private fun CommentEditSheets(state: CommentEditState, actions: CommentEditActio
 /** `CommentEdit`'s registered prefix: both comment edit boards (seam 248). */
 internal val COMMENT_EDIT = DataNode("commentEdit")
 
-/** The one line the edit shows when a submit did not go through. */
+/** The one line the edit shows when it could not be read. */
 internal fun CommentEditState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
-    signingFailed -> "That could not be signed. Try again."
     else -> null
 }

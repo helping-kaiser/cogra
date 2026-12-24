@@ -104,12 +104,13 @@ data class CommentEditState(
     val countChanged: Boolean = false,
     /**
      * What became of a refused press (`SealFault`): the write rule's notice,
-     * one citation that never landed, or the bug notice. Null at rest.
+     * one citation that never landed, the bug notice, or the fault line with
+     * Retry (CommentEdit.md:135, :137). Null at rest.
      */
     val fault: SealFault? = null,
     val keyAbsent: Boolean = false,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     val saved: Boolean = false,
     /**

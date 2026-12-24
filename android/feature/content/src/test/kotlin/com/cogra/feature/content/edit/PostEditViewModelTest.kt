@@ -47,6 +47,7 @@ import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTopicClaim
 import com.cogra.feature.content.TagCall
 import com.cogra.feature.content.editableRow
+import com.cogra.feature.content.wizard.SealFault
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -600,7 +601,7 @@ class PostEditViewModelTest {
         val vm = opened()
         vm.onBodyChange("Reworded")
         vm.signed()
-        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(vm.state.value.fault).isEqualTo(SealFault.Offline)
         assertThat(vm.state.value.refusal).isNull()
     }
 

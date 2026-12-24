@@ -260,6 +260,7 @@
     <string name="content_remove_removing">Removing…</string>
     <!-- Not through (RemoveConfirm.md:13): above the pair; Remove reads Retry. -->
     <string name="content_remove_not_sent">That didn\'t send. Try again.</string>
+    <string name="content_remove_not_through">That didn\'t go through. Try again.</string>
     <string name="content_error_empty_body">The post needs a body.</string>
     <string name="content_error_title_too_long">A title is at most 100 characters.</string>
     <string name="content_error_description_too_long">A description is at most 500 characters.</string>

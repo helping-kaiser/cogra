@@ -7,6 +7,7 @@ import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.UserError
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.map
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
@@ -50,7 +51,9 @@ import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.signingFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -449,7 +452,17 @@ class CommentEditViewModel @Inject constructor(
             if (results.all { it is WriteResult.Done }) {
                 end { it.copy(saved = true) }
             } else {
-                end { it.copy(signingFailed = true) }
+                // A batch that ran out is refused whole: Retry prepares it anew.
+                val ranOut = results.any { it.expired() }
+                end {
+                    it.copy(
+                        fault = if (ranOut) {
+                            SealFault.NotThrough
+                        } else {
+                            signingFaultOf(results, it.referenceSection.references)
+                        },
+                    )
+                }
             }
         }
     }
@@ -463,7 +476,6 @@ class CommentEditViewModel @Inject constructor(
                 countChanged = false,
                 fault = null,
                 refusal = null,
-                signingFailed = false,
                 keyAbsent = false,
                 transportFailed = false,
             )
@@ -524,11 +536,12 @@ class CommentEditViewModel @Inject constructor(
         return writes
     }
 
-    private fun staged(outcome: Outcome<List<PreparedWriteView>>): List<PreparedWriteView>? = when (outcome) {
-        is Outcome.Success -> outcome.value
-        is Outcome.Refused -> null.also { refuse(outcome.errors) }
-        is Outcome.Failed -> null.also { failTransport() }
-    }
+    private fun staged(outcome: Outcome<List<PreparedWriteView>>): List<PreparedWriteView>? =
+        when (val told = outcome.faultAsAnswer()) {
+            is Outcome.Success -> told.value
+            is Outcome.Refused -> null.also { refuse(told.errors) }
+            is Outcome.Failed -> null.also { failTransport() }
+        }
 
     /**
      * The acts card as the intent check reads it (Intent.kt): the L1 ids of
@@ -540,7 +553,7 @@ class CommentEditViewModel @Inject constructor(
         val parent = parentOf(current.commentId) ?: return null
         val refs = current.referenceSection
         val ids = listOf(current.commentId, parent) + (refs.adds + refs.removes).map { it.targetId }
-        val graphIds = when (val read = content.graphIds(ids)) {
+        val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -564,11 +577,12 @@ class CommentEditViewModel @Inject constructor(
     }
 
     /** The node the comment answers. Null once the read failed — already reported. */
-    private suspend fun parentOf(commentId: String): String? = when (val read = content.commentAnswers(commentId)) {
-        is Outcome.Success -> read.value ?: null.also { failTransport() }
-        is Outcome.Refused -> null.also { refuse(read.errors) }
-        is Outcome.Failed -> null.also { failTransport() }
-    }
+    private suspend fun parentOf(commentId: String): String? =
+        when (val read = content.commentAnswers(commentId).faultAsAnswer()) {
+            is Outcome.Success -> read.value ?: null.also { failTransport() }
+            is Outcome.Refused -> null.also { refuse(read.errors) }
+            is Outcome.Failed -> null.also { failTransport() }
+        }
 
     /**
      * The record's payload as complete state: the bytes uploaded here are
@@ -578,7 +592,7 @@ class CommentEditViewModel @Inject constructor(
      */
     private suspend fun contentExpected(current: CommentEditState): ExpectedContent? {
         val sent = sentContent(current)
-        val ledger = when (val read = media.ledgerFor(sent.attachments, current.gallery.ownKnown)) {
+        val ledger = when (val read = media.ledgerFor(sent.attachments, current.gallery.ownKnown).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -613,13 +627,15 @@ class CommentEditViewModel @Inject constructor(
     /**
      * A refusal, read the way the edit draws it (`SealFault`): the write
      * rule's notice, the one citation whose target never landed — said on its
-     * row — or the bug notice for any other refused act (CommentEdit.md).
+     * row —, the refusal of the whole act (CommentEdit.md:137), or the bug notice
+     * for any other refused act (CommentEdit.md).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
         st.copy(fault = sealFaultOf(errors, st.referenceSection.references))
     }
 
-    private fun failTransport() = end { it.copy(transportFailed = true) }
+    /** No answer reached the edit: its line and Retry (CommentEdit.md:135). */
+    private fun failTransport() = end { it.copy(fault = SealFault.Offline) }
 
     companion object {
         /** A Tag at (0,0) — both parameters at this value — is how a topic is taken off (hashtag.md §4). */

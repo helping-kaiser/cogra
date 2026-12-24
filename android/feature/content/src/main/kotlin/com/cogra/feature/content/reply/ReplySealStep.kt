@@ -50,6 +50,8 @@ import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
@@ -72,6 +74,7 @@ import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
+import com.cogra.feature.content.wizard.SealFaultFoot
 import com.cogra.feature.content.wizard.sealLabel
 import com.cogra.feature.content.wizard.uploadsLimited
 
@@ -221,13 +224,25 @@ internal fun ColumnScope.ReplySealActions(
                 testTag = "reply_seal_uploading",
             )
         }
-        CograButton(
-            text = "Sign comment",
-            onClick = onSign,
-            enabled = state.canSign,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "reply_sign",
-        )
+        val faultLine = state.sealFaultLine()
+        if (faultLine != null) {
+            // ReplySeal.md:19: the line and Retry in Sign comment's place, Back under them.
+            SealFaultFoot(
+                line = faultLine,
+                onRetry = onSign,
+                lineTag = "reply_seal_fault",
+                retryTag = "reply_retry",
+                retryEnabled = state.canSign,
+            )
+        } else {
+            CograButton(
+                text = "Sign comment",
+                onClick = onSign,
+                enabled = state.canSign,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "reply_sign",
+            )
+        }
         CograButton(
             text = "Back",
             onClick = onBack,
@@ -236,6 +251,13 @@ internal fun ColumnScope.ReplySealActions(
             testTag = "reply_seal_back",
         )
     }
+}
+
+/** Why the last signing did not go through: an answered no, or no answer (NetworkError.md:5, :7). */
+private fun ReplyWizardState.sealFaultLine(): String? = when {
+    notThrough -> SEAL_NOT_THROUGH_LINE
+    transportFailed || signingFailed -> SEAL_OFFLINE_LINE
+    else -> null
 }
 
 /**

@@ -77,8 +77,10 @@ import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TopicEntry
 import com.cogra.feature.content.parkedPadPlacement
 import com.cogra.feature.content.toItem
+import com.cogra.feature.content.wizard.EditFaultFoot
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
+import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.SensitiveSheet
 import com.cogra.feature.content.wizard.WizardBody
 import com.cogra.feature.content.wizard.WizardFooter
@@ -505,7 +507,7 @@ private fun PostEditColumn(
 
 /**
  * The foot: the gate over the count over the commit — or, in the commit's
- * place, the key-absent seal or the write rule's notice.
+ * place, the key-absent seal, a notice or the fault line.
  */
 @Composable
 private fun EditFoot(
@@ -554,6 +556,13 @@ private fun EditFoot(
             discardLabel = "Discard the edit",
             onDiscard = actions.onDiscardAsked,
             tags = SealBugTags("post_edit_bug", "post_edit_try_again", "post_edit_report", "post_edit_discard"),
+        )
+        // EditCompose.md:77, :79: the acts footer stays above, and the line and Retry take the commit's place.
+        state.fault != null -> EditFaultFoot(
+            refused = state.fault == SealFault.NotThrough,
+            onRetry = actions.onSign,
+            retryEnabled = state.canSign,
+            fault = POST_EDIT / "fault",
         )
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading;
@@ -904,11 +913,10 @@ internal fun EditPicture.describeItem(): MediaItem = when (this) {
 /** A clip takes one description, read as the video's (DescribeSheet's other shape). */
 internal fun EditPicture.isClip(): Boolean = this is EditPicture.Kept && asset.isVideo
 
-/** The one line the edit shows when a submit did not go through. */
+/** The one line the edit shows when it could not be read, or its address is not verified. */
 internal fun PostEditUiState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "Can't reach the server. Check the connection and retry."
-    signingFailed -> "Signing did not finish — the write stays pending."
     else -> null
 }
 
