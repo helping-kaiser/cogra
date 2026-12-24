@@ -5,59 +5,28 @@
 //! the prepare surface owns — empty updates, the display-name clear,
 //! serialization, and the missing anchor.
 
-use api::l1::{L1Boundary, StandInBoundary};
 use api::prepare::{Gesture, Target};
 use api::profile::{self, ProfileError, ProfileUpdateDraft};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
-use l1_standin::{StandIn, StandInConfig};
 use postgres_store::staged::{self, PreSignedParts};
 use postgres_store::{genesis, mirror, profile as profile_store};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
+mod rig;
+use rig::service::{GC, STAGING, ServiceRig};
 
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-}
-
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-        }
-    }
-
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
+impl ServiceRig {
+    /// A funded actor with its first profile version, whose Registration
+    /// has not landed.
+    async fn profiled_actor(&self, handle: &str) -> (Uuid, ActorKey) {
+        let (id, key) = self.funded_actor(handle).await;
         let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
         genesis::insert_profile_version(&mut conn, id, handle, None)
             .await
             .expect("seed profile");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
         (id, key)
     }
 
@@ -66,7 +35,7 @@ impl Rig {
     /// carries the admission's pre-PCE payload shape (empty here), so
     /// the profile promotion must skip it.
     async fn registered_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let (id, key) = self.funded_actor(handle).await;
+        let (id, key) = self.profiled_actor(handle).await;
         let prepared = api::prepare::prepare(
             &self.boundary,
             &self.pool,
@@ -92,67 +61,6 @@ impl Rig {
         self.sign_and_relay(prepared.id, &key).await;
         self.close_and_ingest().await;
         (id, key)
-    }
-
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal);
-        let parts = PreSignedParts::from(&pre);
-        let sealed = api::relay::submit_pre_signed(&self.boundary, &self.pool, id, parts)
-            .await
-            .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    async fn close_and_ingest(&self) {
-        let outcome = self.close_and_ingest_raw().await;
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "confirm-side promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-    }
-
-    async fn close_and_ingest_raw(&self) -> api::ingest::IngestOutcome {
-        self.standin.close_epoch().await.expect("closes");
-        api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests")
-    }
-
-    /// The first half of an ingestion pass alone: every epoch since the
-    /// cursor mirrored and its staged writes marked landed, without the
-    /// confirm-side promotions `ingest::ingest_pending` runs only once
-    /// every epoch is in. A request served between the two halves — or
-    /// after a profile promotion that failed — finds the update's record
-    /// in the mirror and its write landed, while its version row is still
-    /// pending. Returns the promoted writes, for the late promotion.
-    async fn close_and_mirror_unpromoted(&self) -> Vec<staged::PromotedWrite> {
-        self.standin.close_epoch().await.expect("closes");
-        let cursor = mirror::last_ingested_epoch(&self.pool)
-            .await
-            .expect("reads cursor");
-        let packages = self
-            .boundary
-            .epochs_since(cursor)
-            .await
-            .expect("reads epochs");
-        let mut promoted = Vec::new();
-        for package in &packages {
-            mirror::ingest_epoch(&self.pool, package)
-                .await
-                .expect("mirrors");
-            promoted.extend(
-                staged::promote_landed(&self.pool, package.epoch)
-                    .await
-                    .expect("promotes"),
-            );
-        }
-        promoted
     }
 
     /// The second half of the pass: the confirm-side promotions of writes
@@ -220,7 +128,7 @@ fn draft(
 /// ´claim:profile:an-update-lands-a-merged-version-and-its-envelope´
 #[sqlx::test(migrations = "../../migrations")]
 async fn profile_update_lands_a_merged_version_row(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     assert_eq!(rig.version_count(actor).await, 1);
     assert_eq!(rig.payload_count().await, 0);
@@ -247,7 +155,7 @@ async fn profile_update_lands_a_merged_version_row(pool: PgPool) {
 /// ´claim:profile:updates-chain-and-merge-per-field´
 #[sqlx::test(migrations = "../../migrations")]
 async fn second_update_chains_behind_the_head_and_merges(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     rig.land_update(
         actor,
@@ -299,7 +207,7 @@ async fn second_update_chains_behind_the_head_and_merges(pool: PgPool) {
 /// ´claim:profile:a-failed-promotion-names-itself´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_failed_promotion_rides_the_ingestion_outcome(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let prepared = rig
         .update(actor, draft(Some("Ada L"), None, None))
@@ -341,7 +249,7 @@ async fn a_failed_promotion_rides_the_ingestion_outcome(pool: PgPool) {
 /// ´claim:profile:a-stranded-update-is-promoted-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_update_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let stranded = rig
         .update(actor, draft(Some("Ada L"), Some("First bio"), None))
@@ -394,7 +302,7 @@ async fn current(pool: &PgPool, actor: Uuid) -> profile_store::ProfileVersion {
 /// ´claim:profile:a-signed-update-is-served-pending-until-it-lands´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_signed_update_is_served_pending_until_it_lands(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     rig.land_update(actor, &key, draft(None, None, Some("https://ada.example")))
         .await;
@@ -451,7 +359,7 @@ async fn a_signed_update_is_served_pending_until_it_lands(pool: PgPool) {
 /// ´claim:profile:a-retried-pre-sign-stages-one-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_retried_pre_sign_stages_one_row(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let prepared = rig
         .update(actor, draft(Some("Ada L"), None, None))
@@ -477,7 +385,7 @@ async fn a_retried_pre_sign_stages_one_row(pool: PgPool) {
 /// ´claim:profile:a-reaped-update-stages-no-pending-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_update_reaped_before_its_staging_stages_no_pending_row(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let prepared = rig
         .update(actor, draft(Some("Secret Name"), None, None))
@@ -531,7 +439,7 @@ async fn an_update_reaped_before_its_staging_stages_no_pending_row(pool: PgPool)
 /// ´claim:profile:an-expired-update-falls-back-to-the-previous-version´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_expired_update_falls_back_to_the_previous_version(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     rig.land_update(actor, &key, draft(None, Some("Landed bio"), None))
         .await;
@@ -567,7 +475,7 @@ async fn an_expired_update_falls_back_to_the_previous_version(pool: PgPool) {
 /// ´claim:profile:an-update-landing-after-expiry-still-lands´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_update_landing_after_expiry_still_lands(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let prepared = rig
         .update(actor, draft(Some("Ada L"), None, None))
@@ -604,7 +512,7 @@ async fn an_update_landing_after_expiry_still_lands(pool: PgPool) {
 /// ´claim:profile:an-unwritten-late-update-is-written-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_update_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let prepared = rig
         .update(actor, draft(Some("Ada L"), None, None))
@@ -672,7 +580,7 @@ async fn an_update_landing_after_expiry_left_unwritten_is_written_by_the_next_pa
 /// ´claim:profile:an-empty-update-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn refuses_an_empty_update(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _key) = rig.registered_actor("ada").await;
     match rig.update(actor, draft(None, None, None)).await {
         Err(ProfileError::BadInput { field, .. }) => assert_eq!(field, "input"),
@@ -684,7 +592,7 @@ async fn refuses_an_empty_update(pool: PgPool) {
 /// ´claim:profile:a-display-name-cannot-be-cleared´
 #[sqlx::test(migrations = "../../migrations")]
 async fn refuses_the_display_name_clear(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _key) = rig.registered_actor("ada").await;
     match rig.update(actor, draft(Some(""), None, None)).await {
         Err(ProfileError::BadInput { field, .. }) => assert_eq!(field, "displayName"),
@@ -706,7 +614,7 @@ async fn refuses_the_display_name_clear(pool: PgPool) {
 /// ´claim:profile:the-text-fields-answer-to-their-own-caps´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_text_fields_are_capped_at_their_own_lengths(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
 
     let at_cap = "é".repeat(profile::MAX_DISPLAY_NAME_CHARS);
@@ -745,7 +653,7 @@ async fn the_text_fields_are_capped_at_their_own_lengths(pool: PgPool) {
 /// ´claim:profile:updates-are-serialized-per-profile´
 #[sqlx::test(migrations = "../../migrations")]
 async fn refuses_a_second_in_flight_update(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let first = rig
         .update(actor, draft(None, Some("bio"), None))
@@ -771,7 +679,7 @@ async fn refuses_a_second_in_flight_update(pool: PgPool) {
 /// ´claim:profile:an-unsigned-update-is-superseded´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unsigned_update_is_superseded_by_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("ada").await;
     let abandoned = rig
         .update(actor, draft(None, Some(""), Some("")))
@@ -810,8 +718,8 @@ async fn an_unsigned_update_is_superseded_by_the_next(pool: PgPool) {
 /// ´claim:profile:an-update-needs-its-anchor´
 #[sqlx::test(migrations = "../../migrations")]
 async fn refuses_an_update_without_the_anchoring_registration(pool: PgPool) {
-    let rig = Rig::new(pool).await;
-    let (actor, _key) = rig.funded_actor("ada").await;
+    let rig = ServiceRig::new(pool);
+    let (actor, _key) = rig.profiled_actor("ada").await;
     match rig.update(actor, draft(None, Some("bio"), None)).await {
         Err(ProfileError::Internal(message)) => {
             assert!(message.contains("chain head"), "unexpected: {message}");
@@ -873,7 +781,7 @@ async fn release_when_both_wait(pool: &PgPool, gate: sqlx::Transaction<'static, 
 /// ´claim:profile:concurrent-updates-serialize´
 #[sqlx::test(migrations = "../../migrations")]
 async fn two_profile_updates_prepared_at_once_leave_one_live(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.registered_actor("alice").await;
     let named = |name: &'static str| ProfileUpdateDraft {
         display_name: Some(name.into()),
@@ -992,7 +900,7 @@ mod pictures {
     /// ´claim:profile:a-picture-slot-carries-three-states´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_picture_slot_is_set_then_untouched_then_cleared(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 1).await;
 
@@ -1024,7 +932,7 @@ mod pictures {
     /// ´claim:profile:the-avatar-slot-carries-both-digests´
     #[sqlx::test(migrations = "../../migrations")]
     async fn the_avatar_slot_carries_both_digests(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 5).await;
         let prepared = rig
@@ -1047,7 +955,7 @@ mod pictures {
     /// ´claim:profile:an-avatar-must-be-the-accounts-own-asset´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_picture_slot_refuses_someone_elses_asset(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
         let (stranger, _stranger_key) = rig.registered_actor("mallory").await;
         let theirs = asset(&rig.pool, stranger, 3).await;
@@ -1078,7 +986,7 @@ mod pictures {
     /// ´claim:profile:an-avatar-is-a-still´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_picture_slot_refuses_a_video(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
         let clip = video_asset(&rig.pool, actor, 4).await;
 
@@ -1096,7 +1004,7 @@ mod pictures {
     /// (´claim:profile:an-empty-update-is-refused´)
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_picture_alone_is_enough_to_be_an_update(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 1).await;
         rig.update(actor, with_picture(Some(Some(face))))
@@ -1113,7 +1021,7 @@ mod pictures {
     /// ´claim:profile:a-text-and-a-picture-change-wait-for-each-other´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_text_and_a_picture_change_wait_for_each_other(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 1).await;
 
@@ -1170,7 +1078,7 @@ mod pictures {
     /// ´claim:profile:an-update-builds-on-its-unpromoted-predecessor´
     #[sqlx::test(migrations = "../../migrations")]
     async fn an_update_signed_before_its_predecessor_promotes_builds_on_it(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 1).await;
 
@@ -1230,7 +1138,7 @@ mod pictures {
     /// ´claim:profile:an-expired-change-leaves-nothing-to-inherit´
     #[sqlx::test(migrations = "../../migrations")]
     async fn an_expired_change_leaves_nothing_for_the_next_to_inherit(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 1).await;
         rig.land_update(actor, &key, draft(None, Some("Landed bio"), None))
@@ -1265,7 +1173,7 @@ mod pictures {
     /// ´claim:profile:an-update-signs-only-what-it-changes´
     #[sqlx::test(migrations = "../../migrations")]
     async fn an_update_signs_only_the_fields_it_changes(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
         let face = asset(&rig.pool, actor, 2).await;
         rig.land_update(
