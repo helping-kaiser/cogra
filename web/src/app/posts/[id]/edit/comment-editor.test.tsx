@@ -10,7 +10,7 @@ import type { HeldCommentEdit } from "./comment-editor";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import type { CommentView } from "@/lib/api/content-api";
@@ -27,6 +27,7 @@ import { IDBFactory } from "fake-indexeddb";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { listDidntSignRows, resetDidntSignForTests, sweepDidntSignRows } from "@/lib/didnt-sign/rows";
 import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
+import { SLOW_NETWORK_MS } from "@/lib/ui2/waiting-commit";
 import { CommentEditor } from "./comment-editor";
 
 // The device's upload digest, pinned so the server can echo it (test/media-echo.ts).
@@ -847,7 +848,7 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
   });
 });
 
-// RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:133):
+// RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:139):
 // the batch this edit prepared, never a second prepare beside it.
 describe("CommentEditor — Retry after a signing that did not answer", () => {
   // CommentEdit.md:127: "Sign the edit refuses a second press until the signing
@@ -2076,6 +2077,21 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     expect(sent[0]).toMatchObject({ sensitive: true, sensitiveReason: "A wound." });
     forgetHeldEdits();
   });
+
+  // copy-voice.md:2010, CommentNotFound.md:3-7: `NOT_FOUND` is the surface,
+  // the answer no and never the failure voice, with nothing that retries.
+  it("a_comment_the_server_does_not_know_reads_that_it_does_not_exist", async () => {
+    server.use(gqlLink.query("CommentSelfMark", () => HttpResponse.json({ data: { comment: null } })));
+    const { signer, onLeave } = draw(comment());
+    const title = await screen.findByText("This comment doesn't exist.");
+    expect(title).not.toHaveAttribute("role", "alert");
+    expect(screen.queryByText(/Can't reach the server/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Retry")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("commentEdit.sign")).not.toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("Back to the thread"));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
 });
 
 // DiscardConfirm.md: Nothing is kept. The feed's Resume signs every staged
@@ -2184,12 +2200,75 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 
-  it("the_back_arrow_lets_the_held_press_sign_the_edit_as_it_stands", async () => {
+  // jakob 2026-12-24, question 104: leaving the crop by its arrow drops the press.
+  it("the_back_arrow_drops_the_held_press", async () => {
     const { sent, signer, onSigned } = await aSecondFaceInTheCrop();
     fireEvent.click(screen.getByLabelText("Back to the edit"));
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(save()).toHaveTextContent("Sign the edit");
+    expect(save()).toBeEnabled();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/The count changed/)).not.toBeInTheDocument();
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(covers(sent)).toEqual([[["clip-1", "up-0"]]]);
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
+  // CommentEdit.md:87: the line says the network is slow, so the time the
+  // author spent framing is none of it.
+  it("time_spent_framing_over_a_held_press_never_reads_as_a_slow_network", async () => {
+    const SLOW = "Still signing — the network is slow right now.";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      await aSecondFaceInTheCrop();
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_NETWORK_MS + 1000));
+      fireEvent.click(screen.getByTestId("coverCrop.next"));
+      await settled();
+      expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
+      // From the crop's close it counts as from a press.
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_NETWORK_MS));
+      expect(screen.getByText(SLOW)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // NetworkError.md:11, :25: the line and Retry stand, with no picture open
+  // over them: a crop raised under the lock gives way.
+  it("a_crop_raised_while_the_edit_signs_gives_way_to_no_word_back", async () => {
+    prepared();
+    let answer: (() => void) | null = null;
+    draw(
+      comment([CLIP]),
+      fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              answer = () =>
+                resolve({
+                  kind: "refused",
+                  id: staged.id,
+                  errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+                });
+            }),
+        ),
+      }),
+    );
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    await pressSave();
+    await waitFor(() => expect(answer).not.toBeNull());
+    await pickInto("comment-edit-cover-input", [picture("late.jpg")]);
+    await screen.findByTestId("comment-edit-cover-crop");
+    answer!();
+    await screen.findByText("Can't reach the server — this may or may not have gone through.");
+    expect(screen.queryByTestId("comment-edit-cover-crop")).not.toBeInTheDocument();
+    expect(screen.getByText("Retry")).toBeInTheDocument();
   });
 });
 
@@ -2264,6 +2343,161 @@ describe("CommentEditor — a pair's sheet open over an edit that signs changes 
     expect(screen.getByTestId(chip)).toBeInTheDocument();
     expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
   });
+
+  /** Sign held for one picture's upload, over a comment that carries a tag and a citation. */
+  async function heldOverPairs() {
+    servedCitations([
+      {
+        __typename: "ReferenceClaim",
+        targetId: "l1-ada",
+        support: 0.1,
+        withdrawalCost: 1,
+        rawRelevance: 0.1,
+        rawSupport: 0.1,
+        target: {
+          __typename: "User",
+          id: "ada",
+          handle: "ada",
+          displayName: { __typename: "ModeratedText", value: "ada" },
+        },
+        ...claim,
+      },
+    ]);
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    server.use(
+      stagedWriteState("AWAITING_APPROVAL"),
+      gqlLink.mutation("PrepareTag", () =>
+        HttpResponse.json({
+          data: {
+            prepareTag: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w-tag",
+                  family: "TAG",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const bytes = uploads();
+    const out: { answer: (() => void) | null } = { answer: null };
+    draw(
+      holding(),
+      fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              out.answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+            }),
+        ),
+      }),
+    );
+    await pickInto("comment-edit-media-input", [picture("a.jpg")]);
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    fireEvent.click(save());
+    return { sent, bytes, out };
+  }
+
+  // CommentEdit.md:91: "the count the signing prepared differs from the count
+  // the footer read -> the held press drops … AND NEVER anything is signed":
+  // the footer read is the one the press was made on.
+  it("a_count_that_moved_inside_the_hold_drops_the_press_and_prepares_nothing", async () => {
+    const COUNT_CHANGED = "The count changed while you were editing — check it, then sign again.";
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.click(await screen.findByTestId("comment-edit-tag-0-select"));
+    fireEvent.click(screen.getByTestId("comment-edit-tag-pair-untag"));
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 2 things");
+    await bytes.answer("land");
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(await screen.findByText(COUNT_CHANGED)).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 2 things");
+    expect(save()).toHaveTextContent("Sign the edit");
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    // The press after it signs the count it reads (:93).
+    fireEvent.click(save());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map(mediaIds)).toEqual([["m1", "up-0"]]);
+    expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+  });
+
+  // The commit rests over an edit with no words, so a press held into one drops.
+  it("words_emptied_inside_the_hold_drop_the_press_and_prepare_nothing", async () => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: " " } });
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    await bytes.answer("land");
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(save()).toHaveTextContent("Sign the edit");
+    expect(save()).toBeDisabled();
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    expect(screen.queryByText(/The count changed/)).not.toBeInTheDocument();
+    // Mended, it waits for a press of its own.
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "Mended." } });
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(save()).toBeEnabled();
+    fireEvent.click(save());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.content)).toEqual(["Mended."]);
+  });
+
+  it("words_emptied_and_written_again_inside_the_hold_still_sign", async () => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "" } });
+    await settled();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "Mended." } });
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.content)).toEqual(["Mended."]);
+  });
+
+  // NetworkError.md:11: nothing is free to change once it signs. While the
+  // press is only held, what is open stays open.
+  it.each([
+    ["tag", "comment-edit-tag-0-select", "comment-edit-tag-pair"],
+    ["reference", "comment-edit-reference-0-select", "comment-edit-reference-pair"],
+  ])("a_%s_sheet_open_over_a_held_press_closes_when_the_signing_starts", async (_kind, chip, pair) => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.click(await screen.findByTestId(chip));
+    await settled();
+    expect(screen.getByTestId(pair)).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId(pair)).not.toHaveAttribute("open"));
+    fireEvent.click(screen.getByTestId(`${pair}-done`));
+    expect(sent.map(mediaIds)).toEqual([["m1", "up-0"]]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+    // Free again, the sheet stays down and the edit is what was signed.
+    expect(screen.getByTestId(pair)).not.toHaveAttribute("open");
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+  });
+
+  it("a_describe_sheet_open_over_a_held_press_closes_when_the_signing_starts", async () => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.click(within(screen.getByTestId("commentEdit.pictures.describeRow")).getByRole("button"));
+    const sheet = screen.getByTestId("comment-edit-describe-sheet");
+    fireEvent.change(within(sheet).getByRole("textbox"), { target: { value: "Never confirmed." } });
+    expect(sheet).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(sheet).not.toHaveAttribute("open"));
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent)).not.toContain("Never confirmed.");
+  });
 });
 
 describe("CommentEditor — the reason is what the mark's sheet showed at Done", () => {
@@ -2326,5 +2560,80 @@ describe("CommentEditor — the reason is what the mark's sheet showed at Done",
     // The field stands as it opened, never touched: the stored reason stays.
     done();
     expect(await signedInput()).toMatchObject({ sensitive: true, sensitiveReason: "A dead seabird." });
+  });
+});
+
+// CommentEdit.md:137, :139, NetworkError.md:7, :11: a signing that breaks off on this
+// device ends in the edit's fault, never in a commit that signs for good.
+describe("CommentEditor — a signing that throws", () => {
+  const THROWN = "store full: seed-looking-text";
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  /** An edit whose signing throws; the server says `state` of its write. */
+  function throwing(state: Parameters<typeof stagedWriteState>[0]) {
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    server.use(stagedWriteState(state));
+    const signAgain = vi.fn(async (ids: readonly string[]) =>
+      ids.map((id) => ({ kind: "done" as const, id, state: "RELAYING" as const })),
+    );
+    const signStaged = vi.fn(async (): Promise<WriteResult> => {
+      throw new Error(THROWN);
+    });
+    const { onSigned } = draw(comment([media("m1")]), fakeWriteSigner({ signStaged, signAgain }));
+    return { sent, signAgain, signStaged, onSigned };
+  }
+  async function pressed() {
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    await pressSave();
+  }
+  async function readsTheFaultAndRetrySignsTheSame(edit: ReturnType<typeof throwing>) {
+    await screen.findByText("That didn't go through. Try again.");
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    expect(screen.getByTestId("comment-edit-fields")).not.toHaveAttribute("inert");
+    // Said once in the console, by its kind and never its words.
+    expect(warn.mock.calls.flat().join("\n")).toContain("(Error)");
+    expect(warn.mock.calls.flat().join("\n")).not.toContain(THROWN);
+    fireEvent.click(screen.getByTestId("commentEdit.fault.retry"));
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(edit.signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything());
+    expect(edit.signStaged).toHaveBeenCalledTimes(1);
+    expect(edit.sent).toHaveLength(1);
+  }
+
+  it("a_signing_that_throws_at_the_press_reads_the_fault_and_retry_signs_the_same_edit", async () => {
+    const edit = throwing("AWAITING_PRE_SIGN");
+    await pressed();
+    await readsTheFaultAndRetrySignsTheSame(edit);
+  });
+
+  it("a_signing_that_throws_after_a_held_press_reads_the_fault_and_retry_signs_the_same_edit", async () => {
+    const bytes = uploads();
+    const edit = throwing("AWAITING_PRE_SIGN");
+    await pickInto("comment-edit-media-input", [picture("a.jpg")]);
+    await pressSave();
+    await bytes.answer("land");
+    await readsTheFaultAndRetrySignsTheSame(edit);
+    expect(edit.sent.map(mediaIds)).toEqual([["m1", "up-0"]]);
+  });
+
+  it("a_signing_that_throws_once_its_approval_was_taken_closes_as_a_signed_edit", async () => {
+    const { sent, onSigned } = throwing("RELAYING");
+    await pressed();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("a_signing_that_throws_while_its_approval_is_unconfirmed_reads_no_word_back", async () => {
+    const { onSigned } = throwing("APPROVAL_UNCONFIRMED");
+    await pressed();
+    await screen.findByText("Can't reach the server — this may or may not have gone through.");
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Close");
+    expect(screen.getByTestId("comment-edit-fields")).toHaveAttribute("inert");
+    expect(onSigned).not.toHaveBeenCalled();
   });
 });
