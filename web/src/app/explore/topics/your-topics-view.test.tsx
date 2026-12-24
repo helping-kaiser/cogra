@@ -4,12 +4,15 @@
 // is the server's fold to test (`User.heldTopics`); the page's duty is to ask
 // for the held set and draw it as served.
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
+import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { byNode } from "@/test/data-node";
+import { intersect } from "@/test/media-env";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
@@ -224,5 +227,38 @@ describe("Your topics", () => {
     fireEvent.click(screen.getByTestId("your-topics-retry"));
     await screen.findByTestId("your-topics-list");
     expect(rowNames()).toHaveLength(5);
+  });
+
+  // Feed.md:25, the rule on every list: the rows stay, and the quiet line with
+  // its inline Retry ends them.
+  it("your_topics_a_next_page_that_did_not_arrive_ends_the_list_with_the_quiet_line_and_retry_asks_it_again", async () => {
+    let down = true;
+    server.use(
+      gqlLink.query("HeldTopics", ({ variables }) => {
+        if (variables.after === null) return HttpResponse.json(page(BOARD.slice(0, 3), "next"));
+        return down
+          ? HttpResponse.json({ data: null, errors: [{ message: "down", extensions: { code: "INTERNAL" } }] })
+          : HttpResponse.json(page(BOARD.slice(3)));
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    onTestFinished(() => scroller.remove());
+    renderWithProviders(
+      <ScrollHostProvider value={{ current: scroller }}>
+        <YourTopicsView />
+      </ScrollHostProvider>,
+      { store: signedIn() },
+    );
+    await screen.findByTestId("your-topics-list");
+    intersect(true);
+    const line = await screen.findByTestId("your-topics-more-failed");
+    const retry = expectQuietMoreFault(line, "your-topics-more-retry");
+    expect(rowNames()).toEqual(["saltmaps", "coastroad", "fieldnotes"]);
+    expectAfter(screen.getByTestId(byNode("yourTags.heldTag", "fieldnotes")), line);
+    down = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(rowNames()).toHaveLength(5));
+    expect(screen.queryByTestId("your-topics-more-failed")).toBeNull();
   });
 });
