@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
 import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -2782,8 +2783,11 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     id,
     errors: [{ code, message: "", field: null }],
   });
-  const internal = () =>
-    HttpResponse.json({ errors: [{ message: "m", extensions: { code: "INTERNAL" } }] });
+  const answeredInternal = (query: string, seen: () => void = () => {}) =>
+    gqlLink.query(query, () => {
+      seen();
+      return HttpResponse.json({ errors: [{ message: "m", extensions: { code: "INTERNAL" } }] });
+    });
 
   // NetworkError.md:11, the third state: while the approval may still have
   // gone through, no answer about something else takes the line's place.
@@ -2796,11 +2800,8 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await press();
     await screen.findByText(NO_WORD_BACK);
     let reads = 0;
-    const answered = () => {
-      reads += 1;
-      return internal();
-    };
-    server.use(gqlLink.query("ContentGraphIds", answered), gqlLink.query("StagedWrite", answered));
+    const seen = () => void (reads += 1);
+    server.use(answeredInternal("ContentGraphIds", seen), answeredInternal("StagedWrite", seen));
     fireEvent.click(screen.getByText("Retry"));
     await waitFor(() => expect(reads).toBeGreaterThan(0));
     await screen.findByText("Retry");
@@ -2881,7 +2882,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
     await pressTwo();
     await screen.findByText(NO_WORD_BACK);
-    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"), gqlLink.query("PostEditStanding", internal));
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"), answeredInternal("PostEditStanding"));
     fireEvent.click(screen.getByText("Retry"));
     await waitFor(() => expect(signAgain).toHaveBeenCalled());
     await screen.findByText("Retry");
@@ -2954,7 +2955,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
       signer: fakeWriteSigner({
         signStaged: vi.fn(
           (staged) =>
-            new Promise((resolve) => {
+            new Promise<WriteResult>((resolve) => {
               answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
             }),
         ),
@@ -2981,7 +2982,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
       signer: fakeWriteSigner({
         signStaged: vi.fn(
           (staged) =>
-            new Promise((resolve) => {
+            new Promise<WriteResult>((resolve) => {
               answer = () => void outcomeUnknown(staged).then(resolve);
             }),
         ),
