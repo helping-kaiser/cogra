@@ -56,12 +56,13 @@ import { QuietNote } from "@/lib/ui2/quiet-note";
 import { TextField } from "@/lib/ui2/text-field";
 import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
 import { DescribeCounter } from "@/lib/ui2/compose/picked-row";
-import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
+import { RefusedFileList } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { SLOW_SIGNING_LINE } from "@/lib/ui2/compose/acts-card";
 import { ActsFooter, ActsSheet, EDIT_COUNT_CHANGED_LINE, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
 import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
+import { FieldLabel, LockGlyph } from "@/lib/ui2/compose/edit-parts";
 import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
 import { CoverCrop } from "@/lib/ui2/compose/cover-crop";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -170,15 +171,6 @@ export function CommentEditWaiting({
 
 /** The comment pager's square: the tile a comment's media is drawn at, whole. */
 const COMMENT_TILE = 56;
-
-/** A group's caption — the board's own label rung. */
-function FieldLabel({ children, node }: { children: string; node?: DataNode }) {
-  return (
-    <span className="text-label-large" {...testAttributes(node)}>
-      {children}
-    </span>
-  );
-}
 
 /** The cover's crop, raised over the edit for a picture the picker handed back. */
 export type CommentCoverCropping = {
@@ -583,9 +575,9 @@ export function CommentEditView({
                         testId="comment-edit-clip-error"
                       />
                     )}
-                    {refusals.length > 0 && (
-                      <RefusalList refusals={refusals} onDismiss={onDismissRefusal} />
-                    )}
+                    {/* Under the clip a batch's first video became, where its second
+                        clip's `A comment carries one video.` stands (ReplyVideo.md:29). */}
+                    <RefusedFileList refusals={refusals} onDismiss={onDismissRefusal} testIdPrefix="comment-edit" />
                     {/* One description for the clip, none for its cover. */}
                     <DescribeCounter
                       subject="the video"
@@ -741,7 +733,7 @@ export function CommentEditView({
                       testId="comment-edit-upload-error"
                     />
                   )}
-                  {refusals.length > 0 && <RefusalList refusals={refusals} onDismiss={onDismissRefusal} />}
+                  <RefusedFileList refusals={refusals} onDismiss={onDismissRefusal} testIdPrefix="comment-edit" />
                   {!wordsAlone && (
                     <DescribeCounter
                       described={describedCount(gallery)}
@@ -941,29 +933,6 @@ export function CommentEditView({
   );
 }
 
-/**
- * The files the add control turned away, each with its Remove it — under the
- * pictures, or under the clip a batch's first video became, where its second
- * clip's `A comment carries one video.` stands (ReplyVideo.md:29).
- */
-function RefusalList({
-  refusals,
-  onDismiss,
-}: {
-  refusals: readonly PickRefusal[];
-  onDismiss: (id: string) => void;
-}) {
-  return (
-    <ul data-testid="comment-edit-refusals" className="m-0 flex list-none flex-col gap-2.5 p-0">
-      {refusals.map((one) => (
-        <li key={one.id}>
-          <RefusedFileRow refusal={one} onDismiss={() => onDismiss(one.id)} testIdPrefix="comment-edit" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** How the face this edit set reads on its tile: a ring while it goes up, marked when it failed. */
 function coverThumbState(cover: PickedAsset | null): { progress?: "indeterminate"; failed?: boolean } {
   if (cover === null) return {};
@@ -978,13 +947,4 @@ function coverThumbState(cover: PickedAsset | null): { progress?: "indeterminate
     default:
       return {};
   }
-}
-
-// Material's `lock`, the 16px cut the board draws beside the licence.
-function LockGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width={16} height={16} fill="currentColor" aria-hidden="true">
-      <path d="M18 8h-1V6a5 5 0 00-10 0v2H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V10a2 2 0 00-2-2zM9 6a3 3 0 016 0v2H9V6zm3 13a2 2 0 110-4 2 2 0 010 4z" />
-    </svg>
-  );
 }
