@@ -11,7 +11,7 @@
 // reading: the whole-body veil, readme §9); A REMOVED ONE ITS MARK'S OWN
 // WORDS in the body's place — the removed words never reach a cover.
 
-import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { REMOVED_BY_AUTHOR } from "@/lib/content/naming";
 import { removalMark, type RemovalAgent } from "@/lib/stance/kept-preview";
 import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
 import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";

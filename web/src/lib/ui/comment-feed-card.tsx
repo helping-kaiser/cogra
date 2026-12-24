@@ -61,7 +61,7 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
-import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
+import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/content/naming";
 import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";

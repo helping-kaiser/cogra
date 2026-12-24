@@ -26,7 +26,7 @@
 // net its bundle to nothing says so under its kind, in the family's words.
 
 import type { ReferenceTargetView } from "@/lib/references/draft";
-import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { REMOVED_BY_AUTHOR } from "@/lib/content/naming";
 import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { formatStancePair, formatStanceWords, STANCE_AXES, type StanceAxes } from "@/lib/ui/stance-format";

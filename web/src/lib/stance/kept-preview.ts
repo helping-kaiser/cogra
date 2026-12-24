@@ -9,7 +9,7 @@
 // place of a live preview — the tile empty, the mark in the name's place in
 // the system's voice (KeptPicksReview.md:13; readme "The kept picks, ruled").
 
-import { postTitle, REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { firstLine, postTitle, REMOVED_BY_AUTHOR } from "@/lib/content/naming";
 import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
 import type { StanceTarget } from "./stance-data";
 
@@ -99,9 +99,7 @@ export function postPreview(post: WirePost): KeptTargetPreview {
 
 /** A comment's row: its first line and its author. */
 export function commentPreview(comment: WireComment): KeptTargetPreview {
-  const words = (comment.content?.value ?? "").trim();
-  const at = words.indexOf("\n");
-  const first = at < 0 ? words : words.slice(0, at).trim();
+  const first = firstLine(comment.content?.value ?? "");
   return {
     kind: "comment",
     name: `${first === "" ? "A comment" : first}${byline(comment.author)}`,

@@ -25,7 +25,7 @@
 // marked where they apply (packet §17): they are design's to confirm.
 
 import type { Notification } from "@/lib/api/notifications-api";
-import { postTitle, REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { postTitle, REMOVED_BY_AUTHOR } from "@/lib/content/naming";
 import { removalMark } from "@/lib/stance/kept-preview";
 import type { ContentRowDisc } from "@/lib/ui2/content-row";
 
