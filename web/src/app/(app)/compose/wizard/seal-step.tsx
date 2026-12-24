@@ -465,7 +465,7 @@ export function SealStep({
         </div>
       )}
 
-      <LicenseSheet
+      <LicenseEditSheet
         open={sheet === "license"}
         license={state.license}
         onDone={(license) => {
@@ -588,7 +588,7 @@ export function SealStep({
  * STAGE and Done commits (the sheet law, readme §4); the scrim, a swipe down,
  * system Back and Escape discard, and the post's terms are what they were.
  */
-function LicenseSheet({
+function LicenseEditSheet({
   open,
   license,
   onDone,
