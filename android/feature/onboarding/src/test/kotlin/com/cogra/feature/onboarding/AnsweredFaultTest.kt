@@ -107,6 +107,19 @@ class AnsweredFaultTest {
         assertThat(vm.state.value.input).isEqualTo(LINK)
     }
 
+    // A link opening the app is a link's check nobody pressed for: InviteEntry.md:23
+    // rules `press Continue` alone, so its two answers read alike (DeleteAccountConfirmed.md:13).
+    @Test
+    fun anArrivingLinksCheckAnsweredByAFaultReadsAsNoAnswer() = answeredFaultTest {
+        onboarding.check = fault
+        val vm = InviteEntryViewModel(onboarding)
+        vm.onArrival(LINK)
+        dispatcher.scheduler.runCurrent()
+        assertThat(vm.state.value.noAnswer).isTrue()
+        assertThat(vm.state.value.notThrough).isFalse()
+        assertThat(vm.state.value.exit).isNull()
+    }
+
     // Join.md:85.
     @Test
     fun aRegistrationAnsweredByAFaultDidNotGoThrough() = answeredFaultTest {

@@ -119,9 +119,10 @@ class StanceViewModelTest {
 
         /** The sums the last quote was read at — what the server's batch walks back. */
         var quoted: StancePair? = null
+        var quoteOutcome: Outcome<SeveranceQuote>? = null
 
         override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> =
-            Outcome.Success(
+            quoteOutcome ?: Outcome.Success(
                 SeveranceQuote(
                     target = target,
                     standing = net,
@@ -938,6 +939,30 @@ class StanceViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
             assertThat(entry(vm).severance?.failed).isTrue()
             assertThat(entry(vm).severance?.refused).isTrue()
+        }
+    }
+
+    // ResetNew.md:11 "a read's two answers reading alike": the quote only opens
+    // the dialog (SeveranceConfirm.md:5), so a fault answering it is still a read
+    // that brought nothing, from the pad's row and from a pick landing at zero.
+    @Test
+    fun aQuoteTheServerAnsweredWithAFaultReadsAsNoAnswer() = runTest(dispatcher) {
+        stances.net = StancePair(0.8, 0.8)
+        stances.records = 2
+        for (answer in wholeActAnswers) {
+            stances.quoteOutcome = answer
+            val tapped = viewModel()
+            tapped.observe(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            tapped.onOpenSeverance(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            val atZero = viewModel()
+            pressSetAt(atZero, StancePair(-0.8, -0.8))
+            for (vm in listOf(tapped, atZero)) {
+                assertThat(entry(vm).severance).isNull()
+                assertThat(entry(vm).failed).isTrue()
+                assertThat(entry(vm).refused).isFalse()
+            }
         }
     }
 
