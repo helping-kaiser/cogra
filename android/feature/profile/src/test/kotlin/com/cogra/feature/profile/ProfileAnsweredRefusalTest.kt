@@ -39,6 +39,33 @@ class ProfileAnsweredRefusalTest : ProfileEditHarness() {
         assertThat(outcomeOfUntaken(listOf(WriteResult.Refused("w0", named)))).isEqualTo(ProfileChangeOutcome.Bug)
     }
 
+    // NetworkError.md:43: neither the bug notice nor `That didn't go through.`, whichever leg answered.
+    @Test
+    fun anUnverifiedMailIsItsOwnReading() {
+        val errors = listOf(UserError(ErrorCode.EMAIL_NOT_VERIFIED, "no"))
+        assertThat(refusalOf(errors)).isEqualTo(ProfileChangeOutcome.UnverifiedEmail)
+        assertThat(outcomeOfUntaken(listOf(WriteResult.Refused("w0", errors))))
+            .isEqualTo(ProfileChangeOutcome.UnverifiedEmail)
+    }
+
+    // NetworkError.md:43, at Save's preparation: the seal opens on the line, and its Retry signs.
+    @Test
+    fun aPrepareRefusedForAnUnverifiedMailOpensTheSealOnItsLine() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.EMAIL_NOT_VERIFIED, "no")))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onBioChange("Hello")
+        vm.save()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Seal)
+        assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.UnverifiedEmail)
+
+        profiles.prepareOutcome = null
+        vm.seal.onSign()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.saved).isTrue()
+    }
+
     @Test
     fun aSigningLegAnsweredByAFaultIsNotAMissingAnswer() {
         val faulted = WriteResult.Failed("w0", ServerFaultException(listOf("boom")))

@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
+import java.io.IOException
 
 /**
  * The avatar flow's test harness: the scripted repositories, the session, the
@@ -51,9 +52,17 @@ abstract class AvatarFlowHarness {
 
     /** The sealer, its submit answered by [submitOutcome] when one is scripted. */
     protected var submitOutcome: Outcome<StagedWriteView>? = null
+
+    /** How many submits the server takes while their answers are lost. */
+    protected var submitAnswersLost = 0
     protected val writes = object : WriteRepository by sealer {
-        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
-            submitOutcome ?: sealer.submitProposal(stagedWriteId, signatureBase64)
+        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            submitOutcome?.let { return it }
+            val taken = sealer.submitProposal(stagedWriteId, signatureBase64)
+            if (submitAnswersLost == 0) return taken
+            submitAnswersLost -= 1
+            return Outcome.Failed(IOException("the answer was lost"))
+        }
     }
 
     protected val profiles = ScriptedProfiles(
