@@ -391,6 +391,9 @@ describe("CommentEdit", () => {
       const line = screen.getByTestId("comment-edit-citation-fault");
       expect(line).toHaveTextContent("This post didn't land, so it can't be cited. Remove it");
       expect(screen.queryByTestId("comment-edit-citation-fault-retry")).not.toBeInTheDocument();
+      // SealFaultRow.md:5: "AND the commit stays", live.
+      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      expect(props.onSign).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByTestId("comment-edit-citation-fault-remove"));
       expect(props.onRemoveRefusedCitation).toHaveBeenCalledWith(CITED.targetId);
     });

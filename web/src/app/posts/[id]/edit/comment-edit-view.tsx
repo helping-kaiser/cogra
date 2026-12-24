@@ -207,6 +207,7 @@ export function CommentEditView({
   acts,
   actsOpen,
   busy,
+  locked = false,
   held = false,
   settling = false,
   elsewhere = false,
@@ -278,6 +279,11 @@ export function CommentEditView({
   actsOpen: boolean;
   /** The signing is out. */
   busy: boolean;
+  /**
+   * The edit's approval got no word back (NetworkError.md:11, :25): `failedLine`
+   * says so, nothing in the edit is free to change, and the way out reads Close.
+   */
+  locked?: boolean;
   /** A press is held at the upload gate, waiting on the bytes. */
   held?: boolean;
   /**
@@ -386,6 +392,7 @@ export function CommentEditView({
   const leave = () => {
     if (!slowAnswer) onLeave();
   };
+  const leaveLabel = locked ? "Close" : COMMENT_EDIT_LEAVE_LABEL;
   // A modal dialog over the surface that raised it, so it announces itself as
   // one: the stage beneath it is suspended while it is up (Feed.md:31,
   // `covering-layer.tsx`). Mounted only while open, so it covers for as long
@@ -455,6 +462,8 @@ export function CommentEditView({
     // Inert, never hidden, at an empty batch; a press while the signing is
     // out or held is refused without the button dimming (CommentEdit.md). A
     // failed upload shuts it, the gate saying why; a running one never does.
+    // A refused citation leaves it live (SealFaultRow.md:5): a press with the
+    // citation still staged brings its line back and signs nothing (:23).
     commit = (
       <PillButton
         testId="comment-edit-save"
@@ -465,8 +474,7 @@ export function CommentEditView({
           words.trim() === "" ||
           wordsIssue !== null ||
           (sensitive && sensitiveReasonProblem(sensitiveReason) !== null) ||
-          faulted > 0 ||
-          refusedCitation !== undefined
+          faulted > 0
         }
         onClick={() => {
           if (!signing) onSign();
@@ -498,7 +506,7 @@ export function CommentEditView({
             backLabel="Back to the edit"
             onBack={cropping.onBack}
             onLeave={leave}
-            leaveLabel={COMMENT_EDIT_LEAVE_LABEL}
+            leaveLabel={leaveLabel}
             testId="comment-edit-crop-header"
             node={{ path: "coverCrop.header" }}
           />
@@ -524,7 +532,7 @@ export function CommentEditView({
             backLabel="Back to the thread"
             onBack={leave}
             onLeave={leave}
-            leaveLabel={COMMENT_EDIT_LEAVE_LABEL}
+            leaveLabel={leaveLabel}
             help={<HelpDot ariaLabel="Editing" onOpen={onHelp} node={part(NODE, "header.help")} />}
             focusTitle
             node={part(NODE, "header")}
@@ -548,6 +556,11 @@ export function CommentEditView({
                 the rows under it (jakob's hand test 2026-11-19, keyboard up). */}
             <div
               data-testid="comment-edit-fields"
+              // What was signed may stand: nothing in it changes while the
+              // signing is out, nor after its approval got no word back
+              // (NetworkError.md:11), and never for a press that only waits
+              // for its uploads.
+              inert={busy || locked}
               className="-mx-6 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto *:shrink-0 px-6"
             >
               <QuietNote testId="comment-edit-lede" node={part(NODE, "target")}>

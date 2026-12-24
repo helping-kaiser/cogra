@@ -45,6 +45,7 @@ import {
   editedElsewhere,
   recordExpired,
   refusedCitations,
+  unheardOf,
   type EditActs,
 } from "@/lib/compose/edit-attempt";
 import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
@@ -263,6 +264,10 @@ export function PostEditRoute({
   // The staged citation whose target never landed (EditCompose.md:139).
   const [refusedCitation, setRefusedCitation] = useState<string | null>(null);
   const closing = useRef(false);
+  // One press at a time, held from the press until its signing is over: `signing`
+  // stands only once React has drawn it, after the key's read, and a second press
+  // before that would sign a second edit.
+  const pressing = useRef(false);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [sheet, setSheet] = useState<"acts" | "pictures" | "sensitive" | "backing" | null>(null);
@@ -792,14 +797,16 @@ export function PostEditRoute({
       return;
     }
     // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
-    // may have gone through, no other answer of the batch may free the edit.
+    // may have gone through, no other answer of the batch may free the edit. A
+    // signing with no answer whose own read gets none either may have, too
+    // (EditCompose.md:85); an answered fault keeps its own line (:79).
     const approval = await approvalReading(results, fateOf, noWord.current);
     if (approval === "taken") {
       attempt.current = null;
       await openWithTheEdit();
       return;
     }
-    if (approval === "noWordBack" || (noWord.current && approval === "unknown")) {
+    if (approval === "noWordBack" || (approval === "unknown" && (noWord.current || results.some(unheardOf)))) {
       setUnheard(true);
       setBusy(false);
       return;
@@ -887,7 +894,7 @@ export function PostEditRoute({
   }
 
   const press = async () => {
-    if (settling.held || elsewhere || signing) return;
+    if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
@@ -899,14 +906,19 @@ export function PostEditRoute({
     setTagErrors({});
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
-    if (keyOnDevice === false || (await store.actorKey()) === null) {
-      setKeyAbsent(true);
-      return;
+    pressing.current = true;
+    try {
+      if (keyOnDevice === false || (await store.actorKey()) === null) {
+        setKeyAbsent(true);
+        return;
+      }
+      // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
+      // effect above releases it (EditCompose.md).
+      if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
+      else await submit();
+    } finally {
+      pressing.current = false;
     }
-    // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
-    // effect above releases it (EditCompose.md).
-    if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
-    else void submit();
   };
 
   const retryUploads = () => {

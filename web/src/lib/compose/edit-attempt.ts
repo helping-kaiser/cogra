@@ -6,6 +6,7 @@
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { fromBase64 } from "@/lib/crypto/bytes";
 import { decodeProposal } from "@/lib/crypto/wire";
+import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { readFates, type WriteFate } from "@/lib/didnt-sign/rows";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -71,6 +72,11 @@ export function refusedCitations(
   });
 }
 
+/** Whether a signing of a write got no answer at all, no answered fault among them. */
+export function unheardOf(result: WriteResult): boolean {
+  return result.kind === "failed" && sealFaultOfResults([result], []).kind === "offline";
+}
+
 /**
  * What became of a batch's approval where the signing does not say
  * (NetworkError.md:11, the third state): the host's own unknown is no word
@@ -95,7 +101,7 @@ export async function approvalReading(
       result.kind === "failed" ||
       (standing && result.kind !== "done" && !refusedWith(result, ["STAGED_WRITE_EXPIRED"])),
   );
-  if (asked.length === 0) return standing ? "notSent" : "unknown";
+  if (asked.length === 0) return "notSent";
   const fates = await readFates(read, asked.map((result) => result.id));
   if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
   if (fates.some((fate) => fate === "unknown")) return "unknown";
