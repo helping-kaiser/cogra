@@ -302,13 +302,16 @@ export function AvatarFlowScreen({
     };
     /**
      * What became of the change this screen already signed, asked before
-     * another is prepared; null once nothing of it can land.
+     * another is prepared; null once nothing of it can land. A staged write is
+     * read as the active account's, so once the owner is not that any more no
+     * answer speaks of this change: nothing of it is forgotten, cleared or said.
      */
     const askTheFirst = async (
       first: SignedPicture,
       mediaId: string,
       picture: SignedProfileChange,
       progress: SigningProgress,
+      ownersStill: () => boolean,
     ): Promise<ProfileChangeOutcome | null> => {
       const { attempt, expected } = first;
       const read = (id: string) => guard.run(() => fetchStagedWrite(client, id));
@@ -328,6 +331,7 @@ export function AvatarFlowScreen({
             signer,
             read,
             retire: async (id) => {
+              if (!ownersStill()) return;
               first.letGo = true;
               if (again) progress.retired();
               await store.clearHandshake(id);
@@ -337,6 +341,7 @@ export function AvatarFlowScreen({
           intentOf({ avatarMediaId: mediaId }),
           expected,
         );
+        if (!ownersStill()) return { kind: "offline" };
         if (asked.kind === "unread") return unansweredBy(asked.outcome);
         if (!again) {
           // The first change may be landing: nothing is prepared beside it.
@@ -351,6 +356,7 @@ export function AvatarFlowScreen({
           // A refusal of the asking says nothing of an approval already out.
           const states = [];
           for (const id of attempt.writes) states.push(await read(id));
+          if (!ownersStill()) return { kind: "offline" };
           const fates = states.map(writeFateOf);
           if (fates.every((fate) => fate === "taken")) return taken(attempt.writes);
           if (fates.includes("unconfirmed")) return { kind: "offline" };
@@ -363,6 +369,7 @@ export function AvatarFlowScreen({
               (answer.value?.state === "SEALING" || answer.value?.state === "AWAITING_APPROVAL"),
           );
           const kept = waits ? await store.handshakeIds().catch(() => attempt.writes) : attempt.writes;
+          if (!ownersStill()) return { kind: "offline" };
           if (attempt.writes.some((id) => kept.includes(id))) return outcome;
           signedPicture.current = null;
           progress.retired();
@@ -371,6 +378,7 @@ export function AvatarFlowScreen({
       }
       // Let go, and the server says whether its approval is out all the same.
       const fates = await readFates(async (id) => writeFateOf(await read(id)), attempt.writes);
+      if (!ownersStill()) return { kind: "offline" };
       if (fates.includes("unconfirmed") || fates.includes("unknown")) {
         progress.staged(attempt.writes, expected);
         return { kind: "offline" };
@@ -414,7 +422,7 @@ export function AvatarFlowScreen({
       const picture: SignedProfileChange = { profileId: node, fields: { avatar: answer.picture } };
       const first = signedPicture.current;
       if (first !== null && first.owner === owner) {
-        const settled = await askTheFirst(first, mediaId, picture, progress);
+        const settled = await askTheFirst(first, mediaId, picture, progress, ownersStill);
         if (settled !== null) return settled;
         if (!ownersStill()) return { kind: "offline" };
       }
