@@ -8,8 +8,9 @@
 // THE BAND STEPS ASIDE ON THIS ONE PAGE (`:9`) — the page itself is the
 // deletion's, and a band above it would say the paragraph twice. CANCELLING
 // ASKS NOTHING: settings returns with the band gone, the row back to `Delete
-// account` and the canceled snackbar, never with Undo (`:11`). Offline, the
-// network error answers and the deletion stands (`:13`).
+// account` and the canceled snackbar, never with Undo (`:11`). With no
+// answer or a refused one the deletion stands, and the line above `Cancel` says
+// which (`:15`; NetworkError.md:5).
 //
 // THE KEY SHOWS HERE TOO (`:19`, `:21`): the shared key step between the
 // deadline and `Cancel`, holding neither `Cancel` nor the back arrow.
@@ -18,16 +19,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { DeletionCommit } from "@/lib/deletion/deletion-commit";
-import { NO_ANSWER, pendingBody } from "@/lib/deletion/deletion-copy";
+import { pendingBody } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import type { BackupManager } from "@/lib/identity/backup";
 import type { IdentityStore } from "@/lib/identity/store";
 import { useTokenStore } from "@/lib/session/provider";
 import { part, type DataNode } from "@/lib/ui/data-node";
+import { formFaultLine } from "@/lib/ui/error-messages";
 import { KeyStep } from "@/lib/ui2/key-step";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
-import { NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
+import { TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "deleteAccount" };
 
@@ -77,7 +79,7 @@ export function DeleteAccountPendingView({
       router.push("/settings?done=deletionCanceled");
       return;
     }
-    setFault(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+    setFault(formFaultLine(outcome));
   };
 
   return (
