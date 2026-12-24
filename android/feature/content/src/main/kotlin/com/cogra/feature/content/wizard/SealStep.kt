@@ -53,6 +53,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
@@ -179,7 +180,8 @@ private fun SealFoot(state: ComposeWizardState, participle: Boolean, actions: Se
         state.keyAbsent -> KeyAbsentFoot(actions)
         fault == SealFault.WriteRule -> WriteRuleFoot(actions)
         fault == SealFault.Bug -> BugFoot(actions)
-        fault == SealFault.Offline -> OfflineFoot(actions)
+        fault == SealFault.Offline -> UnsentFoot(SEAL_OFFLINE_LINE, "wizard_seal_offline", actions)
+        fault == SealFault.NotThrough -> UnsentFoot(SEAL_NOT_THROUGH_LINE, "wizard_seal_not_through", actions)
         else -> RestingFoot(state, participle, actions)
     }
 }
@@ -234,25 +236,10 @@ private fun BugFoot(actions: SealActions) {
     )
 }
 
-/** No answer reached the seal: `TransportError`'s line over an outlined Retry and the same way back. */
+/** No answer, or an answered no: `TransportError`'s line over an outlined Retry and the same way back. */
 @Composable
-private fun OfflineFoot(actions: SealActions) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-        Text(
-            text = SEAL_OFFLINE_LINE,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier
-                .testTag("wizard_seal_offline")
-                .semantics { liveRegion = LiveRegionMode.Assertive },
-        )
-        CograButton(
-            text = "Retry",
-            onClick = actions.onSign,
-            kind = ButtonKind.Outlined,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "wizard_retry",
-        )
+private fun UnsentFoot(line: String, lineTag: String, actions: SealActions) {
+    SealFaultFoot(line, onRetry = actions.onSign, lineTag = lineTag, retryTag = "wizard_retry") {
         WideText("Back", actions.onBack, "wizard_seal_back")
     }
 }

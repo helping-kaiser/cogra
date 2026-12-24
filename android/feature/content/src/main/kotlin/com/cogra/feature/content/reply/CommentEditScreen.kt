@@ -72,6 +72,7 @@ import com.cogra.feature.content.TopicEntry
 import com.cogra.feature.content.edit.ActsSheet
 import com.cogra.feature.content.edit.ClipField
 import com.cogra.feature.content.edit.CoverField
+import com.cogra.feature.content.edit.EDIT_CLOSE_LABEL
 import com.cogra.feature.content.edit.EDIT_COUNT_CHANGED_LINE
 import com.cogra.feature.content.edit.EditCropActions
 import com.cogra.feature.content.edit.EditCropStage
@@ -90,6 +91,7 @@ import com.cogra.feature.content.edit.isClip
 import com.cogra.feature.content.edit.label
 import com.cogra.feature.content.edit.signLabel
 import com.cogra.feature.content.edit.withdrawn
+import com.cogra.feature.content.wizard.EditFaultFoot
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
 import com.cogra.feature.content.wizard.SealFault
@@ -167,9 +169,12 @@ fun CommentEditRoute(
     // picker capped at the room left would only hide.
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(CommentEditState.MAX_PICTURES),
-    ) { uris -> viewModel.onPicked(uris.map { it.toString() }) }
+    ) { uris ->
+        // A picker open since before the edit locked brings nothing into it.
+        if (!viewModel.state.value.noWordBack) viewModel.onPicked(uris.map { it.toString() })
+    }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { viewModel.onPickCover(it.toString()) }
+        uri?.takeIf { !viewModel.state.value.noWordBack }?.let { viewModel.onPickCover(it.toString()) }
     }
 
     val actions = viewModel.coreActions(onLeave)
@@ -318,6 +323,19 @@ data class CommentEditActions(
     val onUndoReferenceWithdrawal: (String) -> Unit = {},
 )
 
+/** The edit with no word back: its acts and help still open, it signs and it closes, and nothing in it changes. */
+private fun CommentEditActions.locked() = CommentEditActions(
+    onOpenActs = onOpenActs,
+    onCloseSheet = onCloseSheet,
+    onOpenHelp = onOpenHelp,
+    onCloseHelp = onCloseHelp,
+    onSign = onSign,
+    onLeave = onLeave,
+    onKeepWriting = onKeepWriting,
+    onDiscard = onDiscard,
+    onCropBack = onCropBack,
+)
+
 /**
  * `CommentEdit` / `CommentEditVideo` — the whole comment on one screen, in
  * one batch (`_shared.jsx` `CommentEditBody`, `CommentEditVideo.jsx`).
@@ -382,6 +400,31 @@ internal fun CommentEditScreen(
         return
     }
 
+    // Nothing is free to change while an approval may still land (NetworkError.md:11).
+    val offered = if (state.noWordBack) actions.locked() else actions
+    CommentEditColumn(state, offered, slowAnswer, leave, modifier)
+
+    CommentEditSheets(state, offered)
+
+    state.help?.let { topic ->
+        HelpDialog(
+            title = topic.title,
+            paragraphs = topic.paragraphs,
+            onClose = actions.onCloseHelp,
+            testTag = "comment_edit_help_dialog",
+        )
+    }
+}
+
+/** The edit itself: the header, the fields, and the foot. */
+@Composable
+private fun CommentEditColumn(
+    state: CommentEditState,
+    actions: CommentEditActions,
+    slowAnswer: Boolean,
+    leave: () -> Unit,
+    modifier: Modifier,
+) {
     // THE OPENING FOCUS (CommentEdit.md: "focus lands on the stage's heading
     // AND NEVER the keyboard rises before a field is tapped").
     val heading = remember { FocusRequester() }
@@ -402,7 +445,7 @@ internal fun CommentEditScreen(
             // Leaving discards: comments keep no drafts (jakob
             // 2026-09-01), so the master's "your draft is kept" would be
             // a promise nothing here makes.
-            leaveContentDescription = COMMENT_EDIT_LEAVE_LABEL,
+            leaveContentDescription = if (state.noWordBack) EDIT_CLOSE_LABEL else COMMENT_EDIT_LEAVE_LABEL,
             onHelp = { actions.onOpenHelp(HelpTopic.Editing) },
             helpContentDescription = HelpTopic.Editing.title,
             titleFocus = heading,
@@ -440,17 +483,6 @@ internal fun CommentEditScreen(
         }
 
         WizardFooter(gap = FIELD_GAP) { Foot(state, actions, slowAnswer) }
-    }
-
-    CommentEditSheets(state, actions)
-
-    state.help?.let { topic ->
-        HelpDialog(
-            title = topic.title,
-            paragraphs = topic.paragraphs,
-            onClose = actions.onCloseHelp,
-            testTag = "comment_edit_help_dialog",
-        )
     }
 }
 
@@ -675,9 +707,13 @@ private fun FactRows(state: CommentEditState, actions: CommentEditActions, facts
     Hairline()
 }
 
+/** The faults said as a line over Retry; the others are a notice or a citation's own row. */
+private fun SealFault?.isFootLine(): Boolean =
+    this == SealFault.Offline || this == SealFault.NotThrough || this == SealFault.NoWordBack
+
 /**
  * The foot: the gate over the count over the commit — or, in the commit's
- * place, the write rule's notice or the bug notice (CommentEdit.md).
+ * place, the write rule's notice, the bug notice or the fault line (CommentEdit.md).
  */
 @Composable
 private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswer: Boolean) {
@@ -716,6 +752,14 @@ private fun Foot(state: CommentEditState, actions: CommentEditActions, slowAnswe
             testTagPrefix = "comment_edit",
         )
         state.fault == SealFault.Bug -> BugNotice(actions)
+        // CommentEdit.md:135, :137, NetworkError.md:25: the acts footer stays above, and the line
+        // and Retry take the commit's place until the Retry's own label does (CommentEdit.md:139).
+        state.fault.isFootLine() && !slowAnswer -> EditFaultFoot(
+            fault = checkNotNull(state.fault),
+            onRetry = actions.onSign,
+            retryEnabled = state.canRetry,
+            node = COMMENT_EDIT / "fault",
+        )
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading; a
         // press while the signing is out is refused without the button
@@ -798,10 +842,9 @@ private fun CommentEditSheets(state: CommentEditState, actions: CommentEditActio
 /** `CommentEdit`'s registered prefix: both comment edit boards (seam 248). */
 internal val COMMENT_EDIT = DataNode("commentEdit")
 
-/** The one line the edit shows when a submit did not go through. */
+/** The one line the edit shows when it could not be read. */
 internal fun CommentEditState.problem(): String? = when {
     refusal != null -> refusal
     transportFailed -> "That could not reach the server. Try again."
-    signingFailed -> "That could not be signed. Try again."
     else -> null
 }

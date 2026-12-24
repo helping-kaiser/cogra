@@ -72,11 +72,14 @@ abstract class ProfileEditHarness {
         /** The approval leaves and its answer is lost: the server holds it unconfirmed, the device hears nothing. */
         var approvalLost = false
 
+        /** How that approval came back: no answer, or a fault that decides nothing. */
+        var approvalFault: Exception = IOException("the answer was lost")
+
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             if (!approvalLost) return inner.approveAct(stagedWriteId, signatureBase64)
             val held = inner.staged[stagedWriteId]
             if (held != null) inner.staged[stagedWriteId] = held.copy(state = WriteState.APPROVAL_UNCONFIRMED)
-            return Outcome.Failed(IOException("the answer was lost"))
+            return Outcome.Failed(approvalFault)
         }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {

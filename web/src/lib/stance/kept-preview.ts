@@ -11,7 +11,7 @@
 
 import type { RemovalAgent } from "@/__generated__/graphql";
 import { firstLine, postTitle } from "@/lib/content/naming";
-import { REDACTED_ACTOR_NAME, removalMark } from "@/lib/content/removal";
+import { REDACTED_ACTOR_NAME, REMOVED_BY_AUTHOR, removalMark } from "@/lib/content/removal";
 import type { StanceTarget } from "./stance-data";
 
 /** `NodeMark`'s kinds as the row draws them: a person is a circle, the rest tiles. */
@@ -59,25 +59,39 @@ type WireProfile = {
 const byline = (author: { readonly handle: string } | null | undefined) =>
   author ? ` — @${author.handle}` : "";
 
-/** A post's row: its title (or B11's stand-in) and its author, its cover as the tile. */
-export function postPreview(post: WirePost): KeptTargetPreview {
+/**
+ * A post's removal mark. A redaction takes the whole record's payload
+ * (`content/body.ts` `payloadIsRedacted`), so any field answering REDACTED
+ * reads as removed too; with no agent named it reads the author's words, as
+ * `removalReason` does.
+ */
+function postMark(post: WirePost): string | null {
+  const redacted =
+    post.title?.status === "REDACTED" ||
+    post.content?.status === "REDACTED" ||
+    post.attachments.some((attachment) => attachment.status === "REDACTED");
+  return removalMark(post.removal) ?? (redacted ? REMOVED_BY_AUTHOR : null);
+}
+
+/** What the tile shows: the lead picture, or a clip's still. */
+function leadStill(post: WirePost): string | null {
   const lead = post.attachments[0];
-  const cover =
-    lead === undefined
-      ? null
-      : lead.mimeType.startsWith("video/")
-        ? lead.coverMedia?.status === "REDACTED"
-          ? null
-          : (lead.coverMedia?.url ?? null)
-        : lead.status === "REDACTED"
-          ? null
-          : lead.url;
+  const picture = lead?.mimeType.startsWith("video/") ? lead.coverMedia : lead;
+  return picture && picture.status !== "REDACTED" ? picture.url : null;
+}
+
+/**
+ * A post's row: its title (or B11's stand-in) and its author, its cover as the
+ * tile. A removed post hands on no cover, whatever gallery the read carried.
+ */
+export function postPreview(post: WirePost): KeptTargetPreview {
+  const removed = postMark(post);
   return {
     kind: "post",
     name: `${postTitle(post)}${byline(post.author)}`,
     sub: "Post",
-    src: cover,
-    removed: removalMark(post.removal),
+    src: removed === null ? leadStill(post) : null,
+    removed,
   };
 }
 

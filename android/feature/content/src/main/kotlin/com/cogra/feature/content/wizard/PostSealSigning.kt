@@ -13,6 +13,7 @@ package com.cogra.feature.content.wizard
 
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.signing.AskedAgain
@@ -107,7 +108,7 @@ internal class PostSealSigning(
     private suspend fun signFresh(press: PostPress) {
         if (!press.holds()) return moves.stand()
         val current = press.seal
-        val prepared = when (val outcome = press.prepare()) {
+        val prepared = when (val outcome = press.prepare().faultAsAnswer()) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> return moves.fail(sealFaultOf(outcome.errors, current.referenceSection.references))
             is Outcome.Failed -> return moves.fail(SealFault.Offline)
@@ -148,10 +149,11 @@ internal suspend fun ContentRepository.preparePostFrom(
 )
 
 /** A Retry's state read that did not answer reads as the prepare's own did: by its codes, or no answer. */
-private fun unreadFault(outcome: Outcome<*>, seal: ComposeWizardState): SealFault = when (outcome) {
-    is Outcome.Refused -> sealFaultOf(outcome.errors, seal.referenceSection.references)
-    else -> SealFault.Offline
-}
+private fun unreadFault(outcome: Outcome<*>, seal: ComposeWizardState): SealFault =
+    when (val told = outcome.faultAsAnswer()) {
+        is Outcome.Refused -> sealFaultOf(told.errors, seal.referenceSection.references)
+        else -> SealFault.Offline
+    }
 
 /**
  * The post's prepare request as its attempt's key (`intentOf`): every field

@@ -280,7 +280,7 @@ private fun AlternatesActions(
     val failed = state.failed && !state.needsKey && !state.busy
     if (failed) {
         Text(
-            text = stringResource(R.string.stance_pad_failed),
+            text = stringResource(stanceFaultLine(state.refused)),
             // The master's `TransportError` (StanceAlternates.jsx:425): body-medium.
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,

@@ -231,7 +231,7 @@ describe("TagFeedCard's Tag a new post with it", () => {
 });
 
 // `feed.tagCard.leftOut` is registered on FeedTagShapes and, since round 88
-// lane E, `history.tagCard.leftOut` on HistorySearch; another host keeps the glimpse.
+// lane E, `history.tagCard.leftOut` on HistorySearch.
 describe("TagFeedCard's leftOut by host", () => {
   const removedPost = {
     node: {
@@ -281,12 +281,5 @@ describe("TagFeedCard's leftOut by host", () => {
     );
     expect(screen.getByTestId(byNode("history.tagCard.through", "t1"))).toHaveTextContent("Reaches you through @ada");
     expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t1"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
-  });
-
-  it("keeps the glimpse on a host the law draws no leftOut for", () => {
-    renderWithProviders(
-      <TagFeedCard topic={{ ...TOPIC, taggedContent: [removedPost] }} from="saved" testId="tag" node={{ path: "saved.tagCard", key: "t1" }} onLinkCopied={() => {}} />,
-    );
-    expect(screen.queryByTestId(byNode("saved.tagCard.leftOut", "t1"))).toBeNull();
   });
 });

@@ -375,11 +375,11 @@ describe("CommentEdit", () => {
     // commit's place AND Try again, Report a problem and Discard the edit stand".
     it("stands the bug's notice with Try again, Report a problem and Discard the edit", () => {
       const props = draw({ fault: { kind: "bug" } });
-      expect(screen.getByTestId("comment-edit-bug")).toHaveTextContent("This shouldn't have happened");
-      expect(screen.getByTestId("comment-edit-report")).toHaveTextContent("Report a problem");
-      fireEvent.click(screen.getByTestId("comment-edit-discard"));
+      expect(screen.getByTestId("commentEdit.fault.notice")).toHaveTextContent("This shouldn't have happened");
+      expect(screen.getByTestId("commentEdit.fault.report")).toHaveTextContent("Report a problem");
+      fireEvent.click(screen.getByTestId("commentEdit.fault.discard"));
       expect(props.onDiscard).toHaveBeenCalled();
-      fireEvent.click(screen.getByTestId("comment-edit-try-again"));
+      fireEvent.click(screen.getByTestId("commentEdit.fault.notice.retry"));
       expect(props.onTryAgain).toHaveBeenCalled();
     });
 
@@ -391,6 +391,9 @@ describe("CommentEdit", () => {
       const line = screen.getByTestId("comment-edit-citation-fault");
       expect(line).toHaveTextContent("This post didn't land, so it can't be cited. Remove it");
       expect(screen.queryByTestId("comment-edit-citation-fault-retry")).not.toBeInTheDocument();
+      // SealFaultRow.md:5: "AND the commit stays", live.
+      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      expect(props.onSign).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByTestId("comment-edit-citation-fault-remove"));
       expect(props.onRemoveRefusedCitation).toHaveBeenCalledWith(CITED.targetId);
     });

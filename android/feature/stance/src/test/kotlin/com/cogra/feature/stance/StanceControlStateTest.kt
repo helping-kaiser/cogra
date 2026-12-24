@@ -1,7 +1,9 @@
 package com.cogra.feature.stance
 
+import com.cogra.domain.stance.SeveranceQuote
 import com.cogra.domain.stance.StanceInputMode
 import com.cogra.domain.stance.StancePair
+import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.stance.localLanding
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -30,6 +32,29 @@ class StanceControlStateTest {
     @Test
     fun aZeroLandingOverAWalkedBackBundleIsTheEmptySigns() {
         assertThat(landingOver(records = 2, severed = true)?.empty).isTrue()
+    }
+
+    // PadFailed.md:5, SeveranceConfirm.md:35, EmptySignConfirm.md:37: which of
+    // the two lines stands is the holder's to know and the control's to say.
+    @Test
+    fun anAnsweredRefusalReachesThePadAndBothItsDialogs() {
+        val quote = SeveranceQuote(
+            target = StanceTarget.Node("post-1"),
+            standing = StancePair(0.5, 0.5),
+            raw = StancePair(0.5, 0.5),
+            records = 1,
+            alreadySevered = false,
+            bundleRecords = 1,
+        )
+        val control = TargetStance(
+            failed = true,
+            refused = true,
+            severance = SeveranceState(quote, fromPick = false, failed = true, refused = true),
+            emptySign = EmptySignState(failed = true, refused = true),
+        ).toControlState(coaching = false, inputMode = StanceInputMode.PAD)
+        assertThat(control.refused).isTrue()
+        assertThat(control.severance?.refused).isTrue()
+        assertThat(control.emptySign?.refused).isTrue()
     }
 
     // PadStanding.md (round 21): over the standing an empty sign left, a (0, 0)

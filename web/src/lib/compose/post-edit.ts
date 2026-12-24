@@ -292,6 +292,17 @@ export function recordName(state: PostEditState): string {
 }
 
 /**
+ * The face the post's mark wears off the edit: its first picture, or its
+ * clip's cover, as the server serves it. Null for words, and for a picture
+ * this edit took, whose bytes only this page holds.
+ */
+export function firstFaceUrl(state: PostEditState): string | null {
+  const [first] = state.gallery;
+  if (first?.kind !== "kept") return null;
+  return first.video ? first.coverUrl : first.url;
+}
+
+/**
  * The ratio an upload the edit took is cut to: a picture at the post's one
  * shape, the clip's new face at the clip's own ratio — the window the cover's
  * crop was locked to (CoverCrop.md). The crop's own area already carries it;

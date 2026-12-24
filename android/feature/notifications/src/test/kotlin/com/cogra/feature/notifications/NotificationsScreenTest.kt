@@ -243,8 +243,8 @@ class NotificationsScreenTest {
             loaded(commented, opinion).copy(moreFailed = true, hasNextPage = true, endCursor = "c2"),
             onLoadMore = { asked += 1 },
         )
-        compose.onNodeWithText("Couldn't load more").assertIsDisplayed()
-        compose.onNodeWithTag("notifications.list.moreFault.retry").performClick()
+        compose.assertQuietMoreLine("notifications.list.moreFault:more")
+        compose.onNodeWithTag("notifications.list.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(asked).isAtLeast(1)
     }
 

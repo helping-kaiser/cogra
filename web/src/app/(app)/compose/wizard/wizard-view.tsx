@@ -46,6 +46,7 @@ import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
+import { askUnlandedCitation, refusedTargets, unlandedCitation } from "@/lib/compose/unlanded-citation";
 import { postExpectation } from "@/lib/compose/intent";
 import { snapDimension } from "@/lib/stance/model";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
@@ -814,7 +815,10 @@ export function ComposeWizard({
     );
     if (graphIds.kind !== "success") {
       setBusy(false);
-      setFault(sealFaultOfOutcome(graphIds));
+      // A cited post or comment nothing answers for never landed: its row says
+      // so before anything is staged (ComposeSeal.md:19; NetworkError.md:57).
+      const dead = unlandedCitation(graphIds, state.references);
+      setFault(dead === null ? sealFaultOfOutcome(graphIds) : { kind: "row", targetId: dead });
       return;
     }
 
@@ -880,8 +884,12 @@ export function ComposeWizard({
       // A refusal at prepare stages nothing, and the seal says it where it
       // stands — on the refused citation's row, or in the commit's place —
       // never by walking the reader back a stage (SealFaultRow.md).
+      const dead = await askUnlandedCitation(
+        (ids) => guard.run(() => fetchGraphIds(client, ids)),
+        refusedTargets(prepared.errors, state.references),
+      );
       setBusy(false);
-      setFault(sealFaultOf(prepared.errors, state.references));
+      setFault(dead === null ? sealFaultOf(prepared.errors, state.references) : { kind: "row", targetId: dead });
       return;
     }
 

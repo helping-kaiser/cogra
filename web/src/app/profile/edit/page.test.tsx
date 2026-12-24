@@ -1282,6 +1282,49 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
     expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
   });
+
+  // NetworkError.md:5, :37: an answered refusal reads That didn't go
+  // through. Try again. and never says the server can't be reached; the
+  // standing read behind the refusal is part of the press.
+  it.each([
+    [
+      "INTERNAL",
+      () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      "profile-edit-refused",
+      /^That didn't go through\. Try again\.$/,
+    ],
+    ["no answer", () => HttpResponse.error(), "profile-edit-submit-transport", /^Can't reach the server\./],
+  ])("words a refusal at input whose standing read is answered %s by that answer", async (_answer, reply, slot, words) => {
+    let refused = false;
+    server.use(
+      myProfileHandler(),
+      gqlLink.query("MyProfileStanding", () =>
+        refused
+          ? reply()
+          : HttpResponse.json({
+              data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: "LANDED" } } },
+            }),
+      ),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        refused = true;
+        return HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "x", field: ["input"] }],
+            },
+          },
+        });
+      }),
+    );
+    draw();
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    expect((await screen.findByTestId(slot)).textContent).toMatch(words);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("A new bio");
+  });
 });
 
 // ProfileEdit.md:31, :33, :37, :113 (round 88 lane G, the row the web lacked):
@@ -1625,6 +1668,27 @@ describe("the seal's gate over the new picture's upload", () => {
     await screen.findByTestId("profileEdit.settling.line");
     expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
     expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  // ProfileEditSeal.md:59: the signing does not go through GIVEN the server
+  // answers INTERNAL -> That didn't go through. Try again. takes the place of
+  // Sign the change, an outlined Retry under it.
+  it("profile_edit_seal_md_59_a_standing_read_answered_internal_on_a_gated_press_stays_on_the_seal", async () => {
+    const calls = { count: 0 };
+    const { signer } = await pressOverRunningUpload(refusingPrepare([{ code: "BAD_INPUT", field: ["input"] }], calls), [
+      gqlLink.query("MyProfileStanding", () =>
+        calls.count > 0
+          ? HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] })
+          : HttpResponse.json({
+              data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: "LANDED" } } },
+            }),
+      ),
+    ]);
+    const retry = await screen.findByTestId("profile-edit-seal-retry");
+    expect(retry.className).toContain("border-outline");
+    expect(screen.getByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+    expect(screen.queryByTestId("profileEdit.save")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 

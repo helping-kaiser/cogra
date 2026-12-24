@@ -156,6 +156,25 @@ class HistoryScreenTest {
         compose.onNodeWithTag("history.tagCard:saltmaps").assertIsDisplayed()
     }
 
+    // Seam 858, point 9: History's next page reads as the feed's and Saved's.
+    @Test
+    fun aNextPageThatDidNotArriveEndsTheListQuietly() {
+        var retried = 0
+        compose.setContent {
+            HistoryScreen(
+                state = whole(postEntry).copy(moreFailed = true, hasNextPage = true),
+                writes = null,
+                callbacks = callbacks.copy(onRetryMore = { retried++ }),
+                doors = doors,
+                now = now,
+            )
+        }
+        compose.onNodeWithTag("history.card:p1").assertExists()
+        compose.assertQuietMoreLine("history_more_failed")
+        compose.onNodeWithTag("history_more_failed.retry", useUnmergedTree = true).performClick()
+        assertThat(retried).isEqualTo(1)
+    }
+
     // History.md:7 — the reader's own posts and comments stand in History as
     // anything else does, landed or still settling, their ⋮ opening the own menus.
     @Test

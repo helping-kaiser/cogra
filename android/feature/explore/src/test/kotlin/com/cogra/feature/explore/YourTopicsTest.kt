@@ -96,6 +96,26 @@ class YourTopicsScreenTest {
             .fetchSemanticsNodes().let { assertThat(it).isEmpty() }
     }
 
+    // Seam 858, point 9: the held rows stay and the quiet line with Retry ends the list.
+    @Test
+    fun `a next page that did not arrive ends the list quietly`() {
+        var retried = 0
+        compose.setContent {
+            YourTopicsScreen(
+                state = YourTopicsUiState(loading = false, topics = HELD, moreFailed = true),
+                onBack = {},
+                onOpenTopic = {},
+                onRetry = {},
+                onLoadMore = {},
+                onRetryMore = { retried += 1 },
+            )
+        }
+        compose.onNodeWithTag("yourTags.heldTag:wellness", useUnmergedTree = true).assertExists()
+        compose.assertQuietMoreLine("your_topics_more_failed")
+        compose.onNodeWithTag("your_topics_more_failed.retry", useUnmergedTree = true).performClick()
+        assertThat(retried).isEqualTo(1)
+    }
+
     @Test
     fun `no topic held reads copy-voice's empty line`() {
         render(YourTopicsUiState(loading = false))

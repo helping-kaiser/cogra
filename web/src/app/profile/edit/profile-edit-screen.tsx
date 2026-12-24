@@ -41,7 +41,7 @@ import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchMyProfile, prepareProfileUpdate } from "@/lib/api/profile-api";
-import { answeredFaultLine, firstRefusalMessage } from "@/lib/ui/error-messages";
+import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
 import {
   abortUnlessPressed,
@@ -357,7 +357,8 @@ export function ProfileEditScreen({
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
-      const reading = readingOf(await readStanding());
+      const read = await readStanding();
+      const reading = readingOf(read);
       if (reading === "settling") {
         setSubmitting(false);
         holdSettling();
@@ -365,7 +366,11 @@ export function ProfileEditScreen({
       }
       if (reading === "unread") {
         setSubmitting(false);
-        setTransportFailed(true);
+        // The read is part of the press, so its answer words the fault, as the
+        // prepare's does below (NetworkError.md:5, :37).
+        const answered = outcomeFaultLine(read);
+        if (answered !== null) setRefusedMessage(answered);
+        else setTransportFailed(true);
         return;
       }
     }
@@ -550,13 +555,18 @@ export function ProfileEditScreen({
           return { kind: "dropped" };
         }
         if (!applicant && refusedAt(answered.errors, "input")) {
-          const reading = readingOf(await readStanding());
+          const read = await readStanding();
+          const reading = readingOf(read);
           if (reading === "settling") {
             setSealing(null);
             holdSettling();
             return { kind: "dropped" };
           }
           if (reading === "unread") {
+            // An answered fault of the pressed signing stays the seal's, in
+            // Sign the change's place (ProfileEditSeal.md:59).
+            const line = outcomeFaultLine(read);
+            if (line !== null) return { kind: "notThrough", line };
             setSealing(null);
             setTransportFailed(true);
             return { kind: "dropped" };

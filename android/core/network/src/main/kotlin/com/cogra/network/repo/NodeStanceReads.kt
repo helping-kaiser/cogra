@@ -12,11 +12,11 @@ import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.flatMap
 import com.cogra.domain.map
 import com.cogra.domain.store.TokenStore
-import com.cogra.network.GraphQlFaultException
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.CommentStanceQuery
@@ -205,7 +205,7 @@ internal class NodeStanceReads(
         when (val read = guard.run { tokens.asOwner(lane) { client.pageRead(ids, lane.includePending) } }) {
             is Outcome.Success -> read.value.mapValues { (id, slot) -> face(id, slot) }
             is Outcome.Refused -> ids.associateWith { read }
-            is Outcome.Failed -> if (read.cause is GraphQlFaultException && ids.size > 1) {
+            is Outcome.Failed -> if (read.cause is ServerFaultException && ids.size > 1) {
                 coroutineScope { ids.map { id -> async { id to alone(lane, id) } }.awaitAll() }.toMap()
             } else {
                 ids.associateWith { read }

@@ -34,6 +34,7 @@ import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.EmptyState
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
 import com.cogra.core.designsystem.v2.atom.RowEdge
@@ -114,11 +115,9 @@ fun YourTopicsScreen(
                 }
                 if (state.moreFailed) {
                     item(key = "moreFailed") {
-                        EmptyState(
-                            testTag = "your_topics_more_failed",
-                            title = stringResource(R.string.explore_couldnt_load_more),
-                            actionLabel = stringResource(R.string.explore_retry),
-                            onAction = onRetryMore,
+                        MoreFault(
+                            onRetry = onRetryMore,
+                            node = DataNode("your_topics_more_failed"),
                             modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
                         )
                     }

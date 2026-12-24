@@ -1110,6 +1110,14 @@ class StancePadTest {
         assertThat(fault.bottom).isAtMost(set.top)
     }
 
+    // PadFailed.md:5: an answered refusal has its own words, everything else as it was.
+    @Test
+    fun aSigningTheServerAnsweredSaysItDidNotGoThrough() {
+        show(open.copy(failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_stance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Retry")
+    }
+
     /** PadFailed's fault line is the master's `TransportError`: body-medium, never body-small. */
     @Test
     fun thePadsFaultLineIsSetAtBodyMedium() {
@@ -1497,6 +1505,14 @@ class StancePadTest {
         assertThat(committed).isEqualTo(1)
         compose.onNodeWithTag("${TAG}_stance_cancel").assertExists()
         compose.onNodeWithTag("${TAG}_stance_sever").assertExists()
+    }
+
+    // PadFailed.md:73.
+    @Test
+    fun anAlternatesSigningTheServerAnsweredSaysItDidNotGoThrough() {
+        show(alternates.copy(standing = heldStanding, failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_stance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Retry")
     }
 
     /** The alternates' fault is the same `TransportError` (StanceAlternates.jsx:425): body-medium. */

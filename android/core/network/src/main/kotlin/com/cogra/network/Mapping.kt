@@ -47,6 +47,7 @@ import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.TaggedContentKind
 import com.cogra.domain.TaggedContentView
@@ -79,10 +80,6 @@ import com.cogra.network.graphql.type.StagedWriteState
 import com.cogra.network.repo.toTarget
 import java.util.Base64
 
-/** The GraphQL errors array — transport tier, never a business outcome. */
-class GraphQlFaultException(messages: List<String>, val codes: List<String> = emptyList()) :
-    Exception("GraphQL fault: ${messages.joinToString("; ")}")
-
 /**
  * The refusal a null viewer read and an errors-array UNAUTHENTICATED
  * share — AuthGuard treats a stale access token and an explicit
@@ -101,7 +98,7 @@ internal const val ACCOUNT_FROZEN = "ACCOUNT_FROZEN"
  * keeps for a retry, and a frozen account's kept things stay.
  */
 internal fun <T> Outcome<T>.frozenAsRefusal(): Outcome<T> {
-    val fault = (this as? Outcome.Failed)?.cause as? GraphQlFaultException ?: return this
+    val fault = (this as? Outcome.Failed)?.cause as? ServerFaultException ?: return this
     if (ACCOUNT_FROZEN !in fault.codes) return this
     return Outcome.Refused(listOf(UserError(ErrorCode.ACCOUNT_FROZEN, "the account is frozen")))
 }
@@ -132,7 +129,7 @@ internal suspend fun <D : Operation.Data> ApolloCall<D>.fetch(): Outcome<D> {
     if (!errors.isNullOrEmpty()) {
         if (errors.any { it.extensions?.get("code") == "UNAUTHENTICATED" }) return unauthenticatedRefusal()
         if (errors.any { it.extensions?.get("code") == "RATE_LIMITED" }) return rateLimitedRefusal()
-        val fault = GraphQlFaultException(
+        val fault = ServerFaultException(
             messages = errors.map { it.message },
             codes = errors.mapNotNull { it.extensions?.get("code") as? String },
         )

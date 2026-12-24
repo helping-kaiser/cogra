@@ -38,20 +38,39 @@ import { fetchEditStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
-import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import {
+  approvalReading,
+  editedElsewhere,
+  recordExpired,
+  refusedCitations,
+  unheardOf,
+  type EditActs,
+} from "@/lib/compose/edit-attempt";
+import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
+import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
+import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { fetchKnownMedia } from "@/lib/api/media-api";
 import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
-import { postEdit, type ExpectedWrite } from "@/lib/signing/intent";
-import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
+import { postEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/intent";
+import {
+  firstRefusalMessage,
+  NO_ANSWER_LINE,
+  NO_WORD_BACK_LINE,
+  outcomeFaultLine,
+  wholeActLine,
+} from "@/lib/ui/error-messages";
 import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { bestEffort } from "@/lib/report-fault";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -97,6 +116,7 @@ import {
 } from "@/lib/compose/edit-batch";
 import {
   coverRatio,
+  firstFaceUrl,
   isClipBody,
   postEditInput,
   postEditOf,
@@ -133,6 +153,18 @@ type Cropping =
       readonly locked: boolean;
     }
   | { readonly kind: "cover"; readonly asset: PickedAsset };
+
+/** What a batch's row on `Didn't sign` needs beside its attempt (EditCompose.md:95). */
+type PressedEdit = EditActs & {
+  readonly account: string | null;
+  readonly pressedAt: number;
+  readonly expected: Expectation;
+};
+
+/** Stamped as the batch goes to its signing, once (`profile-change.ts` stamps its press alike). */
+function pressedNow(batch: Omit<PressedEdit, "pressedAt">): PressedEdit {
+  return { ...batch, pressedAt: Date.now() };
+}
 
 function reducer(state: PostEditState | null, action: PostEditAction | { type: "load"; state: PostEditState }) {
   if (action.type === "load") return action.state;
@@ -194,6 +226,8 @@ export function PostEditRoute({
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
+  const pressed = useRef<PressedEdit | null>(null);
+  const account = useActiveAccountId();
   const router = useRouter();
   const keyOnDevice = useKeyOnDevice(store);
 
@@ -216,6 +250,24 @@ export function PostEditRoute({
   // seam 352): the line that takes the commit's place, Retry under it — no
   // answer at all, or an answered fault of the whole edit. Null at rest.
   const [fault, setFault] = useState<string | null>(null);
+  // THE APPROVAL GOT NO WORD BACK (EditCompose.md:85-95): the edit stands
+  // locked over its own line until Retry learns what became of the attempt.
+  // The ref is what a press in flight reads: it may learn this and go on.
+  const [unheard, showUnheard] = useState(false);
+  const noWord = useRef(false);
+  const setUnheard = (next: boolean) => {
+    noWord.current = next;
+    showUnheard(next);
+  };
+  // The same post's edit was prepared somewhere else (EditCompose.md:173).
+  const [elsewhere, setElsewhere] = useState(false);
+  // The staged citation whose target never landed (EditCompose.md:139).
+  const [refusedCitation, setRefusedCitation] = useState<string | null>(null);
+  const closing = useRef(false);
+  // One press at a time, held from the press until its signing is over: `signing`
+  // stands only once React has drawn it, after the key's read, and a second press
+  // before that would sign a second edit.
+  const pressing = useRef(false);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [sheet, setSheet] = useState<"acts" | "pictures" | "sensitive" | "backing" | null>(null);
@@ -344,22 +396,147 @@ export function PostEditRoute({
   // (EditCompose.md, DiscardConfirm.md). A crop's X is this same X.
   const leave = () => {
     if (signing) return;
+    if (unheard) {
+      void closeUnheard();
+      return;
+    }
     if (count === 0) back();
     else setConfirmingDiscard(true);
+  };
+
+  /**
+   * THE WAY OUT AFTER NO WORD BACK (EditCompose.md:95): nothing is asked and
+   * nothing cancelled. The edit stands as a row on `Didn't sign` in the same
+   * words, its Retry asking the server for this same batch.
+   */
+  const closeUnheard = async () => {
+    if (closing.current) return;
+    closing.current = true;
+    const batch = pressed.current;
+    if (state !== null && batch !== null && batch.account !== null && attempt.current !== null) {
+      const { account: owner, pressedAt, expected } = batch;
+      const writeIds = attempt.current.writes;
+      await bestEffort("post edit: keeping the row of an edit with no word back", () =>
+        addDidntSignRow(owner, {
+          kind: "edit",
+          name: recordName(state),
+          mark: { kind: "cover", url: firstFaceUrl(state) },
+          pressedAt,
+          state: "noWordBack",
+          retry: { kind: "staged", writeIds, expectation: expected },
+        }),
+      );
+    }
+    back();
+  };
+
+  /** Whether the edit as it stands could be signed: something staged, nothing over a cap, every byte up. */
+  const signable = () =>
+    state !== null && count > 0 && postEditProblem(state) === null && editClaims(state.gallery) !== null;
+
+  const end = () => setBusy(false);
+
+  const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+
+  // A step that did not answer with what the edit needed: an answered fault
+  // of the whole edit says its own line (NetworkError.md:13-19), anything
+  // else is no answer at all (NetworkError.md:3). Neither says anything of an
+  // approval that got no word back, whose line stands (NetworkError.md:11).
+  const unanswered = (outcome: Outcome<unknown>) => {
+    if (!noWord.current) setFault(outcomeFaultLine(outcome) ?? NO_ANSWER_LINE);
+  };
+
+  /**
+   * Asks what became of a remembered batch, and signs that same one again.
+   * True only where the batch is retired, nothing of it able to land, so a
+   * fresh prepare may run; otherwise the edit already reads the answer.
+   */
+  const retired = async (remembered: SigningAttempt, intent: string, expected: Expectation): Promise<boolean> => {
+    const asked = await askAgain(
+      {
+        signer,
+        read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+        retire: (id) => store.clearHandshake(id),
+      },
+      remembered,
+      intent,
+      expected,
+    );
+    if (asked.kind === "unread") {
+      end();
+      unanswered(asked.outcome);
+      return false;
+    }
+    if (asked.kind === "landing") {
+      if (!asked.confirmed) {
+        // Never closed as signed before the server says it was taken (:91).
+        setUnheard(true);
+        end();
+        return false;
+      }
+      // The FIRST version was approved and is landing; an edit keeps no
+      // draft (SigningAfterClose.md:57), so the edit finishes as taken.
+      attempt.current = null;
+      await openWithTheEdit();
+      return false;
+    }
+    if (asked.kind === "signed") {
+      await settle(asked.results);
+      return false;
+    }
+    // A batch refused whole is retired unread, and a refusal of the re-ask (a
+    // key that is not the account's, say) is no word of an approval already
+    // out: the lock goes only on the server's own.
+    if (noWord.current) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        end();
+        return false;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        attempt.current = null;
+        await openWithTheEdit();
+        return false;
+      }
+    }
+    // Nothing of it can land. Where that is because the same post's edit was
+    // prepared somewhere else, a fresh prepare would drop that one in turn
+    // (EditCompose.md:173: "It can't be signed from here").
+    setUnheard(false);
+    const record = pressed.current?.record ?? null;
+    if (record !== null) {
+      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      if (listed.kind !== "success") {
+        end();
+        unanswered(listed);
+        return false;
+      }
+      if (editedElsewhere(record, remembered.writes, listed.value)) {
+        end();
+        setElsewhere(true);
+        return false;
+      }
+    }
+    attempt.current = null;
+    return true;
   };
 
   const submit = async () => {
     if (state === null) return;
     setBusy(true);
     setHeld(false);
-    const end = () => setBusy(false);
-    // A step that did not answer with what the edit needed: an answered fault
-    // of the whole edit says its own line (NetworkError.md:13-19), anything
-    // else is no answer at all (NetworkError.md:3).
-    const unanswered = (outcome: Outcome<unknown>) => {
-      const line = outcomeFaultLine(outcome);
-      setFault(line ?? NO_ANSWER_LINE);
-    };
+
+    // AFTER NO WORD BACK the question is the signed batch's alone
+    // (EditCompose.md:89), asked as it was pressed: nothing is read or rebuilt
+    // from the form first, so no fault of those steps and no change that
+    // reached the form meanwhile can keep it from being asked.
+    if (noWord.current && attempt.current !== null && pressed.current !== null) {
+      if (!(await retired(attempt.current, attempt.current.intent, pressed.current.expected))) return;
+      if (!signable()) {
+        end();
+        return;
+      }
+    }
 
     // The L1 ids of the post and of every cited node the edit touches,
     // read before anything is staged: the batch is checked against them,
@@ -372,6 +549,7 @@ export function PostEditRoute({
       loadedReferences: state.loadedReferences,
       references: state.references,
     });
+    const cited = touched.references.flatMap((change) => (change.kind === "reference" ? [change.reference] : []));
     const graphIds = await guard.run(() =>
       fetchGraphIds(client, [
         postId,
@@ -380,7 +558,9 @@ export function PostEditRoute({
     );
     if (graphIds.kind !== "success") {
       end();
-      unanswered(graphIds);
+      const dead = unlandedCitation(graphIds, cited);
+      if (dead !== null) setRefusedCitation(dead);
+      else unanswered(graphIds);
       return;
     }
     const postGraphId = graphIdOf(graphIds.value, postId);
@@ -412,39 +592,11 @@ export function PostEditRoute({
     // EditCompose.md:79): the batch this edit prepared, never a second prepare
     // beside it — the server refuses a second edit while the first is in
     // flight, and a second citation would be summed with the first.
-    const remembered = attempt.current;
-    if (remembered !== null) {
-      const asked = await askAgain(
-        {
-          signer,
-          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
-          retire: (id) => store.clearHandshake(id),
-        },
-        remembered,
-        intent,
-        expected,
-      );
-      if (asked.kind === "unread") {
-        end();
-        unanswered(asked.outcome);
-        return;
-      }
-      if (asked.kind === "landing") {
-        // The FIRST version was approved and is landing; an edit keeps no
-        // draft (SigningAfterClose.md:57), so the edit finishes as taken.
-        attempt.current = null;
-        await openWithTheEdit();
-        return;
-      }
-      if (asked.kind === "signed") {
-        await settle(asked.results);
-        return;
-      }
-      // Retired: nothing of it can land, and a fresh prepare may run.
-      attempt.current = null;
-    }
+    if (attempt.current !== null && !(await retired(attempt.current, intent, expected))) return;
 
     const writes: StagedWriteView[] = [];
+    let recordId: string | null = null;
+    const citations = new Map<string, ReferenceDraft>();
     const perTag: Record<number, string> = {};
     const perReference: Record<number, string> = {};
     let general: string | null = null;
@@ -498,7 +650,10 @@ export function PostEditRoute({
       if (prepared.kind === "refused") {
         recordRefused = true;
         general = refused(prepared.errors);
-      } else writes.push(...prepared.value.writes);
+      } else {
+        recordId = prepared.value.writes[0]?.id ?? null;
+        writes.push(...prepared.value.writes);
+      }
     }
 
     for (const change of recordRefused ? [] : touched.tags) {
@@ -547,6 +702,14 @@ export function PostEditRoute({
         return;
       }
       if (prepared.kind === "refused") {
+        if (change.kind === "reference" && refusedAt(prepared.errors, "target")) {
+          const dead = await askUnlandedCitation(readGraphIds, [change.reference]);
+          if (dead !== null) {
+            end();
+            setRefusedCitation(dead);
+            return;
+          }
+        }
         const message = refused(prepared.errors);
         const index =
           change.kind === "reference"
@@ -557,6 +720,9 @@ export function PostEditRoute({
         if (index >= 0) perReference[index] = message;
         else general = general ?? message;
       } else {
+        if (change.kind === "reference") {
+          for (const write of prepared.value) citations.set(write.id, change.reference);
+        }
         writes.push(...prepared.value);
       }
     }
@@ -589,6 +755,7 @@ export function PostEditRoute({
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: postId, writes: writes.map((write) => write.id), intent };
+    pressed.current = pressedNow({ record: recordId, cited: citations, expected, account });
     await settle(await signer.sign(writes, expected));
   };
 
@@ -620,12 +787,51 @@ export function PostEditRoute({
     router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
   };
 
+  const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
+
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
       attempt.current = null;
       await openWithTheEdit();
       return;
+    }
+    // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
+    // may have gone through, no other answer of the batch may free the edit. A
+    // signing with no answer whose own read gets none either may have, too
+    // (EditCompose.md:85); an answered fault keeps its own line (:79).
+    const approval = await approvalReading(results, fateOf, noWord.current);
+    if (approval === "taken") {
+      attempt.current = null;
+      await openWithTheEdit();
+      return;
+    }
+    if (approval === "noWordBack" || (approval === "unknown" && (noWord.current || results.some(unheardOf)))) {
+      setUnheard(true);
+      setBusy(false);
+      return;
+    }
+    // A lock that stood goes here: the server holds no approval of the batch out.
+    setUnheard(false);
+    const batch = pressed.current;
+    if (batch?.record && recordExpired(results, batch.record)) {
+      // A read that does not answer proves nothing: the line below stands, and
+      // its Retry asks again before anything is prepared.
+      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const mine = attempt.current?.writes ?? [];
+      if (listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
+        setElsewhere(true);
+        setBusy(false);
+        return;
+      }
+    }
+    if (batch !== null) {
+      const dead = await askUnlandedCitation(readGraphIds, refusedCitations(results, batch.cited));
+      if (dead !== null) {
+        setRefusedCitation(dead);
+        setBusy(false);
+        return;
+      }
     }
     // An answered fault says its own line, never the no-answer one, and a
     // refused act its own notice (EditCompose.md:137, :147).
@@ -639,10 +845,13 @@ export function PostEditRoute({
       // lost answer is not its case. Nor is a post removed, or a last change
       // still settling, which refuse BAD_INPUT here as they do at the prepare
       // (EditCompose.md:161, :165).
-      const reading = codes.includes("BAD_INPUT") ? readingOf(await readStanding()) : "other";
+      const read = codes.includes("BAD_INPUT") ? await readStanding() : null;
+      const reading = read === null ? "other" : readingOf(read);
       if (reading === "settling") holdSettling();
       else if (reading === "removed") router.push(postPageHref(postId, pageFrom));
-      else if (reading === "unread") setFault(NO_ANSWER_LINE);
+      // The read is part of the press, so its answer words the fault
+      // (EditCompose.md:77, :79).
+      else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
       else setBug(true);
     } else setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
     setBusy(false);
@@ -685,22 +894,31 @@ export function PostEditRoute({
   }
 
   const press = async () => {
-    if (settling.held || signing || count === 0 || postEditProblem(state) !== null || failedUploads > 0) return;
+    if (settling.held || elsewhere || signing || pressing.current) return;
+    // Retry after no word back asks about the batch as it was signed, whatever
+    // the edit has become since.
+    if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
     setBug(false);
+    setRefusedCitation(null);
     setTagErrors({});
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
-    if (keyOnDevice === false || (await store.actorKey()) === null) {
-      setKeyAbsent(true);
-      return;
+    pressing.current = true;
+    try {
+      if (keyOnDevice === false || (await store.actorKey()) === null) {
+        setKeyAbsent(true);
+        return;
+      }
+      // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
+      // effect above releases it (EditCompose.md).
+      if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
+      else await submit();
+    } finally {
+      pressing.current = false;
     }
-    // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
-    // effect above releases it (EditCompose.md).
-    if (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null) setHeld(true);
-    else void submit();
   };
 
   const retryUploads = () => {
@@ -867,7 +1085,18 @@ export function PostEditRoute({
           onDiscard={() => setConfirmingDiscard(true)}
           keyAbsent={keyAbsent}
           refusal={refusal}
-          fault={fault}
+          fault={fault ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
+          elsewhere={elsewhere}
+          locked={unheard}
+          refusedCitation={refusedCitation}
+          onRemoveRefusedCitation={(targetId) => {
+            // Unstaged as its × unstages it: it never stood, so nothing is withdrawn.
+            setRefusedCitation(null);
+            dispatch({
+              type: "references",
+              references: state.references.filter((reference) => reference.targetId !== targetId),
+            });
+          }}
           refusals={refusals}
           onTitle={(title) => dispatch({ type: "title", title })}
           onDescription={(description) => dispatch({ type: "description", description })}

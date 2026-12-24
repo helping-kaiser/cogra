@@ -25,10 +25,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentView
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.ServerFaultException
+import com.cogra.domain.UserError
 import com.cogra.domain.removal.RemoveContent
 import com.cogra.domain.removal.RemovedMarks
 import com.cogra.domain.testing.ScriptedRemovalRepository
@@ -50,6 +53,7 @@ private const val POST_DETAIL_LINE =
     "The words and pictures are gone. The post's place in the thread, and every response, remain."
 private const val COMMENT_LINE = "The comment's place in the thread, and every response, remain."
 private const val NOT_SENT = "That didn't send. Try again."
+private const val NOT_THROUGH = "That didn't go through. Try again."
 
 /**
  * Content removal, the client half, compiled from its sidecars:
@@ -392,6 +396,23 @@ class RemovalScreensTest {
         compose.waitForIdle()
         assertThat(repo.records).hasSize(2)
         compose.onNodeWithText(AUTHOR_MARK).assertExists()
+    }
+
+    /** RemoveConfirm.md:15: an answered refusal, the network layer's fault included, has its own line. */
+    @Test
+    fun aRemovalTheServerAnsweredSaysItDidNotGoThroughWithRetry() {
+        repo.answers += Outcome.Failed(ServerFaultException(listOf("boom")))
+        repo.answers += Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        repo.answers += Outcome.Failed(IOException("offline"))
+        renderDetail()
+        openPostConfirm()
+        for (line in listOf(NOT_THROUGH, NOT_THROUGH, NOT_SENT)) {
+            press("remove")
+            compose.waitForIdle()
+            compose.onNodeWithTag("postDetail.dialog.line").assertTextEquals(line)
+            compose.onNodeWithTag("postDetail.dialog.remove").assertTextEquals("Retry")
+        }
+        assertThat(marks.marks.value).isEmpty()
     }
 
     /** WHEN press Keep it -> the dialog closes AND nothing is removed. */

@@ -7,6 +7,7 @@ import com.cogra.domain.InviteCheck
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.extractInviteId
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.repo.OnboardingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -90,7 +91,10 @@ class InviteEntryViewModel @Inject constructor(
 
     private fun check(id: String, arrival: Boolean) {
         viewModelScope.launch {
-            val outcome = onboarding.checkInviteLink(id)
+            val answer = onboarding.checkInviteLink(id)
+            // InviteEntry.md:23 words a fault for `press Continue` alone; an arriving
+            // link's check is a read, its two answers alike (DeleteAccountConfirmed.md:13).
+            val outcome = if (arrival) answer else answer.faultAsAnswer()
             _state.update { answered(it.copy(inFlight = false), outcome, id, arrival) }
         }
     }

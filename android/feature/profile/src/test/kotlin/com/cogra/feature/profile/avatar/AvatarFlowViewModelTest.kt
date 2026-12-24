@@ -456,10 +456,11 @@ class AvatarFlowViewModelTest : AvatarFlowHarness() {
         assertThat(vm.state.value.step).isEqualTo(AvatarStep.Seal)
     }
 
-    /** Any other refusal is a bug (:49); its Not now returns the crop with the picture as it was (:51). */
+    /** A refusal naming a part of the change is a bug (:53); its Not now returns the crop as it was (:55). */
     @Test
     fun aRefusedChangeIsTheBugAndNotNowReturnsTheCrop() = runTest(dispatcher) {
-        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "handle is moderated")))
+        profiles.prepareOutcome =
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "handle is moderated", field = listOf("avatar"))))
         val window = CropWindow(0.2f, 0.2f, 0.8f, 0.8f)
         val vm = startedAtSeal(CropSpec(targetRatio = 1f, window = window))
         vm.seal.onSign()

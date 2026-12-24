@@ -39,6 +39,7 @@ import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.removedMeanwhile
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testPost
 import com.cogra.feature.content.REPORT_PAGE
 import com.cogra.feature.content.ReportDoorHost
@@ -109,6 +110,8 @@ class PostEditBugNoticeTest {
         ScriptedClips(),
         ScriptedSearchRepository(),
         removedMeanwhile(removals, marks),
+        SealingWriteRepository(actor),
+        signedInSession(),
     )
 
     private var leaves = 0

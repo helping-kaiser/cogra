@@ -10,6 +10,12 @@ const val SEAL_SLOW_LINE = "Still signing — the network is slow right now."
 /** No answer reached the seal. */
 const val SEAL_OFFLINE_LINE = "That didn't send. Try again."
 
+/**
+ * An answered refusal, and the device's own refusal read as one (copy-voice,
+ * *One rule for a refused or failed act*).
+ */
+const val SEAL_NOT_THROUGH_LINE = "That didn't go through. Try again."
+
 /** A refusal the picking stage should have blocked: the system telling on itself. */
 const val SEAL_BUG_TITLE = "This shouldn't have happened"
 const val SEAL_BUG_FACT =

@@ -289,9 +289,24 @@ class ExploreScreenTest {
             member.copy(query = "salty", failed = true, results = results("salt", filter, post("p1", "Salt maps"))),
             ExploreActions(onRetry = { retried += 1 }),
         )
-        compose.onNodeWithText("Couldn't load more").assertExists()
+        compose.assertQuietMoreLine("explore_refine_failed")
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("explore_refine_failed_retry").performClick()
+        compose.onNodeWithTag("explore_refine_failed.retry", useUnmergedTree = true).performClick()
+        assertThat(retried).isEqualTo(1)
+    }
+
+    // Seam 858, point 9: the next page reads as the refine does.
+    @Test
+    fun `a next page that did not arrive ends the results quietly`() {
+        var retried = 0
+        val filter = SearchFilter()
+        render(
+            member.copy(query = "salt", moreFailed = true, results = results("salt", filter, post("p1", "Salt maps"))),
+            ExploreActions(onRetryMore = { retried += 1 }),
+        )
+        compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
+        compose.assertQuietMoreLine("explore_more_failed")
+        compose.onNodeWithTag("explore_more_failed.retry", useUnmergedTree = true).performClick()
         assertThat(retried).isEqualTo(1)
     }
 

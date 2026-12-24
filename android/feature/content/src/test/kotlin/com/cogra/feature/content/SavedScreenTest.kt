@@ -189,6 +189,7 @@ class SavedScreenTest {
         morePeople: Boolean = false,
         peopleAlone: Boolean = false,
         hidden: HiddenSet? = null,
+        moreFailed: Boolean = false,
     ) {
         val host = SnackbarHostState()
         compose.setContent {
@@ -203,13 +204,14 @@ class SavedScreenTest {
                         narrowedBy = narrowedBy,
                         peopleAlone = peopleAlone,
                         hasMorePeople = morePeople,
+                        moreFailed = moreFailed,
                     ),
                     hidden = hidden,
                     onSeeAllProfiles = { searched += "see-all-profiles" },
                     writes = writes,
                     onRefresh = {},
                     onLoadMore = {},
-                    onRetryMore = {},
+                    onRetryMore = { searched += "retry-more" },
                     onSearch = {
                         searched += it
                         query = it
@@ -221,6 +223,16 @@ class SavedScreenTest {
                 CograSnackbarHost(host)
             }
         }
+    }
+
+    // Saved.md:131: the cards stay and the quiet line with Retry ends the list.
+    @Test
+    fun aNextPageThatDidNotArriveEndsTheListQuietly() {
+        render(listOf(post), hasNextPage = true, moreFailed = true)
+        compose.onNodeWithTag(postCard).assertExists()
+        compose.assertQuietMoreLine("saved_more_failed")
+        compose.onNodeWithTag("saved_more_failed.retry", useUnmergedTree = true).performClick()
+        assertThat(searched).containsExactly("retry-more")
     }
 
     private fun shown(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

@@ -13,13 +13,19 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CommentView } from "@/lib/api/content-api";
+import type { UserError } from "@/lib/api/outcome";
 import { createTokenStore } from "@/lib/session/token-store";
 import { echoedMedia } from "@/test/media-echo";
 import { fakeIdentityStore } from "@/test/identity";
+import { byNode } from "@/test/data-node";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
+import { IDBFactory } from "fake-indexeddb";
+import type { WriteResult } from "@/lib/signing/write-signer";
+import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { citable, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
 // The device's upload digest, pinned so the server can echo it (test/media-echo.ts).
@@ -29,6 +35,8 @@ vi.mock("@/lib/api/media-api", async (importOriginal) => ({
 }));
 
 const server = startMswServer(
+  // No other edit of the comment is staged, unless a test says so.
+  viewerStagedWrites(),
   gqlLink.query("CommentSelfMark", ({ variables }) =>
     HttpResponse.json({
       data: {
@@ -439,7 +447,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.queryByText(/You can't do that here|reach the server/)).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
@@ -460,8 +468,8 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
   });
 
   // NetworkError.md:13-19 — the rest of the answered whole-edit faults.
@@ -478,7 +486,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(line);
-    expect(screen.getByTestId("comment-edit-retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
@@ -514,13 +522,14 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
   });
 
   // NetworkError.md:3 — a lost answer says the network error's own line.
   it("says That didn't send. Try again. when no answer reaches the edit", async () => {
     prepared();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
     const signer = fakeWriteSigner({
       signStaged: vi.fn((staged) => Promise.resolve({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
     });
@@ -533,7 +542,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     // In the commit's place, an outlined Retry under it where Sign the edit
     // stood (CommentEdit.md:97, NetworkError.md:3; seam 352).
     expect(screen.queryByTestId("comment-edit-save")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry").className).toContain("border-outline");
+    expect(screen.getByTestId("commentEdit.fault.retry").className).toContain("border-outline");
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
   });
 });
@@ -830,6 +839,25 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
 // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:133):
 // the batch this edit prepared, never a second prepare beside it.
 describe("CommentEditor — Retry after a signing that did not answer", () => {
+  // CommentEdit.md:127: "Sign the edit refuses a second press until the signing
+  // answers", from the press itself, while the key is still being looked up.
+  it("a_second_press_before_the_first_has_read_the_key_signs_nothing_more", async () => {
+    let prepares = 0;
+    prepared(() => {
+      prepares += 1;
+    });
+    const { signer, onSigned } = draw(comment());
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    fireEvent.click(save());
+    await waitFor(() => expect(onSigned).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(prepares).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
   it("asks the first batch again: prepareCommentEdit runs once and the edit is taken", async () => {
     let prepares = 0;
     prepared(() => {
@@ -844,7 +872,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
-    fireEvent.click(await screen.findByTestId("comment-edit-retry"));
+    fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
 
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(prepares).toBe(1);
@@ -858,24 +886,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     prepared(() => {
       prepares += 1;
     });
-    server.use(
-      gqlLink.query("StagedWrite", ({ variables }) =>
-        HttpResponse.json({
-          data: {
-            stagedWrite: {
-              __typename: "StagedWrite",
-              id: variables.id,
-              state: "RELAYING",
-              carried: false,
-              family: "REVIEW",
-              canonicalProposal: "AA==",
-              verifiedAct: null,
-              record: null,
-            },
-          },
-        }),
-      ),
-    );
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
     const signer = fakeWriteSigner({
       signStaged: async (write) => ({ kind: "failed", id: write.id, cause: new Error("no answer") }),
       signAgain: vi.fn(async (ids: readonly string[]) =>
@@ -885,7 +896,9 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
-    fireEvent.click(await screen.findByTestId("comment-edit-retry"));
+    const retry = await screen.findByTestId("commentEdit.fault.retry");
+    server.use(stagedWriteState("RELAYING"));
+    fireEvent.click(retry);
 
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(signer.signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything());
@@ -960,7 +973,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     fireEvent.click(save());
     expect(prepares).toBe(0);
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
   });
 
   it("the_hold_goes_when_the_last_edit_lands_and_sign_answers_the_batch", async () => {
@@ -989,9 +1002,9 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(save()).toBeDisabled();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.retry")).toBeNull();
   });
 
   // CommentEdit.md:171 — removed while the edit stood open: the edit closes
@@ -1011,7 +1024,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.retry")).toBeNull();
     expect(screen.queryByText("This shouldn't have happened")).toBeNull();
   });
 
@@ -1047,11 +1060,11 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(words);
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
   });
 });
 
@@ -1134,4 +1147,581 @@ it("says at the key-absent seal that there is no backup, with no restore", async
   expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
   expect(screen.getByTestId("comment-edit-key-help")).toBeInTheDocument();
   expect(screen.getByTestId("comment-edit-not-now")).toBeInTheDocument();
+});
+
+// CommentEdit.md:149, a staged citation whose target never landed. The server
+// refuses such a target BAD_INPUT at `target` (references.rs) and an act over it
+// STAGED_WRITE_EXPIRED, never saying so by the code: nothing answers for the
+// target any more, and one that landed always does.
+describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)", () => {
+  const WORDS = "This post didn't land, so it can't be cited. Remove it";
+  const line = () => screen.findByTestId("comment-edit-citation-fault");
+
+  async function cite() {
+    fireEvent.click(await screen.findByTestId("commentEdit.references.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Cite something" }), { target: { value: "fold" } });
+    fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
+    fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
+    await screen.findByTestId("commentEdit.words.input");
+  }
+
+  const citation = (answer: { writes: unknown; userErrors: unknown[] }) =>
+    gqlLink.mutation("PrepareReference", () =>
+      HttpResponse.json({ data: { prepareReference: { __typename: "PreparePayload", ...answer } } }),
+    );
+
+  it("says_so_before_anything_is_staged_and_remove_it_unstages_it", async () => {
+    let edits = 0;
+    prepared(() => (edits += 1));
+    server.use(citable("p-dead"), ...graphIdsWithout(() => ["p-dead"]));
+    const { signer } = draw(comment());
+    await cite();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(screen.queryByText("Retry")).toBeNull();
+    // The commit stays live (SealFaultRow.md:5), and a press with the citation
+    // still staged brings the same line back and signs nothing (:23).
+    expect(save()).not.toBeDisabled();
+    let reads = 0;
+    server.use(...graphIdsWithout(() => (void (reads += 1), ["p-dead"])));
+    fireEvent.click(save());
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(edits).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("comment-edit-citation-fault-remove"));
+    expect(screen.queryByTestId("comment-edit-citation-fault")).toBeNull();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    expect(save()).not.toBeDisabled();
+  });
+
+  it("says_so_when_the_target_dies_before_its_prepare", async () => {
+    let reads = 0;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => (++reads > 1 ? ["p-dead"] : [])),
+      citation({
+        writes: null,
+        userErrors: [
+          { __typename: "UserError", code: "BAD_INPUT", message: "no such reference target", field: ["target"] },
+        ],
+      }),
+    );
+    const { signer } = draw(comment());
+    await cite();
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it("says_so_when_the_target_dies_while_it_signs", async () => {
+    let dead = false;
+    let reads = 0;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => (void (reads += 1), dead ? ["p-dead"] : [])),
+      citation({
+        writes: [
+          {
+            __typename: "PreparedWrite",
+            id: "w-cite",
+            family: "REFERENCE",
+            canonicalProposal: "cHJvcG9zYWw=",
+            gcAfterEpochs: 8,
+          },
+        ],
+        userErrors: [],
+      }),
+    );
+    const signAgain = vi.fn(async () => []);
+    const { signer } = draw(
+      comment(),
+      fakeWriteSigner({
+        signAgain,
+        signStaged: vi.fn(async (staged) => {
+          dead = true;
+          return {
+            kind: "refused" as const,
+            id: staged.id,
+            errors: [{ code: "STAGED_WRITE_EXPIRED" as const, message: "", field: null }],
+          };
+        }),
+      }),
+    );
+    await cite();
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.queryByText("Retry")).toBeNull();
+    // SealFaultRow.md:23 again, now over a batch that was signed once.
+    expect(save()).not.toBeDisabled();
+    const before = reads;
+    fireEvent.click(save());
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+    expect(signAgain).not.toHaveBeenCalled();
+  });
+});
+
+// NetworkError.md:25: "ALWAYS a pad, a dialog and an edit screen read no word
+// back by their own fault shapes, the line in their fault's place, Retry in
+// their commit's, and their way out reading Close"; the words and the lock
+// are :11's.
+describe("CommentEditor — the approval got no word back (NetworkError.md:11, :25)", () => {
+  const NO_WORD_BACK = "Can't reach the server — this may or may not have gone through.";
+  const PLAIN = "That didn't send. Try again.";
+  const LEAVE = "Leave — the edit is discarded";
+
+  beforeEach(() => {
+    const idb = new IDBFactory();
+    resetDidntSignForTests(() => idb);
+  });
+
+  const refusedAs = (id: string, code: UserError["code"]) => ({
+    kind: "refused" as const,
+    id,
+    errors: [{ code, message: "", field: null }],
+  });
+  const lost = (id: string) => ({ kind: "failed" as const, id, cause: new Error("offline") });
+  const outcomeUnknown = async (staged: { id: string }) => refusedAs(staged.id, "APPROVAL_OUTCOME_UNKNOWN");
+  const allRefused = (code: UserError["code"]) =>
+    vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, code)));
+  const answeredInternal = (query: string, seen: () => void = () => {}) =>
+    gqlLink.query(query, () => {
+      seen();
+      return HttpResponse.json({ errors: [{ message: "m", extensions: { code: "INTERNAL" } }] });
+    });
+
+  function counted() {
+    const asked = { edits: 0 };
+    prepared(() => (asked.edits += 1));
+    return asked;
+  }
+  async function press() {
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+  }
+  const fields = () => screen.getByTestId("comment-edit-fields");
+  const wayOut = () => screen.getByTestId("commentEdit.header.leave");
+
+  function stands(things = "1 thing") {
+    const fault = screen.getByTestId("commentEdit.fault");
+    expect(fault).toHaveTextContent(NO_WORD_BACK);
+    expect(within(fault).getByTestId("commentEdit.fault.retry").className).toContain("border-outline");
+    expect(screen.queryByTestId("commentEdit.sign")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent(`You're signing ${things}`);
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    expect(fields()).toHaveAttribute("inert");
+  }
+  function free() {
+    expect(screen.queryByText(NO_WORD_BACK)).toBeNull();
+    expect(wayOut()).toHaveAttribute("aria-label", LEAVE);
+    expect(fields()).not.toHaveAttribute("inert");
+  }
+
+  it("an_approval_the_server_could_not_settle_reads_no_word_back", async () => {
+    counted();
+    const { onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  // After no answer the server is asked at once, once, and nothing is signed
+  // by it; a read with no answer either leaves the line (design's three
+  // conditions on NetworkError.md:11).
+  it("no_answer_asks_the_server_once_and_an_unconfirmed_approval_reads_no_word_back", async () => {
+    counted();
+    let reads = 0;
+    server.use(
+      gqlLink.query("StagedWrite", ({ variables }) => {
+        reads += 1;
+        return HttpResponse.json({
+          data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "APPROVAL_UNCONFIRMED", seq: 4 }) },
+        });
+      }),
+    );
+    const signAgain = vi.fn(async () => []);
+    const { signer } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => lost(staged.id)), signAgain }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(reads).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+    expect(signAgain).not.toHaveBeenCalled();
+  });
+
+  it("no_answer_whose_own_read_gets_no_answer_either_reads_no_word_back", async () => {
+    counted();
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => lost(staged.id)) }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+  });
+
+  // NetworkError.md:3's side: no approval left the device.
+  it("no_answer_before_the_approval_left_keeps_the_plain_line_and_a_free_edit", async () => {
+    counted();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => lost(staged.id)) }));
+    await press();
+    await screen.findByText(PLAIN);
+    free();
+  });
+
+  it("no_answer_to_an_edit_the_server_took_closes_as_a_signed_edit", async () => {
+    counted();
+    server.use(stagedWriteState("RELAYING"));
+    const { onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => lost(staged.id)) }));
+    await press();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+  });
+
+  it("retry_asks_the_same_signing_and_an_unreachable_server_keeps_the_line", async () => {
+    const asked = counted();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map(lost));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything()));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  it("retry_on_an_edit_taken_after_all_closes_as_a_signed_edit", async () => {
+    const asked = counted();
+    const signAgain = vi.fn(async (ids: readonly string[]) =>
+      ids.map((id) => ({ kind: "done" as const, id, state: "RELAYING" as const })),
+    );
+    const { onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(asked.edits).toBe(1);
+  });
+
+  // While the approval may have gone through, no answer about something else
+  // takes the line's place.
+  it("a_retry_whose_other_reads_are_answered_internal_keeps_the_line", async () => {
+    const asked = counted();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map(lost));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    let reads = 0;
+    const seen = () => void (reads += 1);
+    server.use(answeredInternal("ContentGraphIds", seen), answeredInternal("StagedWrite", seen));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    await screen.findByText("Retry");
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  // FORBIDDEN is the signer's answer for every write where the key here is not
+  // the account's: it ends the batch, and is no word of the approval.
+  it.each(["FORBIDDEN", "INTERNAL"] as const)(
+    "a_re_ask_refused_whole_%s_keeps_the_lock_while_the_approval_is_unconfirmed",
+    async (code) => {
+      const asked = counted();
+      const signAgain = allRefused(code);
+      draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+      await press();
+      await screen.findByText(NO_WORD_BACK);
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      fireEvent.click(screen.getByText("Retry"));
+      await waitFor(() => expect(signAgain).toHaveBeenCalled());
+      await screen.findByText("Retry");
+      stands();
+      expect(asked.edits).toBe(1);
+    },
+  );
+
+  // The same way through a plain fault: the first press was answered INTERNAL,
+  // which says nothing of whether the approval went out.
+  it("a_re_ask_refused_whole_after_a_plain_fault_never_prepares_beside_an_unconfirmed_approval", async () => {
+    const asked = counted();
+    const signAgain = allRefused("FORBIDDEN");
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => ({
+          kind: "failed" as const,
+          id: staged.id,
+          cause: new CombinedGraphQLErrors({ errors: [{ message: "no", extensions: { code: "INTERNAL" } }] }),
+        })),
+        signAgain,
+      }),
+    );
+    await press();
+    await screen.findByText("That didn't go through. Try again.");
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  it("a_changed_edit_whose_first_approval_is_unconfirmed_never_closes_as_signed", async () => {
+    const asked = counted();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const { onSigned } = draw(
+      comment(),
+      fakeWriteSigner({ signStaged: vi.fn(async (staged) => lost(staged.id)), signAgain: vi.fn(async () => []) }),
+    );
+    await press();
+    await screen.findByText(PLAIN);
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "Other words." } });
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(asked.edits).toBe(1);
+  });
+
+  // The batch of two: the record, and a citation beside it.
+  async function pressTwo() {
+    counted();
+    server.use(
+      citable("p-alive"),
+      gqlLink.mutation("PrepareReference", () =>
+        HttpResponse.json({
+          data: {
+            prepareReference: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: "w-cite",
+                  family: "REFERENCE",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    fireEvent.click(await screen.findByTestId("commentEdit.references.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Cite something" }), { target: { value: "fold" } });
+    fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
+    fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
+    await press();
+  }
+
+  it.each([
+    ["STAGED_WRITE_EXPIRED", "INTERNAL"],
+    ["BAD_INPUT", "APPROVAL_OUTCOME_UNKNOWN"],
+    ["NOT_FOUND", "INTERNAL"],
+  ] as const)("a_mixed_answer_%s_beside_%s_keeps_the_lock_while_one_write_is_unconfirmed", async (first, second) => {
+    const signAgain = vi.fn(async () => [refusedAs("w-edit", first), refusedAs("w-cite", second)]);
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalled());
+    await screen.findByText("Retry");
+    stands("2 things");
+  });
+
+  it("a_mixed_answer_frees_the_edit_once_the_server_holds_no_approval_out", async () => {
+    const signAgain = vi.fn(async () => [refusedAs("w-edit", "STAGED_WRITE_EXPIRED"), refusedAs("w-cite", "INTERNAL")]);
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(screen.queryByText(NO_WORD_BACK)).toBeNull());
+    await screen.findByText("Retry");
+    free();
+  });
+
+  // The first signing expired untaken: only then is a new one prepared.
+  it("an_expired_signing_is_prepared_afresh_and_the_new_one_is_taken", async () => {
+    const asked = counted();
+    let signings = 0;
+    const { onSigned } = draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          ++signings === 1 ? outcomeUnknown(staged) : { kind: "done" as const, id: staged.id, state: "RELAYING" as const },
+        ),
+        signAgain: allRefused("STAGED_WRITE_EXPIRED"),
+      }),
+    );
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("EXPIRED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(asked.edits).toBe(2);
+  });
+
+  // The words can outrun the lock in a change already under way; Retry asks
+  // about what was signed.
+  it("retry_asks_about_the_batch_as_it_was_signed_whatever_the_form_became", async () => {
+    const asked = counted();
+    const signAgain = allRefused("APPROVAL_OUTCOME_UNKNOWN");
+    let answer: (() => void) | null = null;
+    draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              answer = () => void outcomeUnknown(staged).then(resolve);
+            }),
+        ),
+        signAgain,
+      }),
+    );
+    await press();
+    await waitFor(() => expect(answer).not.toBeNull());
+    expect(fields()).toHaveAttribute("inert");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "" } });
+    answer!();
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything()));
+    await screen.findByText(NO_WORD_BACK);
+    expect(asked.edits).toBe(1);
+  });
+
+  // A press held for its uploads locks nothing: what may change is still the edit's.
+  it("a_press_held_for_its_uploads_leaves_the_fields_free", async () => {
+    counted();
+    uploads();
+    draw(comment());
+    await pickInto("comment-edit-media-input", [picture("a.jpg")]);
+    await press();
+    await waitFor(() => expect(gate()).not.toBeNull());
+    expect(fields()).not.toHaveAttribute("inert");
+  });
+
+  // A picker opened over that held press stands over the edit when the signing
+  // goes, and gives way to the line.
+  it("a_picker_left_open_over_a_held_press_gives_way_to_the_line", async () => {
+    counted();
+    const latch = uploads();
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
+    await pickInto("comment-edit-media-input", [picture("a.jpg")]);
+    await press();
+    fireEvent.click(await screen.findByTestId("commentEdit.references.add"));
+    await screen.findByTestId("comment-edit-picker");
+    await latch.answer();
+    await screen.findByText(NO_WORD_BACK);
+    expect(screen.queryByTestId("comment-edit-picker")).toBeNull();
+    stands();
+  });
+
+  // DidntSign.md:61: "GIVEN the act's approval got no word back, before or
+  // after its surface closed"; its kinds hold Edit (:7), its mark the
+  // comment's glyph.
+  it.each(["commentEdit.header.leave", "commentEdit.header.back"])(
+    "%s_closes_the_edit_unasked_and_leaves_its_row_on_didnt_sign",
+    async (way) => {
+      counted();
+      const { onLeave, onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
+      await press();
+      await screen.findByText(NO_WORD_BACK);
+      fireEvent.click(screen.getByTestId(way));
+      await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+      expect(onSigned).not.toHaveBeenCalled();
+      expect(screen.getByTestId("comment-edit-discard-confirm")).not.toHaveAttribute("open");
+      const rows = await listDidntSignRows("acct-1");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        kind: "edit",
+        name: "New words.",
+        mark: { kind: "comment" },
+        state: "noWordBack",
+        retry: { kind: "staged", writeIds: ["w-edit"] },
+      });
+    },
+  );
+});
+
+// CommentEdit.md:183, the same comment's edit prepared somewhere else.
+describe("CommentEditor — the edit was opened somewhere else (CommentEdit.md:183)", () => {
+  const ELSEWHERE = "This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.";
+  const listed = [
+    stagedEdit({ id: "w-other", state: "AWAITING_PRE_SIGN", seq: 5, family: "review" }),
+    stagedEdit({ id: "w-edit", state: "EXPIRED", seq: 4, family: "review" }),
+  ];
+  const expired = (id: string) => ({
+    kind: "refused" as const,
+    id,
+    errors: [{ code: "STAGED_WRITE_EXPIRED" as const, message: "", field: null }],
+  });
+
+  function stands() {
+    expect(screen.queryByTestId("commentEdit.acts")).toBeNull();
+    expect(save()).toBeVisible();
+    expect(save()).toBeDisabled();
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  it("says_so_at_the_press", async () => {
+    prepared();
+    server.use(viewerStagedWrites(listed));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => expired(staged.id)) }));
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await screen.findByText(ELSEWHERE);
+    stands();
+  });
+
+  it("says_so_at_retry_and_never_prepares_over_the_newer_one", async () => {
+    let edits = 0;
+    prepared(() => (edits += 1));
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
+        signAgain: vi.fn(async (ids: readonly string[]) => ids.map(expired)),
+      }),
+    );
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await screen.findByText("Retry");
+    server.use(viewerStagedWrites(listed), stagedWriteState("EXPIRED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(ELSEWHERE);
+    stands();
+    expect(edits).toBe(1);
+  });
+});
+
+// The registered ids are the ids (nodes.json, `commentEdit.fault`).
+it("wears_the_faults_registered_ids", async () => {
+  prepared();
+  server.use(stagedWriteState("AWAITING_APPROVAL"));
+  draw(
+    comment(),
+    fakeWriteSigner({
+      signStaged: vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
+    }),
+  );
+  fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+  fireEvent.click(save());
+  expect(await screen.findByTestId("commentEdit.fault")).toHaveTextContent("That didn't send. Try again.");
+  expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
 });

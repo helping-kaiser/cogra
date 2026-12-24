@@ -778,6 +778,7 @@ private fun ProfileColumn(
                 paging = state.rowsLoading,
                 failed = state.pageFailed,
                 onRetry = actions.onRetryPage,
+                view = view,
                 read = state.tab,
                 firstPage = firstPageOf(state, view),
             )
