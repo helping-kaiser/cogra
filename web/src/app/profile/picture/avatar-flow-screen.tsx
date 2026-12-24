@@ -70,7 +70,7 @@ import {
 } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { useAuthPhase } from "@/lib/session/provider";
+import { useSignedInOnly } from "@/lib/session/signed-in-only";
 import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -100,7 +100,7 @@ export function AvatarFlowScreen({
   /** Test injection: how often a held crop asks whether the last change landed. */
   settlingPollMs?: number;
 }) {
-  const phase = useAuthPhase();
+  const signedIn = useSignedInOnly();
   const router = useRouter();
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -119,7 +119,7 @@ export function AvatarFlowScreen({
   const holdSettling = settling.hold;
   const settlingHeld = settling.held || changeSigning;
   useEffect(() => {
-    if (phase !== "signedIn" || applicant || changeSigning) return;
+    if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
     void guard
       .run(() => fetchMyProfileStanding(client))
@@ -129,7 +129,7 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, phase, applicant, changeSigning, holdSettling]);
+  }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
 
   const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
@@ -189,13 +189,12 @@ export function AvatarFlowScreen({
   }, [src]);
 
   useEffect(() => {
-    if (phase === "signedOut") router.replace("/login");
     // Nothing picked — a reload, a typed address — leaves nothing to frame.
-    else if (phase === "signedIn" && heldFile === null) router.replace(OPENER);
-  }, [phase, heldFile, router]);
+    if (signedIn && heldFile === null) router.replace(OPENER);
+  }, [signedIn, heldFile, router]);
 
   useEffect(() => {
-    if (phase !== "signedIn" || heldFile === null) return;
+    if (!signedIn || heldFile === null) return;
     let cancelled = false;
     void guard
       .run(() => fetchMyProfile(client))
@@ -209,11 +208,11 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, phase, heldFile]);
+  }, [client, guard, signedIn, heldFile]);
 
   const picked: AvatarCropPicked | null =
     pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
-  if (phase !== "signedIn" || picked === null) return null;
+  if (!signedIn || picked === null) return null;
 
   const leave = () => {
     releaseHeldPicture();

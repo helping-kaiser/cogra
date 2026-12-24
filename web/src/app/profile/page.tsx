@@ -3,18 +3,11 @@
 // The viewer's own profile — the shell's profile tab. Client-gated
 // like the (app) group: a signed-out arrival lands on /login.
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
-import { useAuthPhase } from "@/lib/session/provider";
+import { useSignedInOnly } from "@/lib/session/signed-in-only";
 import { ProfileRoute } from "@/app/u/[handle]/profile-route";
 
 export default function OwnProfilePage() {
-  const phase = useAuthPhase();
-  const router = useRouter();
-  useEffect(() => {
-    if (phase === "signedOut") router.replace("/login");
-  }, [phase, router]);
-  if (phase !== "signedIn") return null;
+  const signedIn = useSignedInOnly();
+  if (!signedIn) return null;
   return <ProfileRoute handle={null} />;
 }
