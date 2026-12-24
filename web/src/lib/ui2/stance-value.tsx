@@ -13,6 +13,7 @@ export function StanceValue({
   pDirected,
   pInterest,
   zeroLabel = SEVERED_LABEL,
+  noShrink = false,
   node,
   testId,
 }: {
@@ -20,6 +21,8 @@ export function StanceValue({
   pInterest: number;
   /** What a (0, 0) speaks; the master's default is the walk-back's. */
   zeroLabel?: string;
+  /** In a row whose name takes the squeeze (`StanceRow`), the pair keeps its width. */
+  noShrink?: boolean;
   /** The registered pair (`feedEntry.carries.value`); its parts are `face` and `exact`. */
   node?: DataNode;
   testId?: string;
@@ -30,7 +33,7 @@ export function StanceValue({
     <span
       role="img"
       aria-label={`${readout.label}, ${formatStancePair(pair)}`}
-      className="inline-flex items-center gap-1.5"
+      className={noShrink ? "inline-flex flex-none items-center gap-1.5" : "inline-flex items-center gap-1.5"}
       {...testAttributes(node, testId)}
     >
       <span aria-hidden="true" className="text-title-medium" {...testAttributes(part(node, "face"))}>
