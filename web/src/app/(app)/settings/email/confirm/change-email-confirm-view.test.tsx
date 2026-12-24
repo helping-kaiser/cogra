@@ -349,6 +349,21 @@ describe("ChangeEmailConfirm", () => {
     expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
   });
 
+  // NetworkError.md:5, :79: an answered refusal never reads as no answer, and
+  // a page with a place for a line never says a failure on its snackbar.
+  it.each(["INTERNAL", "FORBIDDEN"])("a_resend_answered_%s_stands_the_answered_line_above_confirm", async (code) => {
+    server.use(
+      gqlLink.mutation("ResendEmailChange", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code } }] }),
+      ),
+    );
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.pair.resend"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+  });
+
   it("a resend with nothing pending reroutes by the settings row", async () => {
     server.use(
       gqlLink.mutation("ResendEmailChange", () =>
