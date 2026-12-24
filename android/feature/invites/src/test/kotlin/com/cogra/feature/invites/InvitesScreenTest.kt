@@ -272,7 +272,7 @@ class InvitesScreenTest {
             InvitesScreen(
                 state = state,
                 door = InvitesDoor.PROFILE,
-                actions = InvitesActions(onCreate = { creates++ }),
+                actions = InvitesActions(sheet = InvitesActions().sheet.copy(onCreate = { creates++ })),
                 now = now,
                 joinUrl = { "" },
             )
