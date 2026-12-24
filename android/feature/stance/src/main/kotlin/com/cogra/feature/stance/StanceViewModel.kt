@@ -167,6 +167,10 @@ private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? =
 private val TargetStance.signing: Boolean
     get() = busy || severance?.working == true || emptySign?.working == true
 
+/** A dialog of this target stands open, working or not. */
+private val TargetStance.asking: Boolean
+    get() = severance != null || emptySign != null
+
 /** What a press is still reading for before its dialog can open or its signing can start. */
 private enum class AskKind { WALK_BACK, PICK_AT_ZERO, STANDING }
 
@@ -511,7 +515,7 @@ class StanceViewModel @Inject constructor(
      */
     fun onRetrySigning(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        if (!entry.failed || entry.signing || target in asks) return
+        if (!entry.failed || occupied(target, entry)) return
         val waits = opensReview(target) || _state.value.keyAbsent
         if (entry.walkBackUnread && !waits) return askWalkBackAgain(target)
         signFromRow(target, entry.sent ?: StancePair.TapDefault)
@@ -670,11 +674,12 @@ class StanceViewModel @Inject constructor(
      * A PAD ALREADY CLOSED TAKES NO ACT: its buttons are still drawn, and live, for
      * the closing fade, and its pick is the reset one, which nobody chose. Set,
      * the pad's Retry and the alternates' `Sign it` are all pressed on an open one;
-     * the row signs through [signFromRow].
+     * the row signs through [signFromRow]. And Set signs nothing beside a dialog of
+     * its target, open or on its way: until that window is drawn the button is live.
      */
     fun onCommit(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        if (entry.pad == PadMode.CLOSED) return
+        if (entry.pad == PadMode.CLOSED || occupied(target, entry)) return
         if (entry.walkBackUnread) return askWalkBackAgain(target)
         // A Set pressed before the standing has loaded has no landing to
         // check yet; it waits for the read rather than skipping the (0, 0)
@@ -713,6 +718,10 @@ class StanceViewModel @Inject constructor(
             }
         }
     }
+
+    /** An act of [target] is signing, stands in a dialog, or is being read for: Set and Retry wait for it. */
+    private fun occupied(target: StanceTarget, entry: TargetStance): Boolean =
+        entry.signing || entry.asking || target in asks
 
     /** A press's read begins: whatever the target was still waiting on is superseded. */
     private fun ask(target: StanceTarget, kind: AskKind): Ask = Ask(kind).also { asks[target] = it }
@@ -918,7 +927,6 @@ class StanceViewModel @Inject constructor(
      * goes with the press (RowSigning.md:39).
      */
     private fun askWalkBackAgain(target: StanceTarget) {
-        if (target in asks) return
         update(target) { if (it.pad == PadMode.CLOSED) it.copy(failed = false) else it }
         openSeverance(target, pick = null)
     }
