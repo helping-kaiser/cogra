@@ -52,10 +52,9 @@
 //!   "See all tags" door — the same query with topics alone as its kind
 //!   (HistorySearch.md, seam 239; ExploreSearch.md).
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use postgres_store::search::{MatchQuery, SECTIONS, ScopedQuery, SearchCursor};
-use uuid::Uuid;
+
+use crate::cursor::{decode_sectioned, encode_sectioned};
 
 /// The longest query accepted, in Unicode scalar values: a full post
 /// title (500), a separator and a cue of a full-length handle or tag,
@@ -294,41 +293,29 @@ pub fn tier_ok(tier: i32) -> bool {
 
 /// A cursor as the wire carries it: opaque per the Relay spec.
 pub fn encode_cursor(cursor: SearchCursor) -> String {
-    B64.encode(format!(
-        "search:{}:{}:{}",
-        cursor.tier,
-        cursor.created_at.timestamp_micros(),
-        cursor.node_id
-    ))
+    encode_sectioned("search", cursor.tier, cursor.created_at, cursor.node_id)
 }
 
 /// A wire cursor back to its position; None for anything this matcher
 /// did not issue.
 pub fn decode_cursor(cursor: &str) -> Option<SearchCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("search"), Some(tier), Some(micros), Some(id), None) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return None;
-    };
-    let tier: i32 = tier.parse().ok()?;
+    let (tier, created_at, node_id) = decode_sectioned("search", cursor)?;
     if !tier_ok(tier) {
         return None;
     }
     Some(SearchCursor {
         tier,
-        created_at: chrono::DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        node_id: Uuid::parse_str(id).ok()?,
+        created_at,
+        node_id,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+    use uuid::Uuid;
+
     use super::*;
     use postgres_store::search::Scope as Named;
 

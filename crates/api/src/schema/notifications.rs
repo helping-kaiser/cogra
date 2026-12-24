@@ -11,8 +11,6 @@ use std::collections::HashMap;
 use async_graphql::connection::{Connection, Edge};
 use async_graphql::dataloader::DataLoader;
 use async_graphql::{Context, Enum, InputObject, Object, SimpleObject};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use chrono::{DateTime, Utc};
 use postgres_store::notifications::{self as store, Kind, NotificationCursor};
 use postgres_store::{PgPool, auth as auth_store, mirror};
@@ -20,8 +18,9 @@ use uuid::Uuid;
 
 use super::types::{
     Actor, Application, CommentType, DEFAULT_PAGE_SIZE, Node, PostType, Record, User, UserError,
-    resolve_node_id, validate_page_args,
+    resolve_node_id, trim_page, validate_page_args,
 };
+use crate::cursor::{decode_instant, encode_instant};
 use crate::loaders::ActorByIdLoader;
 use crate::nodes::ContentNode;
 
@@ -329,25 +328,13 @@ pub(crate) async fn page(
     let backward = last.is_some() || before.is_some();
     let cursor = match if backward { &before } else { &after } {
         Some(raw) => {
-            Some(decode_cursor(raw).ok_or_else(|| super::query::bad_input("invalid cursor"))?)
+            Some(decode_cursor(raw).ok_or_else(|| super::refusal::bad_input("invalid cursor"))?)
         }
         None => None,
     };
     let limit = i64::from(last.or(first).unwrap_or(DEFAULT_PAGE_SIZE));
     let mut rows = store::list(pool, viewer, cursor, backward, limit + 1).await?;
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        if backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if backward {
-        (has_more, cursor.is_some())
-    } else {
-        (cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) = trim_page(&mut rows, limit, backward, cursor.is_some());
     let mut connection = NotificationConnection::with_additional_fields(
         has_previous,
         has_next,
@@ -397,31 +384,21 @@ pub struct MarkNotificationReadPayload {
 
 /// A cursor as the wire carries it: opaque per the Relay spec.
 pub fn encode_cursor(cursor: NotificationCursor) -> String {
-    B64.encode(format!(
-        "notifications:{}:{}",
-        cursor.created_at.timestamp_micros(),
-        cursor.id
-    ))
+    encode_instant("notifications", cursor.created_at, cursor.id)
 }
 
 /// A wire cursor back to its position; None for anything this list did
 /// not issue.
 pub fn decode_cursor(cursor: &str) -> Option<NotificationCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("notifications"), Some(micros), Some(id), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
-    Some(NotificationCursor {
-        created_at: DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        id: Uuid::parse_str(id).ok()?,
-    })
+    let (created_at, id) = decode_instant("notifications", cursor)?;
+    Some(NotificationCursor { created_at, id })
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+
     use super::*;
 
     /// A notification cursor decodes back to its position, and one this list did not issue decodes to nothing.

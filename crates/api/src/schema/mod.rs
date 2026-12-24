@@ -4,9 +4,8 @@
 //! here and is the frontend contract (checked in, CI-diffed; Apollo
 //! Kotlin and GraphQL Code Generator both generate from it).
 //!
-//! Slice 1's surface: onboarding and the applicant flow, sessions and
-//! credentials, invite links, and the client-signed write path's relay
-//! legs (api-spec.md).
+//! The whole surface is specified in api-spec.md; a module here holds
+//! one part of it.
 
 pub mod app_versions;
 pub mod faults;
@@ -16,6 +15,7 @@ mod mutation;
 pub mod notifications;
 mod query;
 pub mod ranked_search;
+mod refusal;
 pub mod trace;
 pub mod types;
 
@@ -25,12 +25,6 @@ use async_graphql::{EmptySubscription, Schema};
 use postgres_store::PgPool;
 
 pub use mutation::Mutation;
-/// Every transactional mail the resolvers compose, for the mailer's
-/// per-kind tests.
-#[cfg(test)]
-pub(crate) use mutation::{
-    code_mail, deletion_mail, link_mail, recovery_code_replaced_mail, reset_mail,
-};
 pub use query::Query;
 
 use crate::attempts::{AttemptLimiter, AttemptRateLimit};

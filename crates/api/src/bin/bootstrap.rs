@@ -31,14 +31,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
     dotenv.report();
 
-    let database_url =
-        std::env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
-    let pool = postgres_store::connect(&database_url)
-        .await
-        .context("connecting to PostgreSQL")?;
-    postgres_store::run_migrations(&pool)
-        .await
-        .context("running Postgres migrations")?;
+    let pool = api::boot::database().await?;
 
     let standin = StandIn::new(pool.clone(), api::boot::standin_config()?);
     let input = GenesisInput {
