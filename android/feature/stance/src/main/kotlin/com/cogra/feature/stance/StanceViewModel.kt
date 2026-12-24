@@ -112,6 +112,12 @@ data class TargetStance(
      * again, never the pick beside it. Only ever true with [failed].
      */
     val walkBackUnread: Boolean = false,
+    /**
+     * The pick moved since that quote failed, so the PAD's Retry signs the pick it
+     * shows (PadFailed.md:15). The row's Retry stays the walk-back's: a pick that
+     * was moved and cancelled was never pressed. Only ever true with [walkBackUnread].
+     */
+    val pickMoved: Boolean = false,
     val severance: SeveranceState? = null,
     /** The empty sign's ask, open over the parked pad (`EmptySignConfirm`). */
     val emptySign: EmptySignState? = null,
@@ -598,7 +604,9 @@ class StanceViewModel @Inject constructor(
         if (entry.pad == PadMode.CLOSED || entry.signing) return
         val moved = entry.pick != pick
         if (moved && asks[target]?.kind != AskKind.WALK_BACK) asks.remove(target)
-        update(target) { it.copy(pick = pick, landing = it.landingFor(pick)) }
+        update(target) {
+            it.copy(pick = pick, landing = it.landingFor(pick), pickMoved = it.pickMoved || moved)
+        }
     }
 
     /**
@@ -675,7 +683,8 @@ class StanceViewModel @Inject constructor(
      * empty sign's ask.
      *
      * It is the pad's Retry too, which repeats the act that failed: over a
-     * walk-back whose quote was never read it asks the walk-back again.
+     * walk-back whose quote was never read it asks the walk-back again, until a
+     * drag makes it the pick's (PadFailed.md:15).
      *
      * A PAD ALREADY CLOSED TAKES NO ACT: its buttons are still drawn, and live, for
      * the closing fade, and its pick is the reset one, which nobody chose. Set,
@@ -686,7 +695,7 @@ class StanceViewModel @Inject constructor(
     fun onCommit(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
         if (entry.pad == PadMode.CLOSED || occupied(target, entry)) return
-        if (entry.walkBackUnread) return askWalkBackAgain(target)
+        if (entry.walkBackUnread && !entry.pickMoved) return askWalkBackAgain(target)
         // A Set pressed before the standing has loaded has no landing to
         // check yet; it waits for the read rather than skipping the (0, 0)
         // ask, and a read that fails signs nothing (StanceControl.jsx `commitChecked`
@@ -714,6 +723,7 @@ class StanceViewModel @Inject constructor(
                         failed = before.failed,
                         refused = before.refused,
                         walkBackUnread = before.walkBackUnread,
+                        pickMoved = before.pickMoved,
                         sent = before.sent,
                     )
                 }
@@ -811,6 +821,8 @@ class StanceViewModel @Inject constructor(
     fun onOpenSeverance(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
         if (entry.pad == PadMode.CLOSED || entry.signing || entry.asking) return
+        // Pressed again after a drag, the walk-back is the last act once more.
+        update(target) { it.copy(pickMoved = false) }
         openSeverance(target, pick = null)
     }
 
@@ -932,7 +944,7 @@ class StanceViewModel @Inject constructor(
     /**
      * The Retry of a walk-back whose quote was never read: the quote again, and
      * nothing else. On an open pad the fault stands until it answers, so a second
-     * press can never find Set in Retry's place; on a closed pad's row the line
+     * press never finds Set in Retry's place; on a closed pad's row the line
      * goes with the press (RowSigning.md:39).
      */
     private fun askWalkBackAgain(target: StanceTarget) {
@@ -1001,6 +1013,7 @@ class StanceViewModel @Inject constructor(
                         failed = entry?.failed == true,
                         refused = entry?.refused == true,
                         walkBackUnread = entry?.walkBackUnread == true,
+                        pickMoved = entry?.pickMoved == true,
                     )
                 }
             }
@@ -1201,6 +1214,7 @@ class StanceViewModel @Inject constructor(
             // An unread walk-back is a fault's own word: it goes wherever the fault goes.
             val entry = block(state.targets[target] ?: TargetStance())
                 .let { it.copy(walkBackUnread = it.walkBackUnread && it.failed) }
+                .let { it.copy(pickMoved = it.pickMoved && it.walkBackUnread) }
             // The first open's line closes with the pad that carried it, and
             // never shows again (stance-control.md "Teaching it").
             val closed = state.coachingTarget == target && entry.pad == PadMode.CLOSED
