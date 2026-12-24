@@ -54,7 +54,7 @@ internal fun SealFaultFoot(
     }
 }
 
-/** An edit's fault line and Retry on its registered node, [fault] keyed by which way it went (EditCompose.md:77, :79). */
+/** An edit's fault line and Retry on its node, [fault] keyed by which way it went (EditCompose.md:77, :79). */
 @Composable
 internal fun EditFaultFoot(refused: Boolean, onRetry: () -> Unit, retryEnabled: Boolean, fault: DataNode) {
     SealFaultFoot(

@@ -10,6 +10,8 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.ProfileView
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
@@ -76,13 +78,20 @@ internal class AvatarChangeSigning(
         }
         var kept = keptNow(KeptAsset(picture.mediaId, picture.url, picture.known))
         progress.kept(kept)
-        val (profileId, sent) = restated(picture) ?: return ProfileChangeOutcome.Offline
+        val profile = when (val read = profiles.myProfile().faultAsAnswer()) {
+            is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
+            is Outcome.Refused -> return ProfileChangeOutcome.NotThrough
+            is Outcome.Failed -> return ProfileChangeOutcome.Offline
+        }
+        val profileId = profile.id
+        val sent = restated(profile, picture)
         // What is sent to prepare is the row's before it is sent: a prepare
         // whose answer is lost can still be recognised on the server.
         kept = kept.copy(profileId = profileId, sent = sent)
         progress.kept(kept)
         val prepared = when (
             val outcome = profiles.prepareProfileUpdate(sent.displayName, sent.bio, sent.websiteUrl, sent.avatar)
+                .faultAsAnswer()
         ) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> return refusalOf(outcome.errors)
@@ -103,18 +112,14 @@ internal class AvatarChangeSigning(
     /**
      * `prepareProfileUpdate` takes the FULL intended field set — a null bio or
      * website clears it — so a picture-only change re-states the rest as it
-     * stands now. A bare picture would silently wipe the bio. Null when the
-     * profile cannot be read.
+     * stands now. A bare picture would silently wipe the bio.
      */
-    private suspend fun restated(picture: AvatarUpload.Done): Pair<String, SentProfile>? {
-        val profile = (deps.profiles.myProfile() as? Outcome.Success)?.value ?: return null
-        return profile.id to SentProfile(
-            displayName = profile.displayName.value.orEmpty(),
-            bio = profile.bio.value,
-            websiteUrl = profile.websiteUrl.value,
-            avatar = MediaFieldUpdate.Set(picture.mediaId),
-        )
-    }
+    private fun restated(profile: ProfileView, picture: AvatarUpload.Done) = SentProfile(
+        displayName = profile.displayName.value.orEmpty(),
+        bio = profile.bio.value,
+        websiteUrl = profile.websiteUrl.value,
+        avatar = MediaFieldUpdate.Set(picture.mediaId),
+    )
 
     /** The prepared change, signed and — taken — laid over the head. */
     private suspend fun signPrepared(

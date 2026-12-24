@@ -7,6 +7,7 @@ package com.cogra.feature.profile
 
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.profile.Setting
 import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
@@ -89,7 +90,7 @@ internal class ProfileChangeSigning(
             bio = sent.bio,
             websiteUrl = sent.websiteUrl,
             avatar = sent.avatar,
-        )
+        ).faultAsAnswer()
     ) {
         is Outcome.Success -> {
             batch = outcome.value

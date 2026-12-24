@@ -93,7 +93,7 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
     @Test
     fun aRefusedPrepareSurfaces() = runTest(dispatcher) {
         profiles.prepareOutcome =
-            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no fields")))
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no fields", field = listOf("bio"))))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
@@ -521,7 +521,8 @@ class ProfileEditViewModelTest : ProfileEditHarness() {
 
     @Test
     fun theBugsNotNowReturnsTheEditAsLeft() = runTest(dispatcher) {
-        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no fields")))
+        profiles.prepareOutcome =
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no fields", field = listOf("bio"))))
         val vm = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
         vm.onBioChange("Hello")
