@@ -106,6 +106,8 @@ export type StanceAttempts = {
    * for a standing that is gone.
    */
   standingMoved(target: StanceTarget): void;
+  /** The slot's walk-back was refused: the standing it was confirmed over is not the server's. */
+  outdate(slot: Slot): void;
   /** Whether the standing moved since the slot's walk-back was attempted. */
   outdated(slot: Slot): boolean;
 };
@@ -224,6 +226,10 @@ function createAccountAttempts(): StanceAttempts {
         // The target's own walk-back slot, and every one taken beside it.
         if (slotOf(key) === walkBack) entry.outdated = true;
       }
+    },
+    outdate: (slot) => {
+      const entry = held(slot);
+      if (entry !== undefined) entry.outdated = true;
     },
     outdated: (slot) => held(slot)?.outdated === true,
   };

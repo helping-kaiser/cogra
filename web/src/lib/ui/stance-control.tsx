@@ -92,6 +92,7 @@ import type {
   StanceLanding,
   StanceTargetRef,
 } from "@/lib/stance/stance-data";
+import { DeviceRefusalError } from "@/lib/signing/device-refusal";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { OPINION_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
@@ -186,6 +187,15 @@ const sameWalkBack = (a: StanceBundle, b: StanceBundle): boolean =>
   a.rawSum.pInterest === b.rawSum.pInterest &&
   a.severance.records === b.severance.records &&
   a.severed === b.severed;
+
+/**
+ * Whether a walk-back failed because the standing it was confirmed over is not
+ * the server's: this device refused the batch, or there was nothing to prepare.
+ * Any other failure leaves an attempt its Retry finishes, and the standing read
+ * then already counts part of it, so it says nothing about what to state.
+ */
+const overAnotherStanding = (outcome: Outcome<StanceCommit>): boolean =>
+  (outcome.kind === "failed" && outcome.cause instanceof DeviceRefusalError) || hasCode(outcome, "BAD_INPUT");
 
 /** Everything reaching severance lands at the origin, by definition. */
 const SEVERED: StanceLanding = { landing: ORIGIN, inert: true, severed: true };
@@ -811,7 +821,7 @@ export function StanceControl({
   const keptBatchSigning = useKeptBatchSigning(seamTarget);
 
   const readBundle = useCallback(
-    (options: { fresh?: boolean } = {}) => {
+    async (options: { fresh?: boolean } = {}): Promise<void> => {
       if (phase !== "signedIn" || accountId === null) return;
       // A supplied bundle is the host's to keep current, except right
       // after this control wrote — then the control has to see its own
@@ -824,7 +834,7 @@ export function StanceControl({
       // act's re-read may meet changed — so it answers that account's own
       // standing and projection only.
       const by = sessionStore.activeAccountId();
-      void data.bundle(seamTarget, { fresh: options.fresh }).then((outcome) => {
+      return data.bundle(seamTarget, { fresh: options.fresh }).then((outcome) => {
         if (generation !== bundleRead.current) return;
         // A failed standing read leaves the control usable: it degrades to
         // "no standing known" rather than blanking the affordance, and
@@ -846,7 +856,7 @@ export function StanceControl({
   );
 
   useEffect(() => {
-    readBundle();
+    void readBundle();
   }, [readBundle]);
 
   // A GUEST'S ANCHOR SPEAKS THE VIEWPOINT'S NAME (stance-control.md, *A
@@ -1138,7 +1148,7 @@ export function StanceControl({
     spend(by, records);
     dropSigned(by, signed, records);
     announceStanceSigned();
-    readBundle({ fresh: true });
+    void readBundle({ fresh: true });
     if (variant !== undefined) {
       variant.onTaken(landed.landing);
       return;
@@ -1178,7 +1188,7 @@ export function StanceControl({
     spend(by, records);
     if (landed !== null) dropSigned(by, landed, records);
     announceStanceSigned();
-    readBundle({ fresh: true });
+    void readBundle({ fresh: true });
     if (variant !== undefined) {
       const at = standing?.current ?? landed;
       if (at !== null) variant.onTaken(at);
@@ -1275,7 +1285,7 @@ export function StanceControl({
       tapAsk.current += 1;
       setConfirming(null);
       setEmptyAsk(null);
-      if (!fresh.severed) readBundle({ fresh: true });
+      if (!fresh.severed) void readBundle({ fresh: true });
       else if (nothingStands) setEmptyAsk({ pick: chosen, landing: { ...fresh, severed: false } });
       else setConfirming({ pick: chosen, records: 1, alreadySevered: false, shown: null, landing: fresh });
       return "differs";
@@ -1451,6 +1461,11 @@ export function StanceControl({
         act.kind === "walkBack"
           ? await data.sever(seamTarget, act.shown, commitSource)
           : await data.commit(seamTarget, act.pick, commitSource);
+      // Its dialog holds the standing read after that, so its Retry states the
+      // one that stands now instead of asking over the old one again.
+      if (act.kind === "walkBack" && from === "confirm" && stillAs(by) && overAnotherStanding(outcome)) {
+        await readBundle({ fresh: true });
+      }
       const earlier = outcome.kind === "success" ? await earlierOf(outcome.value, by) : null;
       return earlier ?? answerOf(outcome);
     });
@@ -1478,7 +1493,7 @@ export function StanceControl({
     }
     spend(by, answer.records);
     announceStanceSigned();
-    readBundle({ fresh: true });
+    void readBundle({ fresh: true });
     if (variant !== undefined) {
       variant.onTaken(SEVERED.landing);
       return;

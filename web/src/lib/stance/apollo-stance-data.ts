@@ -250,6 +250,10 @@ function recordsOf(node: string, writes: readonly StagedWriteView[]): ReadonlyMa
   return records;
 }
 
+/** Whether the device's own signer refused a batch: it was not what the gesture ordered. */
+const refusedByDevice = (outcome: Outcome<unknown>): boolean =>
+  outcome.kind === "failed" && outcome.cause instanceof DeviceRefusalError;
+
 /** Whether two standings are walked back by the same total at the same cost. */
 const sameStanding = (a: StanceBundle, b: StanceBundle): boolean =>
   a.rawSum.pDirected === b.rawSum.pDirected &&
@@ -538,6 +542,9 @@ export function createApolloStanceData(deps: {
     if (!still()) return accountChanged();
     const outcome = await signAll(writes, expected);
     if (intent !== null && outcome.kind === "success") mine.forget(target);
+    // A walk-back this device refused nets another standing than the one
+    // confirmed: nothing is staged again until the two agree (`settleStale`).
+    if (intent !== null && refusedByDevice(outcome)) mine.outdate(target);
     return outcome;
   };
 
