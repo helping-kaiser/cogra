@@ -52,7 +52,7 @@
     <string name="profile_tabs">What the chronicle shows</string>
     <string name="profile_chronicle_empty">Nothing here yet.</string>
     <string name="profile_chronicle_empty_applicant">Nothing here yet. Your posts and opinions show up here once you\'re in.</string>
-    <!-- The page that did not arrive (Profile.md:35; copy-voice.md). -->
+    <!-- Asks again for a list, or its next page, that did not arrive. -->
     <string name="profile_more_retry">Retry</string>
     <!-- A card tab's first page that did not arrive (ProfilePosts.md:23; ProfileComments.md:27). -->
     <string name="profile_posts_first_failed">Can\'t reach the server — posts can\'t load right now.</string>
