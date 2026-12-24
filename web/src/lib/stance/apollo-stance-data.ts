@@ -58,7 +58,6 @@ import { fetchBorrowedView } from "@/lib/api/auth-api";
 import {
   failed,
   fetchOutcome,
-  refused,
   success,
   unauthenticated,
   viewerField,
