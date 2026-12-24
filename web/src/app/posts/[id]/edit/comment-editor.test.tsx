@@ -1886,11 +1886,8 @@ const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)
 
 /** The author's own mark on c1, as the edit's own read answers it. */
 const markRead = (sensitive: boolean, reason: string | null) => ({
-  data: ,
-});| null) =>
-  HttpResponse.json({
-    data: { comment: { __typename: "Comment", id: "c1", sensitiveSelfMark: sensitive, sensitiveReason: reason } },
-  });
+  data: { comment: { __typename: "Comment", id: "c1", sensitiveSelfMark: sensitive, sensitiveReason: reason } },
+});
 
 const mediaIds = (input: Record<string, unknown>) =>
   ((input.attachments ?? []) as { mediaId: string }[]).map((entry) => entry.mediaId);
