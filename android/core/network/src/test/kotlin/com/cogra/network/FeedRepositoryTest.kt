@@ -129,14 +129,16 @@ class FeedRepositoryTest {
                    "title":{"__typename":"ModeratedText","value":"Low tide at six","status":"NORMAL"},
                    "content":{"__typename":"ModeratedText","value":"words","status":"NORMAL"},
                    "attachments":[],"author":{"__typename":"User","id":"u-t","handle":"tobias"},
-                   "createdAt":"2026-10-04T07:00:00Z"}}]}}]}}}""",
+                   "createdAt":"2026-10-04T07:00:00Z"}}],
+                 "taggedContentCount":1,
+                 "newestUnremovedContent":${taggedPostJson("p1", "Low tide at six", "tobias")}}}]}}}""",
         )
 
         val cards = (repo().cards(listOf("p9", "h1")) as Outcome.Success).value
 
         val topic = (cards.single() as FeedCard.Tag).topic
         assertThat(topic.name.value).isEqualTo("saltmaps")
-        assertThat(topic.tagged.single().authorHandle).isEqualTo("tobias")
+        assertThat(topic.tagged.single().id).isEqualTo("p1")
         val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"ids\":[\"p9\",\"h1\"]")
         assertThat(body).contains("\"operationName\":\"FeedCards\"")

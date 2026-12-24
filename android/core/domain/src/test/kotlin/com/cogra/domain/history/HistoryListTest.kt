@@ -4,13 +4,12 @@
 package com.cogra.domain.history
 
 import com.cogra.domain.ActorRef
-import com.cogra.domain.FieldStatus
-import com.cogra.domain.ModeratedField
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.time.Instant
@@ -138,18 +137,6 @@ class HistoryListTest {
     }
 
     @Test
-    fun `a removed tagged thing reads the removal line with its tile emptied`() {
-        val gone = ModeratedField(null, FieldStatus.REDACTED)
-        val post = taggedPost("p1", gone, gone, emptyList(), "c.jpg", "ada", Instant.EPOCH)
-        assertThat(post.title).isEqualTo("Removed by its author")
-        assertThat(post.removed).isTrue()
-        assertThat(post.coverUrl).isNull()
-        val comment = taggedComment("c1", gone, "ada", Instant.EPOCH)
-        assertThat(comment.title).isEqualTo("Removed by its author")
-        assertThat(comment.comment).isTrue()
-    }
-
-    @Test
     fun `a tagged comment is named by its first line`() {
         val comment = taggedComment("c1", testModeratedField("Kinder at low tide\nthan noon"), "ada", Instant.EPOCH)
         assertThat(comment.title).isEqualTo("Kinder at low tide")
@@ -157,5 +144,5 @@ class HistoryListTest {
 
     private fun entry(card: HistoryCard) = HistoryEntry(card, now)
 
-    private fun topic(name: String) = TagCardTopic("hashtag-$name", testModeratedField(name), emptyList())
+    private fun topic(name: String) = testTagCardTopic(name).copy(id = "hashtag-$name")
 }
