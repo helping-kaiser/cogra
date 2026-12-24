@@ -112,6 +112,7 @@ import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.search.KindsHead
 import com.cogra.domain.search.ResultDoor
 import com.cogra.domain.search.ResultItem
@@ -890,11 +891,3 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
         FeedKind.TAG -> R.string.explore_kind_tags
     },
 )
-
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-private fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}

@@ -6,60 +6,30 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.history.HistoryCard
 import com.cogra.domain.history.HistoryPage
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.HistoryRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
-import javax.inject.Provider
 
 class HistoryRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun repo() = HistoryRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(
-                tokenStore,
-                EndLocalSession(FakeLockCustodyStore(), tokenStore),
-                Provider { client },
-            ),
-        ),
-    )
+    private fun repo() = HistoryRepositoryImpl(api.client, api.guard())
 
     private fun enqueue(edges: String, more: String = "\"hasMorePeople\":false,\"hasMoreTags\":false") {
-        server.enqueue(
+        api.server.enqueue(
             MockResponse()
                 .setBody(
                     """{"data":{"me":{"__typename":"User","id":"u1","viewHistory":{
@@ -72,7 +42,7 @@ class HistoryRepositoryTest {
 
     /** The variables object the last request carried, as JSON text — flat, so it ends at its first brace. */
     private fun sentVariables(): String =
-        server.takeRequest().body.readUtf8()
+        api.server.takeRequest().body.readUtf8()
             .substringAfter("\"variables\":", missingDelimiterValue = "{}")
             .substringBefore("}")
 

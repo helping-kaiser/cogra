@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.token.Space
 import java.util.Locale
 
@@ -303,7 +304,7 @@ private fun AlternatesCommitRow(
     zeroWords: StanceZeroWords,
     testTagPrefix: String,
 ) {
-    val slow = rememberSlowSignature(state.busy)
+    val slow = rememberParticiple(state.busy)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.x2),
@@ -333,7 +334,7 @@ private fun AlternatesCommitRow(
         )
         CograButton(
             text = when {
-                state.busy && slow -> stringResource(R.string.row_line_signing)
+                slow -> stringResource(R.string.row_line_signing)
                 failed -> stringResource(R.string.stance_retry)
                 else -> stringResource(R.string.stance_alternates_commit)
             },

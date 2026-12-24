@@ -8,6 +8,10 @@ import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
+import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
 
 /**
  * `SealFaultBug` — `This shouldn't have happened`, in the commit's place:
@@ -33,7 +37,7 @@ internal fun SealBugNotice(
     NoticePanel(title = SEAL_BUG_TITLE, testTag = tags.panel) {
         NoticeLine(SEAL_BUG_FACT)
         CograButton(
-            text = "Try again",
+            text = SEAL_TRY_AGAIN,
             onClick = onTryAgain,
             kind = ButtonKind.Inverse,
             modifier = Modifier.fillMaxWidth(),
@@ -42,7 +46,7 @@ internal fun SealBugNotice(
     }
     Column(Modifier.fillMaxWidth()) {
         CograButton(
-            text = "Report a problem",
+            text = SEAL_REPORT,
             onClick = onReport,
             kind = ButtonKind.Text,
             modifier = Modifier.fillMaxWidth(),

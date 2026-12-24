@@ -1,5 +1,6 @@
 package com.cogra.feature.content.reply
 
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.CommentForEdit
@@ -25,11 +26,10 @@ import com.cogra.domain.signing.node
 import com.cogra.domain.signing.tagClaim
 import com.cogra.domain.testing.FaithfulMediaRepository
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.MeasuringProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_COMMENT_ID
 import com.cogra.domain.testing.ThrowingContentRepository
-import com.cogra.domain.testing.ThrowingMediaProcessor
-import com.cogra.domain.testing.ThrowingMediaRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.faithfulContent
@@ -169,18 +169,10 @@ class CommentEditViewModelTest {
         }
     }
 
-    private class ScriptedProcessor : ThrowingMediaProcessor() {
-        var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
-        var ratio: Float? = 1f
-
-        override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? = processed
-        override suspend fun aspectRatio(uri: String): Float? = ratio
-    }
-
     private val content = ScriptedContent(sealer)
     private val topics = ScriptedTopics(sealer)
     private val media = ScriptedMedia()
-    private val processor = ScriptedProcessor()
+    private val processor = MeasuringProcessor()
     private val references = ThrowingReferenceRepository()
     private val removals = com.cogra.domain.testing.ScriptedRemovalRepository()
     private val marks = com.cogra.domain.removal.RemovedMarks()
@@ -874,7 +866,7 @@ class CommentEditViewModelTest {
     fun aSlowSigningShowsTheSlowLineAndItGoesWithTheAnswer() = runTest(dispatcher) {
         val vm = gatedEdit()
         vm.onSign()
-        dispatcher.scheduler.advanceTimeBy(CommentEditViewModel.SLOW_SIGNING_MS + 1)
+        dispatcher.scheduler.advanceTimeBy(SLOW_SIGNING_MS + 1)
         dispatcher.scheduler.runCurrent()
         assertThat(vm.state.value.slow).isTrue()
 

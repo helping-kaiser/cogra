@@ -13,15 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -30,9 +30,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -44,19 +44,21 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.cogra.core.designsystem.v2.atom.SheetCeilingSliver
+import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
+import com.cogra.domain.AuthTokens
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.Landing
 import com.cogra.domain.LandingState
 import com.cogra.domain.LicenseChoice
-import com.cogra.domain.PostView
-import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.MediaAssetView
-import com.cogra.core.designsystem.v2.media.DETAIL_CLIP_TAG
 import com.cogra.domain.ModeratedField
-import com.cogra.domain.RemovalAgent
-import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
+import com.cogra.domain.PostView
+import com.cogra.domain.RemovalAgent
+import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingSavedRepository
@@ -67,7 +69,6 @@ import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTopicClaim
 import com.cogra.feature.content.edit.EDIT_COUNT_CHANGED_LINE
-import com.cogra.feature.content.edit.EDIT_SLOW_LINE
 import com.cogra.feature.content.edit.EDIT_WRITE_RULE_FACT
 import com.cogra.feature.content.edit.EditGallery
 import com.cogra.feature.content.edit.PostEditActions
@@ -521,10 +522,10 @@ class ContentScreensTest {
                 transportFault = TransportFault.APPEND,
             ),
         )
-        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS / 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS / 2)
         compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(1)
         compose.onAllNodesWithTag("feed_loading_more").assertCountEquals(0)
-        compose.mainClock.advanceTimeBy(MORE_LOADING_AFTER_MS)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS)
         compose.onAllNodesWithTag("feed.moreFault").assertCountEquals(0)
         compose.onNodeWithTag("feed_loading_more", useUnmergedTree = true).assertTextEquals("Loading…")
     }
@@ -3330,7 +3331,7 @@ class ContentScreensTest {
     @Test
     fun theSlowLineStandsUnderTheCount() {
         renderComposer(PostEditUiState(postId = "p1", body = "b", recordStaged = true, submitting = true, slow = true))
-        compose.onNodeWithTag("postEdit.acts.slow").assertTextContains(EDIT_SLOW_LINE)
+        compose.onNodeWithTag("postEdit.acts.slow").assertTextContains(SEAL_SLOW_LINE)
     }
 
     /** EditCompose.md: a prepared count that changed drops the held press and says so. */

@@ -15,8 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,20 +31,20 @@ import com.cogra.core.designsystem.v2.media.CoverRow
 import com.cogra.core.designsystem.v2.media.MediaItem
 import com.cogra.core.designsystem.v2.media.MediaThumb
 import com.cogra.core.designsystem.v2.media.ThumbBadge
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.content.MAX_COMMENT_BODY_CHARS
 import com.cogra.feature.content.R
 import com.cogra.feature.content.wizard.AssetUpload
-import com.cogra.feature.content.wizard.UploadFailure
-import com.cogra.feature.content.wizard.UploadFailures
 import com.cogra.feature.content.wizard.CoverChoice
 import com.cogra.feature.content.wizard.CoverDoor
+import com.cogra.feature.content.wizard.PickedAsset
+import com.cogra.feature.content.wizard.RefusedPick
+import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.UploadFailures
 import com.cogra.feature.content.wizard.inFlight
 import com.cogra.feature.content.wizard.percentOrNull
 import com.cogra.feature.content.wizard.text
-import com.cogra.feature.content.wizard.PickedAsset
-import com.cogra.feature.content.wizard.RefusedPick
-import com.cogra.feature.content.wizard.formatDuration
 import com.cogra.feature.content.wizard.toPick
 
 /**
@@ -230,7 +230,7 @@ private fun ReplyClip(
         // clip drops it too: the error line is the state now.
         duration = clip.durationMs
             ?.takeIf { failure == null }
-            ?.let { formatDuration(it) },
+            ?.let { formatRunningTime(it) },
         uploading = clip.upload.inFlight,
         // Re-encoding and sending both count up, so the ring keeps
         // moving across the whole journey rather than resetting between

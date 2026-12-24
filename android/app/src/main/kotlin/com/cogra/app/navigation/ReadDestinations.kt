@@ -35,8 +35,11 @@ import com.cogra.feature.content.HistoryRoute
 import com.cogra.feature.content.HostedCardRoutes
 import com.cogra.feature.content.HostedPlacement
 import com.cogra.feature.content.POST_FROM_COMMENTS
+import com.cogra.feature.content.POST_FROM_HISTORY
+import com.cogra.feature.content.POST_FROM_NOTIFICATIONS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_POST
+import com.cogra.feature.content.POST_FROM_SAVED
 import com.cogra.feature.content.PostDetailRoute
 import com.cogra.feature.content.PostDetailViewModel
 import com.cogra.feature.content.SavedRoute
@@ -593,10 +596,10 @@ private fun ShellScope.NotificationsDestination(entry: NavBackStackEntry) {
         onOpen = { target ->
             when (target) {
                 is NotificationTarget.Post -> navController.navigate(
-                    PostDetail(target.postId, from = NOTIFICATIONS_ORIGIN),
+                    PostDetail(target.postId, from = POST_FROM_NOTIFICATIONS),
                 )
                 is NotificationTarget.Comment -> navController.navigate(
-                    PostDetail(target.postId, from = NOTIFICATIONS_ORIGIN, commentId = target.commentId),
+                    PostDetail(target.postId, from = POST_FROM_NOTIFICATIONS, commentId = target.commentId),
                 )
                 is NotificationTarget.Person -> navController.navigate(
                     Profile(target.handle, from = NOTIFICATIONS_ORIGIN),
@@ -615,16 +618,16 @@ private fun ShellScope.SavedDestination(entry: NavBackStackEntry) {
     SavedRoute(
         onBack = { navController.navigateUp() },
         doors = CardDoors(
-            onOpenPost = { id -> navController.navigate(PostDetail(id, from = SAVED_ORIGIN)) },
+            onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_SAVED)) },
             onOpenComment = { postId, commentId, aimReply ->
                 navController.navigate(
-                    PostDetail(postId, from = SAVED_ORIGIN, commentId = commentId, aimReply = aimReply),
+                    PostDetail(postId, from = POST_FROM_SAVED, commentId = commentId, aimReply = aimReply),
                 )
             },
             onOpenActor = { handle -> navController.navigate(Profile(handle, from = SAVED_ORIGIN)) },
             onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_SAVED)) },
             onOpenStream = navController.openStream(StreamOrigin.Saved),
-            onOpenHeadRow = navController.headRowDoor(SAVED_ORIGIN),
+            onOpenHeadRow = navController.headRowDoor(POST_FROM_SAVED),
             onOpenCommentActor = navController.commentActorDoor(),
             onOpenCommentTopic = navController.commentTopicDoor(),
             onOpenCommentPost = navController.commentPostDoor(),
@@ -652,16 +655,16 @@ private fun ShellScope.HistoryDestination(entry: NavBackStackEntry) {
         onBack = { navController.navigateUp() },
         doors = HistoryDoors(
             cards = CardDoors(
-                onOpenPost = { id -> navController.navigate(PostDetail(id, from = HISTORY_ORIGIN)) },
+                onOpenPost = { id -> navController.navigate(PostDetail(id, from = POST_FROM_HISTORY)) },
                 onOpenComment = { postId, commentId, aimReply ->
                     navController.navigate(
-                        PostDetail(postId, from = HISTORY_ORIGIN, commentId = commentId, aimReply = aimReply),
+                        PostDetail(postId, from = POST_FROM_HISTORY, commentId = commentId, aimReply = aimReply),
                     )
                 },
                 onOpenActor = { handle -> navController.navigate(Profile(handle, from = HISTORY_ORIGIN)) },
                 onOpenTopic = { name -> navController.navigate(Topic(name, from = TOPIC_FROM_HISTORY)) },
                 onOpenStream = navController.openStream(StreamOrigin.History),
-                onOpenHeadRow = navController.headRowDoor(HISTORY_ORIGIN),
+                onOpenHeadRow = navController.headRowDoor(POST_FROM_HISTORY),
                 onOpenCommentActor = navController.commentActorDoor(),
                 onOpenCommentTopic = navController.commentTopicDoor(),
                 onOpenCommentPost = navController.commentPostDoor(),

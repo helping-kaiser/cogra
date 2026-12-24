@@ -241,10 +241,6 @@ class CropState internal constructor(
     /** TalkBack's zoom step: a tenth of the fill in or out, about the frame's centre. */
     fun stepZoom(inward: Boolean) = zoomTo(zoomShare + if (inward) ZOOM_STEP else -ZOOM_STEP)
 
-    /** True when zooming further in that direction would change anything. */
-    fun canZoom(inward: Boolean): Boolean =
-        if (inward) zoomShare < zoomShareMax - EPSILON else zoomShare > CropGeometry.MIN_ZOOM + EPSILON
-
     /** TalkBack's `Reset framing`: the picture at rest, centred at the fill. */
     fun reset() {
         given = null
@@ -317,8 +313,6 @@ class CropState internal constructor(
 
         /** How far a recomputed window may sit from the one given and still be it. */
         private const val SAME_WINDOW = 1e-4f
-
-        private const val EPSILON = 1e-4f
 
         private fun CropFraming.sameAs(other: CropFraming): Boolean =
             abs(left - other.left) <= SAME_WINDOW &&

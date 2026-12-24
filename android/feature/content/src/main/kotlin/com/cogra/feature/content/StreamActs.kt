@@ -47,6 +47,7 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.di.WebOrigin
 import com.cogra.domain.references.CitedByRepository
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.stance.NodeOpinionsRepository
 import com.cogra.domain.stance.StanceTarget
@@ -287,7 +288,7 @@ internal fun RailMenu(post: PostView, acts: StreamActs, sheets: StreamSheets, no
             rowNode = { row -> sheet / row.nodeName },
             saveRow = acts.saved?.menuRow(post.id, post.viewerBookmarkedAt, "reel_menu_save"),
             hideRow = post.author?.let { acts.saved?.hideRow(it.asHiddenPerson(), post.id, "reel_menu_hide") },
-            removed = post.removed,
+            removed = post.payloadRemoved,
             citedByLabel = citedByLabel,
             opinionsLabel = opinionsLabel,
         ),

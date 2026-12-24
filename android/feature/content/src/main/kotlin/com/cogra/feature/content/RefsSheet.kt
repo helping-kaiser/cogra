@@ -86,10 +86,12 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
 import com.cogra.core.designsystem.v2.atom.NodeMark
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
 import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.atom.SectionLabel
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.atom.sheetContainerColor
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
@@ -102,7 +104,6 @@ import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.TopicClaimView
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.feature.content.R
-import com.cogra.feature.content.edit.rememberSlowAnswer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -236,7 +237,7 @@ internal fun RefsSheetContent(
     stacked: Boolean = false,
     registered: DataNode? = null,
 ) {
-    val late = rememberSlowAnswer(cited.references == null && !cited.failed)
+    val late = rememberWaitedPast(cited.references == null && !cited.failed, PARTICIPLE_DELAY_MS)
     // THE SHEET IS THE DOOR, NOT THE DESTINATION — `CograOverflowMenu`'s own
     // rule, which this sheet did not keep. Its opener remembers `refsOpen`
     // across the trip (`rememberSaveable`), so a row that navigated while the

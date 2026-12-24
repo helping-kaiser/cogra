@@ -19,15 +19,6 @@ enum class MediaShape(val ratio: Float, val label: String) {
 }
 
 /**
- * The fixed crop the avatar path takes (D13) — the profile's one image. It
- * reuses the post picker; only the shape and the mask differ.
- */
-enum class AvatarShape(val ratio: Float) {
-    /** Circle-masked on render; the stored bytes are the square. */
-    Avatar(1f),
-}
-
-/**
  * The height cap a post's media obeys, and the pager that shows it
  * (`--media-max-height`, `--post-chrome-height` on the canonical boards).
  *

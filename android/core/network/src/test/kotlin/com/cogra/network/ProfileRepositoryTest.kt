@@ -4,7 +4,6 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.AccountRemoval
 import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.ActFamily
@@ -13,52 +12,26 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.stance.OpinionDirection
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ProfileRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
-import javax.inject.Provider
 
 class ProfileRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     private fun repo(): ProfileRepositoryImpl {
-        val guard = AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        )
-        return ProfileRepositoryImpl(client, guard)
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
+        val guard = api.guard()
+        return ProfileRepositoryImpl(api.client, guard)
     }
 
     private fun record(
@@ -95,7 +68,7 @@ class ProfileRepositoryTest {
             record("r4", "TAG", "ORDINARY", target = post, pair = "0,0"),
             record("r5", "REGISTRATION", "GENESIS"),
         ).joinToString(",")
-        enqueue(chronicle(rows))
+        api.enqueue(chronicle(rows))
 
         val page = (repo().chronicle("u1", 20, null) as Outcome.Success).value.items
 
@@ -135,7 +108,7 @@ class ProfileRepositoryTest {
             record("r2", "REFERENCE", "WITHDRAWAL", target = post, terminal = post, pair = "-0.5,-0.5"),
             record("r3", "OPINION", "SOMETHING_NEWER", target = post),
         ).joinToString(",")
-        enqueue(chronicle(rows))
+        api.enqueue(chronicle(rows))
 
         val page = (repo().chronicle("u1", 20, null) as Outcome.Success).value.items
 
@@ -153,7 +126,7 @@ class ProfileRepositoryTest {
     // landed-only count of Publish records.
     @Test
     fun theFiguresCountThePostsListingAndTheBundlesOfOpinions() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"user":{"__typename":"User","id":"u1",
                "posts":{"__typename":"PostConnection","totalCount":5},
                "opinionsOn":{"__typename":"RecordConnection","bundleCount":9},
@@ -164,7 +137,7 @@ class ProfileRepositoryTest {
         assertThat(figures.opinionsOn).isEqualTo(9)
         // A count the server did not serve stays unknown, never a false zero.
         assertThat(figures.opinionsBy).isNull()
-        val sent = server.takeRequest().body.readUtf8()
+        val sent = api.server.takeRequest().body.readUtf8()
         assertThat(sent).containsMatch("posts\\(first:\\s*0\\)")
         assertThat(sent).doesNotContain("family: PUBLISH")
         assertThat(sent).containsMatch("toKind:\\s*USER")
@@ -202,7 +175,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun theOnSetIsReadWholeAcrossPagesAndFoldedToOneRowPerAuthor() = runTest {
-        enqueue(
+        api.enqueue(
             onPage(
                 listOf(
                     opinion("r1", "a-ada", "u2", 0.4, 0.2, 1, "\"author\":${user("ada", "ada", "Ada Okonkwo")}"),
@@ -211,7 +184,7 @@ class ProfileRepositoryTest {
                 next = "c1",
             ),
         )
-        enqueue(
+        api.enqueue(
             onPage(
                 listOf(
                     // Ada's revision: a second record of the same bundle.
@@ -231,13 +204,13 @@ class ProfileRepositoryTest {
         assertThat(rows[1].holder.redacted).isTrue()
         assertThat(rows[1].holder.handle).isEqualTo("gone")
         assertThat(rows[1].holder.actorId).isEqualTo("del")
-        server.takeRequest()
-        assertThat(server.takeRequest().body.readUtf8()).containsMatch("\"after\"\\s*:\\s*\"c1\"")
+        api.server.takeRequest()
+        assertThat(api.server.takeRequest().body.readUtf8()).containsMatch("\"after\"\\s*:\\s*\"c1\"")
     }
 
     @Test
     fun theBySetRowsAreThePeopleItIsAbout() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"user":{"__typename":"User","id":"u2","outgoingRecords":{"__typename":"RecordConnection",
                "edges":[
                  ${opinion("r1", "a-u2", "a-mira", 0.4, 0.5, 1, "\"target\":${user("mira", "mira", "Mira Voss")}")},
@@ -251,7 +224,7 @@ class ProfileRepositoryTest {
         assertThat(rows.map { it.holder.handle }).containsExactly("mira", null).inOrder()
         // An address no account fronts keeps its row, named by that address.
         assertThat(rows[1].holderId).isEqualTo("a-x")
-        assertThat(server.takeRequest().body.readUtf8()).containsMatch("toKind:\\s*USER")
+        assertThat(api.server.takeRequest().body.readUtf8()).containsMatch("toKind:\\s*USER")
     }
 
     // -- The Posts and Comments views (ProfilePosts.md, ProfileComments.md) --
@@ -324,7 +297,7 @@ class ProfileRepositoryTest {
     // listing's own order, a page at a time on its cursor.
     @Test
     fun thePostsViewReadsTheListingSettlingFirstARemovedPostKeptAndPagesOnItsCursor() = runTest {
-        enqueue(
+        api.enqueue(
             listing(
                 "posts",
                 "PostConnection",
@@ -346,7 +319,7 @@ class ProfileRepositoryTest {
         assertThat(page.items[2].commentCount).isEqualTo(3)
         assertThat(page.hasNextPage).isTrue()
         assertThat(page.endCursor).isEqualTo("c2")
-        val sent = server.takeRequest().body.readUtf8()
+        val sent = api.server.takeRequest().body.readUtf8()
         assertThat(sent).containsMatch("\"after\"\\s*:\\s*\"c1\"")
         assertThat(sent).containsMatch("posts\\(first:\\s*20,\\s*after:\\s*\\\$after\\)")
         assertThat(sent).doesNotContain("outgoingRecords")
@@ -358,7 +331,7 @@ class ProfileRepositoryTest {
     // person the server does not know reads empty.
     @Test
     fun theCommentsViewReadsTheListingSettlingFirstAndAnUnknownPersonReadsEmpty() = runTest {
-        enqueue(
+        api.enqueue(
             listing(
                 "comments",
                 "CommentConnection",
@@ -366,7 +339,7 @@ class ProfileRepositoryTest {
                 next = null,
             ),
         )
-        enqueue("""{"data":{"user":null}}""")
+        api.enqueue("""{"data":{"user":null}}""")
 
         val page = (repo().profileComments("u2", after = null) as Outcome.Success).value
         val unknown = (repo().profileComments("nobody", after = null) as Outcome.Success).value
@@ -378,7 +351,7 @@ class ProfileRepositoryTest {
         assertThat(page.items[0].target).isNotNull()
         assertThat(page.items[1].comment.removal).isNotNull()
         assertThat(page.hasNextPage).isFalse()
-        val sent = server.takeRequest().body.readUtf8()
+        val sent = api.server.takeRequest().body.readUtf8()
         assertThat(sent).containsMatch("comments\\(first:\\s*20,\\s*after:\\s*\\\$after\\)")
         assertThat(sent).doesNotContain("outgoingRecords")
         assertThat(unknown.items).isEmpty()
@@ -397,7 +370,7 @@ class ProfileRepositoryTest {
         """{"__typename":"AccountRemoval","at":"2026-10-19T12:00:00Z","by":"$by"}"""
 
     private suspend fun removalRead(removal: String): AccountRemoval? {
-        enqueue(deletedAccount(removal))
+        api.enqueue(deletedAccount(removal))
         return checkNotNull((repo().profileByHandle("x7q") as Outcome.Success).value).removal
     }
 
@@ -406,7 +379,7 @@ class ProfileRepositoryTest {
     fun aDeletedAccountCarriesWhoDeletedItAndWhen() = runTest {
         val at = Instant.parse("2026-10-19T12:00:00Z")
         assertThat(removalRead(accountRemoval("HOLDER"))).isEqualTo(AccountRemoval(at, AccountRemovalAgent.HOLDER))
-        assertThat(server.takeRequest().body.readUtf8()).contains("removal { at by }")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("removal { at by }")
     }
 
     /** ProfileDeleted.md:93 — an account CoGra deleted. */
@@ -433,8 +406,8 @@ class ProfileRepositoryTest {
     @Test
     fun aFailedPageFailsTheWholeRead() = runTest {
         val ada = opinion("r1", "a-ada", "u2", 0.4, 0.2, 1, "\"author\":${user("ada", "ada", null)}")
-        enqueue(onPage(listOf(ada), next = "c1"))
-        server.enqueue(MockResponse().setResponseCode(500))
+        api.enqueue(onPage(listOf(ada), next = "c1"))
+        api.server.enqueue(MockResponse().setResponseCode(500))
 
         assertThat(repo().opinions("u2", OpinionDirection.ON)).isInstanceOf(Outcome.Failed::class.java)
     }

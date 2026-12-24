@@ -5,7 +5,6 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
 import com.cogra.domain.feed.FeedCard
 import com.cogra.domain.feed.FeedKind
@@ -14,55 +13,25 @@ import com.cogra.domain.feed.FeedRanking
 import com.cogra.domain.feed.PeopleMark
 import com.cogra.domain.feed.RankedEntry
 import com.cogra.domain.feed.SettlingRow
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.FeedRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class FeedRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = FeedRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = FeedRepositoryImpl(api.client, api.guard())
 
     @Test
     fun theRankingMapsEveryRowAndBothOrders() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feedRanking":{"__typename":"FeedRanking","asOfEpoch":12,
                "entries":[
                  {"__typename":"FeedEntry","targetId":"p1","kind":"POST","score":2.5,"mark":"FOR","newestIndex":1},
@@ -95,11 +64,11 @@ class FeedRepositoryTest {
      */
     @Test
     fun theRequestCarriesTheViewerAndKindsOnlyNeverATopic() = runTest {
-        enqueue("""{"data":{"feedRanking":null}}""")
+        api.enqueue("""{"data":{"feedRanking":null}}""")
 
         repo().ranking("viewer-1", FeedRankArgs(setOf(FeedKind.TAG, FeedKind.POST)))
 
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"viewer\":\"viewer-1\"")
         assertThat(body).contains("\"kinds\":[\"POST\",\"HASHTAG\"]")
         assertThat(body).doesNotContain("topic")
@@ -109,7 +78,7 @@ class FeedRepositoryTest {
 
     @Test
     fun aViewerWithNoRankableActorReadsNull() = runTest {
-        enqueue("""{"data":{"feedRanking":null}}""")
+        api.enqueue("""{"data":{"feedRanking":null}}""")
 
         assertThat(repo().ranking("nobody", FeedRankArgs(setOf(FeedKind.POST))))
             .isEqualTo(Outcome.Success(null))
@@ -117,7 +86,7 @@ class FeedRepositoryTest {
 
     @Test
     fun aRowOfAKindThisBuildCannotRenderIsDropped() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feedRanking":{"__typename":"FeedRanking","asOfEpoch":3,
                "entries":[
                  {"__typename":"FeedEntry","targetId":"x","kind":"OFFER","score":2.0,"mark":null,"newestIndex":1},
@@ -132,7 +101,7 @@ class FeedRepositoryTest {
 
     @Test
     fun aWindowHydratesPostsInTheOrderHandedAndSkipsOtherKinds() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feed":{"__typename":"FeedConnection","edges":[
                {"__typename":"FeedEdge","node":${postJson("p2")}},
                {"__typename":"FeedEdge","node":{"__typename":"Hashtag"}},
@@ -143,7 +112,7 @@ class FeedRepositoryTest {
 
         assertThat(window.map { it.id }).containsExactly("p2", "p1").inOrder()
         assertThat(window.last().commentCount).isEqualTo(4)
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"ids\":[\"p2\",\"t1\",\"p1\"]")
         assertThat(body).contains("\"first\":3")
     }
@@ -151,7 +120,7 @@ class FeedRepositoryTest {
     /** A window's other kinds ride `FeedCards`, as their own feed cards read them; a post there is skipped. */
     @Test
     fun aCardsReadHydratesATopicAsTheTagCardsGlimpseInTheOrderHanded() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feed":{"__typename":"FeedConnection","edges":[
                {"__typename":"FeedEdge","node":{"__typename":"Post"}},
                {"__typename":"FeedEdge","node":{"__typename":"Hashtag","id":"h1",
@@ -168,7 +137,7 @@ class FeedRepositoryTest {
         val topic = (cards.single() as FeedCard.Tag).topic
         assertThat(topic.name.value).isEqualTo("saltmaps")
         assertThat(topic.tagged.single().authorHandle).isEqualTo("tobias")
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"ids\":[\"p9\",\"h1\"]")
         assertThat(body).contains("\"operationName\":\"FeedCards\"")
     }
@@ -176,19 +145,19 @@ class FeedRepositoryTest {
     @Test
     fun anEmptyCardsReadMakesNoCall() = runTest {
         assertThat(repo().cards(emptyList())).isEqualTo(Outcome.Success(emptyList<Any>()))
-        assertThat(server.requestCount).isEqualTo(0)
+        assertThat(api.server.requestCount).isEqualTo(0)
     }
 
     @Test
     fun anEmptyWindowMakesNoCall() = runTest {
         assertThat(repo().window(emptyList())).isEqualTo(Outcome.Success(emptyList<Any>()))
-        assertThat(server.requestCount).isEqualTo(0)
+        assertThat(api.server.requestCount).isEqualTo(0)
     }
 
     /** A feed card's read carries the count its line prints, and never the list (api-spec.md "Query budgets"). */
     @Test
     fun aWindowsCardCarriesTheCountAndNoList() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feed":{"__typename":"FeedConnection","edges":[
                {"__typename":"FeedEdge","node":${postJson("p1", referenceCount = 4)}}]}}}""",
         )
@@ -196,7 +165,7 @@ class FeedRepositoryTest {
         assertThat(post.references).isNull()
         assertThat(post.referenceCount).isEqualTo(4)
         assertThat(post.citationCount).isEqualTo(4)
-        assertThat(server.takeRequest().body.readUtf8()).doesNotContain("references")
+        assertThat(api.server.takeRequest().body.readUtf8()).doesNotContain("references")
     }
 
     private fun postJson(id: String, commentCount: Int = 0, referenceCount: Int = 0) = """

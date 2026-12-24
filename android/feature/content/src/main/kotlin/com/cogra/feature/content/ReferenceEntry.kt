@@ -43,8 +43,8 @@ import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.references.MAX_REFERENCES
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.stance.removalMark
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.removalMark
 import com.cogra.feature.content.R
 
 /**

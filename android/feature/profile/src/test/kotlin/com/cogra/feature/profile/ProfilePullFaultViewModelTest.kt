@@ -6,7 +6,6 @@
 package com.cogra.feature.profile
 
 import androidx.lifecycle.SavedStateHandle
-import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -14,12 +13,11 @@ import com.cogra.domain.PostView
 import com.cogra.domain.ProfileComment
 import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordRow
-import com.cogra.domain.UserProfile
 import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingViewHistoryRepository
-import com.cogra.domain.testing.ThrowingAccountRepository
+import com.cogra.domain.testing.ScriptedAccount
 import com.cogra.domain.testing.ThrowingProfileRepository
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
@@ -59,11 +57,6 @@ class ProfilePullFaultViewModelTest {
         override suspend fun figures(actorId: String) = Outcome.Failed(IOException("not scripted"))
     }
 
-    private class Account : ThrowingAccountRepository() {
-        override suspend fun me(): Outcome<UserProfile?> =
-            Outcome.Success(UserProfile("u1", "jakob", null, AccountState.MEMBER, true, null))
-    }
-
     private val profiles = Profiles()
     private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u1") }
     private val seenTracker = TestScope(dispatcher).let { scope ->
@@ -72,7 +65,7 @@ class ProfilePullFaultViewModelTest {
 
     private val signed = SignedProfile(session, TestScope(dispatcher))
 
-    private fun viewModel() = ProfileViewModel(SavedStateHandle(), profiles, Account(), seenTracker, signed)
+    private fun viewModel() = ProfileViewModel(SavedStateHandle(), profiles, ScriptedAccount(), seenTracker, signed)
 
     private val offline = Outcome.Failed(IOException("offline"))
 

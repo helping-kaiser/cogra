@@ -16,7 +16,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.cogra.feature.content.POST_FROM_COMMENTS
 import com.cogra.feature.content.POST_FROM_DRAFT
+import com.cogra.feature.content.POST_FROM_HISTORY
+import com.cogra.feature.content.POST_FROM_NOTIFICATIONS
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
+import com.cogra.feature.content.POST_FROM_SAVED
 import com.cogra.feature.content.POST_FROM_SEARCH
 import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.StreamOrigin
@@ -32,11 +35,8 @@ import com.cogra.feature.content.wizard.ComposeWizardRoute
 import com.cogra.feature.invites.InvitesNotice
 import com.cogra.feature.invites.InvitesRoute
 import com.cogra.feature.profile.FramedPicture
-import com.cogra.feature.profile.HISTORY_ORIGIN
 import com.cogra.feature.profile.INVITES_ORIGIN
-import com.cogra.feature.profile.NOTIFICATIONS_ORIGIN
 import com.cogra.feature.profile.ProfileEditRoute
-import com.cogra.feature.profile.SAVED_ORIGIN
 import com.cogra.feature.profile.avatar.AvatarFlowRoute
 import com.cogra.feature.stance.kept.KeptPicksRoute
 import com.cogra.feature.content.R as ContentR
@@ -165,9 +165,9 @@ internal fun NavController.openPostAfterOwnEdit(postId: String) {
  * here.
  */
 private fun NavBackStackEntry.postOrigin(): String? = when {
-    destination.hasRoute<History>() -> HISTORY_ORIGIN
-    destination.hasRoute<Saved>() -> SAVED_ORIGIN
-    destination.hasRoute<Notifications>() -> NOTIFICATIONS_ORIGIN
+    destination.hasRoute<History>() -> POST_FROM_HISTORY
+    destination.hasRoute<Saved>() -> POST_FROM_SAVED
+    destination.hasRoute<Notifications>() -> POST_FROM_NOTIFICATIONS
     destination.hasRoute<Profile>() -> toRoute<Profile>().handle?.let(::postFromProfile) ?: POST_FROM_OWN_PROFILE
     destination.hasRoute<Topic>() -> postFromTag(toRoute<Topic>().name)
     destination.hasRoute<Explore>() -> POST_FROM_SEARCH

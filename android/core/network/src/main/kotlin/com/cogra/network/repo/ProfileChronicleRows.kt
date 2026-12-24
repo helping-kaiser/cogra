@@ -18,7 +18,7 @@ import com.cogra.domain.RecordOpinion
 import com.cogra.domain.RecordRow
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.map
-import com.cogra.domain.stance.removalMark
+import com.cogra.domain.removal.removalMark
 import com.cogra.network.fetch
 import com.cogra.network.graphql.ProfileChronicleQuery
 import com.cogra.network.graphql.fragment.ChronicleRecordFields

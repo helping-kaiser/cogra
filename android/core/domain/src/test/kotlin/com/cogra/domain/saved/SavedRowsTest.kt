@@ -8,6 +8,8 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_THE_PLATFORM
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

@@ -4,55 +4,24 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.repo.ContentRepository
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
 import org.junit.Assert.assertThrows
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class ThreadReadsTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = ContentRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = ContentRepositoryImpl(api.client, api.guard())
 
     private fun comment(target: String) = """{"data":{"comment":
         {"__typename":"Comment","id":"c1",
@@ -70,7 +39,7 @@ class ThreadReadsTest {
 
     @Test
     fun aReplyComesWithItsCountItsParentAndItsPost() = runTest {
-        enqueue(comment("""{"__typename":"Comment","id":"c0"}"""))
+        api.enqueue(comment("""{"__typename":"Comment","id":"c0"}"""))
         val read = checkNotNull((repo().threadComment("c1") as Outcome.Success).value)
         assertThat(read.comment.id).isEqualTo("c1")
         assertThat(read.comment.replyCount).isEqualTo(2)
@@ -80,20 +49,20 @@ class ThreadReadsTest {
 
     @Test
     fun aCommentOnThePostHasNoParent() = runTest {
-        enqueue(comment("""{"__typename":"Post"}"""))
+        api.enqueue(comment("""{"__typename":"Post"}"""))
         assertThat((repo().threadComment("c1") as Outcome.Success).value?.parentId).isNull()
     }
 
     @Test
     fun anUnknownCommentIsNull() = runTest {
-        enqueue("""{"data":{"comment":null}}""")
+        api.enqueue("""{"data":{"comment":null}}""")
         assertThat((repo().threadComment("c1") as Outcome.Success).value).isNull()
     }
 
     /** Posts and comments in one read; an id the server serves nothing for is left out. */
     @Test
     fun theCountsComeByIdForPostsAndComments() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feed":{"__typename":"FeedConnection","edges":[
                 {"__typename":"FeedEdge","node":{"__typename":"Post","id":"p1",
                   "comments":{"__typename":"CommentConnection","totalCount":5}}},
@@ -102,14 +71,14 @@ class ThreadReadsTest {
         )
         val counts = (repo().threadCounts(listOf("p1", "c1", "gone")) as Outcome.Success).value
         assertThat(counts).containsExactly("p1", 5, "c1", 2)
-        assertThat(server.takeRequest().body.readUtf8()).contains("\"ids\":[\"p1\",\"c1\",\"gone\"]")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("\"ids\":[\"p1\",\"c1\",\"gone\"]")
     }
 
     /** Nothing to count asks nothing; more than one page's worth is the caller's to split. */
     @Test
     fun theCountsReadKeepsToOnePage() = runTest {
         assertThat((repo().threadCounts(emptyList()) as Outcome.Success).value).isEmpty()
-        assertThat(server.requestCount).isEqualTo(0)
+        assertThat(api.server.requestCount).isEqualTo(0)
         val tooMany = List(ContentRepository.MAX_THREAD_COUNTS + 1) { "p$it" }
         assertThrows(IllegalArgumentException::class.java) {
             kotlinx.coroutines.runBlocking { repo().threadCounts(tooMany) }

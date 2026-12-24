@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.BackingValue
 import com.cogra.core.designsystem.attachmentLanding
 import com.cogra.core.designsystem.hundredth
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.media.cappedToTallestTile
 import com.cogra.core.designsystem.walkBackPick
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostBacking
@@ -40,6 +40,7 @@ import com.cogra.domain.signing.editExpectation
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
 import com.cogra.domain.signing.wireReason
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.topics.TagClaim
 import com.cogra.feature.content.ReferenceCandidateRow
@@ -175,9 +176,6 @@ data class PostEditUiState(
 ) {
     /** Whether the body is media: the gallery holds anything. */
     val mediaBody: Boolean get() = !gallery.isEmpty
-
-    /** Whether the body is one clip — `EditComposeVideo`'s anatomy. */
-    val clipBody: Boolean get() = gallery.clip != null
 
     /** The batch, every kind a row counted in the records it signs (`EditActs`). */
     val actRows: List<EditActRow>
@@ -940,7 +938,7 @@ class PostEditViewModel @Inject constructor(
      */
     private fun refuse(errors: List<UserError>) = end { st ->
         when {
-            errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> st.copy(writeRuleRefused = true)
+            isWriteRule(errors) -> st.copy(writeRuleRefused = true)
             refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
             else -> st.copy(bugNotice = true)
         }
@@ -948,14 +946,14 @@ class PostEditViewModel @Inject constructor(
 
     /** A standalone Tag's refusal lands on its chip; a withdrawal's, on its own. */
     private fun refuseTag(name: String, errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) return@end st.copy(writeRuleRefused = true)
+        if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
         val (section, unplaced) = st.tagSection.withError(name, errors.firstOrNull()?.message)
         st.copy(tagSection = section, refusal = unplaced)
     }
 
     /** A standalone Reference's refusal lands on its chip; a withdrawal's, on its own. */
     private fun refuseReference(targetId: String, errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) return@end st.copy(writeRuleRefused = true)
+        if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
         val (section, unplaced) = st.referenceSection.withError(targetId, errors.firstOrNull()?.message)
         st.copy(referenceSection = section, refusal = unplaced)
     }
@@ -965,8 +963,5 @@ class PostEditViewModel @Inject constructor(
     companion object {
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */
         const val WITHDRAWN = 0.0
-
-        /** How long a signing may go unanswered before the foot says the network is slow. */
-        const val SLOW_SIGNING_MS = 5_000L
     }
 }

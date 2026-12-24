@@ -39,6 +39,7 @@ import com.cogra.core.designsystem.v2.media.CoverRow
 import com.cogra.core.designsystem.v2.media.VideoControls
 import com.cogra.core.designsystem.v2.media.VideoPlayer
 import com.cogra.core.designsystem.v2.media.cappedToTallestTile
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.core.designsystem.v2.token.MediaShape
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.feature.content.R
@@ -211,7 +212,7 @@ private fun CoverPreview(model: Any?, durationMs: Int, ratio: Float, noFrames: B
             }
         }
         DurationBadge(
-            label = formatDuration(durationMs),
+            label = formatRunningTime(durationMs),
             modifier = Modifier.align(Alignment.BottomEnd).padding(PILL_INSET),
         )
     }
@@ -321,25 +322,6 @@ internal fun CoverChoice.toPick(): CoverPick = when (this) {
     CoverChoice.None, CoverChoice.FirstFrame, CoverChoice.NoStill -> CoverPick.None
     is CoverChoice.Frame -> CoverPick.Frame(index)
     is CoverChoice.Picture -> CoverPick.OwnPicture
-}
-
-/**
- * Minutes and seconds, the way the boards write it ("0:42").
- *
- * An hour-long clip grows an hours field rather than reading as a
- * three-digit minute count: there is no duration cap (rulings
- * 2026-09-02), so long clips are a case rather than an impossibility.
- */
-internal fun formatDuration(ms: Int): String {
-    val total = (ms / 1000).coerceAtLeast(0)
-    val hours = total / 3600
-    val minutes = (total % 3600) / 60
-    val seconds = total % 60
-    return if (hours > 0) {
-        "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-    } else {
-        "$minutes:${seconds.toString().padStart(2, '0')}"
-    }
 }
 
 private val PLAY_DIAMETER = 56.dp
