@@ -76,21 +76,29 @@ export function refusedCitations(
  * (NetworkError.md:11, the third state): the host's own unknown is no word
  * back; a write with no answer at all is asked after once, since the signer
  * does not say which leg went unanswered. `notSent` is that answer when it
- * shows no approval out, as an expired write is; `unknown` where the results
- * and the server say neither.
+ * shows no approval out; `unknown` where the server does not say.
+ *
+ * `standing`: an earlier signing of this batch already got no word back. A
+ * refusal of the re-ask then says nothing of that approval, so every write
+ * neither taken nor expired is asked after, and only the server's answer for
+ * all of them reads `notSent`. An expiry needs no asking: the server never
+ * expires a write whose approval may still land (api-spec.md `approveActs`).
  */
 export async function approvalReading(
   results: readonly WriteResult[],
   read: (id: string) => Promise<WriteFate>,
+  standing: boolean,
 ): Promise<"noWordBack" | "taken" | "notSent" | "unknown"> {
   if (results.some((result) => refusedWith(result, ["APPROVAL_OUTCOME_UNKNOWN"]))) return "noWordBack";
-  const unanswered = results.filter((result) => result.kind === "failed").map((result) => result.id);
-  if (unanswered.length === 0) {
-    return results.some((result) => refusedWith(result, ["STAGED_WRITE_EXPIRED"])) ? "notSent" : "unknown";
-  }
-  const fates = await readFates(read, unanswered);
+  const asked = results.filter(
+    (result) =>
+      result.kind === "failed" ||
+      (standing && result.kind !== "done" && !refusedWith(result, ["STAGED_WRITE_EXPIRED"])),
+  );
+  if (asked.length === 0) return standing ? "notSent" : "unknown";
+  const fates = await readFates(read, asked.map((result) => result.id));
   if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
   if (fates.some((fate) => fate === "unknown")) return "unknown";
-  const whole = results.every((result) => result.kind === "done" || result.kind === "failed");
+  const whole = results.every((result) => result.kind === "done" || asked.includes(result));
   return whole && fates.every((fate) => fate === "taken") ? "taken" : "notSent";
 }

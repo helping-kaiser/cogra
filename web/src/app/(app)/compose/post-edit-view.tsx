@@ -346,10 +346,12 @@ export function PostEditView({
             ring stay whole (the comment editor's fields, the same shape). */}
         <div
           data-testid="post-edit-fields"
-          // Locked as it stands (EditCompose.md:87): `inert` takes the focus
-          // and the presses from the subtree and changes nothing it draws
-          // (React, "Common components", inert).
-          inert={locked}
+          // Locked while the signing is out and while it got no word back
+          // (NetworkError.md:11, EditCompose.md:87), never while a press only
+          // waits for its uploads: `inert` takes the focus and the presses
+          // from the subtree and changes nothing it draws (React, "Common
+          // components", inert).
+          inert={busy || locked}
           // `*:shrink-0`: no field gives up height to fit; where the screen is
           // short the scroller scrolls (measured at 360 × 640: shrinking rows
           // painted the words over the title and the title under the tags).
