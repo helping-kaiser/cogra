@@ -55,6 +55,7 @@ import type { ErrorCode } from "@/__generated__/graphql";
 import { checkInviteLink, register, type InviteCheck } from "@/lib/api/onboarding-api";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinBackHref, joinHref, signInOverJoinHref, type JoinOrigin } from "@/lib/onboarding/join-origin";
+import { BREACHED, LENGTH_LINES, PASSWORD_HINT } from "@/lib/onboarding/password-lines";
 import { emailValid, handleValid, passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { onAccountChange } from "@/lib/session/account-change";
@@ -96,13 +97,8 @@ const JOIN_PRIVACY = part(JOIN, "privacy");
 const DEAD_LINK = "This invite link has expired.";
 const HANDLE_SHAPE = "A handle is 3–30 characters: a–z, 0–9, _.";
 const EMAIL_SHAPE = "That doesn't look like an email address.";
-const LENGTH_LINES = {
-  short: "A password is at least 12 characters.",
-  long: "A password is at most 128 characters.",
-} as const;
 const HANDLE_TAKEN = "That handle is taken.";
 const EMAIL_IN_USE = "That email already has an account.";
-const BREACHED = "That password has turned up in a data breach — pick another one.";
 // Neither line names an age or a date that would pass (Join.md).
 const UNDERAGE = "You can't create an account.";
 const NO_SUCH_DATE = "That date doesn't exist.";
@@ -551,7 +547,7 @@ function ApplyForm({
           onChange={onPassword}
           autoComplete="new-password"
           enterKeyHint="next"
-          hint="At least 12 characters."
+          hint={PASSWORD_HINT}
           error={answered.password ?? local.password}
           node={part(JOIN, "password")}
         />

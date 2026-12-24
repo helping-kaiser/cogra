@@ -22,6 +22,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { hasCode } from "@/lib/api/outcome";
 import { checkPasswordResetLink, confirmPasswordReset, requestPasswordReset } from "@/lib/api/auth-api";
+import { BREACHED, LENGTH_LINES, PASSWORD_HINT } from "@/lib/onboarding/password-lines";
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { buttonClassName } from "@/lib/ui/button";
@@ -35,11 +36,6 @@ import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 const SIGN_IN_ONLY =
   "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, with your recovery code.";
-const LENGTH_LINES = {
-  short: "A password is at least 12 characters.",
-  long: "A password is at most 128 characters.",
-} as const;
-const BREACHED = "That password has turned up in a data breach — pick another one.";
 
 /** The reset family's registered prefix — Reset, ResetNew, ResetExpired (nodes.json `reset`, round 28). */
 const RESET: DataNode = { path: "reset" };
@@ -293,7 +289,7 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
             onChange={onPassword}
             autoComplete="new-password"
             enterKeyHint="next"
-            hint="At least 12 characters."
+            hint={PASSWORD_HINT}
             error={line?.text ?? null}
             node={part(RESET, "password")}
           />
