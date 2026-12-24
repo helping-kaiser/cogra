@@ -178,6 +178,11 @@ data class SeveranceState(
     val quote: SeveranceQuote,
     /** Reached by an ordinary pick landing on zero rather than by the route. */
     val fromPick: Boolean,
+    /**
+     * The pick that asked, shown in the dialog and signed by its confirm and its
+     * Retry, whatever the pad's pick became since; null on the route.
+     */
+    val pick: StancePair? = null,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -188,6 +193,8 @@ data class SeveranceState(
 
 /** An open empty-sign ask and its one signing's progress. */
 data class EmptySignState(
+    /** The empty pick that asked: what `Set it anyway` and its Retry sign, as [SeveranceState.pick]. */
+    val pick: StancePair = StancePair.Origin,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -531,7 +538,7 @@ class StanceViewModel @Inject constructor(
         val landed = _state.value.targets[target]?.landingFor(pick)
         if (landed?.severance == true) {
             update(target) { it.copy(pick = pick, landing = landed) }
-            return askAtZero(target)
+            return askAtZero(target, pick, landed)
         }
         commit(target, pick)
     }
@@ -674,8 +681,7 @@ class StanceViewModel @Inject constructor(
         // ask, and a read that fails signs nothing (StanceControl.jsx `commitChecked`
         // always holds the bundle).
         if (entry.standingRaw == null) return commitOnceRead(target, entry.pick)
-        if (entry.landing?.severance == true) return askAtZero(target)
-        commit(target, entry.pick)
+        signChecked(target, entry.pick)
     }
 
     /** [pick], pressed on the pad or the row before its standing was read: read, then checked and signed. */
@@ -727,13 +733,12 @@ class StanceViewModel @Inject constructor(
      * `EmptySignConfirm`; over anything standing, an empty sign's standing
      * included, it is severance and asks `SeveranceConfirm`. Never a block.
      */
-    private fun askAtZero(target: StanceTarget) {
+    private fun askAtZero(target: StanceTarget, pick: StancePair, landing: StanceProjection) {
         val entry = _state.value.targets[target] ?: return
-        val landing = entry.landing ?: return
         if (isEmptySign(landing, entry.standingRecords, entry.standingSevered)) {
-            update(target) { it.copy(emptySign = EmptySignState()) }
+            update(target) { it.copy(emptySign = EmptySignState(pick = pick)) }
         } else {
-            openSeverance(target, fromPick = true)
+            openSeverance(target, pick)
         }
     }
 
@@ -753,19 +758,20 @@ class StanceViewModel @Inject constructor(
         val open = _state.value.targets[target]?.emptySign ?: return
         if (open.working || open.writeRule) return
         asks.remove(target)
-        update(target) { it.copy(emptySign = EmptySignState(working = true)) }
-        val pick = _state.value.targets[target]?.pick ?: return
+        update(target) { it.copy(emptySign = open.copy(working = true, failed = false, refused = false)) }
         // The empty sign is a pick: its Retry asks the pick slot's attempt
         // (EmptySignConfirm.md:35 "Set it anyway reads Retry").
         pressed {
-            when (val signed = sign(target, pick, retrying = open.failed)) {
-                Signed.Done -> taken(target, pick)
+            when (val signed = sign(target, open.pick, retrying = open.failed)) {
+                Signed.Done -> taken(target, open.pick)
                 is Signed.Landed -> taken(target, signed.first)
                 // The write rule's no is a notice (EmptySignConfirm.md, round 21):
                 // the act dims and no Retry is offered.
-                Signed.WriteRule -> update(target) { it.copy(emptySign = EmptySignState(writeRule = true)) }
+                Signed.WriteRule -> update(target) {
+                    it.copy(emptySign = open.copy(failed = false, refused = false, writeRule = true))
+                }
                 is Signed.Failed -> update(target) {
-                    it.copy(emptySign = EmptySignState(failed = true, refused = signed.refused))
+                    it.copy(emptySign = open.copy(failed = true, refused = signed.refused))
                 }
                 Signed.Stood -> update(target) { it.copy(emptySign = it.emptySign?.let { open }) }
             }
@@ -786,7 +792,7 @@ class StanceViewModel @Inject constructor(
     fun onOpenSeverance(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
         if (entry.pad == PadMode.CLOSED) return
-        openSeverance(target, fromPick = false)
+        openSeverance(target, pick = null)
     }
 
     /**
@@ -807,9 +813,8 @@ class StanceViewModel @Inject constructor(
         // 2026-10-05, P5; StanceControl.jsx `commitChecked`): it nets the
         // bundle to (0, 0) as an ordinary opinion would, and the dialog stays
         // up until that one signature answers.
-        if (open.fromPick) {
-            val pick = _state.value.targets[target]?.pick ?: return
-            confirmPickAtZero(target, pick, open)
+        if (open.pick != null) {
+            confirmPickAtZero(target, open.pick, open)
             return
         }
         // The explicit walk-back keeps its own slot: its Retry asks the
@@ -915,11 +920,12 @@ class StanceViewModel @Inject constructor(
     private fun askWalkBackAgain(target: StanceTarget) {
         if (target in asks) return
         update(target) { if (it.pad == PadMode.CLOSED) it.copy(failed = false) else it }
-        openSeverance(target, fromPick = false)
+        openSeverance(target, pick = null)
     }
 
-    private fun openSeverance(target: StanceTarget, fromPick: Boolean) {
-        val ask = ask(target, if (fromPick) AskKind.PICK_AT_ZERO else AskKind.WALK_BACK)
+    /** Reads the walk-back's quote and opens its dialog: for the [pick] that nets to zero, or for the route (null). */
+    private fun openSeverance(target: StanceTarget, pick: StancePair?) {
+        val ask = ask(target, if (pick != null) AskKind.PICK_AT_ZERO else AskKind.WALK_BACK)
         viewModelScope.launch {
             val outcome = stances.severanceQuote(target)
             if (!stillAsked(target, ask)) return@launch
@@ -928,7 +934,7 @@ class StanceViewModel @Inject constructor(
                     // The unread quote's fault is answered; a pick's own stands under
                     // the dialog, untouched (PadFailed.md:27).
                     it.copy(
-                        severance = SeveranceState(outcome.value, fromPick = fromPick),
+                        severance = SeveranceState(outcome.value, fromPick = pick != null, pick = pick),
                         failed = it.failed && !it.walkBackUnread,
                     )
                 }
@@ -936,7 +942,7 @@ class StanceViewModel @Inject constructor(
                 // two answers read alike (ResetNew.md:11), never an act the server refused.
                 else -> update(target) {
                     when {
-                        fromPick -> it.copy(failed = true, refused = false, walkBackUnread = false, sent = it.pick)
+                        pick != null -> it.copy(failed = true, refused = false, walkBackUnread = false, sent = pick)
                         // A failed pick keeps its own fault and its own Retry (PadFailed.md:27).
                         it.failed && !it.walkBackUnread -> it
                         else -> it.copy(failed = true, refused = false, walkBackUnread = true)
