@@ -231,6 +231,11 @@ async function pickInto(testId: string, files: File[]) {
 }
 
 const save = () => screen.getByTestId("commentEdit.sign");
+/** The press, once the author's own mark is read and the commit answers. */
+const pressSave = async () => {
+  await waitFor(() => expect(save()).toBeEnabled());
+  fireEvent.click(save());
+};
 const gate = () => screen.queryByTestId("commentEdit.gate");
 const STAGED = "A video can't join an edit yet — post it on its own.";
 
@@ -298,7 +303,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
       "Uploading 0 of 1 — signing waits for the video.",
     );
     expect(captureFrameZero).toHaveBeenCalled();
-    fireEvent.click(save());
+    await pressSave();
     expect(signer.signStaged).not.toHaveBeenCalled();
     await bytes.answer("land"); // frame 0 → up-0
     await bytes.answer("land"); // the clip → up-1
@@ -344,7 +349,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     const bytes = uploads();
     const { signer } = draw(comment());
     await pickInto("comment-edit-media-input", [aVideo()]);
-    fireEvent.click(save());
+    await pressSave();
     await bytes.answer("land"); // frame 0
     await bytes.answer("fail"); // the clip
     await waitFor(() => expect(gate()).toHaveTextContent("The video didn't upload. Signing waits for it."));
@@ -404,7 +409,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     await bytes.answer("land"); // the clip → up-1
     await waitFor(() => expect(gate()).not.toBeInTheDocument());
     expect(vi.mocked(captureFrameZero).mock.calls.length).toBe(frames);
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
     expect(sent!.attachments).toEqual([
       expect.objectContaining({ mediaId: "up-1", coverMediaId: "up-0", coverTaken: true }),
@@ -437,7 +442,7 @@ describe("CommentEdit — a video picked at the edit (CommentEdit.md:23, Comment
     expect(screen.getByTestId("commentEdit.cover.change")).toHaveTextContent("Change the cover");
     // CommentEditVideo.md:23 — the record is already staged; the face adds nothing.
     expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
-    fireEvent.click(save());
+    await pressSave();
     await bytes.answer("land"); // the face → up-2
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
     expect(sent!.attachments).toEqual([

@@ -39,7 +39,7 @@
 //    reads the fact alone, no Retry, the commit disabled and Back the way out.
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -178,9 +178,20 @@ export function ChangeSeal({
   // A failed or refused upload is the one thing that disables the commit.
   const gateShut = gate !== null && gate.reading !== "uploading";
 
+  // Held from the press until its signing answers: `signing` stands only once
+  // the key has been read, and a second press before that would sign twice.
+  const pressing = useRef(false);
   const press = async () => {
     // Refuses a second press until the signing answers; never dims.
-    if (signing || gateShut) return;
+    if (signing || gateShut || pressing.current) return;
+    pressing.current = true;
+    try {
+      await signOnce();
+    } finally {
+      pressing.current = false;
+    }
+  };
+  const signOnce = async () => {
     if (!(await hasKey())) {
       setFoot({ kind: "keyAbsent" });
       return;

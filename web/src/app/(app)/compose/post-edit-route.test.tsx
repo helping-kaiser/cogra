@@ -3214,20 +3214,18 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
   // Untaken, and nothing left to sign: the edit stands free and nothing is prepared.
   it("an_expired_signing_whose_change_was_undone_frees_the_edit_and_prepares_nothing", async () => {
     preparedTwo();
-    let answer: (() => void) | null = null;
-    const signStaged = vi.fn(
-      (staged: { id: string }) =>
-        new Promise<Awaited<ReturnType<typeof outcomeUnknown>>>((resolve) => {
-          answer = () => void outcomeUnknown(staged).then(resolve);
-        }),
-    );
+    const signStaged = vi.fn(outcomeUnknown);
     const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "STAGED_WRITE_EXPIRED")));
-    draw({ signer: fakeWriteSigner({ signStaged, signAgain }) });
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store, signer: fakeWriteSigner({ signStaged, signAgain }) });
     await citeAlone();
+    // Undone while the press still reads the key, the form not yet locked: the
+    // press signs what stood as it was made.
+    const key = holdKeyRead(store);
     fireEvent.click(sign());
-    await waitFor(() => expect(answer).not.toBeNull());
+    await waitFor(() => expect(key.asked()).toBeGreaterThan(0));
     fireEvent.click(screen.getByTestId("postEdit.references.stagedReference.remove"));
-    answer!();
+    await act(() => key.answer());
     await screen.findByText(NO_WORD_BACK);
     server.use(stagedWriteState("EXPIRED"));
     fireEvent.click(screen.getByText("Retry"));
@@ -3564,4 +3562,208 @@ it("a_refused_signing_whose_standing_read_is_answered_internal_says_that_answers
   fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
   fireEvent.click(sign());
   expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
+});
+
+// DiscardConfirm.md: Nothing is kept. The feed's Resume signs every staged
+// write this browser still holds material for, so a discarded edit keeps none.
+describe("PostEditRoute — a discarded edit can no longer be signed", () => {
+  beforeEach(() => push.mockClear());
+
+  it("discard_lets_go_of_the_staged_attempt_before_it_leaves", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
+    const store = fakeIdentityStore({ keyOnDevice: true, handshakeIds: ["w-other"] });
+    const cleared = vi.spyOn(store, "clearHandshake");
+    draw({
+      store,
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => {
+          await store.saveHandshake(staged.id, null as never);
+          return { kind: "failed" as const, id: staged.id, cause: new Error("offline") };
+        }),
+      }),
+    });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await screen.findByText("That didn't send. Try again.");
+    expect(await store.handshakeIds()).toEqual(["w-other", "w0"]);
+    fireEvent.click(screen.getByTestId("postEdit.header.leave"));
+    fireEvent.click(screen.getByTestId("post-edit-discard-confirm-discard"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    // The edit's own write alone, and before the way out.
+    expect(await store.handshakeIds()).toEqual(["w-other"]);
+    expect(cleared.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
+  });
+});
+
+// EditCompose.md:85, NetworkError.md:11: still working reads with nothing free
+// to change.
+describe("PostEditRoute — nothing stands open over an edit that signs", () => {
+  beforeEach(() => {
+    push.mockClear();
+    installEncoder();
+  });
+
+  /** An edit over two pictures, or over `post`, whose signing answers `offline` when told. */
+  function overPictures(post: Parameters<typeof editablePost>[0] = { attachments: [attachment("m-1"), attachment("m-2")] }) {
+    const sent: { attachments: { mediaId: string }[]; sensitive: boolean }[] = [];
+    serve(editablePost(post));
+    server.use(
+      gqlLink.mutation("PreparePostEdit", ({ variables }) => {
+        sent.push(variables.input as never);
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
+    const out: { answer: (() => void) | null } = { answer: null };
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              out.answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+            }),
+        ),
+      }),
+    });
+    return { sent, out, ids: () => sent.map((input) => input.attachments.map((entry) => entry.mediaId)) };
+  }
+
+  /** The landing, the render it brings and the release that could follow: a turn each. */
+  async function turns() {
+    for (let turn = 0; turn < 3; turn++) await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+  }
+
+  /** Sign held for the first picture's upload, another picture in the crop, the first picture landed. */
+  async function anotherPictureInTheCrop() {
+    const bytes = uploads();
+    const edit = overPictures();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await cropOneMore();
+    await bytes.answer("land");
+    await turns();
+    // EditCompose.md:33, :77: what the author chose stays theirs.
+    expect(edit.ids()).toEqual([]);
+    expect(edit.out.answer).toBeNull();
+    expect(screen.getByTestId("post-edit-crop")).toBeInTheDocument();
+    return { ...edit, bytes };
+  }
+
+  it("a_crop_open_over_a_held_press_keeps_it_held_and_next_signs_its_picture_too", async () => {
+    const { bytes, out, ids } = await anotherPictureInTheCrop();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await waitFor(() => expect(bytes.calls()).toBe(2));
+    expect(ids()).toEqual([]);
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(ids()).toEqual([["m-1", "m-2", "up-0", "up-1"]]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+  });
+
+  it("a_crop_open_over_a_held_press_left_by_its_arrow_signs_the_edit_as_it_stands", async () => {
+    const { bytes, out, ids } = await anotherPictureInTheCrop();
+    fireEvent.click(within(screen.getByTestId("composeCrop.header")).getByLabelText("Back to the edit"));
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    expect(bytes.calls()).toBe(1);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+  });
+
+  it("a_cover_crop_open_over_a_held_press_keeps_it_held_and_next_signs_that_cover", async () => {
+    const bytes = uploads();
+    const { sent, out } = overPictures({ attachments: [clipAttachment()] });
+    await pickInto("post-edit-cover-input", [picture("first.jpg")]);
+    fireEvent.click(await screen.findByTestId("coverCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await pickInto("post-edit-cover-input", [picture("second.jpg")]);
+    await screen.findByTestId("post-edit-cover-crop");
+    await bytes.answer("land");
+    await turns();
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByTestId("coverCrop.next"));
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.attachments).toEqual([expect.objectContaining({ mediaId: "clip-1", coverMediaId: "up-1" })]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+  });
+
+  it.each([
+    ["tag", "post-edit-tag-0-select", "post-edit-tag-pair-untag"],
+    ["reference", "post-edit-reference-0-select", "post-edit-reference-pair-remove"],
+  ])("a_%s_let_go_of_in_its_sheet_while_the_edit_signs_stays", async (_kind, chip, letGo) => {
+    const bytes = uploads();
+    const { out, ids } = overPictures({
+      attachments: [attachment("m-1"), attachment("m-2")],
+      topics: [topicClaim("coastroad")],
+      references: [referenceClaim("u-juno", "juno")],
+    });
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    fireEvent.click(screen.getByTestId(chip));
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    fireEvent.click(screen.getByTestId(letGo));
+    expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+    // The edit is what was signed: the record alone, the chip still on it.
+    expect(screen.getByTestId(chip)).toBeInTheDocument();
+    expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
+  });
+
+  it("a_sheet_opened_over_a_held_press_closes_when_the_signing_starts_and_changes_nothing", async () => {
+    const bytes = uploads();
+    const { sent, out, ids } = overPictures();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    fireEvent.click(screen.getByLabelText("Manage the 3 pictures"));
+    expect(screen.getByTestId("postEdit.pickedSheet")).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId("postEdit.pickedSheet")).not.toHaveAttribute("open"));
+    // A tap that still reaches the sheet on its way out changes nothing.
+    const remove = screen.queryByTestId(byNode("postEdit.pickedSheet.picture.remove", "1"));
+    if (remove !== null) fireEvent.click(remove);
+    expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    expect(sent[0]!.sensitive).toBe(false);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+  });
+
+  it("a_crop_raised_while_the_edit_signs_adds_its_picture_only_once_the_edit_is_free", async () => {
+    const bytes = uploads();
+    const { out, ids } = overPictures();
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "New title" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    // The picker was open at the press; its picture is screened under the lock.
+    await pickInto("post-edit-add-pictures-input", [picture("late.jpg")]);
+    fireEvent.click(await screen.findByTestId("composeCrop.next"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    expect(bytes.calls()).toBe(0);
+    expect(ids()).toEqual([["m-1", "m-2"]]);
+    out.answer!();
+    await waitFor(() => {
+      fireEvent.click(screen.getByTestId("composeCrop.next"));
+      expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
+    });
+    await waitFor(() => expect(bytes.calls()).toBe(1));
+  });
 });
