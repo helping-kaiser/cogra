@@ -29,6 +29,13 @@
 // it runs, and this flow checks again before each of its legs — the prepare
 // and the signing — and that the picture went up under that same account.
 //
+// RETRY ASKS THE SAME SIGNING AGAIN (SealSigning.md:31). The screen remembers
+// the change it signed until that one is taken, or nothing of it can land: a
+// second prepare beside a first that may still land is a second change, signed
+// and paid for twice. A picture framed anew is another change, and one change
+// is in flight at a time (AvatarSeal.md:83), so the first is only let go or
+// waited for, never signed for the new picture's sake.
+//
 // THE WAYS OUT: the crop's arrow returns to its opener, the profile (seam
 // 335, 325-2); the seal's arrow returns to the crop as it was framed; either X
 // leaves, nothing signed; a change closed on while it signs — its upload
@@ -44,9 +51,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
+import type { Outcome } from "@/lib/api/outcome";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { fetchMyProfile, prepareAvatarChange } from "@/lib/api/profile-api";
-import { readingOf, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { readFates, writeFateOf } from "@/lib/didnt-sign/rows";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -72,10 +83,10 @@ import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
 import { tokenStore } from "@/lib/session/token-store";
-import { expectation, profileUpdate } from "@/lib/signing/intent";
+import { expectation, profileUpdate, type Expectation } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { outcomeFaultLine } from "@/lib/ui/error-messages";
 import { CENTERED, type Crop } from "@/lib/ui2/media/crop";
 import type { SealGate } from "../change-seal";
 import { screenAvatarPick, type AvatarPick } from "@/lib/profile/avatar-pick";
@@ -88,6 +99,23 @@ const OPENER = "/profile";
 
 /** One upload of the framed picture, and the account it went up under. */
 type Upload = UploadHold & { readonly by: string | null; readonly answer: Promise<PictureUpload> };
+
+/** A change this screen signed and that is not known to be taken, nor to be past landing. */
+type SignedPicture = {
+  readonly owner: string | null;
+  /** The picture it sets: a picture framed anew goes up as another asset. */
+  readonly mediaId: string;
+  readonly attempt: SigningAttempt;
+  readonly expected: Expectation;
+  /** This device let go of it, so it can only be asked after, never signed again. */
+  letGo: boolean;
+};
+
+/** The seal's line for a step that brought nothing: an answered fault's own, else no answer (NetworkError.md:3, :13). */
+function unansweredBy(outcome: Outcome<unknown>): ProfileChangeOutcome {
+  const line = outcomeFaultLine(outcome);
+  return line === null ? { kind: "offline" } : { kind: "notThrough", line };
+}
 
 /** What the gate reads of the upload, or null once the picture is up. */
 type GateReading = SealGate["reading"] | null;
@@ -179,6 +207,8 @@ export function AvatarFlowScreen({
       if (upload.current !== null && !restoring.current) abortUnlessPressed(upload.current);
     };
   }, []);
+  /** The change this screen signed, which its Retry asks again; in memory only. */
+  const signedPicture = useRef<SignedPicture | null>(null);
   // What the change sets once its picture is up: the asset is known only then.
   const signedRef = useRef<SignedProfileChange | undefined>(undefined);
 
@@ -262,6 +292,94 @@ export function AvatarFlowScreen({
 
   if (encoded !== null && file !== null) {
     const held = upload.current;
+    /** Back to the crop, held until the last change lands (AvatarSeal.md:89). */
+    const holdTheCrop = (): ProfileChangeOutcome => {
+      holdSettling();
+      setGate(null);
+      setEncoded(null);
+      return { kind: "dropped" };
+    };
+    /**
+     * What became of the change this screen already signed, asked before
+     * another is prepared; null once nothing of it can land.
+     */
+    const askTheFirst = async (
+      first: SignedPicture,
+      mediaId: string,
+      picture: SignedProfileChange,
+      progress: SigningProgress,
+    ): Promise<ProfileChangeOutcome | null> => {
+      const { attempt, expected } = first;
+      const read = (id: string) => guard.run(() => fetchStagedWrite(client, id));
+      const taken = (unlanded: readonly string[] | undefined): ProfileChangeOutcome => {
+        signedPicture.current = null;
+        return unlanded === undefined ? { kind: "taken" } : { kind: "taken", unlanded };
+      };
+      const again = first.mediaId === mediaId;
+      if (again) {
+        // The same change: a seal closed meanwhile leaves a row asking these same writes.
+        signedRef.current = picture;
+        progress.staged(attempt.writes, expected);
+      }
+      if (!again || !first.letGo) {
+        const asked = await askAgain(
+          {
+            signer,
+            read,
+            retire: async (id) => {
+              first.letGo = true;
+              if (again) progress.retired();
+              await store.clearHandshake(id);
+            },
+          },
+          attempt,
+          intentOf({ avatarMediaId: mediaId }),
+          expected,
+        );
+        if (asked.kind === "unread") return unansweredBy(asked.outcome);
+        if (!again) {
+          // The first change may be landing: nothing is prepared beside it.
+          if (asked.kind === "landing" && !asked.confirmed) return holdTheCrop();
+          signedPicture.current = null;
+          return null;
+        }
+        if (asked.kind === "landing") return asked.confirmed ? taken(attempt.writes) : { kind: "offline" };
+        if (asked.kind === "signed") {
+          const outcome = outcomeOf(asked.results);
+          if (outcome.kind === "taken") return taken(outcome.unlanded);
+          // A refusal of the asking says nothing of an approval already out.
+          const states = [];
+          for (const id of attempt.writes) states.push(await read(id));
+          const fates = states.map(writeFateOf);
+          if (fates.every((fate) => fate === "taken")) return taken(attempt.writes);
+          if (fates.includes("unconfirmed")) return { kind: "offline" };
+          // PAST THE PRE-SIGNATURE WITH NOTHING LEFT HERE TO APPROVE IT WITH (a
+          // refusal spends what this device kept): only this device could, so
+          // nothing of it can land, and asking it again would never end.
+          const waits = states.every(
+            (answer) =>
+              answer.kind === "success" &&
+              (answer.value?.state === "SEALING" || answer.value?.state === "AWAITING_APPROVAL"),
+          );
+          const kept = waits ? await store.handshakeIds().catch(() => attempt.writes) : attempt.writes;
+          if (attempt.writes.some((id) => kept.includes(id))) return outcome;
+          signedPicture.current = null;
+          progress.retired();
+          return null;
+        }
+      }
+      // Let go, and the server says whether its approval is out all the same.
+      const fates = await readFates(async (id) => writeFateOf(await read(id)), attempt.writes);
+      if (fates.includes("unconfirmed") || fates.includes("unknown")) {
+        progress.staged(attempt.writes, expected);
+        return { kind: "offline" };
+      }
+      if (fates.includes("taken")) return taken(attempt.writes);
+      signedPicture.current = null;
+      progress.retired();
+      // AvatarSeal.md:95: the seal closes and the feed's card says it.
+      return fates.includes("expired") ? { kind: "expired" } : null;
+    };
     // The change, signed: the picture once it is up, prepared and signed for
     // the account that pressed — checked again before every leg.
     const run = async (progress: SigningProgress): Promise<ProfileChangeOutcome> => {
@@ -281,27 +399,48 @@ export function AvatarFlowScreen({
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
       if (current.by !== owner || !ownersStill()) return { kind: "offline" };
-      const prepared = await guard.run(() => prepareAvatarChange(client, answer.selection));
-      if (prepared.kind === "refused") return refusalOutcomeOf(prepared.errors);
-      if (prepared.kind === "failed") {
-        // An INTERNAL is an answer: the not-through line, never the
-        // unreachable one (NetworkError.md:13).
-        const answered = answeredFaultLine(prepared.cause);
-        return answered === null ? { kind: "offline" } : { kind: "notThrough", line: answered };
+      const mediaId = answer.selection.mediaId;
+      const picture: SignedProfileChange = { profileId: profileNode, fields: { avatar: answer.picture } };
+      const first = signedPicture.current;
+      if (first !== null && first.owner === owner) {
+        const settled = await askTheFirst(first, mediaId, picture, progress);
+        if (settled !== null) return settled;
+        if (!ownersStill()) return { kind: "offline" };
       }
+      const prepared = await guard.run(() => prepareAvatarChange(client, answer.selection));
+      if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
+        // The last change is still in flight, or the server says otherwise
+        // (AvatarSeal.md:83, :89): never the bug notice for a change that settles.
+        const read = await readStanding();
+        const reading = readingOf(read);
+        if (reading === "settling") return holdTheCrop();
+        if (reading === "unread") return unansweredBy(read);
+      }
+      if (prepared.kind === "refused") return refusalOutcomeOf(prepared.errors);
+      // An INTERNAL is an answer: the not-through line, never the
+      // unreachable one (NetworkError.md:13).
+      if (prepared.kind === "failed") return unansweredBy(prepared);
       if (!ownersStill()) return { kind: "offline" };
       // One profile update on this device's own profile, its payload held to
       // the avatar this device uploaded and no other field. Without the
       // profile's own id there is nothing to bind it to, and the batch is
       // refused rather than signed.
       const expected = expectation([profileUpdate(avatarExpectation(profileNode ?? "", answer.selection, answer.ledger))]);
-      signedRef.current = { profileId: profileNode, fields: { avatar: answer.picture } };
-      // Staged: a closed change's row asks this same signing again, never a fresh one.
-      progress.staged(
-        prepared.value.map((write) => write.id),
+      signedRef.current = picture;
+      const writes = prepared.value.map((write) => write.id);
+      // Staged: a closed change's row asks this same signing again, never a
+      // fresh one, and so does this seal's own Retry. Both before the first signature.
+      progress.staged(writes, expected);
+      signedPicture.current = {
+        owner,
+        mediaId,
+        attempt: { node: profileNode ?? "", writes, intent: intentOf({ avatarMediaId: mediaId }) },
         expected,
-      );
-      return outcomeOf(await signer.sign(prepared.value, expected));
+        letGo: false,
+      };
+      const outcome = outcomeOf(await signer.sign(prepared.value, expected));
+      if (outcome.kind === "taken" || outcome.kind === "expired") signedPicture.current = null;
+      return outcome;
     };
     return (
       <AvatarSeal

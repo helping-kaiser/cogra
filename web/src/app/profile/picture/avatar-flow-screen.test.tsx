@@ -140,10 +140,10 @@ function face() {
   return new File([new Uint8Array([1, 2, 3]) as BlobPart], "face.jpg", { type: "image/jpeg" });
 }
 
-function draw(signer = fakeWriteSigner()) {
+function draw(signer = fakeWriteSigner(), store = fakeIdentityStore({ keyOnDevice: true })) {
   renderWithProviders(
     <>
-      <AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} />
+      <AvatarFlowScreen store={store} />
       <CarriedSnackbar />
     </>,
     { store: signedInStore(), writeSigner: signer },
@@ -683,7 +683,7 @@ describe("the seal's Retry asks the same signing again", () => {
   }
 
   /** The seal over m-9, its first signing left with no answer: the fault line stands. */
-  async function atTheFault(again: Answer) {
+  async function atTheFault(again: Answer, handshakeIds: string[] = []) {
     installEncoder();
     holdPicture(face());
     server.use(myProfileHandler(), uploadHandler("m-9"));
@@ -698,6 +698,7 @@ describe("the seal's Retry asks the same signing again", () => {
         }),
         signAgain,
       }),
+      fakeIdentityStore({ keyOnDevice: true, handshakeIds }),
     );
     fireEvent.click(await screen.findByTestId("avatarCrop.next"));
     fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
@@ -746,6 +747,29 @@ describe("the seal's Retry asks the same signing again", () => {
   it("a_refused_ask_over_an_approval_the_server_holds_unconfirmed_prepares_nothing", async () => {
     server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
     const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    retry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settled();
+    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+  });
+
+  // A refusal can spend what this device kept to approve the write with; then
+  // nobody can approve it any more, and asking it again would never end.
+  it("a_write_past_its_pre_signature_with_nothing_kept_here_is_prepared_afresh", async () => {
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("INTERNAL"));
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(named).toEqual(["m-9", "m-9"]);
+    expect(signed).toEqual(["w1", "w2"]);
+  });
+
+  it("a_refused_ask_whose_material_is_still_kept_here_prepares_nothing", async () => {
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("INTERNAL"), ["w1"]);
     retry();
     await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
     await settled();
