@@ -21,7 +21,6 @@ import com.cogra.domain.testing.ScriptedMedia
 import com.cogra.domain.testing.ScriptedProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
-import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChanges
@@ -55,13 +54,22 @@ abstract class AvatarFlowHarness {
 
     /** How many submits the server takes while their answers are lost. */
     protected var submitAnswersLost = 0
+
+    /** A submit, and a read of a staged write, hang until the test lets them through: a signing being asked. */
+    protected var writesGate: CompletableDeferred<Unit>? = null
     protected val writes = object : WriteRepository by sealer {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            writesGate?.await()
             submitOutcome?.let { return it }
             val taken = sealer.submitProposal(stagedWriteId, signatureBase64)
             if (submitAnswersLost == 0) return taken
             submitAnswersLost -= 1
             return Outcome.Failed(IOException("the answer was lost"))
+        }
+
+        override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            writesGate?.await()
+            return sealer.stagedWrite(id)
         }
     }
 
@@ -80,7 +88,7 @@ abstract class AvatarFlowHarness {
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
     protected val signedProfile = SignedProfile(session, TestScope(dispatcher))
     protected val didntSignStore = InMemoryDidntSignStore()
-    protected val rows = DidntSignRows(didntSignStore, ThrowingWriteRepository())
+    protected val rows = DidntSignRows(didntSignStore, writes)
     protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
 
     protected fun viewModel() = AvatarFlowViewModel(
