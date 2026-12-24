@@ -1358,7 +1358,10 @@ describe("PostEditRoute — signing", () => {
   // TransportError's long "Can't reach the server…" fallback.
   it("says That didn't send. Try again. when no answer reaches the edit", async () => {
     serve(editablePost());
-    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
     draw({
       signer: fakeWriteSigner({
         signStaged: vi.fn(() => Promise.resolve({ kind: "failed" as const, id: "w0", cause: new Error("offline") })),
@@ -1380,7 +1383,10 @@ describe("PostEditRoute — signing", () => {
   // NetworkError.md:23 — Retry asks the same signing again.
   it("signs again from Retry and opens the post when it goes through", async () => {
     serve(editablePost());
-    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
     const signStaged = vi
       .fn()
       .mockResolvedValueOnce({ kind: "failed" as const, id: "w0", cause: new Error("offline") })
@@ -2745,6 +2751,74 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     stands();
   });
 
+  // The server is asked once what became of a signing with no answer; where
+  // that read says nothing either, the approval may have gone through (:85).
+  it.each([
+    ["gets_no_answer", () => HttpResponse.error()],
+    [
+      "is_answered_internal",
+      () => HttpResponse.json({ errors: [{ message: "m", extensions: { code: "INTERNAL" } }] }),
+    ],
+  ] as const)("a_lost_answer_whose_own_read_%s_reads_no_word_back", async (_how, answer) => {
+    const asked = prepared();
+    let reads = 0;
+    server.use(
+      gqlLink.query("StagedWrite", () => {
+        reads += 1;
+        return answer();
+      }),
+    );
+    const signAgain = vi.fn(async () => []);
+    const signer = draw({ signer: unanswered({ signAgain }) });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(reads).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(asked.edits).toBe(1);
+  });
+
+  // Every write counts: one taken says nothing of the one that got no answer.
+  it("a_lost_answer_beside_a_taken_write_reads_no_word_back_when_its_read_gets_none", async () => {
+    preparedTwo();
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          staged.id === "w0"
+            ? { kind: "done" as const, id: staged.id, state: "RELAYING" as const }
+            : { kind: "failed" as const, id: staged.id, cause: new Error("offline") },
+        ),
+      }),
+    });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // :89: the lock lifts on the server's word alone, and no second edit is
+  // prepared before it.
+  it("the_lock_after_two_lost_answers_lifts_only_when_the_server_says_no_approval_is_out", async () => {
+    const asked = prepared();
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "INTERNAL")));
+    draw({ signer: unanswered({ signAgain }) });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert"));
+    expect(screen.queryByText(NO_WORD_BACK)).toBeNull();
+    expect(asked.edits).toBe(1);
+  });
+
   // NetworkError.md:3's side: no approval left, so the plain line stays and the
   // content is free to change.
   it("a_lost_answer_before_the_approval_keeps_that_didnt_send_and_a_free_edit", async () => {
@@ -3044,7 +3118,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
   // attempt was taken".
   it("a_changed_edit_whose_first_approval_is_unconfirmed_reads_no_word_back_and_never_closes_as_signed", async () => {
     const asked = prepared();
-    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
     draw({ signer: unanswered({ signAgain: vi.fn(async () => []) }) });
     await press();
     await screen.findByText("That didn't send. Try again.");
@@ -3086,9 +3160,15 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await screen.findByText(NO_WORD_BACK);
     server.use(
       gqlLink.query("StagedWrite", ({ variables }) =>
-        signings === 1
-          ? HttpResponse.json({ data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "EXPIRED", seq: 4 }) } })
-          : HttpResponse.error(),
+        HttpResponse.json({
+          data: {
+            stagedWrite: stagedEdit({
+              id: variables.id as string,
+              state: signings === 1 ? "EXPIRED" : "AWAITING_APPROVAL",
+              seq: 4,
+            }),
+          },
+        }),
       ),
     );
     fireEvent.click(screen.getByText("Retry"));
@@ -3167,6 +3247,7 @@ describe("PostEditRoute — the edit was opened somewhere else (EditCompose.md:1
 
   it("retry_finding_the_edit_dropped_says_so_and_never_prepares_over_the_newer_one", async () => {
     const asked = prepared();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
     draw({
       signer: fakeWriteSigner({
         signStaged: vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
