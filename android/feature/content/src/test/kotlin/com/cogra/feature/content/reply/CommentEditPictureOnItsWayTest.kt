@@ -154,8 +154,10 @@ class CommentEditPictureOnItsWayTest {
         settle()
     }
 
-    private fun CommentEditViewModel.pick(vararg uris: String) {
-        onPicked(uris.toList())
+    private fun CommentEditViewModel.pick(vararg uris: String) = pick(uris.toList())
+
+    private fun CommentEditViewModel.pick(uris: List<String>) {
+        onPicked(uris)
         settle()
     }
 
@@ -188,8 +190,8 @@ class CommentEditPictureOnItsWayTest {
     private fun pickedTwice(first: List<String>, second: List<String>, pressed: Boolean): CommentEditViewModel {
         (first + second).distinct().forEach { pictures.held(it) }
         val vm = reworded(fakeUpload("k-1"))
-        vm.pick(*first.toTypedArray())
-        vm.pick(*second.toTypedArray())
+        vm.pick(first)
+        vm.pick(second)
         if (pressed) vm.press()
         (first + second).distinct().forEach { readOff(it) }
         return vm

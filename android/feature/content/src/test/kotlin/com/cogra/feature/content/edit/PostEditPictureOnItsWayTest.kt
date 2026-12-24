@@ -124,8 +124,10 @@ class PostEditPictureOnItsWayTest {
     private fun settle() = dispatcher.scheduler.advanceUntilIdle()
 
     /** The edit opened on [loaded] and retitled: an act stands in the batch, so Sign the edit answers. */
-    private fun retitled(vararg loaded: MediaAssetView): PostEditViewModel {
-        content.loaded = loaded.toList()
+    private fun retitled(vararg loaded: MediaAssetView): PostEditViewModel = retitled(loaded.toList())
+
+    private fun retitled(loaded: List<MediaAssetView>): PostEditViewModel {
+        content.loaded = loaded
         val vm = PostEditViewModel(
             content,
             ThrowingTopicRepository(),
@@ -422,8 +424,7 @@ class PostEditPictureOnItsWayTest {
     fun aSecondPickingPastTheCapIsRefusedInTheCapsWordsAndDropsThePress() = runTest(dispatcher) {
         pictures.held("a.jpg")
         pictures.held("b.jpg")
-        val nine = (1..9).map { fakeUpload("m$it") }
-        val vm = retitled(*nine.toTypedArray())
+        val vm = retitled((1..9).map { fakeUpload("m$it") })
         vm.pick("a.jpg")
         vm.pick("b.jpg")
         vm.press()
