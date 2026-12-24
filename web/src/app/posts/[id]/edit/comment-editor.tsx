@@ -662,7 +662,7 @@ function LoadedCommentEditor({
         }
         if (reading === "unread") {
           end();
-          setFailedLine(NO_ANSWER_LINE);
+          unanswered(read);
           return;
         }
       }
