@@ -23,10 +23,6 @@ export type FeedPostView = Extract<FeedQuery["feed"]["edges"][number]["node"], {
 /** A comment, a person or a topic, as its own feed card draws it (`FeedCards`). */
 export type FeedCardView = Exclude<FeedCardsQuery["feed"]["edges"][number]["node"], { __typename: "Post" }>;
 
-export type FeedCommentView = Extract<FeedCardView, { __typename: "Comment" }>;
-export type FeedPersonView = Extract<FeedCardView, { __typename: "User" }>;
-export type FeedTopicView = Extract<FeedCardView, { __typename: "Hashtag" }>;
-
 /** One hydrated row, of whichever kind the reader let in. */
 export type FeedItemView = FeedPostView | FeedCardView;
 
