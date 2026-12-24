@@ -224,31 +224,36 @@ internal fun ColumnScope.ReplySealActions(
                 testTag = "reply_seal_uploading",
             )
         }
-        val faultLine = state.sealFaultLine()
-        if (faultLine != null) {
-            // ReplySeal.md:19: the line and Retry in Sign comment's place, Back under them.
-            SealFaultFoot(
-                line = faultLine,
-                onRetry = onSign,
-                lineTag = "reply_seal_fault",
-                retryTag = "reply_retry",
-                retryEnabled = state.canSign,
-            )
-        } else {
-            CograButton(
-                text = "Sign comment",
-                onClick = onSign,
-                enabled = state.canSign,
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "reply_sign",
-            )
-        }
+        ReplyCommit(state, onSign)
         CograButton(
             text = "Back",
             onClick = onBack,
             kind = ButtonKind.Text,
             modifier = Modifier.fillMaxWidth(),
             testTag = "reply_seal_back",
+        )
+    }
+}
+
+/** Sign comment, or in its place the fault line and Retry, Back under either (ReplySeal.md:19). */
+@Composable
+private fun ReplyCommit(state: ReplyWizardState, onSign: () -> Unit) {
+    val faultLine = state.sealFaultLine()
+    if (faultLine != null) {
+        SealFaultFoot(
+            line = faultLine,
+            onRetry = onSign,
+            lineTag = "reply_seal_fault",
+            retryTag = "reply_retry",
+            retryEnabled = state.canSign,
+        )
+    } else {
+        CograButton(
+            text = "Sign comment",
+            onClick = onSign,
+            enabled = state.canSign,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "reply_sign",
         )
     }
 }

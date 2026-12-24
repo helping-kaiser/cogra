@@ -954,13 +954,11 @@ class ReplyWizardViewModel @Inject constructor(
                 else -> unplaced += error.message
             }
         }
-        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is neither the write
-        // rule nor a refusal of the whole act: a staged act refused whose
+        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is not a refusal of the
+        // whole act: a staged act refused whose
         // target landed — the bug's notice, never the server's words
         // (ReplySeal.md:25, SealFaultBug.md:13).
-        val bug = unplaced.size == errors.size &&
-            !isWriteRule(errors) &&
-            !refusesTheWholeAct(errors)
+        val bug = unplaced.size == errors.size && !refusesTheWholeAct(errors)
         st.copy(
             submitting = false,
             tagSection = tags,

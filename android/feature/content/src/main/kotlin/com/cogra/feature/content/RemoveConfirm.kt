@@ -26,6 +26,7 @@
 
 package com.cogra.feature.content
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -275,25 +276,19 @@ internal fun RemoveDialog(
     // A dialog over a surface suspends its stage (Feed.md:31).
     CoversSurface(open = true, kind = CoverKind.Suspend)
     val keep = onKeep
-    val answer = when {
-        !failed || busy -> "asking"
-        refused -> "refused"
-        else -> "failed"
-    }
+    val answer = removeAnswer(failed = failed && !busy, refused = refused)
     DialogSurface(
         title = stringResource(kind.titleRes()),
         paragraphs = listOf(stringResource(kind.bodyRes()), stringResource(R.string.content_remove_permanent)),
         onScrimPress = keep,
         testTag = testTag,
-        node = if (answerKeyed) node?.keyed(answer) else node,
+        node = if (answerKeyed) node?.keyed(answer.key) else node,
         // ABOVE THE PAIR, where SeveranceConfirm stands its fault line — the
         // failure voice, announced.
         extra = {
-            if (failed && !busy) {
+            answer.line?.let { line ->
                 Text(
-                    text = stringResource(
-                        if (refused) R.string.content_remove_not_through else R.string.content_remove_not_sent,
-                    ),
+                    text = stringResource(line),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -307,7 +302,7 @@ internal fun RemoveDialog(
                 text = stringResource(
                     when {
                         slow -> R.string.content_remove_removing
-                        failed && !busy -> R.string.content_retry
+                        answer.line != null -> R.string.content_retry
                         else -> R.string.content_remove_confirm
                     },
                 ),
@@ -323,6 +318,19 @@ internal fun RemoveDialog(
             )
         },
     )
+}
+
+/** The dialog's drawn answers: the board's node key, and the fault line of the two that did not go through. */
+private enum class RemoveAnswer(val key: String, @StringRes val line: Int?) {
+    Asking("asking", null),
+    Failed("failed", R.string.content_remove_not_sent),
+    Refused("refused", R.string.content_remove_not_through),
+}
+
+private fun removeAnswer(failed: Boolean, refused: Boolean): RemoveAnswer = when {
+    !failed -> RemoveAnswer.Asking
+    refused -> RemoveAnswer.Refused
+    else -> RemoveAnswer.Failed
 }
 
 /** A part's registered tag inside a registered dialog, else the [fallback] the tests bind to. */

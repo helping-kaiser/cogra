@@ -256,6 +256,12 @@ private fun TakenEffect(taken: Boolean, target: StanceTarget, viewModel: StanceV
     }
 }
 
+private fun StanceInputMode.toSurface(): StanceInputSurface = when (this) {
+    StanceInputMode.PAD -> StanceInputSurface.PAD
+    StanceInputMode.SLIDERS -> StanceInputSurface.SLIDERS
+    StanceInputMode.ENTRY -> StanceInputSurface.ENTRY
+}
+
 internal fun TargetStance.toControlState(
     coaching: Boolean,
     inputMode: StanceInputMode,
@@ -287,11 +293,7 @@ internal fun TargetStance.toControlState(
     failed = failed,
     refused = refused,
     needsKey = needsKey,
-    inputMode = when (inputMode) {
-        StanceInputMode.PAD -> StanceInputSurface.PAD
-        StanceInputMode.SLIDERS -> StanceInputSurface.SLIDERS
-        StanceInputMode.ENTRY -> StanceInputSurface.ENTRY
-    },
+    inputMode = inputMode.toSurface(),
     severance = severance?.let {
         SeverancePrompt(
             standing = it.quote.standing.toPoint(),
