@@ -33,6 +33,9 @@
 // numbers and the named thing are the server's word on the whole tag
 // (`taggedContentCount`, `newestUnremovedContent`); the three rows the card
 // also reads (`taggedContent(limit: 3)`) are its marks alone.
+//
+// THE NAMED THING'S MARK LEADS THE ROW (:23 read with :21), also where that
+// thing is older than the three rows; the other marks keep their order.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -98,18 +101,20 @@ export type MarkedThing =
     }
   | { readonly __typename: string };
 
-/** The newest thing the tag carries that was not removed, as the glimpse names it. */
+/** The newest thing the tag carries that was not removed, as the glimpse marks and names it. */
 export type NamedThing =
   | {
       readonly __typename: "Post";
+      readonly id: string;
       readonly title: Moderated | null;
       readonly content: Moderated | null;
-      readonly attachments: readonly { readonly mimeType: string }[];
+      readonly attachments: readonly Attachment[];
       readonly author: { readonly handle: string } | null;
       readonly createdAt: string;
     }
   | {
       readonly __typename: "Comment";
+      readonly id: string;
       readonly content: Moderated | null;
       readonly author: { readonly handle: string } | null;
       readonly createdAt: string;
@@ -209,10 +214,6 @@ export function TagFeedCard({
   const name = topic.name.value ?? "";
   const tag = `#${name}`;
   const href = `/topics/${encodeURIComponent(name)}?from=${from}`;
-  const marks = topic.taggedContent
-    .map(({ node: thing }) => markOf(thing))
-    .filter((mark): mark is Mark => mark !== null)
-    .slice(0, TAG_GLIMPSE_LIMIT);
   const count = topic.taggedContentCount;
   // The named thing: the newest that still stands (FeedTagShapes.md:21).
   // With every thing removed the card reads its leftOut line in the glimpse's
@@ -221,6 +222,11 @@ export function TagFeedCard({
   const standing = topic.newestUnremovedContent;
   const allRemoved = count > 0 && standing === null;
   const newest = standing === null ? null : nameOf(standing.node);
+  const lead = standing === null ? null : markOf(standing.node);
+  const others = topic.taggedContent.map(({ node: thing }) => markOf(thing)).filter((mark) => mark?.id !== lead?.id);
+  const marks = [lead, ...others]
+    .filter((mark): mark is Mark => mark !== null)
+    .slice(0, TAG_GLIMPSE_LIMIT);
   const stamp = newest === null ? "" : shortTimestamp(newest.createdAt);
 
   return (
