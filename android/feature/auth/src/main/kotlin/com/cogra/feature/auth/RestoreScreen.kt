@@ -170,4 +170,3 @@ private fun RestoreResult.Failed.line(): Int =
     } else {
         R.string.restore_no_answer
     }
-
