@@ -19,7 +19,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use chrono::{Duration, Utc};
 use postgres_store::content::{self, LandingOrder};
 use postgres_store::genesis;
@@ -73,10 +72,6 @@ const AUTHORED: &str = r#"query($user: UUID!) {
     posts(first: 20) { totalCount edges { node { id } } }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 async fn person(pool: &PgPool, handle: &str) -> Uuid {
     let id = Uuid::new_v4();
@@ -149,7 +144,7 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
 /// ´claim:hidden:most-recently-hidden-first´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hidden_actors_read_most_recently_hidden_first(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     let sol = person(&rig.pool, "sol").await;
@@ -166,7 +161,7 @@ async fn hidden_actors_read_most_recently_hidden_first(pool: PgPool) {
 /// ´claim:hidden:a-second-hide-keeps-the-first-moment´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hiding_twice_keeps_the_first_moment(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     let first = hide(&rig, &token, ada).await;
@@ -181,7 +176,7 @@ async fn hiding_twice_keeps_the_first_moment(pool: PgPool) {
 /// ´claim:hidden:unhide-removes-the-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn unhide_removes_the_row(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     hide(&rig, &token, ada).await;
@@ -196,7 +191,7 @@ async fn unhide_removes_the_row(pool: PgPool) {
 /// ´claim:hidden:unhiding-an-unhidden-actor-is-ok´
 #[sqlx::test(migrations = "../../migrations")]
 async fn unhiding_an_actor_not_hidden_is_ok(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     let answer = unhide(&rig, &token, ada).await;
@@ -211,7 +206,7 @@ async fn unhiding_an_actor_not_hidden_is_ok(pool: PgPool) {
 /// ´claim:hidden:a-restored-hide-returns-to-its-place´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_restored_hide_returns_to_its_old_place(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let a = person(&rig.pool, "anna").await;
     let b = person(&rig.pool, "bert").await;
@@ -238,7 +233,7 @@ async fn a_restored_hide_returns_to_its_old_place(pool: PgPool) {
 /// ´claim:hidden:frozen-paging´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hidden_actors_page_without_skips_while_hides_land(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let mut kept = Vec::new();
     for n in 0..5 {
@@ -272,7 +267,7 @@ async fn hidden_actors_page_without_skips_while_hides_land(pool: PgPool) {
 /// ´claim:hidden:the-count-is-the-viewers-own´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hidden_actors_count_is_the_viewers_own(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, mine) = reader(&rig, "reader").await;
     let (_, theirs) = reader(&rig, "other").await;
     let ada = person(&rig.pool, "ada").await;
@@ -290,7 +285,7 @@ async fn hidden_actors_count_is_the_viewers_own(pool: PgPool) {
 /// ´claim:hidden:viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hidden_actors_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, owner) = reader(&rig, "owner").await;
     let (_, other) = reader(&rig, "other").await;
     let ada = person(&rig.pool, "ada").await;
@@ -311,7 +306,7 @@ async fn hidden_actors_is_viewer_only(pool: PgPool) {
 /// ´claim:hidden:hide-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hide_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = person(&rig.pool, "ada").await;
     let response = rig.gql_raw(None, HIDE, json!({ "actor": ada })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
@@ -324,7 +319,7 @@ async fn hide_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:hidden:unhide-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn unhide_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = person(&rig.pool, "ada").await;
     let response = rig.gql_raw(None, UNHIDE, json!({ "actor": ada })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
@@ -336,7 +331,7 @@ async fn unhide_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:hidden:an-unknown-actor-is-not-found´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hiding_an_unknown_actor_is_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let response = rig
         .gql_raw(Some(&token), HIDE, json!({ "actor": Uuid::new_v4() }))
@@ -351,7 +346,7 @@ async fn hiding_an_unknown_actor_is_not_found(pool: PgPool) {
 /// ´claim:hidden:hiding-yourself-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hiding_yourself_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let response = rig
         .gql_raw(Some(&token), HIDE, json!({ "actor": me }))
@@ -367,7 +362,7 @@ async fn hiding_yourself_is_bad_input(pool: PgPool) {
 /// ´claim:hidden:a-future-restore-moment-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_restore_moment_after_now_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     let later = Utc::now() + Duration::minutes(5);
@@ -389,7 +384,7 @@ async fn a_restore_moment_after_now_is_bad_input(pool: PgPool) {
 /// ´claim:hidden:over-the-page-cap-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hidden_actors_over_the_page_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     for variables in [json!({ "first": 101 }), json!({ "after": "not a cursor" })] {
         let response = rig.gql_raw(Some(&token), HIDDEN, variables.clone()).await;
@@ -408,7 +403,7 @@ async fn hidden_actors_over_the_page_cap_is_bad_input(pool: PgPool) {
 /// ´claim:hidden:applicants-hide´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_hides_and_unhides(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "applicant").await;
     sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
         .bind(me)
@@ -429,7 +424,7 @@ async fn an_applicant_hides_and_unhides(pool: PgPool) {
 /// ´claim:hidden:unverified-accounts-hide´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unverified_applicant_hides(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "fresh").await;
     sqlx::query(
         "UPDATE user_credentials SET account_state = 'applicant', email_verified_at = NULL
@@ -454,7 +449,7 @@ async fn an_unverified_applicant_hides(pool: PgPool) {
 /// ´claim:hidden:a-deleted-account-can-be-hidden´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_account_can_be_hidden(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let gone = person(&rig.pool, "gone").await;
     rig.execute_deletion(gone).await;
@@ -473,7 +468,7 @@ async fn a_deleted_account_can_be_hidden(pool: PgPool) {
 /// ´claim:hidden:hiding-is-never-a-graph-record´
 #[sqlx::test(migrations = "../../migrations")]
 async fn hiding_writes_no_staged_write_and_no_record(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let ada = person(&rig.pool, "ada").await;
     let (staged, records) = (
@@ -496,7 +491,7 @@ async fn hiding_writes_no_staged_write_and_no_record(pool: PgPool) {
 /// ´claim:hidden:the-reaper-reaps-a-hidden-account´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reaper_reaps_an_account_someone_has_hidden(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let (stale, _) = rig.seed_member("stale", "stale@example.test").await;
     hide(&rig, &token, stale).await;
@@ -630,7 +625,7 @@ async fn thread(rig: &WireRig, token: Option<&str>, post: Uuid) -> Vec<(Uuid, Ve
 /// ´claim:hidden:a-hide-takes-the-person-out-of-the-threads´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hide_takes_the_person_out_of_the_threads(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let (_, other) = reader(&rig, "other").await;
     let t = threads(&rig.pool, me).await;
@@ -661,7 +656,7 @@ async fn a_hide_takes_the_person_out_of_the_threads(pool: PgPool) {
 /// ´claim:hidden:direct-doors-stay-open´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_persons_things_still_open_directly(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let t = threads(&rig.pool, me).await;
     let his_post = post(&rig.pool, t.tobias, 7).await;

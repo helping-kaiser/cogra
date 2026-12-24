@@ -33,10 +33,6 @@ impl BreachCorpus for OneBreachedPassword {
     }
 }
 
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
 /// A rig whose breach corpus knows [`BREACHED`].
 fn breach_rig(pool: PgPool) -> WireRig {
     let mailer = Arc::new(TestMailer::default());
@@ -202,7 +198,7 @@ const NEW_PASSWORD: &str = "a fresh strong password";
 /// ´claim:auth:a-wrong-current-password-refuses-the-change´
 #[sqlx::test(migrations = "../../migrations")]
 async fn change_password_with_a_wrong_current_password_is_invalid_credentials(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -226,7 +222,7 @@ async fn change_password_with_a_wrong_current_password_is_invalid_credentials(po
 /// ´claim:auth:a-short-new-password-refuses-the-change´
 #[sqlx::test(migrations = "../../migrations")]
 async fn change_password_to_a_short_password_is_weak_password(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -273,7 +269,7 @@ async fn change_password_to_a_breached_password_is_weak_password(pool: PgPool) {
 /// ´claim:auth:a-password-change-keeps-only-the-asking-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn change_password_revokes_other_sessions_and_keeps_this_one(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let here = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
     let elsewhere = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
@@ -401,7 +397,7 @@ async fn the_reauth_rate_limit_is_per_account(pool: PgPool) {
 /// ´claim:auth:a-held-handle-refuses-the-change´
 #[sqlx::test(migrations = "../../migrations")]
 async fn change_handle_to_a_held_handle_is_handle_taken(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let token = rig.log_in("alice@example.com").await;
@@ -427,7 +423,7 @@ async fn change_handle_to_a_held_handle_is_handle_taken(pool: PgPool) {
 /// ´claim:auth:a-malformed-handle-refuses-the-change´
 #[sqlx::test(migrations = "../../migrations")]
 async fn change_handle_with_a_malformed_handle_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -466,7 +462,7 @@ async fn change_handle_with_a_malformed_handle_is_bad_input(pool: PgPool) {
 /// ´claim:auth:a-revoke-ends-only-its-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn revoke_session_ends_that_session_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let here = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
     let gone = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
@@ -510,7 +506,7 @@ async fn revoke_session_ends_that_session_only(pool: PgPool) {
 /// ´claim:auth:revoke-others-keeps-the-caller´
 #[sqlx::test(migrations = "../../migrations")]
 async fn revoke_other_sessions_keeps_the_caller(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let here = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
     let a = log_in_whole(&rig, "alice@example.com", MEMBER_PASSWORD).await;
@@ -530,7 +526,7 @@ async fn revoke_other_sessions_keeps_the_caller(pool: PgPool) {
 /// ´claim:auth:a-password-set-stamps-its-age´
 #[sqlx::test(migrations = "../../migrations")]
 async fn password_changed_at_is_stamped_by_change_and_reset(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("alice", "alice@example.com").await;
     sqlx::query(
         "UPDATE user_credentials SET password_changed_at = NOW() - INTERVAL '30 days'
@@ -585,7 +581,7 @@ async fn password_changed_at_is_stamped_by_change_and_reset(pool: PgPool) {
 /// ´claim:auth:an-unchanged-password-ages-from-registration´
 #[sqlx::test(migrations = "../../migrations")]
 async fn password_changed_at_backfills_from_registration(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("alice", "alice@example.com").await;
     let created: DateTime<Utc> =
         sqlx::query_scalar("SELECT created_at FROM user_credentials WHERE actor_id = $1")
@@ -605,7 +601,7 @@ async fn password_changed_at_backfills_from_registration(pool: PgPool) {
 /// ´claim:auth:settings-reads-are-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn password_changed_at_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let bob = rig.log_in("bob@example.com").await;
@@ -626,7 +622,7 @@ async fn password_changed_at_is_viewer_only(pool: PgPool) {
 /// ´claim:preferences:the-default-license-round-trips´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_saves_the_default_license_and_me_reads_it(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -657,7 +653,7 @@ async fn set_preferences_saves_the_default_license_and_me_reads_it(pool: PgPool)
 /// ´claim:preferences:null-restores-public-domain´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_null_restores_public_domain(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -681,7 +677,7 @@ async fn set_preferences_null_restores_public_domain(pool: PgPool) {
 /// ´claim:preferences:an-absent-field-is-kept´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_absent_field_is_left_as_it_is(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -730,7 +726,7 @@ async fn set_preferences_absent_field_is_left_as_it_is(pool: PgPool) {
 /// ´claim:preferences:off-ladder-values-are-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_off_ladder_axis_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -778,7 +774,7 @@ async fn set_preferences_off_ladder_axis_is_bad_input(pool: PgPool) {
 /// ´claim:preferences:the-intro-flag-round-trips´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_has_seen_onboarding_reads_back(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let phone = rig.log_in("alice@example.com").await;
     let browser = rig.log_in("alice@example.com").await;
@@ -804,7 +800,7 @@ async fn set_preferences_has_seen_onboarding_reads_back(pool: PgPool) {
 /// ´claim:preferences:the-filter-level-round-trips´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_preferences_filter_level_zero_unveils_and_null_restores(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let phone = rig.log_in("alice@example.com").await;
     let browser = rig.log_in("alice@example.com").await;
@@ -841,7 +837,7 @@ async fn set_preferences_filter_level_zero_unveils_and_null_restores(pool: PgPoo
 /// ´claim:preferences:preferences-are-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn preferences_are_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let alice = rig.log_in("alice@example.com").await;
     set_preferences(

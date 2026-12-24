@@ -14,7 +14,7 @@ use api::deletion::{self, Tick};
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
-use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use api::ratelimit::SigningRateLimit;
 use chrono::{DateTime, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
@@ -72,10 +72,6 @@ const READ_POST: &str = r#"query($id: UUID!) { post(id: $id) {
 const READ_COMMENT: &str = r#"query($id: UUID!) { comment(id: $id) {
     content { value status } removal { at by }
 } }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// The executor's tick, as its loop runs it.
 async fn tick(rig: &WireRig) -> Tick {
@@ -313,7 +309,7 @@ async fn executed_member(rig: &WireRig, handle: &str, include_content: bool) -> 
 /// ´claim:deletion:execution-redacts-identity-and-keeps-every-record´
 #[sqlx::test(migrations = "../../migrations")]
 async fn execution_redacts_identity_and_keeps_every_record(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", false).await;
     let address = sol.key.address();
     let records_before = mirrored_by(&rig, &address).await;
@@ -445,7 +441,7 @@ async fn execution_redacts_identity_and_keeps_every_record(pool: PgPool) {
 /// ´claim:deletion:identity-only-keeps-post-bodies´
 #[sqlx::test(migrations = "../../migrations")]
 async fn identity_only_keeps_post_bodies(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let node = post(&rig, &sol, "The tide came in.").await;
     confirmed(&rig, &sol.token, &sol.email, false).await;
@@ -467,7 +463,7 @@ async fn identity_only_keeps_post_bodies(pool: PgPool) {
 /// ´claim:deletion:content-level-reduces-every-authored-payload´
 #[sqlx::test(migrations = "../../migrations")]
 async fn content_level_reduces_every_authored_payload(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let kel = member(&rig, "kel").await;
     let node = post(&rig, &sol, "The tide came in.").await;
@@ -509,7 +505,7 @@ async fn content_level_reduces_every_authored_payload(pool: PgPool) {
 /// ´claim:deletion:nothing-executes-before-the-deadline´
 #[sqlx::test(migrations = "../../migrations")]
 async fn nothing_executes_before_the_deadline(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     confirmed(&rig, &sol.token, &sol.email, false).await;
     let kel = member(&rig, "kel").await;
@@ -541,7 +537,7 @@ async fn nothing_executes_before_the_deadline(pool: PgPool) {
 /// ´claim:deletion:a-cancelled-deletion-never-executes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_cancelled_or_superseded_deletion_never_executes(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     confirmed(&rig, &sol.token, &sol.email, false).await;
     let cancelled = rig.gql(Some(&sol.token), CANCEL, json!({})).await;
@@ -571,7 +567,7 @@ async fn a_cancelled_or_superseded_deletion_never_executes(pool: PgPool) {
 /// ´claim:deletion:a-superseded-request-never-executes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_superseded_request_never_executes(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let first = rig
         .gql(
@@ -629,7 +625,7 @@ async fn a_superseded_request_never_executes(pool: PgPool) {
 /// ´claim:deletion:a-cancel-racing-the-executor-is-serialized´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_cancel_racing_the_executor_is_serialized(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     confirmed(&rig, &sol.token, &sol.email, false).await;
     pass_deadline(&rig, sol.id).await;
@@ -688,7 +684,7 @@ async fn a_cancel_racing_the_executor_is_serialized(pool: PgPool) {
 /// ´claim:deletion:re-execution-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn re_execution_is_idempotent(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", true).await;
     tick(&rig).await;
     let rows = "SELECT COUNT(*) FROM actor_profile_versions WHERE actor_id = $1";
@@ -740,7 +736,7 @@ async fn re_execution_is_idempotent(pool: PgPool) {
 /// ´claim:deletion:an-interrupted-execution-is-resumed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_interrupted_execution_is_resumed(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", false).await;
     let claimed = store::claim(&rig.pool, sol.id)
         .await
@@ -814,7 +810,7 @@ async fn an_interrupted_execution_is_resumed(pool: PgPool) {
 /// ´claim:deletion:the-executed-account-cannot-sign-in-refresh-or-act´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_executed_account_cannot_sign_in_refresh_or_act(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let login = rig
         .gql(
@@ -892,7 +888,7 @@ async fn the_executed_account_cannot_sign_in_refresh_or_act(pool: PgPool) {
 /// ´claim:deletion:execution-deletes-the-device-locks´
 #[sqlx::test(migrations = "../../migrations")]
 async fn execution_deletes_the_device_locks(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let kel = member(&rig, "kel").await;
     let lock = rig
@@ -975,7 +971,7 @@ async fn execution_deletes_the_device_locks(pool: PgPool) {
 /// ´claim:deletion:execution-deletes-the-own-notification-list´
 #[sqlx::test(migrations = "../../migrations")]
 async fn execution_deletes_the_own_notification_list(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let kel = member(&rig, "kel").await;
     let sols = post(&rig, &sol, "The tide came in.").await;
@@ -1040,7 +1036,7 @@ async fn execution_deletes_the_own_notification_list(pool: PgPool) {
 /// ´claim:deletion:an-executed-account-gathers-no-new-notifications´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_executed_account_gathers_no_new_notifications(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let kel = member(&rig, "kel").await;
     let sols = post(&rig, &sol, "The tide came in.").await;
@@ -1079,7 +1075,7 @@ async fn an_executed_account_gathers_no_new_notifications(pool: PgPool) {
 /// ´claim:deletion:a-profile-revision-landing-after-execution-lands-reduced´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_profile_revision_landing_after_execution_lands_reduced(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let prepared = rig
         .gql(
@@ -1153,7 +1149,7 @@ async fn a_profile_revision_landing_after_execution_lands_reduced(pool: PgPool) 
 /// ´claim:deletion:execution-holds-the-avatar´
 #[sqlx::test(migrations = "../../migrations")]
 async fn execution_holds_the_avatar(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let avatar = asset(&rig.pool, sol.id, 7).await;
     landed_profile_update(&rig, &sol, json!({ "avatarMediaId": avatar })).await;
@@ -1195,7 +1191,7 @@ async fn execution_holds_the_avatar(pool: PgPool) {
 /// ´claim:deletion:an-executed-applicant-never-lands´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_executed_applicant_never_lands(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = registered_applicant(&rig, &mira, "noa").await;
     let vouch = noa.vouch;
@@ -1277,7 +1273,7 @@ async fn an_executed_applicant_never_lands(pool: PgPool) {
 /// ´claim:deletion:an-executed-applicant-gathers-no-decision-rows´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_executed_applicant_gathers_no_decision_rows(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = registered_applicant(&rig, &mira, "noa").await;
     confirmed(&rig, &noa.token, &noa.email, false).await;
@@ -1321,7 +1317,7 @@ async fn an_executed_applicant_gathers_no_decision_rows(pool: PgPool) {
 /// ´claim:deletion:an-executed-approver-gathers-no-queue-rows´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_executed_approver_gathers_no_queue_rows(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let ivy = invited_applicant(&rig, &mira, "ivy").await;
     confirmed(&rig, &mira.token, &mira.email, false).await;
@@ -1500,7 +1496,7 @@ async fn seal_and_mark(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
 /// ´claim:deletion:an-approval-in-doubt-is-re-sent-after-the-execution´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_in_doubt_is_resent_after_the_execution(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let profile = rig
         .gql(
@@ -1622,7 +1618,7 @@ async fn an_approval_in_doubt_is_resent_after_the_execution(pool: PgPool) {
 /// ´claim:deletion:without-content-an-approval-in-doubt-lands-its-post-whole´
 #[sqlx::test(migrations = "../../migrations")]
 async fn without_content_an_approval_in_doubt_lands_its_post_whole(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let profile = rig
         .gql(
@@ -1770,7 +1766,7 @@ async fn tombstone_instant(rig: &WireRig, id: Uuid) -> DateTime<Utc> {
 /// ´claim:deletion:a-deleted-account-says-who-and-when´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_account_says_who_deleted_it_and_when(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for (handle, include_content) in [("sol", false), ("kel", true)] {
         let m = executed_member(&rig, handle, include_content).await;
         assert_eq!(tick(&rig).await.executed, vec![m.id]);
@@ -1793,7 +1789,7 @@ async fn a_deleted_account_says_who_deleted_it_and_when(pool: PgPool) {
 /// ´claim:deletion:a-standing-account-wears-no-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_standing_account_wears_no_removal_mark(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     assert_eq!(read_account(&rig, sol.id).await["removal"], Value::Null);
 
@@ -1819,7 +1815,7 @@ async fn a_standing_account_wears_no_removal_mark(pool: PgPool) {
 /// ´claim:deletion:an-unfinished-execution-serves-no-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unfinished_execution_serves_no_removal_mark(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", false).await;
     store::claim(&rig.pool, sol.id)
         .await
@@ -1857,7 +1853,7 @@ async fn an_unfinished_execution_serves_no_removal_mark(pool: PgPool) {
 /// ´claim:deletion:an-update-in-flight-never-dates-the-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_update_in_flight_never_dates_the_removal_mark(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let prepared = rig
         .gql(
@@ -1901,7 +1897,7 @@ async fn an_update_in_flight_never_dates_the_removal_mark(pool: PgPool) {
 /// ´claim:deletion:an-unrecorded-deletion-is-never-guessed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unrecorded_deletion_is_never_guessed(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", false).await;
     tick(&rig).await;
     assert_eq!(
@@ -1942,7 +1938,7 @@ async fn an_unrecorded_deletion_is_never_guessed(pool: PgPool) {
 /// ´claim:deletion:updated-at-never-moves´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deletion_never_moves_an_accounts_updated_at(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = executed_member(&rig, "sol", false).await;
     let before = read_account(&rig, sol.id).await;
     assert_ne!(
@@ -1965,7 +1961,7 @@ async fn a_deletion_never_moves_an_accounts_updated_at(pool: PgPool) {
 /// ´claim:deletion:a-reason-names-its-agent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removal_reason_names_its_agent(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let node = post(&rig, &sol, "The tide came in.").await;
     let own_comment = comment(&rig, &sol, &node, "And went out.").await;
@@ -2132,7 +2128,7 @@ fn without_instants(value: &mut Value) {
 /// ´claim:deletion:the-platforms-cause-is-recorded-and-never-served´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_platforms_cause_is_recorded_and_never_served(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mut answers = Vec::new();
     for (handle, cause) in [("sol", PlatformCause::Rules), ("kel", PlatformCause::Legal)] {
         let m = member(&rig, handle).await;
@@ -2174,7 +2170,7 @@ async fn the_platforms_cause_is_recorded_and_never_served(pool: PgPool) {
 /// ´claim:deletion:no-removal-field-carries-the-cause´
 #[sqlx::test(migrations = "../../migrations")]
 async fn no_removal_field_carries_the_cause(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let schema = rig
         .gql(
             None,
@@ -2211,7 +2207,7 @@ async fn no_removal_field_carries_the_cause(pool: PgPool) {
 /// ´claim:deletion:an-earlier-removal-keeps-its-own-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_earlier_removal_keeps_its_own_mark(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let node = post(&rig, &sol, "The tide came in.").await;
     let record: String = sqlx::query_scalar(
@@ -2251,7 +2247,7 @@ async fn an_earlier_removal_keeps_its_own_mark(pool: PgPool) {
 /// ´claim:deletion:an-interrupted-platform-deletion-keeps-its-cause´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_interrupted_platform_deletion_keeps_its_cause(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     post(&rig, &sol, "The tide came in.").await;
     let claim = claimed_by_cogra(&rig, sol.id, PlatformCause::Legal).await;
@@ -2334,7 +2330,7 @@ async fn approved_applicant(rig: &WireRig, inviter: &Member, handle: &str, sent:
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
     use store::PlatformRefusal as Refusal;
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     type Expected = fn(&Refusal) -> bool;
     let mut cases: Vec<(&str, Uuid, Expected)> = Vec::new();
 
@@ -2429,7 +2425,7 @@ async fn a_platform_deletion_refuses_and_writes_nothing(pool: PgPool) {
 /// ´claim:deletion:a-hold-first-refuses-the-platforms-claim´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hold_first_refuses_the_platforms_claim(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     freeze_with(&rig, sol.id, freeze::Act::Freeze).await;
 
@@ -2469,7 +2465,7 @@ async fn a_hold_first_refuses_the_platforms_claim(pool: PgPool) {
 /// ´claim:deletion:a-platform-deletion-ends-an-unconfirmed-request´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_platform_deletion_ends_an_unconfirmed_request(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let requested = rig
         .gql(
@@ -2542,7 +2538,7 @@ async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
 /// ´claim:deletion:the-command-asks-for-the-full-handle´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol_brine").await;
     let node = post(&rig, &sol, "The tide came in.").await;
     comment(&rig, &sol, &node, "And went out.").await;
@@ -2619,7 +2615,7 @@ async fn the_deletion_command_asks_for_the_full_handle(pool: PgPool) {
 /// ´claim:deletion:the-command-says-why-it-refuses´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let held = member(&rig, "held").await;
     freeze_with(&rig, held.id, freeze::Act::Hold).await;

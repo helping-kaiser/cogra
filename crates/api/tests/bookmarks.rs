@@ -19,7 +19,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use common::envelope::SensitiveMark;
 use common::hashtag_uuid;
 use postgres_store::content::{self, LandingOrder};
@@ -61,10 +60,6 @@ const SAVED: &str = r#"query($first: Int, $after: String, $last: Int, $before: S
     }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 fn at(secs: i64) -> Timestamp {
     chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
@@ -214,7 +209,7 @@ async fn hide(pool: &PgPool, viewer: Uuid, hidden: Uuid) {
 /// ´claim:bookmarks:set-bookmark-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_bookmark_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol").await;
     let response = rig.gql_raw(None, SET, json!({ "node": sol })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
@@ -227,7 +222,7 @@ async fn set_bookmark_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:bookmarks:remove-bookmark-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn remove_bookmark_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol").await;
     let response = rig.gql_raw(None, REMOVE, json!({ "node": sol })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
@@ -240,7 +235,7 @@ async fn remove_bookmark_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:bookmarks:an-unknown-id-is-not-found´
 #[sqlx::test(migrations = "../../migrations")]
 async fn saving_an_id_that_names_nothing_is_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let response = rig
         .gql_raw(Some(&token), SET, json!({ "node": Uuid::new_v4() }))
@@ -255,7 +250,7 @@ async fn saving_an_id_that_names_nothing_is_not_found(pool: PgPool) {
 /// ´claim:bookmarks:a-topic-is-not-saveable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn saving_a_topic_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let mut conn = rig.pool.acquire().await.expect("conn");
     hashtag::upsert(&mut conn, "saltmaps").await.expect("tag");
@@ -276,7 +271,7 @@ async fn saving_a_topic_is_bad_input(pool: PgPool) {
 /// ´claim:bookmarks:a-future-restore-time-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_restore_time_in_the_future_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let later = chrono::Utc::now() + chrono::Duration::minutes(5);
@@ -296,7 +291,7 @@ async fn a_restore_time_in_the_future_is_bad_input(pool: PgPool) {
 /// ´claim:bookmarks:a-malformed-cursor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn bookmarks_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     for variables in [
         json!({ "after": "not a cursor" }),
@@ -318,7 +313,7 @@ async fn bookmarks_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
 /// ´claim:bookmarks:viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn bookmarks_are_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, owner) = reader(&rig, "owner").await;
     let (_, other) = reader(&rig, "other").await;
     let sol = person(&rig.pool, "sol").await;
@@ -342,7 +337,7 @@ async fn bookmarks_are_viewer_only(pool: PgPool) {
 /// ´claim:bookmarks:viewer-bookmarked-at-reads-per-node´
 #[sqlx::test(migrations = "../../migrations")]
 async fn viewer_bookmarked_at_reads_per_post_comment_and_user(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -377,7 +372,7 @@ async fn viewer_bookmarked_at_reads_per_post_comment_and_user(pool: PgPool) {
 /// ´claim:bookmarks:viewer-bookmarked-at-is-null-signed-out´
 #[sqlx::test(migrations = "../../migrations")]
 async fn viewer_bookmarked_at_is_null_signed_out(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -400,7 +395,7 @@ async fn viewer_bookmarked_at_is_null_signed_out(pool: PgPool) {
 /// ´claim:bookmarks:applicants-save´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_saves_and_reads_saved(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "applicant").await;
     sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
         .bind(me)
@@ -423,7 +418,7 @@ async fn an_applicant_saves_and_reads_saved(pool: PgPool) {
 /// ´claim:bookmarks:unverified-accounts-save´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unverified_account_saves(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "fresh").await;
     sqlx::query("UPDATE user_credentials SET email_verified_at = NULL WHERE actor_id = $1")
         .bind(me)
@@ -443,7 +438,7 @@ async fn an_unverified_account_saves(pool: PgPool) {
 /// ´claim:bookmarks:set-bookmark-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn set_bookmark_twice_returns_the_same_edge(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let first = save(&rig, &token, sol).await;
@@ -459,7 +454,7 @@ async fn set_bookmark_twice_returns_the_same_edge(pool: PgPool) {
 /// ´claim:bookmarks:remove-bookmark-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn remove_bookmark_twice_is_ok(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     save(&rig, &token, sol).await;
@@ -479,7 +474,7 @@ async fn remove_bookmark_twice_is_ok(pool: PgPool) {
 /// ´claim:bookmarks:undo-restores-the-place´
 #[sqlx::test(migrations = "../../migrations")]
 async fn undo_puts_the_row_back_where_it_was(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let a = post(&rig.pool, sol, 1, "A").await;
@@ -514,7 +509,7 @@ async fn undo_puts_the_row_back_where_it_was(pool: PgPool) {
 /// ´claim:bookmarks:frozen-paging´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_save_made_mid_scroll_never_shifts_the_next_page(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mut kept = Vec::new();
@@ -557,7 +552,7 @@ async fn a_save_made_mid_scroll_never_shifts_the_next_page(pool: PgPool) {
 /// ´claim:bookmarks:an-unsave-mid-scroll-skips-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unsave_mid_scroll_never_skips_the_next_row(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mut kept = Vec::new();
@@ -585,7 +580,7 @@ async fn an_unsave_mid_scroll_never_skips_the_next_row(pool: PgPool) {
 /// ´claim:bookmarks:a-discarded-pending-node-is-skipped´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_discarded_pending_save_is_skipped_not_an_error(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let kept = post(&rig.pool, sol, 1, "Kept").await;
@@ -611,7 +606,7 @@ async fn a_discarded_pending_save_is_skipped_not_an_error(pool: PgPool) {
 /// ´claim:bookmarks:a-pending-post-is-saveable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_still_settling_post_can_be_saved(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let pending = post_with(&rig.pool, sol, 2, "Pending", true, None).await;
@@ -626,7 +621,7 @@ async fn a_still_settling_post_can_be_saved(pool: PgPool) {
 /// ´claim:bookmarks:own-things-are-saveable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reader_saves_their_own_post_and_comment(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let mine = post(&rig.pool, me, 1, "Mine").await;
     let my_comment = comment(&rig.pool, me, mine).await;
@@ -643,7 +638,7 @@ async fn the_reader_saves_their_own_post_and_comment(pool: PgPool) {
 /// ´claim:bookmarks:saving-is-never-a-graph-record´
 #[sqlx::test(migrations = "../../migrations")]
 async fn saving_writes_no_staged_write_and_no_record(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -669,7 +664,7 @@ async fn saving_writes_no_staged_write_and_no_record(pool: PgPool) {
 /// ´claim:bookmarks:a-removed-kept-post-stays´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_kept_post_stays_and_reads_its_removal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let removed = post(&rig.pool, sol, 1, "Removed").await;
@@ -697,7 +692,7 @@ async fn a_removed_kept_post_stays_and_reads_its_removal(pool: PgPool) {
 /// ´claim:bookmarks:a-redacted-kept-comment-stays´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redacted_kept_comment_stays(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -727,7 +722,7 @@ async fn a_redacted_kept_comment_stays(pool: PgPool) {
 /// ´claim:bookmarks:a-kept-deleted-account-stays´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_kept_deleted_account_stays_as_a_husk(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     save(&rig, &token, sol).await;
@@ -748,7 +743,7 @@ async fn a_kept_deleted_account_stays_as_a_husk(pool: PgPool) {
 /// ´claim:bookmarks:a-kept-sensitive-post-stays´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_kept_sensitive_post_stays_with_its_status(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mark = SensitiveMark {
@@ -770,7 +765,7 @@ async fn a_kept_sensitive_post_stays_with_its_status(pool: PgPool) {
 /// ´claim:bookmarks:a-comments-post-is-its-threads-post´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_replys_post_is_the_threads_post(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "The long way home").await;
@@ -798,7 +793,7 @@ async fn a_replys_post_is_the_threads_post(pool: PgPool) {
 /// ´claim:bookmarks:hiding-never-narrows-saved´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_actors_kept_things_stay_in_saved(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -843,7 +838,7 @@ async fn saved_query(rig: &WireRig, token: &str, variables: Value) -> Value {
 /// ´claim:bookmarks:a-saved-query-runs-over-the-whole-list´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_saved_query_finds_a_match_beyond_the_loaded_window(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let old = post(&rig.pool, kel, 0, "Salt maps of the coast road").await;
@@ -878,7 +873,7 @@ async fn a_saved_query_finds_a_match_beyond_the_loaded_window(pool: PgPool) {
 /// ´claim:bookmarks:a-narrowed-saved-list-follows-the-search-law´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_saved_list_follows_the_search_law(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let solarium = person(&rig.pool, "solarium").await;
     let kel = person(&rig.pool, "kel").await;
@@ -914,7 +909,7 @@ async fn a_narrowed_saved_list_follows_the_search_law(pool: PgPool) {
 /// ´claim:bookmarks:a-narrowed-list-pages-on-its-own-keyset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_saved_list_pages_on_its_own_keyset(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let salter = person(&rig.pool, "salter").await;
     let kel = person(&rig.pool, "kel").await;
@@ -998,7 +993,7 @@ fn saved_at(secs: i64) -> Value {
 /// ´claim:bookmarks:a-narrowed-saved-list-caps-its-people-at-three´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_saved_list_caps_its_people_at_three(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut people = Vec::new();
@@ -1082,7 +1077,7 @@ async fn a_narrowed_saved_list_caps_its_people_at_three(pool: PgPool) {
 /// ´claim:bookmarks:a-hidden-accounts-saved-things-stand-in-saved´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_accounts_saved_things_stand_in_saved(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut people = Vec::new();
@@ -1126,7 +1121,7 @@ async fn a_hidden_accounts_saved_things_stand_in_saved(pool: PgPool) {
 /// ´claim:bookmarks:saved-people-standing-alone-are-served-whole´
 #[sqlx::test(migrations = "../../migrations")]
 async fn saved_people_standing_alone_are_served_whole(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut people = Vec::new();
@@ -1172,7 +1167,7 @@ async fn saved_people_standing_alone_are_served_whole(pool: PgPool) {
 /// ´claim:bookmarks:three-saved-people-need-no-door´
 #[sqlx::test(migrations = "../../migrations")]
 async fn three_saved_people_need_no_door(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     for n in 0..3 {
@@ -1196,7 +1191,7 @@ async fn three_saved_people_need_no_door(pool: PgPool) {
 /// ´claim:bookmarks:kinds-narrow-the-saved-list´
 #[sqlx::test(migrations = "../../migrations")]
 async fn kinds_narrow_the_saved_list(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "Rubbings").await;

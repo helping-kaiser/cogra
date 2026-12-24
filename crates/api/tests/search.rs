@@ -12,7 +12,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use common::l1::Family;
@@ -61,10 +60,6 @@ const REFERENCE_CANDIDATES: &str = r#"query($query: String!, $limit: Int) {
     }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 fn at(secs: i64) -> Timestamp {
     chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
@@ -182,7 +177,7 @@ fn codes(response: &Value) -> Vec<String> {
 /// ´claim:search:a-handle-and-a-display-name-match-by-word-prefix´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_matches_a_handle_and_a_display_name_by_word_prefix(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     person(&rig.pool, "solarium", Some("Mira Coastline")).await;
     person(&rig.pool, "genesis", None).await;
     person(&rig.pool, "pixel_joiner", None).await;
@@ -230,7 +225,7 @@ async fn search_matches_a_handle_and_a_display_name_by_word_prefix(pool: PgPool)
 /// ´claim:search:a-display-name-match-brings-the-authors-posts´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_display_name_match_brings_the_authors_posts(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let genesis = person(&rig.pool, "founder", Some("Genesis Moderator")).await;
     let kel = person(&rig.pool, "kel", None).await;
     post(&rig.pool, genesis, 1, Some("Rules of the road"), None, "x").await;
@@ -265,7 +260,7 @@ async fn a_display_name_match_brings_the_authors_posts(pool: PgPool) {
 /// ´claim:search:a-tag-is-found-by-its-name´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_finds_a_tag_by_its_name(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     tag(&rig.pool, "saltmaps").await;
 
     let found = search(&rig, None, json!({ "query": "Maps" })).await;
@@ -284,7 +279,7 @@ async fn search_finds_a_tag_by_its_name(pool: PgPool) {
 /// ´claim:search:titles-match-by-word-and-typed-prefix´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_matches_title_words_and_a_typed_prefix(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     post(
         &rig.pool,
@@ -317,7 +312,7 @@ async fn search_matches_title_words_and_a_typed_prefix(pool: PgPool) {
 /// ´claim:search:never-a-body-a-description-or-a-bio´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_never_matches_a_body_a_description_or_a_bio(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", Some("Sol")).await;
     post(
         &rig.pool,
@@ -342,7 +337,7 @@ async fn search_never_matches_a_body_a_description_or_a_bio(pool: PgPool) {
 /// ´claim:search:an-untitled-post-is-never-matched´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_untitled_words_post_is_never_matched_by_its_body(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     post(&rig.pool, sol, 1, None, None, "Salt flats at first light").await;
     post(&rig.pool, sol, 2, Some("   "), None, "Salt flats again").await;
@@ -362,7 +357,7 @@ async fn an_untitled_words_post_is_never_matched_by_its_body(pool: PgPool) {
 /// (´claim:search:an-untitled-post-is-never-matched´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_untitled_media_post_is_never_matched_by_its_description(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     post(&rig.pool, sol, 1, None, Some("Tide charts in wax"), "").await;
 
@@ -377,7 +372,7 @@ async fn an_untitled_media_post_is_never_matched_by_its_description(pool: PgPool
 /// ´claim:search:only-the-current-value-matches´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_superseded_title_no_longer_matches(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let id = post(&rig.pool, sol, 1, Some("First draft"), None, "x").await;
     let mut tx = rig.pool.begin().await.expect("tx");
@@ -419,7 +414,7 @@ async fn a_superseded_title_no_longer_matches(pool: PgPool) {
 /// ´claim:search:redacted-values-never-match´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redacted_handle_never_matches_redacted(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", Some("Sol Brine")).await;
     person(&rig.pool, "kel", None).await;
 
@@ -439,7 +434,7 @@ async fn a_redacted_handle_never_matches_redacted(pool: PgPool) {
 /// (´claim:search:redacted-values-never-match´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_posts_title_never_matches(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let id = post(&rig.pool, sol, 1, Some("Salt maps"), None, "x").await;
     sqlx::query(
@@ -469,7 +464,7 @@ async fn a_removed_posts_title_never_matches(pool: PgPool) {
 /// ´claim:search:sections-then-exact-then-newest´
 #[sqlx::test(migrations = "../../migrations")]
 async fn sections_lead_then_exact_matches_then_newest_first(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     person(&rig.pool, "saltwife", None).await;
     person(&rig.pool, "salt", None).await;
@@ -545,7 +540,7 @@ async fn walk_both_ways(rig: &WireRig, variables: Value) -> (Vec<String>, Vec<St
 /// ´claim:search:the-people-section-serves-its-first-three´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_people_section_serves_its_first_three(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for handle in ["saltwife", "salter", "salt", "saltmarsh", "salty"] {
         person(&rig.pool, handle, None).await;
     }
@@ -597,7 +592,7 @@ async fn the_people_section_serves_its_first_three(pool: PgPool) {
 /// ´claim:search:the-topics-section-serves-its-first-three´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_topics_section_serves_its_first_three(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for name in ["saltmaps", "salt", "saltmarsh", "rocksalt", "saltmarket"] {
         tag(&rig.pool, name).await;
     }
@@ -688,7 +683,7 @@ async fn the_topics_section_serves_its_first_three(pool: PgPool) {
 /// ´claim:search:people-and-topics-are-capped-side-by-side´
 #[sqlx::test(migrations = "../../migrations")]
 async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for handle in ["salter", "salty", "saltwife", "saltmarsh"] {
         person(&rig.pool, handle, None).await;
     }
@@ -744,7 +739,7 @@ async fn people_and_topics_are_capped_side_by_side(pool: PgPool) {
 /// ´claim:search:a-section-standing-alone-is-served-whole´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_section_standing_alone_is_served_whole(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for handle in ["salter", "salty", "saltwife", "saltmarsh"] {
         person(&rig.pool, handle, None).await;
     }
@@ -822,7 +817,7 @@ async fn a_section_standing_alone_is_served_whole(pool: PgPool) {
 /// ´claim:search:a-cue-caps-only-beside-what-it-reaches´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_cue_caps_only_beside_what_it_reaches(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     for handle in ["solarium", "solace", "soldier"] {
         person(&rig.pool, handle, None).await;
@@ -895,7 +890,7 @@ async fn a_cue_caps_only_beside_what_it_reaches(pool: PgPool) {
 /// ´claim:search:pages-are-stable-and-complete´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_pages_are_stable_and_complete(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     for n in 0..23 {
         post(
@@ -968,7 +963,7 @@ async fn search_pages_are_stable_and_complete(pool: PgPool) {
 /// ´claim:search:an-unscoped-comment-search-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unscoped_comment_search_reads_empty_not_an_error(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     post(&rig.pool, sol, 1, Some("Salt"), None, "x").await;
 
@@ -990,7 +985,7 @@ async fn an_unscoped_comment_search_reads_empty_not_an_error(pool: PgPool) {
 /// ´claim:search:an-unbuilt-kind-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_chat_kind_reads_empty_until_its_slice(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     person(&rig.pool, "salt", None).await;
     for kind in ["CHAT", "CHAT_MESSAGE", "COLLECTIVE", "ITEM", "OFFER"] {
         let found = search(&rig, None, json!({ "query": "salt", "kinds": [kind] })).await;
@@ -1005,7 +1000,7 @@ async fn a_chat_kind_reads_empty_until_its_slice(pool: PgPool) {
 /// ´claim:search:an-empty-kind-list-narrows-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_empty_kind_list_narrows_nothing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "saltor", None).await;
     post(&rig.pool, sol, 1, Some("Salt"), None, "x").await;
     tag(&rig.pool, "saltmaps").await;
@@ -1035,7 +1030,7 @@ async fn an_empty_kind_list_narrows_nothing(pool: PgPool) {
 /// ´claim:search:a-kind-filter-subtracts-sections´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_kind_filter_subtracts_sections_and_keeps_the_rest(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = person(&rig.pool, "mira", Some("Mira Coastline")).await;
     post(&rig.pool, mira, 1, Some("Rubbings"), None, "x").await;
 
@@ -1071,7 +1066,7 @@ async fn seen(rig: &WireRig, token: &str, content: Uuid) {
 /// ´claim:search:search-finds-what-the-reader-has-seen´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_finds_what_the_reader_has_seen(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("reader", "reader@example.test").await;
     let token = rig.log_in("reader@example.test").await;
     let sol = person(&rig.pool, "saltine", None).await;
@@ -1117,7 +1112,7 @@ async fn search_finds_what_the_reader_has_seen(pool: PgPool) {
 /// ´claim:search:search-declares-no-seen-argument´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_declares_no_seen_argument(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let response = rig
         .gql_raw(
             None,
@@ -1142,7 +1137,7 @@ async fn search_declares_no_seen_argument(pool: PgPool) {
 /// ´claim:search:a-blank-query-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_blank_query_reads_empty_never_an_error(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     person(&rig.pool, "sol", None).await;
     for typed in ["", "   ", "\t\n"] {
         let found = search(&rig, None, json!({ "query": typed })).await;
@@ -1159,7 +1154,7 @@ async fn a_blank_query_reads_empty_never_an_error(pool: PgPool) {
 /// ´claim:search:search-is-a-public-read´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_resolves_for_an_anonymous_viewer(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("reader", "reader@example.test").await;
     let token = rig.log_in("reader@example.test").await;
     let sol = person(&rig.pool, "sol", None).await;
@@ -1179,7 +1174,7 @@ async fn search_resolves_for_an_anonymous_viewer(pool: PgPool) {
 /// ´claim:search:a-malformed-cursor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let records_cursor = B64.encode("1:0:0");
     for cursor in ["not a cursor", records_cursor.as_str()] {
         for (direction, arg) in [("after", "first"), ("before", "last")] {
@@ -1202,7 +1197,7 @@ async fn search_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
 /// ´claim:search:conflicting-page-args-are-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_with_conflicting_page_args_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for variables in [
         json!({ "query": "salt", "first": 5, "last": 5 }),
         json!({ "query": "salt", "first": 101 }),
@@ -1220,7 +1215,7 @@ async fn search_with_conflicting_page_args_is_bad_input(pool: PgPool) {
 /// ´claim:search:an-over-long-query-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn search_with_an_over_long_query_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let at_cap = "s".repeat(api::search::MAX_QUERY_CHARS);
     let served = rig.gql_raw(None, SEARCH, json!({ "query": at_cap })).await;
     assert!(served.get("errors").is_none(), "{served}");
@@ -1240,7 +1235,7 @@ async fn search_with_an_over_long_query_is_bad_input(pool: PgPool) {
 /// ´claim:search:the-finder-offers-a-person-by-handle-prefix´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_finder_offers_a_person_by_handle_prefix(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let solarium = person(&rig.pool, "solarium", None).await;
     let keyless = Uuid::new_v4();
     sqlx::query("INSERT INTO actors (id, kind, handle) VALUES ($1, 'user', 'solace')")
@@ -1274,7 +1269,7 @@ async fn the_finder_offers_a_person_by_handle_prefix(pool: PgPool) {
 /// ´claim:search:the-finder-offers-a-post-by-a-title-word´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_finder_offers_a_post_by_a_title_word(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let id = post(
         &rig.pool,
@@ -1523,7 +1518,7 @@ fn as_comment(id: Uuid) -> String {
 /// ´claim:search:a-handle-scope-finds-their-comments-through-the-post-title´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_handle_scoped_query_finds_their_comments_through_the_post_title(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let flats = post_as(
@@ -1575,7 +1570,7 @@ async fn a_handle_scoped_query_finds_their_comments_through_the_post_title(pool:
 /// ´claim:search:a-comment-on-an-untitled-post-is-not-found-through-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_on_an_untitled_post_is_not_found_through_it(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let untitled = post(&rig.pool, kel, 1, None, None, "Salt flats at first light").await;
@@ -1597,7 +1592,7 @@ async fn a_comment_on_an_untitled_post_is_not_found_through_it(pool: PgPool) {
 /// ´claim:search:a-tag-scope-reaches-what-carries-the-tag´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_tag_scoped_query_finds_what_carries_the_tag(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let carried = minted("sol", 1);
@@ -1649,7 +1644,7 @@ async fn a_tag_scoped_query_finds_what_carries_the_tag(pool: PgPool) {
 /// ´claim:search:a-tag-scope-matches-a-carried-comments-target-title´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_tag_scoped_query_matches_a_carried_comments_target_title(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let flats = post_as(
@@ -1682,7 +1677,7 @@ async fn a_tag_scoped_query_matches_a_carried_comments_target_title(pool: PgPool
 /// ´claim:search:only-the-authors-current-claim-carries´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_on_a_tagged_post_that_does_not_carry_the_tag_is_not_reached(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let tagged = minted("sol", 1);
@@ -1712,7 +1707,7 @@ async fn a_comment_on_a_tagged_post_that_does_not_carry_the_tag_is_not_reached(p
 /// ´claim:search:a-handle-scope-returns-the-tags-they-tagged-with´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_handle_scoped_query_returns_the_tags_they_tagged_with(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let own = minted("sol", 1);
@@ -1759,7 +1754,7 @@ async fn a_handle_scoped_query_returns_the_tags_they_tagged_with(pool: PgPool) {
 /// ´claim:search:a-bare-person-cue-lists-profiles-by-handle-prefix´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_bare_person_cue_lists_profiles_by_handle_prefix(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     person(&rig.pool, "solarium", None).await;
     person(&rig.pool, "sol", None).await;
     person(&rig.pool, "parasol", None).await;
@@ -1801,7 +1796,7 @@ async fn a_bare_person_cue_lists_profiles_by_handle_prefix(pool: PgPool) {
 /// ´claim:search:a-bare-topic-cue-lists-topics-by-name-prefix´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_bare_topic_cue_lists_topics_by_name_prefix(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     tag(&rig.pool, "saltmaps").await;
     tag(&rig.pool, "salt").await;
     tag(&rig.pool, "rocksalt").await;
@@ -1829,7 +1824,7 @@ async fn a_bare_topic_cue_lists_topics_by_name_prefix(pool: PgPool) {
 /// ´claim:search:a-bare-person-cue-lists-profiles-then-their-content´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_bare_person_cue_lists_profiles_then_their_content(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "solarium", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let carried = minted("solarium", 1);
@@ -1886,7 +1881,7 @@ async fn a_bare_person_cue_lists_profiles_then_their_content(pool: PgPool) {
 /// ´claim:search:a-bare-topic-cue-lists-topics-then-what-carries-them´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_bare_topic_cue_lists_topics_then_what_carries_them(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let maps = minted("sol", 1);
@@ -1933,7 +1928,7 @@ async fn a_bare_topic_cue_lists_topics_then_what_carries_them(pool: PgPool) {
 /// ´claim:search:a-reply-is-found-through-its-thread-roots-title´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reply_under_a_handle_scope_is_found_through_its_thread_roots_title(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let kel = person(&rig.pool, "kel", None).await;
     let root = post_as(
@@ -1967,7 +1962,7 @@ async fn a_reply_under_a_handle_scope_is_found_through_its_thread_roots_title(po
 /// ´claim:search:an-unknown-handle-scope-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unknown_handle_scope_with_text_reads_empty(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     post_as(&rig.pool, sol, &minted("sol", 1), 1, Some("Salt maps")).await;
     rig.execute_deletion(sol).await;
@@ -1992,7 +1987,7 @@ async fn an_unknown_handle_scope_with_text_reads_empty(pool: PgPool) {
 /// ´claim:search:a-handle-scope-returns-no-profile-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_handle_scope_with_text_returns_no_profile_row(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", Some("Sol Brine")).await;
     person(&rig.pool, "solarium", None).await;
     post_as(
@@ -2032,7 +2027,7 @@ async fn a_handle_scope_with_text_returns_no_profile_row(pool: PgPool) {
 /// ´claim:search:scoped-pages-are-stable-and-complete´
 #[sqlx::test(migrations = "../../migrations")]
 async fn scoped_pages_are_stable_and_complete(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("reader", "reader@example.test").await;
     let token = rig.log_in("reader@example.test").await;
     let sol = person(&rig.pool, "sol", None).await;
@@ -2121,7 +2116,7 @@ async fn scoped_pages_are_stable_and_complete(pool: PgPool) {
 /// ´claim:search:a-removed-comment-is-never-found-under-a-scope´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_comment_is_never_found_under_a_scope(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol", None).await;
     let flats = post_as(&rig.pool, sol, &minted("sol", 1), 1, Some("Salt flats")).await;
     let removed = comment_as(&rig.pool, sol, &minted("sol", 2), (flats, "post"), 2).await;
@@ -2148,7 +2143,7 @@ async fn a_removed_comment_is_never_found_under_a_scope(pool: PgPool) {
 /// ´claim:search:an-own-pending-claim-carries-for-its-author-alone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_viewers_own_pending_tag_carries_for_them_alone(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (reader, _) = rig.seed_member("reader", "reader@example.test").await;
     let token = rig.log_in("reader@example.test").await;
     let address: String =

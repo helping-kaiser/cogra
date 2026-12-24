@@ -10,7 +10,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use postgres_store::content::{self, LandingOrder};
 use postgres_store::genesis;
 use rig::WireRig;
@@ -44,10 +43,6 @@ const USER: &str = r#"query($id: UUID!) {
     displayName { value status }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 fn at(secs: i64) -> chrono::DateTime<chrono::Utc> {
     chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
@@ -135,7 +130,7 @@ async fn nodes(rig: &WireRig, ids: &[Uuid]) -> Vec<Value> {
 /// ´claim:nodes:nodes-resolves-every-node-type-in-order´
 #[sqlx::test(migrations = "../../migrations")]
 async fn nodes_answers_each_type_in_the_order_asked(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let author = person(&rig.pool, "author").await;
     let the_post = post(&rig.pool, author, "Hello").await;
     let the_comment = comment(&rig.pool, author, the_post).await;
@@ -160,7 +155,7 @@ async fn nodes_answers_each_type_in_the_order_asked(pool: PgPool) {
 /// ´claim:nodes:a-repeated-id-fills-each-of-its-slots´
 #[sqlx::test(migrations = "../../migrations")]
 async fn nodes_serves_a_repeated_id_in_each_slot(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let author = person(&rig.pool, "author").await;
     let the_post = post(&rig.pool, author, "Hello").await;
 
@@ -175,7 +170,7 @@ async fn nodes_serves_a_repeated_id_in_each_slot(pool: PgPool) {
 /// ´claim:nodes:node-resolves-a-user´
 #[sqlx::test(migrations = "../../migrations")]
 async fn node_resolves_a_user(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let author = person(&rig.pool, "author").await;
 
     let got = rig.gql(None, NODE, json!({ "id": author })).await;
@@ -192,7 +187,7 @@ async fn node_resolves_a_user(pool: PgPool) {
 /// ´claim:nodes:a-deleted-user-reads-as-its-husk-through-node´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_user_reads_as_its_husk_through_node(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let gone = person(&rig.pool, "gone").await;
     rig.execute_deletion(gone).await;
 

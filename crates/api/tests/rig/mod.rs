@@ -272,6 +272,11 @@ impl WireRig {
         Self::with_ranker(pool, rate_limits, &RankerConfig::default())
     }
 
+    /// A rig with every rate limit off, for suites about something else.
+    pub fn unlimited(pool: PgPool) -> Self {
+        Self::new(pool, RateLimitConfig::unlimited())
+    }
+
     /// A rig whose `feedRanking` relays to the given pod.
     pub fn with_ranker(pool: PgPool, rate_limits: RateLimitConfig, ranker: &RankerConfig) -> Self {
         let mailer = Arc::new(TestMailer::default());

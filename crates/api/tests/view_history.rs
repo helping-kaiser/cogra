@@ -48,10 +48,6 @@ const HISTORY: &str = r#"query($kinds: [NodeKind!], $first: Int, $after: String,
   }
 }"#;
 
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
 fn at(secs: i64) -> Timestamp {
     chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
 }
@@ -213,7 +209,7 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
 /// ´claim:history:newest-first-by-first-seeing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn history_reads_newest_first_by_first_seeing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let older_seen = post(&rig.pool, sol, 9, "Seen first").await;
@@ -235,7 +231,7 @@ async fn history_reads_newest_first_by_first_seeing(pool: PgPool) {
 /// ´claim:history:a-batch-keeps-the-order-it-was-seen-in´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_batch_keeps_the_order_it_was_seen_in(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mut seen = Vec::new();
@@ -259,7 +255,7 @@ async fn a_batch_keeps_the_order_it_was_seen_in(pool: PgPool) {
 /// ´claim:history:re-seeing-never-moves-an-entry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn marking_a_seen_node_again_never_moves_it(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let a = post(&rig.pool, sol, 1, "A").await;
@@ -284,7 +280,7 @@ async fn marking_a_seen_node_again_never_moves_it(pool: PgPool) {
 /// ´claim:history:kinds-narrow´
 #[sqlx::test(migrations = "../../migrations")]
 async fn history_narrows_to_the_staged_kinds(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -307,7 +303,7 @@ async fn history_narrows_to_the_staged_kinds(pool: PgPool) {
 /// ´claim:history:an-empty-kind-list-narrows-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_empty_kind_list_narrows_no_history(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -327,7 +323,7 @@ async fn an_empty_kind_list_narrows_no_history(pool: PgPool) {
 /// ´claim:history:a-reply-appears-as-a-comment´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reply_appears_as_a_comment(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -347,7 +343,7 @@ async fn a_reply_appears_as_a_comment(pool: PgPool) {
 /// ´claim:history:a-seen-tag-reads-back-as-a-hashtag´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_seen_tag_reads_back_as_a_hashtag(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let t = tag(&rig.pool, "saltmaps").await;
     mark(&rig, &token, &[t]).await;
@@ -364,7 +360,7 @@ async fn a_seen_tag_reads_back_as_a_hashtag(pool: PgPool) {
 /// ´claim:history:an-unserved-kind-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn history_with_an_unserved_kind_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     for kind in ["CHAT", "COLLECTIVE", "OFFER"] {
         let response = rig
@@ -381,7 +377,7 @@ async fn history_with_an_unserved_kind_is_bad_input(pool: PgPool) {
 /// ´claim:history:a-malformed-cursor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn history_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     for variables in [
         json!({ "after": "not a cursor" }),
@@ -404,7 +400,7 @@ async fn history_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
 /// ´claim:history:a-hidden-actors-things-leave-while-hidden´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_actors_things_leave_history_while_hidden(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let ada = person(&rig.pool, "ada").await;
@@ -426,7 +422,7 @@ async fn a_hidden_actors_things_leave_history_while_hidden(pool: PgPool) {
 /// ´claim:history:an-unhidden-actors-things-return-in-their-place´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unhidden_actors_things_return_in_their_place(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let ada = person(&rig.pool, "ada").await;
@@ -448,7 +444,7 @@ async fn an_unhidden_actors_things_return_in_their_place(pool: PgPool) {
 /// ´claim:history:a-hidden-actors-profile-stays´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_actors_profile_stays_in_history(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let sols = post(&rig.pool, sol, 1, "Sol's").await;
@@ -467,7 +463,7 @@ async fn a_hidden_actors_profile_stays_in_history(pool: PgPool) {
 /// ´claim:history:a-removed-thing-keeps-its-place´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_post_keeps_its_place_in_history(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let a = post(&rig.pool, sol, 1, "A").await;
@@ -499,7 +495,7 @@ async fn a_removed_post_keeps_its_place_in_history(pool: PgPool) {
 /// ´claim:history:a-discarded-pending-write-is-skipped´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_discarded_pending_post_is_skipped_not_an_error(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let kept = post(&rig.pool, sol, 1, "Kept").await;
@@ -532,7 +528,7 @@ async fn a_discarded_pending_post_is_skipped_not_an_error(pool: PgPool) {
 /// ´claim:history:frozen-paging´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_thing_seen_mid_scroll_never_shifts_the_next_page(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mut seen = Vec::new();
@@ -574,7 +570,7 @@ async fn a_thing_seen_mid_scroll_never_shifts_the_next_page(pool: PgPool) {
 /// ´claim:history:viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn view_history_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, owner) = reader(&rig, "owner").await;
     let (_, other) = reader(&rig, "other").await;
     let sol = person(&rig.pool, "sol").await;
@@ -599,7 +595,7 @@ async fn view_history_is_viewer_only(pool: PgPool) {
 /// ´claim:history:applicants-have-history´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_marks_seen_and_reads_history(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "applicant").await;
     sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
         .bind(me)
@@ -620,7 +616,7 @@ async fn an_applicant_marks_seen_and_reads_history(pool: PgPool) {
 /// ´claim:history:mark-seen-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn mark_seen_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let sol = person(&rig.pool, "sol").await;
     let response = rig
         .gql_raw(None, MARK_SEEN, json!({ "nodes": [sol] }))
@@ -636,7 +632,7 @@ async fn mark_seen_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:history:mark-seen-cap´
 #[sqlx::test(migrations = "../../migrations")]
 async fn mark_seen_over_the_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let mut batch = vec![sol];
@@ -659,7 +655,7 @@ async fn mark_seen_over_the_cap_is_bad_input(pool: PgPool) {
 /// ´claim:history:mark-seen-skips-ids-that-name-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn mark_seen_skips_ids_that_name_nothing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -690,7 +686,7 @@ async fn mark_seen_skips_ids_that_name_nothing(pool: PgPool) {
 /// ´claim:history:seeing-is-never-a-graph-record´
 #[sqlx::test(migrations = "../../migrations")]
 async fn marking_seen_writes_no_staged_write_and_no_record(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let p = post(&rig.pool, sol, 1, "P").await;
@@ -829,7 +825,7 @@ async fn walk_both_ways(
 /// ´claim:history:a-history-query-runs-over-the-whole-list´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_history_query_finds_a_match_beyond_the_loaded_window(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let old = post(&rig.pool, kel, 0, "Salt maps of the coast road").await;
@@ -867,7 +863,7 @@ async fn a_history_query_finds_a_match_beyond_the_loaded_window(pool: PgPool) {
 /// ´claim:history:a-narrowed-history-follows-the-search-law´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_history_follows_the_search_law(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let solarium = person(&rig.pool, "solarium").await;
     display_name(&rig.pool, solarium, "solarium").await;
@@ -914,7 +910,7 @@ async fn a_narrowed_history_follows_the_search_law(pool: PgPool) {
 /// ´claim:history:a-hidden-actors-things-never-match´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_actors_things_never_match_in_history(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let ada = person(&rig.pool, "ada").await;
@@ -946,7 +942,7 @@ async fn a_hidden_actors_things_never_match_in_history(pool: PgPool) {
 /// ´claim:history:a-narrowed-list-pages-on-its-own-keyset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_history_pages_on_its_own_keyset(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let salter = person(&rig.pool, "salter").await;
     let kel = person(&rig.pool, "kel").await;
@@ -995,7 +991,7 @@ async fn a_narrowed_history_pages_on_its_own_keyset(pool: PgPool) {
 /// ´claim:history:a-narrowed-history-caps-its-people-at-three´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_history_caps_its_people_at_three(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut people = Vec::new();
@@ -1043,7 +1039,7 @@ async fn a_narrowed_history_caps_its_people_at_three(pool: PgPool) {
 /// ´claim:history:three-seen-people-need-no-door´
 #[sqlx::test(migrations = "../../migrations")]
 async fn three_seen_people_need_no_door(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut seen = Vec::new();
@@ -1069,7 +1065,7 @@ async fn three_seen_people_need_no_door(pool: PgPool) {
 /// ´claim:history:a-narrowed-history-caps-its-topics-at-three´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_narrowed_history_caps_its_topics_at_three(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut topics = Vec::new();
@@ -1133,7 +1129,7 @@ async fn a_narrowed_history_caps_its_topics_at_three(pool: PgPool) {
 /// ´claim:history:a-seen-section-standing-alone-is-served-whole´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_seen_section_standing_alone_is_served_whole(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let mut topics = Vec::new();
@@ -1206,7 +1202,7 @@ async fn a_seen_section_standing_alone_is_served_whole(pool: PgPool) {
 /// ´claim:history:a-hidden-account-stands-by-its-profile-alone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (me, token) = reader(&rig, "reader").await;
     let mut topics = Vec::new();
     for n in 0..4 {
@@ -1272,7 +1268,7 @@ async fn a_hidden_account_stands_by_its_profile_alone(pool: PgPool) {
 /// ´claim:history:the-topics-door-opens-at-the-fourth-topic´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_topics_door_opens_at_the_fourth_topic(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
     let kel = person(&rig.pool, "kel").await;
     let maps = post(&rig.pool, kel, 1, "Salt maps").await;

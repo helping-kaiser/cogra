@@ -17,7 +17,7 @@ use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
 use api::prepare::Prepared;
-use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use api::ratelimit::SigningRateLimit;
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use postgres_store::staged::{self, StagedState};
@@ -34,10 +34,6 @@ const VOUCHED_IN: &str = r#"query($first: Int, $after: String, $last: Int, $befo
     }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// A member with a device key and a session.
 struct Member {
@@ -239,7 +235,7 @@ fn first_error_code(response: &Value) -> Option<&str> {
 /// ´claim:onboarding:vouched-in-lists-the-people-the-viewer-let-in´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_lists_the_people_the_viewer_let_in_newest_first(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let ana = applicant(&rig, &mira, "ana").await;
@@ -293,7 +289,7 @@ async fn vouched_in_lists_the_people_the_viewer_let_in_newest_first(pool: PgPool
 /// ´claim:onboarding:vouched-in-pages-on-its-keyset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_pages_forward_and_backward(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     for handle in ["ana", "ben", "cyra"] {
         admit(&rig, &mira, handle).await;
@@ -327,7 +323,7 @@ async fn vouched_in_pages_forward_and_backward(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     admit(&rig, &mira, "ana").await;
@@ -356,7 +352,7 @@ async fn vouched_in_is_viewer_only(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-keeps-a-deleted-person´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_keeps_a_person_deleted_since(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let ana = admit(&rig, &mira, "ana").await;
     let requested = rig
@@ -421,7 +417,7 @@ async fn vouched_in_keeps_a_person_deleted_since(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-survives-a-walk-back´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_survives_a_walk_back(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let ana = admit(&rig, &mira, "ana").await;
     let severance = rig
@@ -466,7 +462,7 @@ async fn vouched_in_survives_a_walk_back(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-over-the-cap-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_over_the_page_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     for variables in [json!({ "first": 101 }), json!({ "after": "not a cursor" })] {
         let response = rig

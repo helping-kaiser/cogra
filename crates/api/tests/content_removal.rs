@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
-use api::ratelimit::RateLimitConfig;
 use api::redaction::{self, Redaction};
 use common::l1::client::ActorKey;
 use postgres_store::PgPool;
@@ -84,10 +83,6 @@ struct Member {
     id: Uuid,
     key: ActorKey,
     token: String,
-}
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
 }
 
 async fn member(rig: &WireRig, handle: &str) -> Member {
@@ -274,7 +269,7 @@ async fn archive_units(pool: &PgPool) -> i64 {
 /// ´claim:removal:removing-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Mine", "Words.", &[]).await;
     let record = read_post(&rig, &id).await["genesisRecordId"].clone();
@@ -300,7 +295,7 @@ async fn removing_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:removal:an-unknown-record-is-not-found´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_an_unknown_record_is_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     for record in ["not-an-act", "act:nobody:7:publish"] {
         let refused = remove(&rig, &ada.token, record, true).await;
@@ -318,7 +313,7 @@ async fn removing_an_unknown_record_is_not_found(pool: PgPool) {
 /// ´claim:removal:only-the-author-removes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_someone_elses_post_is_forbidden(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let id = post(&rig, &ada, "Ada's", "Not yours.", &[]).await;
@@ -353,7 +348,7 @@ async fn removing_someone_elses_post_is_forbidden(pool: PgPool) {
 /// ´claim:removal:a-stance-is-not-removable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_a_stance_record_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let id = post(&rig, &bo, "Bo's", "Words.", &[]).await;
@@ -390,7 +385,7 @@ async fn removing_a_stance_record_is_bad_input(pool: PgPool) {
 /// ´claim:removal:a-carried-act-is-not-removed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_a_carried_act_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let prepared = rig
         .gql(
@@ -442,7 +437,7 @@ async fn removing_a_carried_act_is_bad_input(pool: PgPool) {
 /// ´claim:removal:a-removed-post-takes-no-edit´
 #[sqlx::test(migrations = "../../migrations")]
 async fn editing_a_removed_post_is_refused(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Gone", "Soon gone.", &[]).await;
     remove_post(&rig, &ada, &id).await;
@@ -460,7 +455,7 @@ async fn editing_a_removed_post_is_refused(pool: PgPool) {
 /// ´claim:removal:a-removed-comment-takes-no-edit´
 #[sqlx::test(migrations = "../../migrations")]
 async fn editing_a_removed_comment_is_refused(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let p = post(&rig, &ada, "Thread", "Talk.", &[]).await;
@@ -488,7 +483,7 @@ async fn editing_a_removed_comment_is_refused(pool: PgPool) {
 /// ´claim:removal:the-whole-chain-goes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_a_post_reduces_every_revision_and_archives_each_unit(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "First", "One.", &[]).await;
     signed_edit(&rig, &ada, &id, "Two.").await;
@@ -542,7 +537,7 @@ async fn removing_a_post_reduces_every_revision_and_archives_each_unit(pool: PgP
 /// ´claim:removal:a-removed-comment-keeps-its-replies´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_a_comment_keeps_its_replies_readable(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let cy = member(&rig, "cy").await;
@@ -571,7 +566,7 @@ async fn removing_a_comment_keeps_its_replies_readable(pool: PgPool) {
 /// ´claim:removal:a-removed-post-reads-its-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_post_reads_removal_by_author_with_its_moment(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Mine", "Words.", &[]).await;
     let before = chrono::Utc::now();
@@ -598,7 +593,7 @@ async fn a_removed_post_reads_removal_by_author_with_its_moment(pool: PgPool) {
 /// ´claim:removal:a-removed-comment-reads-its-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_comment_reads_removal_by_author(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let p = post(&rig, &ada, "Thread", "Talk.", &[]).await;
@@ -617,7 +612,7 @@ async fn a_removed_comment_reads_removal_by_author(pool: PgPool) {
 /// ´claim:removal:redacted-at-is-the-reduction-moment´
 #[sqlx::test(migrations = "../../migrations")]
 async fn record_redacted_at_is_set_on_reduction(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Mine", "Words.", &[]).await;
     let record = read_post(&rig, &id).await["genesisRecordId"].clone();
@@ -652,7 +647,7 @@ async fn record_redacted_at_is_set_on_reduction(pool: PgPool) {
 /// ´claim:removal:every-field-goes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_post_serves_every_field_redacted_and_no_gallery(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let a = asset(&rig.pool, ada.id, 0x11).await;
     let id = post(&rig, &ada, "Pictures", "Two of them.", &[a]).await;
@@ -684,7 +679,7 @@ async fn a_removed_post_serves_every_field_redacted_and_no_gallery(pool: PgPool)
 /// ´claim:removal:nothing-is-deleted´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removal_deletes_no_node_no_entity_and_no_version_row(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let a = asset(&rig.pool, ada.id, 0x21).await;
@@ -726,7 +721,7 @@ async fn removal_deletes_no_node_no_entity_and_no_version_row(pool: PgPool) {
 /// ´claim:removal:no-copy-of-the-words-remains´
 #[sqlx::test(migrations = "../../migrations")]
 async fn after_removal_no_copy_of_the_words_remains_anywhere(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Plumtitle", "Plumbody first.", &[]).await;
     let edit = rig
@@ -791,7 +786,7 @@ async fn after_removal_no_copy_of_the_words_remains_anywhere(pool: PgPool) {
 /// ´claim:removal:the-reduction-and-the-tombstone-commit-together´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_crash_between_reduction_and_tombstone_is_impossible(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Atomic", "All or nothing.", &[]).await;
     let record = read_post(&rig, &id).await["genesisRecordId"]
@@ -845,7 +840,7 @@ async fn a_crash_between_reduction_and_tombstone_is_impossible(pool: PgPool) {
 /// ´claim:removal:an-edit-in-flight-lands-reduced´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removal_during_a_pending_edit_stays_removed_when_the_edit_lands(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Settled", "Landed words.", &[]).await;
     signed_edit(&rig, &ada, &id, "Words in flight.").await;
@@ -886,7 +881,7 @@ async fn a_removal_during_a_pending_edit_stays_removed_when_the_edit_lands(pool:
 /// ´claim:removal:a-settling-post-lands-reduced´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_a_still_settling_post_marks_it_and_it_lands_reduced(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = signed_post(&rig, &ada, "Settling", "Not landed yet.", &[]).await;
     assert_eq!(read_post(&rig, &id).await["landing"]["state"], "PENDING");
@@ -919,7 +914,7 @@ async fn removing_a_still_settling_post_marks_it_and_it_lands_reduced(pool: PgPo
 /// ´claim:removal:updated-at-never-moves´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removal_never_moves_updated_at(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Edited", "Once.", &[]).await;
     signed_edit(&rig, &ada, &id, "Twice.").await;
@@ -941,7 +936,7 @@ async fn a_removal_never_moves_updated_at(pool: PgPool) {
 /// ´claim:removal:removal-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_twice_answers_the_same_and_archives_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Once", "Only once.", &[]).await;
     let first = remove_post(&rig, &ada, &id).await;
@@ -967,7 +962,7 @@ async fn removing_twice_answers_the_same_and_archives_once(pool: PgPool) {
 /// ´claim:removal:pictures-held-unless-placed-elsewhere´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_posts_pictures_are_held_unless_another_placement_shows_them(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let only_here = asset(&rig.pool, ada.id, 0x31).await;
     let shared = asset(&rig.pool, ada.id, 0x32).await;
@@ -1004,7 +999,7 @@ async fn a_removed_posts_pictures_are_held_unless_another_placement_shows_them(p
 /// ´claim:removal:a-re-upload-mints-fresh´
 #[sqlx::test(migrations = "../../migrations")]
 async fn re_uploading_a_removed_picture_mints_a_fresh_live_asset(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let uploaded = rig
         .upload_media_raw(&ada.token, &rig::photo_with_location())
@@ -1071,7 +1066,7 @@ async fn re_uploading_a_removed_picture_mints_a_fresh_live_asset(pool: PgPool) {
 /// ´claim:removal:a-removed-post-leaves-search´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_post_leaves_search(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Quincefield notes", "About quinces.", &[]).await;
     const SEARCH: &str = r#"query($query: String!) {
@@ -1104,7 +1099,7 @@ async fn a_removed_post_leaves_search(pool: PgPool) {
 /// ´claim:removal:a-removed-comment-is-still-structure´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_stance_still_lands_on_a_removed_comment(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let p = post(&rig, &ada, "Thread", "Talk.", &[]).await;
@@ -1140,7 +1135,7 @@ async fn a_stance_still_lands_on_a_removed_comment(pool: PgPool) {
 /// ´claim:removal:a-reply-to-a-removed-comment-is-accepted´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reply_to_a_removed_comment_is_accepted(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let p = post(&rig, &ada, "Thread", "Talk.", &[]).await;
@@ -1159,7 +1154,7 @@ async fn a_reply_to_a_removed_comment_is_accepted(pool: PgPool) {
 /// ´claim:removal:an-account-sweep-keeps-by-author´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_account_sweep_over_a_removed_post_keeps_by_author(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let id = post(&rig, &ada, "Mine", "Words.", &[]).await;
     remove_post(&rig, &ada, &id).await;
@@ -1199,7 +1194,7 @@ async fn an_account_sweep_over_a_removed_post_keeps_by_author(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn redaction_holds_one_connection_per_act(options: PgPoolOptions, connect: PgConnectOptions) {
     let pool = options.connect_with(connect.clone()).await.expect("pool");
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let a = asset(&rig.pool, ada.id, 0x41).await;
     let first = post(&rig, &ada, "One", "First.", &[a]).await;

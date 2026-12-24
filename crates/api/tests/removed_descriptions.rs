@@ -8,7 +8,6 @@
 
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
-use api::ratelimit::RateLimitConfig;
 use common::l1::client::ActorKey;
 use postgres_store::PgPool;
 use serde_json::{Value, json};
@@ -61,10 +60,6 @@ struct Member {
     key: ActorKey,
     email: String,
     token: String,
-}
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
 }
 
 async fn member(rig: &WireRig, handle: &str) -> Member {
@@ -308,7 +303,7 @@ async fn delete_with_content(rig: &WireRig, m: &Member) {
 /// ´claim:removal:a-removed-posts-descriptions-go´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_posts_picture_descriptions_go_with_its_words(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let picture = asset(&rig, ada.id, 1).await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;
@@ -346,7 +341,7 @@ async fn a_removed_posts_picture_descriptions_go_with_its_words(pool: PgPool) {
 /// ´claim:removal:a-removed-comments-descriptions-go´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_comments_picture_descriptions_go_with_its_words(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let bos_picture = asset(&rig, bo.id, 1).await;
@@ -388,7 +383,7 @@ async fn a_removed_comments_picture_descriptions_go_with_its_words(pool: PgPool)
 /// ´claim:removal:one-revisions-descriptions-go-alone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn removing_one_revision_clears_that_revisions_descriptions_alone(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let picture = asset(&rig, ada.id, 1).await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;
@@ -416,7 +411,7 @@ async fn removing_one_revision_clears_that_revisions_descriptions_alone(pool: Pg
 /// ´claim:removal:no-copy-of-a-description-remains´
 #[sqlx::test(migrations = "../../migrations")]
 async fn after_removal_only_the_archive_holds_a_description(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let picture = asset(&rig, ada.id, 1).await;
     let id = post(&rig, &ada, picture, "A quincewort in bloom").await;
@@ -447,7 +442,7 @@ async fn after_removal_only_the_archive_holds_a_description(pool: PgPool) {
 /// ´claim:deletion:content-level-clears-the-descriptions´
 #[sqlx::test(migrations = "../../migrations")]
 async fn content_level_clears_every_picture_description(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
     let bos_picture = asset(&rig, bo.id, 1).await;
@@ -474,7 +469,7 @@ async fn content_level_clears_every_picture_description(pool: PgPool) {
 /// ´claim:deletion:identity-only-keeps-the-descriptions´
 #[sqlx::test(migrations = "../../migrations")]
 async fn identity_only_keeps_the_picture_descriptions(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let picture = asset(&rig, ada.id, 1).await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;

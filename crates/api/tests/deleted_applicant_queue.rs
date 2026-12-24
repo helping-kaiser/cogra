@@ -9,7 +9,7 @@ use api::deletion;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig, OnboardingError};
-use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use api::ratelimit::SigningRateLimit;
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::NodeId;
@@ -41,10 +41,6 @@ const APPROVE: &str = "mutation($input: ApproveApplicantsInput!) {
         userErrors { code field message }
     }
 }";
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 fn no_errors(payload: &Value) {
     assert_eq!(payload["userErrors"], json!([]), "refused: {payload}");
@@ -338,7 +334,7 @@ async fn approval_traces(rig: &WireRig, voucher: Uuid, account: Uuid) -> [i64; 4
 /// ´claim:onboarding:a-deleted-applicant-leaves-every-vouch-surface´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_applicant_leaves_every_vouch_surface(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let ana = member(&rig, "ana").await;
@@ -407,7 +403,7 @@ async fn a_deleted_applicant_leaves_every_vouch_surface(pool: PgPool) {
 /// ´claim:onboarding:approving-a-deleted-applicant-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn approving_a_deleted_applicant_is_refused_before_anything_is_charged(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let noa = registered_and_asked(&rig, &mira, &kel, "noa").await;
@@ -452,7 +448,7 @@ async fn approving_a_deleted_applicant_is_refused_before_anything_is_charged(poo
 /// ´claim:onboarding:an-execution-under-the-lock-refuses-a-racing-approval´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_execution_under_the_lock_refuses_a_racing_approval(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let noa = registered_and_asked(&rig, &mira, &kel, "noa").await;
@@ -528,7 +524,7 @@ async fn an_execution_under_the_lock_refuses_a_racing_approval(pool: PgPool) {
 /// ´claim:onboarding:an-approval-racing-an-immediate-deletion-reads-unknown´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_racing_an_immediate_deletion_reads_unknown(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ana = member(&rig, "ana").await;
     let link: Uuid = rig
         .gql(
@@ -639,7 +635,7 @@ async fn an_approval_racing_an_immediate_deletion_reads_unknown(pool: PgPool) {
 /// ´claim:onboarding:a-deletion-in-its-grace-leaves-the-applicant-approvable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deletion_in_its_grace_leaves_the_applicant_approvable(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let noa = registered_and_asked(&rig, &mira, &kel, "noa").await;
