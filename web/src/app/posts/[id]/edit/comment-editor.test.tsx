@@ -839,6 +839,25 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
 // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:133):
 // the batch this edit prepared, never a second prepare beside it.
 describe("CommentEditor — Retry after a signing that did not answer", () => {
+  // CommentEdit.md:127: "Sign the edit refuses a second press until the signing
+  // answers", from the press itself, while the key is still being looked up.
+  it("a_second_press_before_the_first_has_read_the_key_signs_nothing_more", async () => {
+    let prepares = 0;
+    prepared(() => {
+      prepares += 1;
+    });
+    const { signer, onSigned } = draw(comment());
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    fireEvent.click(save());
+    await waitFor(() => expect(onSigned).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(prepares).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
   it("asks the first batch again: prepareCommentEdit runs once and the edit is taken", async () => {
     let prepares = 0;
     prepared(() => {

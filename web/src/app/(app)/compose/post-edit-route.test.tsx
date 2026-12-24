@@ -2766,6 +2766,21 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
   });
 
+  // EditCompose.md:67 refuses a second press; so does the press itself, while the
+  // key is still being looked up.
+  it("a_second_press_before_the_first_has_read_the_key_signs_nothing_more", async () => {
+    const asked = prepared();
+    const signer = draw();
+    await press();
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(asked.edits).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
   // EditCompose.md:89: Retry asks what became of it, never a second edit; an
   // answer that says nothing new keeps the sentence.
   it("retry_asks_the_same_signing_and_an_unreachable_server_keeps_the_line", async () => {
