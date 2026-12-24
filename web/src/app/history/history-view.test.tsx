@@ -675,6 +675,44 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t8"))).toHaveTextContent(/^@tobias$/);
   });
 
+  it("a_tag_cards_mark_row_leads_with_the_named_thing_past_three_removed_ones", async () => {
+    // FeedTagShapes.md:23 with :21: the named thing is outside the three rows the
+    // card reads, so its cover comes with the read of the named thing itself.
+    const post = (id: string, cover: string | null) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        content: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        attachments:
+          cover === null
+            ? []
+            : [{ __typename: "MediaAttachment", url: cover, status: "NORMAL", mimeType: "image/jpeg", coverMedia: null }],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    });
+    serveHistory(() =>
+      page([
+        {
+          node: {
+            ...tagNode("t9", "mudflats", false),
+            taggedContent: [post("p41", null), post("p42", null), post("p43", null)],
+            taggedContentCount: 4,
+            newestUnremovedContent: post("p44", "/media/pier.jpg"),
+          },
+          firstSeenAt: hoursAgo(1),
+        },
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    const row = screen.getByTestId(byNode("history.tagCard.glimpse", "t9")).firstElementChild!;
+    expect(row.children).toHaveLength(3);
+    expect(row.firstElementChild!.querySelector("img")?.getAttribute("src")).toBe("/media/pier.jpg");
+  });
+
   it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
     // History.md:169: on History's OWN list, not only its search, the card
     // stands and history.tagCard.leftOut reads the count in the glimpse's

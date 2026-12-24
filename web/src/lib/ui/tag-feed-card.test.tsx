@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
@@ -11,6 +11,7 @@ import { expectLineYieldsHandle, LONG_HANDLE } from "@/test/names";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
 import { CarriedSnackbar } from "./carried-snackbar";
+import { NodeMark } from "./node-mark";
 import { TagFeedCard, reachesThrough } from "./tag-feed-card";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
@@ -35,7 +36,7 @@ type Row = {
     readonly id: string;
     readonly title: { readonly value: string | null; readonly status: string };
     readonly content: { readonly value: string | null; readonly status: string };
-    readonly attachments: readonly [];
+    readonly attachments: readonly { readonly url: string; readonly status: string; readonly mimeType: string }[];
     readonly author: { readonly id: string; readonly handle: string };
     readonly createdAt: string;
   };
@@ -276,6 +277,72 @@ describe.each(["feed", "history"] as const)("TagFeedCard's count past its three 
     expect(screen.getByTestId(at("nothing"))).toBeInTheDocument();
     expect(screen.queryByTestId(at("leftOut"))).toBeNull();
     expect(screen.queryByTestId(at("glimpse"))).toBeNull();
+  });
+});
+
+// FeedTagShapes.md:23, "ALWAYS feed.tagCard's glimpse leads with the newest
+// thing's cover GIVEN the newest is a picture post", read with :21, whose newest
+// is the newest thing that still stands: the named thing's mark is the first.
+describe.each(["feed", "history"] as const)("TagFeedCard's leading mark, on %s", (host) => {
+  /** A picture post, its cover named after it; a removed one keeps none. */
+  const picture = (id: string, removed = false): Row => ({
+    node: {
+      __typename: "Post",
+      id,
+      title: { value: removed ? null : `Title ${id}`, status: removed ? "REDACTED" : "NORMAL" },
+      content: { value: null, status: removed ? "REDACTED" : "NORMAL" },
+      attachments: removed ? [] : [{ url: `/media/${id}.jpg`, status: "NORMAL", mimeType: "image/jpeg" }],
+      author: { id: `u-${id}`, handle: "ada" },
+      createdAt: new Date().toISOString(),
+    },
+  });
+  const draw = (things: readonly Row[]) =>
+    renderWithProviders(
+      <TagFeedCard
+        topic={{ ...TOPIC, ...carriedBy(things) }}
+        from={host}
+        testId="tag"
+        node={{ path: `${host}.tagCard`, key: "t1" }}
+        onLinkCopied={() => {}}
+      />,
+    );
+  const row = () => screen.getByTestId(`${host}.tagCard.glimpse`).firstElementChild!;
+  /** The row's marks in order: a cover by its address, a removed thing's empty tile as "removed". */
+  const marks = () =>
+    [...row().children].map((tile) =>
+      tile.childNodes.length === 0 ? "removed" : tile.querySelector("img")?.getAttribute("src"),
+    );
+  const named = () => screen.getByTestId(`${host}.tagCard.glimpse.newest`).textContent;
+
+  it("is the named thing's where the newest was removed", () => {
+    draw([picture("a", true), picture("b"), picture("c")]);
+    expect(named()).toBe("Title b");
+    expect(marks()).toEqual(["/media/b.jpg", "removed", "/media/c.jpg"]);
+  });
+
+  it("is the named thing's where only the third still stands", () => {
+    draw([picture("a", true), picture("b", true), picture("c")]);
+    expect(named()).toBe("Title c");
+    expect(marks()).toEqual(["/media/c.jpg", "removed", "removed"]);
+  });
+
+  it("is the named thing's where the three newest were removed, and three marks stand", () => {
+    draw([picture("a", true), picture("b", true), picture("c", true), picture("d"), picture("e")]);
+    expect(named()).toBe("Title d");
+    expect(marks()).toEqual(["/media/d.jpg", "removed", "removed"]);
+  });
+
+  it("leaves the row to the character where the newest still stands", () => {
+    draw([picture("a"), picture("b", true), picture("c")]);
+    const drawn = row().outerHTML;
+    const { container } = render(
+      <span className="flex flex-none gap-1">
+        <NodeMark kind="post" src="/media/a.jpg" />
+        <NodeMark kind="post" src={null} redacted />
+        <NodeMark kind="post" src="/media/c.jpg" />
+      </span>,
+    );
+    expect(drawn).toBe(container.innerHTML);
   });
 });
 

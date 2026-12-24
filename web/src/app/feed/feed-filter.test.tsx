@@ -823,6 +823,43 @@ describe("the feed filter", () => {
     });
   });
 
+  // FeedTagShapes.md:23 with :21: the named thing is outside the three rows the
+  // card reads, so its cover comes with the read of the named thing itself.
+  it("a tag card's row leads with the named thing's cover past three removed ones", async () => {
+    const thing = (id: string, cover: string | null) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        content: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        attachments:
+          cover === null
+            ? []
+            : [{ __typename: "MediaAttachment", url: cover, status: "NORMAL", mimeType: "image/jpeg", coverMedia: null }],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: "2026-10-27T10:00:00Z",
+      },
+    });
+    writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, kinds: ["topics"] });
+    server.use(
+      ...rankedFeed(
+        [
+          tag("t4", "oldpier", {
+            taggedContent: [thing("p41", null), thing("p42", null), thing("p43", null)],
+            taggedContentCount: 4,
+            newestUnremovedContent: thing("p44", "/media/pier.jpg"),
+          }),
+        ],
+        reads(),
+      ),
+    );
+    renderFeed();
+    const row = (await screen.findByTestId(byNode("feed.tagCard.glimpse", "t4"))).firstElementChild!;
+    expect(row.children).toHaveLength(3);
+    expect(row.firstElementChild!.querySelector("img")?.getAttribute("src")).toBe("/media/pier.jpg");
+  });
+
   describe("restored pages", () => {
     it("come back under the filter they were made under, the trigger reading it", async () => {
       const r = reads();
