@@ -359,7 +359,7 @@ fn wrong_code_for(right: &str) -> String {
     }
 }
 
-const PASSWORD: &str = "a strong password";
+const PASSWORD: &str = rig::MEMBER_PASSWORD;
 
 /// Neither proof alone moves the stored address; the change applies on
 /// the second one whichever side it arrives from. Both orders are run in

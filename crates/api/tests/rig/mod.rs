@@ -302,7 +302,7 @@ pub struct WireRig {
     pub slice_reads: SliceReadLog,
 }
 
-/// The password every `WireRig::seed_member` account logs in with.
+/// The password every seeded member logs in with.
 pub const MEMBER_PASSWORD: &str = "a strong password";
 
 impl WireRig {
