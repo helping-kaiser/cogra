@@ -212,9 +212,14 @@ interface ProfileChangeProgress {
     /**
      * This device retires the staged writes: nothing of them can be signed any
      * more, so the row keeps what a fresh signing needs in their place. Called
-     * BEFORE their material is let go.
+     * BEFORE their material is let go, which only an answer of true allows: while
+     * this waited, another account may have become the active one, whose custody
+     * the material would be sought in. The row then keeps asking the staged writes.
      */
-    suspend fun retired(kept: ProfileChangeKept) = kept(kept)
+    suspend fun retired(kept: ProfileChangeKept): Boolean {
+        kept(kept)
+        return true
+    }
 }
 
 @Singleton
@@ -402,6 +407,7 @@ class ProfileChanges @Inject constructor(
         private var retry: DidntSignRetry = DidntSignRetry.None
         private var entry: InFlightDidntSign? = null
         private var written = false
+        private val pressing = Owner(owner)
 
         val progress = object : ProfileChangeProgress {
             override suspend fun kept(kept: ProfileChangeKept) =
@@ -410,7 +416,13 @@ class ProfileChanges @Inject constructor(
             override suspend fun staged(writeIds: List<String>, kept: ProfileChangeKept) =
                 keep(DidntSignRetry.Staged(writeIds, kept.content()))
 
-            override suspend fun retired(kept: ProfileChangeKept) = ops.withLock { replace(afresh(kept)) }
+            override suspend fun retired(kept: ProfileChangeKept): Boolean = ops.withLock {
+                val asked = retry
+                if (!pressing.holds()) return@withLock false
+                replace(afresh(kept))
+                // Writing the row down is a wait too: read last, right before the material goes.
+                pressing.holds().also { holds -> if (!holds) replace(asked) }
+            }
         }
 
         private fun afresh(kept: ProfileChangeKept): DidntSignRetry =
