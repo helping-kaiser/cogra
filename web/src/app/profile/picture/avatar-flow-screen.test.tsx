@@ -3,19 +3,26 @@
 
 import { createHash } from "node:crypto";
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { UserError } from "@/lib/api/outcome";
+import { avatarExpectation } from "@/lib/compose/payload-expectation";
+import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { readSignedProfile } from "@/lib/profile/signed-profile";
 import { createTokenStore } from "@/lib/session/token-store";
+import { expectation, profileUpdate } from "@/lib/signing/intent";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
+import { stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
@@ -632,5 +639,300 @@ describe("the crop holds while the last change settles", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByTestId("avatarCrop.settling")).toBeNull();
     expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+  });
+});
+
+// SealSigning.md:31, SigningAfterClose.md:27: Retry asks the same signing
+// again. A second change prepared beside a first that may still land is
+// signed, and paid for, twice.
+describe("the seal's Retry asks the same signing again", () => {
+  type Answer = (ids: readonly string[]) => WriteResult[];
+  const lost: Answer = (ids) => ids.map((id) => ({ kind: "failed", id, cause: new Error("no answer") }));
+  const done: Answer = (ids) => ids.map((id) => ({ kind: "done", id, state: "RELAYING" }));
+  const refusedAs =
+    (code: UserError["code"]): Answer =>
+    (ids) =>
+      ids.map((id) => ({ kind: "refused", id, errors: [{ code, message: "", field: null }] }));
+
+  /** The prepares, each staging a write of its own: w1, w2, … */
+  function prepares() {
+    const named: unknown[] = [];
+    server.use(
+      gqlLink.mutation("PrepareProfileUpdate", ({ variables }) => {
+        named.push((variables as { input: { avatarMediaId?: string } }).input.avatarMediaId);
+        return HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: `w${named.length}`,
+                  family: "REGISTRATION",
+                  canonicalProposal: "cHJvcG9zYWw=",
+                  gcAfterEpochs: 8,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    return named;
+  }
+
+  /** The seal over m-9, its first signing left with no answer: the fault line stands. */
+  async function atTheFault(again: Answer) {
+    installEncoder();
+    holdPicture(face());
+    server.use(myProfileHandler(), uploadHandler("m-9"));
+    const named = prepares();
+    const signed: string[] = [];
+    const signAgain = vi.fn(async (ids: readonly string[]) => again(ids));
+    draw(
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => {
+          signed.push(staged.id);
+          return signed.length === 1 ? lost([staged.id])[0]! : done([staged.id])[0]!;
+        }),
+        signAgain,
+      }),
+    );
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
+    await screen.findByTestId("avatar-seal-retry");
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+    return { named, signed, signAgain };
+  }
+  const retry = () => fireEvent.click(screen.getByTestId("avatar-seal-retry"));
+  const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+  it("a_change_that_lands_on_retry_is_taken_and_never_prepared_twice", async () => {
+    const { named, signed, signAgain } = await atTheFault(done);
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(signAgain).toHaveBeenCalledWith(["w1"], expect.anything());
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+    expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  it("a_retry_with_no_answer_keeps_the_same_signing_for_the_next_retry", async () => {
+    const { named, signed, signAgain } = await atTheFault(lost);
+    retry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settled();
+    fireEvent.click(await screen.findByTestId("avatar-seal-retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(2));
+    await settled();
+    expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"], ["w1"]]);
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+  });
+
+  it("a_change_nothing_of_which_can_land_is_prepared_afresh_once", async () => {
+    server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(named).toEqual(["m-9", "m-9"]);
+    expect(signed).toEqual(["w1", "w2"]);
+  });
+
+  it("a_refused_ask_over_an_approval_the_server_holds_unconfirmed_prepares_nothing", async () => {
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    retry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settled();
+    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+  });
+
+  // AvatarSeal.md:95: the seal closes, the feed's card stands, never the bug notice.
+  it("a_change_that_expired_closes_the_seal_and_prepares_nothing", async () => {
+    server.use(stagedWriteState("EXPIRED"));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("STAGED_WRITE_EXPIRED"));
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+  });
+
+  /** Back to the crop, Next again: the picture goes up anew, as another asset. */
+  async function framedAnew() {
+    server.use(uploadHandler("m-10"));
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    await waitFor(() => expect(screen.queryByTestId("avatar-seal-sign")).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId("avatarSeal.gate")).toBeNull());
+  }
+
+  it("a_picture_framed_anew_is_signed_as_its_own_change_never_as_the_first_one", async () => {
+    server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+    const { named, signed, signAgain } = await atTheFault(done);
+    await framedAnew();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(named).toEqual(["m-9", "m-10"]);
+    expect(signed).toEqual(["w1", "w2"]);
+    expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-10", url: "https://media.test/m-10.webp" } });
+  });
+
+  // AvatarSeal.md:83, AvatarCrop.md:25: one change is in flight at a time.
+  it("a_picture_framed_anew_while_the_first_may_be_landing_prepares_nothing_and_holds_the_crop", async () => {
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    const { named, signed, signAgain } = await atTheFault(done);
+    await framedAnew();
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatarCrop.settling.line")).toHaveTextContent(
+      "Your last change is still settling.",
+    );
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+    expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+  });
+
+  it("a_seal_closed_after_its_attempt_was_retired_leaves_a_row_without_the_retired_writes", async () => {
+    const idb = new IDBFactory();
+    resetDidntSignForTests(() => idb);
+    server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+    const { signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    let answer!: () => void;
+    const out = new Promise<void>((resolve) => (answer = resolve));
+    let asked = 0;
+    server.use(
+      gqlLink.mutation("PrepareProfileUpdate", async () => {
+        asked += 1;
+        await out;
+        return HttpResponse.error();
+      }),
+    );
+    retry();
+    await waitFor(() => expect(asked).toBe(1));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    answer();
+    await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+    const [row] = await listDidntSignRows("u1");
+    expect(row!.retry).toMatchObject({ kind: "unstaged", payload: { data: { asset: { mediaId: "m-9" } } } });
+  });
+
+  it("a_seal_closed_while_its_retry_asks_leaves_a_row_that_asks_the_same_writes", async () => {
+    const idb = new IDBFactory();
+    resetDidntSignForTests(() => idb);
+    let answer!: () => void;
+    const out = new Promise<void>((resolve) => (answer = resolve));
+    const { signAgain } = await atTheFault(lost);
+    signAgain.mockImplementation(async (ids) => {
+      await out;
+      return lost(ids);
+    });
+    retry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    answer();
+    await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+    const [row] = await listDidntSignRows("u1");
+    expect(row!.retry).toMatchObject({ kind: "staged", writeIds: ["w1"] });
+  });
+});
+
+// AvatarSeal.md:25: Sign the change refuses a second press until the signing answers.
+it("a_second_press_before_the_first_has_read_the_key_prepares_and_signs_nothing_more", async () => {
+  installEncoder();
+  holdPicture(face());
+  const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
+  server.use(myProfileHandler(), uploadHandler("m-9"), capturingPrepare(seen));
+  const store = fakeIdentityStore({ keyOnDevice: true });
+  const signer = fakeWriteSigner();
+  renderWithProviders(<AvatarFlowScreen store={store} />, { store: signedInStore(), writeSigner: signer });
+  fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+  await screen.findByTestId("avatar-seal");
+  await waitFor(() => expect(screen.queryByTestId("avatarSeal.gate")).toBeNull());
+  const key = holdKeyRead(store);
+  fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+  fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+  await act(() => key.answer());
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+  expect(seen.calls).toBe(1);
+  expect(signer.signStaged).toHaveBeenCalledTimes(1);
+});
+
+// The change's payload binds to the profile's own id: without it the device
+// refuses what it is asked to sign, so the id is read before anything is asked.
+describe("a press after the profile's read failed", () => {
+  async function pressAfterAFailedRead(answers: () => boolean) {
+    installEncoder();
+    holdPicture(face());
+    const seen = { calls: 0 } as { input?: Record<string, unknown>; calls: number };
+    const reads = { count: 0 };
+    server.use(
+      gqlLink.query("MyProfile", () => {
+        reads.count += 1;
+        if (!answers()) return HttpResponse.error();
+        const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              handle: "ada",
+              displayName: text("Ada"),
+              bio: text(null),
+              websiteUrl: text(null),
+              avatar: null,
+            },
+          },
+        });
+      }),
+      uploadHandler("m-9"),
+      capturingPrepare(seen),
+    );
+    const signer = draw();
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    await screen.findByTestId("avatar-seal");
+    await waitFor(() => expect(reads.count).toBe(1));
+    return { signer, seen, reads };
+  }
+
+  it("reads_it_again_and_signs_the_change_for_that_profile", async () => {
+    let up = false;
+    const { signer, seen } = await pressAfterAFailedRead(() => up);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    up = true;
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(seen.input).toEqual({ avatarMediaId: "m-9" });
+    const [, expected] = vi.mocked(signer.sign).mock.calls[0]!;
+    expect(expected).toEqual(
+      expectation([
+        profileUpdate(
+          avatarExpectation(
+            "u1",
+            { mediaId: "m-9" },
+            new Map([["m-9", { digest: ENCODED_DIGEST, uploadDigest: ENCODED_DIGEST, mime: "image/webp" }]]),
+          ),
+        ),
+      ]),
+    );
+  });
+
+  it("prepares_nothing_while_the_read_gets_no_answer", async () => {
+    const { signer, seen, reads } = await pressAfterAFailedRead(() => false);
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatar-seal-offline")).toHaveTextContent("That didn't send. Try again.");
+    expect(reads.count).toBe(2);
+    expect(seen.calls).toBe(0);
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 });

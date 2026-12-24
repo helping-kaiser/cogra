@@ -3565,3 +3565,132 @@ it("a_refused_signing_whose_standing_read_is_answered_internal_says_that_answers
   fireEvent.click(sign());
   expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
 });
+
+// DiscardConfirm.md: Nothing is kept. The feed's Resume signs every staged
+// write this browser still holds material for, so a discarded edit keeps none.
+describe("PostEditRoute — a discarded edit can no longer be signed", () => {
+  beforeEach(() => push.mockClear());
+
+  it("discard_lets_go_of_the_staged_attempt_before_it_leaves", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
+    const store = fakeIdentityStore({ keyOnDevice: true, handshakeIds: ["w-other"] });
+    const cleared = vi.spyOn(store, "clearHandshake");
+    draw({
+      store,
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => {
+          await store.saveHandshake(staged.id, null as never);
+          return { kind: "failed" as const, id: staged.id, cause: new Error("offline") };
+        }),
+      }),
+    });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await screen.findByText("That didn't send. Try again.");
+    expect(await store.handshakeIds()).toEqual(["w-other", "w0"]);
+    fireEvent.click(screen.getByTestId("postEdit.header.leave"));
+    fireEvent.click(screen.getByTestId("post-edit-discard-confirm-discard"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    // The edit's own write alone, and before the way out.
+    expect(await store.handshakeIds()).toEqual(["w-other"]);
+    expect(cleared.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
+  });
+});
+
+// EditCompose.md:85, NetworkError.md:11: still working reads with nothing free
+// to change.
+describe("PostEditRoute — nothing stands open over an edit that signs", () => {
+  beforeEach(() => {
+    push.mockClear();
+    installEncoder();
+  });
+
+  /** An edit over two pictures whose signing answers `offline` when told. */
+  function overPictures() {
+    const sent: { attachments: { mediaId: string }[]; sensitive: boolean }[] = [];
+    serve(editablePost({ attachments: [attachment("m-1"), attachment("m-2")] }));
+    server.use(
+      gqlLink.mutation("PreparePostEdit", ({ variables }) => {
+        sent.push(variables.input as never);
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+      stagedWriteState("AWAITING_APPROVAL"),
+    );
+    const out: { answer: (() => void) | null } = { answer: null };
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              out.answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+            }),
+        ),
+      }),
+    });
+    return { sent, out, ids: () => sent.map((input) => input.attachments.map((entry) => entry.mediaId)) };
+  }
+
+  it("a_crop_opened_over_a_held_press_closes_when_the_signing_starts", async () => {
+    const bytes = uploads();
+    const { out, ids } = overPictures();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await cropOneMore();
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("post-edit-crop")).toBeNull());
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+    // The picture in that crop never joined the edit.
+    expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
+  });
+
+  it("a_sheet_opened_over_a_held_press_closes_when_the_signing_starts_and_changes_nothing", async () => {
+    const bytes = uploads();
+    const { sent, out, ids } = overPictures();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    fireEvent.click(screen.getByLabelText("Manage the 3 pictures"));
+    expect(screen.getByTestId("postEdit.pickedSheet")).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId("postEdit.pickedSheet")).not.toHaveAttribute("open"));
+    // A tap that still reaches the sheet on its way out changes nothing.
+    const remove = screen.queryByTestId(byNode("postEdit.pickedSheet.picture.remove", "1"));
+    if (remove !== null) fireEvent.click(remove);
+    expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    expect(sent[0]!.sensitive).toBe(false);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+  });
+
+  it("a_crop_raised_while_the_edit_signs_adds_its_picture_only_once_the_edit_is_free", async () => {
+    const bytes = uploads();
+    const { out, ids } = overPictures();
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "New title" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    // The picker was open at the press; its picture is screened under the lock.
+    await pickInto("post-edit-add-pictures-input", [picture("late.jpg")]);
+    fireEvent.click(await screen.findByTestId("composeCrop.next"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    expect(bytes.calls()).toBe(0);
+    expect(ids()).toEqual([["m-1", "m-2"]]);
+    out.answer!();
+    await waitFor(() => {
+      fireEvent.click(screen.getByTestId("composeCrop.next"));
+      expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
+    });
+    await waitFor(() => expect(bytes.calls()).toBe(1));
+  });
+});
