@@ -9,6 +9,7 @@ import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.map
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.removal.removalMark
 import com.cogra.domain.saved.postTitle
 import com.cogra.domain.stance.KEPT_A_COMMENT
@@ -23,6 +24,7 @@ import com.cogra.network.graphql.KeptPickCommentQuery
 import com.cogra.network.graphql.KeptPickPostQuery
 import com.cogra.network.graphql.KeptPickProfileQuery
 import com.cogra.network.graphql.type.FieldModerationStatus
+import com.cogra.network.graphql.type.RemovalAgent
 import com.cogra.network.toDomain
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,7 +71,16 @@ private val REDACTED = FieldModerationStatus.REDACTED
 /** ` — @ada`, or nothing where the author is unknown. */
 private fun byline(handle: String?): String = handle?.let { " — @$it" }.orEmpty()
 
-/** A post's row: its title (or B11's stand-in) and its author, its cover as the tile. */
+/**
+ * The mark a removed or redacted target wears in place of its live preview
+ * (KeptPicksReview.md:13-17). A redaction takes the whole record's payload, so
+ * one REDACTED field says the target is gone; with no agent named it reads the
+ * author's words, as every removal read without one does.
+ */
+private fun goneMark(by: RemovalAgent?, redacted: Boolean): String? =
+    removalMark(by?.toDomain()) ?: REMOVED_BY_AUTHOR.takeIf { redacted }
+
+/** A post's row: its title (or B11's stand-in) and its author, its cover as the tile — none once it is gone. */
 internal fun postPreview(post: KeptPickPostQuery.Post): KeptPreview {
     val handle = post.author?.handle
     val title = postTitle(
@@ -82,14 +93,17 @@ internal fun postPreview(post: KeptPickPostQuery.Post): KeptPreview {
     val cover = when {
         lead == null -> null
         lead.mimeType.startsWith("video/") -> lead.coverMedia?.takeIf { it.status != REDACTED }?.url
-        lead.status == REDACTED -> null
         else -> lead.url
     }
+    val redacted = post.title.status == REDACTED ||
+        post.content.status == REDACTED ||
+        post.attachments.any { it.status == REDACTED }
+    val removed = goneMark(post.removal?.by, redacted)
     return KeptPreview(
         kind = StanceKind.POST,
         name = "$title${byline(handle)}",
-        src = cover,
-        removed = removalMark(post.removal?.by?.toDomain()),
+        src = cover.takeIf { removed == null },
+        removed = removed,
     )
 }
 
@@ -100,7 +114,7 @@ internal fun commentPreview(comment: KeptPickCommentQuery.Comment): KeptPreview 
     return KeptPreview(
         kind = StanceKind.COMMENT,
         name = "${first.ifEmpty { KEPT_A_COMMENT }}${byline(comment.author?.handle)}",
-        removed = removalMark(comment.removal?.by?.toDomain()),
+        removed = goneMark(comment.removal?.by, comment.content.status == REDACTED),
     )
 }
 
