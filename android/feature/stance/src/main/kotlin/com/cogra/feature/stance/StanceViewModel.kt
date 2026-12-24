@@ -1339,6 +1339,9 @@ class StanceViewModel @Inject constructor(
                 failed = false,
                 refused = false,
                 needsKey = false,
+                // An older act's line that is still waiting to be said was true before this one only.
+                confirmation = null,
+                walkedBack = null,
                 taken = true,
                 pad = PadMode.CLOSED,
                 pick = StancePair.Origin,
@@ -1364,11 +1367,7 @@ class StanceViewModel @Inject constructor(
     }
 
     /** One more act of [target] was taken: its number, the newest until the next ([acts]). */
-    private fun newestAct(target: StanceTarget): Long {
-        val act = (acts[target] ?: 0L) + 1
-        acts[target] = act
-        return act
-    }
+    private fun newestAct(target: StanceTarget): Long = ((acts[target] ?: 0L) + 1).also { acts[target] = it }
 
     /**
      * Shows where [pick] leaves the bundle as the standing, the moment its
