@@ -5,7 +5,9 @@ import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ReaderStanding
+import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.severance
@@ -55,6 +57,16 @@ class StanceRetrySameSigningTest {
     private val identity = FakeIdentityStore().apply { seed = actor.seed() }
     private val sealer = SealingWriteRepository(actor)
     private val host = AnswerLosingWriteRepository(sealer)
+
+    /** [host], whose staged-write reads a test can hold open. */
+    private val asked = object : WriteRepository by host {
+        var readGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            readGate?.await()
+            return host.stagedWrite(id)
+        }
+    }
     private val session = signedInSession()
 
     /** Every attempt the device keeps, shared by every holder as the app's singleton is. */
@@ -113,7 +125,7 @@ class StanceRetrySameSigningTest {
 
     private fun viewModel() = StanceViewModel(
         stances = stances,
-        signer = WriteSigner(host, identity),
+        signer = WriteSigner(asked, identity),
         identity = identity,
         signals = StanceSignals(),
         account = account,
@@ -121,7 +133,7 @@ class StanceRetrySameSigningTest {
         standing = ReaderStanding(),
         borrowed = FakeBorrowedStanceRepository(),
         tokens = session,
-        stagedWrites = host,
+        stagedWrites = asked,
         attempts = attempts,
     )
 
@@ -425,6 +437,182 @@ class StanceRetrySameSigningTest {
         assertThat(stances.staged).containsExactly(PICK, PICK)
         assertThat(first.entry().confirmation).isNotNull()
         assertThat(second.entry().confirmation).isNotNull()
+    }
+
+    // -- A Retry never stages afresh while its first try may have landed (PadFailed.md:57
+    // "the server is asked what became of the attempt before anything is signed AND NEVER a
+    // second pick is signed"), whichever other holder pressed the same target --
+
+    /**
+     * Two holders press the same target at once: the first is still preparing, and the
+     * second's approval lost its answer. [preparing] lets the first go on.
+     */
+    private class Pressed(
+        val first: StanceViewModel,
+        val second: StanceViewModel,
+        val preparing: CompletableDeferred<Unit>,
+    )
+
+    private fun pressedAtOnce(): Pressed {
+        val pressed = Pressed(opened(), opened(), CompletableDeferred())
+        stances.gate = pressed.preparing
+        pressed.first.set()
+        host.loseApproves = 1
+        pressed.second.set()
+        assertThat(pressed.second.entry().failed).isTrue()
+        assertThat(stances.staged).containsExactly(PICK)
+        return pressed
+    }
+
+    @Test
+    fun theRetryOfAPressBesideOneStillSigningAsksItsOwnRecord() = runTest(dispatcher) {
+        val pressed = pressedAtOnce()
+
+        pressed.second.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.read).containsExactly("w1")
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(pressed.second.entry().failed).isFalse()
+        pressed.preparing.complete(Unit)
+        settle()
+        assertThat(host.approved).containsExactly("w1", "w2")
+    }
+
+    @Test
+    fun theRetryOfAPressBesideOneThatLandedSinceAsksItsOwnRecord() = runTest(dispatcher) {
+        val pressed = pressedAtOnce()
+        pressed.preparing.complete(Unit)
+        settle()
+        assertThat(pressed.first.entry().confirmation).isNotNull()
+
+        pressed.second.set()
+
+        assertThat(stances.staged).containsExactly(PICK, PICK)
+        assertThat(host.approved).containsExactly("w1", "w2")
+        assertThat(pressed.second.entry().failed).isFalse()
+    }
+
+    @Test
+    fun ofTwoPressesThatBothFailedEachRetryAsksItsOwnRecord() = runTest(dispatcher) {
+        val pressed = pressedAtOnce()
+        host.loseSubmits = 1
+        pressed.preparing.complete(Unit)
+        settle()
+        assertThat(pressed.first.entry().failed).isTrue()
+
+        pressed.second.set()
+        assertThat(host.approved).containsExactly("w1")
+        pressed.first.set()
+
+        assertThat(stances.staged).containsExactly(PICK, PICK)
+        assertThat(host.approved).containsExactly("w1", "w2")
+        assertThat(pressed.first.entry().failed).isFalse()
+        assertThat(pressed.second.entry().failed).isFalse()
+    }
+
+    // SigningAfterClose.md:27: the first pick is what landed, and nothing else is signed.
+    @Test
+    fun aChangedPickOverAnApprovedPressBesideAnotherLandsAsThatPress() = runTest(dispatcher) {
+        val pressed = pressedAtOnce()
+
+        pressed.second.onPick(TARGET, OTHER)
+        pressed.second.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(pressed.second.entry().pad).isEqualTo(PadMode.CLOSED)
+        pressed.preparing.complete(Unit)
+        settle()
+    }
+
+    // Remembered like any other once the slot is free: a third holder's same pick asks it too.
+    @Test
+    fun aPressBesideAnotherThatFailedIsAskedByTheNextHolderToo() = runTest(dispatcher) {
+        val first = opened()
+        val second = opened()
+        val firsts = CompletableDeferred<Unit>()
+        val seconds = CompletableDeferred<Unit>()
+        stances.gate = firsts
+        first.set()
+        stances.gate = seconds
+        second.set()
+        firsts.complete(Unit)
+        settle()
+        host.loseApproves = 1
+        seconds.complete(Unit)
+        settle()
+        assertThat(second.entry().failed).isTrue()
+
+        val third = opened()
+        third.set()
+
+        assertThat(stances.staged).containsExactly(PICK, PICK)
+        assertThat(host.approved).containsExactly("w1", "w2")
+        // And the second's own Retry finds it taken.
+        second.set()
+        assertThat(stances.staged).containsExactly(PICK, PICK)
+        assertThat(second.entry().failed).isFalse()
+    }
+
+    // PadFailed.md:59: "the server answers that the attempt was taken … -> the pad closes".
+    @Test
+    fun aRetryWhosePickAnotherHolderLandedSinceSignsNothingMore() = runTest(dispatcher) {
+        host.loseApproves = 1
+        val first = opened()
+        first.set()
+        val second = opened()
+        second.set()
+        assertThat(second.entry().confirmation).isNotNull()
+
+        first.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(first.entry().failed).isFalse()
+        assertThat(first.entry().pad).isEqualTo(PadMode.CLOSED)
+        assertThat(first.entry().confirmation).isNotNull()
+    }
+
+    @Test
+    fun aRetryWhileAnotherHolderAsksTheSameRecordStagesNothingBesideIt() = runTest(dispatcher) {
+        host.loseSubmits = 1
+        val first = opened()
+        first.set()
+        val second = opened()
+        val reading = CompletableDeferred<Unit>().also { asked.readGate = it }
+        second.set()
+        val before = first.entry()
+
+        first.set()
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(identity.handshakes.keys).contains("w1")
+        assertThat(first.entry()).isEqualTo(before)
+
+        asked.readGate = null
+        reading.complete(Unit)
+        settle()
+        first.set()
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(first.entry().failed).isFalse()
+    }
+
+    // PadFailed.md:61: the attempt was not taken, for the other holder let go of it.
+    @Test
+    fun aRetryWhosePickAnotherHolderRetiredSinceSignsItAfresh() = runTest(dispatcher) {
+        host.loseSubmits = 1
+        val first = opened()
+        first.set()
+        val second = opened(OTHER)
+        second.set()
+        assertThat(stances.staged).containsExactly(PICK, OTHER).inOrder()
+
+        first.set()
+
+        assertThat(stances.staged).containsExactly(PICK, OTHER, PICK).inOrder()
+        assertThat(host.approved).containsExactly("w2", "w3")
+        assertThat(first.entry().failed).isFalse()
     }
 
     private companion object {
