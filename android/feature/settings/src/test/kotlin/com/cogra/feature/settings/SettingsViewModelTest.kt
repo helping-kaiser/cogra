@@ -3,8 +3,10 @@ package com.cogra.feature.settings
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.AccountDeletionPath
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
@@ -690,5 +692,26 @@ class SettingsViewModelTest {
         assertThat(vm.state.value.cancelDeletionFailed).isTrue()
         assertThat(events).isEmpty()
         collecting.cancel()
+    }
+
+    // NetworkError.md:79 "ALWAYS a failure is never carried on the snackbar, save on a
+    // surface with no calm place of its own for a line"; NetworkError.md:73 "whether no
+    // answer came or a refusal": a refused Cancel stands on the band as an unanswered one does.
+    @Test
+    fun `a_refused_cancel_stands_on_the_band_and_never_on_the_snackbar`() = runTest(dispatcher) {
+        deletions.standing = Outcome.Success(DeletionStanding(AccountDeletionPath.BY_LINK, grace))
+        for (code in listOf(ErrorCode.FORBIDDEN, ErrorCode.RATE_LIMITED)) {
+            deletions.cancel = Outcome.Refused(listOf(UserError(code, "no")))
+            val vm = viewModel()
+            idle()
+            val events = mutableListOf<SettingsEvent>()
+            val collecting = launch { vm.events.toList(events) }
+            vm.onCancelDeletion()
+            idle()
+            assertThat(events).isEmpty()
+            assertThat(vm.state.value.cancelDeletionFailed).isTrue()
+            assertThat(vm.state.value.graceDeletion).isEqualTo(grace)
+            collecting.cancel()
+        }
     }
 }
