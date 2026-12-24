@@ -708,8 +708,10 @@ private fun FactRows(state: CommentEditState, actions: CommentEditActions, facts
 }
 
 /** The faults said as a line over Retry; the others are a notice or a citation's own row. */
-private fun SealFault?.isFootLine(): Boolean =
-    this == SealFault.Offline || this == SealFault.NotThrough || this == SealFault.NoWordBack
+private fun SealFault?.isFootLine(): Boolean = when (this) {
+    SealFault.Offline, SealFault.NotThrough, SealFault.UnverifiedEmail, SealFault.NoWordBack -> true
+    else -> false
+}
 
 /**
  * The foot: the gate over the count over the commit — or, in the commit's

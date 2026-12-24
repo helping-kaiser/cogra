@@ -41,9 +41,7 @@ import com.cogra.domain.signing.editExpectation
 import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
-import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
-import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -65,9 +63,10 @@ import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.ratio
-import com.cogra.feature.content.wizard.refusesTheWholeAct
 import com.cogra.feature.content.wizard.sealFaultOf
 import com.cogra.feature.content.wizard.signingFaultOf
+import com.cogra.feature.content.wizard.wholeActFaultOf
+import com.cogra.feature.content.withPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1006,14 +1005,7 @@ class PostEditViewModel @Inject constructor(
      * whose target landed — is the bug's notice in the commit's place, never
      * the server's words (EditCompose.md:119, :129).
      */
-    private fun refuse(errors: List<UserError>) = end { st ->
-        val fault = sealFaultOf(errors, emptyList())
-        if (fault == SealFault.Bug && refusesTheWholeAct(errors)) {
-            st.copy(refusal = errors.firstOrNull()?.message)
-        } else {
-            st.standing(fault)
-        }
-    }
+    private fun refuse(errors: List<UserError>) = end { it.standing(sealFaultOf(errors, emptyList())) }
 
     /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
     private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
@@ -1024,16 +1016,14 @@ class PostEditViewModel @Inject constructor(
 
     /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */
     private fun refuseTag(name: String, errors: List<UserError>) = end { st ->
-        if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
-        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
+        wholeActFaultOf(errors)?.let { return@end st.standing(it) }
         val (section, unplaced) = st.tagSection.withError(name, errors.firstOrNull()?.message)
         st.copy(tagSection = section, refusal = unplaced)
     }
 
     /** A standalone Reference's refusal, read as [refuseTag] reads a tag's. */
     private fun refuseReference(targetId: String, errors: List<UserError>) = end { st ->
-        if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
-        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
+        wholeActFaultOf(errors)?.let { return@end st.standing(it) }
         val (section, unplaced) = st.referenceSection.withError(targetId, errors.firstOrNull()?.message)
         st.copy(referenceSection = section, refusal = unplaced)
     }
@@ -1046,3 +1036,11 @@ class PostEditViewModel @Inject constructor(
         const val WITHDRAWN = 0.0
     }
 }
+
+/** The signing itself starts: the hold ends, and a picker still open closes, since nothing can be picked into it. */
+private fun PostEditUiState.signing(): PostEditUiState = copy(
+    heldPress = false,
+    submitting = true,
+    tagSection = tagSection.withPicker(null),
+    referenceSection = referenceSection.withPicker(null),
+)

@@ -833,13 +833,15 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
 /**
  * A refusal by its codes (copy-voice, *Faults by code*; the post seal's
  * `sealFaultOf`): the reserved name goes back to its field; the write rule is
- * its notice; a refusal of the whole act is its own line (ProfileEditSeal.md:59,
- * AvatarSeal.md:49); anything else is a bug.
+ * its notice; an unverified mail address its line (NetworkError.md:43); a refusal
+ * of the whole act its own (ProfileEditSeal.md:59, AvatarSeal.md:49); anything
+ * else is a bug.
  */
 internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
     errors.any { it.code == ErrorCode.DISPLAY_NAME_RESERVED && it.field?.firstOrNull() == "displayName" } ->
         ProfileChangeOutcome.NameReserved
     isWriteRule(errors) -> ProfileChangeOutcome.WriteRule
+    errors.any { it.code == ErrorCode.EMAIL_NOT_VERIFIED } -> ProfileChangeOutcome.UnverifiedEmail
     // ONE CHANGE IN FLIGHT (api-spec.md `PrepareProfileUpdateInput`): BAD_INPUT at
     // `input`, read against the standing profile before it is answered.
     errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("input") } ->
