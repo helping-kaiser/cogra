@@ -2772,6 +2772,212 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     expect(asked.edits).toBe(1);
   });
 
+  const outcomeUnknown = async (staged: { id: string }) => ({
+    kind: "refused" as const,
+    id: staged.id,
+    errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN" as const, message: "", field: null }],
+  });
+  const refusedAs = (id: string, code: UserError["code"]) => ({
+    kind: "refused" as const,
+    id,
+    errors: [{ code, message: "", field: null }],
+  });
+  const internal = () =>
+    HttpResponse.json({ errors: [{ message: "m", extensions: { code: "INTERNAL" } }] });
+
+  // NetworkError.md:11, the third state: while the approval may still have
+  // gone through, no answer about something else takes the line's place.
+  it("a_retry_whose_own_read_is_answered_internal_keeps_the_no_word_back_line", async () => {
+    const asked = prepared();
+    const signAgain = vi.fn(async (ids: readonly string[]) =>
+      ids.map((id) => ({ kind: "failed" as const, id, cause: new Error("offline") })),
+    );
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    let reads = 0;
+    const answered = () => {
+      reads += 1;
+      return internal();
+    };
+    server.use(gqlLink.query("ContentGraphIds", answered), gqlLink.query("StagedWrite", answered));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    await screen.findByText("Retry");
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  it("a_re_ask_answered_internal_keeps_the_no_word_back_line", async () => {
+    const asked = prepared();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "INTERNAL")));
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalled());
+    await screen.findByText("Retry");
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  // The batch of two: the record, and a citation beside it.
+  function preparedTwo() {
+    prepared();
+    server.use(
+      citable("p-alive"),
+      gqlLink.mutation("PrepareReference", () =>
+        HttpResponse.json({
+          data: {
+            prepareReference: {
+              __typename: "PreparePayload",
+              writes: [{ ...writes(1, "REFERENCE")[0], id: "w-cite" }],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+  }
+  async function citeAlone() {
+    fireEvent.click(await screen.findByTestId("postEdit.references.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Cite something" }), { target: { value: "fold" } });
+    fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
+    fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
+    await screen.findByTestId("postEdit.header");
+  }
+  async function pressTwo() {
+    await citeAlone();
+    await press();
+  }
+
+  // The lock goes only when nothing of the batch can still be out.
+  it.each([
+    ["STAGED_WRITE_EXPIRED", "INTERNAL"],
+    ["BAD_INPUT", "APPROVAL_OUTCOME_UNKNOWN"],
+    ["NOT_FOUND", "INTERNAL"],
+  ] as const)("a_mixed_answer_%s_beside_%s_keeps_the_lock_while_one_write_is_unconfirmed", async (first, second) => {
+    preparedTwo();
+    const signAgain = vi.fn(async () => [refusedAs("w0", first), refusedAs("w-cite", second)]);
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalled());
+    await screen.findByText("Retry");
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_WORD_BACK);
+    expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", "Close");
+  });
+
+  it("a_refused_write_beside_a_taken_one_keeps_the_lock_while_the_refused_one_is_unconfirmed", async () => {
+    preparedTwo();
+    const signAgain = vi.fn(async () => [
+      refusedAs("w0", "BAD_INPUT"),
+      { kind: "done" as const, id: "w-cite", state: "RELAYING" as const },
+    ]);
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"), gqlLink.query("PostEditStanding", internal));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalled());
+    await screen.findByText("Retry");
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_WORD_BACK);
+    expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
+  });
+
+  it("a_mixed_answer_frees_the_edit_once_the_server_holds_no_approval_out", async () => {
+    preparedTwo();
+    const signAgain = vi.fn(async () => [refusedAs("w0", "STAGED_WRITE_EXPIRED"), refusedAs("w-cite", "INTERNAL")]);
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(screen.queryByText(NO_WORD_BACK)).toBeNull());
+    expect(await screen.findByText("Retry")).toBeInTheDocument();
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+  });
+
+  // NetworkError.md:11, the second state: "nothing free to change".
+  it("the_fields_are_inert_while_the_signing_is_out_and_free_again_after_a_plain_fault", async () => {
+    prepared();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    let answer = () => {};
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise((resolve) => {
+              answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+            }),
+        ),
+      }),
+    });
+    await screen.findByTestId("postEdit.body.words.input");
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+    await press();
+    await waitFor(() => expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert"));
+    await waitFor(() => {
+      answer();
+      expect(screen.getByRole("alert")).toHaveTextContent("That didn't send. Try again.");
+    });
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+  });
+
+  // A picker opened over a held press is still open when the signing goes, so
+  // a change can outrun the lock; Retry still asks about what was signed.
+  it.each(["an_over_long_body", "the_only_change_undone"])("retry_answers_after_%s_during_the_signing", async (change) => {
+    preparedTwo();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "APPROVAL_OUTCOME_UNKNOWN")));
+    let answer: (() => void) | null = null;
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise((resolve) => {
+              answer = () => void outcomeUnknown(staged).then(resolve);
+            }),
+        ),
+        signAgain,
+      }),
+    });
+    const long = change === "an_over_long_body";
+    if (long) await press();
+    else {
+      await citeAlone();
+      fireEvent.click(sign());
+    }
+    await waitFor(() => expect(answer).not.toBeNull());
+    if (long) fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: "x".repeat(5001) } });
+    else fireEvent.click(screen.getByTestId("postEdit.references.stagedReference.remove"));
+    answer!();
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledWith([long ? "w0" : "w-cite"], expect.anything()));
+    await screen.findByText(NO_WORD_BACK);
+  });
+
+  // EditCompose.md:91 closes the edit only where "the server answers that the
+  // attempt was taken".
+  it("a_changed_edit_whose_first_approval_is_unconfirmed_reads_no_word_back_and_never_closes_as_signed", async () => {
+    const asked = prepared();
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    draw({ signer: unanswered({ signAgain: vi.fn(async () => []) }) });
+    await press();
+    await screen.findByText("That didn't send. Try again.");
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: "y" } });
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(push).not.toHaveBeenCalled();
+    expect(asked.edits).toBe(1);
+  });
+
   // The first signing expired untaken, so the press signs afresh (:93). That
   // one's lost answer is its own: the plain line, and a free edit.
   it("a_new_signing_after_an_expired_one_does_not_inherit_no_word_back", async () => {
