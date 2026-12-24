@@ -516,8 +516,16 @@ class StanceViewModel @Inject constructor(
         // With the key elsewhere a hold opens the pad carrying the key
         // notice, as a tap does, and signs nothing (PadKeyAbsent.md:5).
         if (_state.value.keyAbsent) return onOpenPad(target)
-        // THE HOLD IS CHECKED LIKE SET (the master's `commitChecked(TAP_DEFAULT)`):
-        // a default that nets the bundle to (0, 0) asks before it signs.
+        // THE HOLD IS CHECKED LIKE SET (the master's `commitChecked(TAP_DEFAULT)`),
+        // the standing it is checked against read first where no read has answered.
+        val entry = _state.value.targets[target]
+        if (entry?.busy == true) return
+        if (entry?.standingRaw == null) return commitOnceRead(target, pick)
+        signChecked(target, pick)
+    }
+
+    /** Signs [pick], unless it nets the bundle to (0, 0): that asks before it signs. */
+    private fun signChecked(target: StanceTarget, pick: StancePair) {
         val landed = _state.value.targets[target]?.landingFor(pick)
         if (landed?.severance == true) {
             update(target) { it.copy(pick = pick, landing = landed) }
@@ -655,16 +663,17 @@ class StanceViewModel @Inject constructor(
         // check yet; it waits for the read rather than skipping the (0, 0)
         // ask, and a read that fails signs nothing (StanceControl.jsx `commitChecked`
         // always holds the bundle).
-        if (entry.standingRaw == null) return commitOnceRead(target)
+        if (entry.standingRaw == null) return commitOnceRead(target, entry.pick)
         if (entry.landing?.severance == true) return askAtZero(target)
         commit(target, entry.pick)
     }
 
-    private fun commitOnceRead(target: StanceTarget) {
-        val before = _state.value.targets[target] ?: return
+    /** [pick], pressed on the pad or the row before its standing was read: read, then checked and signed. */
+    private fun commitOnceRead(target: StanceTarget, pick: StancePair) {
+        val before = _state.value.targets[target] ?: TargetStance()
         if (before.busy) return
         val ask = ask(target, AskKind.STANDING)
-        update(target) { it.copy(busy = true, failed = false, refused = false, sent = it.pick) }
+        update(target) { it.copy(busy = true, failed = false, refused = false, sent = pick) }
         pressed {
             val press = signing.press()
             val answer = readStanding(target)
@@ -682,7 +691,9 @@ class StanceViewModel @Inject constructor(
                     )
                 }
                 read.standingRaw == null -> fail(target, Signed.Failed(refused = answer.saidNo()))
-                read.pad != PadMode.CLOSED -> onCommit(target)
+                // A Set whose pad closed meanwhile goes no further.
+                before.pad != PadMode.CLOSED && read.pad == PadMode.CLOSED -> Unit
+                else -> signChecked(target, pick)
             }
         }
     }
