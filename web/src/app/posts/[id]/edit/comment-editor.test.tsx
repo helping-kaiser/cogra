@@ -848,7 +848,7 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
   });
 });
 
-// RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:133):
+// RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27, CommentEdit.md:139):
 // the batch this edit prepared, never a second prepare beside it.
 describe("CommentEditor — Retry after a signing that did not answer", () => {
   // CommentEdit.md:127: "Sign the edit refuses a second press until the signing
@@ -2220,7 +2220,7 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 
-  // CommentEdit.md:85: the line says the network is slow, so the time the
+  // CommentEdit.md:87: the line says the network is slow, so the time the
   // author spent framing is none of it.
   it("time_spent_framing_over_a_held_press_never_reads_as_a_slow_network", async () => {
     const SLOW = "Still signing — the network is slow right now.";
@@ -2563,7 +2563,7 @@ describe("CommentEditor — the reason is what the mark's sheet showed at Done",
   });
 });
 
-// CommentEdit.md:133, NetworkError.md:7, :11: a signing that breaks off on this
+// CommentEdit.md:137, :139, NetworkError.md:7, :11: a signing that breaks off on this
 // device ends in the edit's fault, never in a commit that signs for good.
 describe("CommentEditor — a signing that throws", () => {
   const THROWN = "store full: seed-looking-text";

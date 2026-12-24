@@ -423,7 +423,7 @@ function LoadedCommentEditor({
   // cover's crop until Next sets it or the back arrow lets it go.
   const [cropping, setCropping] = useState<PickedAsset | null>(null);
   // The slow line speaks of the network, so a hold counts from the crop's
-  // close: the time spent framing is the author's own (CommentEdit.md:85).
+  // close: the time spent framing is the author's own (CommentEdit.md:87).
   const slow = useWaitedPast(busy || (held && cropping === null), SLOW_NETWORK_MS);
   // THE EDIT ADDS THROUGH THE PICKERS (CommentEdit draws `+ Add a tag` and
   // `+ Cite something`): every pick lands in the batch as it is made.
@@ -665,7 +665,7 @@ function LoadedCommentEditor({
 
   /**
    * RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27,
-   * CommentEdit.md:133): the batch this edit prepared, never a second prepare
+   * CommentEdit.md:139): the batch this edit prepared, never a second prepare
    * beside it — the server refuses a second edit while the first is in flight,
    * and a second citation would be summed with the first. True only where the
    * batch is retired, nothing of it able to land, so a fresh prepare may run;
@@ -1091,8 +1091,8 @@ function LoadedCommentEditor({
 
   /**
    * A STEP OF THE SIGNING THREW, on this device and with no answer to read: the
-   * edit ends in its fault with Retry (CommentEdit.md:133, NetworkError.md:7), never in a commit
-   * that signs for good. Before a batch is remembered nothing was signed. After,
+   * edit ends in its fault with Retry (CommentEdit.md:137, :139,
+   * NetworkError.md:7), never in a commit that signs for good. Before a batch is remembered nothing was signed. After,
    * its approval may be out, so the server is asked first: taken closes the edit
    * as signed, and one it cannot rule out reads no word back.
    */
