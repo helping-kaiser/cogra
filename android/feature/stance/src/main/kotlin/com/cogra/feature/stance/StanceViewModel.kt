@@ -817,7 +817,9 @@ class StanceViewModel @Inject constructor(
                 is Outcome.Success -> update(target) {
                     it.copy(severance = SeveranceState(outcome.value, fromPick = fromPick))
                 }
-                else -> update(target) { it.copy(failed = true, refused = outcome.saidNo()) }
+                // The quote only opens the dialog (SeveranceConfirm.md:5): a read, whose
+                // two answers read alike (ResetNew.md:11), never an act the server refused.
+                else -> update(target) { it.copy(failed = true, refused = false) }
             }
         }
     }
