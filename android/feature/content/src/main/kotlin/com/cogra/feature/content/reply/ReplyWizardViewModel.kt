@@ -535,16 +535,7 @@ class ReplyWizardViewModel @Inject constructor(
 
     // A stage back returns the plain commit, as a changed fact does: the bug's
     // notice never stands again before the next press (SealFaultBug.md:17).
-    fun onSealBack() = _state.update {
-        it.copy(
-            step = ReplyStep.Compose,
-            bugNotice = false,
-            writeRuleRefused = false,
-            signingFailed = false,
-            transportFailed = false,
-            notThrough = false,
-        )
-    }
+    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose).plainCommit() }
 
     /** The notice's `Not now`: it goes, and the seal stands again with the words kept (WriteRuleFailed.md). */
     fun onWriteRuleNotNow() = _state.update { it.copy(writeRuleRefused = false) }
@@ -555,10 +546,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     fun onCloseSheet() = _state.update { it.closedSheets() }
 
-    fun onLicenseChange(license: LicenseChoice) = _state.update { it.copy(license = license, bugNotice = false) }
+    fun onLicenseChange(license: LicenseChoice) = _state.update { it.copy(license = license).plainCommit() }
 
     fun onStanceChange(directed: Double, interest: Double) =
-        _state.update { it.copy(pDirected = directed, pInterest = interest, bugNotice = false) }
+        _state.update { it.copy(pDirected = directed, pInterest = interest).plainCommit() }
 
     /**
      * Unmarking clears the reason with it: a reason without the mark is
@@ -566,7 +557,7 @@ class ReplyWizardViewModel @Inject constructor(
      * come back with the switch as words the author never re-read.
      */
     fun onSensitiveChange(marked: Boolean) = _state.update {
-        it.copy(sensitive = marked, sensitiveReason = if (marked) it.sensitiveReason else "", bugNotice = false)
+        it.copy(sensitive = marked, sensitiveReason = if (marked) it.sensitiveReason else "").plainCommit()
     }
 
     /** `Discard the reply` under the bug's notice: it asks first, always (ReplySeal.md:27). */
@@ -585,7 +576,7 @@ class ReplyWizardViewModel @Inject constructor(
         sections.onRemoveTag(name)
         _state.update { state ->
             val emptied = state.sheet == ReplySealSheet.Tags && state.tagSection.tags.isEmpty()
-            if (emptied) state.copy(sheet = ReplySealSheet.None) else state
+            (if (emptied) state.copy(sheet = ReplySealSheet.None) else state).plainCommit()
         }
     }
 
@@ -599,7 +590,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     private fun updateTags(block: (TagSectionState) -> TagSectionState) = sections.updateTags(block)
 
-    fun onRemoveReference(targetId: String) = sections.onRemoveReference(targetId)
+    fun onRemoveReference(targetId: String) {
+        sections.onRemoveReference(targetId)
+        _state.update { it.plainCommit() }
+    }
 
     fun onTuneReference(targetId: String) = sections.onTuneReference(targetId)
 
@@ -984,6 +978,19 @@ class ReplyWizardViewModel @Inject constructor(
         const val COVER_FRAME_COUNT = 4
     }
 }
+
+/**
+ * The seal's plain commit again: a stage back or a changed fact takes every
+ * refusal reading with it until the next press (SealSigning.md:33). The attempt
+ * stays kept, so that press still asks the signing already out.
+ */
+private fun ReplyWizardState.plainCommit(): ReplyWizardState = copy(
+    bugNotice = false,
+    writeRuleRefused = false,
+    signingFailed = false,
+    transportFailed = false,
+    notThrough = false,
+)
 
 /**
  * The reply's prepare request as its attempt's key (`intentOf`): every field
