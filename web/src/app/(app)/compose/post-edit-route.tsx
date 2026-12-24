@@ -639,10 +639,13 @@ export function PostEditRoute({
       // lost answer is not its case. Nor is a post removed, or a last change
       // still settling, which refuse BAD_INPUT here as they do at the prepare
       // (EditCompose.md:161, :165).
-      const reading = codes.includes("BAD_INPUT") ? readingOf(await readStanding()) : "other";
+      const read = codes.includes("BAD_INPUT") ? await readStanding() : null;
+      const reading = read === null ? "other" : readingOf(read);
       if (reading === "settling") holdSettling();
       else if (reading === "removed") router.push(postPageHref(postId, pageFrom));
-      else if (reading === "unread") setFault(NO_ANSWER_LINE);
+      // The read is part of the press, so its answer words the fault
+      // (EditCompose.md:77, :79).
+      else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
       else setBug(true);
     } else setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
     setBusy(false);
