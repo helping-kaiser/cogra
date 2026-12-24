@@ -163,6 +163,10 @@ private fun TargetStance.landingFor(pick: StancePair): StanceProjection? =
 private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? =
     if (pad == PadMode.CLOSED) null else localLanding(raw, pick)
 
+/** A signing on this target is waiting for its answer, by the pad, the row or a dialog over it. */
+private val TargetStance.signing: Boolean
+    get() = busy || severance?.working == true || emptySign?.working == true
+
 /** An open severance confirmation and how it was reached. */
 data class SeveranceState(
     val quote: SeveranceQuote,
@@ -480,12 +484,17 @@ class StanceViewModel @Inject constructor(
      * whose pad was cancelled while it signed — never the hold's +0.10 /
      * +0.10 in a cancelled pick's place. A walk-back whose quote was never read
      * is asked again as the walk-back, and signs nothing.
+     *
+     * IT ANSWERS A STANDING FAULT ONLY: a press whose fault is gone (a second
+     * tap, the stream's snackbar left up while the pad opened and closed) or
+     * whose act is already being asked signs and asks nothing.
      */
     fun onRetrySigning(target: StanceTarget) {
-        val entry = _state.value.targets[target]
+        val entry = _state.value.targets[target] ?: return
+        if (!entry.failed || entry.signing || target in reasking) return
         val waits = opensReview(target) || _state.value.keyAbsent
-        if (entry?.walkBackUnread == true && !waits) return askWalkBackAgain(target)
-        signFromRow(target, entry?.sent ?: StancePair.TapDefault)
+        if (entry.walkBackUnread && !waits) return askWalkBackAgain(target)
+        signFromRow(target, entry.sent ?: StancePair.TapDefault)
     }
 
     /** A signing the target's row sends — the hold, or its Retry — checked like Set. */
@@ -978,6 +987,11 @@ class StanceViewModel @Inject constructor(
         update(target) {
             it.copy(
                 busy = false,
+                // A pick's fault is answered by a pick that signed, through its
+                // dialog too; a walk-back that never opened still waits.
+                failed = it.walkBackUnread,
+                refused = false,
+                needsKey = false,
                 taken = true,
                 pad = PadMode.CLOSED,
                 pick = StancePair.Origin,
