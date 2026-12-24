@@ -11,7 +11,7 @@
 // So what is left here is the post: its card, its media, its own menu and the
 // sheets that menu raises, and the read behind all of it.
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
@@ -57,7 +57,7 @@ import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
-import { backFor, parseDraftOrigin, postOrigin } from "@/lib/ui/back-origin";
+import { backFor, parseDraftOrigin, postOrigin, postPageHref } from "@/lib/ui/back-origin";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamDoorHref } from "@/lib/reel/stream-door";
 import { hasHeldReply } from "@/lib/compose/reply-hold";
@@ -181,7 +181,12 @@ export function PostView({
   // A thread the reader closed here is no longer on the page, though the address
   // still names its comment or edit (`thread-closed.ts`).
   const closedHere = useThreadClosedHere(postId);
-  const landOn = closedHere ? null : named;
+  // A ROW OF THIS PAGE NAMING THAT SAME COMMENT ASKS FOR THE THREAD AGAIN
+  // (CitedBy.md:21, RefsSheet.md:29): only its origin is new in the address, so
+  // the page stays, and the press is what says it. The entry the row opens is
+  // none the thread was closed at.
+  const [asksAgain, setAsksAgain] = useState(0);
+  const landOn = closedHere && asksAgain === 0 ? null : named;
   const resumeEdit = closedHere ? null : namedEdit;
   const [resumed] = useState(
     () => beneathAsk?.thread ?? recallThread({ reader: viewerId, postId, landOn, from }),
@@ -194,7 +199,7 @@ export function PostView({
   }, [resumed, handsOn]);
   // The post's own id is the thread itself, no comment to land on
   // (`commentsOrigin`): it rises at its top.
-  const landTo = resumed === null && landOn !== postId ? landOn : null;
+  const landTo = (resumed === null || asksAgain > 0) && landOn !== postId ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
@@ -215,6 +220,15 @@ export function PostView({
     },
     [postId],
   );
+  const onRowPressed = (event: MouseEvent) => {
+    if (commentsOpen || named === null || named === postId) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+    if (link === null) return;
+    const door = new URL(link.href);
+    if (door.origin !== window.location.origin || door.pathname !== postPageHref(postId)) return;
+    if (door.searchParams.get("comment") === named) setAsksAgain((n) => n + 1);
+  };
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
@@ -227,7 +241,7 @@ export function PostView({
     return () => {
       cancelled = true;
     };
-  }, [client, landTo]);
+  }, [client, landTo, asksAgain]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -546,7 +560,7 @@ export function PostView({
     // THE DETAIL'S COLUMN (`DetailColumn`): the post stands directly under the
     // header and the column ends 8px above the bar. No gap of its own between
     // the header and the post: PostDetail draws the card at y 48.
-    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
+    <main ref={pageRef} onClickCapture={onRowPressed} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
       {/* A REMOVED POST KEEPS THE HEADER'S ⋮ (Removed.md:11, RemovedOther.md:5):
           the reader's post menu whole, or the author's less Edit, Mark as
           sensitive and Remove — `postMenuItems`' `removed`, which the host
@@ -694,7 +708,9 @@ export function PostView({
         onCount={setLiveComments}
         refreshToken={threadToken}
         landOn={landTo}
-        aimReply={aimReply}
+        landAgain={asksAgain}
+        // A row's door aims no reply.
+        aimReply={aimReply && asksAgain === 0}
         node={{ path: "postDetail.threadSheet" }}
         // Its doors return here, opened with this detail's own origin, the
         // thread up as the reader left it (TagPage.md:91, ProfileOther.md:113).
