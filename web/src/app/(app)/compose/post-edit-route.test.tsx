@@ -2130,14 +2130,18 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
   // with its answer lost: it is landing, and nothing is prepared again.
   it("a re-ask the device refuses reads the states first: an edit already relaying finishes as taken", async () => {
     let prepares = 0;
+    let reads = 0;
     serve(editablePost());
     server.use(
       gqlLink.mutation("PreparePostEdit", () => {
         prepares += 1;
         return HttpResponse.json({ data: editPrepared() });
       }),
-      gqlLink.query("StagedWrite", ({ variables }) =>
-        HttpResponse.json({
+      gqlLink.query("StagedWrite", ({ variables }) => {
+        // The press's own read goes unanswered too, so the Retry stands.
+        reads += 1;
+        if (reads === 1) return HttpResponse.error();
+        return HttpResponse.json({
           data: {
             stagedWrite: {
               __typename: "StagedWrite",
@@ -2150,8 +2154,8 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
               record: null,
             },
           },
-        }),
-      ),
+        });
+      }),
     );
     const signer = fakeWriteSigner({
       signStaged: async (write) => ({ kind: "failed", id: write.id, cause: new Error("no answer") }),
@@ -2768,6 +2772,41 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     expect(asked.edits).toBe(1);
   });
 
+  // The first signing expired untaken, so the press signs afresh (:93). That
+  // one's lost answer is its own: the plain line, and a free edit.
+  it("a_new_signing_after_an_expired_one_does_not_inherit_no_word_back", async () => {
+    const asked = prepared();
+    let signings = 0;
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          ++signings === 1
+            ? {
+                kind: "refused" as const,
+                id: staged.id,
+                errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN" as const, message: "", field: null }],
+              }
+            : { kind: "failed" as const, id: staged.id, cause: new Error("offline") },
+        ),
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id) => ({
+            kind: "refused" as const,
+            id,
+            errors: [{ code: "STAGED_WRITE_EXPIRED" as const, message: "", field: null }],
+          })),
+        ),
+      }),
+    });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText("That didn't send. Try again.");
+    expect(asked.edits).toBe(2);
+    expect(screen.queryByText(NO_WORD_BACK)).toBeNull();
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+  });
+
   // EditCompose.md:95
   it.each(["postEdit.header.leave", "postEdit.header.back"])(
     "%s_closes_the_edit_unasked_and_leaves_its_row_on_didnt_sign",
@@ -2780,7 +2819,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
       fireEvent.click(screen.getByTestId(way));
       await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
       expect(push).not.toHaveBeenCalledWith(expect.stringContaining("edited=1"));
-      expect(screen.queryByText("Discard the changes?")).toBeNull();
+      expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
       const rows = await listDidntSignRows("acct-1");
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
