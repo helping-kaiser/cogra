@@ -51,10 +51,11 @@ internal suspend fun WriteRepository.standOf(ids: List<String>): Stand {
 }
 
 /**
- * What a signing of [ids] that ended as [results] came to. One [unheard] before —
- * its approval may still land — is read once first, whatever this asking was
- * answered: taken is taken, and the line stands until the server says neither
- * (NetworkError.md:15-:17).
+ * What a signing of [ids] that ended as [results] came to. A leg that got no answer,
+ * or a fault that decides nothing, may have been the approval, so the writes are
+ * read once before it is worded (NetworkError.md:11, DidntSign.md:65). One [unheard]
+ * before — its approval may still land — is read whatever this asking was answered:
+ * the line stands until the server says taken or not (NetworkError.md:15-:17).
  */
 internal suspend fun WriteRepository.whatBecameOf(
     ids: List<String>,
@@ -64,7 +65,8 @@ internal suspend fun WriteRepository.whatBecameOf(
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
     val answered = outcomeOfUntaken(results)
     if (answered == ProfileChangeOutcome.NoWordBack || answered == ProfileChangeOutcome.Expired) return answered
-    if (!unheard) return answered
+    val silent = results.any { it is WriteResult.Failed }
+    if (!unheard && !silent) return answered
     return when (standOf(ids)) {
         Stand.Taken -> ProfileChangeOutcome.Taken
         Stand.Unheard -> ProfileChangeOutcome.NoWordBack
