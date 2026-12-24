@@ -1444,6 +1444,9 @@ export function StanceControl({
       const verdict = checked === null ? "agrees" : await checked();
       if (verdict === "differs") return { kind: "dropped" as const };
       if (verdict === "failed") return { kind: "failed" as const };
+      // The account changed while the check was read: the act is `by`'s, never the
+      // next account's key's. It ends on `by`'s own row, unsigned, with its Retry.
+      if (!stillAs(by)) return { kind: "failed" as const };
       const outcome =
         act.kind === "walkBack"
           ? await data.sever(seamTarget, act.shown, commitSource)
