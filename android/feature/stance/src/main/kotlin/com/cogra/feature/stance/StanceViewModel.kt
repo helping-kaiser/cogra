@@ -184,6 +184,27 @@ private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? = whe
     else -> localLanding(raw, pick)
 }
 
+/** The sums with [pick] on top, as its taken signature leaves them. */
+private fun TargetStance.withPending(pick: StancePair): TargetStance {
+    val raw = standingRaw ?: return this
+    // Added as the decimals they denote, as the server adds them (Exact.kt): in
+    // doubles 0.10 + 0.20 - 0.30 is not nothing, and would sign with no dialog.
+    val sum = StancePair(
+        exactSum(listOf(raw.pDirected, pick.pDirected)),
+        exactSum(listOf(raw.pInterest, pick.pInterest)),
+    )
+    val landed = localLanding(sum, StancePair.Origin)
+    return copy(
+        standing = landed.net,
+        standingRaw = sum,
+        standingRecords = standingRecords + 1,
+        // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
+        // record — this pick — said something. An empty sign never severs.
+        standingSevered = landed.severance && !(pick.pDirected == 0.0 && pick.pInterest == 0.0),
+        standingPending = true,
+    )
+}
+
 /** A signing on this target is waiting for its answer, by the pad, the row or a dialog over it. */
 private val TargetStance.signing: Boolean
     get() = busy || severance?.working == true || emptySign?.working == true
@@ -1346,26 +1367,6 @@ class StanceViewModel @Inject constructor(
                 landedEmpty = it.landing?.let { line -> isEmptySign(line, it.standingRecords, it.standingSevered) },
             )
         }
-    }
-
-    private fun TargetStance.withPending(pick: StancePair): TargetStance {
-        val raw = standingRaw ?: return this
-        // Added as the decimals they denote, as the server adds them (Exact.kt): in
-        // doubles 0.10 + 0.20 - 0.30 is not nothing, and would sign with no dialog.
-        val sum = StancePair(
-            exactSum(listOf(raw.pDirected, pick.pDirected)),
-            exactSum(listOf(raw.pInterest, pick.pInterest)),
-        )
-        val landed = localLanding(sum, StancePair.Origin)
-        return copy(
-            standing = landed.net,
-            standingRaw = sum,
-            standingRecords = standingRecords + 1,
-            // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
-            // record — this pick — said something. An empty sign never severs.
-            standingSevered = landed.severance && !(pick.pDirected == 0.0 && pick.pInterest == 0.0),
-            standingPending = true,
-        )
     }
 
     /**
