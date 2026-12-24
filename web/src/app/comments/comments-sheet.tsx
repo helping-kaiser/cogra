@@ -1057,13 +1057,11 @@ export function CommentsSheet({
     }
     compose(target);
   };
-  const composeAsked = useEffectEvent(() => {
-    if (replyAsked === null) return;
+  // The composer measures the thread's place on its way up (`depart`).
+  useMeasureEffect(() => {
+    if (replyAsked === null || keyOnDevice !== true) return;
     setReplyAsked(null);
     compose(replyAsked);
-  });
-  useEffect(() => {
-    if (replyAsked !== null && keyOnDevice === true) composeAsked();
   }, [replyAsked, keyOnDevice]);
 
   // A LANDING THAT CAME FROM A COMMENT CARD'S GLYPH (FeedKinds.md, Saved.md)
