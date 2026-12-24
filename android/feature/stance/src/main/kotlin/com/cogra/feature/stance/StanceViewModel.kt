@@ -188,6 +188,12 @@ private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? = whe
 private val TargetStance.signing: Boolean
     get() = busy || severance?.working == true || emptySign?.working == true
 
+/** The pick that signs right now, on the pad, the row or in a dialog; null for none, or a walk-back's batch. */
+private val TargetStance.signingPick: StancePair?
+    get() = sent.takeIf { busy }
+        ?: emptySign?.takeIf { it.working }?.pick
+        ?: severance?.takeIf { it.working }?.pick
+
 /** A dialog of this target stands open, working or not. */
 private val TargetStance.asking: Boolean
     get() = severance != null || emptySign != null
@@ -733,7 +739,7 @@ class StanceViewModel @Inject constructor(
      *
      * While an act of the target signs, its wait for the standing included,
      * nothing of it is free to change (NetworkError.md:11): the pick stays the
-     * pressed one, though the alternates' inputs stay live.
+     * pressed one, and the alternates' inputs take nothing.
      */
     fun onPick(target: StanceTarget, pick: StancePair) {
         val entry = _state.value.targets[target] ?: return
@@ -790,10 +796,14 @@ class StanceViewModel @Inject constructor(
     /**
      * Opens [target]'s considered route at the default — or HOLDING THE KEPT
      * PICK where one waits (PadKeyAbsent.md:29, VouchBack.md:40) — and asks
-     * whether the reader still borrows a view.
+     * whether the reader still borrows a view. Over an act of the target that is
+     * signing it holds that act's pick: it is the one that signs, and the one the
+     * Retry signs if it does not go through (PadFailed.md:15).
      */
     private fun open(target: StanceTarget, mode: PadMode) {
-        val at = keptFor(target)?.pick ?: StancePair.TapDefault
+        val at = _state.value.targets[target]?.signingPick
+            ?: keptFor(target)?.pick
+            ?: StancePair.TapDefault
         dropAsk(target)
         update(target) {
             it.copy(
