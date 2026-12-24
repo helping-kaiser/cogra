@@ -159,37 +159,41 @@ function personNode(id: string, handle: string, name: string) {
   };
 }
 
+/** A topic as History reads it, with the server's count and its newest thing that was not removed. */
 function tagNode(id: string, name: string, tagged = true) {
+  const things = tagged
+    ? [
+        {
+          __typename: "TaggedContent",
+          node: {
+            __typename: "Post",
+            id: "p7",
+            title: moderated("Low tide at six tomorrow"),
+            content: moderated("words"),
+            attachments: [],
+            author: { __typename: "User", id: "u2", handle: "tobias" },
+            createdAt: hoursAgo(2),
+          },
+        },
+        {
+          __typename: "TaggedContent",
+          node: {
+            __typename: "Comment",
+            id: "c7",
+            content: moderated("Low tide is kinder to the rubbings"),
+            author: { __typename: "User", id: "u1", handle: "ada" },
+            createdAt: daysAgo(4),
+          },
+        },
+      ]
+    : [];
   return {
     __typename: "Hashtag",
     id,
     name: moderated(name),
-    taggedContent: tagged
-      ? [
-          {
-            __typename: "TaggedContent",
-            node: {
-              __typename: "Post",
-              id: "p7",
-              title: moderated("Low tide at six tomorrow"),
-              content: moderated("words"),
-              attachments: [],
-              author: { __typename: "User", id: "u2", handle: "tobias" },
-              createdAt: hoursAgo(2),
-            },
-          },
-          {
-            __typename: "TaggedContent",
-            node: {
-              __typename: "Comment",
-              id: "c7",
-              content: moderated("Low tide is kinder to the rubbings"),
-              author: { __typename: "User", id: "u1", handle: "ada" },
-              createdAt: daysAgo(4),
-            },
-          },
-        ]
-      : [],
+    taggedContent: things,
+    taggedContentCount: things.length,
+    newestUnremovedContent: things[0] ?? null,
   };
 }
 
@@ -594,6 +598,44 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.queryByTestId(byNode("history.tagCard.timestamp", "t2"))).toBeNull();
   });
 
+  it("a_tag_card_counts_and_names_past_the_three_things_it_reads", async () => {
+    // FeedTagShapes.md:19, :21, which History's card reads as the feed's: the
+    // count is the tag's own, and the named thing the newest that still stands,
+    // also where the three newest were removed.
+    const thing = (id: string, words: string | null, hours: number) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: moderated(null),
+        content: { __typename: "ModeratedText", value: words, status: words === null ? "REDACTED" : "NORMAL" },
+        attachments: [],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(hours),
+      },
+    });
+    const standing = [thing("p11", "Low tide at six", 2), thing("p12", "Second", 3), thing("p13", "Third", 4)];
+    const gone = [thing("p21", null, 2), thing("p22", null, 3), thing("p23", null, 4)];
+    const seen = (id: string, facts: Record<string, unknown>) => ({
+      node: { ...tagNode(id, "mudflats", false), ...facts },
+      firstSeenAt: hoursAgo(1),
+    });
+    serveHistory(() =>
+      page([
+        seen("t6", { taggedContent: standing, taggedContentCount: 7, newestUnremovedContent: standing[0] }),
+        seen("t7", { taggedContent: gone, taggedContentCount: 4, newestUnremovedContent: thing("p24", "Still here", 5) }),
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t6"))).toHaveTextContent(/^Low tide at six$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t6"))).toHaveTextContent(/^@tobias · and 6 more$/);
+    expect(screen.queryByTestId(byNode("history.tagCard.leftOut", "t7"))).toBeNull();
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t7"))).toHaveTextContent(/^Still here$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t7"))).toHaveTextContent(/^@tobias · and 3 more$/);
+    expect(screen.getByTestId(byNode("history.tagCard.timestamp", "t7"))).toHaveTextContent(/^5h$/);
+  });
+
   it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
     // History.md:169: on History's OWN list, not only its search, the card
     // stands and history.tagCard.leftOut reads the count in the glimpse's
@@ -611,10 +653,15 @@ describe("History — the seen-list as a feed (History.md)", () => {
       },
     });
     const tag = (id: string, count: number) => ({
-      node: { ...tagNode(id, "mudflats", false), taggedContent: Array.from({ length: count }, (_, i) => removed(`${id}-p${i}`)) },
+      node: {
+        ...tagNode(id, "mudflats", false),
+        // The list is read to three; the count is the tag's own.
+        taggedContent: Array.from({ length: Math.min(count, 3) }, (_, i) => removed(`${id}-p${i}`)),
+        taggedContentCount: count,
+      },
       firstSeenAt: hoursAgo(1),
     });
-    serveHistory(() => page([tag("t3", 2), tag("t4", 1)]));
+    serveHistory(() => page([tag("t3", 2), tag("t4", 1), tag("t5", 5)]));
     render();
     await screen.findByTestId("history-list");
     // The own list: no query stands in the field.
@@ -623,7 +670,9 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(many).toHaveTextContent(/^2 removed things aren't shown\.$/);
     expect(many).toHaveClass("text-on-surface-variant");
     expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t4"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
-    for (const key of ["t3", "t4"]) {
+    // "its number the count": every removed thing, past the three rows read.
+    expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t5"))).toHaveTextContent(/^5 removed things aren't shown\.$/);
+    for (const key of ["t3", "t4", "t5"]) {
       expect(screen.getByTestId(byNode("history.tagCard.name", key))).toHaveTextContent("#mudflats");
       expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", key))).toBeNull();
       expect(screen.queryByTestId(byNode("history.tagCard.timestamp", key))).toBeNull();
