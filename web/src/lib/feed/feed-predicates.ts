@@ -22,7 +22,7 @@
 // Undo must put a row back where it stood, so the list keeps hidden rows and
 // the screen draws past them (hidden-actors §4.4; `RankedFeed.window`).
 
-import { bodyIsSensitive, payloadIsRedacted } from "@/lib/ui/post-media";
+import { bodyIsSensitive, payloadIsRedacted } from "@/lib/content/body";
 import type { FeedFilterValue, FeedFormValue } from "./feed-filter";
 
 type Bodied = Parameters<typeof payloadIsRedacted>[0];

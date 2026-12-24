@@ -60,13 +60,11 @@ import { RowLine } from "./row-line";
 import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   VeilPart,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "./post-media";

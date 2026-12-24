@@ -92,13 +92,11 @@ import { JoinPrompt } from "./join-prompt";
 import { mentionsInText, nameInLine } from "./names";
 import { NodeMark } from "./node-mark";
 import { PendingMarker } from "./pending-marker";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   BodyRegion,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "./post-media";

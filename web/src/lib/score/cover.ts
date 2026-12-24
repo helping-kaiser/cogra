@@ -13,7 +13,7 @@
 
 import type { RemovalAgent } from "@/__generated__/graphql";
 import { REDACTED_ACTOR_NAME, removalMark, REMOVED_BY_AUTHOR, REMOVED_WORDS } from "@/lib/content/removal";
-import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import type { TraceThingKind } from "./trace-model";
 
 export type TraceCover = {

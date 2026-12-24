@@ -65,13 +65,11 @@ import {
   topOfAnchor,
   type ScrollPlace,
 } from "@/lib/ui/scroll-pin";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   BodyRegion,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "@/lib/ui/post-media";
