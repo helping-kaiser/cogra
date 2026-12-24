@@ -2600,7 +2600,14 @@ describe("PostEditRoute — a cited post that never landed (EditCompose.md:139)"
     expect(await line()).toHaveTextContent(`${words} Remove it`);
     expect(screen.queryByText("Retry")).toBeNull();
     expect(screen.queryByTestId("post-edit-failed")).toBeNull();
-    expect(sign()).toBeDisabled();
+    // The commit stays live (SealFaultRow.md:5), and a press with the citation
+    // still staged brings the same line back and signs nothing (:23).
+    expect(sign()).not.toBeDisabled();
+    let reads = 0;
+    server.use(...graphIdsWithout(() => (void (reads += 1), ["p-dead"])));
+    fireEvent.click(sign());
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    expect(await line()).toHaveTextContent(`${words} Remove it`);
     expect(asked).toEqual({ edits: 0, citations: 0 });
     expect(signer.signStaged).not.toHaveBeenCalled();
 
@@ -2640,11 +2647,14 @@ describe("PostEditRoute — a cited post that never landed (EditCompose.md:139)"
     "a_citation_refused_%s_while_signing_says_so_on_its_row_when_its_target_died",
     async (code) => {
       let dead = false;
+      let reads = 0;
       serve(editablePost());
-      server.use(citable("p-dead"), ...graphIdsWithout(() => (dead ? ["p-dead"] : [])));
-      prepares();
-      draw({
+      server.use(citable("p-dead"), ...graphIdsWithout(() => (void (reads += 1), dead ? ["p-dead"] : [])));
+      const asked = prepares();
+      const signAgain = vi.fn(async () => []);
+      const signer = draw({
         signer: fakeWriteSigner({
+          signAgain,
           signStaged: vi.fn(async (staged) => {
             if (staged.id !== "w-cite") return { kind: "done" as const, id: staged.id, state: "RELAYING" as const };
             dead = true;
@@ -2658,6 +2668,16 @@ describe("PostEditRoute — a cited post that never landed (EditCompose.md:139)"
       expect(await line()).toHaveTextContent("This post didn't land, so it can't be cited. Remove it");
       expect(screen.queryByText("Retry")).toBeNull();
       expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
+      // SealFaultRow.md:23 again, now over a batch that was signed once.
+      expect(sign()).not.toBeDisabled();
+      const before = reads;
+      const signed = vi.mocked(signer.signStaged).mock.calls.length;
+      fireEvent.click(sign());
+      await waitFor(() => expect(reads).toBeGreaterThan(before));
+      expect(await line()).toHaveTextContent("This post didn't land, so it can't be cited. Remove it");
+      expect(signer.signStaged).toHaveBeenCalledTimes(signed);
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(asked).toEqual({ edits: 1, citations: 1 });
     },
   );
 });
