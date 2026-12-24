@@ -166,6 +166,46 @@ export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome
 }
 
 /**
+ * What the server holds of a signing's writes: every one `taken`; an approval
+ * that `mayHaveLeft`; `expired`; `unsent`; or `unread`, where it was not asked
+ * as the signing account or did not answer. Only an answer for every write
+ * reads `unsent`.
+ */
+export async function approvalOf(
+  writes: readonly string[],
+  read: (id: string) => Promise<WriteFate>,
+  stillTheirs: () => boolean,
+): Promise<"taken" | "mayHaveLeft" | "expired" | "unsent" | "unread"> {
+  const fates = await readFates(read, writes);
+  if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
+  if (!stillTheirs() || fates.includes("unknown")) return "unread";
+  if (fates.includes("unconfirmed") || fates.includes("taken")) return "mayHaveLeft";
+  return fates.includes("expired") ? "expired" : "unsent";
+}
+
+/**
+ * `outcomeOf`, asked after where the signing itself does not say whether its
+ * approval left: `That didn't send.` is for one known never to have left
+ * (NetworkError.md:11). `standing`: an earlier press of this same signing got
+ * no word back already, so no refusal of this one settles it.
+ */
+export async function outcomeAskedAfter(
+  results: readonly WriteResult[],
+  read: (id: string) => Promise<WriteFate>,
+  stillTheirs: () => boolean,
+  standing: boolean,
+): Promise<ProfileChangeOutcome> {
+  const outcome = outcomeOf(results);
+  if (outcome.kind === "taken" || outcome.kind === "expired" || outcome === NO_WORD_BACK) return outcome;
+  const silent = outcome.kind === "offline" && results.some((result) => result.kind === "failed");
+  if (!standing && !silent) return outcome;
+  const writes = results.map((result) => result.id);
+  const held = await approvalOf(writes, read, stillTheirs);
+  if (held === "taken") return { kind: "taken", unlanded: writes };
+  return held === "mayHaveLeft" || held === "unread" ? NO_WORD_BACK : outcome;
+}
+
+/**
  * A refused change, by the failure pack: the write rule, an answered fault of
  * the whole act, else a bug — for a refused signing and a refused prepare alike.
  */

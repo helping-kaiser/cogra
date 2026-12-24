@@ -41,8 +41,11 @@ import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchMyProfile, prepareProfileUpdate } from "@/lib/api/profile-api";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
+import { writeFateOf } from "@/lib/didnt-sign/rows";
+import { holdAccount } from "@/lib/profile/account-hold";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
@@ -78,7 +81,9 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
 import {
-  outcomeOf,
+  approvalOf,
+  NO_WORD_BACK,
+  outcomeAskedAfter,
   PROFILE_SIGNED,
   refusalOutcomeOf,
   useProfileChange,
@@ -242,6 +247,8 @@ export function ProfileEditScreen({
   const gatedPrepared = useRef<{ readonly writes: readonly StagedWriteView[]; readonly expected: Expectation } | null>(
     null,
   );
+  // The writes whose last press may have approved them, with no word back.
+  const unheard = useRef<readonly StagedWriteView[] | null>(null);
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -499,14 +506,36 @@ export function ProfileEditScreen({
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
   if (sealing !== null) {
-    const prepared = async (progress: SigningProgress, writes: readonly StagedWriteView[], expected: Expectation) => {
+    const keyHere = async () => keyOnDevice !== false && (await store.actorKey()) !== null;
+    const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+    const prepared = async (
+      progress: SigningProgress,
+      writes: readonly StagedWriteView[],
+      expected: Expectation,
+    ): Promise<ProfileChangeOutcome> => {
       // Staged before the signing: a closed change's row asks this same
       // signing again, never a fresh one.
-      progress.staged(
-        writes.map((write) => write.id),
-        expected,
-      );
-      return outcomeOf(await signer.sign(writes, expected));
+      const ids = writes.map((write) => write.id);
+      progress.staged(ids, expected);
+      const account = holdAccount();
+      try {
+        // THE LAST PRESS GOT NO WORD BACK: the server is asked what became of
+        // it before anything is signed, which needs no key (NetworkError.md:17).
+        const standing = unheard.current === writes;
+        if (standing) {
+          const held = await approvalOf(ids, fateOf, account.still);
+          if (held === "taken") return { kind: "taken", unlanded: ids };
+          if (held === "expired") return { kind: "expired" };
+          if (held === "unread") return NO_WORD_BACK;
+          if (!(await keyHere())) return held === "unsent" ? { kind: "offline" } : NO_WORD_BACK;
+          if (!account.still()) return NO_WORD_BACK;
+        }
+        const outcome = await outcomeAskedAfter(await signer.sign(writes, expected), fateOf, account.still, standing);
+        unheard.current = outcome.kind === "offline" && outcome.noWordBack === true ? writes : null;
+        return outcome;
+      } finally {
+        account.release();
+      }
     };
     // A GATED CHANGE, SIGNED: the picture once it is up, then prepared and
     // signed for the account that pressed — checked again before every leg,
@@ -604,7 +633,7 @@ export function ProfileEditScreen({
         avatar={<PictureDisc name={displayName} currentUrl={avatarUrl} choice={avatar} testId="profile-edit-seal-avatar" />}
         change={sealing.summary}
         gate={gate}
-        hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
+        hasKey={keyHere}
         sign={(progress) =>
           sealing.kind === "prepared"
             ? prepared(progress, sealing.writes, sealing.expected)

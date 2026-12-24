@@ -1729,7 +1729,8 @@ describe("the seal's gate over the new picture's upload", () => {
       }
       return { kind: "done" as const, id: staged.id, state: "RELAYING" as const };
     });
-    server.use(myProfileHandler(), upload.handler, counting);
+    // The first press never reached the server's approval: known, so Retry signs.
+    server.use(myProfileHandler(), upload.handler, counting, stagedWriteState("AWAITING_PRE_SIGN"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
     await pickThroughCrop();
     await waitFor(() => expect(upload.calls.count).toBe(1));
@@ -1756,7 +1757,7 @@ describe("the seal's gate over the new picture's upload", () => {
       const errors = [{ code: "APPROVAL_OUTCOME_UNKNOWN" as const, message: "", field: null }];
       return { kind: "refused" as const, id: staged.id, errors };
     });
-    server.use(myProfileHandler(), update.handler);
+    server.use(myProfileHandler(), update.handler, stagedWriteState("APPROVAL_UNCONFIRMED"));
     renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
     fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
     fireEvent.click(screen.getByTestId("profileEdit.save"));
@@ -1774,6 +1775,21 @@ describe("the seal's gate over the new picture's upload", () => {
   // never reads `That didn't send.`, and its Retry asks the server first,
   // which needs no key.
   describe("an approval that may have left", () => {
+    it("known_never_to_have_left_it_reads_that_it_did_not_send_and_retry_signs", async () => {
+      const update = preparing([]);
+      const signer = fakeWriteSigner();
+      signer.signStaged = vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("no answer") }));
+      server.use(myProfileHandler(), update.handler, stagedWriteState("AWAITING_PRE_SIGN"));
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      expect(await screen.findByTestId("profile-edit-seal-offline")).toHaveTextContent("That didn't send. Try again.");
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(2));
+      expect(update.calls()).toBe(1);
+    });
+
     async function pressedInSilence() {
       const update = preparing([]);
       const signer = fakeWriteSigner();

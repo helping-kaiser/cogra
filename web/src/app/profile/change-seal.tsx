@@ -21,7 +21,9 @@
 //    the profile's head, a failure as its row on `Didn't sign`
 //    (`profile-change.ts`).
 //  · No answer reached the seal: the fault line and `Retry` take the
-//    commit's place, everything above the foot as it was. An answered fault
+//    commit's place, everything above the foot as it was. Where the approval
+//    may have left, the line says so and `Retry` asks the server first, with
+//    or without the key (NetworkError.md:11, :17). An answered fault
 //    of the whole act (FORBIDDEN, INTERNAL, SIGNATURE_INVALID, a fieldless
 //    BAD_INPUT, EMAIL_NOT_VERIFIED) takes the same foot in its own line
 //    (NetworkError.md:13-19), never the no-answer line.
@@ -55,7 +57,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { KEY_ABSENT_TITLE, NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
@@ -91,7 +93,7 @@ export const BUG_FACT =
 type Foot =
   | { readonly kind: "rest" }
   | { readonly kind: "signing" }
-  | { readonly kind: "offline" }
+  | { readonly kind: "offline"; readonly noWordBack?: true }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "writeRule" }
   | { readonly kind: "bug" }
@@ -196,7 +198,9 @@ export function ChangeSeal({
     }
   };
   const signOnce = async () => {
-    if (!(await hasKey())) {
+    const mayHaveLeft = foot.kind === "offline" && foot.noWordBack === true;
+    const keyHere = await hasKey();
+    if (!keyHere && !mayHaveLeft) {
       setFoot({ kind: "keyAbsent" });
       return;
     }
@@ -212,6 +216,8 @@ export function ChangeSeal({
     // The held press dropped with its upload: the commit and Back read as
     // before the press, nothing signed (AvatarSeal.md:21).
     else if (outcome.kind === "dropped") setFoot({ kind: "rest" });
+    // Asked without the key and known never to have gone: signing needs it now.
+    else if (!keyHere && outcome.kind === "offline" && outcome.noWordBack !== true) setFoot({ kind: "keyAbsent" });
     else setFoot(outcome);
   };
 
@@ -289,7 +295,7 @@ export function ChangeSeal({
           <div className="flex flex-col gap-2">
             <TransportError
               testId={`${id}-offline`}
-              message={foot.kind === "offline" ? OFFLINE_LINE : foot.line}
+              message={foot.kind === "notThrough" ? foot.line : foot.noWordBack === true ? NO_WORD_BACK_LINE : OFFLINE_LINE}
             />
             <PillButton testId={`${id}-retry`} variant="outlined" full onClick={() => void press()}>
               Retry

@@ -73,6 +73,9 @@ import {
 import { holdAccount, type AccountHold } from "@/lib/profile/account-hold";
 import { heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import {
+  approvalOf,
+  NO_WORD_BACK,
+  outcomeAskedAfter,
   outcomeOf,
   PROFILE_SIGNED,
   refusalOutcomeOf,
@@ -294,6 +297,8 @@ export function AvatarFlowScreen({
 
   if (encoded !== null && file !== null) {
     const held = upload.current;
+    const keyHere = async () => keyOnDevice !== false && (await store.actorKey()) !== null;
+    const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
     /** Back to the crop, held until the last change lands (AvatarSeal.md:89). */
     const holdTheCrop = (): ProfileChangeOutcome => {
       holdSettling();
@@ -323,15 +328,28 @@ export function AvatarFlowScreen({
       };
       const again = first.mediaId === mediaId;
       // Nothing decided: a closed seal's row asks these same writes, even where
-      // the change was being let go of when the account changed.
+      // the change was being let go of when the account changed. This very
+      // change may have gone through (NetworkError.md:11); a picture framed
+      // anew has sent nothing.
       const undecided = (): ProfileChangeOutcome => {
-        if (again) progress.staged(attempt.writes, expected);
-        return { kind: "offline" };
+        if (!again) return { kind: "offline" };
+        progress.staged(attempt.writes, expected);
+        return NO_WORD_BACK;
       };
       if (again) {
         // The same change: a seal closed meanwhile leaves a row asking these same writes.
         signedRef.current = picture;
         progress.staged(attempt.writes, expected);
+        // THE ASKING NEEDS NO KEY (NetworkError.md:17), and without it nothing
+        // is signed or let go of: the key may come back and finish it.
+        if (!(await keyHere())) {
+          const without = await approvalOf(attempt.writes, fateOf, ownersStill);
+          if (without === "taken") return taken(attempt.writes);
+          if (without === "mayHaveLeft" || without === "unread") return NO_WORD_BACK;
+          if (without === "unsent") return { kind: "offline" };
+          signedPicture.current = null;
+          return { kind: "expired" };
+        }
       }
       if (!again || !first.letGo) {
         const asked = await askAgain(
@@ -355,14 +373,14 @@ export function AvatarFlowScreen({
           if (signed?.kind === "taken") return taken(signed.unlanded);
         }
         if (!ownersStill()) return undecided();
-        if (asked.kind === "unread") return unansweredBy(asked.outcome);
+        if (asked.kind === "unread") return again ? NO_WORD_BACK : unansweredBy(asked.outcome);
         if (!again) {
           // The first change may be landing: nothing is prepared beside it.
           if (asked.kind === "landing" && !asked.confirmed) return holdTheCrop();
           signedPicture.current = null;
           return null;
         }
-        if (asked.kind === "landing") return { kind: "offline" };
+        if (asked.kind === "landing") return NO_WORD_BACK;
         if (asked.kind === "signed") {
           const outcome = outcomeOf(asked.results);
           // A refusal of the asking says nothing of an approval already out.
@@ -371,7 +389,7 @@ export function AvatarFlowScreen({
           const fates = states.map(writeFateOf);
           if (fates.every((fate) => fate === "taken")) return taken(attempt.writes);
           if (!ownersStill()) return undecided();
-          if (fates.includes("unconfirmed")) return { kind: "offline" };
+          if (fates.includes("unconfirmed") || fates.includes("unknown")) return NO_WORD_BACK;
           // PAST THE PRE-SIGNATURE WITH NOTHING LEFT HERE TO APPROVE IT WITH (a
           // refusal spends what this device kept): only this device could, so
           // nothing of it can land, and asking it again would never end.
@@ -389,12 +407,12 @@ export function AvatarFlowScreen({
         }
       }
       // Let go, and the server says whether its approval is out all the same.
-      const fates = await readFates(async (id) => writeFateOf(await read(id)), attempt.writes);
+      const fates = await readFates(fateOf, attempt.writes);
       if (again && fates.every((fate) => fate === "taken")) return taken(attempt.writes);
       if (!ownersStill()) return undecided();
       if (fates.includes("unconfirmed") || fates.includes("unknown")) {
         progress.staged(attempt.writes, expected);
-        return { kind: "offline" };
+        return undecided();
       }
       if (fates.includes("taken")) return taken(attempt.writes);
       signedPicture.current = null;
@@ -477,7 +495,7 @@ export function AvatarFlowScreen({
         expected,
         letGo: false,
       };
-      const outcome = outcomeOf(await signer.sign(prepared.value, expected));
+      const outcome = await outcomeAskedAfter(await signer.sign(prepared.value, expected), fateOf, ownersStill, false);
       if (outcome.kind === "taken" || outcome.kind === "expired") signedPicture.current = null;
       return outcome;
     };
@@ -496,7 +514,7 @@ export function AvatarFlowScreen({
           // on; without the key nothing signs, and it is the screen's again.
           const asked = upload.current;
           if (asked !== null) asked.pressed = true;
-          const has = keyOnDevice !== false && (await store.actorKey()) !== null;
+          const has = await keyHere();
           if (asked !== null) asked.pressed = has;
           return has;
         }}

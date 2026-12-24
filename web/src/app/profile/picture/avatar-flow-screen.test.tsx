@@ -747,6 +747,12 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
     });
 
+    it("known_never_to_have_left_it_reads_that_it_did_not_send", async () => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      await atTheFault(lost);
+      expect(line()).toHaveTextContent("That didn't send. Try again.");
+    });
+
     it("reads_so_when_the_host_says_its_answer_was_not_recorded_and_after_a_retry_that_found_it_unconfirmed", async () => {
       server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
       const { signAgain } = await atTheFault(
