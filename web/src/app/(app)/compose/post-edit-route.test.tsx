@@ -9,7 +9,7 @@ import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
@@ -30,7 +30,7 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
-import { PostEditRoute } from "./post-edit-route";
+import { PostEditRoute, SLOW_SIGNING_MS } from "./post-edit-route";
 import { EDIT_LEAVE_LABEL } from "./post-edit-view";
 
 const push = vi.fn();
@@ -3618,13 +3618,14 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
       }),
       stagedWriteState("AWAITING_APPROVAL"),
     );
-    const out: { answer: (() => void) | null } = { answer: null };
+    const out: { answer: ((result?: WriteResult) => void) | null } = { answer: null };
     draw({
       signer: fakeWriteSigner({
         signStaged: vi.fn(
           (staged) =>
             new Promise<WriteResult>((resolve) => {
-              out.answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+              out.answer = (result) =>
+                resolve(result ?? { kind: "failed", id: staged.id, cause: new Error("offline") });
             }),
         ),
       }),
@@ -3765,5 +3766,233 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
       expect(screen.getByLabelText("Manage the 3 pictures")).toBeInTheDocument();
     });
     await waitFor(() => expect(bytes.calls()).toBe(1));
+  });
+
+  /** Sign held for one picture's upload, over an edit that carries a tag and a citation. */
+  async function heldOverPairs() {
+    const bytes = uploads();
+    const edit = overPictures({
+      attachments: [attachment("m-1"), attachment("m-2")],
+      topics: [topicClaim("coastroad")],
+      references: [referenceClaim("u-juno", "juno")],
+    });
+    server.use(
+      gqlLink.mutation("PrepareTag", () =>
+        HttpResponse.json({
+          data: {
+            prepareTag: {
+              __typename: "PreparePayload",
+              writes: [{ ...writes(1, "TAG")[0], id: "w-tag" }],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    fireEvent.click(sign());
+    return { ...edit, bytes };
+  }
+
+  const COUNT_CHANGED = "The count changed while you were editing — check it, then sign again.";
+
+  // EditCompose.md:97: "the count the signing prepared differs from the count
+  // the footer read -> the held press drops … AND NEVER anything is signed":
+  // the footer read is the one the press was made on.
+  it("a_count_that_moved_inside_the_hold_drops_the_press_and_prepares_nothing", async () => {
+    const { bytes, out, ids } = await heldOverPairs();
+    fireEvent.click(screen.getByTestId("post-edit-tag-0-select"));
+    fireEvent.click(screen.getByTestId("post-edit-tag-pair-untag"));
+    expect(footer()).toHaveTextContent("You're signing 2 things");
+    await bytes.answer("land");
+    await turns();
+    expect(ids()).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(await screen.findByText(COUNT_CHANGED)).toBeInTheDocument();
+    expect(footer()).toHaveTextContent("You're signing 2 things");
+    expect(sign()).toHaveTextContent("Sign the edit");
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL);
+    // The press after it signs the count it reads (:99).
+    fireEvent.click(sign());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+  });
+
+  it("a_count_moved_and_put_back_inside_the_hold_signs_as_it_was_pressed", async () => {
+    const { bytes, out, ids } = await heldOverPairs();
+    fireEvent.click(screen.getByTestId("post-edit-tag-0-select"));
+    fireEvent.click(screen.getByTestId("post-edit-tag-pair-untag"));
+    fireEvent.click(within(screen.getByTestId(byNode("postEdit.tags.withdrawn"))).getByRole("button"));
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+  });
+
+  // EditCompose.md:73: the line says the network is slow, so the time the
+  // author spent framing is none of it.
+  it("time_spent_framing_over_a_held_press_never_reads_as_a_slow_network", async () => {
+    const SLOW = "Still signing — the network is slow right now.";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      const { out } = await anotherPictureInTheCrop();
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_SIGNING_MS + 1000));
+      fireEvent.click(within(screen.getByTestId("composeCrop.header")).getByLabelText("Back to the edit"));
+      await waitFor(() => expect(out.answer).not.toBeNull());
+      expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
+      // From the crop's close it counts as from a press.
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_SIGNING_MS));
+      expect(screen.getByText(SLOW)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // NetworkError.md:11: nothing is free to change once it signs. While the
+  // press is only held, what is open stays open.
+  it.each([
+    ["tag", "post-edit-tag-0-select", "post-edit-tag-pair"],
+    ["reference", "post-edit-reference-0-select", "post-edit-reference-pair"],
+  ])("a_%s_sheet_open_over_a_held_press_closes_when_the_signing_starts", async (_kind, chip, pair) => {
+    const { bytes, out, ids } = await heldOverPairs();
+    fireEvent.click(screen.getByTestId(chip));
+    await turns();
+    expect(screen.getByTestId(pair)).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId(pair)).not.toHaveAttribute("open"));
+    fireEvent.click(screen.getByTestId(`${pair}-done`));
+    expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
+    out.answer!();
+    await screen.findByText("That didn't send. Try again.");
+    // Free again, the sheet stays down and the edit is what was signed.
+    expect(screen.getByTestId(pair)).not.toHaveAttribute("open");
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+  });
+
+  it("the_mark_and_describe_sheets_open_over_a_held_press_close_when_the_signing_starts", async () => {
+    const { bytes, sent, out } = await heldOverPairs();
+    fireEvent.click(screen.getByLabelText("Manage the 3 pictures"));
+    fireEvent.click(screen.getByTestId(byNode("postEdit.pickedSheet.picture.describe", "1")));
+    fireEvent.change(within(screen.getByTestId("post-edit-describe")).getByRole("textbox"), {
+      target: { value: "Never confirmed." },
+    });
+    fireEvent.click(screen.getByTestId("postEdit.facts.sensitive.action"));
+    expect(screen.getByTestId("post-edit-describe")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-edit-sensitive-sheet")).toHaveAttribute("open");
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId("post-edit-describe")).not.toHaveAttribute("open"));
+    await waitFor(() => expect(screen.getByTestId("post-edit-sensitive-sheet")).not.toHaveAttribute("open"));
+    expect(JSON.stringify(sent)).not.toContain("Never confirmed.");
+    expect(sent[0]!.sensitive).toBe(false);
+  });
+
+  // EditCompose.md:85, :87: the line and Retry stand, with no picture open
+  // over them: a crop raised under the lock gives way.
+  it("a_crop_raised_while_the_edit_signs_gives_way_to_no_word_back", async () => {
+    uploads();
+    const { out } = overPictures();
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "New title" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    await pickInto("post-edit-add-pictures-input", [picture("late.jpg")]);
+    await screen.findByTestId("post-edit-crop");
+    out.answer!({
+      kind: "refused",
+      id: "w0",
+      errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+    });
+    await screen.findByText("Can't reach the server — this may or may not have gone through.");
+    expect(screen.queryByTestId("post-edit-crop")).not.toBeInTheDocument();
+    expect(screen.getByText("Retry")).toBeInTheDocument();
+  });
+});
+
+// EditCompose.md:79, :85, NetworkError.md:7: a signing that breaks off on this
+// device ends in the edit's fault, never in a commit that signs for good.
+describe("PostEditRoute — a signing that throws", () => {
+  const THROWN = "store full: seed-looking-text";
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    push.mockClear();
+    installEncoder();
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  /** An edit whose signing throws; the server says `state` of its write. */
+  function throwing(state: Parameters<typeof stagedWriteState>[0]) {
+    const asked = { edits: 0 };
+    serve(editablePost({ attachments: [attachment("m-1"), attachment("m-2")] }));
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => {
+        asked.edits += 1;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+      stagedWriteState(state),
+    );
+    const signAgain = vi.fn(async (ids: readonly string[]) =>
+      ids.map((id) => ({ kind: "done" as const, id, state: "RELAYING" as const })),
+    );
+    const signStaged = vi.fn(async (): Promise<WriteResult> => {
+      throw new Error(THROWN);
+    });
+    draw({ signer: fakeWriteSigner({ signStaged, signAgain }) });
+    return { asked, signAgain, signStaged };
+  }
+  async function pressed() {
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "New title" } });
+    fireEvent.click(sign());
+  }
+  async function readsTheFaultAndRetrySignsTheSame({ asked, signAgain, signStaged }: ReturnType<typeof throwing>) {
+    await screen.findByText("That didn't go through. Try again.");
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL);
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+    // Said once in the console, by its kind and never its words.
+    expect(warn.mock.calls.flat().join("\n")).toContain("(Error)");
+    expect(warn.mock.calls.flat().join("\n")).not.toContain(THROWN);
+    fireEvent.click(screen.getByTestId("postEdit.fault.retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
+    expect(signStaged).toHaveBeenCalledTimes(1);
+    expect(asked.edits).toBe(1);
+  }
+
+  it("a_signing_that_throws_at_the_press_reads_the_fault_and_retry_signs_the_same_edit", async () => {
+    const edit = throwing("AWAITING_PRE_SIGN");
+    await pressed();
+    await readsTheFaultAndRetrySignsTheSame(edit);
+  });
+
+  it("a_signing_that_throws_after_a_held_press_reads_the_fault_and_retry_signs_the_same_edit", async () => {
+    const bytes = uploads();
+    const edit = throwing("AWAITING_PRE_SIGN");
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await bytes.answer("land");
+    await readsTheFaultAndRetrySignsTheSame(edit);
+  });
+
+  it("a_signing_that_throws_once_its_approval_was_taken_closes_as_a_signed_edit", async () => {
+    const { asked } = throwing("RELAYING");
+    await pressed();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(asked.edits).toBe(1);
+  });
+
+  it("a_signing_that_throws_while_its_approval_is_unconfirmed_reads_no_word_back", async () => {
+    throwing("APPROVAL_UNCONFIRMED");
+    await pressed();
+    await screen.findByText("Can't reach the server — this may or may not have gone through.");
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", "Close");
+    expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
   });
 });
