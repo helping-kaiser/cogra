@@ -114,7 +114,8 @@ pub async fn standing(
                WHERE family = $1 AND author = $2 AND target = $3
                  AND middle IS NULL
                  AND octet_length(payload) = 0
-                 AND (pre_signed_at IS NOT NULL OR carried)
+                 AND (carried OR state = 'relaying'
+                      OR approved_at IS NOT NULL OR approval_sends_open > 0)
                  AND state NOT IN ('landed', 'expired')"#,
             family.as_str(),
             author_atom,
@@ -180,7 +181,8 @@ pub async fn netted_standing(
                WHERE s.family = $1 AND s.author = $4 AND s.target = $3
                  AND s.middle IS NULL
                  AND octet_length(s.payload) = 0
-                 AND (s.pre_signed_at IS NOT NULL OR s.carried)
+                 AND (s.carried OR s.state = 'relaying'
+                      OR s.approved_at IS NOT NULL OR s.approval_sends_open > 0)
                  AND s.state NOT IN ('landed', 'expired')
            )
            SELECT COALESCE(SUM(p_d::text::numeric), 0)::text AS "p_d!",
@@ -375,7 +377,8 @@ async fn pending_halves(
              ON s.family = k.family AND s.author = k.author AND s.target = k.target
            WHERE s.middle IS NULL
              AND octet_length(s.payload) = 0
-             AND (s.pre_signed_at IS NOT NULL OR s.carried)
+             AND (s.carried OR s.state = 'relaying'
+                  OR s.approved_at IS NOT NULL OR s.approval_sends_open > 0)
              AND s.state NOT IN ('landed', 'expired')
            GROUP BY k.ord"#,
         &authors as &[&str],
@@ -764,7 +767,8 @@ pub async fn held_topics(
                WHERE $2 AND family = 'affinity' AND author = $3
                  AND middle IS NULL
                  AND octet_length(payload) = 0
-                 AND (pre_signed_at IS NOT NULL OR carried)
+                 AND (carried OR state = 'relaying'
+                      OR approved_at IS NOT NULL OR approval_sends_open > 0)
                  AND state NOT IN ('landed', 'expired')
            ), held AS (
                SELECT target COLLATE "C" AS target,
@@ -849,7 +853,8 @@ pub async fn count_held_topics(
                    WHERE $2 AND family = 'affinity' AND author = $3
                      AND middle IS NULL
                      AND octet_length(payload) = 0
-                     AND (pre_signed_at IS NOT NULL OR carried)
+                     AND (carried OR state = 'relaying'
+                          OR approved_at IS NOT NULL OR approval_sends_open > 0)
                      AND state NOT IN ('landed', 'expired')
                ) legs
                GROUP BY target
