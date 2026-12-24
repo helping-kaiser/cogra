@@ -68,6 +68,7 @@ import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { bestEffort } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -408,14 +409,18 @@ export function PostEditRoute({
     closing.current = true;
     const batch = pressed.current;
     if (state !== null && batch !== null && batch.account !== null && attempt.current !== null) {
-      await addDidntSignRow(batch.account, {
-        kind: "edit",
-        name: recordName(state),
-        mark: { kind: "cover", url: firstFaceUrl(state) },
-        pressedAt: batch.pressedAt,
-        state: "noWordBack",
-        retry: { kind: "staged", writeIds: attempt.current.writes, expectation: batch.expected },
-      }).catch(() => {});
+      const { account: owner, pressedAt, expected } = batch;
+      const writeIds = attempt.current.writes;
+      await bestEffort("post edit: keeping the row of an edit with no word back", () =>
+        addDidntSignRow(owner, {
+          kind: "edit",
+          name: recordName(state),
+          mark: { kind: "cover", url: firstFaceUrl(state) },
+          pressedAt,
+          state: "noWordBack",
+          retry: { kind: "staged", writeIds, expectation: expected },
+        }),
+      );
     }
     back();
   };
