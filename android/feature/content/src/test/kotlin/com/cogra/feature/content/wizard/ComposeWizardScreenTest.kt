@@ -1189,6 +1189,16 @@ class ComposeWizardScreenTest {
         assertThat(signs).isEqualTo(2)
     }
 
+    // NetworkError.md:37-41.
+    @Test
+    fun anAnsweredRefusalStandsItsOwnLineWithRetryInTheCommitsPlace() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.NotThrough)) }
+        compose.onNodeWithTag("wizard_seal_not_through").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("wizard_sign").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_retry").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
     @Test
     fun aRefusedCitationIsSaidOnItsOwnRowWithRemoveIt() {
         val seal = sealWithTwoCitations().copy(fault = SealFault.Row("u1"))

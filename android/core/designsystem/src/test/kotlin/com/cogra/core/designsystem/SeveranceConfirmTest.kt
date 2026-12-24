@@ -271,6 +271,14 @@ class SeveranceConfirmTest {
         assertThat(confirmed).isEqualTo(1)
     }
 
+    // SeveranceConfirm.md:35.
+    @Test
+    fun aRefusedWalkBackSaysItDidNotGoThrough() {
+        show(prompt(failed = true).copy(refused = true))
+        compose.onNodeWithTag("${TAG}_severance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Retry")
+    }
+
     @Test
     fun theNumbersPaintInBothModes() {
         // The one exemption from geek mode (readme §13): no provider here, so

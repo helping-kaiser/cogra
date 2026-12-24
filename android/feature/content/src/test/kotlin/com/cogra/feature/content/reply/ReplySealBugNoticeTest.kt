@@ -24,6 +24,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.signing.WriteSigner
@@ -167,6 +168,44 @@ class ReplySealBugNoticeTest {
 
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
         compose.onNodeWithTag("reply_seal_report").assertDoesNotExist()
+    }
+
+    /** The seal's foot after a signing that did not go through: [words] and Retry in Sign comment's place. */
+    private fun theFaultStandsInTheCommitsPlace(words: String) {
+        compose.onNodeWithText(words).assertIsDisplayed()
+        compose.onNodeWithTag("reply_retry").assert(hasTextExactly("Retry"))
+        compose.onNodeWithTag("reply_sign").assertDoesNotExist()
+        compose.onNodeWithTag("reply_problem").assertDoesNotExist()
+        compose.onNodeWithText("Well answered").assertExists()
+    }
+
+    // ReplySeal.md:19, NetworkError.md:5.
+    @Test
+    fun noAnswerStandsTheNoSendLineAndRetryInSignCommentsPlace() {
+        content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+
+        theFaultStandsInTheCommitsPlace("That didn't send. Try again.")
+    }
+
+    // NetworkError.md:37-41: INTERNAL and the other whole-act answers; the
+    // fault the network layer hands over is one of them. Retry's own answer
+    // words the next line.
+    @Test
+    fun anAnsweredRefusalStandsTheNotThroughLineAndRetryInSignCommentsPlace() {
+        content.outcome = Outcome.Failed(ServerFaultException(listOf("boom")))
+        signedAtTheSeal()
+        theFaultStandsInTheCommitsPlace("That didn't go through. Try again.")
+
+        content.outcome = Outcome.Failed(IOException("down"))
+        compose.onNodeWithTag("reply_retry").performClick()
+        compose.waitForIdle()
+        theFaultStandsInTheCommitsPlace("That didn't send. Try again.")
+
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        compose.onNodeWithTag("reply_retry").performClick()
+        compose.waitForIdle()
+        theFaultStandsInTheCommitsPlace("That didn't go through. Try again.")
     }
 
     // ReplySeal.md:23 — a tag the server named by its place is said on its row, never the bug.

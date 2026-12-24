@@ -128,6 +128,14 @@ class EmptySignConfirmTest {
         assertThat(confirmed).isEqualTo(1)
     }
 
+    // EmptySignConfirm.md:37.
+    @Test
+    fun aRefusedEmptySignSaysItDidNotGoThrough() {
+        show(EmptySignPrompt(failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_empty_sign_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Retry")
+    }
+
     // EmptySignConfirm.md:39 (jakob 2026-12-15): the write rule's no — the olive band
     // where the fault line would stand, Set it anyway dimmed, never a Retry.
     @Test

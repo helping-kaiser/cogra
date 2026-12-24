@@ -503,6 +503,7 @@ class ContentScreensTest {
             .onChildren()
             .filterToOne(hasText("Couldn't load more"))
             .assertExists()
+        compose.assertQuietMoreLine("feed.moreFault")
         // The old long line is never the next page's.
         compose.onAllNodesWithText("Can't reach the server", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("feed.moreFault.retry", useUnmergedTree = true).assertTextEquals("Retry").performClick()

@@ -7,6 +7,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ReaderStanding
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.WriteSigner
@@ -891,6 +892,66 @@ class StanceViewModelTest {
         val open = entry(vm).severance
         assertThat(open?.failed).isTrue()
         assertThat(open?.working).isFalse()
+    }
+
+    // PadFailed.md:5, SeveranceConfirm.md:35, EmptySignConfirm.md:37: what the
+    // server answered with is an answered refusal, a fault the network layer
+    // hands over included.
+    private val wholeActAnswers = listOf(
+        Outcome.Failed(ServerFaultException(listOf("boom"))),
+        Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no"))),
+        Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "no"))),
+        Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "no"))),
+        Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no"))),
+    )
+
+    @Test
+    fun aSetTheServerAnsweredIsARefusalNotAMissingAnswer() = runTest(dispatcher) {
+        for (answer in wholeActAnswers) {
+            stances.prepareOutcome = answer
+            val vm = viewModel()
+            pressSetAt(vm, StancePair(0.3, 0.3))
+            assertThat(entry(vm).failed).isTrue()
+            assertThat(entry(vm).refused).isTrue()
+            assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+        }
+        // PadFailed.md:3: no answer at all keeps the other line.
+        stances.prepareOutcome = Outcome.Failed(IllegalStateException("offline"))
+        val vm = viewModel()
+        pressSetAt(vm, StancePair(0.3, 0.3))
+        assertThat(entry(vm).failed).isTrue()
+        assertThat(entry(vm).refused).isFalse()
+    }
+
+    @Test
+    fun aWalkBackTheServerAnsweredIsARefusalNotAMissingAnswer() = runTest(dispatcher) {
+        stances.net = StancePair(0.5, 0.5)
+        stances.records = 2
+        for (answer in wholeActAnswers) {
+            stances.severanceOutcome = answer
+            val vm = viewModel()
+            vm.observe(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            vm.onOpenSeverance(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            vm.onConfirmSeverance(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(entry(vm).severance?.failed).isTrue()
+            assertThat(entry(vm).severance?.refused).isTrue()
+        }
+    }
+
+    @Test
+    fun anEmptySignTheServerAnsweredIsARefusalNotAMissingAnswer() = runTest(dispatcher) {
+        stances.records = 0
+        for (answer in wholeActAnswers) {
+            stances.prepareOutcome = answer
+            val vm = viewModel()
+            pressSetAt(vm, StancePair.Origin)
+            vm.onConfirmEmptySign(TARGET)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(entry(vm).emptySign).isEqualTo(EmptySignState(failed = true, refused = true))
+        }
     }
 
     @Test

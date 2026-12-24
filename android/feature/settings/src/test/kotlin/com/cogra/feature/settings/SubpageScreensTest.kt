@@ -210,6 +210,22 @@ class SubpageScreensTest {
         node("change_handle_dialog_fault").assertTextEquals("That didn't send. Try again.")
     }
 
+    // ChangeHandleConfirm.md:41.
+    @Test
+    fun theRefusedDialogSaysItDidNotGoThroughAndReadsRetry() {
+        handle(
+            ChangeHandleUiState(
+                current = "sol",
+                handle = "solferreira",
+                dialogOpen = true,
+                dialogFault = true,
+                dialogRefused = true,
+            ),
+        )
+        button("changeHandle.dialog.change").assertTextEquals("Retry")
+        node("change_handle_dialog_fault").assertTextEquals("That didn't go through. Try again.")
+    }
+
     @Test
     fun theTakenLineStandsOnTheField() {
         handle(ChangeHandleUiState(current = "sol", handle = "solferreira", error = R.string.change_handle_taken))
