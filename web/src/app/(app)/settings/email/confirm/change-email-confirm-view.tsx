@@ -31,7 +31,7 @@ import {
 } from "@/lib/api/settings-api";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { WRONG_CODE_LINE } from "@/lib/ui/error-messages";
+import { formFaultLine, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { usePageVisible } from "@/lib/ui/page-visibility";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { FormTextField } from "@/lib/ui2/form-fields";
@@ -39,7 +39,7 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
@@ -52,13 +52,6 @@ const TAKEN =
   "That address now belongs to another account. Your email stays as it is — if the address frees up before the change runs out, confirming again applies it.";
 
 /** The Resend snackbar, by which sides were owed before the press. */
-/**
- * `Cancel the change` refused by the server for anything but a limit: the
- * house form, `Try again.` included (ChangeEmailConfirm.md:58; jakob 2026-12-16,
- * points 8 and 22).
- */
-export const CANCEL_REFUSED = NOT_THROUGH;
-
 export function resendMessage(email: string, pending: PendingEmailChange): string {
   const codeOwed = pending.requiresCode && !pending.codeConfirmed;
   const linkOwed = !pending.linkConfirmed;
@@ -159,7 +152,7 @@ export function ChangeEmailConfirmView() {
     } else if (hasCode(outcome, "RATE_LIMITED")) {
       setFault(RATE_LIMITED_LINE);
     } else {
-      setFault(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+      setFault(formFaultLine(outcome));
     }
   };
 
@@ -207,13 +200,7 @@ export function ChangeEmailConfirmView() {
     // jakob 2026-12-15 and 2026-12-16, point 8): offline, Resend's offline
     // line; the server's RATE_LIMITED, the limit sentence where Resend's limit
     // line stands; any other refusal, `That didn't go through. Try again.`.
-    if (outcome.kind === "failed") {
-      setFault(NO_ANSWER);
-    } else if (hasCode(outcome, "RATE_LIMITED")) {
-      setFault(NOT_A_RETRY_LIMIT_LINE);
-    } else {
-      setFault(CANCEL_REFUSED);
-    }
+    setFault(hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : formFaultLine(outcome));
   };
 
   const side = (landed: boolean) => (landed ? "confirmed" : "still waiting");
