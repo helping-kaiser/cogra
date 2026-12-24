@@ -528,8 +528,7 @@ export function ReplySealStep({
         title="License"
         testId="reply-license-sheet"
       >
-        {/* The board's own row anatomy — a dot, the reading, its hint —
-            rather than `LicenseChooser`'s settings-page fieldset
+        {/* The board's own row anatomy — a dot, the reading, its hint
             (`ComposeLicense.jsx:5-11`): the post seal's license sheet's
             component, not a second copy of it. */}
         <LicenseRows value={state.license} onChange={onLicense} testIdPrefix="reply" />
