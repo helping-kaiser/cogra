@@ -123,7 +123,7 @@ import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { noteThreadClosed, threadClosedHere } from "@/app/comments/thread-closed";
+import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-closed";
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
@@ -373,8 +373,9 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   // (`thread-closed.ts`).
   const [asked] = useState(() => session.pendingOpening);
   useEffect(() => session.spendOpening(asked), [asked, session]);
+  const closedHere = useThreadClosedHere(clip?.id ?? null);
   const [opening] = useState(() =>
-    asked !== null && clip !== undefined && threadClosedHere(clip.id)
+    asked !== null && closedHere
       ? { ...asked, comment: null, reply: false, editing: null }
       : asked,
   );

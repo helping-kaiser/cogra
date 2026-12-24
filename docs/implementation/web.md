@@ -599,7 +599,10 @@ without the Navigation API finds the list without it.
 Over the post's own page and the stream, a thread the address landed on and the
 reader then closed stays closed on the way back to that history entry
 (`src/app/comments/thread-closed.ts`). The entry's own state says so, not the
-address, which the router may answer from what it rendered before.
+address, which the router may answer from what it rendered before. The page
+heeds it only where the browser already stands at the address it is rendered
+for: the router renders a door's page before that page's entry stands, and the
+entry still on screen speaks for the page the door was pressed on.
 
 ### Hidden people in an open thread
 

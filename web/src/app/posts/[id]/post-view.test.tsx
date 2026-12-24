@@ -46,6 +46,12 @@ import { expectWrapsLongWords } from "@/test/written";
 // against.
 const routerPush = vi.fn();
 const routerReplace = vi.fn();
+// The address the router renders the page for. The browser stands at it already on
+// a Back or a Forward, and on a door only once the page has rendered.
+let route = "/posts/p1";
+beforeEach(() => {
+  route = "/posts/p1";
+});
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({
@@ -56,7 +62,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
     refresh: vi.fn(),
     prefetch: vi.fn(),
   }),
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => route.split("?")[0],
+  useSearchParams: () => new URLSearchParams(route.split("?")[1]),
 }));
 
 // The post and every comment read their own standing, so the read is a
@@ -2390,6 +2397,7 @@ describe("PostView", () => {
       window.history.replaceState(null, "", "/");
     });
     window.history.replaceState(null, "", "/posts/p1?comment=c1");
+    route = "/posts/p1?comment=c1";
     server.use(
       ...thread("u1", [{ id: "c1", body: "First!" }]),
       gqlLink.query("CommentParent", () =>
@@ -2425,6 +2433,43 @@ describe("PostView", () => {
     window.history.pushState(null, "", "/posts/p1?comment=c1");
     await arrive();
     await waitFor(() => expect(isUp()).toBe(true));
+  });
+
+  // page.tsx: a way to this post's thread from a page of the same post is another
+  // arrival. The router renders it while the entry it was pressed on is on screen.
+  it("a_door_to_a_comment_raises_the_thread_the_reader_had_closed_on_the_page_it_was_pressed_on", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/posts/p1");
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const first = renderWithProviders(<PostView postId="p1" />);
+    const sheet = await openComments();
+    act(() => (sheet as HTMLDialogElement).close());
+    await waitFor(() => expect(sheet).not.toHaveAttribute("open"));
+    first.unmount();
+    route = "/posts/p1?comment=p1";
+    renderWithProviders(<PostView postId="p1" landOn="p1" />);
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+  });
+
+  // ReplyEntry.md: the thread steps aside for the composer. A Back pressed while it
+  // is still leaving reaches the dialog as a close, which is not the reader closing it.
+  it("a_close_that_reaches_the_thread_as_it_yields_to_the_composer_is_not_the_readers", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/posts/p1?comment=p1");
+    route = "/posts/p1?comment=p1";
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const arrive = () =>
+      renderWithProviders(<PostView postId="p1" landOn="p1" />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+    const first = arrive();
+    const sheet = await screen.findByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    await screen.findByTestId("post-comment-c1");
+    fireEvent.click(await screen.findByTestId("postDetail.threadSheet.foot.addComment"));
+    expect(sheet).toHaveAttribute("open");
+    act(() => sheet.close());
+    expect(await screen.findByTestId("reply-wizard")).toBeInTheDocument();
+    first.unmount();
+    arrive();
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
   });
 
   it("the_way_back_of_a_guests_ask_over_the_post_alone_raises_no_thread_and_keeps_the_place", async () => {
