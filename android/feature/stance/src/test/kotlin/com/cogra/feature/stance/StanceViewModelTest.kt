@@ -3133,6 +3133,30 @@ class StanceViewModelTest {
         assertThat(entry(vm).standingRead).isTrue()
     }
 
+    // The same for a walk-back that did not go through (SeveranceConfirm.md:33 "nothing is walked back").
+    @Test
+    fun aReadThatAnswersWhileAFailingWalkBackSignsStillReachesTheFace() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        vm.onOpenSeverance(TARGET)
+        settle()
+        val batch = CompletableDeferred<Unit>().also { stances.severanceGate = it }
+        stances.severanceOutcome = offline
+        confirmWalkBack(vm)
+        signals.announceSigned()
+        settle()
+        val during = slowRead()
+        vm.observe(TARGET)
+        settle()
+        stances.net = StancePair(0.4, 0.4)
+        during.stands(StancePair(0.4, 0.4))
+        batch.complete(Unit)
+        settle()
+
+        assertThat(entry(vm).severance?.failed).isTrue()
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.4, 0.4))
+        assertThat(entry(vm).standingRead).isTrue()
+    }
+
     // The server adds decimals: 0.10 + 0.20 - 0.30 is nothing there, and must be here.
     @Test
     fun aPickThatCancelsSumsAddedUpHereAsksFirst() = runTest(dispatcher) {
