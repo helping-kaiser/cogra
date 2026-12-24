@@ -5311,6 +5311,33 @@ describe("a press signs what it said, once", () => {
       expect(data.sent).toEqual([]);
     });
 
+    it("SeveranceConfirm_md_53_a_switch_while_the_dialogs_check_is_read_signs_nothing_and_the_pressers_retry_signs_it", async () => {
+      const store = signedInStore();
+      const data = createStubStanceData(STANDING);
+      renderWithProviders(<StanceControl target={TARGET} testIdPrefix={PREFIX} />, { store, stanceData: data });
+      await settle();
+      await openPad();
+      const project = data.project;
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      data.project = async (target, pick) => {
+        await held;
+        return project(target, pick);
+      };
+      await dragAndSet(-0.6 * HALF, 0.6 * HALF);
+      await press("severance-proceed");
+      act(() => signInAs(store, "u2"));
+      await act(async () => answer());
+      await settle();
+      expect(data.sent).toEqual([]);
+      expect(screen.queryByTestId(`${PREFIX}-row-line-retry`)).toBeNull();
+
+      act(() => signInAs(store, "u1"));
+      await settle();
+      await press(`${PREFIX}-row-line-retry`);
+      expect(data.sent).toEqual([{ target: "post-1", pick: { pDirected: -0.5, pInterest: -0.5 } }]);
+    });
+
     it("a_dropped_hold_leaves_the_next_accounts_own_hold_live", async () => {
       const { store, data } = await held();
       fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
