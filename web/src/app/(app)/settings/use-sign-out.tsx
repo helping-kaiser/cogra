@@ -28,6 +28,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
 import { forgetProfileChangePresses } from "@/lib/profile/profile-change";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
+import { bestEffort } from "@/lib/report-fault";
 import { forgetKeptWords } from "@/lib/report/report-problem";
 import { forgetRecents } from "@/lib/search/recents";
 import { useTokenStore } from "@/lib/session/provider";
@@ -140,18 +141,16 @@ export function useSignOut({
   const discardLock = async () => {
     const account = tokens.activeAccountId();
     if (account === null) return;
-    try {
-      await lock.discard(account);
-    } catch {
-      // an orphaned server half opens nothing, and dies with the account
-    }
+    // An orphaned server half opens nothing, and dies with the account.
+    await bestEffort("sign-out: discarding the device lock", () => lock.discard(account));
   };
 
   /**
    * The whole custody set of this account on this browser: the key and its
    * material (one IndexedDB transaction, `purgeIfEphemeral`), then the draft.
    * Both run while the account is still active, and neither ever blocks the
-   * exit. The kept picks go with the draft (Settings.md:159).
+   * exit: a step that fails leaves its line (`bestEffort`) and the next one
+   * runs. The kept picks go with the draft (Settings.md:159).
    */
   const purgeCustody = async () => {
     // Named before the key goes: the record to drop is this account's, read
@@ -162,57 +161,31 @@ export function useSignOut({
     // and the purge would take the set's lock id, the only way back to the key.
     // It stays sealed, as `Sign out, keep them locked` would leave it, until
     // the next sign-in here opens it. A store that cannot answer is not purged.
-    try {
+    await bestEffort("sign-out: purging the key", async () => {
       const locked = accountId !== null && (await store.lockedSet(accountId)) !== null;
       if (!locked) await store.purgeIfEphemeral();
-    } catch {
-      // sign-out proceeds regardless
-    }
-    try {
-      await drafts.clear();
-    } catch {
-      // sign-out proceeds regardless
-    }
+    });
+    await bestEffort("sign-out: clearing the draft", () => drafts.clear());
     // A post's sealed copy is the draft it was written from, held until the
     // write lands or expires — so it goes with the draft (Settings.md:145).
-    try {
-      await seals.forget();
-    } catch {
-      // sign-out proceeds regardless
-    }
+    await bestEffort("sign-out: dropping the sealed copy", () => seals.forget());
     // A carried write's prepare-time expectation is the draft's tier, and goes
     // with it (signing/carried.ts).
-    try {
-      await carried.forget();
-    } catch {
-      // sign-out proceeds regardless
-    }
+    await bestEffort("sign-out: dropping the carried expectation", () => carried.forget());
     // The picks kept pending are the draft's tier too (`stance/kept-picks.ts`).
     if (accountId !== null) {
-      try {
-        await forgetKept(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
+      await bestEffort("sign-out: dropping the kept picks", () => forgetKept(accountId));
     }
     // The `Didn't sign` rows are the draft's tier too, and go with the key
     // (DidntSign.md:67; `didnt-sign/rows.ts`).
     if (accountId !== null) {
-      try {
-        await forgetDidntSign(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
+      await bestEffort("sign-out: dropping the Didn't sign rows", () => forgetDidntSign(accountId));
     }
     // What this account has seen on this browser — the ids and the sync
     // watermark — is dropped with it and no other account's; the server's
     // view log survives and a later sign-in re-seeds from it.
     if (accountId !== null) {
-      try {
-        await forgetSeenRecord(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
+      await bestEffort("sign-out: dropping the seen record", () => forgetSeenRecord(accountId));
     }
     // A pending security notice is a device-local flag, purged with the rest
     // (auth.md "Sign-out"); a remembered account's sign-out keeps it.
@@ -222,11 +195,7 @@ export function useSignOut({
     if (accountId !== null) profileChangeFates.forget(accountId);
     // So do the did-not-land cards, every family's (`didnt-sign/expired-cards.ts`).
     if (accountId !== null) {
-      try {
-        await forgetExpiredCards(accountId);
-      } catch {
-        // sign-out proceeds regardless
-      }
+      await bestEffort("sign-out: dropping the did-not-land cards", () => forgetExpiredCards(accountId));
     }
     // So does its newest profile change press (`profile/profile-change.ts`).
     if (accountId !== null) forgetProfileChangePresses(accountId);
@@ -325,11 +294,8 @@ export function useSignOut({
     }
     setConfirmOpen(false);
     forgetRecents(accountId);
-    try {
-      await forgetSeenRecord(accountId);
-    } catch {
-      // a cache of the server's view log; the sealing is what must not fail
-    }
+    // A cache of the server's view log; the sealing is what must not fail.
+    await bestEffort("sign-out: dropping the seen record", () => forgetSeenRecord(accountId));
   };
 
   const dialogs = (
