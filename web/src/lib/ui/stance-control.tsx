@@ -655,6 +655,8 @@ export function StanceControl({
   /** The snackbar confirming a taken signing — the signing account's (`useOwned`). */
   const [signeds, setSignedOf] = useOwned<ReactNode>();
   const signed = signeds.get(accountId) ?? null;
+  /** The account whose signing this variant's control has taken, and toward what ([spent]). */
+  const [spentOn, setSpentOnOf] = useOwned<string>();
   const [joinPrompt, setJoinPrompt] = useState(false);
   /** The dialog a notice's own "?" opens over the pad, if any. */
   const [noticeHelp, setNoticeHelp] = useState<HelpTopic | null>(null);
@@ -714,6 +716,23 @@ export function StanceControl({
     () => ({ id: target.id, kind: target.kind }),
     [target.id, target.kind],
   );
+  // A VARIANT'S CONTROL SIGNS ONCE (VouchBackPad.md:35: the signing taken, the
+  // ceremony opens). Its host leaves with a route change or a re-read, and the
+  // control stands until that renders, so once a signing of the account's was
+  // taken here nothing on it signs again: a second record would sum into the
+  // vouch the reader gave once. Kept as a ref too, read at the press itself.
+  const spent = useRef(new Set<string>());
+  const spentKey = `${seamTarget.kind}:${seamTarget.id}`;
+  const spentBy = (by: string | null) => variant !== undefined && spent.current.has(`${by}|${spentKey}`);
+  const spend = (by: string | null, records: number) => {
+    // An act that took another road signed nothing (`records` none): still live.
+    if (variant === undefined || records === 0) return;
+    spent.current.add(`${by}|${spentKey}`);
+    setSpentOnOf(by, spentKey);
+  };
+  /** The control as it stands is spent: its Set reads inert, undimmed, as in flight. */
+  const isSpent = variant !== undefined && spentOn.get(accountId) === spentKey;
+
   // THIS SURFACE'S COMMITS ARE ITS OWN (stance-attempts.ts `claim`): two
   // surfaces can show the same target, and each one's Retry asks the signing
   // it made, never the other's (SigningAfterClose.md:27).
@@ -1073,6 +1092,7 @@ export function StanceControl({
    * account change closed `by`'s already, and another's are its own).
    */
   const taken = (landed: StanceLanding, records: number, by: string | null) => {
+    spend(by, records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1220,6 +1240,7 @@ export function StanceControl({
     // The act is the account the tab is signed in as at the press: its own
     // line is the one it replaces, and the one its failure raises.
     const by = sessionStore.activeAccountId();
+    if (spentBy(by)) return;
     setSignedOf(by, null);
     setPadFault(null);
     setRowLineOf(by, null);
@@ -1321,6 +1342,7 @@ export function StanceControl({
     by: string | null,
     checked: (() => Promise<TapCheck>) | null = null,
   ) => {
+    if (spentBy(by)) return;
     if (from === "row") {
       setSignedOf(by, null);
       setRowLineOf(by, null);
@@ -1356,6 +1378,7 @@ export function StanceControl({
       taken(act.landing, answer.records, by);
       return;
     }
+    spend(by, answer.records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1436,7 +1459,7 @@ export function StanceControl({
       suppressClick.current = false;
       return;
     }
-    if (busy) return;
+    if (busy || spentBy(sessionStore.activeAccountId())) return;
     if (phase !== "signedIn") {
       setJoinPrompt(true);
       return;
@@ -1488,7 +1511,7 @@ export function StanceControl({
     // A swallow left over from a hold whose release never became a click
     // must not eat this press's tap.
     suppressClick.current = false;
-    if (phase !== "signedIn" || busy) return;
+    if (phase !== "signedIn" || busy || spentBy(sessionStore.activeAccountId())) return;
     clearHold();
     // AN APPLICANT'S HOLD IS TOLD, as the tap is, and signs nothing: no ring,
     // no capture, and the click its release makes is swallowed.
@@ -1882,7 +1905,7 @@ export function StanceControl({
               type="button"
               {...testAttributes(part(padNode, "set"), `${testIdPrefix}-set`)}
               disabled={explaining !== false}
-              aria-disabled={busy || undefined}
+              aria-disabled={busy || isSpent || undefined}
               aria-busy={padSetting || undefined}
               onClick={() => {
                 if (busy) return;
@@ -2050,7 +2073,7 @@ export function StanceControl({
             <button
               type="button"
               data-testid={`${testIdPrefix}-choose`}
-              disabled={busy}
+              disabled={busy || isSpent}
               onClick={() => {
                 // The accessible route answers as the tap does — an applicant
                 // is told; a kept opinion with the key here opens its review

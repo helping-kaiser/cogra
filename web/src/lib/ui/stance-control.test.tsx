@@ -5100,8 +5100,10 @@ describe("a press signs what it said, once", () => {
       expect(onTaken).toHaveBeenCalledTimes(1);
       await pressSet();
       await settle();
-      const ask = screen.queryByTestId("empty-sign-proceed");
-      if (ask !== null) await press("empty-sign-proceed");
+      // Over the record now standing, Set would ask the walk-back instead.
+      for (const ask of ["empty-sign-proceed", "severance-proceed"]) {
+        if (screen.queryByTestId(ask) !== null) await press(ask);
+      }
       expect(data.sent).toEqual([{ target: "post-1", pick: ORIGIN }]);
       expect(onTaken).toHaveBeenCalledTimes(1);
     });
