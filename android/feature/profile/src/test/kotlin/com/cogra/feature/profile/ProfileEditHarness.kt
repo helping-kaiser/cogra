@@ -75,7 +75,34 @@ abstract class ProfileEditHarness {
         /** How that approval came back: no answer, or a fault that decides nothing. */
         var approvalFault: Exception = IOException("the answer was lost")
 
+        /** How the next approvals end, once scripted. */
+        var approval: ScriptedApproval? = null
+
+        /** An approval hangs until the test lets it through. */
+        var approveGate: CompletableDeferred<Unit>? = null
+
+        /** Every approval sent, by its staged write. */
+        val approves = mutableListOf<String>()
+
+        /** No read of a staged write is answered while set. */
+        var readsUnanswered = false
+
+        /** Every read of a staged write. */
+        val reads = mutableListOf<String>()
+
+        /** What the server holds of the one staged write now. */
+        fun serverSays(state: WriteState) {
+            val held = inner.staged.values.single()
+            inner.staged[held.id] = held.copy(state = state)
+        }
+
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            approves += stagedWriteId
+            approveGate?.await()
+            approval?.let { scripted ->
+                scripted.holds?.let(::serverSays)
+                return scripted.answer
+            }
             if (!approvalLost) return inner.approveAct(stagedWriteId, signatureBase64)
             val held = inner.staged[stagedWriteId]
             if (held != null) inner.staged[stagedWriteId] = held.copy(state = WriteState.APPROVAL_UNCONFIRMED)
@@ -83,6 +110,8 @@ abstract class ProfileEditHarness {
         }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            reads += id
+            if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
             inner.staged[id]?.let { return Outcome.Success(it) }
             val view = served[id] ?: return Outcome.Success(null)
             return Outcome.Success(

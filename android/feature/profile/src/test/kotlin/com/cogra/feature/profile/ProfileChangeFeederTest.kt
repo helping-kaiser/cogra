@@ -159,6 +159,15 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(keptOf(rows.rows(TEST_PROFILE_ID).single())?.asset?.mediaId).isEqualTo("m1")
     }
 
+    /** The row's fresh signing whose approval got no word back leaves the row reading so (DidntSign.md:65). */
+    @Test
+    fun signAfreshWhoseOutcomeIsUnknownIsNoWordBackNeverAPlainFailure() = runTest(dispatcher) {
+        writes.approval = ScriptedApproval.Unheard
+        val edit = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+        assertThat(feeder.signAfresh(edit, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.NO_WORD_BACK)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+    }
+
     @Test
     fun signAfreshWithTheAssetKeptNeverUploadsAgainAndIsTaken() = runTest(dispatcher) {
         val row = rowOf(DidntSignRetry.Unstaged(pictureKept(asset = true).content()))

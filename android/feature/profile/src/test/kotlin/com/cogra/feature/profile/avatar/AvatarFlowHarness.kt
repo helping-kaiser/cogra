@@ -8,6 +8,7 @@ import com.cogra.domain.AuthTokens
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
 import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.profile.SignedProfile
@@ -25,6 +26,7 @@ import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChanges
+import com.cogra.feature.profile.ScriptedApproval
 import com.cogra.feature.profile.ScriptedProfiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +64,18 @@ abstract class AvatarFlowHarness {
     /** No approval reaches the server while set. */
     protected var approvesUnanswered = false
 
+    /** How the next approvals end, once scripted. */
+    protected var approval: ScriptedApproval? = null
+
+    /** Every approval sent, by its staged write. */
+    protected val approves = mutableListOf<String>()
+
+    /** What the server holds of the one staged write now. */
+    protected fun serverSays(state: WriteState) {
+        val held = sealer.staged.values.single()
+        sealer.staged[held.id] = held.copy(state = state)
+    }
+
     /** No read of a staged write is answered while set. */
     protected var readsUnanswered = false
     protected val writes = object : WriteRepository by sealer {
@@ -74,12 +88,15 @@ abstract class AvatarFlowHarness {
             return Outcome.Failed(IOException("the answer was lost"))
         }
 
-        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
-            if (approvesUnanswered) {
-                Outcome.Failed(IOException("no answer"))
-            } else {
-                sealer.approveAct(stagedWriteId, signatureBase64)
+        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            approves += stagedWriteId
+            approval?.let { scripted ->
+                scripted.holds?.let(::serverSays)
+                return scripted.answer
             }
+            if (approvesUnanswered) return Outcome.Failed(IOException("no answer"))
+            return sealer.approveAct(stagedWriteId, signatureBase64)
+        }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             writesGate?.await()
