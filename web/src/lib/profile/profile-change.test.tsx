@@ -159,6 +159,12 @@ describe("outcomeOf", () => {
     expect(outcomeOf([{ kind: "failed", id: "w0", cause: new Error("offline") }])).toEqual({ kind: "offline" });
   });
 
+  // NetworkError.md:11, :13: the approval left and its answer was not
+  // recorded, so nothing may say that nothing was signed.
+  it("reads an approval with no word back as no answer, never as the bug", () => {
+    expect(outcomeOf([refusedWith("APPROVAL_OUTCOME_UNKNOWN")])).toMatchObject({ kind: "offline" });
+  });
+
   it("reads an INTERNAL on a failed leg as an answer, not as no answer", () => {
     expect(outcomeOf([{ kind: "failed", id: "w0", cause: internal }])).toEqual({
       kind: "notThrough",

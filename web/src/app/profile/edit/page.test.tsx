@@ -1742,6 +1742,127 @@ describe("the seal's gate over the new picture's upload", () => {
     expect(ids[0]).toBe(ids[1]);
   });
 
+  // NetworkError.md:11, :13: an approval with no word back never reads
+  // `Nothing was signed`, and Retry asks the same signing.
+  it("an_approval_with_no_word_back_stands_the_fault_line_and_retry_asks_the_same_signing", async () => {
+    const update = preparing([]);
+    let first = true;
+    const signer = fakeWriteSigner();
+    signer.signStaged = vi.fn(async (staged) => {
+      if (!first) return { kind: "done" as const, id: staged.id, state: "RELAYING" as const };
+      first = false;
+      const errors = [{ code: "APPROVAL_OUTCOME_UNKNOWN" as const, message: "", field: null }];
+      return { kind: "refused" as const, id: staged.id, errors };
+    });
+    server.use(myProfileHandler(), update.handler);
+    renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+    fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    const retry = await screen.findByTestId("profile-edit-seal-retry");
+    expect(screen.queryByTestId("profile-edit-seal-bug")).toBeNull();
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(update.calls()).toBe(1);
+    expect(vi.mocked(signer.signStaged).mock.calls.map(([staged]) => staged.id)).toEqual(["w1", "w1"]);
+  });
+
+  // The change's payload binds to the profile's own id: a press after the
+  // form's read failed reads it again before anything is prepared, and what the
+  // reader never touched is sent as that read has it, never as the empty form.
+  describe("a press after the profile's read failed", () => {
+    function readAnswering(answers: { up: boolean }) {
+      const reads = { count: 0 };
+      const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+      const handler = gqlLink.query("MyProfile", () => {
+        reads.count += 1;
+        if (!answers.up) return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              handle: "ada",
+              displayName: text("Ada"),
+              bio: text("Old bio"),
+              websiteUrl: text("ada.example"),
+              avatar: null,
+            },
+          },
+        });
+      });
+      return { handler, reads };
+    }
+    const nameTyped = async () => {
+      expect(await screen.findByTestId("profile-edit-transport-error")).toBeInTheDocument();
+      fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "Ada L" } });
+    };
+    /** The profile the signer was told the change is on. */
+    const boundTo = (signer: ReturnType<typeof fakeWriteSigner>) =>
+      vi.mocked(signer.sign).mock.calls.map(([, expected]) => JSON.stringify(expected).includes('"u1"'));
+
+    it("reads_it_again_and_signs_the_change_for_that_profile", async () => {
+      const answers = { up: false };
+      const { handler, reads } = readAnswering(answers);
+      const seen: { input?: Record<string, unknown> } = {};
+      const signer = fakeWriteSigner();
+      server.use(handler, capturingUpdate(seen));
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      await nameTyped();
+      answers.up = true;
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      expect(reads.count).toBeGreaterThan(1);
+      expect(boundTo(signer)).toEqual([true]);
+      expect(seen.input).toEqual({ displayName: "Ada L", bio: "Old bio", websiteUrl: "ada.example" });
+    });
+
+    it("prepares_nothing_while_the_read_gets_no_answer", async () => {
+      const { handler } = readAnswering({ up: false });
+      const update = preparing([]);
+      server.use(handler, update.handler);
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      await nameTyped();
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      expect(await screen.findByTestId("profile-edit-submit-transport")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId("profileEdit.save")).toBeEnabled());
+      expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+      expect(update.calls()).toBe(0);
+    });
+
+    it("a_press_over_a_running_upload_reads_it_again_and_until_then_prepares_nothing", async () => {
+      const answers = { up: false };
+      const { handler } = readAnswering(answers);
+      const upload = heldUpload("m-9");
+      const seen: { input?: Record<string, unknown> } = {};
+      const signer = fakeWriteSigner();
+      installEncoder();
+      server.use(handler, upload.handler, capturingUpdate(seen));
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      await nameTyped();
+      await pickThroughCrop();
+      await waitFor(() => expect(upload.calls.count).toBe(1));
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      await upload.answer("up");
+      const retry = await screen.findByTestId("profile-edit-seal-retry");
+      expect(seen.input).toBeUndefined();
+      expect(signer.sign).not.toHaveBeenCalled();
+      answers.up = true;
+      fireEvent.click(retry);
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      expect(boundTo(signer)).toEqual([true]);
+      expect(seen.input).toEqual({
+        displayName: "Ada L",
+        bio: "Old bio",
+        websiteUrl: "ada.example",
+        avatarMediaId: "m-9",
+      });
+    });
+  });
+
   it("prepares at Save as before when the picture was already up", async () => {
     const upload = heldUpload("m-9");
     const seen: { input?: Record<string, unknown> } = {};

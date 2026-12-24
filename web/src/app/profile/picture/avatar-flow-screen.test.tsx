@@ -6,15 +6,15 @@ import { createHash } from "node:crypto";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { UserError } from "@/lib/api/outcome";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
-import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
-import { readSignedProfile } from "@/lib/profile/signed-profile";
-import { createTokenStore } from "@/lib/session/token-store";
+import { PROFILE_SIGNED, resetProfileChangeForTests } from "@/lib/profile/profile-change";
+import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
+import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -22,7 +22,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
-import { stagedWriteState } from "@/test/staged-edits";
+import { stagedEdit, stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
@@ -682,8 +682,8 @@ describe("the seal's Retry asks the same signing again", () => {
     return named;
   }
 
-  /** The seal over m-9, its first signing left with no answer: the fault line stands. */
-  async function atTheFault(again: Answer, handshakeIds: string[] = []) {
+  /** The seal over m-9, its first signing left as `first` says, with no answer by default: the fault line stands. */
+  async function atTheFault(again: Answer, handshakeIds: string[] = [], first: Answer = lost) {
     installEncoder();
     holdPicture(face());
     server.use(myProfileHandler(), uploadHandler("m-9"));
@@ -695,7 +695,7 @@ describe("the seal's Retry asks the same signing again", () => {
       fakeWriteSigner({
         signStaged: vi.fn(async (staged) => {
           signed.push(staged.id);
-          return signed.length === 1 ? lost([staged.id])[0]! : done([staged.id])[0]!;
+          return signed.length === 1 ? first([staged.id])[0]! : done([staged.id])[0]!;
         }),
         signAgain,
       }),
@@ -720,6 +720,19 @@ describe("the seal's Retry asks the same signing again", () => {
     expect(named).toEqual(["m-9"]);
     expect(signed).toEqual(["w1"]);
     expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  // NetworkError.md:11, :13: the approval left, so the notice whose words are
+  // `Nothing was signed` never answers it, and Retry asks the same signing.
+  it("a_first_press_whose_approval_got_no_word_back_never_reads_nothing_was_signed", async () => {
+    const { named, signed, signAgain } = await atTheFault(done, [], refusedAs("APPROVAL_OUTCOME_UNKNOWN"));
+    expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"]]);
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
   });
 
   it("a_retry_with_no_answer_keeps_the_same_signing_for_the_next_retry", async () => {
@@ -1020,6 +1033,122 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(named).toEqual(["m-9"]);
       expect(signed).toEqual(["w1"]);
       expect(signAgain).not.toHaveBeenCalled();
+    });
+
+    /** The writes kept for `account`, whose landing its feed asks after. */
+    const watched = (account: string) =>
+      (JSON.parse(window.localStorage.getItem(`cogra.profileChangeFate.${account}`) ?? "{}") as { watching?: unknown })
+        .watching;
+    /** The change was taken for u1 alone: kept for its feed, and no word or picture of it for u2. */
+    async function takenForItsAccountAlone(named: unknown[], signed: string[]) {
+      await waitFor(() => expect(watched("u1")).toEqual([["w1"]]));
+      await settled();
+      expect(watched("u2")).toBeUndefined();
+      expect(screen.queryByText(PROFILE_SIGNED)).toBeNull();
+      expect(readSignedProfile("u1")).toBeNull();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    }
+
+    it("a_change_the_re_ask_brought_back_done_is_taken_for_its_account_after_a_switch", async () => {
+      resetSignedProfileForTests();
+      const { named, signed, signAgain } = await atTheFault((ids) => {
+        becomes("u2");
+        return done(ids);
+      });
+      retry();
+      await takenForItsAccountAlone(named, signed);
+      expect(signAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("a_landing_read_as_its_own_account_is_taken_for_it_after_a_switch", async () => {
+      resetSignedProfileForTests();
+      // The switch falls between the read's answer and what is made of it.
+      let moved = false;
+      const active = vi.spyOn(tokenStore, "activeAccountId").mockImplementation(() => (moved ? "u2" : "u1"));
+      onTestFinished(() => active.mockRestore());
+      server.use(
+        gqlLink.query("StagedWrite", ({ variables }) => {
+          moved = true;
+          return HttpResponse.json({
+            data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "RELAYING", seq: 4 }) },
+          });
+        }),
+      );
+      const { named, signed, signAgain } = await atTheFault((ids) =>
+        ids.map((id) => ({ kind: "rejectedByDevice", id, reason: "" })),
+      );
+      retry();
+      await takenForItsAccountAlone(named, signed);
+      expect(signAgain).toHaveBeenCalledTimes(1);
+    });
+
+    // AWAY AND BACK: what was asked in between was asked as the other account,
+    // though the owner is the active one again when it is read.
+    const awayAndBack = () => {
+      const as = (accountId: string) =>
+        tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+      as("u2");
+      as("u1");
+    };
+    /** Another tab went away and back before this one was told of either. */
+    const awayAndBackElsewhere = () => {
+      for (const [oldValue, newValue] of [
+        ["u1", "u2"],
+        ["u2", "u1"],
+      ])
+        window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue }));
+    };
+
+    it.each([
+      ["in this tab", awayAndBack],
+      ["in another tab", awayAndBackElsewhere],
+    ])("a_switch_away_and_back_%s_while_it_is_signed_again_clears_and_forgets_nothing", async (_where, moves) => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      const { named, signed, signAgain, store } = await atTheFault((ids) => {
+        moves();
+        return refusedAs("NOT_FOUND")(ids);
+      });
+      const cleared = vi.spyOn(store, "clearHandshake");
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      expect(cleared).not.toHaveBeenCalled();
+      // The next press asks the same signing: it was remembered.
+      signAgain.mockImplementation(async (ids) => done(ids));
+      retry();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"], ["w1"]]);
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_away_and_back_while_the_change_is_prepared_signs_nothing", async () => {
+      installEncoder();
+      holdPicture(face());
+      server.use(
+        myProfileHandler(),
+        uploadHandler("m-9"),
+        gqlLink.mutation("PrepareProfileUpdate", () => {
+          awayAndBack();
+          return HttpResponse.json({
+            data: {
+              prepareProfileUpdate: {
+                __typename: "PreparePayload",
+                writes: [
+                  { __typename: "PreparedWrite", id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 },
+                ],
+                userErrors: [],
+              },
+            },
+          });
+        }),
+      );
+      const signer = draw();
+      fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+      fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
+      expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+      expect(signer.sign).not.toHaveBeenCalled();
     });
   });
 });
