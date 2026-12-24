@@ -3,10 +3,10 @@
 //! Which view of the graph a fold read takes — the one type every fold
 //! that has a pending half shares.
 //!
-//! # The pending half is one predicate, copied into every fold
+//! # The pending half of tags and citations is one predicate, copied
 //!
-//! A staged write counts toward a fold from the pre-commitment onward,
-//! and the test for "in flight" is the same everywhere it is asked:
+//! A staged tag or citation counts toward a fold from the pre-commitment
+//! onward, and the test for "in flight" is the same everywhere it is asked:
 //!
 //! ```sql
 //! octet_length(payload) = 0 AND pre_signed_at IS NOT NULL
@@ -16,15 +16,19 @@
 //! It appears in `topics::topics_of`, `topics::tagged_with`,
 //! `topics::tagged_count`, `topics::newest_unremoved`,
 //! `references::references_of`, `references::reference_counts`,
-//! `references::bundle`, `stance::standing`,
-//! `stance::held_topics` and `stance::count_held_topics`. sqlx's macros
-//! take a string literal and nothing that expands to one, so the fragment
-//! cannot be shared; what can be shared
-//! is the reason. Two of its three conjuncts are also the partial-index
+//! and `references::bundle`. sqlx's macros take a string literal and
+//! nothing that expands to one, so the fragment cannot be shared; what can
+//! be shared is the reason. Two of its three conjuncts are also the partial-index
 //! condition of `staged_writes_bundle_idx`; the third is narrower than
 //! the index, so the index still covers every one of these reads, and a
 //! site that drifts on either of the first two loses that coverage
 //! silently.
+//!
+//! The stance reads (`stance::standing`, `stance::netted_standing`,
+//! `stance::standings`, `stance::held_topics` and
+//! `stance::count_held_topics`) count a pick later: from its approval, or
+//! from staging when it is carried with an application
+//! (`stance::standing`).
 
 /// Which view of the graph a fold read takes: L1's — only what has
 /// landed — or L2's, which also counts one actor's acts still in flight

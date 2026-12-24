@@ -4332,9 +4332,12 @@ Boolean! = true)` on every stance-able node. `includePending`
 carries the same meaning and default as the content listings: the
 reader chooses the **L1 view** — only what has landed — or the
 **L2 view**, which also counts the viewer's own acts in flight
-from the pre-commitment onward. Severance computes its batch
-against the L2 view, so severing and refetching reads `(0, 0)` at
-once rather than an epoch later. The faces at one depth of a
+from the approval onward. An act that is only pre-signed, or whose
+approval was refused, is in neither view; one sent and not yet
+confirmed (`APPROVAL_UNCONFIRMED`) is in the L2 view, and a pick
+carried with an application is in it from staging. Severance
+computes its batch against the L2 view, so approving it and
+refetching reads `(0, 0)` at once rather than an epoch later. The faces at one depth of a
 document share one batch, a constant number of reads whatever the
 page's size.
 

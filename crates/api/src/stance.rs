@@ -381,7 +381,7 @@ pub async fn prepare_stance<B: L1Boundary>(
 /// costs (`Standing::severance_batch`).
 ///
 /// The batch is computed against the pending-inclusive view, so a sever
-/// followed by a refetch reads `(0,0)` at once rather than after the acts
+/// approved and refetched reads `(0,0)` at once rather than after the acts
 /// land. Each counter-record is its own priced act, so the batch length is
 /// the gesture's cost — legible before signing (api-spec.md "Conventions").
 ///

@@ -7,8 +7,8 @@
 //!
 //! The bundle spans both halves of the write path. The landed half is the
 //! mirror; the pending half is the author's own staged writes from the
-//! pre-commitment onward, which the L2 view counts and the L1 view does
-//! not (api-spec.md "Conventions", the includePending split).
+//! approval onward, which the L2 view counts and the L1 view does not
+//! (api-spec.md "The generic stance", the includePending split).
 
 use std::collections::HashMap;
 
@@ -60,11 +60,15 @@ impl BundleView {
 /// pending half, landed and expired rows are excluded — the first is
 /// already counted through the mirror, the second never existed on the
 /// graph — and an empty payload stands in for the unmarked test, since an
-/// empty payload is what makes a record unmarked once it lands. A pending
-/// row counts from its pre-commitment, or from staging when it is an act
-/// carried with the author's application: the applicant's stance faces
-/// wear their carried pick (ApplicantFeed.md), and the pending half is
-/// only ever its own author's read.
+/// empty payload is what makes a record unmarked once it lands.
+///
+/// A pending row counts once it is approved: the host accepted the
+/// approval, or was sent it and has not refused it (the test of
+/// `staged::approval_left`). A row that is only pre-committed, or whose
+/// approval was refused, may never land and is no part of the standing.
+/// An act carried with the author's application counts from staging: the
+/// applicant's stance faces wear their carried pick (ApplicantFeed.md).
+/// The pending half is only ever its own author's read.
 ///
 /// Census-unknown legs are excluded too. A leg the census has no spec for
 /// carries fallback domain, mask and tier that ingestion invented, so its
@@ -627,9 +631,10 @@ pub async fn has_live_opinion_from(
 /// — the genesis record and each edit carry the content envelope — so the
 /// exclusion `standing` applies, which keeps ballots out of a stance, would
 /// empty this read. Census-unknown legs stay excluded for the same reason
-/// as there, and the pending half counts the author's staged Publish rows
-/// under the same lifecycle test (pre-committed or carried, neither landed
-/// nor expired) with no empty-payload condition.
+/// as there. The pending half counts the author's staged Publish rows from
+/// the pre-commitment, where the post itself starts being served
+/// (pre-committed or carried, neither landed nor expired), with no
+/// empty-payload condition.
 pub async fn publish_bundle(
     pool: &PgPool,
     author_atom: &str,
