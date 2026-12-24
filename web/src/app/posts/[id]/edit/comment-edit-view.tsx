@@ -144,6 +144,8 @@ export function CommentEditWaiting({
   onRetry: () => void;
   onLeave: () => void;
 }) {
+  // The edit's own hold on the surface beneath (`CommentEditView`), from the start.
+  useCoversSurface(true, "suspend");
   return (
     <div
       data-testid="comment-edit"
@@ -184,6 +186,7 @@ export function CommentEditWaiting({
  * failure voice, with nothing that retries.
  */
 export function CommentEditNotFound({ onLeave }: { onLeave: () => void }) {
+  useCoversSurface(true, "suspend");
   return (
     <div
       data-testid="comment-edit"
