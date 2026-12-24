@@ -128,6 +128,8 @@ class ProfileChangeFeeder @Inject constructor(
                 rows.update(account, row.id, state = DidntSignState.UPLOAD_LIMITED)
                 RetryAnswer.WAITING
             }
+            // The approval left and no word came back: the row reads so (DidntSign.md:65).
+            ProfileChangeOutcome.NoWordBack -> RetryAnswer.NO_WORD_BACK
             // NO ANSWER, or a fault that decides nothing: the writes it staged are
             // asked after (DidntSign.md:41, :65; round 88).
             ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough -> RetryAnswer.UNANSWERED
