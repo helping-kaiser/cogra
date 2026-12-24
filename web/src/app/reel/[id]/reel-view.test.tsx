@@ -18,6 +18,7 @@ import { InMemoryCache } from "@apollo/client";
 import { streamFor } from "@/lib/reel/stream-session";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { emptyReply } from "@/lib/compose/reply-wizard";
+import { markedDepth } from "@/lib/compose/stage-history";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
@@ -2983,9 +2984,31 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
     // it (:3), and the press raced that read.
     mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
-    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    // A modal sheet over the wizard would leave it inert: the thread stands under
+    // it and rises as the wizard leaves.
+    const sheet = screen.getByTestId(byNode("postDetail.threadSheet"));
+    expect(sheet).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+    // The arrow steps the history back too; its pop is this test's own.
+    await waitFor(() => expect(markedDepth(window.history.state, "reply")).toBe(1));
+  });
+
+  it("a Back of the browser at that seal is the wizard's and closes no thread", async () => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    await waitFor(() => expect(markedDepth(window.history.state, "reply")).toBe(2));
+    act(() => window.history.back());
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+    expect(markedDepth(window.history.state, "reply")).toBe(1);
+    fireEvent.click(screen.getByTestId("header-back"));
+    fireEvent.click(await screen.findByTestId("reply-discard-confirm-discard"));
+    await waitFor(() => expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open"));
   });
 });
 
