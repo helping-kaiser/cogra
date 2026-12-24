@@ -244,6 +244,7 @@ label.
 | `test:integration:a-pending-tag-shows-to-its-author-only`                                                      | a_pending_tag_shows_to_its_author_only                                                      |
 | `test:integration:a-pick-only-post-edit-lands-as-a-version-carrying-the-pick`                                  | a_pick_only_post_edit_lands_as_a_version_carrying_the_pick                                  |
 | `test:integration:a-pick-projects-where-the-bundle-lands`                                                      | a_pick_projects_where_the_bundle_lands                                                      |
+| `test:integration:a-pick-whose-approval-was-refused-is-in-no-standing-read`                                    | a_pick_whose_approval_was_refused_is_in_no_standing_read                                    |
 | `test:integration:a-picture-alone-is-enough-to-be-an-update`                                                   | a_picture_alone_is_enough_to_be_an_update                                                   |
 | `test:integration:a-picture-slot-is-set-then-untouched-then-cleared`                                           | a_picture_slot_is_set_then_untouched_then_cleared                                           |
 | `test:integration:a-picture-slot-refuses-a-video`                                                              | a_picture_slot_refuses_a_video                                                              |

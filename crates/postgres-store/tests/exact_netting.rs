@@ -58,7 +58,7 @@ async fn land(pool: &PgPool, epoch: i64, seq: u64, person: &str, (p_d, p_i): (f6
     .expect("ingests");
 }
 
-/// Stages one pre-signed Opinion by ada toward `person` that has not landed.
+/// Stages one approved Opinion by ada toward `person` that has not landed.
 async fn stage(pool: &PgPool, seq: i64, person: &str, (p_d, p_i): (f64, f64)) {
     let actor_id: Uuid =
         sqlx::query_scalar("INSERT INTO actors (kind, handle) VALUES ('user', $1) RETURNING id")
@@ -69,9 +69,9 @@ async fn stage(pool: &PgPool, seq: i64, person: &str, (p_d, p_i): (f64, f64)) {
     sqlx::query(
         "INSERT INTO staged_writes
              (id, actor_id, act_id, author, seq, family, middle, target,
-              p_d, p_i, payload, prepared_epoch, state, pre_signed_at)
+              p_d, p_i, payload, prepared_epoch, state, pre_signed_at, approved_at)
          VALUES ($1, $2, $3, $4, $5, 'opinion', NULL, $6, $7, $8, ''::bytea, 0,
-                 'awaiting_approval', NOW())",
+                 'relaying', NOW(), NOW())",
     )
     .bind(Uuid::new_v4())
     .bind(actor_id)

@@ -2127,7 +2127,8 @@ async fn a_topic_walked_back_to_zero_leaves_the_held_list(pool: PgPool) {
 }
 
 /// The L2 view counts the viewer's own follow in flight and marks it
-/// pending; the L1 view counts only what has landed.
+/// pending; the L1 view counts only what has landed. A follow is in flight
+/// from its approval: pre-signed alone it is in neither view.
 ///
 /// A follow in flight is held, marked pending, in the L2 view and absent from the L1 view.
 /// ´claim:topics:a-pending-follow-is-held-in-the-l2-view´
@@ -2140,9 +2141,15 @@ async fn a_follow_in_flight_is_held_and_pending_only_in_the_l2_view(pool: PgPool
     let prepared = rig
         .prepare_stance(&token, json!({ "topicName": "fieldnotes" }), 0.3, 0.15)
         .await;
-    rig.pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
+    let signed = rig
+        .pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
         .await;
 
+    let unapproved = rig.held(&token, json!({})).await;
+    assert_eq!(held_names(&unapproved), ["rust"], "{unapproved}");
+    assert_eq!(unapproved["totalCount"], 1);
+
+    rig.approve(&token, &ak, &signed).await;
     let l2 = rig.held(&token, json!({})).await;
     assert_eq!(held_names(&l2), ["rust", "fieldnotes"], "{l2}");
     assert_eq!(l2["edges"][0]["pending"], false);
