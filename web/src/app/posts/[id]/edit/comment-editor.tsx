@@ -77,6 +77,7 @@ import {
   editActRows,
   undoReferenceWithdrawal,
   undoTagWithdrawal,
+  wordsCardName,
   wordsName,
 } from "@/lib/compose/edit-batch";
 import {
@@ -1083,6 +1084,7 @@ function LoadedCommentEditor({
         addDidntSignRow(owner, {
           kind: "edit",
           name: recordName,
+          cardName: wordsCardName(editing.draft),
           mark: { kind: "comment" },
           pressedAt,
           state: "noWordBack",

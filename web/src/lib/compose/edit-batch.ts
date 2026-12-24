@@ -91,13 +91,22 @@ const WORDS_NAME_MAX = 240;
 /**
  * What an edit with no title is named by: its words, null where it has none.
  * The rows that show it on one line cut it themselves (DidntSign.jsx, the
- * acts card); the feed's did-not-land card wraps it, so words past the cap say
- * they were cut.
+ * acts card); words past the cap say they were cut. The feed's did-not-land
+ * card wraps its name and takes {@link wordsCardName}.
  */
 export function wordsName(words: string): string | null {
   const whole = [...words.trim()];
   if (whole.length === 0) return null;
   return whole.length <= WORDS_NAME_MAX ? whole.join("") : `${whole.slice(0, WORDS_NAME_MAX).join("")}…`;
+}
+
+/** What the feed's did-not-land card quotes of those words, inside its sentence. */
+const CARD_NAME_MAX = 60;
+
+/** The card's own name for an edit named by its words; undefined where the row's name is it. */
+export function wordsCardName(words: string): string | undefined {
+  const whole = words.trim();
+  return whole.length <= CARD_NAME_MAX ? undefined : whole.slice(0, CARD_NAME_MAX);
 }
 
 /** The acts the batch holds, one row per kind present, in the card's order. */

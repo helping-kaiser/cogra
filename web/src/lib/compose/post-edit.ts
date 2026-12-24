@@ -30,7 +30,7 @@ import {
   withUpload,
   type EditGallery,
 } from "./comment-edit";
-import { wordsName } from "./edit-batch";
+import { wordsCardName, wordsName } from "./edit-batch";
 import {
   bodyProblem,
   descriptionProblem,
@@ -289,6 +289,11 @@ export function recordName(state: PostEditState): string {
   const title = state.title.trim();
   if (title !== "") return title;
   return wordsName(state.words) ?? "The post";
+}
+
+/** What the feed's did-not-land card quotes where that is not {@link recordName}: a title is quoted whole. */
+export function recordCardName(state: PostEditState): string | undefined {
+  return state.title.trim() === "" ? wordsCardName(state.words) : undefined;
 }
 
 /**

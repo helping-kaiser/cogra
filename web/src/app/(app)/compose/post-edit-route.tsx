@@ -122,6 +122,7 @@ import {
   postEditOf,
   postEditProblem,
   postEditReducer,
+  recordCardName,
   recordName,
   uploadRatio,
   type PostEditAction,
@@ -423,6 +424,7 @@ export function PostEditRoute({
         addDidntSignRow(owner, {
           kind: "edit",
           name: recordName(state),
+          cardName: recordCardName(state),
           mark: { kind: "cover", url: firstFaceUrl(state) },
           pressedAt,
           state: "noWordBack",
