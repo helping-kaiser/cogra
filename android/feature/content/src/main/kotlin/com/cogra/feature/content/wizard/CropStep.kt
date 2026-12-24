@@ -182,7 +182,7 @@ internal fun ColumnScope.CropFrames(
  * reaches its framing in the [SideEffect].
  */
 @Composable
-private fun rememberFramings(
+internal fun rememberFramings(
     picked: List<PickedAsset>,
     crops: Map<String, CropSpec>,
     shape: MediaShape,
@@ -212,7 +212,7 @@ private fun reshapeAll(framings: Map<String, CropState>, next: MediaShape, onSha
 }
 
 /** The framing as the pipeline takes it, plus the post's own shape. */
-private fun CropState.toSpec(targetRatio: Float): CropSpec = CropSpec(
+internal fun CropState.toSpec(targetRatio: Float): CropSpec = CropSpec(
     targetRatio = targetRatio,
     window = CropWindow(framing.left, framing.top, framing.right, framing.bottom),
 )
