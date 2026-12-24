@@ -667,6 +667,12 @@ export function StanceControl({
   const openKeptPicks = useOpenKeptPicks();
 
   const busy = inFlight !== null;
+  /**
+   * The accounts whose act is in flight, read at the press itself: a second
+   * press can come before the first one's flight has rendered, and a Retry
+   * kept from an earlier render still sees that render's `busy`.
+   */
+  const signing = useRef(new Set<string | null>());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -955,6 +961,17 @@ export function StanceControl({
     }
   }, []);
 
+  /**
+   * NOTHING OF A TARGET IS FREE TO CHANGE WHILE IT SIGNS (NetworkError.md:11;
+   * PadFailed.md:37: "the pick, the field and the landing line stay as they
+   * were"): the pad's field and the alternates' inputs move nothing until the
+   * signing answers, so what stands there, and what Retry asks, is what was sent.
+   */
+  const signingNow = () => signing.current.has(sessionStore.activeAccountId());
+  const movePick = (next: StancePair) => {
+    if (!signingNow()) setPick(next);
+  };
+
   /** Closes the pad and the alternates without telling a pad-only host. */
   const closeSurfaces = () => {
     releasePointer();
@@ -1066,6 +1083,7 @@ export function StanceControl({
    * [SETTING_AFTER_MS] — under `by` only.
    */
   const runInFlight = async <T,>(origin: Origin, by: string | null, work: () => Promise<T>): Promise<T> => {
+    signing.current.add(by);
     const timers = slowTimers.current;
     const prior = timers.get(by);
     if (prior !== undefined) clearTimeout(prior);
@@ -1079,6 +1097,7 @@ export function StanceControl({
     } finally {
       clearTimeout(timers.get(by));
       timers.delete(by);
+      signing.current.delete(by);
       setFlightOf(by, null);
     }
   };
@@ -1236,11 +1255,10 @@ export function StanceControl({
    * pick.
    */
   const signPick = async (chosen: StancePair, origin: "pad" | "row") => {
-    if (busy) return;
     // The act is the account the tab is signed in as at the press: its own
     // line is the one it replaces, and the one its failure raises.
     const by = sessionStore.activeAccountId();
-    if (spentBy(by)) return;
+    if (signing.current.has(by) || spentBy(by)) return;
     setSignedOf(by, null);
     setPadFault(null);
     setRowLineOf(by, null);
@@ -1342,7 +1360,7 @@ export function StanceControl({
     by: string | null,
     checked: (() => Promise<TapCheck>) | null = null,
   ) => {
-    if (spentBy(by)) return;
+    if (signing.current.has(by) || spentBy(by)) return;
     if (from === "row") {
       setSignedOf(by, null);
       setRowLineOf(by, null);
@@ -1389,8 +1407,13 @@ export function StanceControl({
     setSignedOf(by, signedLine(SEVERED.landing, answer.records, true, target.label, axes));
   };
 
-  /** The explicit walk-back asks over the parked pad, and costs what it stages. */
+  /**
+   * The explicit walk-back asks over the parked pad, and costs what it stages.
+   * It asks nothing while a signing of the target runs: the standing it would
+   * state is the one that signing is changing.
+   */
   const openSeverance = () => {
+    if (signingNow()) return;
     tapAsk.current += 1;
     setSignedOf(sessionStore.activeAccountId(), null);
     setPadFault(null);
@@ -1790,7 +1813,7 @@ export function StanceControl({
           <>
             <PairField
               value={pick}
-              onChange={setPick}
+              onChange={movePick}
               axes={axes}
               ranges={STANCE_RANGES}
               ariaLabel={PICK_LABEL}
@@ -1881,6 +1904,7 @@ export function StanceControl({
               <button
                 type="button"
                 {...testAttributes(part(padNode, "sever"), `${testIdPrefix}-sever`)}
+                aria-disabled={busy || undefined}
                 onClick={openSeverance}
                 className={`mr-auto ${buttonClassName({ variant: "text", size: "sm" })}`}
               >
@@ -2114,7 +2138,7 @@ export function StanceControl({
         <StanceAlternates
           mode={mode}
           pick={pick}
-          onPick={setPick}
+          onPick={movePick}
           busy={busy}
           slow={padSetting}
           fault={padFault === "writeRule" ? "writeRule" : retries(padFault) ? "failed" : null}
