@@ -49,15 +49,6 @@ export function ledgerEntry(upload: {
     : [];
 }
 
-/** Every asset a gallery names — each placement's asset and its poster. */
-export function galleryMediaIds(entries: readonly GalleryEntryDraft[] | undefined): string[] {
-  return (entries ?? []).flatMap((entry) =>
-    entry.coverMediaId === null || entry.coverMediaId === undefined
-      ? [entry.mediaId]
-      : [entry.mediaId, entry.coverMediaId],
-  );
-}
-
 function assetExpectation(
   mediaId: string,
   altText: string | null,

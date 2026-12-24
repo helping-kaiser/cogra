@@ -64,12 +64,14 @@ import {
   closedOfflineVerdict,
   dropDidntSignEntriesBefore,
   markDidntSignInFlight,
+  readFates,
   type DidntSignMark,
   type DidntSignRetry,
   type DidntSignRow,
   type InFlightDidntSign,
   type WriteFate,
 } from "@/lib/didnt-sign/rows";
+import { reportFault } from "@/lib/report-fault";
 import { safeStorage } from "@/lib/safe-storage";
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
@@ -295,9 +297,7 @@ async function closedOfflineAnswer(
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
   const read = readFate;
   if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
-  const fates: WriteFate[] = [];
-  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
-  return closedOfflineVerdict(fates);
+  return closedOfflineVerdict(await readFates(read, writeIds));
 }
 const listeners = new Set<() => void>();
 
@@ -454,7 +454,10 @@ export async function signProfileChange(
   // row, standing under that account only.
   const outcome =
     tokenStore.activeAccountId() === by
-      ? await run(progress).catch((): ProfileChangeOutcome => ({ kind: "offline" }))
+      ? await run(progress).catch((cause): ProfileChangeOutcome => {
+          reportFault("a profile change", cause);
+          return { kind: "offline" };
+        })
       : ({ kind: "offline" } as const);
   // A CLOSED CHANGE THAT ENDED WITH NO ANSWER is asked after once before
   // anything below reads it (DidntSign.md:61): taken after all, it lands as

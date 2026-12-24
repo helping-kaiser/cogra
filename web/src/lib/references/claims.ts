@@ -70,8 +70,3 @@ export function referenceDrafts(
   }
   return drafts;
 }
-
-/** How many of a node's claims the editable section cannot address. */
-export function unaddressableClaims(claims: readonly ReferenceClaimNode[]): number {
-  return claims.filter((claim) => claim.target?.id === undefined).length;
-}

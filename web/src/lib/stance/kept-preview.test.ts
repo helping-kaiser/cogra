@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { commentPreview, postPreview, profilePreview, removalMark } from "./kept-preview";
+import { removalMark } from "@/lib/content/removal";
+import { commentPreview, postPreview, profilePreview } from "./kept-preview";
 
 const post = {
   title: { value: "The long way home", status: "NORMAL" },

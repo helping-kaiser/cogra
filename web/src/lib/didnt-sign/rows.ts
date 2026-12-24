@@ -49,6 +49,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { open, STORE } from "@/lib/compose/draft-store";
+import { idbTransact } from "@/lib/idb-transact";
 import type { Expectation } from "@/lib/signing/intent";
 
 import { didntSignKindHooks, feederOf, readFirstTry } from "./retry";
@@ -346,26 +347,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the didn't-sign transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the didn't-sign", body);
 }
 
 /** The persisted rows; every call names its account. */
@@ -540,6 +522,16 @@ export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) return "noWordBack";
   return "failed";
+}
+
+/** Each write's fate, asked one after the other in the order given; a read that throws is `unknown`. */
+export async function readFates(
+  read: (writeId: string) => Promise<WriteFate>,
+  writeIds: readonly string[],
+): Promise<WriteFate[]> {
+  const fates: WriteFate[] = [];
+  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  return fates;
 }
 
 /**

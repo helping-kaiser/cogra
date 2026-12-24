@@ -16,8 +16,7 @@
 // reads as "handle" may also find titles; an unresolvable query answers
 // with an empty list rather than an error.
 
-import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
-import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
+import { REMOVED_BY_AUTHOR, REMOVED_UNDER_RULES } from "@/lib/content/removal";
 
 import type { ReferenceTargetView } from "./draft";
 import { commentDoor, postDoor } from "./row-door";

@@ -96,11 +96,9 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { Icon } from "@/lib/ui/icons";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
-  bodyIsSensitive,
   galleryItems,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   veilReason,
   veilSource,

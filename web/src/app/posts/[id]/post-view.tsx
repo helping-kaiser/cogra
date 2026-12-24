@@ -32,12 +32,11 @@ import { EmptyState } from "@/lib/ui/empty-state";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
+import { bodyIsSensitive, payloadIsRedacted } from "@/lib/content/body";
 import {
   BodyRegion,
-  bodyIsSensitive,
   galleryItems,
   hasVideo,
-  payloadIsRedacted,
   sensitiveSignature,
 } from "@/lib/ui/post-media";
 import { MediaViewer } from "@/lib/ui2/media/media-viewer";

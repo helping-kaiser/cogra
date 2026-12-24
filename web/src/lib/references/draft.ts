@@ -192,21 +192,3 @@ export function referenceChanges(
   }
   return changes;
 }
-
-/**
- * The act count for a set of staged changes: one act per declaration,
- * and a withdrawal's whole counter-record batch per removal.
- *
- * Exact, because the server quotes it: `ReferenceClaim.withdrawalCost`
- * is `⌈max(|Σ_d|, |Σ_i|)⌉` off the raw bundle sums, the same number
- * `prepareReferenceWithdrawal` then stages. So a removal can be
- * confirmed BEFORE anything is prepared, the order every other
- * multi-act gesture follows.
- */
-export function referenceActs(changes: readonly ReferenceChange[]): number {
-  return changes.reduce(
-    (total, change) =>
-      total + (change.kind === "withdraw" ? change.reference.withdrawalCost : 1),
-    0,
-  );
-}

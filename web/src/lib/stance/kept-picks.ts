@@ -29,6 +29,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { open, STORE } from "@/lib/compose/draft-store";
+import { idbTransact } from "@/lib/idb-transact";
 import type { StancePair } from "./model";
 import type { StanceTarget, StanceTargetKind } from "./stance-data";
 
@@ -97,26 +98,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the kept picks transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the kept picks", body);
 }
 
 /** The persisted kept picks; every call names its account. */

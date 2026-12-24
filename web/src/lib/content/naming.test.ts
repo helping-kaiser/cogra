@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mediaStandIn, postTitle } from "./row-content";
+import { mediaStandIn, postTitle } from "./naming";
 
 const moderated = (value: string | null, status = "NORMAL") => ({ value, status });
 

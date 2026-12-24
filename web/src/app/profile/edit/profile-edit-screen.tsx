@@ -63,7 +63,7 @@ import {
   websiteUrlProblem,
 } from "@/lib/profile/caps";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { useAuthPhase } from "@/lib/session/provider";
+import { useSignedInOnly } from "@/lib/session/signed-in-only";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -165,7 +165,7 @@ export function ProfileEditScreen({
   /** Test injection: how often a held edit asks whether the last change landed. */
   settlingPollMs?: number;
 }) {
-  const phase = useAuthPhase();
+  const signedIn = useSignedInOnly();
   const router = useRouter();
   // EVERY WAY BACK IS A RETURN (Profile.md:121): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
@@ -264,11 +264,7 @@ export function ProfileEditScreen({
   }, [croppingSrc]);
 
   useEffect(() => {
-    if (phase === "signedOut") router.replace("/login");
-  }, [phase, router]);
-
-  useEffect(() => {
-    if (phase !== "signedIn") return;
+    if (!signedIn) return;
     let cancelled = false;
     void guard
       .run(() => fetchMyProfile(client))
@@ -290,14 +286,14 @@ export function ProfileEditScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, phase]);
+  }, [client, guard, signedIn]);
 
   // The edit's own read of where the profile stands, as it opens and again
   // once a change this tab was signing has answered: a taken change is
   // unlanded from then on. A read without an answer holds nothing — the
   // server's refusal at `input` still holds the edit at the press.
   useEffect(() => {
-    if (phase !== "signedIn" || applicant || changeSigning) return;
+    if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
     void guard
       .run(() => fetchMyProfileStanding(client))
@@ -307,9 +303,9 @@ export function ProfileEditScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, phase, applicant, changeSigning, holdSettling]);
+  }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
 
-  if (phase !== "signedIn") return null;
+  if (!signedIn) return null;
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -17,6 +17,7 @@
 // through, and the trace above shows only people and the reached thing.
 
 import type { NodeKind, RecordAct, RecordFamily, RecordLegRole } from "@/__generated__/graphql";
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { ladderAge } from "@/lib/ui/timestamp";
 import { apportionCents, isTiny, signedOfCents, traceFigure } from "./figure";
 
@@ -359,7 +360,7 @@ export function pathPeople(path: TracePath, context: TraceContext): (TracePerson
 }
 
 function handleOf(person: TracePerson | null): string {
-  return person === null ? "Deleted account" : `@${person.handle}`;
+  return person === null ? REDACTED_ACTOR_NAME : `@${person.handle}`;
 }
 
 /** `and`-joined handles: `@ada`, `@kel and @wren`, `@a, @b and @c`. */

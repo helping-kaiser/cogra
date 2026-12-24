@@ -17,6 +17,7 @@ import {
   type StagedWriteState,
 } from "@/__generated__/graphql";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
+import { readToEnd } from "./pagination";
 
 /** The one staged-write shape the signer consumes, across operations. */
 export type StagedWriteView = {
@@ -198,23 +199,19 @@ const VIEWER_WRITES_MAX_PAGES = 20;
  * decide it from part of the set.
  */
 export async function fetchViewerStagedWrites(client: ApolloClient): Promise<Outcome<StagedWriteView[]>> {
-  const writes: StagedWriteView[] = [];
-  let after: string | null = null;
-  for (let page = 0; page < VIEWER_WRITES_MAX_PAGES; page += 1) {
-    const fetched = await viewerField(
-      () =>
-        client.query({
-          query: ViewerStagedWritesPageDocument,
-          variables: { after },
-          fetchPolicy: "network-only",
-        }),
-      (data) => data.me?.stagedWrites,
-    );
-    if (fetched.kind !== "success") return fetched;
-    writes.push(...fetched.value.edges.map((edge) => toView(edge.node)));
-    if (!fetched.value.pageInfo.hasNextPage) return success(writes);
-    after = fetched.value.pageInfo.endCursor ?? null;
-    if (after === null) break;
-  }
-  return failed(new Error("the viewer's staged writes were not read to their end"));
+  const read = await readToEnd(
+    (after) =>
+      viewerField(
+        () =>
+          client.query({
+            query: ViewerStagedWritesPageDocument,
+            variables: { after },
+            fetchPolicy: "network-only",
+          }),
+        (data) => data.me?.stagedWrites,
+      ),
+    VIEWER_WRITES_MAX_PAGES,
+  );
+  if (read.kind !== "success") return read;
+  return success(read.value.map((edge) => toView(edge.node)));
 }

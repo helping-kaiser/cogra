@@ -11,10 +11,9 @@
 // reading: the whole-body veil, readme §9); A REMOVED ONE ITS MARK'S OWN
 // WORDS in the body's place — the removed words never reach a cover.
 
-import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
-import { removalMark, type RemovalAgent } from "@/lib/stance/kept-preview";
-import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
-import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";
+import type { RemovalAgent } from "@/__generated__/graphql";
+import { REDACTED_ACTOR_NAME, removalMark, REMOVED_BY_AUTHOR, REMOVED_WORDS } from "@/lib/content/removal";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import type { TraceThingKind } from "./trace-model";
 
 export type TraceCover = {
@@ -50,12 +49,6 @@ export type CoverPost = Parameters<typeof payloadIsRedacted>[0] & {
   readonly createdAt: string;
 };
 
-const REMOVED_WORDS: Record<RemovalReason, string> = {
-  author: "Removed by its author",
-  platform: "Removed under the platform's rules",
-  cogra: "Removed under the platform's rules",
-};
-
 function words(text: string | null | undefined): string | null {
   const trimmed = text?.trim() ?? "";
   return trimmed === "" ? null : trimmed;
@@ -75,7 +68,7 @@ function discOf(author: Author): TraceCover["disc"] {
 
 /** A post's cover: `The long way home — @ada` over how it starts. */
 export function postCover(post: CoverPost): TraceCover {
-  const handle = post.author ? `@${post.author.handle}` : "Deleted account";
+  const handle = post.author ? `@${post.author.handle}` : REDACTED_ACTOR_NAME;
   const redacted = payloadIsRedacted(post);
   const title = redacted ? null : words(post.title.value);
   return {
@@ -105,7 +98,7 @@ export function commentCover(comment: {
   const mark = removalMark(comment.removal) ?? REMOVED_BY_AUTHOR;
   return {
     kind: "comment",
-    title: comment.author ? `@${comment.author.handle}` : "Deleted account",
+    title: comment.author ? `@${comment.author.handle}` : REDACTED_ACTOR_NAME,
     snippet: comment.content.status === "REDACTED" ? mark : words(comment.content.value),
     disc: discOf(comment.author ?? null),
     markSrc: null,

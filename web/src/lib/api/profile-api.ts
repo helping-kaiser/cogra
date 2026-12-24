@@ -17,7 +17,7 @@ import {
   type ProfileChronicleQuery,
   type UserProfileQuery,
 } from "@/__generated__/graphql";
-import { removalMark } from "@/lib/stance/kept-preview";
+import { removalMark } from "@/lib/content/removal";
 import type { CommentFeedView } from "@/lib/ui/comment-feed-card";
 import { fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
 import { stagedFromPrepared, type StagedWriteView } from "./writes-api";
