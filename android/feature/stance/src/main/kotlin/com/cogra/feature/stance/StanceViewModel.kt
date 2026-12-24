@@ -874,7 +874,7 @@ class StanceViewModel @Inject constructor(
             when (val signed = signWalkBack(target, quote, retrying = open.failed)) {
                 Signed.WriteRule -> severanceWriteRule(target)
                 is Signed.Failed -> failSeverance(target, signed.refused)
-                Signed.Done, is Signed.Landed -> walkedBackAll(target, quote.records)
+                Signed.Done, is Signed.Landed -> walkedBackAll(target, quote)
                 Signed.Stood -> standSeverance(target, open)
             }
         }
@@ -897,8 +897,9 @@ class StanceViewModel @Inject constructor(
     }
 
     /** The explicit walk-back taken: the pad closes, and the snackbar counts what it signed. */
-    private suspend fun walkedBackAll(target: StanceTarget, records: Int) {
+    private suspend fun walkedBackAll(target: StanceTarget, quote: SeveranceQuote) {
         signals.announceSigned()
+        showPendingWalkBack(target, quote)
         update(target) {
             it.copy(
                 severance = null,
@@ -907,10 +908,29 @@ class StanceViewModel @Inject constructor(
                 landing = null,
                 // `Signed 3 things, still settling. You've walked …
                 // back to nothing.` (SeveranceConfirm.md).
-                walkedBack = records,
+                walkedBack = quote.records,
             )
         }
         readStanding(target)
+    }
+
+    /**
+     * The raw sums go to nothing with the walk-back's signature, as a pick's move
+     * with its own ([showPendingStanding]): the next pick is checked against them,
+     * and the read after it may never answer.
+     */
+    private fun showPendingWalkBack(target: StanceTarget, quote: SeveranceQuote) = update(target) {
+        if (it.standingRaw == null) return@update it
+        val records = quote.bundleRecords + quote.records
+        it.copy(
+            standing = StancePair.Origin.takeIf { _ -> records > 0 },
+            standingRaw = StancePair.Origin,
+            standingRecords = records,
+            // `StanceBundle.severed`'s own rule: one (0, 0) record over a standing that
+            // already said nothing walks nothing back (open-questions.md Q60).
+            standingSevered = quote.alreadySevered || quote.raw.pDirected != 0.0 || quote.raw.pInterest != 0.0,
+            standingPending = true,
+        )
     }
 
     /**
