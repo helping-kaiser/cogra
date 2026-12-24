@@ -11,6 +11,10 @@
 // - A GESTURE WHILE ANOTHER IN THE SLOT IS STILL ASKING IS NOT A RETRY: it is an
 //   act of its own, staged and signed as any is, and the first attempt's memory
 //   and material are left alone.
+// - A RETRY ASKS THE ATTEMPT ITS OWN FAULT STANDS FOR (PadFailed.md:57 "AND NEVER
+//   a second pick is signed"). Several holders press one target's slot, and the
+//   slot remembers one attempt; so each holder also keeps its own (`Own`), asks
+//   that first, and stages anew only once it can no longer land.
 // - THE GESTURE IS THE PRESSING ACCOUNT'S (auth.md "Multi-account device
 //   custody"): it takes the account at the press, asks whether that account is
 //   still the active one before every leg, and remembers, reads and settles only
@@ -103,6 +107,47 @@ internal class StancePress(
     val holds: suspend () -> Boolean,
 )
 
+/** One gesture on a slot: what [sign][SlottedSigning.sign] was asked. */
+private class Gesture(
+    val slot: StanceSlot,
+    val intent: String,
+    val press: StancePress,
+    val pick: StancePair?,
+    val stage: suspend () -> Staging,
+) {
+    val key = press.owner to slot
+
+    /** The kept picks' batch is its one review's, whose Retry is the slot's; it keeps no [Own]. */
+    val keepsOwn = slot != StanceSlot.KeptBatch
+}
+
+/**
+ * The attempt this holder signed last in a slot and has no done answer for.
+ * [alone]: it was staged beside another holder's that was still asking, so the
+ * slot does not remember it and no other holder can ask it.
+ */
+private class Own(val attempt: StanceAttempt, val alone: Boolean)
+
+/** The gesture came to its end: nothing of it is left to ask again. */
+private fun Slotted.over(): Boolean =
+    this is Slotted.Landing || (this is Slotted.Answered && WriteResult.allDone(results))
+
+/** What asking [attempt] again came to, or null once it is retired and a fresh prepare may run. */
+private fun AskedAgain.slotted(attempt: StanceAttempt): Slotted? = when (this) {
+    AskedAgain.Foreign -> Slotted.Stood
+    // The remembered expectation is always built; never reached.
+    AskedAgain.Unchecked -> Slotted.Unreachable
+    // Nothing decided, nothing signed: the read's own fault stands, and the
+    // next Retry asks again.
+    is AskedAgain.Unread -> when (val read = outcome.faultAsAnswer()) {
+        is Outcome.Refused -> Slotted.Refused(read.errors)
+        else -> Slotted.Unreachable
+    }
+    AskedAgain.Landing -> Slotted.Landing(attempt)
+    is AskedAgain.Signed -> Slotted.Answered(results)
+    AskedAgain.Fresh -> null
+}
+
 internal class SlottedSigning(
     private val signer: WriteSigner,
     private val sameSigning: SameSigning,
@@ -122,6 +167,9 @@ internal class SlottedSigning(
      */
     private val faultOwners = mutableMapOf<StanceSlot, String>()
 
+    /** This holder's own undecided attempts, each under the account that pressed. */
+    private val owns = mutableMapOf<Pair<String, StanceSlot>, Own>()
+
     /**
      * Signs [slot]'s gesture [intent] for [press]: asks the slot's answered
      * attempt again, or stages anew with [stage]. [pick] is what a pick's
@@ -135,64 +183,89 @@ internal class SlottedSigning(
         stage: suspend () -> Staging,
     ): Slotted {
         if (press.retrying && faultOwners[slot]?.let { it != press.owner } == true) return Slotted.Stood
+        val gesture = Gesture(slot, intent, press, pick, stage)
         val slotted = try {
-            slotted(slot, intent, press, pick, stage)
+            askOwn(gesture) ?: signInSlot(gesture)
         } catch (_: NoActorKeyException) {
             Slotted.NoKey
+        } finally {
+            // On cancellation too: a holder that is cleared leaves its attempt to the next.
+            shareOwn(gesture)
         }
         when {
             slotted == Slotted.Stood -> Unit
-            slotted is Slotted.Landing ||
-                (slotted is Slotted.Answered && WriteResult.allDone(slotted.results)) -> faultOwners.remove(slot)
+            slotted.over() -> faultOwners.remove(slot)
             else -> faultOwners[slot] = press.owner
         }
         return slotted
     }
 
-    private suspend fun slotted(
-        slot: StanceSlot,
-        intent: String,
-        press: StancePress,
-        pick: StancePair?,
-        stage: suspend () -> Staging,
-    ): Slotted {
+    /**
+     * Asks this holder's own attempt where the slot would not: null when there is
+     * none, when the slot remembers it, or once it can no longer land.
+     */
+    private suspend fun askOwn(gesture: Gesture): Slotted? {
+        val own = owns[gesture.key] ?: return null
+        if (own.alone) return askOwn(gesture, own, gesture.intent)
+        val press = gesture.press
         val mine = attempts.of(press.owner)
-        if (mine.asking(slot)) return stageAndSign(slot, null, press, pick, stage)
+        if (mine.answered(gesture.slot)?.attempt == own.attempt.attempt) return null
+        if (!press.retrying) {
+            owns.remove(gesture.key)
+            return null
+        }
+        // Another holder is asking in the slot, this very attempt perhaps: read now, it
+        // could be retired under that signing. The fault stands, and Retry asks later.
+        if (mine.asking(gesture.slot)) return Slotted.Stood
+        // Another holder asked it to its end, landed or retired. Which one is only read,
+        // as a changed gesture's is: signed again, a retired one would never answer done.
+        return askOwn(gesture, own, READ_ONLY)
+    }
+
+    private suspend fun askOwn(gesture: Gesture, own: Own, intent: String): Slotted? {
+        val told = sameSigning
+            .askAgain(own.attempt.attempt, intent, { own.attempt.expected }, gesture.press.holds)
+            .slotted(own.attempt)
+        if (told == null || told.over()) owns.remove(gesture.key)
+        return told
+    }
+
+    /** An attempt no other holder can ask is remembered like any other, once the slot is free. */
+    private fun shareOwn(gesture: Gesture) {
+        val own = owns[gesture.key]?.takeIf { it.alone } ?: return
+        val mine = attempts.of(gesture.press.owner)
+        if (mine.asking(gesture.slot) || mine.answered(gesture.slot) != null) return
+        mine.begin(gesture.slot)
+        mine.remember(gesture.slot, own.attempt)
+        mine.settle(gesture.slot)
+        owns[gesture.key] = Own(own.attempt, alone = false)
+    }
+
+    private suspend fun signInSlot(gesture: Gesture): Slotted {
+        val slot = gesture.slot
+        val mine = attempts.of(gesture.press.owner)
+        if (mine.asking(slot)) return stageAndSign(gesture, held = false)
         val remembered = mine.answered(slot)
         // Held from here, before anything suspends, so a gesture that arrives
         // meanwhile finds this one asking.
         mine.begin(slot)
         try {
             if (remembered != null) {
+                keepOwn(gesture, remembered, alone = false)
                 // The first attempt is checked against what it was staged
                 // against: a walk-back's gesture is the same whatever it nets.
-                val asked = sameSigning.askAgain(remembered.attempt, intent, { remembered.expected }, press.holds)
-                when (asked) {
-                    AskedAgain.Foreign -> return Slotted.Stood
-                    // The remembered expectation is always built; never reached.
-                    AskedAgain.Unchecked -> return Slotted.Unreachable
-                    // Nothing decided, nothing signed: the read's own fault
-                    // stands, and the next Retry asks again.
-                    is AskedAgain.Unread -> return when (val read = asked.outcome.faultAsAnswer()) {
-                        is Outcome.Refused -> Slotted.Refused(read.errors)
-                        else -> Slotted.Unreachable
-                    }
-                    AskedAgain.Landing -> {
-                        mine.forget(slot)
-                        return Slotted.Landing(remembered)
-                    }
-                    is AskedAgain.Signed -> {
-                        if (WriteResult.allDone(asked.results)) mine.forget(slot)
-                        return Slotted.Answered(asked.results)
-                    }
-                    // Retired: the slot stays held for the fresh prepare.
-                    AskedAgain.Fresh -> {
-                        mine.forget(slot)
-                        mine.begin(slot)
-                    }
+                val told = sameSigning
+                    .askAgain(remembered.attempt, gesture.intent, { remembered.expected }, gesture.press.holds)
+                    .slotted(remembered)
+                if (told == null || told.over()) {
+                    mine.forget(slot)
+                    owns.remove(gesture.key)
                 }
+                if (told != null) return told
+                // Retired: the slot stays held for the fresh prepare.
+                mine.begin(slot)
             }
-            return stageAndSign(slot, intent, press, pick, stage)
+            return stageAndSign(gesture, held = true)
         } finally {
             // Not done: the attempt, if one was staged, waits for a Retry. Runs
             // on cancellation too, so a holder that is cleared mid-signing
@@ -201,39 +274,51 @@ internal class SlottedSigning(
         }
     }
 
+    private fun keepOwn(gesture: Gesture, attempt: StanceAttempt, alone: Boolean) {
+        if (gesture.keepsOwn) owns[gesture.key] = Own(attempt, alone)
+    }
+
     /**
-     * One gesture's batch, staged and signed. With an [intent] the gesture
-     * holds the slot, and its batch is remembered before the first
-     * pre-signature — so a Retry after any answer, or none, finds it — and
-     * forgotten once it signs. Without one it is an act beside another still
-     * asking, and touches no memory.
+     * One gesture's batch, staged and signed. A gesture that has the slot [held]
+     * has its batch remembered there; one beside another still asking touches no
+     * shared memory, and its holder alone remembers it. Either way before the
+     * first pre-signature — so a Retry after any answer, or none, finds it — and
+     * forgotten once it signs.
      */
-    private suspend fun stageAndSign(
-        slot: StanceSlot,
-        intent: String?,
-        press: StancePress,
-        pick: StancePair?,
-        stage: suspend () -> Staging,
-    ): Slotted {
+    private suspend fun stageAndSign(gesture: Gesture, held: Boolean): Slotted {
+        val slot = gesture.slot
+        val press = gesture.press
         if (!press.holds()) return Slotted.Stood
-        val staged = when (val staging = stage()) {
+        val staged = when (val staging = gesture.stage()) {
             is Staging.Staged -> staging
             is Staging.Refused -> return Slotted.Refused(staging.errors)
             Staging.Unreachable -> return Slotted.Unreachable
             Staging.Stood -> return Slotted.Stood
         }
         val mine = attempts.of(press.owner)
-        if (intent != null) {
-            val attempt = SigningAttempt(press.owner, staged.node, staged.writes.map { it.id }, intent)
-            mine.remember(slot, StanceAttempt(attempt, staged.expected, pick, staged.entries))
-        }
+        val attempt = StanceAttempt(
+            SigningAttempt(press.owner, staged.node, staged.writes.map { it.id }, gesture.intent),
+            staged.expected,
+            gesture.pick,
+            staged.entries,
+        )
+        if (held) mine.remember(slot, attempt)
+        keepOwn(gesture, attempt, alone = !held)
         // Staged under the account that pressed, signed only under it.
         if (!press.holds()) return Slotted.Stood
         val results = signer.sign(staged.writes, staged.expected)
-        if (intent != null && WriteResult.allDone(results)) mine.forget(slot)
+        if (WriteResult.allDone(results)) {
+            if (held) mine.forget(slot)
+            owns.remove(gesture.key)
+        }
         // Answered after a switch: nothing of it is settled under the other
         // account; an attempt not done waits for its own account's Retry.
         if (!press.holds()) return Slotted.Stood
         return Slotted.Answered(results)
+    }
+
+    private companion object {
+        /** No gesture's intent: `SameSigning` then reads what became of the attempt and signs nothing. */
+        const val READ_ONLY = ""
     }
 }
