@@ -38,7 +38,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { firstLine, postTitle } from "@/lib/content/naming";
-import { REMOVED_BY_AUTHOR } from "@/lib/content/removal";
 import { useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { carrySnackbar } from "./carried-snackbar";
@@ -133,7 +132,7 @@ function glimpsed(thing: TaggedThing): Glimpsed | null {
     return {
       id: thing.id,
       kind: "post",
-      title: removed ? REMOVED_BY_AUTHOR : postTitle(thing),
+      title: postTitle(thing),
       cover: removed ? null : still,
       removed,
       handle: thing.author?.handle ?? null,
@@ -145,7 +144,7 @@ function glimpsed(thing: TaggedThing): Glimpsed | null {
     return {
       id: thing.id,
       kind: "comment",
-      title: removed ? REMOVED_BY_AUTHOR : firstLine(thing.content?.value ?? ""),
+      title: firstLine(thing.content?.value ?? ""),
       cover: null,
       removed,
       handle: thing.author?.handle ?? null,
@@ -202,10 +201,7 @@ export function TagFeedCard({
   // With every thing removed the card reads its leftOut line in the glimpse's
   // place: `feed.tagCard.leftOut` (FeedTagShapes.md:29) and, the same words,
   // `history.tagCard.leftOut` (HistorySearch.md:51, jakob 2026-12-16, point 6).
-  // Any other host keeps the glimpse, the newest thing as its removal mark.
-  const standing = things.find((thing) => !thing.removed);
-  const leftOut = things.length > 0 && standing === undefined && (node?.path === "feed.tagCard" || node?.path === "history.tagCard");
-  const newest = leftOut ? undefined : (standing ?? things[0]);
+  const newest = things.find((thing) => !thing.removed);
   const stamp = newest === undefined ? "" : shortTimestamp(newest.createdAt);
 
   return (
@@ -254,7 +250,7 @@ export function TagFeedCard({
           >
             {TAG_NOTHING_RECENT}
           </span>
-        ) : leftOut || newest === undefined ? (
+        ) : newest === undefined ? (
           <span
             {...testAttributes(part(node, "leftOut"), `${testId}-leftOut`)}
             className="text-body-small text-on-surface-variant"
