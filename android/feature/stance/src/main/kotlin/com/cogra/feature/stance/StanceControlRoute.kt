@@ -286,7 +286,8 @@ internal fun TargetStance.toControlState(
             severance = it.severance,
             // The trigger split's own reading (`isEmptySign`): the landing
             // routes the line exactly as Set routes the ask.
-            empty = isEmptySign(it, standingRecords, standingSevered),
+            // Once the pick is taken, as it read before the sums moved.
+            empty = landedEmpty ?: isEmptySign(it, standingRecords, standingSevered),
         )
     },
     busy = busy,
