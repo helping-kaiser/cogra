@@ -45,6 +45,7 @@ import {
   editedElsewhere,
   recordExpired,
   refusedCitations,
+  unheardOf,
   type EditActs,
 } from "@/lib/compose/edit-attempt";
 import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
@@ -796,14 +797,16 @@ export function PostEditRoute({
       return;
     }
     // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
-    // may have gone through, no other answer of the batch may free the edit.
+    // may have gone through, no other answer of the batch may free the edit. A
+    // signing with no answer whose own read gets none either may have, too
+    // (EditCompose.md:85); an answered fault keeps its own line (:79).
     const approval = await approvalReading(results, fateOf, noWord.current);
     if (approval === "taken") {
       attempt.current = null;
       await openWithTheEdit();
       return;
     }
-    if (approval === "noWordBack" || (noWord.current && approval === "unknown")) {
+    if (approval === "noWordBack" || (approval === "unknown" && (noWord.current || results.some(unheardOf)))) {
       setUnheard(true);
       setBusy(false);
       return;
