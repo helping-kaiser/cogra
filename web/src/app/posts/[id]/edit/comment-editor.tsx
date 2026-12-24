@@ -1342,8 +1342,13 @@ function LoadedCommentEditor({
           const clipId = pictureId(clip);
           update((current) => ({ gallery: withNewCover(current.gallery, clipId, null) }));
         }}
-        onTags={(tags) => update(() => ({ tags }))}
-        onReferences={(references) => update(() => ({ references }))}
+        // A pair's sheet can stand open over the signing, past the form's own lock.
+        onTags={(tags) => {
+          if (!signingOut) update(() => ({ tags }));
+        }}
+        onReferences={(references) => {
+          if (!signingOut) update(() => ({ references }));
+        }}
         onOpenTagPicker={() => setPicking("tags")}
         onOpenReferencePicker={() => setPicking("references")}
         picker={

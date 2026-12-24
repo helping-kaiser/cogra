@@ -1175,8 +1175,13 @@ export function PostEditRoute({
           onTitle={(title) => dispatch({ type: "title", title })}
           onDescription={(description) => dispatch({ type: "description", description })}
           onWords={(words) => dispatch({ type: "words", words })}
-          onTags={(tags) => dispatch({ type: "tags", tags })}
-          onReferences={(references) => dispatch({ type: "references", references })}
+          // A pair's sheet can stand open over the signing, past the form's own lock.
+          onTags={(tags) => {
+            if (!signingOut) dispatch({ type: "tags", tags });
+          }}
+          onReferences={(references) => {
+            if (!signingOut) dispatch({ type: "references", references });
+          }}
           onOpenTagPicker={() => setPicking("tags")}
           onOpenReferencePicker={() => setPicking("references")}
           onUndoTag={(name) =>
