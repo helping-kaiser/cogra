@@ -25,6 +25,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { StanceInputMode } from "@/lib/stance/input-mode";
 import { snapDimension, type StancePair } from "@/lib/stance/model";
 import { BUTTON_CLASS, buttonClassName } from "@/lib/ui/button";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { severanceWords, STANCE_AXES, type StanceAxes } from "@/lib/ui/stance-format";
 import { alternatesHelp } from "@/lib/ui/stance-pad-help";
 import { StanceSlider } from "@/lib/ui/stance-slider";
@@ -93,7 +94,7 @@ export function StanceAlternates({
   busy = false,
   slow = false,
   fault = null,
-  failedLine = "That didn't send. Try again.",
+  failedLine = NO_ANSWER_LINE,
   onWriteRuleHelp = () => {},
   helpLabel = "How opinions work",
   zeroHelp = null,

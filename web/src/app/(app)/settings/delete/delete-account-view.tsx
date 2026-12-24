@@ -30,14 +30,14 @@ import { deleteApplicantAccount, requestAccountDeletion } from "@/lib/api/deleti
 import { hasCode, type Outcome } from "@/lib/api/outcome";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { DeletionCommit as Commit } from "@/lib/deletion/deletion-commit";
-import { NO_ANSWER, SWEEP_HINT, SWEEP_LABEL } from "@/lib/deletion/deletion-copy";
+import { SWEEP_HINT, SWEEP_LABEL } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import type { BackupManager } from "@/lib/identity/backup";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine } from "@/lib/ui/error-messages";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { KeyStep } from "@/lib/ui2/key-step";
 import { QuietNote } from "@/lib/ui2/quiet-note";
@@ -69,7 +69,7 @@ export function mailRoute(includeContent: boolean): string {
  */
 function faultOf(outcome: Outcome<unknown>): string {
   // DeleteAccount.md:21-23, :37-39 — an INTERNAL on the errors array was answered.
-  if (outcome.kind === "failed") return answeredFaultLine(outcome.cause) ?? NO_ANSWER;
+  if (outcome.kind === "failed") return failedCallLine(outcome.cause);
   return hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : NOT_THROUGH;
 }
 

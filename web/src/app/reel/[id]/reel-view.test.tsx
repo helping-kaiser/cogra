@@ -67,7 +67,8 @@ import { reelPost } from "@/test/reel";
 import { bookmarkHandlers, bookmarkLog, type BookmarkLog } from "@/test/saved";
 
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
-import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_STILL_SETTLING } from "./reel-view";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
+import { LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_STILL_SETTLING } from "./reel-view";
 
 const push = vi.fn();
 const replace = vi.fn();

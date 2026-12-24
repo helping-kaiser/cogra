@@ -15,6 +15,8 @@
 
 import { useState } from "react";
 
+import { PLAY_PATH } from "@/lib/ui/icons";
+
 import { BottomSheet, SHEET_RAISED } from "../bottom-sheet";
 import { HelpDialog, HELP_TOPICS } from "../help-dialog";
 import { HelpDot } from "../help-dot";
@@ -147,7 +149,7 @@ export function DescribeSheet({
               className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--surface-snackbar)] text-[color:var(--on-surface-snackbar)]"
             >
               <svg viewBox="0 0 24 24" width={28} height={28} fill="currentColor" aria-hidden="true">
-                <path d="M8 5v14l11-7z" />
+                <path d={PLAY_PATH} />
               </svg>
             </span>
           )}

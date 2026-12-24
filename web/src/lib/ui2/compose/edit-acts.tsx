@@ -24,9 +24,6 @@ import {
   type EditActRow,
 } from "@/lib/compose/edit-batch";
 
-/** Shown under the count once the signing has gone 5s unanswered. */
-export const EDIT_SLOW_LINE = "Still signing — the network is slow right now.";
-
 /** Shown under the count when the prepared batch was not the one the foot read. */
 export const EDIT_COUNT_CHANGED_LINE =
   "The count changed while you were editing — check it, then sign again.";

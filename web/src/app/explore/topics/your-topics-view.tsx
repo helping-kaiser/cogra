@@ -36,6 +36,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { EmptyState } from "@/lib/ui/empty-state";
 import type { DataNode } from "@/lib/ui/data-node";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
@@ -47,9 +48,6 @@ export const YOUR_TOPICS_TITLE = "Your tags";
 
 /** The empty list (copy-voice, *The empty list*), verbatim. */
 export const NO_TOPICS_YET = "No tags yet";
-
-/** The load-more fault (design digest item 57). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 const NODE: DataNode = { path: "yourTags" };
 

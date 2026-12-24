@@ -26,7 +26,7 @@
 
 import { useDeletionBandStands } from "@/lib/deletion/deletion-status";
 import { Button } from "@/lib/ui/button";
-import { MonogramAvatar } from "@/lib/ui/actor-chip";
+import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { nameInText } from "@/lib/ui/names";
 
@@ -63,7 +63,7 @@ export function BorrowedViewBand({
     // The master's own box: the screen gutter across, `space-3` below and
     // nothing above, so the band butts against the 48px identity band.
     <div {...testAttributes(node, testId)} className="flex items-center gap-2 px-6 pb-3">
-      <MonogramAvatar name={name} src={avatarUrl} node={part(node, "avatar")} />
+      <MonogramAvatar name={name} src={avatarUrl} size={24} tier="sm" node={part(node, "avatar")} />
       {/* TEXT THAT WRAPS (BorrowedViewBand.jsx, round 40): the line wraps at
           its spaces; the handle is one unit (`nameInText`), whole on a line or
           end-cut, and the line yields so the action keeps its width. */}

@@ -51,7 +51,7 @@ import { recoveryCodeTypedBack } from "@/lib/identity/recovery-code-confirmation
 import type { UserError } from "@/lib/api/outcome";
 import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE, wholeActLine } from "@/lib/ui/error-messages";
+import { failedCallLine, NO_ANSWER_LINE, NOT_THROUGH_LINE, wholeActLine } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TextField } from "@/lib/ui/text-field";
 
@@ -72,7 +72,7 @@ export type PressFault =
  */
 export function pressFaultLine(fault: PressFault): string {
   if (fault.kind === "refused") return wholeActLine(fault.errors) ?? NOT_THROUGH_LINE;
-  return answeredFaultLine(fault.cause) ?? NO_ANSWER_LINE;
+  return failedCallLine(fault.cause);
 }
 
 export function RecoveryCode({

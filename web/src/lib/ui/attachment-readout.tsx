@@ -14,8 +14,6 @@
 // The visuals are `aria-hidden` and the reading is spoken beside them: an
 // emoji's own accessible name is "slightly smiling face", never "Nice".
 
-import { useEffect, useState } from "react";
-
 import {
   attachmentLanding,
   BACKING_AFTER_LABEL,
@@ -25,6 +23,7 @@ import {
 import { nearestValenceAnchor, PICK_LABEL, VALENCE_LABEL } from "@/lib/stance/valence";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { formatDimension } from "@/lib/ui/stance-format";
+import { useSettled } from "@/lib/ui/stance-readout";
 
 /**
  * UNREAD PLACEHOLDER — not drawn copy. What a backing readout shows when the
@@ -42,24 +41,6 @@ export function attachmentWords(pDirected: number): string {
 /** A labelled readout's spoken line — `Your pick: Nice, For or against +0.10`. */
 export function backingBlockWords(label: string, value: number): string {
   return `${label}: ${attachmentWords(value)}`;
-}
-
-/** The settle the readouts speak after (the master's `SETTLE_MS`). */
-export const SETTLE_MS = 500;
-
-/**
- * What the readouts say aloud: the value once it has stopped changing for
- * `SETTLE_MS`. The first paint says the value as it stands; only a run of
- * changes under a dragging thumb is held back until it rests.
- */
-function useSettled(value: string, ms = SETTLE_MS): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    if (value === settled) return undefined;
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, settled, ms]);
-  return settled;
 }
 
 /**

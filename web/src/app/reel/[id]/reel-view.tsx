@@ -94,6 +94,7 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { Icon } from "@/lib/ui/icons";
 import {
   bodyIsSensitive,
@@ -148,7 +149,6 @@ const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /** The stream's lines (Reel.jsx:126-138; copy-voice, the slice-3 round). */
 export const LAST_CLIP_HERE = "That's the last clip here.";
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 /** The stream with no clip left after a hide — the house empty state (round 73's `emptied`; 29.4). */
 export const NOTHING_HERE_YET = "Nothing here yet.";
 

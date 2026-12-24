@@ -87,6 +87,7 @@ import {
 
 import { Button } from "@/lib/ui/button";
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { PLAY_PATH } from "@/lib/ui/icons";
 
 import { STAGE_FIT, type ClipFit } from "./aspect";
 import { useAutoplaySuppressed } from "./autoplay-suppression";
@@ -963,7 +964,7 @@ function Player({
           style={stream ? STREAM_DISC_STYLE : DISC_STYLE}
         >
           <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
+            <path d={PLAY_PATH} />
           </svg>
         </button>
       )}

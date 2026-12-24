@@ -22,9 +22,6 @@
 // bar, so it says so through `PadParkingProvider`; the pad reads it and
 // lifts itself clear of the bar, the master's `padInset` (16px above the
 // 64px bar, plus the safe area the bar pads itself by).
-//
-// `pad-placement.ts` still anchors the COACH MARK, which §8.7 keeps
-// against the target it teaches about.
 
 import { createContext, useContext, type CSSProperties } from "react";
 

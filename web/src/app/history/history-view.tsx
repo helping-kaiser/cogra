@@ -64,6 +64,7 @@ import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
@@ -120,9 +121,6 @@ export const TAGS = "Tags";
 /** HistorySearch.md:7, :15 — the sections' doors. */
 export const SEE_ALL_PROFILES = "See all profiles";
 export const SEE_ALL_TAGS = "See all tags";
-
-/** The chronicle's load-more fault (design digest item 57), as Saved's. */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** How long the field waits for typing to settle before History narrows. */
 export const HISTORY_SEARCH_DEBOUNCE_MS = 250;

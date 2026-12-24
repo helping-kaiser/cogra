@@ -25,6 +25,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { PLAY_PATH } from "@/lib/ui/icons";
 import { usePageVisible } from "@/lib/ui/page-visibility";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { CoverRow } from "@/lib/ui2/compose/cover-row";
@@ -236,7 +237,7 @@ function Preview({
           className={`cg-focus absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 ${SNACKBAR}`}
         >
           <svg viewBox="0 0 24 24" width={32} height={32} fill="currentColor" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
+            <path d={PLAY_PATH} />
           </svg>
         </button>
       )}

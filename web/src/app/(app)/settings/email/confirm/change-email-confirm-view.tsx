@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/settings-api";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { usePageVisible } from "@/lib/ui/page-visibility";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { FormTextField } from "@/lib/ui2/form-fields";
@@ -43,7 +44,6 @@ import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, RATE_LIMITED_LINE, Task
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_DISABLED =
   "Too many tries — for safety we have disabled your current code. Resend sends a fresh one.";
 const RAN_OUT =
@@ -151,7 +151,7 @@ export function ChangeEmailConfirmView() {
     if (hasCode(outcome, "EMAIL_CHANGE_CODE_DISABLED")) {
       setFieldError({ kind: "disabled", line: CODE_DISABLED });
     } else if (hasCode(outcome, "VERIFICATION_TOKEN_INVALID")) {
-      setFieldError({ kind: "wrong", line: WRONG_CODE });
+      setFieldError({ kind: "wrong", line: WRONG_CODE_LINE });
     } else if (hasCode(outcome, "EMAIL_CHANGE_EXPIRED")) {
       setFault(RAN_OUT);
     } else if (hasCode(outcome, "EMAIL_IN_USE")) {

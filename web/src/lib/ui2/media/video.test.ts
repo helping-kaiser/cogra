@@ -18,7 +18,6 @@ import { describe, expect, it } from "vitest";
 import {
   formatDuration,
   frameTimes,
-  isVideoFile,
   pickedContainer,
   PICKABLE_VIDEO_TYPES,
   sniffContainer,
@@ -136,14 +135,6 @@ describe("pickedContainer", () => {
 describe("the picker's offer", () => {
   it("offers MP4 and QuickTime, and no other moving type", () => {
     expect(PICKABLE_VIDEO_TYPES.split(",")).toEqual(["video/mp4", "video/quicktime"]);
-  });
-});
-
-describe("isVideoFile", () => {
-  it("sorts the picked file into the moving kind by its type", () => {
-    expect(isVideoFile(new Blob([], { type: "video/mp4" }))).toBe(true);
-    expect(isVideoFile(new Blob([], { type: "video/quicktime" }))).toBe(true);
-    expect(isVideoFile(new Blob([], { type: "image/jpeg" }))).toBe(false);
   });
 });
 

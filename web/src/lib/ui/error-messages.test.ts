@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { DeviceRefusalError } from "@/lib/signing/device-refusal";
 import {
   answeredFaultLine,
+  failedCallLine,
   fallbackMessage,
   firstRefusalMessage,
+  formFaultLine,
   NO_ANSWER_LINE,
   NOT_THROUGH_LINE,
   outcomeFaultLine,
@@ -81,6 +83,19 @@ describe("the answered whole-act lines", () => {
     expect(
       outcomeFaultLine({ kind: "refused", errors: [{ code: "EMAIL_NOT_VERIFIED", message: "", field: null }] }),
     ).toBe(UNVERIFIED_LINE);
+  });
+
+  it("gives a failed call one line, answered or not", () => {
+    expect(failedCallLine(internal)).toBe(NOT_THROUGH_LINE);
+    expect(failedCallLine(new Error("offline"))).toBe(NO_ANSWER_LINE);
+  });
+
+  it("reads every refusal a form has no words for as the not-through line", () => {
+    expect(formFaultLine({ kind: "failed", cause: internal })).toBe(NOT_THROUGH_LINE);
+    expect(formFaultLine({ kind: "failed", cause: new Error("offline") })).toBe(NO_ANSWER_LINE);
+    for (const code of ["NOT_FOUND", "RATE_LIMITED", "EMAIL_NOT_VERIFIED"] as const) {
+      expect(formFaultLine({ kind: "refused", errors: [{ code, message: "", field: null }] })).toBe(NOT_THROUGH_LINE);
+    }
   });
 
   it("keeps the no-answer line apart", () => {

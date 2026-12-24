@@ -57,8 +57,10 @@ import { TagsSheet } from "@/lib/ui2/compose/tags-sheet";
 import { manageTagsLabel, useSealTagsFold } from "@/lib/ui2/compose/seal-tags";
 import { ParkedPad } from "@/lib/ui2/compose/parked-pad";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
+import { StagedStance } from "@/lib/ui2/compose/staged-stance";
 import { StancePad } from "@/lib/ui2/compose/stance-pad";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -67,9 +69,7 @@ import type { SealFault } from "@/lib/compose/seal-fault";
 // The one sentence per noun a refused citation reads, shared with the post
 // seal and the comment edit rather than spelled a third time.
 import { unlandedCitationLine } from "@/app/(app)/compose/wizard/seal-step";
-import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
-import { formatStancePair, formatStanceWords } from "@/lib/ui/stance-format";
 import { licenseName, type License } from "@/lib/license";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
@@ -90,9 +90,6 @@ export const REPLYING_SIGNS_AN_OPINION = "Replying also signs an opinion on what
 
 /** The reply-scale key notice's line (ReplySealKeyAbsent.md:3). */
 export const REPLY_KEY_ABSENT_LINE = "A reply can't wait as pending — restore the key to sign this one.";
-
-/** No answer reached the seal (copy-voice, *No answer at all*: "Seal, pad or dialog"). */
-export const REPLY_OFFLINE_LINE = "That didn't send. Try again.";
 
 /**
  * `WRITE_RULE_FAILED` on a reply's seal (copy-voice, *Faults by code*;
@@ -348,7 +345,7 @@ export function ReplySealStep({
       <div className="flex flex-col">
         <FactRow
           label="Toward what you answer"
-          value={<StanceValue pair={state.stance} testId="reply-stance-value" />}
+          value={<StagedStance pair={state.stance} testId="reply-stance-value" />}
           action="Adjust"
           testId="reply-open-stance"
           onAction={guard(() => onSheet("stance"))}
@@ -413,7 +410,7 @@ export function ReplySealStep({
         <div className="flex flex-col gap-2">
           <TransportError
             testId="reply-transport-error"
-            message={fault.kind === "offline" ? REPLY_OFFLINE_LINE : fault.line}
+            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
           />
           <PillButton testId="reply-retry" variant="outlined" full onClick={onRetry}>
             Retry
@@ -531,8 +528,7 @@ export function ReplySealStep({
         title="License"
         testId="reply-license-sheet"
       >
-        {/* The board's own row anatomy — a dot, the reading, its hint —
-            rather than `LicenseChooser`'s settings-page fieldset
+        {/* The board's own row anatomy — a dot, the reading, its hint
             (`ComposeLicense.jsx:5-11`): the post seal's license sheet's
             component, not a second copy of it. */}
         <LicenseRows value={state.license} onChange={onLicense} testIdPrefix="reply" />
@@ -564,7 +560,7 @@ export function ReplySealStep({
           <span className="text-label-small text-on-surface-variant">
             Toward &ldquo;{state.target.label}&rdquo;
           </span>
-          <StanceValue pair={stagedStance} large testId="reply-stance-staged" />
+          <StagedStance pair={stagedStance} large testId="reply-stance-staged" />
         </div>
         <StancePad
           value={stagedStance}
@@ -655,33 +651,4 @@ function firstRefused<T>(
     if (item !== undefined) return { item, message };
   }
   return null;
-}
-
-/** The face carries the feel and the pair carries the fact (design.md §8.3). */
-function StanceValue({
-  pair,
-  large = false,
-  testId,
-}: {
-  pair: StancePair;
-  large?: boolean;
-  testId: string;
-}) {
-  // A pick being staged: its face follows its value (seam 243).
-  const anchor = bundleReadout(pair, EMPTY_PICK_LABEL);
-  return (
-    <span className="inline-flex items-baseline gap-1" data-testid={testId}>
-      <span aria-hidden="true" className={large ? "text-headline-small" : "text-body-medium"}>
-        {anchor.emoji}
-      </span>
-      {/* The digits are the geek reading (readme §13): drawn in a `cg-exact`
-          span, painted only in geek mode, and spoken in both. */}
-      <span aria-hidden="true" className="cg-exact text-body-small text-on-surface-variant">
-        {formatStancePair(pair)}
-      </span>
-      <span className="sr-only">
-        {anchor.label}, {formatStanceWords(pair)}
-      </span>
-    </span>
-  );
 }

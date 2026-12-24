@@ -27,13 +27,13 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { formFaultLine } from "@/lib/ui/error-messages";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
+import { TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changeHandle" };
 const FORMAT_LINE = "A handle is 3–30 characters: a–z, 0–9, _.";
@@ -120,7 +120,7 @@ export function ChangeHandleView() {
       return;
     }
     // ChangeHandleConfirm.md:39 / :41 — an INTERNAL on the errors array was answered.
-    setDialogLine(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
+    setDialogLine(formFaultLine(outcome));
   };
 
   const old = current === null ? "" : `@${current}`;

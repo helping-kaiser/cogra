@@ -29,7 +29,7 @@ import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { fetchCommentSelfMark, isPending, prepareCommentEdit } from "@/lib/api/content-api";
 import { fetchEditStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
-import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
+import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine, WRITE_REFUSED_LINE } from "@/lib/ui/error-messages";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
@@ -670,7 +670,7 @@ function LoadedCommentEditor({
         recordRefused = true;
         if (writeRuleIn(prepared.errors)) nextFault = { kind: "writeRule" };
         else if (wholeActLine(prepared.errors) !== null) notThrough = notThrough ?? wholeActLine(prepared.errors);
-        else general = firstRefusalMessage(prepared.errors, "The server refused this write.");
+        else general = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
       } else {
         writes.push(...prepared.value.writes);
       }
@@ -705,7 +705,7 @@ function LoadedCommentEditor({
         // NAME reads as the picker's own line for it (TagPickerRefused).
         const message = prepared.errors.some(refusesTagName)
           ? tagNameRefusal(change.tag.name)
-          : firstRefusalMessage(prepared.errors, "The server refused this write.");
+          : firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
         const index =
           change.kind === "tag" ? editing.tags.findIndex((tag) => tag.name === change.tag.name) : -1;
         if (index >= 0) perTag[index] = message;
@@ -756,7 +756,7 @@ function LoadedCommentEditor({
           nextFault = nextFault ?? { kind: "row", targetId: change.reference.targetId };
           continue;
         }
-        const message = firstRefusalMessage(prepared.errors, "The server refused this write.");
+        const message = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
         const index =
           change.kind === "reference"
             ? editing.references.findIndex((reference) => reference.targetId === change.reference.targetId)

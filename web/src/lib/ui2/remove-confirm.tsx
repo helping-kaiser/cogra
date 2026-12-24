@@ -45,6 +45,7 @@ import { useRemovals } from "@/lib/removal/provider";
 import type { RemoveKind } from "@/lib/removal/removals";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 
 import { DialogSurface } from "./dialog-surface";
 import { useSlowAnswer } from "./waiting-commit";
@@ -65,7 +66,7 @@ export const REMOVE_CONFIRM_COPY: Record<RemoveKind, { title: string; body: stri
 
 export const REMOVE_PERMANENT = "This is immediate and permanent.";
 /** The shared no-answer line (copy-voice *Faults by code*; SeveranceConfirm). */
-export const REMOVE_NOT_SENT = "That didn't send. Try again.";
+export const REMOVE_NOT_SENT = NO_ANSWER_LINE;
 
 /**
  * THE DIALOG ITSELF, its states handed in — the board's `RemoveDialog`. Pure,

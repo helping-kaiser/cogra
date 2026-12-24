@@ -28,11 +28,11 @@ import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinHref } from "@/lib/onboarding/join-origin";
 import { useAuthPhase } from "@/lib/session/provider";
 import { part, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
-import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 /** The entry step's registered prefix — InviteEntry, InviteEntryError, JoinInvalid (nodes.json `inviteEntry`, round 28). */
@@ -75,7 +75,7 @@ export function InviteEntry({ invalid: opensInvalid = false }: { invalid?: boole
     const outcome = await checkInviteLink(client, id);
     if (!standing.current) return;
     setChecking(false);
-    if (outcome.kind === "failed") setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+    if (outcome.kind === "failed") setFailedLine(failedCallLine(outcome.cause));
     else if (outcome.kind === "success" && outcome.value?.usable === true) router.push(joinHref(id, "door"));
     else setInvalid(true);
   };
