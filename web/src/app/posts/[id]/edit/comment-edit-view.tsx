@@ -59,7 +59,8 @@ import { DescribeCounter } from "@/lib/ui2/compose/picked-row";
 import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { ActsFooter, ActsSheet, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import { SLOW_SIGNING_LINE } from "@/lib/ui2/compose/acts-card";
+import { ActsFooter, ActsSheet, EDIT_COUNT_CHANGED_LINE, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
 import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
 import { CoverCrop } from "@/lib/ui2/compose/cover-crop";
@@ -166,10 +167,6 @@ export function CommentEditWaiting({
     </div>
   );
 }
-
-/** The slow and the count lines, standing under the acts footer (CommentEdit.md). */
-const SLOW_LINE = "Still signing — the network is slow right now.";
-const COUNT_CHANGED_LINE = "The count changed while you were editing — check it, then sign again.";
 
 /** The comment pager's square: the tile a comment's media is drawn at, whole. */
 const COMMENT_TILE = 56;
@@ -392,7 +389,7 @@ export function CommentEditView({
   const refusedCitation =
     fault?.kind === "row" ? references.find((reference) => reference.targetId === fault.targetId) : undefined;
 
-  const subline = slow ? SLOW_LINE : countChanged ? COUNT_CHANGED_LINE : null;
+  const subline = slow ? SLOW_SIGNING_LINE : countChanged ? EDIT_COUNT_CHANGED_LINE : null;
 
   let commit: ReactNode;
   if (settling) {
