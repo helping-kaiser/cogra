@@ -20,7 +20,7 @@ import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -188,6 +188,7 @@ function draw(
     signer?: ReturnType<typeof fakeWriteSigner>;
     settlingPollMs?: number;
     from?: string;
+    store?: ReturnType<typeof fakeIdentityStore>;
   } = {},
 ) {
   const signer = options.signer ?? fakeWriteSigner();
@@ -195,7 +196,7 @@ function draw(
     <PostEditRoute
       postId="p1"
       from={options.from ?? null}
-      store={fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
+      store={options.store ?? fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
       settlingPollMs={options.settlingPollMs}
     />,
     { store: signedInStore(), writeSigner: signer },
@@ -3005,6 +3006,38 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     answer();
     await screen.findByText("That didn't send. Try again.");
     await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+  });
+
+  // EditCompose.md:189, its second half, in the moment the press reads the key.
+  it("the_x_asks_nothing_while_the_press_still_reads_the_key", async () => {
+    prepared();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store });
+    await screen.findByTestId("postEdit.body.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    expect(key.asked()).toBeGreaterThan(0);
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    fireEvent.click(wayOut());
+    await act(async () => {});
+    expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
+    expect(push).not.toHaveBeenCalled();
+    await act(() => key.answer());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+  });
+
+  it("the_x_answers_again_once_the_key_is_found_missing", async () => {
+    prepared();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store });
+    await screen.findByTestId("postEdit.body.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    await act(() => key.answer("none"));
+    await screen.findByTestId("post-edit-key-absent");
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+    fireEvent.click(wayOut());
+    await waitFor(() => expect(screen.getByTestId("post-edit-discard-confirm")).toHaveAttribute("open"));
   });
 
   it("the_x_is_named_close_from_a_plain_faults_retry", async () => {

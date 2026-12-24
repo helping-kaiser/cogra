@@ -16,7 +16,7 @@ import type { CommentView } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
 import { createTokenStore } from "@/lib/session/token-store";
 import { echoedMedia } from "@/test/media-echo";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { byNode } from "@/test/data-node";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -201,14 +201,14 @@ function draw(
   signer = fakeWriteSigner(),
   settlingPollMs?: number,
   keyOnDevice = true,
-  extra: { resume?: boolean; threadFrom?: string | null } = {},
+  extra: { resume?: boolean; threadFrom?: string | null; store?: ReturnType<typeof fakeIdentityStore> } = {},
 ) {
   const onLeave = vi.fn();
   const onSigned = vi.fn();
   const onRemoved = vi.fn();
   renderWithProviders(
     <CommentEditor
-      store={fakeIdentityStore({ keyOnDevice })}
+      store={extra.store ?? fakeIdentityStore({ keyOnDevice })}
       comment={target}
       parentId={null}
       postId="p1"
@@ -1502,6 +1502,37 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     answer();
     await screen.findByText(PLAIN);
     await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", LEAVE));
+  });
+
+  // CommentEdit.md:191, its second half, in the moment the press reads the key.
+  it("the_x_asks_nothing_while_the_press_still_reads_the_key", async () => {
+    counted();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    const { onLeave, onSigned } = draw(comment(), fakeWriteSigner(), undefined, true, { store });
+    await screen.findByTestId("commentEdit.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    expect(key.asked()).toBeGreaterThan(0);
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    fireEvent.click(wayOut());
+    await act(async () => {});
+    expect(screen.getByTestId("comment-edit-discard-confirm")).not.toHaveAttribute("open");
+    expect(onLeave).not.toHaveBeenCalled();
+    await act(() => key.answer());
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+  });
+
+  it("the_x_answers_again_once_the_key_is_found_missing", async () => {
+    counted();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw(comment(), fakeWriteSigner(), undefined, true, { store });
+    await screen.findByTestId("commentEdit.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    await act(() => key.answer("none"));
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", LEAVE));
+    fireEvent.click(wayOut());
+    await waitFor(() => expect(screen.getByTestId("comment-edit-discard-confirm")).toHaveAttribute("open"));
   });
 
   it("a_changed_edit_whose_first_approval_is_unconfirmed_never_closes_as_signed", async () => {
