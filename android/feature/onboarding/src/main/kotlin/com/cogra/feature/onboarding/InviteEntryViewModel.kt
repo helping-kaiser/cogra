@@ -7,6 +7,7 @@ import com.cogra.domain.InviteCheck
 import com.cogra.domain.InviterView
 import com.cogra.domain.Outcome
 import com.cogra.domain.extractInviteId
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.repo.OnboardingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -90,7 +91,7 @@ class InviteEntryViewModel @Inject constructor(
 
     private fun check(id: String, arrival: Boolean) {
         viewModelScope.launch {
-            val outcome = onboarding.checkInviteLink(id)
+            val outcome = onboarding.checkInviteLink(id).faultAsAnswer()
             _state.update { answered(it.copy(inFlight = false), outcome, id, arrival) }
         }
     }

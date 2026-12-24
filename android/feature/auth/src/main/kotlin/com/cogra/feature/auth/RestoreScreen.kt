@@ -34,6 +34,7 @@ import com.cogra.core.designsystem.RecoveryCodeKeyboardOptions
 import com.cogra.core.designsystem.v2.atom.CograTextField
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.identity.RestoreResult
 import com.cogra.core.designsystem.R as DesignR
 
@@ -159,9 +160,14 @@ private fun RestoreLockFault.line(): Int = when (this) {
 
 /**
  * A server that answered without a backup to read reaches the restore as an
- * `IllegalStateException` (`ActorRestorer.restore`); any other cause is a call
- * that got no answer.
+ * `IllegalStateException` (`ActorRestorer.restore`), and one that answered with
+ * a fault as a [ServerFaultException]; any other cause is a call that got no
+ * answer (Restore.md:35).
  */
 private fun RestoreResult.Failed.line(): Int =
-    if (cause is IllegalStateException) R.string.restore_not_through else R.string.restore_no_answer
+    if (cause is IllegalStateException || cause is ServerFaultException) {
+        R.string.restore_not_through
+    } else {
+        R.string.restore_no_answer
+    }
 

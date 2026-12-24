@@ -9,6 +9,7 @@ import com.cogra.domain.MAX_PASSWORD_LENGTH
 import com.cogra.domain.MIN_PASSWORD_LENGTH
 import com.cogra.domain.Outcome
 import com.cogra.domain.emailValid
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.handleValid
 import com.cogra.domain.identity.Register
 import com.cogra.domain.sanitizedEmail
@@ -200,7 +201,7 @@ class JoinViewModel @Inject constructor(
                 password = current.password,
                 dateOfBirth = born,
                 deviceLabel = Build.MODEL,
-            )
+            ).faultAsAnswer()
             when (outcome) {
                 is Outcome.Success -> {
                     draft.forget()
