@@ -244,7 +244,7 @@ data class PostEditUiState(
     val noWordBack: Boolean get() = fault == SealFault.NoWordBack
 
     /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
-    val canRetry: Boolean get() = if (noWordBack) !pressed else canSign
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     val anySheetOpen: Boolean get() = sensitiveOpen || actsOpen || pickedOpen || describingIndex != null
 

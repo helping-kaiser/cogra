@@ -196,7 +196,7 @@ data class CommentEditState(
     val noWordBack: Boolean get() = fault == SealFault.NoWordBack
 
     /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
-    val canRetry: Boolean get() = if (noWordBack) !pressed else canSign
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     companion object {
         const val MAX_PICTURES = ContentRepository.MAX_COMMENT_ATTACHMENTS
