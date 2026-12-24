@@ -81,6 +81,7 @@ import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { KeyGoneCard, KeyGoneOr } from "@/lib/ui/key-gone";
@@ -126,8 +127,6 @@ export const CHRONICLE_TABS_LABEL = "What the chronicle shows";
 export const INVITE_LOCKED = "You can invite once you're in.";
 /** ProfileApplicant.md:21 — the applicant-foot family's `once you're in`. */
 export const APPLICANT_CHRONICLE_EMPTY = "Nothing here yet.";
-/** A next page that did not arrive (Profile.md:51, ProfileOther.md:103; copy-voice.md). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 /**
  * The Everything tab's FIRST page that did not arrive (Profile.md:119,
  * ProfileOther.md:127; `_shared.jsx` `ChronicleRows`): the first-page family's

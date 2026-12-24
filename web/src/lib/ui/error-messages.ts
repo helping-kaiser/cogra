@@ -23,6 +23,9 @@ export const NOT_THROUGH_LINE = "That didn't go through. Try again.";
  */
 export const NO_ANSWER_LINE = "That didn't send. Try again.";
 
+/** The next page of a list that did not arrive (copy-voice; Feed.md:25), beside its Retry. */
+export const COULDNT_LOAD_MORE = "Couldn't load more";
+
 /** EMAIL_NOT_VERIFIED, in the same place (NetworkError.md:19; copy-voice, *Faults by code*). */
 export const UNVERIFIED_LINE = "Verify your email first — the link is in your inbox.";
 

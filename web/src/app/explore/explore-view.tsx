@@ -81,6 +81,7 @@ import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
@@ -117,9 +118,6 @@ export const WHAT_THE_SEARCH_SHOWS = "What the search shows";
 /** The results' "?" and the sheet's (copy-voice, *A "?" is named by the dialog it opens*). */
 export const HOW_SEARCHING_WORKS = "How searching works";
 export const HOW_THE_FILTER_WORKS = "How the filter works";
-
-/** The load-more fault (copy-voice; design digest item 27). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** A read with nothing loaded: the house line's noun form (ExploreSearch.md:87; copy-voice, round 25). */
 export const RESULTS_FAULT = "Can't reach the server — results can't load right now.";
