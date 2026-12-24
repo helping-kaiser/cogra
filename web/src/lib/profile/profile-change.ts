@@ -77,6 +77,7 @@ import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { holdAccount } from "./account-hold";
 import { profileChangeFates } from "./profile-change-fate";
 import { laySignedProfile, type SignedProfileChange } from "./signed-profile";
 
@@ -304,10 +305,15 @@ async function closedOfflineAnswer(
   writeIds: readonly string[] | null,
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
   const read = readFate;
-  const stillTheirs = () => tokenStore.activeAccountId() === by;
-  if (writeIds === null || writeIds.length === 0 || read === null || !stillTheirs()) return "failed";
-  const fates = await readFates(read, writeIds);
-  return stillTheirs() ? closedOfflineVerdict(fates) : "failed";
+  if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
+  const account = holdAccount();
+  try {
+    if (account.owner !== by) return "failed";
+    const fates = await readFates(read, writeIds);
+    return account.still() ? closedOfflineVerdict(fates) : "failed";
+  } finally {
+    account.release();
+  }
 }
 const listeners = new Set<() => void>();
 

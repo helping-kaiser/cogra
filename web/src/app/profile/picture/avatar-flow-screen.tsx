@@ -70,6 +70,7 @@ import {
   type PictureUpload,
   type UploadHold,
 } from "@/lib/profile/avatar-upload";
+import { holdAccount, type AccountHold } from "@/lib/profile/account-hold";
 import { heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import {
   outcomeOf,
@@ -406,8 +407,17 @@ export function AvatarFlowScreen({
     const run = async (progress: SigningProgress): Promise<ProfileChangeOutcome> => {
       // `signProfileChange` runs this only while the pressing account — the
       // change's owner, a Retry's included — is the active one.
-      const owner = tokenStore.activeAccountId();
-      const ownersStill = () => tokenStore.activeAccountId() === owner;
+      const account = holdAccount();
+      try {
+        return await runAs(account, progress);
+      } finally {
+        account.release();
+      }
+    };
+    const runAs = async (
+      { owner, still: ownersStill }: AccountHold,
+      progress: SigningProgress,
+    ): Promise<ProfileChangeOutcome> => {
       const current = held;
       if (current === null) return { kind: "dropped" };
       const answer = await current.answer;
