@@ -2704,3 +2704,55 @@ describe("the compose seal — a cited post that never landed", () => {
     expect(screen.queryByText(WORDS)).toBeNull();
   });
 });
+
+describe("the compose seal — a rate limit at the prepare", () => {
+  // copy-voice, *Faults by code*, `RATE_LIMITED`: "What is not a retry reads"
+  // the limit's line, in place, and "The submit stays." The server refuses a
+  // prepare past the account's limit on the errors array (attempts.rs).
+  it.each([
+    ["on the errors array", { data: null, errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }] }],
+    [
+      "in the payload",
+      {
+        data: {
+          preparePost: {
+            __typename: "PrepareContentPayload",
+            node: null,
+            writes: null,
+            userErrors: [{ __typename: "UserError", code: "RATE_LIMITED", message: "slow down", field: null }],
+          },
+        },
+      },
+    ],
+  ])("reads_the_limit_above_the_commit_that_stays_%s", async (_where, answer) => {
+    let prepares = 0;
+    server.use(gqlLink.mutation("PreparePost", () => ((prepares += 1), HttpResponse.json(answer))));
+    const drafts = fakeDrafts();
+    render(drafts);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    push.mockClear();
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    await waitFor(() => expect(prepares).toBe(1));
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(/Limit reached for now|This shouldn't have happened|didn't (send|go through)/),
+    );
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+    const line = screen.getByText("Limit reached for now. Try again in a little while.");
+    expect(line).toHaveAttribute("role", "alert");
+    const commit = screen.getByTestId("wizard-sign");
+    expect(commit).toHaveTextContent("Sign and publish");
+    expect(commit).not.toBeDisabled();
+    expect(line.nextElementSibling).toBe(commit);
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByText("You've reached the signing limit")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => expect(drafts.held()?.words).toBe("words"));
+    // The commit asks again, and the line stands only over its own press.
+    fireEvent.click(commit);
+    await waitFor(() => expect(prepares).toBe(2));
+  });
+});

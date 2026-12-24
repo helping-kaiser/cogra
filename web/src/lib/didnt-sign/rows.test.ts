@@ -63,6 +63,13 @@ beforeEach(() => {
 });
 
 describe("a Didn't sign row", () => {
+  // A row an earlier build kept holds the one name; its card quotes that.
+  it("a_row_with_no_name_of_its_own_for_the_card_gives_the_card_its_name", async () => {
+    await addDidntSignRow(A, row({ kind: "edit", name: "Kept before" }));
+    const expired = await sweepDidntSignRows(A, async () => "expired");
+    expect(expired).toMatchObject([{ kind: "edit", name: "Kept before" }]);
+  });
+
   it("stands newest first, by its press (DidntSign.md:5)", async () => {
     await addDidntSignRow(A, row({ name: "older", pressedAt: T0 }));
     await addDidntSignRow(A, row({ name: "newest", pressedAt: T0 + 2 }));

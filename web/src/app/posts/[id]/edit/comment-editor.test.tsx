@@ -8,10 +8,11 @@ import { cleanup } from "@testing-library/react";
 import { commentEditHoldKey, forgetHeldEdits, holdEditForRestore, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
 import type { HeldCommentEdit } from "./comment-editor";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import type { CommentView } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -24,7 +25,7 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { IDBFactory } from "fake-indexeddb";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { listDidntSignRows, resetDidntSignForTests, sweepDidntSignRows } from "@/lib/didnt-sign/rows";
 import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
@@ -1586,6 +1587,41 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     return asked;
   }
 
+  // NetworkError.md:5, :11, :63: the server answered that the signing expired.
+  // Its Retry asks what became of it and signs a fresh edit, nothing of the
+  // first being alive (DidntSign.md:33, SigningAfterClose.md:27).
+  it("an_expired_signing_reads_the_answered_refusal_and_retry_signs_a_fresh_edit", async () => {
+    const asked = counted();
+    server.use(stagedWriteState("EXPIRED"), viewerStagedWrites([]));
+    const signAgain = allRefused("NOT_FOUND");
+    let signings = 0;
+    const { signer, onSigned } = draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          (signings += 1) === 1
+            ? refusedAs(staged.id, "STAGED_WRITE_EXPIRED")
+            : { kind: "done" as const, id: staged.id, state: "RELAYING" as const },
+        ),
+        signAgain,
+      }),
+    );
+    await press();
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
+    const fault = await screen.findByRole("alert");
+    expect(fault.textContent).toBe("That didn't go through. Try again.");
+    expect(screen.queryByTestId("commentEdit.sign")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.queryByText("Back")).toBeNull();
+    free();
+    expect(asked.edits).toBe(1);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything());
+    expect(asked.edits).toBe(2);
+    expect(signer.signStaged).toHaveBeenCalledTimes(2);
+  });
+
   // NetworkError.md:17, "NEVER a second act is signed" (:25 for an edit): it was taken
   // and the citation beside it is dead, so nothing is prepared over what landed.
   it("a_re_ask_refused_whole_over_a_batch_taken_in_part_closes_and_never_prepares_again", async () => {
@@ -1746,6 +1782,25 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     fireEvent.click(wayOut());
     await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
     expect((await listDidntSignRows("acct-1"))[0]!.name).toBe(words);
+  });
+
+  // ComposeExpired.md:13: the card quotes the name inside a sentence that
+  // wraps, so it keeps the first 60 characters while the row keeps the words.
+  it("a_long_comments_did_not_land_card_quotes_its_first_60_characters", async () => {
+    const words = "The tide tables were wrong again this morning, so we waited on the slipway for an hour.";
+    counted();
+    const { onLeave } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: words } });
+    fireEvent.click(save());
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(wayOut());
+    await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+    const expired = await sweepDidntSignRows("acct-1", async () => "expired");
+    expect(expired).toHaveLength(1);
+    render(<ActNotLandedNotice card={{ id: "c1", kind: "edit", name: expired[0]!.name, at: 1 }} onDismiss={() => {}} />);
+    expect(screen.getByTestId(byNode("feed.didntLand.body")).textContent).toBe(
+      "Your edit of \"The tide tables were wrong again this morning, so we waited \" couldn't finish settling. Nothing was signed.",
+    );
   });
 });
 

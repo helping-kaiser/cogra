@@ -6,17 +6,18 @@
 
 import { InMemoryCache } from "@apollo/client";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
-import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { listDidntSignRows, resetDidntSignForTests, sweepDidntSignRows } from "@/lib/didnt-sign/rows";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
@@ -3123,6 +3124,39 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     expect(signer.signStaged).toHaveBeenCalledTimes(signed);
   });
 
+  // NetworkError.md:5, :11, :63: the server answered that the signing expired.
+  // Its Retry asks what became of it and signs a fresh edit, nothing of the
+  // first being alive (DidntSign.md:33, SigningAfterClose.md:27).
+  it("an_expired_signing_reads_the_answered_refusal_and_retry_signs_a_fresh_edit", async () => {
+    const asked = prepared();
+    server.use(stagedWriteState("EXPIRED"), viewerStagedWrites([]));
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "NOT_FOUND")));
+    let signings = 0;
+    const signer = draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          (signings += 1) === 1
+            ? refusedAs(staged.id, "STAGED_WRITE_EXPIRED")
+            : { kind: "done" as const, id: staged.id, state: "RELAYING" as const },
+        ),
+        signAgain,
+      }),
+    });
+    await press();
+    const fault = await screen.findByRole("alert");
+    expect(fault.textContent).toBe("That didn't go through. Try again.");
+    expect(screen.queryByTestId("postEdit.sign")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
+    expect(screen.queryByText("Back")).toBeNull();
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+    expect(asked.edits).toBe(1);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
+    expect(asked.edits).toBe(2);
+    expect(signer.signStaged).toHaveBeenCalledTimes(2);
+  });
+
   // The lock goes only when nothing of the batch can still be out.
   it.each([
     ["STAGED_WRITE_EXPIRED", "INTERNAL"],
@@ -3378,6 +3412,27 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect((await listDidntSignRows("acct-1"))[0]!.name).toBe(words);
   });
+
+  // ComposeExpired.md:13: the card quotes the name inside a sentence that
+  // wraps, so it keeps the first 60 characters while the row keeps the words.
+  it("an_untitled_posts_did_not_land_card_quotes_its_first_60_characters", async () => {
+    const words = "The tide tables were wrong again this morning, so we waited on the slipway for an hour.";
+    prepared();
+    draw({ signer: refusingSigner("APPROVAL_OUTCOME_UNKNOWN") });
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "" } });
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: words } });
+    fireEvent.click(sign());
+    await screen.findByText(NO_WORD_BACK);
+    push.mockClear();
+    fireEvent.click(screen.getByTestId("postEdit.header.leave"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    const expired = await sweepDidntSignRows("acct-1", async () => "expired");
+    expect(expired).toHaveLength(1);
+    render(<ActNotLandedNotice card={{ id: "c1", kind: "edit", name: expired[0]!.name, at: 1 }} onDismiss={() => {}} />);
+    expect(screen.getByTestId(byNode("feed.didntLand.body")).textContent).toBe(
+      "Your edit of \"The tide tables were wrong again this morning, so we waited \" couldn't finish settling. Nothing was signed.",
+    );
+  });
 });
 
 // EditCompose.md:173, the same post's edit prepared somewhere else.
@@ -3458,7 +3513,7 @@ describe("PostEditRoute — the edit was opened somewhere else (EditCompose.md:1
     draw({ signer: refusingSigner("STAGED_WRITE_EXPIRED") });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByText(ELSEWHERE)).toBeNull();
   });
 });
