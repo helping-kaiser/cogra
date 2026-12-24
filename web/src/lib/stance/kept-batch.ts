@@ -61,7 +61,7 @@ import {
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { dropKeptPicks, listKeptPicks, sameTarget } from "./kept-picks";
+import { dropSignedPicks } from "./kept-picks";
 import { markSettling } from "./settling";
 import { announceStanceSigned } from "./signed-events";
 import type { KeptBatchProgress, KeptEntry, StanceCommit, StanceTarget } from "./stance-data";
@@ -222,21 +222,7 @@ export async function landKeptBatch(
     announceStanceSigned();
     if (snackbar) carrySnackbar(signedBatchLine(signed.length));
   }
-  const kept = await listKeptPicks(by);
-  const landed = kept.filter(
-    (pick) =>
-      pick.family === "opinion" &&
-      signed.some(
-        (entry) =>
-          sameTarget(entry.target, pick.target) &&
-          entry.pick.pDirected === pick.pick.pDirected &&
-          entry.pick.pInterest === pick.pick.pInterest,
-      ),
-  );
-  await dropKeptPicks(
-    by,
-    landed.map((pick) => pick.target),
-  );
+  await dropSignedPicks(by, signed, "opinion");
 }
 
 /** What the batch's row's Retry signs, as far as the signing has come. */

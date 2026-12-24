@@ -74,7 +74,7 @@ import { createPortal } from "react-dom";
 import { hasCode, type Outcome } from "@/lib/api/outcome";
 import { useStanceInputMode } from "@/lib/stance/input-mode";
 import { bundleReadout, EMPTY_PICK_LABEL, RESTING_FACE_EMOJI } from "@/lib/stance/anchors";
-import { keepPick, sameTarget, useKeptPicks, type KeptFamily } from "@/lib/stance/kept-picks";
+import { dropSignedPicks, keepPick, sameTarget, useKeptPicks, type KeptFamily } from "@/lib/stance/kept-picks";
 import { useOpenKeptPicks } from "@/lib/stance/kept-picks-route";
 import { localLanding } from "@/lib/stance/landing";
 import { ORIGIN, TAP_DEFAULT, type StancePair } from "@/lib/stance/model";
@@ -765,6 +765,16 @@ export function StanceControl({
   const keep = (chosen: StancePair) => {
     if (accountId !== null) void keepPick(accountId, seamTarget, chosen, family);
   };
+  /**
+   * A KEPT PICK SIGNED HERE IS KEPT NO LONGER: the pad can hold one and offer
+   * Set, the key having come back, and left kept the review would sign the same
+   * pair a second time. Only that very pair: another one signed here leaves it.
+   */
+  const dropSigned = (by: string | null, signed: StancePair, records: number) => {
+    if (by === null || records === 0) return;
+    // Custody unreachable keeps the pick, as it was; the signing itself stands.
+    void dropSignedPicks(by, [{ target: seamTarget, pick: signed }], family).catch(() => {});
+  };
   // A kept pick asks once whether the key is back: with it elsewhere the
   // anchor waits for the key (PadPending.md); with it here, for the review
   // (PadPendingReview.md).
@@ -1124,8 +1134,9 @@ export function StanceControl({
    * it, under `by` only; the surfaces close if they are still `by`'s (an
    * account change closed `by`'s already, and another's are its own).
    */
-  const taken = (landed: StanceLanding, records: number, by: string | null) => {
+  const taken = (signed: StancePair, landed: StanceLanding, records: number, by: string | null) => {
     spend(by, records);
+    dropSigned(by, signed, records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1165,6 +1176,7 @@ export function StanceControl({
    */
   const takenEarlier = ({ records, pick: landed, standing }: EarlierTaken, by: string | null) => {
     spend(by, records);
+    if (landed !== null) dropSigned(by, landed, records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1360,7 +1372,7 @@ export function StanceControl({
       case "dropped":
         return;
       case "taken":
-        taken(answer.landing, answer.records, by);
+        taken(chosen, answer.landing, answer.records, by);
         return;
       case "earlier":
         takenEarlier(answer, by);
@@ -1458,7 +1470,7 @@ export function StanceControl({
       return;
     }
     if (act.kind === "pick") {
-      taken(act.landing, answer.records, by);
+      taken(act.pick, act.landing, answer.records, by);
       return;
     }
     spend(by, answer.records);
