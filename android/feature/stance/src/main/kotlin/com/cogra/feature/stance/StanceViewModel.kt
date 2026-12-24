@@ -602,7 +602,7 @@ class StanceViewModel @Inject constructor(
             update(target) { if (it.pad == PadMode.CLOSED) it.copy(pick = pick, landing = landed) else it }
             return askAtZero(target, pick, landed, before)
         }
-        commit(target, pick)
+        commit(target, pick, before)
     }
 
     /**
@@ -1064,12 +1064,14 @@ class StanceViewModel @Inject constructor(
     /** Consumes the one-shot [TargetStance.taken] once the host has routed on it. */
     fun onTakenShown(target: StanceTarget) = update(target) { it.copy(taken = false) }
 
-    private fun commit(target: StanceTarget, pick: StancePair) {
+    /** Signs [pick]. [before] is the control as the press found it, where a read came first and took its fault down. */
+    private fun commit(target: StanceTarget, pick: StancePair, before: TargetStance?) {
         val entry = _state.value.targets[target] ?: TargetStance()
         if (entry.busy) return
+        val found = before ?: entry
         // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41);
         // over an unread walk-back's it is a new act.
-        val retrying = entry.failed && !entry.walkBackUnread
+        val retrying = found.failed && !found.walkBackUnread
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
@@ -1084,7 +1086,7 @@ class StanceViewModel @Inject constructor(
                 Signed.WriteRule -> update(target) { it.copy(busy = false, writeRule = true) }
                 // Another account is active: nothing ran, the control stands as it was.
                 Signed.Stood -> update(target) {
-                    it.faultOf(entry).copy(busy = false, needsKey = false, sent = pick)
+                    it.faultOf(found).copy(busy = false, needsKey = false, sent = pick)
                 }
             }
         }
