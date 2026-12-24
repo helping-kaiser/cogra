@@ -6,6 +6,7 @@
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { fromBase64 } from "@/lib/crypto/bytes";
 import { decodeProposal } from "@/lib/crypto/wire";
+import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { readFates, type WriteFate } from "@/lib/didnt-sign/rows";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -69,6 +70,11 @@ export function refusedCitations(
     const citation = cited.get(result.id);
     return citation !== undefined && refusedWith(result, ["STAGED_WRITE_EXPIRED", "NOT_FOUND"]) ? [citation] : [];
   });
+}
+
+/** Whether a signing of a write got no answer at all, no answered fault among them. */
+export function unheardOf(result: WriteResult): boolean {
+  return result.kind === "failed" && sealFaultOfResults([result], []).kind === "offline";
 }
 
 /**

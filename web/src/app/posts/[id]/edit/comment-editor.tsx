@@ -52,6 +52,7 @@ import {
   editedElsewhere,
   recordExpired,
   refusedCitations,
+  unheardOf,
   type EditActs,
 } from "@/lib/compose/edit-attempt";
 import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
@@ -199,11 +200,6 @@ type PressedEdit = EditActs & {
 /** Stamped as the batch goes to its signing, once. */
 function pressedNow(batch: Omit<PressedEdit, "pressedAt">): PressedEdit {
   return { ...batch, pressedAt: Date.now() };
-}
-
-/** Whether a signing of a write got no answer at all, no answered fault among them. */
-function unheardOf(result: WriteResult): boolean {
-  return result.kind === "failed" && sealFaultOfResults([result], []).kind === "offline";
 }
 
 function writeRuleIn(errors: readonly UserError[]): boolean {
