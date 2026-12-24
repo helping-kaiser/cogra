@@ -50,7 +50,7 @@ import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { noteThreadClosed, threadClosedHere } from "@/app/comments/thread-closed";
+import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-closed";
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { onAccountChange } from "@/lib/session/account-change";
@@ -181,7 +181,7 @@ export function PostView({
   });
   // A thread the reader closed here is no longer on the page, though the address
   // still names its comment or edit (`thread-closed.ts`).
-  const [closedHere] = useState(() => threadClosedHere(postId));
+  const closedHere = useThreadClosedHere(postId);
   const landOn = closedHere ? null : named;
   const resumeEdit = closedHere ? null : namedEdit;
   const [resumed] = useState(
