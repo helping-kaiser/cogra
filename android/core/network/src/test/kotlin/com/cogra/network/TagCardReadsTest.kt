@@ -12,9 +12,6 @@ import com.cogra.domain.history.HistoryCard
 import com.cogra.domain.history.HistoryPage
 import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.domain.testing.allRemoved
-import com.cogra.domain.testing.count
-import com.cogra.domain.testing.newest
 import com.cogra.network.repo.FeedRepositoryImpl
 import com.cogra.network.repo.HistoryRepositoryImpl
 import com.google.common.truth.Truth.assertThat
@@ -119,6 +116,7 @@ class TagCardReadsTest {
         assertThat(topic.allRemoved).isTrue()
         assertThat(topic.newest).isNull()
         assertThat(topic.count).isEqualTo(5)
+        assertThat(topic.tagged.map { it.removed }).containsExactly(true, true, true)
     }
 
     @Test

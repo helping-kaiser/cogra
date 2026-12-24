@@ -12,11 +12,9 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.feed.FeedKind
-import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.saved.CommentTarget
 import com.cogra.domain.saved.firstLine
 import com.cogra.domain.saved.postTitle
-import com.cogra.domain.saved.redacted
 import com.cogra.domain.saved.text
 import java.time.Instant
 
@@ -95,38 +93,65 @@ sealed interface HistoryCard {
     }
 }
 
-/** A topic as the tag feed card draws it: its name and a glimpse of the newest things carrying it. */
+/**
+ * A topic as the tag feed card draws it: its name, the server's word on the
+ * whole tag (how many things carry it, and the newest that still stands), and
+ * the marks of the newest few.
+ */
 data class TagCardTopic(
     val id: String,
     /** The canonical name, without `#`. */
     val name: ModeratedField,
-    /** The newest things carrying it, newest first — at most [TAG_GLIMPSE_LIMIT]. */
-    val tagged: List<TaggedGlimpse>,
-)
+    /** How many things carry it, removed ones included. */
+    val count: Int,
+    /**
+     * The newest thing carrying it that was not removed. Null too for one the
+     * card cannot name: it reads posts and comments, never a profile.
+     */
+    val newest: TaggedGlimpse?,
+    /** Things carry it, and every one of them was removed. */
+    val allRemoved: Boolean,
+    /** The newest things carrying it, newest first, removed ones included: at most [TAG_GLIMPSE_LIMIT]. */
+    val tagged: List<TaggedMark>,
+) {
+    /**
+     * The marks the glimpse draws: the named thing's leads
+     * (FeedTagShapes.md:21, :23), the others keep their order behind it.
+     */
+    fun marks(): List<TaggedMark> {
+        val lead = newest ?: return tagged
+        val mark = TaggedMark(lead.id, lead.comment, lead.coverUrl, removed = false)
+        return (listOf(mark) + tagged.filterNot { it.id == lead.id }).take(TAG_GLIMPSE_LIMIT)
+    }
+}
 
-/** How many tagged things the tag card's glimpse reads — the board's three marks. */
+/** How many tagged things the tag card's glimpse marks: the board's three. */
 const val TAG_GLIMPSE_LIMIT = 3
 
-/** One thing a topic carries, as the tag card's glimpse names it. */
-data class TaggedGlimpse(
+/** One thing a topic carries, as the tag card's glimpse marks it. */
+data class TaggedMark(
     val id: String,
     /** A comment's mark is the comment glyph; a post's its cover or `T`. */
     val comment: Boolean,
-    /** The glimpse's name: a post's title (B11's stand-in for an untitled one), a comment's first line. */
-    val title: String,
     /** The cover, or a clip's still; null with none to show. */
     val coverUrl: String?,
-    /** Its payload went: the tile keeps its space empty and the name reads the removal line. */
+    /** Its payload went: the tile keeps its space empty. */
     val removed: Boolean,
+)
+
+/** The newest standing thing a topic carries, as the tag card's glimpse names it. */
+data class TaggedGlimpse(
+    val id: String,
+    val comment: Boolean,
+    /** The glimpse's name: a post's title (B11's stand-in for an untitled one), a comment's first line. */
+    val title: String,
+    /** The cover, or a clip's still, for the mark it leads with; null with none to show. */
+    val coverUrl: String?,
     val authorHandle: String?,
     val createdAt: Instant,
 )
 
-/**
- * A tagged post as the glimpse names it (`tag-feed-card.tsx` `glimpsed`): its
- * title, B11's stand-in for an untitled one; a removed one by the removal
- * line, its tile emptied.
- */
+/** A tagged post as the glimpse names it: its title, or B11's stand-in for an untitled one. */
 fun taggedPost(
     id: String,
     title: ModeratedField,
@@ -135,29 +160,22 @@ fun taggedPost(
     coverUrl: String?,
     authorHandle: String?,
     createdAt: Instant,
-): TaggedGlimpse {
-    val removed = title.redacted() || content.redacted()
-    return TaggedGlimpse(
-        id = id,
-        comment = false,
-        title = if (removed) REMOVED_BY_AUTHOR else postTitle(title, content, mimeTypes, authorHandle),
-        coverUrl = coverUrl.takeUnless { removed },
-        removed = removed,
-        authorHandle = authorHandle,
-        createdAt = createdAt,
-    )
-}
+): TaggedGlimpse = TaggedGlimpse(
+    id = id,
+    comment = false,
+    title = postTitle(title, content, mimeTypes, authorHandle),
+    coverUrl = coverUrl,
+    authorHandle = authorHandle,
+    createdAt = createdAt,
+)
 
-/** A tagged comment as the glimpse names it: its first line, or the removal line. */
-fun taggedComment(id: String, content: ModeratedField, authorHandle: String?, createdAt: Instant): TaggedGlimpse {
-    val removed = content.redacted()
-    return TaggedGlimpse(
+/** A tagged comment as the glimpse names it: its first line. */
+fun taggedComment(id: String, content: ModeratedField, authorHandle: String?, createdAt: Instant): TaggedGlimpse =
+    TaggedGlimpse(
         id = id,
         comment = true,
-        title = if (removed) REMOVED_BY_AUTHOR else firstLine(content.text()).first,
+        title = firstLine(content.text()).first,
         coverUrl = null,
-        removed = removed,
         authorHandle = authorHandle,
         createdAt = createdAt,
     )
-}

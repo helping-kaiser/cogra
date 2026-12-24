@@ -4,8 +4,6 @@
 package com.cogra.domain.history
 
 import com.cogra.domain.ActorRef
-import com.cogra.domain.FieldStatus
-import com.cogra.domain.ModeratedField
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
@@ -136,18 +134,6 @@ class HistoryListTest {
         val words = testModeratedField("First\nsecond")
         val untitled = taggedPost("p2", testModeratedField(null), words, emptyList(), null, "ada", at)
         assertThat(untitled.title).isEqualTo("First")
-    }
-
-    @Test
-    fun `a removed tagged thing reads the removal line with its tile emptied`() {
-        val gone = ModeratedField(null, FieldStatus.REDACTED)
-        val post = taggedPost("p1", gone, gone, emptyList(), "c.jpg", "ada", Instant.EPOCH)
-        assertThat(post.title).isEqualTo("Removed by its author")
-        assertThat(post.removed).isTrue()
-        assertThat(post.coverUrl).isNull()
-        val comment = taggedComment("c1", gone, "ada", Instant.EPOCH)
-        assertThat(comment.title).isEqualTo("Removed by its author")
-        assertThat(comment.comment).isTrue()
     }
 
     @Test

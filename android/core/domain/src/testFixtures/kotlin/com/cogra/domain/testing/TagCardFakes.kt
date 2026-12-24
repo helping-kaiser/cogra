@@ -5,7 +5,7 @@ package com.cogra.domain.testing
 
 import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.history.TaggedGlimpse
-import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.history.TaggedMark
 import java.time.Instant
 
 /** One thing a tag carries. */
@@ -23,7 +23,6 @@ data class TestTagged(
  * [newest] are the server's word on the whole tag, which more things may
  * carry than the rows show; left out, the rows are the whole tag.
  */
-@Suppress("UNUSED_PARAMETER", "UnusedParameter")
 fun testTagCardTopic(
     name: String,
     rows: List<TestTagged> = emptyList(),
@@ -33,24 +32,8 @@ fun testTagCardTopic(
 ): TagCardTopic = TagCardTopic(
     id = "h1",
     name = testModeratedField(name),
-    tagged = rows.map {
-        TaggedGlimpse(
-            id = it.id,
-            comment = it.comment,
-            title = if (it.removed) REMOVED_BY_AUTHOR else it.title,
-            coverUrl = null,
-            removed = it.removed,
-            authorHandle = it.handle,
-            createdAt = it.createdAt,
-        )
-    },
+    count = count,
+    newest = newest?.let { TaggedGlimpse(it.id, it.comment, it.title, null, it.handle, it.createdAt) },
+    allRemoved = allRemoved,
+    tagged = rows.map { TaggedMark(it.id, it.comment, coverUrl = null, removed = it.removed) },
 )
-
-/** How many things carry the tag, as far as the three rows say it. */
-val TagCardTopic.count: Int get() = tagged.size
-
-/** The newest thing that still stands, as far as the three rows say it. */
-val TagCardTopic.newest: TaggedGlimpse? get() = tagged.firstOrNull { !it.removed }
-
-/** Whether everything carrying the tag was removed, as far as the three rows say it. */
-val TagCardTopic.allRemoved: Boolean get() = tagged.isNotEmpty() && newest == null
