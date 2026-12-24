@@ -48,6 +48,7 @@ import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.settings.PendingEmailChange
 import com.cogra.domain.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -162,7 +163,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val outcome = settings.confirmEmailChange(s.code)
+            val outcome = settings.confirmEmailChange(s.code).faultAsAnswer()
             when {
                 outcome is Outcome.Success -> {
                     val after = outcome.value
@@ -188,7 +189,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     _state.update { it.copy(inFlight = false, fault = R.string.confirm_email_taken) }
                 outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
                     _state.update { it.copy(inFlight = false, fault = R.string.rate_limited) }
-                else -> _state.update { it.copy(inFlight = false, fault = R.string.settings_save_failed) }
+                else -> _state.update { it.copy(inFlight = false, fault = R.string.settings_not_through) }
             }
         }
     }
@@ -205,7 +206,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
         val link = pending.linkOwed
         _state.update { it.copy(resending = true) }
         viewModelScope.launch {
-            val outcome = settings.resendEmailChange()
+            val outcome = settings.resendEmailChange().faultAsAnswer()
             when {
                 outcome is Outcome.Success -> {
                     _state.update {
@@ -238,7 +239,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     _state.update { it.copy(resending = false) }
                     reread()
                 }
-                else -> _state.update { it.copy(resending = false, fault = R.string.settings_save_failed) }
+                else -> _state.update { it.copy(resending = false, fault = R.string.settings_not_through) }
             }
         }
     }
@@ -248,13 +249,13 @@ class ChangeEmailConfirmViewModel @Inject constructor(
      * change still stands, never a snackbar: offline, Resend's offline line
      * (ChangeEmailConfirm.md:54); the server's RATE_LIMITED, the limit sentence
      * where Resend's limit line stands (:56); any other refusal, `That didn't go
-     * through.` (:58; jakob 2026-12-16, point 8).
+     * through. Try again.` (:58; jakob 2026-12-16, point 8).
      */
     fun onCancel() {
         if (_state.value.canceling) return
         _state.update { it.copy(canceling = true) }
         viewModelScope.launch {
-            when (val outcome = settings.cancelEmailChange()) {
+            when (val outcome = settings.cancelEmailChange().faultAsAnswer()) {
                 is Outcome.Success -> {
                     _state.update { it.copy(canceling = false) }
                     val email = outcome.value.email ?: _state.value.email.orEmpty()
@@ -280,7 +281,12 @@ class ChangeEmailConfirmViewModel @Inject constructor(
 }
 
 /** The lines a resend stands above Confirm the code, which the next taken resend lifts. */
-private val RESEND_LINES = setOf(R.string.rate_limited, DesignR.string.limit_reached_for_now, R.string.network_error)
+private val RESEND_LINES = setOf(
+    R.string.rate_limited,
+    DesignR.string.limit_reached_for_now,
+    R.string.network_error,
+    R.string.settings_not_through,
+)
 
 private val Page = DataNode("changeEmail")
 
