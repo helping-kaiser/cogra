@@ -182,6 +182,39 @@ class ReplySealBugNoticeTest {
         assertThat(viewModel.state.value.body).isEqualTo("Well answered")
     }
 
+    // SealSigning.md:33: a changed fact returns the plain commit, the fault gone until the next press.
+    @Test
+    fun aChangedFactReturnsSignCommentAfterNoAnswer() {
+        content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+        everyChangedFactReturnsTheCommit()
+    }
+
+    @Test
+    fun aChangedFactReturnsSignCommentAfterAnAnsweredRefusal() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        signedAtTheSeal()
+        everyChangedFactReturnsTheCommit()
+    }
+
+    private fun everyChangedFactReturnsTheCommit() {
+        returnsTheCommit("stance") { viewModel.onStanceChange(0.4, -0.2) }
+        returnsTheCommit("license") { viewModel.onLicenseChange(LicenseChoice(1.0, 0.0)) }
+        returnsTheCommit("mark") { viewModel.onSensitiveChange(true) }
+        compose.runOnIdle { viewModel.tagPicker.onStageTag("rust") }
+        returnsTheCommit("tag") { viewModel.onRemoveTag("rust") }
+    }
+
+    /** The fault stands, [change] is made, and the seal reads its commit again; then it is pressed once more. */
+    private fun returnsTheCommit(fact: String, change: () -> Unit) {
+        compose.onNodeWithTag("reply_retry").assertExists("no fault before the $fact changed")
+        compose.runOnIdle(change)
+        compose.waitForIdle()
+        compose.onNodeWithTag("reply_retry").assertDoesNotExist()
+        compose.onNodeWithTag("reply_sign").performClick()
+        compose.waitForIdle()
+    }
+
     // ReplySeal.md:19, NetworkError.md:5.
     @Test
     fun noAnswerStandsTheNoSendLineAndRetryInSignCommentsPlace() {

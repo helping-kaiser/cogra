@@ -210,6 +210,27 @@ class AnsweredFaultInvitesTest {
         assertThat(vm.state.value.snack).isEqualTo(InvitesSnack.Revoked)
     }
 
+    // Invites.md:109, :111: each line stands on its own link's card until that link's revoke is answered.
+    @Test
+    fun twoFailedRevokesEachKeepTheirOwnLine() = runTest(dispatcher) {
+        invites.links += listOf(live, live.copy(id = "two"))
+        invites.revokeAnswers += offline
+        invites.revokeAnswers += offline
+        val vm = viewModel()
+        advanceUntilIdle()
+        val (one, two) = vm.state.value.links
+        vm.onRevoke(one)
+        advanceUntilIdle()
+        vm.onRevoke(two)
+        advanceUntilIdle()
+        assertThat(vm.state.value.revokeFailed(one.id)).isTrue()
+        assertThat(vm.state.value.revokeFailed(two.id)).isTrue()
+        vm.onRevoke(two)
+        advanceUntilIdle()
+        assertThat(vm.state.value.revokeFailed(one.id)).isTrue()
+        assertThat(vm.state.value.revokeFailed(two.id)).isFalse()
+    }
+
     private companion object {
         val NOW: Instant = Instant.parse("2026-09-15T10:00:00Z")
     }
