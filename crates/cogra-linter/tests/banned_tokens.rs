@@ -12,21 +12,12 @@
 //! `corpus-adoption.toml`'s, never this file's.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use cogra_linter::pretokenize::{CommentForm, LexClass, pretokenize};
 use cogra_linter::{Adoption, Enforcement, Language, OwnerId, SourceFile, bans};
 
-/// The corpus's own adoption data, loaded once.
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let at = root.join("corpus-adoption.toml");
-        let text = std::fs::read_to_string(&at).expect("the corpus carries its adoption data");
-        Adoption::from_str(&text, Path::new("corpus-adoption.toml")).expect("it loads")
-    })
-}
+mod common;
+use common::adoption;
 
 fn source(language: &str, text: &str) -> SourceFile {
     SourceFile {

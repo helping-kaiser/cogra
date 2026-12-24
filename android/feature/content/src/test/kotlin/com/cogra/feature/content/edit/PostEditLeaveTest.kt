@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -163,7 +164,7 @@ class PostEditLeaveTest {
                 actions = PostEditActions(onLeave = { leaves += 1 }),
             )
         }
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS + 100)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + 100)
         compose.onNodeWithTag("postEdit.header.leave").performClick()
         compose.onNodeWithTag("postEdit.header.back").performClick()
 

@@ -15,8 +15,9 @@ import {
 import type { OpinionDirection } from "@/lib/profile/opinions-route";
 import { foldHeldOpinions } from "@/lib/stance/held-opinions";
 import type { StancePair } from "@/lib/stance/model";
-import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { fetchOutcome, success, type Outcome } from "./outcome";
+import { readToEnd } from "./pagination";
 
 /** The person a row is about, as `StanceRow` draws them. */
 export type OpinionHolder = {
@@ -85,40 +86,12 @@ function holderOf(person: OpinionPersonFieldsFragment | null | undefined, addres
   };
 }
 
-/** How many pages the whole set may take before the read gives up (100 apiece). */
-const MAX_PAGES = 50;
-
-/** One page of a record connection, as every opinions read serves it. */
-type Page<R> = {
-  readonly edges: readonly { readonly node: R }[];
-  readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor?: string | null };
-};
-
 /**
- * Reads a whole record connection, a page at a time. The whole set is read
- * because the fold needs every record of a bundle, and the order — strongest
- * first — needs every bundle: a row cannot be placed before the last page has
- * said whether a later record moves it.
+ * The fold, in the view's terms: one row per holder, strongest first. It takes
+ * the whole set because it needs every record of a bundle, and the order needs
+ * every bundle: a row cannot be placed before the last page has said whether a
+ * later record moves it.
  */
-async function readAll<R>(
-  page: (after: string | null) => Promise<Outcome<Page<R> | undefined>>,
-): Promise<Outcome<R[]>> {
-  const records: R[] = [];
-  let after: string | null = null;
-  for (let index = 0; index < MAX_PAGES; index += 1) {
-    const fetched = await page(after);
-    if (fetched.kind !== "success") return fetched;
-    const connection = fetched.value;
-    if (connection === undefined) break;
-    records.push(...connection.edges.map((edge) => edge.node));
-    if (!connection.pageInfo.hasNextPage) break;
-    after = connection.pageInfo.endCursor ?? null;
-    if (after === null) break;
-  }
-  return success(records);
-}
-
-/** The fold, in the view's terms: one row per holder, strongest first. */
 function rowsOf(
   records: readonly (OpinionRecordFieldsFragment & { readonly holderId: string; readonly holder: OpinionHolder })[],
 ): HeldOpinionView[] {
@@ -139,7 +112,7 @@ export async function fetchHeldOpinions(
   client: ApolloClient,
   nodeId: string,
 ): Promise<Outcome<readonly HeldOpinionView[]>> {
-  const read = await readAll((after) =>
+  const read = await readToEnd((after) =>
     fetchOutcome(() =>
       client.query({ query: NodeOpinionsDocument, variables: { id: nodeId, after }, fetchPolicy: "network-only" }),
     ).then((fetched) =>
@@ -148,7 +121,7 @@ export async function fetchHeldOpinions(
   );
   if (read.kind !== "success") return read;
   return success(
-    rowsOf(read.value.map((record) => ({ ...record, holderId: record.authorId, holder: holderOf(record.author, record.authorId) }))),
+    rowsOf(read.value.map(({ node: record }) => ({ ...record, holderId: record.authorId, holder: holderOf(record.author, record.authorId) }))),
   );
 }
 
@@ -170,7 +143,7 @@ export async function fetchProfileOpinions(
   direction: OpinionDirection,
 ): Promise<Outcome<readonly HeldOpinionView[]>> {
   if (direction === "on") {
-    const read = await readAll((after) =>
+    const read = await readToEnd((after) =>
       fetchOutcome(() =>
         client.query({ query: UserOpinionsOnDocument, variables: { id: userId, after }, fetchPolicy: "network-only" }),
       ).then((fetched) =>
@@ -179,10 +152,10 @@ export async function fetchProfileOpinions(
     );
     if (read.kind !== "success") return read;
     return success(
-      rowsOf(read.value.map((record) => ({ ...record, holderId: record.authorId, holder: holderOf(record.author, record.authorId) }))),
+      rowsOf(read.value.map(({ node: record }) => ({ ...record, holderId: record.authorId, holder: holderOf(record.author, record.authorId) }))),
     );
   }
-  const read = await readAll((after) =>
+  const read = await readToEnd((after) =>
     fetchOutcome(() =>
       client.query({ query: UserOpinionsByDocument, variables: { id: userId, after }, fetchPolicy: "network-only" }),
     ).then((fetched) =>
@@ -192,7 +165,7 @@ export async function fetchProfileOpinions(
   if (read.kind !== "success") return read;
   return success(
     rowsOf(
-      read.value.map((record) => {
+      read.value.map(({ node: record }) => {
         // A binary family always names its far end; an unnamed one is no
         // person this list could place, so its address stands in.
         const address = record.targetId ?? record.id;

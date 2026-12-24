@@ -9,51 +9,27 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.testing.FakeLockCustodyStore
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ProfileRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class ChronicleCommentDoorRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     private fun repo(): ProfileRepositoryImpl {
-        val guard = AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        )
-        return ProfileRepositoryImpl(client, guard)
+        val guard = api.guard()
+        return ProfileRepositoryImpl(api.client, guard)
     }
 
     /** The rows one chronicle page of [nodes] reads, in order. */
@@ -61,7 +37,7 @@ class ChronicleCommentDoorRepositoryTest {
         val body = """{"data":{"user":{"__typename":"User","id":"u2","chronicle":{
            "__typename":"ChronicleEntryConnection","edges":[${nodes.joinToString(",") { "{\"node\":$it}" }}],
            "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}"""
-        server.enqueue(MockResponse().setBody(body).addHeader("Content-Type", "application/json"))
+        api.enqueue(body)
         return (repo().chronicle("u2", 20, null) as Outcome.Success).value.items
     }
 

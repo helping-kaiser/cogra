@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, payload_codes, transport_code};
 
 const NEW_PASSWORD: &str = "another strong password";
 
@@ -37,10 +37,6 @@ const REFRESH: &str = "mutation($input: RefreshSessionInput!) {
     refreshSession(input: $input) { auth { refreshToken } userErrors { code } }
 }";
 
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
 /// A rig whose re-authentication backoff bites at the third consecutive
 /// wrong password and holds for a minute — the settings suite's shape.
 fn reauth_rig(pool: PgPool) -> WireRig {
@@ -49,15 +45,6 @@ fn reauth_rig(pool: PgPool) -> WireRig {
     limits.reauth_backoff_base_secs = 60.0;
     limits.reauth_backoff_cap_secs = 60.0;
     WireRig::new(pool, limits)
-}
-
-fn codes<'a>(data: &'a Value, operation: &str) -> Vec<&'a str> {
-    data[operation]["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
 }
 
 fn fields(data: &Value, operation: &str) -> Vec<Value> {
@@ -69,10 +56,6 @@ fn fields(data: &Value, operation: &str) -> Vec<Value> {
         .collect()
 }
 
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
-
 /// A lock the device now holds: its id and secret, as the wire carries
 /// them.
 struct Held {
@@ -82,7 +65,7 @@ struct Held {
 
 async fn issue(rig: &WireRig, token: &str) -> Held {
     let data = rig.gql(Some(token), ISSUE, json!({})).await;
-    assert_eq!(codes(&data, "issueDeviceLock"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&data["issueDeviceLock"]), Vec::<&str>::new());
     let lock = &data["issueDeviceLock"]["lock"];
     Held {
         id: lock["id"].as_str().expect("id").to_string(),
@@ -147,7 +130,7 @@ async fn log_in_whole(rig: &WireRig, email: &str, password: &str) -> (String, St
 /// ´claim:custody:an-issue-returns-a-fresh-32-byte-secret´
 #[sqlx::test(migrations = "../../migrations")]
 async fn issuing_a_device_lock_returns_a_fresh_32_byte_secret(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
 
@@ -177,7 +160,7 @@ async fn issuing_a_device_lock_returns_a_fresh_32_byte_secret(pool: PgPool) {
 /// ´claim:custody:the-verbs-need-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn device_lock_verbs_need_a_session(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let lock = Uuid::new_v4().to_string();
     for (query, variables) in [
         (ISSUE, json!({})),
@@ -304,7 +287,7 @@ async fn the_live_lock_cap_holds_under_concurrent_issues(pool: PgPool) {
 /// ´claim:custody:the-current-password-releases-the-secret´
 #[sqlx::test(migrations = "../../migrations")]
 async fn releasing_a_lock_with_the_current_password_returns_its_secret(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -320,7 +303,7 @@ async fn releasing_a_lock_with_the_current_password_returns_its_secret(pool: PgP
 /// ´claim:custody:a-wrong-password-never-releases´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_wrong_password_never_releases_and_is_invalid_credentials(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -328,7 +311,7 @@ async fn a_wrong_password_never_releases_and_is_invalid_credentials(pool: PgPool
     let refused = release(&rig, &token, &held.id, "not the password").await;
     let data = &refused["data"];
     assert_eq!(
-        codes(data, "releaseDeviceLock"),
+        payload_codes(&data["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     assert_eq!(fields(data, "releaseDeviceLock"), vec![json!(["password"])]);
@@ -343,7 +326,7 @@ async fn a_wrong_password_never_releases_and_is_invalid_credentials(pool: PgPool
 /// ´claim:custody:the-old-password-cannot-release-after-a-reset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_old_password_cannot_release_after_a_reset(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -369,7 +352,7 @@ async fn the_old_password_cannot_release_after_a_reset(pool: PgPool) {
     let (fresh, _) = log_in_whole(&rig, "alice@example.com", NEW_PASSWORD).await;
     let old = release(&rig, &fresh, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&old["data"], "releaseDeviceLock"),
+        payload_codes(&old["data"]["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let new = release(&rig, &fresh, &held.id, NEW_PASSWORD).await;
@@ -383,7 +366,7 @@ async fn the_old_password_cannot_release_after_a_reset(pool: PgPool) {
 /// ´claim:custody:the-old-password-cannot-release-after-a-change´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_old_password_cannot_release_after_a_change_elsewhere(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let here = rig.log_in("alice@example.com").await;
     let elsewhere = rig.log_in("alice@example.com").await;
@@ -401,7 +384,7 @@ async fn the_old_password_cannot_release_after_a_change_elsewhere(pool: PgPool) 
     let (fresh, _) = log_in_whole(&rig, "alice@example.com", NEW_PASSWORD).await;
     let old = release(&rig, &fresh, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&old["data"], "releaseDeviceLock"),
+        payload_codes(&old["data"]["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let new = release(&rig, &fresh, &held.id, NEW_PASSWORD).await;
@@ -415,7 +398,7 @@ async fn the_old_password_cannot_release_after_a_change_elsewhere(pool: PgPool) 
 /// ´claim:custody:another-accounts-lock-is-not-found´
 #[sqlx::test(migrations = "../../migrations")]
 async fn another_accounts_lock_is_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let alice = rig.log_in("alice@example.com").await;
@@ -424,7 +407,7 @@ async fn another_accounts_lock_is_not_found(pool: PgPool) {
 
     let refused = release(&rig, &bob, &held.id, MEMBER_PASSWORD).await;
     let data = &refused["data"];
-    assert_eq!(codes(data, "releaseDeviceLock"), vec!["NOT_FOUND"]);
+    assert_eq!(payload_codes(&data["releaseDeviceLock"]), vec!["NOT_FOUND"]);
     assert_eq!(fields(data, "releaseDeviceLock"), vec![json!(["lock"])]);
     assert!(data["releaseDeviceLock"]["secret"].is_null());
 }
@@ -435,7 +418,7 @@ async fn another_accounts_lock_is_not_found(pool: PgPool) {
 /// ´claim:custody:a-discarded-lock-is-not-found´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_discarded_lock_is_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -443,7 +426,7 @@ async fn a_discarded_lock_is_not_found(pool: PgPool) {
     discard(&rig, &token, &held.id).await;
     let refused = release(&rig, &token, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&refused["data"], "releaseDeviceLock"),
+        payload_codes(&refused["data"]["releaseDeviceLock"]),
         vec!["NOT_FOUND"]
     );
 }
@@ -456,7 +439,7 @@ async fn a_discarded_lock_is_not_found(pool: PgPool) {
 /// ´claim:custody:no-probe-without-the-password´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unknown_lock_with_a_wrong_password_is_invalid_credentials_not_not_found(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let alice = rig.log_in("alice@example.com").await;
@@ -467,7 +450,7 @@ async fn an_unknown_lock_with_a_wrong_password_is_invalid_credentials_not_not_fo
     for lock in [alices.id, bobs.id, Uuid::new_v4().to_string()] {
         let refused = release(&rig, &alice, &lock, "not the password").await;
         assert_eq!(
-            codes(&refused["data"], "releaseDeviceLock"),
+            payload_codes(&refused["data"]["releaseDeviceLock"]),
             vec!["INVALID_CREDENTIALS"],
             "{lock}"
         );
@@ -482,7 +465,7 @@ async fn an_unknown_lock_with_a_wrong_password_is_invalid_credentials_not_not_fo
 /// ´claim:custody:release-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn release_is_idempotent_and_never_spends_the_lock(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -514,7 +497,7 @@ async fn wrong_release_passwords_spend_the_reauth_rate_limit(pool: PgPool) {
     for _ in 0..3 {
         let refused = release(&rig, &token, &held.id, "not the password").await;
         assert_eq!(
-            codes(&refused["data"], "releaseDeviceLock"),
+            payload_codes(&refused["data"]["releaseDeviceLock"]),
             vec!["INVALID_CREDENTIALS"]
         );
     }
@@ -547,7 +530,7 @@ async fn the_reauth_rate_limit_is_shared_by_release_and_change_password(pool: Pg
         )
         .await;
     assert_eq!(
-        codes(&wrong_change, "changePassword"),
+        payload_codes(&wrong_change["changePassword"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let blocked = release(&rig, &alice, &held.id, MEMBER_PASSWORD).await;
@@ -575,7 +558,7 @@ async fn the_reauth_rate_limit_is_shared_by_release_and_change_password(pool: Pg
 /// ´claim:custody:discard-is-idempotent-and-silent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn discarding_a_lock_is_idempotent_and_silent_for_unknown_ids(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = rig.seed_member("alice", "alice@example.com").await;
     let token = rig.log_in("alice@example.com").await;
     let held = issue(&rig, &token).await;
@@ -584,7 +567,10 @@ async fn discarding_a_lock_is_idempotent_and_silent_for_unknown_ids(pool: PgPool
     for lock in [&held.id, &held.id, &unknown] {
         let answer = discard(&rig, &token, lock).await;
         assert_eq!(answer["discardDeviceLock"]["ok"], json!(true));
-        assert_eq!(codes(&answer, "discardDeviceLock"), Vec::<&str>::new());
+        assert_eq!(
+            payload_codes(&answer["discardDeviceLock"]),
+            Vec::<&str>::new()
+        );
     }
     assert_eq!(lock_rows(&rig.pool, alice).await, 0);
 }
@@ -596,7 +582,7 @@ async fn discarding_a_lock_is_idempotent_and_silent_for_unknown_ids(pool: PgPool
 /// ´claim:custody:discard-never-reaches-another-account´
 #[sqlx::test(migrations = "../../migrations")]
 async fn discard_never_reaches_another_accounts_lock(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice_id, _) = rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let alice = rig.log_in("alice@example.com").await;
@@ -619,7 +605,7 @@ async fn discard_never_reaches_another_accounts_lock(pool: PgPool) {
 /// ´claim:custody:session-revocations-never-touch-locks´
 #[sqlx::test(migrations = "../../migrations")]
 async fn session_revocations_never_touch_device_locks(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = rig.seed_member("alice", "alice@example.com").await;
     let email = "alice@example.com";
 
@@ -694,7 +680,7 @@ async fn session_revocations_never_touch_device_locks(pool: PgPool) {
         )
         .await;
     assert_eq!(
-        codes(&replay, "refreshSession"),
+        payload_codes(&replay["refreshSession"]),
         vec!["REFRESH_TOKEN_INVALID"]
     );
     let reused: bool = sqlx::query_scalar(
@@ -722,7 +708,7 @@ async fn session_revocations_never_touch_device_locks(pool: PgPool) {
 /// ´claim:custody:the-reaper-deletes-device-locks´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reaper_deletes_device_locks(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = rig.seed_member("alice", "alice@example.com").await;
     let (bob, _) = rig.seed_member("bob", "bob@example.com").await;
     let alice_token = rig.log_in("alice@example.com").await;

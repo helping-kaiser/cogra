@@ -7,7 +7,6 @@
 use api::deletion;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
-use api::ratelimit::RateLimitConfig;
 use async_graphql::parser::types::{BaseType, Type, TypeKind, TypeSystemDefinition};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -46,10 +45,6 @@ const REGISTER: &str = "mutation($input: RegisterInput!) { register(input: $inpu
     auth { accessToken } userErrors { code field } } }";
 
 const KINDS: [(Act, &str); 2] = [(Act::Freeze, "ORDINARY"), (Act::Hold, "HOLD")];
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 async fn act(rig: &WireRig, user: Uuid, act: Act) -> Outcome {
     freeze::apply(&rig.pool, user, act).await.expect("applies")
@@ -173,7 +168,7 @@ fn literal(ty: &Type, types: &HashMap<String, TypeKind>) -> String {
 /// ´claim:freeze:every-write-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     let open = BTreeSet::from([
@@ -235,7 +230,7 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
 /// ´claim:freeze:a-guest-keeps-its-own-refusal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_guest_keeps_its_own_refusal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     change(&rig, user, Act::Freeze).await;
@@ -255,7 +250,7 @@ async fn a_guest_keeps_its_own_refusal(pool: PgPool) {
 /// ´claim:freeze:the-session-lives-on´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_session_lives_on_and_names_the_kind(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let mut session = log_in(&rig, "mia@example.com").await;
     assert_eq!(session["user"]["accountFreeze"], Value::Null);
@@ -301,7 +296,7 @@ async fn the_session_lives_on_and_names_the_kind(pool: PgPool) {
 /// ´claim:freeze:the-freeze-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_freeze_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     rig.seed_member("noa", "noa@example.com").await;
     let other = rig.log_in("noa@example.com").await;
@@ -325,7 +320,7 @@ async fn the_freeze_is_viewer_only(pool: PgPool) {
 /// ´claim:freeze:both-upload-doors-refuse´
 #[sqlx::test(migrations = "../../migrations")]
 async fn both_upload_doors_refuse(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     let file = photo_with_location();
@@ -396,7 +391,7 @@ fn assert_opens(response: &Value, secret: &str) {
 /// ´claim:freeze:a-hold-keeps-earlier-locks-shut´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hold_keeps_earlier_device_locks_shut(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     let (before, before_secret) = issue(&rig, &token).await;
@@ -438,7 +433,7 @@ async fn a_hold_keeps_earlier_device_locks_shut(pool: PgPool) {
 /// ´claim:freeze:a-foreign-lock-still-reads-as-gone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_foreign_lock_still_reads_as_gone(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     rig.seed_member("noa", "noa@example.com").await;
     let (foreign, _) = issue(&rig, &rig.log_in("noa@example.com").await).await;
@@ -499,7 +494,7 @@ async fn pass_deadline(rig: &WireRig, user: Uuid) {
 /// ´claim:freeze:a-deletion-link-confirms-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deletion_link_confirms_nothing_while_frozen(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     let link = deletion_link(&rig, &token, "mia@example.com").await;
@@ -533,7 +528,7 @@ async fn a_deletion_link_confirms_nothing_while_frozen(pool: PgPool) {
 /// ´claim:freeze:a-hold-stops-a-confirmed-deletion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hold_stops_a_confirmed_deletion(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let token = rig.log_in("mia@example.com").await;
     let link = deletion_link(&rig, &token, "mia@example.com").await;
@@ -592,7 +587,7 @@ async fn applicant(rig: &WireRig, handle: &str) -> (Uuid, Value) {
 /// ´claim:freeze:a-verification-link-proves-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_verification_link_proves_nothing_while_frozen(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("mia", "mia@example.com").await;
     let (user, _) = applicant(&rig, "noa").await;
     let link = rig.mailer.latest_token_for("noa@example.com");
@@ -625,7 +620,7 @@ async fn a_verification_link_proves_nothing_while_frozen(pool: PgPool) {
 /// ´claim:freeze:a-frozen-account-is-not-reaped´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_frozen_account_is_not_reaped(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("mia", "mia@example.com").await;
     let (user, form) = applicant(&rig, "noa").await;
     sqlx::query(
@@ -663,7 +658,7 @@ async fn a_frozen_account_is_not_reaped(pool: PgPool) {
 /// ´claim:freeze:an-applicant-deletion-asks-under-the-lock´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletion_asks_under_the_lock(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("mia", "mia@example.com").await;
     let (user, _) = applicant(&rig, "noa").await;
     change(&rig, user, Act::Hold).await;
@@ -683,7 +678,7 @@ async fn an_applicant_deletion_asks_under_the_lock(pool: PgPool) {
 /// ´claim:freeze:every-freeze-keeps-its-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn every_freeze_keeps_its_row(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     assert_eq!(
         act(&rig, user, Act::Unfreeze).await,
@@ -757,7 +752,7 @@ async fn operate(pool: &PgPool, command: &str, account: &str) -> (bool, String) 
 /// ´claim:freeze:the-operator-command-moves-the-states´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_operator_command_moves_the_states(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let id = user.to_string();
     for (command, account, succeeds, says) in [
@@ -867,7 +862,7 @@ async fn the_operator_command_refuses_a_database_behind_it(pool: PgPool) {
 /// ´claim:freeze:the-operator-command-refuses-a-database-it-does-not-know´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_operator_command_refuses_a_database_it_does_not_know(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (held, _) = rig.seed_member("mia", "mia@example.com").await;
     let (free, _) = rig.seed_member("noa", "noa@example.com").await;
     change(&rig, held, Act::Hold).await;

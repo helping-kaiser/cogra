@@ -6,55 +6,32 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ProfileRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
-import javax.inject.Provider
 
 class ChronicleSettlingRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     private fun repo(): ProfileRepositoryImpl {
-        val guard = AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        )
-        return ProfileRepositoryImpl(client, guard)
+        val guard = api.guard()
+        return ProfileRepositoryImpl(api.client, guard)
     }
 
     private fun page(edges: List<String>, next: String? = null) {
@@ -62,7 +39,7 @@ class ChronicleSettlingRepositoryTest {
            "__typename":"ChronicleEntryConnection","edges":[${edges.joinToString(",") { "{\"node\":$it}" }}],
            "pageInfo":{"__typename":"PageInfo","hasNextPage":${next != null},
              "endCursor":${if (next == null) "null" else "\"$next\""}}}}}}"""
-        server.enqueue(MockResponse().setBody(body).addHeader("Content-Type", "application/json"))
+        api.enqueue(body)
     }
 
     private fun landing(state: String) = """{"__typename":"Landing","state":"$state"}"""
@@ -98,7 +75,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(rows.map { it.id }).containsExactly("rec:p1", "rec:c1", "rec:p0").inOrder()
 
         val post = rows[0]
-        assertThat(post.family).isEqualTo(Family.PUBLISH)
+        assertThat(post.family).isEqualTo(ActFamily.PUBLISH)
         assertThat(post.genesis).isTrue()
         assertThat(post.act).isEqualTo(RecordAct.GENESIS)
         assertThat(post.snippet).isEqualTo("Salt maps")
@@ -108,7 +85,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(post.landedAt).isNull()
 
         val comment = rows[1]
-        assertThat(comment.family).isEqualTo(Family.REVIEW)
+        assertThat(comment.family).isEqualTo(ActFamily.REVIEW)
         assertThat(comment.genesis).isTrue()
         assertThat(comment.snippet).isEqualTo("A fine reply")
         // Its door is its thread, landed on it (Profile.md:91).
@@ -127,7 +104,7 @@ class ChronicleSettlingRepositoryTest {
         assertThat(row).isEqualTo(
             RecordRow(
                 id = "rec:p0",
-                family = Family.PUBLISH,
+                family = ActFamily.PUBLISH,
                 genesis = true,
                 snippet = "Older",
                 link = RecordLink.ToPost("p0"),
@@ -162,7 +139,7 @@ class ChronicleSettlingRepositoryTest {
 
         assertThat(read.hasNextPage).isTrue()
         assertThat(read.endCursor).isEqualTo("c2")
-        val sent = server.takeRequest().body.readUtf8()
+        val sent = api.server.takeRequest().body.readUtf8()
         assertThat(sent).containsMatch("chronicle\\(first:\\s*\\\$first,\\s*after:\\s*\\\$after\\)")
         assertThat(sent).containsMatch("\"after\"\\s*:\\s*\"c1\"")
         assertThat(sent).containsMatch("postId:\\s*id")
@@ -172,7 +149,7 @@ class ChronicleSettlingRepositoryTest {
 
     @Test
     fun aPersonTheServerDoesNotKnowReadsEmpty() = runTest {
-        server.enqueue(
+        api.server.enqueue(
             MockResponse().setBody("""{"data":{"user":null}}""").addHeader("Content-Type", "application/json"),
         )
 

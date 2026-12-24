@@ -5,45 +5,32 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AuthTokens
-import com.cogra.domain.MediaAssetView
-import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
-import com.cogra.domain.ProfileView
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
 import com.cogra.domain.didntsign.DidntLandCard
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
-import com.cogra.domain.media.CropSpec
-import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.over
-import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
+import com.cogra.domain.testing.ScriptedMedia
+import com.cogra.domain.testing.ScriptedProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
-import com.cogra.domain.testing.ThrowingMediaProcessor
-import com.cogra.domain.testing.ThrowingMediaRepository
-import com.cogra.domain.testing.ThrowingProfileRepository
 import com.cogra.domain.testing.ThrowingWriteRepository
-import com.cogra.domain.testing.faithfulProfileUpdate
-import com.cogra.domain.testing.fakeUpload
-import com.cogra.domain.testing.testProfile
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Before
 import java.io.IOException
@@ -58,99 +45,6 @@ abstract class ProfileEditHarness {
     protected val actor = ActorKey.generate()
     protected val identity = FakeIdentityStore().apply { seed = actor.seed() }
     protected val sealer = SealingWriteRepository(actor)
-
-    protected class ScriptedProfiles(
-        private val sealer: SealingWriteRepository,
-        private val writes: GatedWrites,
-    ) : ThrowingProfileRepository() {
-        var mine: Outcome<ProfileView?> = Outcome.Success(
-            testProfile(id = TEST_PROFILE_ID, handle = "jakob", displayName = "Jakob", bio = "Old bio"),
-        )
-        var prepareOutcome: Outcome<List<PreparedWriteView>>? = null
-        var lastUpdate: Triple<String, String?, String?>? = null
-        var prepareCalls = 0
-
-        override suspend fun myProfile(): Outcome<ProfileView?> = mine
-
-        /** Where the last change stands, one answer per read; empty means landed. */
-        val standings = ArrayDeque<Outcome<Boolean?>>()
-
-        override suspend fun myProfileLanded(): Outcome<Boolean?> =
-            standings.removeFirstOrNull() ?: Outcome.Success(true)
-
-        var lastAvatar: MediaFieldUpdate? = null
-
-        /** The prepare hangs until the test lets it through: a change still signing. */
-        var prepareGate: CompletableDeferred<Unit>? = null
-
-        override suspend fun prepareProfileUpdate(
-            displayName: String,
-            bio: String?,
-            websiteUrl: String?,
-            avatar: MediaFieldUpdate,
-        ): Outcome<List<PreparedWriteView>> {
-            prepareCalls += 1
-            prepareGate?.await()
-            lastUpdate = Triple(displayName, bio, websiteUrl)
-            lastAvatar = avatar
-            val outcome = prepareOutcome ?: Outcome.Success(
-                sealer.stageFaithful(
-                    faithfulProfileUpdate(TEST_PROFILE_ID, SentProfile(displayName, bio, websiteUrl, avatar)),
-                ),
-            )
-            if (outcome is Outcome.Success) writes.serve(outcome.value)
-            return outcome
-        }
-    }
-
-    /** The upload half of the avatar path, scripted per test. */
-    protected class ScriptedMedia : ThrowingMediaRepository() {
-        var outcome: Outcome<MediaAssetView> = Outcome.Success(
-            fakeUpload("m1"),
-        )
-        var calls = 0
-
-        /** The upload hangs until the test lets it through. */
-        var gate: CompletableDeferred<Unit>? = null
-
-        /** How many held uploads were aborted: their coroutine cancelled, as Apollo hears it. */
-        var aborted = 0
-
-        /** An aborted upload answers all the same: the answer that was already on its way. */
-        var answersLate = false
-
-        override suspend fun uploadMedia(
-            picture: ProcessedPicture,
-        ): Outcome<MediaAssetView> {
-            calls += 1
-            val held = gate ?: return outcome
-            val answer = outcome
-            try {
-                held.await()
-            } catch (cancelled: CancellationException) {
-                aborted += 1
-                if (!answersLate) throw cancelled
-                withContext(NonCancellable) { held.await() }
-                return answer
-            }
-            return outcome
-        }
-    }
-
-    /** The pipeline, scripted: null is "these bytes are not a picture". */
-    protected class ScriptedProcessor : ThrowingMediaProcessor() {
-        var processed: ProcessedPicture? = ProcessedPicture(ByteArray(4), 100, 100)
-        var lastCrop: CropSpec? = null
-
-        /** The framing hangs until the test lets it through: a picture not framed yet. */
-        var gate: CompletableDeferred<Unit>? = null
-
-        override suspend fun process(uri: String, crop: CropSpec): ProcessedPicture? {
-            lastCrop = crop
-            gate?.await()
-            return processed
-        }
-    }
 
     /**
      * The signing legs over [sealer], scriptable: the submit can hang until the
@@ -202,7 +96,7 @@ abstract class ProfileEditHarness {
     }
 
     protected val writes = GatedWrites(sealer)
-    protected val profiles = ScriptedProfiles(sealer, writes)
+    protected val profiles = ScriptedProfiles(sealer) { writes.serve(it) }
     protected val media = ScriptedMedia()
     protected val processor = ScriptedProcessor()
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }

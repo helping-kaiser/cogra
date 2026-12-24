@@ -5,6 +5,7 @@
 package com.cogra.feature.content.didntsign
 
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.CograLog
 import com.cogra.domain.WriteState
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
@@ -14,6 +15,7 @@ import com.cogra.domain.didntsign.FeederContent
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.UNSTAGED_ROW_WINDOW_MS
 import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.FaultingDidntSignStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
 import com.cogra.domain.testing.ScriptedStagedWrites
 import com.cogra.domain.testing.ScriptedViewerStagedWrites
@@ -67,6 +69,28 @@ class DidntSignDoorViewModelTest {
         pressedAt = System.currentTimeMillis(),
         retry = DidntSignRetry.Staged(listOf("w-$name"), FeederContent("post", 1, byteArrayOf(1))),
     )
+
+    /** The store's fault by its class, never its words: the feed draws nothing about it. */
+    @Test
+    fun aStoreThatDoesNotAnswerTheSweepOrADismissIsWrittenDown() = runTest(dispatcher) {
+        signIn(A)
+        rows.raiseCard(A, DidntSignKind.PROFILE_CHANGE, "", at = 5_000)
+        val lines = mutableListOf<String>()
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+        try {
+            val broken = DidntSignRows(FaultingDidntSignStore(store), writes)
+            val door = DidntSignDoorViewModel(broken, tokens, setOf(feeder), viewer)
+            advanceUntilIdle()
+            assertThat(lines).containsExactly("the rows were not swept: IOException")
+            lines.clear()
+            door.dismissProfileChange()
+            advanceUntilIdle()
+        } finally {
+            CograLog.uninstall()
+        }
+        assertThat(lines).containsExactly("a dismissed card stays: IOException")
+        assertThat(store.cardsOf(A)).hasSize(1)
+    }
 
     @Test
     fun theCardCountsTheSignedInAccountsRowsAndGoesWithTheLast() = runTest(dispatcher) {

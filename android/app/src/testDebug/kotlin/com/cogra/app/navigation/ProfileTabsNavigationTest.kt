@@ -28,8 +28,8 @@ import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Page
 import com.cogra.domain.ProfileComment
@@ -92,7 +92,7 @@ class ProfileTabsNavigationTest {
         profiles.profile = testProfile(id = "u1", handle = "jakob")
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
         profiles.others["author"] = testProfile(id = "author-1", handle = "author")
-        profiles.records = listOf(RecordRow("r1", Family.PUBLISH, true, "Hello", RecordLink.ToPost("p1")))
+        profiles.records = listOf(RecordRow("r1", ActFamily.PUBLISH, true, "Hello", RecordLink.ToPost("p1")))
         profiles.posts["u1"] = listOf(testPost("p1"))
         profiles.posts["author-1"] = listOf(testPost("p1"))
         profiles.comments["u1"] = listOf(ProfileComment(testComment("c1"), target = null, threadPostId = "p1"))
@@ -236,7 +236,7 @@ class ProfileTabsNavigationTest {
     @Test
     fun aChronicleActOnACommentLandsTheThreadOnTheComment() {
         memberOnTheFeed()
-        profiles.records = listOf(RecordRow("r2", Family.TAG, false, "Words", RecordLink.ToComment("p1", "c1")))
+        profiles.records = listOf(RecordRow("r2", ActFamily.TAG, false, "Words", RecordLink.ToComment("p1", "c1")))
         openOwnProfile()
         openChroniclesPost()
 

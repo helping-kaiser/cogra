@@ -26,6 +26,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { fetchMyApplication, type MyApplication } from "@/lib/api/invites-api";
 import { askUrl, copyLink, LINK_COPIED } from "@/lib/invites/queue";
+import { safeStorage } from "@/lib/safe-storage";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
@@ -70,21 +71,13 @@ const PUT_AWAY = "cogra.applicationPutAway.";
 const putAwayListeners = new Set<() => void>();
 
 function putAwayOf(account: string | null): boolean {
-  if (account === null || typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(PUT_AWAY + account) !== null;
-  } catch {
-    return false;
-  }
+  return account !== null && safeStorage().getItem(PUT_AWAY + account) !== null;
 }
 
 function putAway(account: string | null): void {
   if (account === null) return;
-  try {
-    window.localStorage.setItem(PUT_AWAY + account, "1");
-  } catch {
-    // Not kept: the card steps aside for this visit only.
-  }
+  // Where the browser keeps nothing, the card steps aside for this visit only.
+  safeStorage().setItem(PUT_AWAY + account, "1");
   for (const listener of putAwayListeners) listener();
 }
 

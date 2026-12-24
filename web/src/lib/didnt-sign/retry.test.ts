@@ -70,6 +70,22 @@ const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", 
 
 afterEach(() => resetDidntSignRetryForTests());
 
+describe("a signing that throws", () => {
+  it("leaves one line naming the step and the error's class, never its words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const d = deps();
+    d.signAgain.mockRejectedValueOnce(new Error("secret-words"));
+    await retryDidntSignRow(rowWith({ kind: "staged", writeIds: ["w-1"], expectation: EXPECTATION }), d.value);
+    registerDidntSignFeeder(fakeFeeder({ signAfresh: () => Promise.reject(new TypeError("secret-words")) }).feeder);
+    await retryDidntSignRow(rowWith(UNSTAGED), d.value);
+    expect(warn.mock.calls).toEqual([
+      ["cogra: a row's signing asked again failed (Error)"],
+      ["cogra: a row's fresh signing failed (TypeError)"],
+    ]);
+    warn.mockRestore();
+  });
+});
+
 describe("a staged row's Retry (DidntSign.md:33, :63)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 

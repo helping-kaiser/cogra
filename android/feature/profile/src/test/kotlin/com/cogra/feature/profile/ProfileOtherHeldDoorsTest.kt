@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
@@ -41,26 +41,46 @@ class ProfileOtherHeldDoorsTest {
     private val now = Instant.parse("2026-12-17T12:00:00Z")
     private val opened = mutableListOf<String>()
 
-    private fun row(id: String, family: Family, act: RecordAct, about: RecordAbout, link: RecordLink, snippet: String) =
-        RecordRow(
-            id = id,
-            family = family,
-            genesis = act == RecordAct.GENESIS,
-            snippet = snippet,
-            link = link,
-            landedAt = now.minus(Duration.ofDays(2)),
-            act = act,
-            about = about,
-        )
+    private fun row(
+        id: String,
+        family: ActFamily,
+        act: RecordAct,
+        about: RecordAbout,
+        link: RecordLink,
+        snippet: String,
+    ) = RecordRow(
+        id = id,
+        family = family,
+        genesis = act == RecordAct.GENESIS,
+        snippet = snippet,
+        link = link,
+        landedAt = now.minus(Duration.ofDays(2)),
+        act = act,
+        about = about,
+    )
 
     private val commented =
-        row("r1", Family.REVIEW, RecordAct.GENESIS, RecordAbout.COMMENT, RecordLink.ToComment("p1", "c1"), "Low tide")
+        row(
+            "r1",
+            ActFamily.REVIEW,
+            RecordAct.GENESIS,
+            RecordAbout.COMMENT,
+            RecordLink.ToComment("p1", "c1"),
+            "Low tide",
+        )
     private val editedPost =
-        row("r2", Family.PUBLISH, RecordAct.ORDINARY, RecordAbout.POST, RecordLink.ToPost("p2"), "Salt maps")
+        row("r2", ActFamily.PUBLISH, RecordAct.ORDINARY, RecordAbout.POST, RecordLink.ToPost("p2"), "Salt maps")
     private val editedComment =
-        row("r3", Family.REVIEW, RecordAct.ORDINARY, RecordAbout.COMMENT, RecordLink.ToComment("p1", "c2"), "Kinder")
+        row("r3", ActFamily.REVIEW, RecordAct.ORDINARY, RecordAbout.COMMENT, RecordLink.ToComment("p1", "c2"), "Kinder")
     private val removedPost =
-        row("r4", Family.PUBLISH, RecordAct.GENESIS, RecordAbout.POST, RecordLink.ToPost("p3"), "Removed by its author")
+        row(
+            "r4",
+            ActFamily.PUBLISH,
+            RecordAct.GENESIS,
+            RecordAbout.POST,
+            RecordLink.ToPost("p3"),
+            "Removed by its author",
+        )
 
     /** Ada's profile, another's, with the reader's opinion held on her (the stance slot drawn held). */
     private fun renderHeld(vararg rows: RecordRow) {

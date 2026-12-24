@@ -88,14 +88,7 @@ async fn main() -> anyhow::Result<()> {
     let ip_source = api::boot::client_ip_source(&env_or("CLIENT_IP_SOURCE", "ConnectInfo"))?;
     let http_limits = api::http_limits::HttpLimits::from_env()?;
 
-    let database_url =
-        std::env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
-    let pool = postgres_store::connect(&database_url)
-        .await
-        .context("connecting to PostgreSQL")?;
-    postgres_store::run_migrations(&pool)
-        .await
-        .context("running Postgres migrations")?;
+    let pool = api::boot::database().await?;
     tracing::info!("PostgreSQL connected, migrations applied");
 
     let standin = StandIn::new(pool.clone(), api::boot::standin_config()?);

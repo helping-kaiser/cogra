@@ -15,18 +15,7 @@ use cogra_linter::graph::{EdgeW, NodeKind, NodeW, nodes_of, out_along};
 use cogra_linter::{Adoption, Language, OwnerId, ProfileId, Run, SourceFile, check_sources};
 
 mod common;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption_text() -> &'static str {
-    static LOADED: OnceLock<String> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        std::fs::read_to_string(root().join("corpus-adoption.toml"))
-            .expect("the adoption data is readable")
-    })
-}
+use common::{adoption_text, root};
 
 /// The ruled adoption, which carries the module profile in Π.
 fn ruled() -> &'static Adoption {

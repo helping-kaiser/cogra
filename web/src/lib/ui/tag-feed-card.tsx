@@ -37,7 +37,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
+import { firstLine, postTitle } from "@/lib/content/naming";
+import { REMOVED_BY_AUTHOR } from "@/lib/content/removal";
 import { useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { carrySnackbar } from "./carried-snackbar";
@@ -117,12 +118,6 @@ type Glimpsed = {
   readonly handle: string | null;
   readonly createdAt: string;
 };
-
-function firstLine(words: string): string {
-  const trimmed = words.trim();
-  const at = trimmed.indexOf("\n");
-  return at < 0 ? trimmed : trimmed.slice(0, at).trim();
-}
 
 function glimpsed(thing: TaggedThing): Glimpsed | null {
   if (thing.__typename === "Post" && "attachments" in thing) {

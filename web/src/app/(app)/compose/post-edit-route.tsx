@@ -55,6 +55,7 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
+import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { TransportError } from "@/lib/ui/transport-error";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { useWaitedPast, SLOW_NETWORK_MS } from "@/lib/ui2/waiting-commit";
@@ -206,6 +207,9 @@ export function PostEditRoute({
   const slow = useWaitedPast(signing, SLOW_SIGNING_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [writeRuleRefused, setWriteRuleRefused] = useState(false);
+  // One staged act was refused as a bug of ours (EditCompose.md:147).
+  const [bug, setBug] = useState(false);
+  const { openReport, reportLayer } = useReportProblem();
   const [keyAbsent, setKeyAbsent] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   // THE NETWORK ERROR'S FOOT (NetworkError.md:3, :13-19; CommentEdit.md:97,
@@ -622,10 +626,25 @@ export function PostEditRoute({
       await openWithTheEdit();
       return;
     }
-    setBusy(false);
-    // An answered fault says its own line, never the no-answer one.
+    // An answered fault says its own line, never the no-answer one, and a
+    // refused act its own notice (EditCompose.md:137, :147).
     const answered = sealFaultOfResults(results, []);
-    setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+    const codes = results.flatMap((result) =>
+      result.kind === "refused" ? result.errors.map((error) => error.code) : [],
+    );
+    if (answered.kind === "writeRule") setWriteRuleRefused(true);
+    else if (answered.kind === "bug" && codes.every((code) => code === "BAD_INPUT" || code === "NOT_FOUND")) {
+      // The notice says that nothing was signed, so an expiry, a limit or a
+      // lost answer is not its case. Nor is a post removed, or a last change
+      // still settling, which refuse BAD_INPUT here as they do at the prepare
+      // (EditCompose.md:161, :165).
+      const reading = codes.includes("BAD_INPUT") ? readingOf(await readStanding()) : "other";
+      if (reading === "settling") holdSettling();
+      else if (reading === "removed") router.push(postPageHref(postId, pageFrom));
+      else if (reading === "unread") setFault(NO_ANSWER_LINE);
+      else setBug(true);
+    } else setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+    setBusy(false);
   };
 
   // Signing is the side effect: the last upload landing releases the held
@@ -669,6 +688,7 @@ export function PostEditRoute({
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
+    setBug(false);
     setTagErrors({});
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
@@ -841,6 +861,9 @@ export function PostEditRoute({
           slow={slow}
           countChanged={countChanged}
           writeRuleRefused={writeRuleRefused}
+          bug={bug}
+          onReport={openReport}
+          onDiscard={() => setConfirmingDiscard(true)}
           keyAbsent={keyAbsent}
           refusal={refusal}
           fault={fault}
@@ -984,6 +1007,7 @@ export function PostEditRoute({
         testIdPrefix="post-edit"
       />
       {help && <HelpDialog open topic={help} onClose={() => setHelp(null)} testId="post-edit-help" />}
+      {reportLayer}
     </>
   );
 }

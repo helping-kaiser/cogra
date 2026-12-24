@@ -93,7 +93,10 @@ pub async fn landed_profile(
 ///
 /// Returns whether a row was written: a pending row for this authoring
 /// instant collides with itself, so a retried pre-sign writes nothing.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the version row's columns, and a struct would only repeat them"
+)]
 pub async fn insert_profile_version(
     tx: &mut Transaction<'_, Postgres>,
     actor_id: Uuid,

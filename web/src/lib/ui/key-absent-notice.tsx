@@ -101,6 +101,7 @@ export function EditKeyAbsentNotice({
   onHelp,
   onNotNow,
   testIdPrefix,
+  line,
   restoreFrom = null,
   onRestore,
 }: {
@@ -109,6 +110,8 @@ export function EditKeyAbsentNotice({
   /** The notice goes and the edit stands again with the changes as they were. */
   onNotNow: () => void;
   testIdPrefix: string;
+  /** What the act cannot wait for, over the restore; the no-backup sentence takes its place (ReplyKeyAbsent.md:3, :13). */
+  line?: string;
   /**
    * Where the restore returns (Restore.md:39): the edit's own address, so a
    * restored key comes back to this seal with the edit intact (CommentEdit.md,
@@ -127,6 +130,7 @@ export function EditKeyAbsentNotice({
             help={{ label: "Your key", onOpen: onHelp, testId: `${testIdPrefix}-key-help` }}
             testId={`${testIdPrefix}-key-absent`}
           >
+            {!noBackup && line !== undefined && <NoticeLine>{line}</NoticeLine>}
             {noBackup ? (
               <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
             ) : (

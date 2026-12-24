@@ -2,14 +2,12 @@
 //! registry"): an append-only table the operator's release CLI writes and
 //! `appVersions` reads. Requires Postgres (`make up`).
 
-use chrono::{DateTime, Utc};
 use postgres_store::registry::{self, NewRelease, RegistryError};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-fn at(secs: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
+mod support;
+use support::at;
 
 fn release(component: &str, version: &str, notes: &[&str]) -> NewRelease {
     NewRelease {

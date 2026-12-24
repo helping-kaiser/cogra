@@ -121,9 +121,6 @@ fun RemovableThumb(
 /** The tray's band on `ReplyPictures`, read off the board's tiles. */
 val CommentThumbHeight = 88.dp
 
-/** The smaller band `CommentEdit` draws its single tile at. */
-val CommentEditThumbHeight = 56.dp
-
 private val RemoveTarget = 20.dp
 
 /**

@@ -104,11 +104,6 @@ export async function pickedContainer(file: Blob): Promise<PickedContainer | nul
   return sniffContainer(new Uint8Array(head));
 }
 
-/** A picked file the composer should treat as the moving kind rather than a still. */
-export function isVideoFile(file: Blob): boolean {
-  return file.type.startsWith("video/");
-}
-
 /**
  * The duration badge the cover board draws — minutes and seconds, and hours
  * ahead of them when the clip has any.

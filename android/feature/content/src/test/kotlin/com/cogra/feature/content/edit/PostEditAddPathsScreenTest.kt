@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.domain.compose.DraftShape
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.feature.content.isNode
@@ -150,7 +151,7 @@ class PostEditAddPathsScreenTest {
             edit(pictures(PickedAsset("a.jpg", upload = AssetUpload.Running))).copy(heldPress = true),
             PostEditActions(onLeave = { leaves++ }),
         )
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS + 100)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + 100)
 
         compose.onNode(isNode("postEdit.sign")).assertTextContains("Signing the edit…").assertIsEnabled()
         compose.onNodeWithTag("postEdit.header.leave").performClick()

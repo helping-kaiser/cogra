@@ -255,3 +255,70 @@ class TestKindHooks(override val kind: DidntSignKind, override val snackbar: Str
         landedAs += account
     }
 }
+
+/**
+ * The rows' store while the device's own storage does not answer: with [broken]
+ * set, every read and write throws it. The message plays a value a log line
+ * must never carry.
+ */
+class FaultingDidntSignStore(private val inner: InMemoryDidntSignStore) : DidntSignStore by inner {
+    var broken: IOException? = IOException(SECRET_FAULT_WORDS)
+
+    private fun answers() {
+        broken?.let { throw it }
+    }
+
+    override suspend fun entries(account: String): List<DidntSignEntry> {
+        answers()
+        return inner.entries(account)
+    }
+
+    override suspend fun add(account: String, row: NewDidntSignRow, state: DidntSignState, process: String?): String {
+        answers()
+        return inner.add(account, row, state, process)
+    }
+
+    override suspend fun update(
+        account: String,
+        id: String,
+        state: DidntSignState?,
+        retry: DidntSignRetry?,
+        settled: Boolean,
+    ) {
+        answers()
+        inner.update(account, id, state, retry, settled)
+    }
+
+    override suspend fun remove(account: String, removals: List<DidntSignRemoval>) {
+        answers()
+        inner.remove(account, removals)
+    }
+
+    override suspend fun supersede(account: String, kind: DidntSignKind, at: Long) {
+        answers()
+        inner.supersede(account, kind, at)
+    }
+
+    override suspend fun newestPress(account: String, kind: DidntSignKind): Long? {
+        answers()
+        return inner.newestPress(account, kind)
+    }
+
+    override suspend fun raiseCard(account: String, kind: DidntSignKind, name: String, at: Long) {
+        answers()
+        inner.raiseCard(account, kind, name, at)
+    }
+
+    override suspend fun expire(account: String, expiries: List<DidntSignExpiry>, at: Long): List<DidntLandCard> {
+        answers()
+        return inner.expire(account, expiries, at)
+    }
+
+    override suspend fun dismissCard(account: String, id: String) {
+        answers()
+        inner.dismissCard(account, id)
+    }
+}
+
+/** What a scripted fault says: a log line that carries it carries a fault's words. */
+const val SECRET_FAULT_WORDS = "topsecret"

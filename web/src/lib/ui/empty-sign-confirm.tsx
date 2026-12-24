@@ -24,6 +24,7 @@
 // dialog up with the fault line, and the act's slot reads `Retry`.
 
 import { buttonClassName } from "@/lib/ui/button";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { nameInText } from "@/lib/ui/names";
 import { NoticeBand } from "@/lib/ui/notice-band";
 import { WRITE_RULE_WORDS } from "@/lib/ui/stance-readout";
@@ -49,7 +50,7 @@ export function EmptySignConfirm({
   busy = false,
   slow = false,
   failed = false,
-  failedLine = "That didn't send. Try again.",
+  failedLine = NO_ANSWER_LINE,
   writeRule = false,
   onConfirm,
   onCancel,

@@ -17,6 +17,7 @@ use api::auth::Viewer;
 use api::schema::{ApiSchema, QueryBudgets, build_with};
 
 mod rig;
+use rig::transport_code;
 
 fn schema(pool: PgPool) -> ApiSchema {
     let (ctx, _auth) = rig::api_context(
@@ -103,12 +104,6 @@ async fn execute(schema: &ApiSchema, account: Uuid, mutation: &str) -> Value {
         .execute(async_graphql::Request::new(mutation).data(viewer(account)))
         .await;
     serde_json::to_value(&response).expect("response json")
-}
-
-/// The `extensions.code` of the first transport fault, if the request
-/// took one at all.
-fn transport_code(json: &Value) -> Option<&str> {
-    json["errors"][0]["extensions"]["code"].as_str()
 }
 
 /// One acting gesture per kind of act-staging mutation the member gate

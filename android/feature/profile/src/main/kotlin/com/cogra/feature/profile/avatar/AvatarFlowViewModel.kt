@@ -90,8 +90,6 @@ class AvatarFlowViewModel @Inject constructor(
         _state.value = AvatarFlowState(uri = uri)
     }
 
-    fun onSourceRatio(ratio: Float) = _state.update { it.copy(sourceRatio = ratio) }
-
     private var settlingWatch: Job? = null
 
     /**

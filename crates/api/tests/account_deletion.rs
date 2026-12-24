@@ -22,13 +22,13 @@ use api::ratelimit::{RateLimitConfig, SigningRateLimit, Window};
 use chrono::{DateTime, Duration, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, StagedState};
 use postgres_store::{PgPool, auth as store};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, payload_codes, transport_code};
 
 const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
     requestAccountDeletion(input: $input) {
@@ -65,24 +65,6 @@ const PREPARE_POST: &str = "mutation($input: PreparePostInput!) {
 /// The 7-day grace (erasure.md §5) and the unopened link's lifetime
 /// (auth.md), as the tests measure them.
 const SEVEN_DAYS_SECS: i64 = 7 * 86_400;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
-/// The transport-tier code of a refused request.
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
-
-fn codes<'a>(data: &'a Value, operation: &str) -> Vec<&'a str> {
-    data[operation]["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
-}
 
 fn deadline(payload: &Value) -> DateTime<Utc> {
     payload["accountDeletion"]["scheduledFor"]
@@ -231,22 +213,6 @@ async fn count(rig: &WireRig, sql: &str, id: Uuid) -> i64 {
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
-}
-
 /// The voucher decides the applicant's registration path: the approval
 /// funds the address and stages the Registration. Returns the vouch's
 /// staged id.
@@ -287,7 +253,7 @@ async fn sign_registration(rig: &WireRig, who: &Applicant) {
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &who.key, registration.id).await;
+    rig.sign_staged(&who.key, registration.id).await;
 }
 
 async fn account_state(rig: &WireRig, id: Uuid) -> String {
@@ -320,7 +286,7 @@ async fn carry(rig: &WireRig, who: &Applicant, mutation: &str, input: Value) {
 /// ´claim:deletion:a-request-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn requesting_deletion_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let answer = rig
         .gql_raw(
             None,
@@ -340,7 +306,7 @@ async fn requesting_deletion_without_a_session_is_unauthenticated(pool: PgPool) 
 /// ´claim:deletion:an-applicant-cannot-request-the-member-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_cannot_request_the_member_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
 
@@ -398,7 +364,7 @@ async fn deletion_requests_trip_the_account_rate_limit(pool: PgPool) {
     );
     let confirmed = confirm(&rig, &standing, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -411,7 +377,7 @@ async fn deletion_requests_trip_the_account_rate_limit(pool: PgPool) {
 /// ´claim:deletion:a-request-mails-the-link-and-schedules-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_request_mails_the_link_and_schedules_nothing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
 
     let payload = request(&rig, &alice.token, Some(true)).await;
@@ -455,7 +421,7 @@ async fn a_request_mails_the_link_and_schedules_nothing(pool: PgPool) {
 /// ´claim:deletion:the-mail-carries-the-link-url´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_deletion_mail_carries_the_link_url(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     request(&rig, &alice.token, None).await;
     let token = rig.mailer.latest_token_for(&alice.email);
@@ -470,7 +436,7 @@ async fn the_deletion_mail_carries_the_link_url(pool: PgPool) {
     assert!(!body.contains("paste"), "no paste offer: {body}");
     let confirmed = confirm(&rig, &token, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -482,7 +448,7 @@ async fn the_deletion_mail_carries_the_link_url(pool: PgPool) {
 /// ´claim:deletion:a-second-request-supersedes-the-first´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_second_request_supersedes_the_first_with_its_own_choice(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let first = requested_link(&rig, &alice, Some(true)).await;
     let second = requested_link(&rig, &alice, Some(false)).await;
@@ -490,7 +456,7 @@ async fn a_second_request_supersedes_the_first_with_its_own_choice(pool: PgPool)
 
     let dead = confirm(&rig, &first, None).await;
     assert_eq!(
-        codes(&dead, "confirmAccountDeletion"),
+        payload_codes(&dead["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     let live = confirm(&rig, &second, None).await;
@@ -508,7 +474,7 @@ async fn a_second_request_supersedes_the_first_with_its_own_choice(pool: PgPool)
 /// ´claim:deletion:racing-requests-leave-one-standing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn racing_requests_leave_one_standing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let (a, b) = tokio::join!(
         request(&rig, &alice.token, None),
@@ -530,7 +496,7 @@ async fn racing_requests_leave_one_standing(pool: PgPool) {
     assert_eq!(tokens.len(), 2);
     let mut live = 0;
     for token in &tokens {
-        if codes(&confirm(&rig, token, None).await, "confirmAccountDeletion").is_empty() {
+        if payload_codes(&confirm(&rig, token, None).await["confirmAccountDeletion"]).is_empty() {
             live += 1;
         }
     }
@@ -565,7 +531,7 @@ async fn a_request_during_the_grace_changes_nothing(pool: PgPool) {
     assert_eq!(rig.mailer.subjects_for(&alice.email).len(), 1);
     let reopened = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&reopened, "confirmAccountDeletion"),
+        payload_codes(&reopened["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
     assert_eq!(deadline(&reopened["confirmAccountDeletion"]), fixed);
@@ -578,7 +544,7 @@ async fn a_request_during_the_grace_changes_nothing(pool: PgPool) {
 /// ´claim:deletion:confirming-opens-a-seven-day-grace´
 #[sqlx::test(migrations = "../../migrations")]
 async fn confirming_opens_a_seven_day_grace(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
 
@@ -607,7 +573,7 @@ async fn confirming_opens_a_seven_day_grace(pool: PgPool) {
 /// ´claim:deletion:reopening-keeps-the-deadline´
 #[sqlx::test(migrations = "../../migrations")]
 async fn reopening_the_link_inside_the_grace_keeps_the_deadline(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     let first = deadline(&confirm(&rig, &link, None).await["confirmAccountDeletion"]);
@@ -638,7 +604,7 @@ async fn reopening_the_link_inside_the_grace_keeps_the_deadline(pool: PgPool) {
 /// ´claim:deletion:a-confirmed-link-stays-valid-through-the-grace´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_confirmed_deletion_link_stays_valid_through_the_grace(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     confirm(&rig, &link, None).await;
@@ -653,7 +619,7 @@ async fn a_confirmed_deletion_link_stays_valid_through_the_grace(pool: PgPool) {
 
     let reopened = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&reopened, "confirmAccountDeletion"),
+        payload_codes(&reopened["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -666,7 +632,7 @@ async fn a_confirmed_deletion_link_stays_valid_through_the_grace(pool: PgPool) {
 /// ´claim:deletion:a-reconfirm-upgrades´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reconfirm_with_include_content_upgrades(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, Some(false)).await;
     let first = confirm(&rig, &link, None).await;
@@ -697,7 +663,7 @@ async fn a_reconfirm_with_include_content_upgrades(pool: PgPool) {
 /// ´claim:deletion:a-reconfirm-never-downgrades´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reconfirm_never_downgrades(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, Some(true)).await;
     for choice in [Some(false), None, Some(false)] {
@@ -715,7 +681,7 @@ async fn a_reconfirm_never_downgrades(pool: PgPool) {
 /// ´claim:deletion:the-link-confirms-signed-out´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_link_confirms_signed_out(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     let answer = rig
@@ -733,7 +699,7 @@ async fn the_link_confirms_signed_out(pool: PgPool) {
 /// ´claim:deletion:an-unknown-token-is-token-invalid´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unknown_deletion_token_is_token_invalid(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let answer = confirm(&rig, "never-minted", Some(true)).await;
     assert_eq!(
         answer["confirmAccountDeletion"]["userErrors"],
@@ -749,14 +715,14 @@ async fn an_unknown_deletion_token_is_token_invalid(pool: PgPool) {
 /// ´claim:deletion:a-superseded-link-is-token-invalid´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_superseded_deletion_link_is_token_invalid(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let first = requested_link(&rig, &alice, None).await;
     requested_link(&rig, &alice, None).await;
 
     let answer = confirm(&rig, &first, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
@@ -768,14 +734,14 @@ async fn a_superseded_deletion_link_is_token_invalid(pool: PgPool) {
 /// ´claim:deletion:a-cancelled-link-is-token-invalid´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_cancelled_deletion_link_is_token_invalid(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     cancel(&rig, &alice.token).await;
 
     let answer = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
@@ -788,7 +754,7 @@ async fn a_cancelled_deletion_link_is_token_invalid(pool: PgPool) {
 /// ´claim:deletion:an-unopened-link-dies-after-its-ttl´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unopened_deletion_link_dies_after_its_ttl(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     let lifetime: f64 = sqlx::query_scalar(
@@ -816,7 +782,7 @@ async fn an_unopened_deletion_link_dies_after_its_ttl(pool: PgPool) {
 
     let answer = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     let scheduled: Option<DateTime<Utc>> =
@@ -834,7 +800,7 @@ async fn an_unopened_deletion_link_dies_after_its_ttl(pool: PgPool) {
 /// ´claim:deletion:cancel-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn cancelling_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let answer = rig.gql_raw(None, CANCEL, json!({})).await;
     assert_eq!(transport_code(&answer), Some("UNAUTHENTICATED"), "{answer}");
 }
@@ -846,7 +812,7 @@ async fn cancelling_without_a_session_is_unauthenticated(pool: PgPool) {
 /// ´claim:deletion:cancel-ends-a-confirmed-deletion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn cancel_ends_a_confirmed_deletion_and_kills_its_link(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let link = requested_link(&rig, &alice, None).await;
     confirm(&rig, &link, None).await;
@@ -858,14 +824,14 @@ async fn cancel_ends_a_confirmed_deletion_and_kills_its_link(pool: PgPool) {
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
     let dead = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&dead, "confirmAccountDeletion"),
+        payload_codes(&dead["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
 
     let fresh = requested_link(&rig, &alice, None).await;
     let reconfirmed = confirm(&rig, &fresh, None).await;
     assert_eq!(
-        codes(&reconfirmed, "confirmAccountDeletion"),
+        payload_codes(&reconfirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -877,7 +843,7 @@ async fn cancel_ends_a_confirmed_deletion_and_kills_its_link(pool: PgPool) {
 /// ´claim:deletion:cancel-with-nothing-standing-is-a-no-op´
 #[sqlx::test(migrations = "../../migrations")]
 async fn cancel_with_nothing_standing_is_a_no_op(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let second_device = rig.log_in(&alice.email).await;
     let link = requested_link(&rig, &alice, None).await;
@@ -903,7 +869,7 @@ async fn cancel_with_nothing_standing_is_a_no_op(pool: PgPool) {
 /// ´claim:deletion:account-deletion-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn account_deletion_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let bob = member(&rig, "bob").await;
     let link = requested_link(&rig, &alice, None).await;
@@ -926,7 +892,7 @@ async fn account_deletion_is_viewer_only(pool: PgPool) {
 /// ´claim:deletion:account-deletion-reads-null-before-confirmation´
 #[sqlx::test(migrations = "../../migrations")]
 async fn account_deletion_reads_null_before_confirmation(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
     let link = requested_link(&rig, &alice, Some(true)).await;
@@ -944,7 +910,7 @@ async fn account_deletion_reads_null_before_confirmation(pool: PgPool) {
 /// ´claim:deletion:the-applicant-verb-needs-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn deleting_an_applicant_without_a_session_is_unauthenticated(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let answer = rig.gql_raw(None, DELETE_APPLICANT, json!({})).await;
     assert_eq!(transport_code(&answer), Some("UNAUTHENTICATED"), "{answer}");
 }
@@ -956,7 +922,7 @@ async fn deleting_an_applicant_without_a_session_is_unauthenticated(pool: PgPool
 /// ´claim:deletion:a-member-cannot-take-the-applicant-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_member_cannot_take_the_applicant_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let answer = rig
         .gql_raw(Some(&alice.token), DELETE_APPLICANT, json!({}))
@@ -977,7 +943,7 @@ async fn a_member_cannot_take_the_applicant_path(pool: PgPool) {
 /// ´claim:deletion:a-sent-registration-cannot-delete´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_sent_not_landed_applicant_cannot_delete(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -1027,7 +993,7 @@ async fn a_sent_not_landed_applicant_cannot_delete(pool: PgPool) {
 /// ´claim:deletion:a-registered-applicant-takes-the-member-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_registered_unvouched_applicant_takes_the_member_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -1044,7 +1010,7 @@ async fn a_registered_unvouched_applicant_takes_the_member_path(pool: PgPool) {
     let link = rig.mailer.latest_token_for(&noa.email);
     let confirmed = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -1058,7 +1024,7 @@ async fn a_registered_unvouched_applicant_takes_the_member_path(pool: PgPool) {
 /// ´claim:deletion:an-applicant-deletes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let login = rig
@@ -1160,7 +1126,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         )
         .await;
     assert_eq!(
-        codes(&refreshed, "refreshSession"),
+        payload_codes(&refreshed["refreshSession"]),
         vec!["REFRESH_TOKEN_INVALID"]
     );
     assert!(
@@ -1186,7 +1152,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
 /// ´claim:deletion:an-applicant-deletion-takes-its-carried-acts´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletion_takes_its_carried_acts(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     carry(
@@ -1265,7 +1231,7 @@ async fn an_applicant_deletion_takes_its_carried_acts(pool: PgPool) {
 /// ´claim:deletion:an-applicant-deletion-takes-its-device-locks´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletion_takes_its_device_locks(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     for _ in 0..2 {
@@ -1325,7 +1291,7 @@ async fn an_applicant_deletion_takes_its_device_locks(pool: PgPool) {
 /// ´claim:deletion:an-applicant-deletion-frees-its-email-and-handle´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletion_frees_its_email_and_handle(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let taken = register(&rig, noa.link, "noa").await;
@@ -1349,7 +1315,7 @@ async fn an_applicant_deletion_frees_its_email_and_handle(pool: PgPool) {
 /// ´claim:deletion:a-single-use-link-stays-used´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_single_use_link_stays_used_after_its_account_goes(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let usable = |link: Uuid| {
         let rig = &rig;
@@ -1390,11 +1356,11 @@ async fn a_single_use_link_stays_used_after_its_account_goes(pool: PgPool) {
 /// ´claim:deletion:after-landing-the-member-path-opens´
 #[sqlx::test(migrations = "../../migrations")]
 async fn after_landing_the_member_path_opens(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let vouch = approve(&rig, &mira, &noa).await;
-    sign(&rig, &mira.key, vouch).await;
+    rig.sign_staged(&mira.key, vouch).await;
     sign_registration(&rig, &noa).await;
     rig.close_and_ingest().await;
     assert_eq!(account_state(&rig, noa.id).await, "member");
@@ -1423,7 +1389,7 @@ async fn after_landing_the_member_path_opens(pool: PgPool) {
 /// ´claim:deletion:the-sweep-takes-ended-deletions´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_secret_sweep_takes_ended_deletions_and_keeps_the_standing_one(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let bob = member(&rig, "bob").await;
     let carol = member(&rig, "carol").await;
@@ -1463,17 +1429,11 @@ async fn the_secret_sweep_takes_ended_deletions_and_keeps_the_standing_one(pool:
         1
     );
     assert_eq!(
-        codes(
-            &confirm(&rig, &superseded, None).await,
-            "confirmAccountDeletion"
-        ),
+        payload_codes(&confirm(&rig, &superseded, None).await["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert_eq!(
-        codes(
-            &confirm(&rig, &standing, None).await,
-            "confirmAccountDeletion"
-        ),
+        payload_codes(&confirm(&rig, &standing, None).await["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -1527,7 +1487,7 @@ async fn approved_at(rig: &WireRig, token: &str) -> Value {
 /// ´claim:deletion:a-member-reads-the-by-link-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_member_reads_the_by_link_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     assert_eq!(deletion_path(&rig, &alice.token).await, "BY_LINK");
 }
@@ -1540,7 +1500,7 @@ async fn a_member_reads_the_by_link_path(pool: PgPool) {
 /// ´claim:deletion:a-registered-applicant-reads-the-by-link-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_registered_applicant_reads_the_by_link_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -1560,7 +1520,7 @@ async fn a_registered_applicant_reads_the_by_link_path(pool: PgPool) {
 /// ´claim:deletion:a-funded-unsent-applicant-reads-immediate´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_funded_unsent_applicant_reads_immediate(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE");
@@ -1597,7 +1557,7 @@ async fn a_funded_unsent_applicant_reads_immediate(pool: PgPool) {
 /// ´claim:deletion:an-unfunded-applicant-reads-the-immediate-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unfunded_applicant_reads_the_immediate_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "IMMEDIATE");
@@ -1613,7 +1573,7 @@ async fn an_unfunded_applicant_reads_the_immediate_path(pool: PgPool) {
 /// ´claim:deletion:a-lapsed-vouch-never-decides-the-deletion-path´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_lapsed_vouch_never_decides_the_deletion_path(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
 
     let noa = applicant(&rig, &mira, "noa").await;
@@ -1653,7 +1613,7 @@ async fn a_lapsed_vouch_never_decides_the_deletion_path(pool: PgPool) {
 /// ´claim:deletion:the-deletion-path-names-the-one-verb-that-answers´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_deletion_path_names_the_one_verb_that_answers(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
 
     assert_eq!(deletion_path(&rig, &mira.token).await, "BY_LINK");
@@ -1715,7 +1675,7 @@ async fn the_deletion_path_names_the_one_verb_that_answers(pool: PgPool) {
 /// ´claim:deletion:a-deletion-verb-rechecks-the-path-under-the-lock´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deletion_verb_rechecks_the_path_under_the_account_lock(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -1757,7 +1717,7 @@ async fn a_deletion_verb_rechecks_the_path_under_the_account_lock(pool: PgPool) 
 /// ´claim:deletion:the-deletion-path-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_deletion_path_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let alice = member(&rig, "alice").await;
     let bob = member(&rig, "bob").await;
 

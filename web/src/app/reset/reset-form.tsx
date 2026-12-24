@@ -22,24 +22,20 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { hasCode } from "@/lib/api/outcome";
 import { checkPasswordResetLink, confirmPasswordReset, requestPasswordReset } from "@/lib/api/auth-api";
+import { BREACHED, LENGTH_LINES, PASSWORD_HINT } from "@/lib/onboarding/password-lines";
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { buttonClassName } from "@/lib/ui/button";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine, formFaultLine } from "@/lib/ui/error-messages";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
 import { LinkCheckFault, linkFaultOf, type LinkFault } from "@/lib/ui2/link-check-fault";
 import { QuietNote } from "@/lib/ui2/quiet-note";
-import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 const SIGN_IN_ONLY =
   "This restores your sign-in only. Your key stays wherever it is — restoring the key is its own step, with your recovery code.";
-const LENGTH_LINES = {
-  short: "A password is at least 12 characters.",
-  long: "A password is at most 128 characters.",
-} as const;
-const BREACHED = "That password has turned up in a data breach — pick another one.";
 
 /** The reset family's registered prefix — Reset, ResetNew, ResetExpired (nodes.json `reset`, round 28). */
 const RESET: DataNode = { path: "reset" };
@@ -159,7 +155,7 @@ function ResetRequest() {
       case "failed":
         // An INTERNAL rides the errors array: answered (Reset.md:21), never
         // the no-answer line (Reset.md:19).
-        setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+        setFault(failedCallLine(outcome.cause));
         return;
     }
   };
@@ -261,7 +257,7 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
     else if (hasCode(outcome, "WEAK_PASSWORD")) setLine({ kind: "breach", text: BREACHED });
     else if (hasCode(outcome, "RATE_LIMITED")) setFault(RATE_LIMITED_LINE);
     // ResetNew.md:43 / :45 — an answered fault on the errors array is not "no answer".
-    else setFault(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
+    else setFault(formFaultLine(outcome));
   };
 
   return (
@@ -293,7 +289,7 @@ function ResetNew({ token, email, onExpired }: { token: string; email: string | 
             onChange={onPassword}
             autoComplete="new-password"
             enterKeyHint="next"
-            hint="At least 12 characters."
+            hint={PASSWORD_HINT}
             error={line?.text ?? null}
             node={part(RESET, "password")}
           />

@@ -18,7 +18,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { reshape } from "./crop";
+import { reshape } from "@/lib/ui2/media/crop";
 import {
   atRatio,
   encodeForUpload,

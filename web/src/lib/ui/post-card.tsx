@@ -60,13 +60,11 @@ import { RowLine } from "./row-line";
 import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   VeilPart,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "./post-media";
@@ -155,7 +153,6 @@ export function PostCard({
   authorTestId,
   stanceTestId,
   comments,
-  commentsHref,
   onOpenComments,
   onLinkCopied,
   opinions = 0,
@@ -220,8 +217,6 @@ export function PostCard({
   stanceTestId: string;
   /** The whole thread's count, off `Post.comments.totalCount`. */
   comments: number;
-  /** Where the count leads on a card with no thread to raise. */
-  commentsHref?: string;
   /** The count's ruled destination: the comments sheet, over this surface. */
   onOpenComments?: () => void;
   /** Says `Link copied` where the browser has no platform share sheet. */
@@ -715,9 +710,7 @@ export function PostCard({
           // thread opens the thread; the route is the fallback for a card
           // mounted where no sheet is (a link is still better than a control
           // that goes nowhere).
-          href={
-            detail || onOpenComments !== undefined ? undefined : (commentsHref ?? href)
-          }
+          href={detail || onOpenComments !== undefined ? undefined : href}
           onOpen={onOpenComments}
           testId={`${testId}-comments`}
           node={part(node, "actionRow.comments")}

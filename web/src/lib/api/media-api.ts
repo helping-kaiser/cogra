@@ -30,7 +30,7 @@ import { watchFreeze } from "@/lib/session/account-freeze";
 import { tokenStore } from "@/lib/session/token-store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { RESUMABLE_THRESHOLD_BYTES } from "@/lib/ui2/media/caps";
-import { OUTPUT_TYPE } from "@/lib/ui2/media/encode-image";
+import { OUTPUT_TYPE } from "@/lib/media/encode-image";
 import { createPartUploader, uploadsOrigin, UploadPartsError, type PartUploader } from "./part-uploader";
 import { failed, fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
 

@@ -17,8 +17,8 @@ import com.cogra.domain.references.CitingKind
 import com.cogra.domain.references.CitingRecord
 import com.cogra.domain.references.CitingView
 import com.cogra.domain.references.foldCitingArtifacts
+import com.cogra.domain.removal.removalMark
 import com.cogra.domain.saved.postTitle
-import com.cogra.domain.stance.removalMark
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.CitingRecordsQuery

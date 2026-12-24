@@ -23,6 +23,7 @@ import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.known
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.avatar.SETTLING_POLL_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -831,7 +832,7 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
 internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
     errors.any { it.code == ErrorCode.DISPLAY_NAME_RESERVED && it.field?.firstOrNull() == "displayName" } ->
         ProfileChangeOutcome.NameReserved
-    errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> ProfileChangeOutcome.WriteRule
+    isWriteRule(errors) -> ProfileChangeOutcome.WriteRule
     // ONE CHANGE IN FLIGHT (api-spec.md `PrepareProfileUpdateInput`): BAD_INPUT at
     // `input`, read against the standing profile before it is answered.
     errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("input") } ->

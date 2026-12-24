@@ -37,6 +37,7 @@ import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
@@ -45,8 +46,6 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { ContentRow } from "@/lib/ui2/content-row";
 import { InlineAction } from "@/lib/ui2/inline-action";
 
-/** The chronicle's load-more fault (design digest item 57; copy-voice). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 /** The first read with no answer: the house line's noun form (copy-voice *Faults by code*, round 25). */
 export const NOTIFICATIONS_FAULT = "Can't reach the server — notifications can't load right now.";
 

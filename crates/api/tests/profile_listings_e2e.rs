@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::WireRig;
+use rig::{WireRig, no_errors};
 
 const PREPARE_POST: &str = r#"mutation($input: PreparePostInput!) {
   preparePost(input: $input) {
@@ -79,10 +79,6 @@ async fn member(rig: &WireRig, handle: &str) -> Member {
     let (id, key) = rig.seed_member(handle, &email).await;
     let token = rig.log_in(&email).await;
     Member { id, key, token }
-}
-
-fn no_errors(payload: &Value) {
-    assert_eq!(payload["userErrors"], json!([]), "refused: {payload}");
 }
 
 /// A post signed through both device legs but not yet ordered: it stays

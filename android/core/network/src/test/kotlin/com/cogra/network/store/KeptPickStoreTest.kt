@@ -12,6 +12,7 @@ import com.cogra.domain.stance.StanceKind
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceTarget
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,9 +44,11 @@ class KeptPickStoreTest {
 
     private val file by lazy { File(tmp.newFolder(), "test.preferences_pb") }
 
-    private val store: EncryptedStore by lazy {
-        EncryptedStore(PreferenceDataStoreFactory.create(scope = scope) { file }, KeptPickCipher())
-    }
+    private val dataStore by lazy { PreferenceDataStoreFactory.create(scope = scope) { file } }
+
+    private val store: EncryptedStore by lazy { EncryptedStore(dataStore, KeptPickCipher()) }
+
+    private val health by lazy { StorageHealthImpl(dataStore) }
 
     private val tokens by lazy { TokenStoreImpl(store) }
 
@@ -117,5 +120,91 @@ class KeptPickStoreTest {
         kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
         IdentityStoreImpl(store, tokens).purgeCustodySet()
         assertThat(kept.list()).isEmpty()
+    }
+
+    /** A value this build cannot read back is no kept pick and never a fault, whatever shape the damage has. */
+    @Test
+    fun aDamagedValueReadsAsNoPicksAndTheReadWritesNothingAndMarksNoLoss() = runTest {
+        DAMAGED.forEachIndexed { i, damaged ->
+            val account = "acct-$i"
+            signIn(account)
+            store.put(keptPicksKey(account), damaged.encodeToByteArray())
+            val before = dataStore.data.first().asMap()
+
+            assertWithMessage(damaged).that(kept.list()).isEmpty()
+            assertWithMessage(damaged).that(dataStore.data.first().asMap()).isEqualTo(before)
+            assertWithMessage(damaged).that(store.get(keptPicksKey(account))?.decodeToString()).isEqualTo(damaged)
+            assertWithMessage(damaged).that(health.storageLost.first()).isFalse()
+        }
+    }
+
+    @Test
+    fun theLiveReadOfADamagedValueIsEmptyAndWritesNothingAndMarksNoLoss() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), DAMAGED.first().encodeToByteArray())
+        val before = dataStore.data.first().asMap()
+        assertThat(kept.watch().first()).isEmpty()
+        assertThat(dataStore.data.first().asMap()).isEqualTo(before)
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    /** The value stays in place: a later read, a fresh store over the same file and new damage all read alike. */
+    @Test
+    fun everyLaterReadOfADamagedValueIsEmptyAndMarksNoLoss() = runTest {
+        signIn("acct-1")
+        store.put(keptPicksKey("acct-1"), "not json".encodeToByteArray())
+        assertThat(kept.list()).isEmpty()
+        assertThat(kept.list()).isEmpty()
+        assertThat(KeptPickStoreImpl(store, tokens).list()).isEmpty()
+
+        store.put(keptPicksKey("acct-1"), "damaged anew".encodeToByteArray())
+        assertThat(kept.list()).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    /** What a write does to a damaged value, as it stands: a keep replaces it, a drop removes it. */
+    @Test
+    fun aKeepReplacesADamagedValueAndADropRemovesItUnmarked() = runTest {
+        signIn("acct-1")
+        val name = keptPicksKey("acct-1")
+        store.put(name, "not json".encodeToByteArray())
+        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
+        assertThat(kept.list().map { it.target }).containsExactly(post)
+
+        store.put(name, "not json".encodeToByteArray())
+        kept.drop(listOf(post), KeptFamily.OPINION)
+        assertThat(store.names(name)).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    /** Nothing kept, a readable list, and a row a newer build wrote are no loss of storage. */
+    @Test
+    fun anAbsentAReadableAndANewerBuildsValueMarkNoLoss() = runTest {
+        signIn("acct-1")
+        assertThat(kept.list()).isEmpty()
+        kept.drop(listOf(post), KeptFamily.OPINION)
+        kept.keep(post, StancePair(0.1, 0.1), KeptFamily.OPINION, StanceKind.POST)
+        assertThat(kept.list()).hasSize(1)
+
+        store.put(
+            keptPicksKey("acct-1"),
+            """[{"address":"node","id":"p","pDirected":0.1,"pInterest":0.1,"family":"LATER","keptAt":1}]"""
+                .encodeToByteArray(),
+        )
+        assertThat(kept.list()).isEmpty()
+        assertThat(kept.watch().first()).isEmpty()
+        assertThat(health.storageLost.first()).isFalse()
+    }
+
+    private companion object {
+        /** Not JSON, cut short, empty, the wrong shape, and a row without its parts. */
+        val DAMAGED = listOf(
+            "not json",
+            """[{"address":"node","id":"p"""",
+            "",
+            """{"rows":[]}""",
+            "null",
+            """[{"address":"node","id":"p"}]""",
+        )
     }
 }

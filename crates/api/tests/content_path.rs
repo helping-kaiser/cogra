@@ -8,14 +8,15 @@
 use api::content::{
     self, CommentDraft, CommentEditDraft, ContentError, License, PostDraft, PostEditDraft,
 };
-use api::l1::{L1Boundary, StandInBoundary};
 use common::envelope::CograContent;
 use common::l1::client::ActorKey;
-use l1_standin::{StandIn, StandInConfig};
 use postgres_store::staged::{self, PreSignedParts};
-use postgres_store::{content as content_store, genesis, mirror};
+use postgres_store::{content as content_store, mirror};
 use sqlx::PgPool;
 use uuid::Uuid;
+
+mod rig;
+use rig::service::{GC, STAGING, ServiceRig};
 
 /// The cursor a resolver hands back for entry `i` of a page: its place in
 /// the walk, its own id, and the walk's horizon.
@@ -26,9 +27,6 @@ fn cursor_at(
     content_store::ContentCursor::of(&page.items[i], page.horizon)
 }
 
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
-
 fn license() -> License {
     License {
         attribution: 1.0,
@@ -36,99 +34,7 @@ fn license() -> License {
     }
 }
 
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-}
-
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-        }
-    }
-
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal);
-        let parts = PreSignedParts::from(&pre);
-        let sealed = api::relay::submit_pre_signed(&self.boundary, &self.pool, id, parts)
-            .await
-            .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    async fn close_and_ingest(&self) {
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "confirm-side promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-    }
-
-    /// The first half of an ingestion pass alone (`ingest::ingest_pending`
-    /// up to its promotions): every epoch since the cursor mirrored and its
-    /// staged writes marked landed, and then the pass stops — as one does
-    /// when a later epoch's step fails, or the process ends, before the
-    /// confirm-side promotions run.
-    async fn close_and_mirror_unpromoted(&self) -> Vec<staged::PromotedWrite> {
-        self.standin.close_epoch().await.expect("closes");
-        let cursor = mirror::last_ingested_epoch(&self.pool)
-            .await
-            .expect("reads cursor");
-        let packages = self
-            .boundary
-            .epochs_since(cursor)
-            .await
-            .expect("reads epochs");
-        let mut promoted = Vec::new();
-        for package in &packages {
-            mirror::ingest_epoch(&self.pool, package)
-                .await
-                .expect("mirrors");
-            promoted.extend(
-                staged::promote_landed(&self.pool, package.epoch)
-                    .await
-                    .expect("promotes"),
-            );
-        }
-        promoted
-    }
-
+impl ServiceRig {
     /// Signs and relays one prepared content write, then runs a pass that
     /// marks it landed and stops before its promotion.
     async fn land_interrupted(&self, prepared: &content::PreparedContent, key: &ActorKey) {
@@ -200,7 +106,7 @@ impl Rig {
 /// ´claim:content:the-self-mark-is-witnessed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_self_mark_rides_the_signed_payload_into_the_display_row(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
 
     let prepared = content::prepare_post(
@@ -285,7 +191,7 @@ async fn a_self_mark_rides_the_signed_payload_into_the_display_row(pool: PgPool)
 /// ´claim:content:a-reason-needs-its-switch´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_self_mark_reconciles_its_switch_and_its_reason(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _key) = rig.funded_actor("alice").await;
 
     let draft = |sensitive: bool, reason: Option<&str>| PostDraft {
@@ -353,7 +259,7 @@ async fn a_self_mark_reconciles_its_switch_and_its_reason(pool: PgPool) {
 /// ´claim:content:a-title-stops-at-a-hundred-characters´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_title_is_capped_at_a_hundred_characters(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
 
     let draft = |title: &str| PostDraft {
@@ -435,7 +341,7 @@ async fn a_post_title_is_capped_at_a_hundred_characters(pool: PgPool) {
 /// ´claim:content:a-description-stops-at-five-hundred-characters´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_description_is_capped_at_five_hundred_characters(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let picture = galleries::asset(&rig.pool, actor, 7).await;
 
@@ -513,7 +419,7 @@ async fn a_post_description_is_capped_at_five_hundred_characters(pool: PgPool) {
 /// ´claim:content:a-words-post-carries-no-description´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_words_post_with_a_description_is_bad_input(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _key) = rig.funded_actor("alice").await;
     let picture = galleries::asset(&rig.pool, actor, 9).await;
 
@@ -580,7 +486,7 @@ async fn a_words_post_with_a_description_is_bad_input(pool: PgPool) {
 /// ´claim:content:a-words-edit-carries-no-description´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_words_edit_with_a_description_is_bad_input(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post = rig
         .post(actor, &key, "Salt maps", "Three weekends at low tide.")
@@ -623,7 +529,7 @@ async fn a_words_edit_with_a_description_is_bad_input(pool: PgPool) {
 /// ´claim:content:an-unchanged-edit-is-a-priced-act´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unchanged_post_edit_is_accepted_and_priced(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post_id = rig
         .post(actor, &key, "Salt maps", "Three weekends at low tide.")
@@ -699,7 +605,7 @@ async fn landed_leg(pool: &PgPool, prepared: &content::PreparedContent) -> mirro
 /// ´claim:content:a-pick-only-edit-is-a-version´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_pick_only_post_edit_lands_as_a_version_carrying_the_pick(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post_id = rig
         .post(actor, &key, "Salt maps", "Three weekends at low tide.")
@@ -766,7 +672,7 @@ async fn a_pick_only_post_edit_lands_as_a_version_carrying_the_pick(pool: PgPool
 /// ´claim:content:an-edit-pick-keeps-the-stance-range´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_edit_pick_out_of_range_is_bad_input(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post_id = rig.post(actor, &key, "Title", "Body").await;
 
@@ -806,7 +712,7 @@ async fn an_edit_pick_out_of_range_is_bad_input(pool: PgPool) {
 /// ´claim:content:a-zero-stance-creation-is-legal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_creation_at_the_zero_stance_prepares_and_lands(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
 
     let post = content::prepare_post(
@@ -877,7 +783,7 @@ async fn a_creation_at_the_zero_stance_prepares_and_lands(pool: PgPool) {
 /// ´claim:content:a-post-body-stops-at-five-thousand-characters´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_body_is_capped_at_five_thousand_characters(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
 
     let draft = |content: &str| PostDraft {
@@ -954,7 +860,7 @@ async fn a_post_body_is_capped_at_five_thousand_characters(pool: PgPool) {
 /// ´claim:content:a-comment-body-stops-at-two-thousand-characters´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_body_is_capped_at_two_thousand_characters(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post = rig.post(actor, &key, "Parent", "Words").await;
 
@@ -1030,7 +936,7 @@ async fn a_comment_body_is_capped_at_two_thousand_characters(pool: PgPool) {
 /// ´claim:content:a-sensitive-reason-stops-at-a-hundred-forty-characters´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_sensitive_reason_is_capped_at_a_hundred_forty_characters(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _key) = rig.funded_actor("alice").await;
 
     let draft = |reason: &str| PostDraft {
@@ -1087,7 +993,7 @@ async fn a_sensitive_reason_is_capped_at_a_hundred_forty_characters(pool: PgPool
 /// ´claim:content:a-landed-post-leaves-all-three-traces´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_lands_with_carriage_display_row_and_envelope_binding(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
 
     let prepared = content::prepare_post(
@@ -1193,7 +1099,7 @@ async fn a_post_lands_with_carriage_display_row_and_envelope_binding(pool: PgPoo
 /// ´claim:content:an-edit-is-a-whole-snapshot-chained-behind-the-last´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_edit_replaces_the_snapshot_and_appends_a_version(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post_id = rig.post(actor, &key, "Old title", "Old body").await;
 
@@ -1303,7 +1209,7 @@ async fn a_post_edit_replaces_the_snapshot_and_appends_a_version(pool: PgPool) {
 /// ´claim:content:edits-are-eligibility-checked-and-serialized´
 #[sqlx::test(migrations = "../../migrations")]
 async fn edit_eligibility_and_serialization_refuse(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let (bob, _bob_key) = rig.funded_actor("bob").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
@@ -1408,7 +1314,7 @@ async fn edit_eligibility_and_serialization_refuse(pool: PgPool) {
 /// ´claim:content:an-unsigned-edit-is-superseded´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unsigned_edit_is_superseded_by_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let edit = |title: &'static str| PostEditDraft {
@@ -1495,7 +1401,7 @@ async fn release_when_both_wait(pool: &PgPool, gate: sqlx::Transaction<'static, 
 /// left live and the one superseded. Both live is two signable records
 /// declaring the same parent: a branch, which neither advances the head
 /// (substrate.md §9).
-async fn live_and_superseded(rig: &Rig, ids: [Uuid; 2]) -> (Uuid, Uuid) {
+async fn live_and_superseded(rig: &ServiceRig, ids: [Uuid; 2]) -> (Uuid, Uuid) {
     let first = staged::load(&rig.pool, ids[0]).await.expect("loads").state;
     let second = staged::load(&rig.pool, ids[1]).await.expect("loads").state;
     match (first, second) {
@@ -1507,7 +1413,7 @@ async fn live_and_superseded(rig: &Rig, ids: [Uuid; 2]) -> (Uuid, Uuid) {
 
 /// The superseded staging can no longer be signed — the answer an edit
 /// prepared and then overtaken by a later one meets today.
-async fn assert_unsignable(rig: &Rig, id: Uuid, key: &ActorKey) {
+async fn assert_unsignable(rig: &ServiceRig, id: Uuid, key: &ActorKey) {
     let write = staged::load(&rig.pool, id).await.expect("loads");
     let pre = common::l1::proposal::PreSigned::sign(key, write.proposal);
     assert!(
@@ -1529,7 +1435,7 @@ async fn assert_unsignable(rig: &Rig, id: Uuid, key: &ActorKey) {
 /// ´claim:content:concurrent-post-edits-serialize´
 #[sqlx::test(migrations = "../../migrations")]
 async fn two_post_edits_prepared_at_once_leave_one_live(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let edit = |title: &'static str| PostEditDraft {
@@ -1574,7 +1480,7 @@ async fn two_post_edits_prepared_at_once_leave_one_live(pool: PgPool) {
 /// ´claim:content:concurrent-comment-edits-serialize´
 #[sqlx::test(migrations = "../../migrations")]
 async fn two_comment_edits_prepared_at_once_leave_one_live(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let (bob, bob_key) = rig.funded_actor("bob").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
@@ -1642,7 +1548,7 @@ async fn two_comment_edits_prepared_at_once_leave_one_live(pool: PgPool) {
 /// ´claim:content:comments-thread-under-comments-too´
 #[sqlx::test(migrations = "../../migrations")]
 async fn comments_thread_and_edit_on_posts_and_comments(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let (bob, bob_key) = rig.funded_actor("bob").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
@@ -1804,7 +1710,7 @@ async fn comments_thread_and_edit_on_posts_and_comments(pool: PgPool) {
 /// ´claim:content:the-listing-pages-by-keyset-both-ways´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_listing_pages_by_keyset_in_landing_order(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let mut ids = Vec::new();
     for i in 0..5 {
@@ -1859,7 +1765,7 @@ async fn the_listing_pages_by_keyset_in_landing_order(pool: PgPool) {
 /// ´claim:content:the-chain-head-follows-the-newest-edit´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_chain_head_tracks_the_newest_landed_edit(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("alice").await;
     let post_id = rig.post(actor, &key, "T", "B").await;
     let post = content_store::post(&rig.pool, post_id)
@@ -1929,7 +1835,7 @@ async fn the_chain_head_tracks_the_newest_landed_edit(pool: PgPool) {
 /// ´claim:content:the-chronicle-filters-compose-and-landing-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_chronicle_filters_compose_and_carriage_is_idempotent(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let (bob, bob_key) = rig.funded_actor("bob").await;
     let post_id = rig.post(alice, &alice_key, "T", "B").await;
@@ -2239,7 +2145,7 @@ mod galleries {
     /// ´claim:content:a-gallery-is-rebuildable-from-its-record´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_media_post_lands_with_its_manifest_and_its_junction_rows(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let (a, b) = (
             asset(&rig.pool, actor, 1).await,
@@ -2307,7 +2213,7 @@ mod galleries {
     /// ´claim:content:a-still-carries-equal-digests´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_still_carries_equal_rendition_and_upload_digests(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.funded_actor("alice").await;
         let a = asset(&rig.pool, actor, 4).await;
         let prepared = content::prepare_post(
@@ -2341,7 +2247,7 @@ mod galleries {
     /// ´claim:content:an-expired-edit-rolls-back-whole´
     #[sqlx::test(migrations = "../../migrations")]
     async fn an_expired_edit_rolls_back_the_words_and_the_gallery_together(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let (a, b, c) = (
             asset(&rig.pool, actor, 1).await,
@@ -2446,7 +2352,7 @@ mod galleries {
     /// ´claim:content:a-superseded-version-keeps-its-gallery´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_superseded_version_keeps_its_own_gallery(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let (a, b) = (
             asset(&rig.pool, actor, 1).await,
@@ -2500,7 +2406,7 @@ mod galleries {
     /// ´claim:content:a-comments-media-sits-beside-its-words´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_comment_carries_media_beside_its_words(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let post = rig.post(actor, &key, "Parent", "Words").await;
         let a = asset(&rig.pool, actor, 7).await;
@@ -2569,7 +2475,7 @@ mod galleries {
     /// ´claim:content:a-gallery-refuses-whole-and-names-its-offender´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_gallery_is_refused_whole_and_names_the_offending_entry(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.funded_actor("alice").await;
         let (stranger, _stranger_key) = rig.funded_actor("mallory").await;
         let mine = asset(&rig.pool, actor, 1).await;
@@ -2677,7 +2583,7 @@ mod galleries {
     /// ´claim:content:a-comments-gallery-is-bounded-lower´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_comment_gallery_stops_at_four(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let post = rig.post(actor, &key, "Parent", "Words").await;
         let mut five = Vec::new();
@@ -2718,7 +2624,7 @@ mod galleries {
     /// ´claim:content:a-poster-must-be-the-uploaders-own-still´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_poster_outside_the_rules_is_refused(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let stranger = rig.funded_actor("bob").await.0;
 
@@ -2783,7 +2689,7 @@ mod galleries {
     /// ´claim:content:a-video-is-the-whole-body´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_video_may_not_share_a_body_with_pictures(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
 
         let video = video_asset(&rig.pool, actor, 1).await;
@@ -2829,7 +2735,7 @@ mod galleries {
     /// ´claim:content:a-poster-is-a-placement-fact-an-edit-can-swap´
     #[sqlx::test(migrations = "../../migrations")]
     async fn an_edit_swaps_the_poster_without_touching_the_clip(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
 
         let video = video_asset(&rig.pool, actor, 1).await;
@@ -2894,7 +2800,7 @@ mod galleries {
     /// ´claim:content:a-comment-carries-a-video-at-half-the-budget´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_comments_video_is_capped_at_half_a_posts(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let post = rig.post(actor, &key, "Parent", "Words").await;
 
@@ -2946,7 +2852,7 @@ mod galleries {
     /// ´claim:content:a-posts-video-cap-is-enforced-too´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_video_past_a_posts_cap_is_refused(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.funded_actor("alice").await;
         let huge = sized_video_asset(&rig.pool, actor, 3, 101 * 1024 * 1024).await;
 
@@ -2972,7 +2878,7 @@ mod galleries {
     /// ´claim:content:a-body-is-words-or-media´
     #[sqlx::test(migrations = "../../migrations")]
     async fn a_post_body_is_words_or_media_and_never_both_or_neither(pool: PgPool) {
-        let rig = Rig::new(pool).await;
+        let rig = ServiceRig::new(pool);
         let (actor, key) = rig.funded_actor("alice").await;
         let a = asset(&rig.pool, actor, 1).await;
 
@@ -3055,7 +2961,7 @@ fn reply(target: Uuid, content: &str) -> CommentDraft {
 /// ´claim:content:a-stranded-post-is-promoted-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let prepared = content::prepare_post(
         &rig.pool,
@@ -3089,7 +2995,7 @@ async fn a_post_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPo
 
 /// A stranded draft for the cadence tests: a new post whose write a pass
 /// marked landed and never promoted, outside the driver under test.
-async fn strand_a_post(rig: &Rig, alice: Uuid, alice_key: &ActorKey) -> Uuid {
+async fn strand_a_post(rig: &ServiceRig, alice: Uuid, alice_key: &ActorKey) -> Uuid {
     let prepared = content::prepare_post(
         &rig.pool,
         &rig.boundary,
@@ -3113,7 +3019,7 @@ async fn strand_a_post(rig: &Rig, alice: Uuid, alice_key: &ActorKey) -> Uuid {
     prepared.node
 }
 
-async fn post_is_landed(rig: &Rig, node: Uuid) -> bool {
+async fn post_is_landed(rig: &ServiceRig, node: Uuid) -> bool {
     content_store::post(&rig.pool, node)
         .await
         .expect("reads")
@@ -3131,7 +3037,7 @@ async fn post_is_landed(rig: &Rig, node: Uuid) -> bool {
 /// ´claim:content:the-loop-checks-stranded-writes-on-epoch-passes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_loop_skips_stranded_checks_on_idle_passes_and_heals_on_the_next_epoch(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let start = std::time::Instant::now();
     let mut cadence = api::ingest::StrandedCadence::new(std::time::Duration::from_secs(60));
@@ -3178,7 +3084,7 @@ async fn the_loop_skips_stranded_checks_on_idle_passes_and_heals_on_the_next_epo
 /// ´claim:content:an-idle-loop-checks-stranded-writes-within-its-interval´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_idle_loop_heals_a_stranded_post_once_its_interval_passes(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let start = std::time::Instant::now();
     let interval = std::time::Duration::from_secs(60);
@@ -3205,7 +3111,7 @@ async fn an_idle_loop_heals_a_stranded_post_once_its_interval_passes(pool: PgPoo
 /// ´claim:content:a-stranded-post-edit-is-promoted-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_edit_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let first = content::prepare_post_edit(
@@ -3252,7 +3158,7 @@ async fn a_post_edit_left_pending_by_an_interrupted_pass_lands_on_the_next(pool:
 /// ´claim:content:a-stranded-comment-is-promoted-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let comment = content::prepare_comment(
@@ -3283,7 +3189,7 @@ async fn a_comment_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: P
 /// ´claim:content:a-stranded-comment-edit-is-promoted-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_edit_left_pending_by_an_interrupted_pass_lands_on_the_next(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let comment = content::prepare_comment(
@@ -3326,7 +3232,7 @@ async fn a_comment_edit_left_pending_by_an_interrupted_pass_lands_on_the_next(po
 /// stops before the promotion's insert branch writes the rows again.
 /// Returns that pass's landed writes, for an overlapping confirm.
 async fn land_after_expiry_interrupted(
-    rig: &Rig,
+    rig: &ServiceRig,
     prepared: &content::PreparedContent,
     key: &ActorKey,
 ) -> Vec<staged::PromotedWrite> {
@@ -3345,7 +3251,7 @@ async fn land_after_expiry_interrupted(
 /// dev CLI's pass beside the live loop. The passes must write the node's
 /// missing version, leaving it `rows` rows, and the overlap none more.
 async fn heal_twice_and_overlap(
-    rig: &Rig,
+    rig: &ServiceRig,
     landed: &[staged::PromotedWrite],
     (table, column, node): (&str, &str, Uuid),
     rows: i64,
@@ -3430,7 +3336,7 @@ async fn version_rows(pool: &PgPool, table: &str, column: &str, node: Uuid) -> i
 /// ´claim:content:an-unwritten-late-post-is-written-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let prepared = content::prepare_post(
         &rig.pool,
@@ -3485,7 +3391,7 @@ async fn a_post_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(
 /// ´claim:content:an-unwritten-late-post-edit-is-written-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_edit_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let edit = content::prepare_post_edit(
@@ -3515,7 +3421,7 @@ async fn a_post_edit_landing_after_expiry_left_unwritten_is_written_by_the_next_
 /// ´claim:content:an-unwritten-late-comment-is-written-by-the-next-pass´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_comment_landing_after_expiry_left_unwritten_is_written_by_the_next_pass(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, alice_key) = rig.funded_actor("alice").await;
     let post_id = rig.post(alice, &alice_key, "Title", "Body").await;
     let comment = content::prepare_comment(

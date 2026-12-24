@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.token.Space
 
 @Composable
@@ -50,7 +51,7 @@ fun EmptySignConfirm(
     vouchIn: Boolean = false,
 ) {
     val target = targetWords(targetLabel)
-    val busy = prompt.working && rememberSlowSignature(prompt.working)
+    val busy = rememberParticiple(prompt.working)
     // The scrim, Back and `Keep it` take the safe answer — and wait, as it
     // does, while the act signs.
     val keep = { if (!prompt.working) onDismiss() }

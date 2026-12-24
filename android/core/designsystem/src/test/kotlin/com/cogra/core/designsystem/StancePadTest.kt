@@ -47,6 +47,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -483,7 +484,7 @@ class StancePadTest {
     fun aWaitNotStartedByAHoldSaysSigningUnderTheFacePast200ms() {
         compose.mainClock.autoAdvance = false
         show(StanceControlState(standing = heldStanding, busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_row").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_row").assertTextEquals("Signing…")
@@ -1090,7 +1091,7 @@ class StancePadTest {
     fun setWaitsWithoutDimmingAndReadsSettingPast200ms() {
         compose.mainClock.autoAdvance = false
         show(open.copy(busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Set").assertIsEnabled()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Setting…").assertIsEnabled().performClick()
@@ -1477,7 +1478,7 @@ class StancePadTest {
     fun theAlternatesCommitReadsSigningPast200msInertNeverDimmed() {
         compose.mainClock.autoAdvance = false
         show(alternates.copy(standing = heldStanding, busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Sign it").assertIsEnabled()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Signing…").assertIsEnabled().performClick()

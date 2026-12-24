@@ -441,6 +441,27 @@ describe.each(LISTS)("a thread over $name", (list) => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  // ReplyKeyAbsent.md:17: the notice stood over this list's thread, so the
+  // restored key comes back to the list with that thread up.
+  it("is where the restore begun at the reply's door comes back to", async () => {
+    const view = await arrive(list, list.address);
+    await raise(list);
+    fireEvent.click(screen.getByTestId("comment-add"));
+    const restore = await screen.findByTestId("reply-door-restore");
+    const back = backFor(commentsOrigin("p1", "p1", list.via, true)).href;
+    expect(restore).toHaveAttribute("href", `/restore?from=${encodeURIComponent(back)}`);
+    fireEvent.click(restore);
+    view.unmount();
+    scroller.scrollTop = 0;
+
+    await arrive(list, back);
+    expect(isUp()).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+    expect(scroller.scrollTop).toBe(900);
+    expect(threadReads).toBe(1);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("is read again over the list where something was signed in it meanwhile", async () => {
     const back = await leaveThroughTheThread(list);
     releaseThread("p1");

@@ -28,6 +28,7 @@
 import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { buttonClassName } from "@/lib/ui/button";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { nameInText } from "@/lib/ui/names";
 import { NoticeBand } from "@/lib/ui/notice-band";
 import {
@@ -49,7 +50,7 @@ export function SeveranceConfirm({
   busy = false,
   slow = false,
   failed = false,
-  failedLine = "That didn't send. Try again.",
+  failedLine = NO_ANSWER_LINE,
   writeRule = false,
   axes = STANCE_AXES,
   onConfirm,

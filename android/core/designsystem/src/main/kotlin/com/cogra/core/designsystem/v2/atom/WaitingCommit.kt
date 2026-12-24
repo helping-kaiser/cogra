@@ -29,7 +29,8 @@ import kotlinx.coroutines.delay
 /**
  * How long a commit may go unanswered before its label swaps to the
  * present participle (copy-voice *Commits that wait*; seam 044 K4.3):
- * never within it, so a fast answer never flickers.
+ * never within it, so a fast answer never flickers. The ladder's `Loading…`
+ * stands after the same wait (design/readme.md "Loading").
  */
 const val PARTICIPLE_DELAY_MS = 200L
 

@@ -16,56 +16,12 @@
 
 import Link from "next/link";
 
-import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
+import { EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { formatStancePair } from "@/lib/ui/stance-format";
 import { SEVERED_LABEL } from "@/lib/ui/stance-readout";
 import { MonogramAvatar } from "./monogram-avatar";
-
-/**
- * The value as a readout (`StanceReadout.jsx` `StanceValue`): the face leads at
- * title-medium, the pair rides a `cg-exact` span that paints only in geek mode,
- * and the whole is ONE image whose name says both — the face's word and the
- * pair — in either mode, because nothing spoken may depend on a drawing
- * setting. The face goes through the choke point (`bundleReadout`), so 🤔 at
- * one zero and 🤷 at both are never a table face.
- */
-export function StanceValue({
-  pair,
-  zeroLabel = SEVERED_LABEL,
-  node,
-  testId,
-}: {
-  pair: StancePair;
-  zeroLabel?: string;
-  node?: DataNode;
-  testId?: string;
-}) {
-  const readout = bundleReadout(pair, zeroLabel);
-  const exact = formatStancePair(pair);
-  // Each part sets its role whole (`StanceValue`, round 28): the face
-  // title-medium, the pair body-small.
-  return (
-    <span
-      role="img"
-      aria-label={`${readout.label}, ${exact}`}
-      className="inline-flex flex-none items-center gap-1.5"
-      {...testAttributes(node, testId)}
-    >
-      <span aria-hidden="true" className="text-title-medium" {...testAttributes(part(node, "face"))}>
-        {readout.emoji}
-      </span>
-      <span
-        aria-hidden="true"
-        className="cg-exact whitespace-nowrap text-body-small text-on-surface-variant"
-        {...testAttributes(part(node, "exact"))}
-      >
-        {exact}
-      </span>
-    </span>
-  );
-}
+import { StanceValue } from "./stance-value";
 
 export function StanceRow({
   name,
@@ -127,7 +83,9 @@ export function StanceRow({
         )}
       </span>
       <StanceValue
-        pair={pair}
+        pDirected={pair.pDirected}
+        pInterest={pair.pInterest}
+        noShrink
         zeroLabel={severed ? SEVERED_LABEL : EMPTY_PICK_LABEL}
         node={part(node, "value")}
         testId={testId === undefined ? undefined : `${testId}-value`}

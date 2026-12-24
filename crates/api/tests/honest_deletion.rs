@@ -6,8 +6,8 @@
 //! reduced.
 
 use api::content::{self, License, PostDraft};
-use api::l1::{L1Boundary, StandInBoundary};
-use api::media::{AttachmentDraft, MediaAreas};
+use api::l1::L1Boundary;
+use api::media::AttachmentDraft;
 use api::prepare::{Gesture, Target};
 use api::redaction::{self, Redaction, RedactionError};
 use common::envelope::CograContent;
@@ -16,22 +16,16 @@ use common::l1::client::ActorKey;
 use common::l1::encoding::Encoder;
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{PreSigned, content_commitment, content_pre_digest};
-use l1_standin::{StandIn, StandInConfig};
 use postgres_store::staged::{self, PreSignedParts};
-use postgres_store::{content as content_store, genesis, media as media_store, mirror, retention};
+use postgres_store::{content as content_store, media as media_store, mirror, retention};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
-const REASON: &str = "user-account-deletion";
+mod rig;
+use rig::rows::asset;
+use rig::service::{GC, STAGING, ServiceRig};
 
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-    areas: MediaAreas,
-}
+const REASON: &str = "user-account-deletion";
 
 /// Every place a payload, its content nonce or its content salt can sit,
 /// for one act: carriage (payload, content nonce, salt, state), the staged
@@ -45,90 +39,7 @@ struct Copies {
     l1: Option<bool>,
 }
 
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-            areas: MediaAreas::in_memory(),
-        }
-    }
-
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = PreSigned::sign(key, write.proposal);
-        let sealed = api::relay::submit_pre_signed(
-            &self.boundary,
-            &self.pool,
-            id,
-            PreSignedParts::from(&pre),
-        )
-        .await
-        .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    async fn close_and_ingest(&self) {
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "confirm-side promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-    }
-
-    /// An image asset row of this author's, without the byte pipeline:
-    /// what binds it to a manifest is its digest.
-    async fn asset(&self, author: Uuid, fill: u8) -> Uuid {
-        let id = Uuid::new_v4();
-        media_store::insert(
-            &self.pool,
-            id,
-            author,
-            &[fill; 32],
-            "sha256",
-            &format!("{id}.webp"),
-            "image/webp",
-            1024,
-            &serde_json::json!({ "v": 1, "aspect_ratio": "4:5" }),
-            media_store::MediaScale::Post,
-        )
-        .await
-        .expect("asset row");
-        id
-    }
-
+impl ServiceRig {
     /// Prepares a post with the gallery, returning its staged write id
     /// and its act id. Nothing is signed. A post's body is words or
     /// media, so beside media the words go in the description.
@@ -261,7 +172,7 @@ fn unhex(v: &serde_json::Value) -> Vec<u8> {
 /// ´claim:redaction:no-copy-of-a-reduced-payload-remains´
 #[sqlx::test(migrations = "../../migrations")]
 async fn after_redaction_no_copy_of_a_reduced_payload_remains_anywhere(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Gone soon.", &[]).await;
     assert_eq!(
@@ -312,7 +223,7 @@ async fn after_redaction_no_copy_of_a_reduced_payload_remains_anywhere(pool: PgP
 /// ´claim:redaction:an-archived-unit-reproduces-its-witness´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_archived_unit_reproduces_its_records_witness(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (_, act_id) = rig
         .landed_post(actor, &key, "Kept for the record.", &[])
@@ -393,10 +304,10 @@ async fn an_archived_unit_reproduces_its_records_witness(pool: PgPool) {
 /// ´claim:redaction:an-archived-unit-references-its-media-by-both-digests´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_archived_unit_verifies_its_media_against_both_digests(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let a = rig.asset(actor, 0x11).await;
-    let b = rig.asset(actor, 0x22).await;
+    let a = asset(&rig.pool, actor, 0x11, "4:5").await;
+    let b = asset(&rig.pool, actor, 0x22, "4:5").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Two pictures.", &[a, b]).await;
     rig.redact(actor, &act_id).await;
 
@@ -449,7 +360,7 @@ async fn an_archived_unit_verifies_its_media_against_both_digests(pool: PgPool) 
 /// ´claim:redaction:the-unit-and-the-reduction-commit-together´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_archive_unit_and_the_reduction_commit_together_or_not_at_all(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Not yet.", &[]).await;
     sqlx::raw_sql(
@@ -501,7 +412,7 @@ async fn the_archive_unit_and_the_reduction_commit_together_or_not_at_all(pool: 
 /// ´claim:redaction:redaction-is-idempotent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reap_is_idempotent_on_accepted_acts(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Once.", &[]).await;
     rig.redact(actor, &act_id).await;
@@ -546,7 +457,7 @@ async fn the_reap_is_idempotent_on_accepted_acts(pool: PgPool) {
 async fn a_write_promoting_after_its_payload_was_reaped_lands_reduced_rather_than_failing(
     pool: PgPool,
 ) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (staged_id, act_id) = rig.prepare_post(actor, "In flight.", &[]).await;
     rig.sign_and_relay(staged_id, &key).await;
@@ -653,7 +564,7 @@ async fn wait_until_blocked_by(pool: &PgPool, holder: i32) {
 /// ´claim:redaction:a-redaction-racing-ingestion-ends-reduced´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redaction_racing_the_ingestion_of_its_act_ends_reduced_in_either_order(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (first_id, first) = rig.prepare_post(actor, "Promoted first.", &[]).await;
     rig.sign_and_relay(first_id, &key).await;
@@ -763,7 +674,11 @@ fn handle_payload(handle: &str) -> Vec<u8> {
 
 /// Lands an unchained Registration carrying a handle payload, as the
 /// admission does, returning its act id.
-async fn land_admission_shaped_registration(rig: &Rig, actor: Uuid, key: &ActorKey) -> String {
+async fn land_admission_shaped_registration(
+    rig: &ServiceRig,
+    actor: Uuid,
+    key: &ActorKey,
+) -> String {
     let prepared = api::prepare::prepare(
         &rig.boundary,
         &rig.pool,
@@ -800,7 +715,7 @@ async fn land_admission_shaped_registration(rig: &Rig, actor: Uuid, key: &ActorK
 /// ´claim:redaction:an-empty-payload-never-lands-reduced´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redacted_empty_payload_act_lands_with_no_carriage_and_unmarked(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let prepared = api::prepare::prepare(
         &rig.boundary,
@@ -856,7 +771,7 @@ async fn a_redacted_empty_payload_act_lands_with_no_carriage_and_unmarked(pool: 
 /// ´claim:redaction:a-reaped-post-stages-no-pending-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_post_reaped_before_its_staging_mints_no_pending_row(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (staged_id, act_id) = rig.prepare_post(actor, "Never shown.", &[]).await;
     let write = staged::load(&rig.pool, staged_id)
@@ -900,7 +815,7 @@ async fn a_post_reaped_before_its_staging_mints_no_pending_row(pool: PgPool) {
 /// ´claim:redaction:the-admission-handle-reaches-carriage´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_admission_registration_lands_its_handle_into_carriage(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let act_id = land_admission_shaped_registration(&rig, actor, &key).await;
     let carriage = content_store::act_payload(&rig.pool, &act_id)
@@ -919,7 +834,7 @@ async fn an_admission_registration_lands_its_handle_into_carriage(pool: PgPool) 
 /// ´claim:redaction:a-staged-only-payload-is-promoted-before-the-reap´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_handle_left_only_on_its_staged_row_is_promoted_before_the_reap(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let act_id = land_admission_shaped_registration(&rig, actor, &key).await;
     sqlx::query("DELETE FROM act_payloads WHERE act_id = $1")
@@ -953,10 +868,10 @@ async fn a_handle_left_only_on_its_staged_row_is_promoted_before_the_reap(pool: 
 /// ´claim:redaction:a-shared-asset-is-held-only-at-its-last-placement´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_shared_asset_stays_live_until_its_last_placement_is_redacted(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let shared = rig.asset(actor, 0x33).await;
-    let own = rig.asset(actor, 0x44).await;
+    let shared = asset(&rig.pool, actor, 0x33, "4:5").await;
+    let own = asset(&rig.pool, actor, 0x44, "4:5").await;
     let (_, first) = rig.landed_post(actor, &key, "First.", &[shared, own]).await;
     let (_, second) = rig.landed_post(actor, &key, "Second.", &[shared]).await;
 
@@ -983,10 +898,10 @@ async fn a_shared_asset_stays_live_until_its_last_placement_is_redacted(pool: Pg
 /// ´claim:redaction:a-hard-delete-releases-only-last-references´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_manual_hard_delete_removes_only_media_no_other_held_unit_references(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let shared = rig.asset(actor, 0x55).await;
-    let own = rig.asset(actor, 0x66).await;
+    let shared = asset(&rig.pool, actor, 0x55, "4:5").await;
+    let own = asset(&rig.pool, actor, 0x66, "4:5").await;
     let (_, first) = rig.landed_post(actor, &key, "First.", &[shared, own]).await;
     let (_, second) = rig.landed_post(actor, &key, "Second.", &[shared]).await;
     rig.redact(actor, &first).await;
@@ -1034,9 +949,9 @@ async fn a_manual_hard_delete_removes_only_media_no_other_held_unit_references(p
 /// ´claim:redaction:no-job-deletes-a-held-unit´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_integrity_unit_has_no_hold_expiry_and_no_job_deletes_it(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let picture = rig.asset(actor, 0x77).await;
+    let picture = asset(&rig.pool, actor, 0x77, "4:5").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Held.", &[picture]).await;
     rig.redact(actor, &act_id).await;
     assert_eq!(rig.units(&act_id).await[0].legal_hold_until, None);
@@ -1060,7 +975,7 @@ async fn an_integrity_unit_has_no_hold_expiry_and_no_job_deletes_it(pool: PgPool
 /// ´claim:redaction:a-reduced-row-survives-a-rebuild´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reduced_row_stays_reduced_through_a_mirror_rebuild(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Rebuilt.", &[]).await;
     rig.redact(actor, &act_id).await;
@@ -1091,7 +1006,7 @@ async fn a_reduced_row_stays_reduced_through_a_mirror_rebuild(pool: PgPool) {
 /// ´claim:redaction:a-carried-act-is-not-redacted´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_carried_act_is_refused_rather_than_redacted(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let (staged_id, act_id) = rig.prepare_post(actor, "Carried.", &[]).await;
     sqlx::query("UPDATE staged_writes SET state = 'carried', carried = TRUE WHERE id = $1")
@@ -1126,7 +1041,7 @@ async fn a_carried_act_is_refused_rather_than_redacted(pool: PgPool) {
 /// ´claim:redaction:an-interrupted-redaction-completes-on-retry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redaction_interrupted_before_the_substrate_drop_completes_on_retry(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let (staged_id, act_id) = rig.prepare_post(actor, "Interrupted.", &[]).await;
     rig.sign_and_relay(staged_id, &key).await;

@@ -91,6 +91,7 @@ import com.cogra.domain.content.isRevealed
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.removal.RemovalKind
 import com.cogra.domain.removal.marked
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.feature.content.R
 import com.cogra.feature.saved.LocalSavedHost
@@ -947,7 +948,7 @@ internal fun commentMenuRows(
     add(MenuRow(stringResource(R.string.content_menu_cite), tag(CommentMenuRow.Cite, "cite"), onCite))
     // A REMOVED COMMENT KEEPS ITS ⋮, its own menu less Edit and Remove
     // (ProfileCommentsRemovedMenuOwn.md:5); the reader's stays whole (ProfileComments.md:9).
-    if (own && !comment.removed) {
+    if (own && !comment.payloadRemoved) {
         add(MenuRow(stringResource(R.string.content_edit), tag(CommentMenuRow.Edit, "edit"), onEdit))
         add(MenuRow(stringResource(R.string.content_menu_remove), tag(CommentMenuRow.Remove, "remove"), onRemove))
     }

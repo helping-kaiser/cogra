@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { isStreamClip, streamClipsOf, streamFit, type StreamCandidate } from "./stream-clip";
+import { isStreamClip, streamFit, type StreamCandidate } from "./stream-clip";
 
 function clip(aspectRatio: string | null, extra: Partial<StreamCandidate> = {}): StreamCandidate {
   return {
@@ -48,14 +48,6 @@ describe("the stream's predicate (Reel.md:3)", () => {
       }),
     ).toBe(false);
     expect(isStreamClip({ __typename: "Post", attachments: [] })).toBe(false);
-  });
-
-  it("narrows a list in its own order", () => {
-    const a = { ...clip("9:16"), id: "a" };
-    const b = { ...clip("16:9"), id: "b" };
-    const c = { ...clip("3:4"), id: "c" };
-    const d = { ...clip("1:1"), id: "d" };
-    expect(streamClipsOf([c, b, d, a]).map((row) => (row as { id: string }).id)).toEqual(["c", "d", "a"]);
   });
 });
 

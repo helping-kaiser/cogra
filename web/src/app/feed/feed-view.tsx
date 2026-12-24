@@ -78,6 +78,7 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -294,8 +295,7 @@ export const NOTHING_HERE_YET = "Nothing here yet — write the first post.";
 /** An applicant's empty feed (Feed.md:31, ApplicantFeed.md:19): they cannot post, so the line alone. */
 export const NOTHING_HERE_YET_APPLICANT = "Nothing here yet.";
 const EMPTY: DataNode = { path: "feed.empty" };
-/** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
+/** The next page that did not arrive (Feed.md:25). */
 const MORE_FAULT: DataNode = { path: "feed.moreFault" };
 /** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
 export const MORE_LOADING_AFTER_MS = 200;

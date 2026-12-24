@@ -18,28 +18,14 @@
 
 package com.cogra.feature.content
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.StancePoint
-import com.cogra.core.designsystem.dataNode
-import com.cogra.core.designsystem.v2.atom.CograSheetHost
-import com.cogra.core.designsystem.v2.atom.CograSheetSurface
-import com.cogra.core.designsystem.v2.atom.EmptyState
-import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.StanceRow
-import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.stance.HeldOpinion
 import com.cogra.domain.valueOrNull
 
@@ -83,7 +69,6 @@ internal fun OpinionsSheet(
 }
 
 /** The sheet over [rows] as read: null while the read is out, empty when nobody holds an opinion. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OpinionsSheetContent(
     rows: List<HeldOpinion>?,
@@ -94,48 +79,22 @@ internal fun OpinionsSheetContent(
     node: DataNode? = null,
     testTag: String = "opinions_sheet",
 ) {
-    CograSheetHost(onDismissRequest = onDismiss) {
-        CograSheetSurface(
-            modifier = Modifier.heightIn(
-                max = sheetShareHeight(if (stacked) SHEET_DEFAULT_SHARE else SHEET_RAISED_SHARE),
-            ),
-            edgeToEdge = true,
-            stacked = stacked,
-            gap = 0.dp,
-            testTag = node?.tag ?: testTag,
-            handleTestTag = node?.div("dragHandle")?.tag,
-        ) {
-            SheetTitle(
-                text = stringResource(
-                    when (on) {
-                        OpinionsOn.Post -> R.string.content_opinions_title_post
-                        OpinionsOn.Comment -> R.string.content_opinions_title_comment
-                    },
-                ),
-                // The node is the heading box, its `0 24 8` inside it (`SheetTitle.jsx`).
-                modifier = Modifier
-                    .dataNode(node?.div("title"))
-                    .padding(start = Space.x6, end = Space.x6, bottom = Space.x2),
-            )
-            when {
-                rows == null -> Unit
-                rows.isEmpty() -> Box(
-                    Modifier.fillMaxWidth().padding(start = Space.x6, end = Space.x6, bottom = Space.x2),
-                ) {
-                    // PostOpinions.md:25, CommentOpinionsEmpty.md:7-9: the line alone, calm, never the error colour.
-                    EmptyState(
-                        testTag = "${testTag}_empty",
-                        modifier = Modifier.fillMaxWidth(),
-                        title = stringResource(R.string.content_opinions_empty),
-                        node = node?.div("empty")?.keyed("empty"),
-                    )
-                }
-                else -> LazyColumn(Modifier.fillMaxWidth()) {
-                    items(rows, key = { it.holderId }) { opinion ->
-                        OpinionRow(opinion, onDismiss, onOpenPerson, node, testTag)
-                    }
-                }
-            }
+    InboundSheetFrame(
+        rows = rows,
+        title = stringResource(
+            when (on) {
+                OpinionsOn.Post -> R.string.content_opinions_title_post
+                OpinionsOn.Comment -> R.string.content_opinions_title_comment
+            },
+        ),
+        empty = stringResource(R.string.content_opinions_empty),
+        onDismiss = onDismiss,
+        stacked = stacked,
+        node = node,
+        testTag = testTag,
+    ) { held ->
+        items(held, key = { it.holderId }) { opinion ->
+            OpinionRow(opinion, onDismiss, onOpenPerson, node, testTag)
         }
     }
 }

@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordRow
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
@@ -35,7 +35,7 @@ class ProfileReselectTest {
             profile = testProfile(id = "u1", handle = "ada"),
             own = true,
             tab = ProfileTab.EVERYTHING,
-            rows = List(ACTS) { RecordRow("r$it", Family.PUBLISH, true, "Act $it", null) },
+            rows = List(ACTS) { RecordRow("r$it", ActFamily.PUBLISH, true, "Act $it", null) },
         )
         compose.setContent {
             ProfileScreen(

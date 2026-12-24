@@ -33,8 +33,9 @@
 
 import type { CitingArtifactView, CitingTarget } from "@/lib/api/references-api";
 import { commentDoor, doorWithOrigin, postDoor } from "@/lib/references/row-door";
-import { postTitle } from "@/lib/saved/row-content";
-import { postPreview, removalMark } from "@/lib/stance/kept-preview";
+import { postTitle } from "@/lib/content/naming";
+import { removalMark } from "@/lib/content/removal";
+import { postPreview } from "@/lib/stance/kept-preview";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { BottomSheet, SHEET_DEFAULT, SHEET_RAISED } from "./bottom-sheet";

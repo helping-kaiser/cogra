@@ -11,15 +11,12 @@
 //! wrong end of a leg cannot pass.
 
 use api::content::{self, CommentDraft, License, PostDraft};
-use api::l1::{L1Boundary, StandInBoundary};
 use api::stance::{self, TargetRef};
 use axum::body::Body;
 use axum::http::Request;
 use common::l1::client::ActorKey;
 use http_body_util::BodyExt;
-use l1_standin::StandIn;
-use postgres_store::staged::{self, PreSignedParts};
-use postgres_store::{PgPool, genesis};
+use postgres_store::PgPool;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -27,9 +24,7 @@ use uuid::Uuid;
 
 mod rig;
 use rig::TestMailer;
-
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
+use rig::service::{STAGING, ServiceRig};
 
 fn license() -> License {
     License {
@@ -40,9 +35,7 @@ fn license() -> License {
 
 struct Chronicle {
     app: axum::Router,
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
+    service: ServiceRig,
 }
 
 impl Chronicle {
@@ -53,71 +46,21 @@ impl Chronicle {
             mailer,
             api::ratelimit::RateLimitConfig::unlimited(),
         );
-        let boundary = StandInBoundary(standin.clone());
         Self {
             app,
-            pool,
-            standin,
-            boundary,
+            service: ServiceRig::over(pool, standin),
         }
     }
 
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal);
-        let parts = PreSignedParts::from(&pre);
-        let sealed = api::relay::submit_pre_signed(&self.boundary, &self.pool, id, parts)
-            .await
-            .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    async fn close_and_ingest(&self) {
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "confirm-side promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-    }
-
     async fn land(&self, id: Uuid, key: &ActorKey) {
-        self.sign_and_relay(id, key).await;
-        self.close_and_ingest().await;
+        self.service.sign_and_relay(id, key).await;
+        self.service.close_and_ingest().await;
     }
 
     async fn post(&self, actor: Uuid, key: &ActorKey, title: &str) -> Uuid {
         let prepared = content::prepare_post(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             PostDraft {
@@ -140,8 +83,8 @@ impl Chronicle {
 
     async fn comment(&self, actor: Uuid, key: &ActorKey, target: Uuid) -> Uuid {
         let prepared = content::prepare_comment(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             CommentDraft {
@@ -164,8 +107,8 @@ impl Chronicle {
 
     async fn stance(&self, actor: Uuid, key: &ActorKey, target: Uuid, p_d: f64, p_i: f64) {
         let prepared = stance::prepare_stance(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             &TargetRef::Node(target),
@@ -296,8 +239,8 @@ struct Fixture {
 }
 
 async fn fixture(rig: &Chronicle) -> Fixture {
-    let (alice, alice_key) = rig.funded_actor("alice").await;
-    let (bob, bob_key) = rig.funded_actor("bob").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
+    let (bob, bob_key) = rig.service.funded_actor("bob").await;
     let post = rig.post(alice, &alice_key, "T").await;
     let comment = rig.comment(bob, &bob_key, post).await;
     rig.stance(bob, &bob_key, post, -0.5, 0.25).await;
@@ -599,7 +542,7 @@ async fn the_anchored_page_walks_both_ways(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unanchored_read_serves_an_empty_page(pool: PgPool) {
     let rig = Chronicle::new(pool).await;
-    let (alice, alice_key) = rig.funded_actor("alice").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
     let post = rig.post(alice, &alice_key, "T").await;
 
     let page = rig.gql(CONTENT_QUERY, json!({ "id": post })).await;
@@ -621,7 +564,7 @@ async fn an_unanchored_read_serves_an_empty_page(pool: PgPool) {
     let applicant = Uuid::new_v4();
     sqlx::query("INSERT INTO actors (id, kind, handle) VALUES ($1, 'user', 'applicant')")
         .bind(applicant)
-        .execute(&rig.pool)
+        .execute(&rig.service.pool)
         .await
         .expect("keyless actor row");
     let keyless = rig.gql(ACTOR_QUERY, json!({ "id": applicant })).await;
@@ -718,9 +661,9 @@ impl Chronicle {
     /// act per citation, and they land together.
     async fn land_all(&self, prepared: &content::PreparedContent, key: &ActorKey) {
         for write in &prepared.writes {
-            self.sign_and_relay(write.id, key).await;
+            self.service.sign_and_relay(write.id, key).await;
         }
-        self.close_and_ingest().await;
+        self.service.close_and_ingest().await;
     }
 
     async fn post_citing(
@@ -733,8 +676,8 @@ impl Chronicle {
         support: f64,
     ) -> Uuid {
         let prepared = content::prepare_post(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             PostDraft {
@@ -768,8 +711,8 @@ impl Chronicle {
         cites: Uuid,
     ) -> Uuid {
         let prepared = content::prepare_comment(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             CommentDraft {
@@ -813,9 +756,9 @@ impl Chronicle {
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_cited_side_reads_its_citations(pool: PgPool) {
     let rig = Chronicle::new(pool).await;
-    let (alice, alice_key) = rig.funded_actor("alice").await;
-    let (bob, bob_key) = rig.funded_actor("bob").await;
-    let (carol, carol_key) = rig.funded_actor("carol").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
+    let (bob, bob_key) = rig.service.funded_actor("bob").await;
+    let (carol, carol_key) = rig.service.funded_actor("carol").await;
 
     let older = rig.post(alice, &alice_key, "An older piece").await;
     let cited = rig
@@ -958,8 +901,8 @@ async fn the_cited_side_reads_its_citations(pool: PgPool) {
 impl Chronicle {
     async fn edit_post(&self, actor: Uuid, key: &ActorKey, post: Uuid, title: &str) {
         let prepared = content::prepare_post_edit(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             content::PostEditDraft {
@@ -979,8 +922,8 @@ impl Chronicle {
 
     async fn edit_comment(&self, actor: Uuid, key: &ActorKey, comment: Uuid, words: &str) {
         let prepared = content::prepare_comment_edit(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             content::CommentEditDraft {
@@ -998,8 +941,8 @@ impl Chronicle {
     /// The walk-back gesture: the whole batch signed, then one epoch.
     async fn sever(&self, actor: Uuid, key: &ActorKey, target: Uuid) -> usize {
         let batch = stance::prepare_severance(
-            &self.pool,
-            &self.boundary,
+            &self.service.pool,
+            &self.service.boundary,
             STAGING,
             actor,
             &TargetRef::Node(target),
@@ -1007,9 +950,9 @@ impl Chronicle {
         .await
         .expect("prepares severance");
         for write in &batch {
-            self.sign_and_relay(write.id, key).await;
+            self.service.sign_and_relay(write.id, key).await;
         }
-        self.close_and_ingest().await;
+        self.service.close_and_ingest().await;
         batch.len()
     }
 }
@@ -1050,8 +993,8 @@ fn acts(connection: &Value) -> Vec<String> {
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_genesis_filter_counts_posts_never_edits(pool: PgPool) {
     let rig = Chronicle::new(pool).await;
-    let (alice, alice_key) = rig.funded_actor("alice").await;
-    let (bob, bob_key) = rig.funded_actor("bob").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
+    let (bob, bob_key) = rig.service.funded_actor("bob").await;
     let first = rig.post(alice, &alice_key, "First").await;
     rig.post(alice, &alice_key, "Second").await;
     rig.edit_post(alice, &alice_key, first, "First, edited")
@@ -1162,8 +1105,8 @@ async fn the_genesis_filter_counts_posts_never_edits(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn every_record_a_walk_back_signed_reads_walk_back(pool: PgPool) {
     let rig = Chronicle::new(pool).await;
-    let (alice, alice_key) = rig.funded_actor("alice").await;
-    let (carol, carol_key) = rig.funded_actor("carol").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
+    let (carol, carol_key) = rig.service.funded_actor("carol").await;
     let held = rig.post(alice, &alice_key, "Held").await;
     let picked = rig.post(alice, &alice_key, "Picked").await;
 
@@ -1225,9 +1168,9 @@ async fn every_record_a_walk_back_signed_reads_walk_back(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_profile_figures_count_bundles_never_revisions(pool: PgPool) {
     let rig = Chronicle::new(pool).await;
-    let (alice, alice_key) = rig.funded_actor("alice").await;
-    let (bob, bob_key) = rig.funded_actor("bob").await;
-    let (carol, carol_key) = rig.funded_actor("carol").await;
+    let (alice, alice_key) = rig.service.funded_actor("alice").await;
+    let (bob, bob_key) = rig.service.funded_actor("bob").await;
+    let (carol, carol_key) = rig.service.funded_actor("carol").await;
     let post = rig.post(alice, &alice_key, "Held").await;
     for p_d in [0.2, 0.4, -0.1] {
         rig.stance(bob, &bob_key, alice, p_d, 0.5).await;

@@ -134,10 +134,10 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.hitTarget
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Space
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -391,12 +391,6 @@ data class StancePadVariant(
     /** The help ends with the two coaching lines, which stand nowhere else (:15). */
     val helpCoaching: Boolean = false,
 )
-
-/**
- * How long a signed act may stay unanswered before it says it is still
- * working — Set's `Setting…`, the row's `Signing…` (the failure pack).
- */
-const val SETTING_AFTER_MS = 200L
 
 /**
  * THE PAD PARKS 16dp ABOVE THE BOTTOM BAR where the surface has one, and
@@ -903,7 +897,7 @@ private fun rememberHeldSigning(state: StanceControlState, onHoldDefault: () -> 
  */
 @Composable
 private fun SpokenHoldWait(waiting: Boolean) {
-    val slow = rememberSlow(waiting)
+    val slow = rememberParticiple(waiting)
     if (!(waiting && slow)) return
     val words = stringResource(R.string.row_line_signing)
     Box(
@@ -971,7 +965,7 @@ private fun SlotLines(
     testTagPrefix: String,
     holdWait: Boolean,
 ) {
-    val slow = rememberSlow(state.busy)
+    val slow = rememberParticiple(state.busy)
     // One `Still settling` per card: the card's own, where its thing settles too (PadPendingReview.md:23).
     val settling = state.settling && !LocalCardSettling.current
     val marker: (@Composable () -> Unit)? =
@@ -1007,7 +1001,7 @@ private fun HoldRowLine(
     testTagPrefix: String,
     holdWait: Boolean,
     /** The wait's 200ms already counted by the control, for a line drawn in the card's slot. */
-    slow: Boolean = rememberSlow(state.busy),
+    slow: Boolean = rememberParticiple(state.busy),
 ) {
     when {
         holdWait -> Unit
@@ -1054,20 +1048,6 @@ private fun KeptLine(
         )
         settling -> PendingMarker(testTag = tag)
     }
-}
-
-/** Whether [busy] has stayed true past [SETTING_AFTER_MS] — the wait that earns words. */
-@Composable
-private fun rememberSlow(busy: Boolean): Boolean {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(busy) {
-        slow = false
-        if (busy) {
-            delay(SETTING_AFTER_MS)
-            slow = true
-        }
-    }
-    return busy && slow
 }
 
 /**
@@ -1577,7 +1557,7 @@ private fun PadCommitRow(
  */
 @Composable
 private fun SetButton(state: StanceControlState, explaining: Boolean, onCommit: () -> Unit, tag: String) {
-    val slow = rememberSlow(state.busy)
+    val slow = rememberParticiple(state.busy)
     val label = when {
         slow -> stringResource(R.string.stance_setting)
         state.failed && !state.busy -> stringResource(R.string.stance_retry)

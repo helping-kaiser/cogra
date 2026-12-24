@@ -29,11 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -46,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.NoticeBand
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.token.Space
-import kotlinx.coroutines.delay
 
 @Composable
 fun SeveranceConfirm(
@@ -63,7 +58,7 @@ fun SeveranceConfirm(
     targetLabel: String? = null,
 ) {
     val target = targetWords(targetLabel)
-    val busy = prompt.working && rememberSlowSignature(prompt.working)
+    val busy = rememberParticiple(prompt.working)
     // THE WAYS OUT ARE LOCKED WHILE IT SIGNS: `Keep it`, the scrim and Back
     // wait for the answer — locked, never dimmed.
     val keep = { if (!prompt.working) onDismiss() }
@@ -153,20 +148,6 @@ fun SeveranceConfirm(
 @Composable
 internal fun WriteRuleDialogLine(testTag: String) {
     NoticeBand(text = stringResource(R.string.stance_write_rule_dialog), testTag = testTag)
-}
-
-/** Whether a dialog's signing has stayed unanswered past [SETTING_AFTER_MS] — the walk-back's and the empty sign's. */
-@Composable
-internal fun rememberSlowSignature(working: Boolean): Boolean {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(working) {
-        slow = false
-        if (working) {
-            delay(SETTING_AFTER_MS)
-            slow = true
-        }
-    }
-    return slow
 }
 
 /**

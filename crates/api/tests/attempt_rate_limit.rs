@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 mod rig;
-use rig::WireRig;
+use rig::{WireRig, error_codes};
 
 fn class(per_minute: u32) -> ClassLimit {
     ClassLimit {
@@ -74,21 +74,10 @@ const WRITE: &str = r#"mutation {
   markNotificationsSeen(input: { through: "2026-01-01T00:00:00Z" }) { userErrors { code } }
 }"#;
 
-/// The codes of a response's transport errors.
-fn codes(response: &Value) -> Vec<String> {
-    response["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_owned())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 fn is_rate_limited(response: &Value) -> bool {
-    codes(response).iter().any(|code| code == "RATE_LIMITED")
+    error_codes(response)
+        .iter()
+        .any(|code| code == "RATE_LIMITED")
 }
 
 /// Each class refuses past its own minute limit with the in-band
@@ -117,7 +106,7 @@ async fn an_operation_of_each_class_is_refused_past_its_limit(pool: PgPool) {
             );
         }
         let refused = rig.gql_raw(Some(&token), document, json!({})).await;
-        assert_eq!(codes(&refused), ["RATE_LIMITED"], "{name}: {refused}");
+        assert_eq!(error_codes(&refused), ["RATE_LIMITED"], "{name}: {refused}");
         assert_eq!(refused["errors"][0]["message"], "rate limited; retry later");
     }
 }
@@ -145,7 +134,7 @@ async fn a_refused_terms_acceptance_records_nothing(pool: PgPool) {
             json!({}),
         )
         .await;
-    assert_eq!(codes(&refused), ["RATE_LIMITED"], "{refused}");
+    assert_eq!(error_codes(&refused), ["RATE_LIMITED"], "{refused}");
     let recorded: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auth_terms_acceptances")
         .fetch_one(&rig.pool)
         .await
@@ -173,7 +162,7 @@ async fn aliases_each_count(pool: PgPool) {
             json!({}),
         )
         .await;
-    assert_eq!(codes(&response), ["RATE_LIMITED"], "{response}");
+    assert_eq!(error_codes(&response), ["RATE_LIMITED"], "{response}");
     let answered = ["a", "b", "c", "d"]
         .iter()
         .filter(|alias| response["data"][**alias].is_object())
@@ -244,7 +233,7 @@ async fn the_charge_comes_before_the_display_name_check(pool: PgPool) {
         "the first attempt reaches the check: {checked}"
     );
     let refused = rig.gql_raw(Some(&token), update, reserved).await;
-    assert_eq!(codes(&refused), ["RATE_LIMITED"], "{refused}");
+    assert_eq!(error_codes(&refused), ["RATE_LIMITED"], "{refused}");
     assert!(refused["data"].is_null(), "{refused}");
 }
 
@@ -345,7 +334,7 @@ async fn an_upload_spends_one_attempt_at_the_door(pool: PgPool) {
     let third = rig
         .upload_media_raw(&token, &rig::photo_with_location())
         .await;
-    assert_eq!(codes(&third), ["RATE_LIMITED"], "{third}");
+    assert_eq!(error_codes(&third), ["RATE_LIMITED"], "{third}");
 }
 
 /// The upload rate limit is counted once per upload, at the door: with
@@ -372,7 +361,7 @@ async fn an_upload_counts_its_rate_limit_once_at_the_door(pool: PgPool) {
     let third = rig
         .upload_media_raw(&token, &rig::photo_with_location())
         .await;
-    assert_eq!(codes(&third), ["RATE_LIMITED"], "{third}");
+    assert_eq!(error_codes(&third), ["RATE_LIMITED"], "{third}");
 }
 
 /// A part of a resumable upload is one write: past the limit the part

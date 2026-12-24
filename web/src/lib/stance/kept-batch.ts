@@ -51,6 +51,7 @@ import {
   closedOfflineVerdict,
   dropDidntSignEntriesBefore,
   markDidntSignInFlight,
+  readFates,
   type DidntSignRetry,
   type DidntSignRow,
   type InFlightDidntSign,
@@ -296,9 +297,7 @@ async function closedAnswer(
   if (outcome.kind !== "failed") return "failed";
   const read = readFate;
   if (read === null || batch.staged === null || batch.staged.writeIds.length === 0) return "failed";
-  const fates: WriteFate[] = [];
-  for (const id of batch.staged.writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
-  return closedOfflineVerdict(fates);
+  return closedOfflineVerdict(await readFates(read, batch.staged.writeIds));
 }
 
 /**

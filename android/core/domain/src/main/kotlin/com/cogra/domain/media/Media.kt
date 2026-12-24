@@ -259,10 +259,6 @@ const val RESUMABLE_THRESHOLD_BYTES = 8L * 1024 * 1024
  */
 const val MAX_ALT_TEXT_CHARS = 1000
 
-/** Whether [text] is longer than a description's ruled cap. */
-fun isAltTextTooLong(text: String): Boolean =
-    com.cogra.domain.content.authoredLength(text) > MAX_ALT_TEXT_CHARS
-
 /**
  * The parent a clip is headed for (api-spec.md `MediaScale`).
  *

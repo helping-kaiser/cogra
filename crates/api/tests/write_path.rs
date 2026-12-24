@@ -4,60 +4,23 @@
 //! every refusal branch: formation, the write rule, bad signatures,
 //! out-of-order legs, lost seals, and the staged-write GC.
 
-use api::l1::{L1Boundary, StandInBoundary};
+use api::l1::L1Boundary;
 use api::prepare::{self, Gesture, PrepareError};
 use api::relay::{self, RelayError};
 use common::l1::Family;
 use common::l1::client::ActorKey;
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::PreSigned;
-use l1_standin::{StandIn, StandInConfig};
+use l1_standin::StandInConfig;
 use postgres_store::staged::{self, PreSignedParts, StagedState};
 use postgres_store::{genesis, mirror};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const GC: i64 = 8;
+mod rig;
+use rig::service::{GC, ServiceRig};
 
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-}
-
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-        }
-    }
-
-    /// A funded user with an actors row — the prepare path's author shape.
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
+impl ServiceRig {
     fn registration(&self, key: &ActorKey) -> Gesture {
         Gesture {
             author: key.address(),
@@ -74,36 +37,6 @@ impl Rig {
             node: None,
         }
     }
-
-    /// Runs the device's two signing steps against a prepared staged
-    /// write, leaving it relaying.
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = PreSigned::sign(key, write.proposal);
-        let sealed =
-            relay::submit_pre_signed(&self.boundary, &self.pool, id, PreSignedParts::from(&pre))
-                .await
-                .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    /// Closes the epoch and runs the ingestion pass.
-    async fn close_and_ingest(&self) -> api::ingest::IngestOutcome {
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "confirm-side promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-        outcome
-    }
 }
 
 /// The whole write path in order. Confirmation is asynchronous — the
@@ -114,7 +47,7 @@ impl Rig {
 /// ´claim:relay:the-five-steps-land-and-confirm´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_five_steps_land_a_record_and_confirm_the_staged_write(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
 
     let prepared = prepare::prepare(
@@ -173,7 +106,7 @@ async fn the_five_steps_land_a_record_and_confirm_the_staged_write(pool: PgPool)
 /// ´claim:relay:prepare-allocates-consecutively´
 #[sqlx::test(migrations = "../../migrations")]
 async fn prepare_allocates_consecutive_sequence_values(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     for expected_seq in 0..2u64 {
         let prepared = prepare::prepare(
@@ -198,7 +131,7 @@ async fn prepare_allocates_consecutive_sequence_values(pool: PgPool) {
 /// ´claim:relay:formation-faults-refuse-before-staging´
 #[sqlx::test(migrations = "../../migrations")]
 async fn prepare_refuses_a_malformed_gesture_before_staging(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
 
     let mut bad_params = rig.registration(&key);
@@ -239,7 +172,7 @@ async fn prepare_refuses_a_malformed_gesture_before_staging(pool: PgPool) {
 /// ´claim:relay:a-self-dependency-is-refused-before-staging´
 #[sqlx::test(migrations = "../../migrations")]
 async fn prepare_refuses_a_self_dependency_before_staging(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let mut gesture = rig.registration(&key);
     gesture.deps = vec![ActId::new(&key.address(), 0, Family::Registration).expect("act")];
@@ -273,7 +206,7 @@ async fn prepare_refuses_a_self_dependency_before_staging(pool: PgPool) {
 /// ´claim:relay:prepare-forms-the-canonical-dependency-list´
 #[sqlx::test(migrations = "../../migrations")]
 async fn prepare_forms_the_canonical_dependency_list(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let id = |s: &str| ActId::parse(s).expect("act");
     let (ten, nine, bob) = (
@@ -308,7 +241,7 @@ async fn prepare_forms_the_canonical_dependency_list(pool: PgPool) {
 /// ´claim:relay:an-unfunded-author-is-a-visible-state´
 #[sqlx::test(migrations = "../../migrations")]
 async fn prepare_surfaces_an_unfunded_author_as_a_write_rule_state(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let key = ActorKey::generate();
     let id = Uuid::new_v4();
     let mut conn = rig.pool.acquire().await.expect("conn");
@@ -340,7 +273,7 @@ async fn prepare_surfaces_an_unfunded_author_as_a_write_rule_state(pool: PgPool)
 /// ´claim:relay:a-bad-signature-leaves-the-write-retryable´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_bad_pre_signature_is_refused_and_the_device_can_retry(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let prepared = prepare::prepare(
         &rig.boundary,
@@ -380,7 +313,7 @@ async fn a_bad_pre_signature_is_refused_and_the_device_can_retry(pool: PgPool) {
 /// ´claim:relay:a-replay-is-answered-from-the-stored-seal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_lost_response_replays_the_stored_seal(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let prepared = prepare::prepare(
         &rig.boundary,
@@ -432,7 +365,7 @@ async fn a_lost_response_replays_the_stored_seal(pool: PgPool) {
 /// ´claim:relay:a-differing-resubmission-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_differing_resubmission_is_refused_not_answered(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let prepared = prepare::prepare(
         &rig.boundary,
@@ -474,7 +407,7 @@ async fn a_differing_resubmission_is_refused_not_answered(pool: PgPool) {
 /// ´claim:relay:approval-is-refused-out-of-order-or-unwitnessed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn approval_is_refused_out_of_order_and_on_a_bad_witness(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let prepared = prepare::prepare(
         &rig.boundary,
@@ -525,7 +458,7 @@ async fn approval_is_refused_out_of_order_and_on_a_bad_witness(pool: PgPool) {
 /// ´claim:relay:a-lost-seal-is-terminal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_seal_lost_before_storing_expires_the_write(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let prepared = prepare::prepare(
         &rig.boundary,
@@ -579,7 +512,7 @@ async fn a_seal_lost_before_storing_expires_the_write(pool: PgPool) {
 /// ´claim:relay:an-abandoned-write-is-collected´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_ingestion_pass_collects_writes_that_never_land(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let (walker_id, walker) = rig.funded_actor("walker").await;
 
@@ -620,7 +553,7 @@ async fn the_ingestion_pass_collects_writes_that_never_land(pool: PgPool) {
     ));
 }
 
-impl Rig {
+impl ServiceRig {
     async fn prepared_registration(&self, actor_id: Uuid, key: &ActorKey) -> Uuid {
         prepare::prepare(
             &self.boundary,
@@ -680,7 +613,7 @@ impl Rig {
 /// ´claim:relay:a-reused-content-nonce-never-reaches-the-host´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reused_content_nonce_is_refused_before_the_host_sees_the_act(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let first = rig.prepared_registration(actor_id, &key).await;
     let second = rig.prepared_registration(actor_id, &key).await;
@@ -735,7 +668,7 @@ async fn a_reused_content_nonce_is_refused_before_the_host_sees_the_act(pool: Pg
 /// ´claim:relay:a-failed-carriage-check-never-reaches-the-host´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_content_pair_failing_a_carriage_check_never_reaches_the_host(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let max = StandInConfig::default().max_payload_bytes;
     let cases: [(&str, Vec<u8>, Vec<u8>, bool); 4] = [
@@ -813,7 +746,7 @@ async fn a_content_pair_failing_a_carriage_check_never_reaches_the_host(pool: Pg
 /// ´claim:relay:the-host-never-holds-the-content-pair´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_host_never_holds_the_content_pair_of_an_api_write(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor_id, key) = rig.funded_actor("alice").await;
     let id = rig.prepared_registration(actor_id, &key).await;
     let write = staged::load(&rig.pool, id).await.expect("loads");

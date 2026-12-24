@@ -80,6 +80,7 @@ import { formatStancePair } from "@/lib/ui/stance-format";
 import { Button } from "@/lib/ui/button";
 import { PageHeader } from "@/lib/ui/page-header";
 import { part, type DataNode } from "@/lib/ui/data-node";
+import { NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { ContentRow } from "@/lib/ui2/content-row";
 import { FactRow } from "@/lib/ui2/fact-row";
 import { QuietNote } from "@/lib/ui2/quiet-note";
@@ -94,7 +95,6 @@ const at = (tail: string): DataNode => part(NODE, tail);
 const MOVED_ON = "The paths that carried it here have moved on.";
 const STILL_SETTLING = "Still settling — its paths count once it lands.";
 const OFFLINE = "Can't reach the server. Check your connection and try again.";
-const FAULT = "That didn't go through. Try again.";
 
 const TITLES = {
   entry: "Why this reached you",
@@ -258,7 +258,7 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
           // way back, under a cover that stands — never a substituted figure.
           <div className="flex items-center gap-3">
             <p role="alert" data-testid="feedEntry-fault" className="text-body-medium text-error">
-              {read.offline ? OFFLINE : FAULT}
+              {read.offline ? OFFLINE : NOT_THROUGH_LINE}
             </p>
             <Button testId="feedEntry-retry" variant="outline" size="sm" onClick={retry}>
               Retry

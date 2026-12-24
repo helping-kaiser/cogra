@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { POST_SHAPES } from "./aspect";
 import { fittedPicture, frameOf, reshape, stageOf, zoomBounds, type CropArea, type CropKind, type Size } from "./crop";
-import { sourceRect } from "./encode-image";
+import { sourceRect } from "@/lib/media/encode-image";
 
 const limit = (max: number, value: number) => Math.min(max, Math.max(0, value));
 

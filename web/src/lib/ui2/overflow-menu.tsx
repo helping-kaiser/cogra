@@ -18,8 +18,6 @@
 // NOTHING IN HERE TAKES `error` COLOURING. A destructive item is drawn like the
 // rest; the confirmation it opens is where the weight belongs.
 
-import { useState, type ReactNode } from "react";
-
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { BottomSheet, SheetItem } from "./bottom-sheet";
@@ -158,73 +156,5 @@ export function MenuSheet({
         ))}
       </div>
     </BottomSheet>
-  );
-}
-
-/**
- * The ⋮ and the sheet it opens, for a menu that is its own host.
- */
-export function OverflowMenu({
-  items,
-  ariaLabel,
-  testId,
-  trailing,
-  stacked = false,
-  node,
-  sheetNode,
-  sheetLabel = ariaLabel,
-}: {
-  items: readonly MenuItem[];
-  /** What the trigger is called, e.g. "More on this post". */
-  ariaLabel: string;
-  /**
-   * What the sheet is called, where its board names it apart from the trigger
-   * (`Post actions`, `Comment actions` — the menu boards' `BottomSheet`).
-   * Defaults to the trigger's name.
-   */
-  sheetLabel?: string;
-  /** Names the trigger, and is what the sheet's own id derives from. */
-  testId: string;
-  /** The registered node the TRIGGER is; it then names the trigger instead of `testId`. */
-  node?: DataNode;
-  /** The registered node the SHEET is (`postDetail.menuSheet`). */
-  sheetNode?: DataNode;
-  /** The dialogs and sheets the rows open, mounted beside the menu. */
-  trailing?: ReactNode;
-  /**
-   * This menu opens over another sheet rather than over the page — the
-   * comment's ⋮ over the comments thread (`CommentMenu.jsx`, design/readme.md:2364).
-   * A menu whose presenter is the plain page (a post's own ⋮, a feed card's)
-   * stays unstacked.
-   */
-  stacked?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-
-  // A menu with no rows is no menu. It cannot happen on genesis content, which
-  // always declares a license — but a redacted record has no license left, and
-  // a trigger that opens an empty sheet teaches the reader the card lies.
-  if (items.length === 0) return trailing ?? null;
-
-  return (
-    <>
-      <OverflowTrigger
-        ariaLabel={ariaLabel}
-        testId={testId}
-        node={node}
-        expanded={open}
-        onOpen={() => setOpen(true)}
-      />
-      <MenuSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        items={items}
-        ariaLabel={sheetLabel}
-        testId={`${testId}-sheet`}
-        node={sheetNode}
-        stacked={stacked}
-      />
-      {trailing}
-    </>
   );
 }

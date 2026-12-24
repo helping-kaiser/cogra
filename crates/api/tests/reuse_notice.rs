@@ -17,6 +17,7 @@ use uuid::Uuid;
 use api::ratelimit::RateLimitConfig;
 
 mod rig;
+use rig::MEMBER_PASSWORD;
 
 struct Rig {
     app: axum::Router,
@@ -144,10 +145,10 @@ async fn detect_reuse(rig: &Rig, refresh_token: &str) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_notice_rides_the_first_login_after_detection(pool: PgPool) {
     let rig = Rig::new(pool);
-    rig.seed_user("alice", "a@example.com", "a strong password")
+    rig.seed_user("alice", "a@example.com", MEMBER_PASSWORD)
         .await;
 
-    let clean = rig.log_in("a@example.com", "a strong password").await;
+    let clean = rig.log_in("a@example.com", MEMBER_PASSWORD).await;
     assert!(clean["data"]["logIn"]["reuseDetectedAt"].is_null());
     let refresh_token = clean["data"]["logIn"]["auth"]["refreshToken"]
         .as_str()
@@ -156,9 +157,9 @@ async fn the_notice_rides_the_first_login_after_detection(pool: PgPool) {
 
     detect_reuse(&rig, &refresh_token).await;
 
-    let notified = rig.log_in("a@example.com", "a strong password").await;
+    let notified = rig.log_in("a@example.com", MEMBER_PASSWORD).await;
     assert!(notified["data"]["logIn"]["reuseDetectedAt"].is_string());
-    let after = rig.log_in("a@example.com", "a strong password").await;
+    let after = rig.log_in("a@example.com", MEMBER_PASSWORD).await;
     assert!(after["data"]["logIn"]["reuseDetectedAt"].is_null());
 }
 
@@ -170,9 +171,9 @@ async fn the_notice_rides_the_first_login_after_detection(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refusal_never_carries_or_clears_the_notice(pool: PgPool) {
     let rig = Rig::new(pool);
-    rig.seed_user("alice", "a@example.com", "a strong password")
+    rig.seed_user("alice", "a@example.com", MEMBER_PASSWORD)
         .await;
-    let clean = rig.log_in("a@example.com", "a strong password").await;
+    let clean = rig.log_in("a@example.com", MEMBER_PASSWORD).await;
     let refresh_token = clean["data"]["logIn"]["auth"]["refreshToken"]
         .as_str()
         .expect("token")
@@ -187,6 +188,6 @@ async fn a_refusal_never_carries_or_clears_the_notice(pool: PgPool) {
     );
     assert!(refused["data"]["logIn"]["reuseDetectedAt"].is_null());
 
-    let notified = rig.log_in("a@example.com", "a strong password").await;
+    let notified = rig.log_in("a@example.com", MEMBER_PASSWORD).await;
     assert!(notified["data"]["logIn"]["reuseDetectedAt"].is_string());
 }

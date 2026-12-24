@@ -7,11 +7,8 @@
 // moves, no second design language. 360dp is mainstream android, so the
 // inequality is strict: AT 360 the wide layout stands.
 //
-// Measured the way `useAnchoredPlacement` measures a floating surface's
-// anchor (`use-anchored.ts`): a layout effect reads `window.innerWidth` on
-// mount, before the browser paints, and again on resize/orientation change.
-// There is no established `useMediaQuery`/breakpoints module in this app to
-// extend instead — this is the closest existing width-conditional idiom.
+// A layout effect reads `window.innerWidth` on mount, before the browser
+// paints, and again on resize/orientation change.
 
 import { useState } from "react";
 import { useMeasureEffect } from "./measure-effect";

@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { ENTRY_FULL, EntryHeadFull } from "@/lib/ui/entry-head";
-import { NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { PageHeader } from "@/lib/ui/page-header";
 
 /** The wash that stands under the 48px header; it grows with the header where that carries the deletion band. */
@@ -123,7 +123,7 @@ export function TaskPage({
 }
 
 /** The whole-act lines a credential form can say above its commit (copy-voice *Faults by code*). */
-export const NO_ANSWER = "That didn't send. Try again.";
+export const NO_ANSWER = NO_ANSWER_LINE;
 /** A real retry spent: sign-in, codes, links, password and the reset (copy-voice *Faults by code*). */
 export const RATE_LIMITED_LINE = "Too many tries. Wait a little, then try again.";
 /**

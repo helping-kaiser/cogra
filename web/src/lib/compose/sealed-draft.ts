@@ -23,6 +23,7 @@
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
+import { idbTransact } from "@/lib/idb-transact";
 import { tokenStore } from "@/lib/session/token-store";
 import {
   DRAFT_SCHEMA,
@@ -93,27 +94,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        let result: () => T;
-        try {
-          const transaction = db.transaction(STORE, mode);
-          result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the sealed draft transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the sealed draft", body);
 }
 
 /**

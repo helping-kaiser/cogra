@@ -104,14 +104,7 @@ async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let command = args.next().with_context(|| USAGE.to_string())?;
 
-    let database_url =
-        std::env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
-    let pool = postgres_store::connect(&database_url)
-        .await
-        .context("connecting to PostgreSQL")?;
-    postgres_store::run_migrations(&pool)
-        .await
-        .context("running Postgres migrations")?;
+    let pool = api::boot::database().await?;
 
     match command.as_str() {
         "publish" => {

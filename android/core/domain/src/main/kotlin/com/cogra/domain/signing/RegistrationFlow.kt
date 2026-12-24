@@ -5,6 +5,7 @@ package com.cogra.domain.signing
 
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.store.onAccountLeft
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,14 +63,7 @@ class RegistrationFlow(
         // never resets: a loop can only have been started by the new
         // session's own surfaces, and every switch passes through the
         // sign-out (or reuse-detected) token clear first.
-        scope.launch {
-            var current: String? = null
-            tokens.tokens.collect { pair ->
-                val previous = current
-                current = pair?.accountId
-                if (previous != null && current != previous) reset()
-            }
-        }
+        scope.onAccountLeft(tokens) { reset() }
     }
 
     /**

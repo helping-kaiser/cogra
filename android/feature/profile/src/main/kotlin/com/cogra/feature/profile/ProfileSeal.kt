@@ -58,7 +58,13 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
+import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
@@ -77,28 +83,21 @@ internal const val SIGNING_THE_CHANGE = "Signing the change…"
 internal const val SEAL_BACK = "Back"
 internal const val SEAL_RETRY = "Retry"
 internal const val SEAL_NOT_NOW = "Not now"
-internal const val SEAL_TRY_AGAIN = "Try again"
-internal const val SEAL_REPORT = "Report a problem"
 internal const val PUBLIC_RECORD_LINE =
     "Every change to your profile is signed in your name and stays in your public record."
 
 // The failure pack's words (copy-voice, *Faults by code*), the profile seals'
 // clause: they keep no draft (ProfileEditSeal.md:49, :53; AvatarSeal.md:41, :45).
-internal const val SEAL_OFFLINE_LINE = "That didn't send. Try again."
 
 /**
  * An answered refusal, and the device's own refusal read as one (copy-voice,
  * *One rule for a refused or failed act*).
  */
 internal const val SEAL_NOT_THROUGH_LINE = "That didn't go through. Try again."
-internal const val WRITE_RULE_TITLE = "You've reached the signing limit"
 internal const val WRITE_RULE_FACT =
     "Only so much can be signed in a short time. Nothing was signed."
 internal const val KEY_ABSENT_TITLE = "Your key isn't in this app"
 internal const val RESTORE_THE_KEY = "Restore the key"
-internal const val BUG_TITLE = "This shouldn't have happened"
-internal const val BUG_FACT =
-    "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it."
 
 /**
  * The write rule's "?" — its second paragraph the pad's reading for a seal, or
@@ -307,8 +306,8 @@ private fun SealFoot(
 /** `SealFaultBug`: `This shouldn't have happened` with `Try again`, `Report a problem` and `Not now`. */
 @Composable
 private fun BugFoot(tag: String, actions: ProfileSealActions) {
-    NoticePanel(title = BUG_TITLE, testTag = "${tag}_bug") {
-        NoticeLine(BUG_FACT)
+    NoticePanel(title = SEAL_BUG_TITLE, testTag = "${tag}_bug") {
+        NoticeLine(SEAL_BUG_FACT)
         CograButton(
             text = SEAL_TRY_AGAIN,
             onClick = actions.onSign,

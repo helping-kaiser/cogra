@@ -5,17 +5,7 @@
 // visual design, so this hits it once at the redesign rather than
 // twice.
 //
-// Two shapes share one visual: a plain chip that navigates to the
-// topic route (a chip on a post/comment card, or the composer's own
-// draft once submitted), and a REMOVABLE chip that also carries an "x"
-// (the composer's draft-before-send, or an own-content chip row's
-// remove gesture, D14). The two controls are SIBLINGS inside one
-// wrapper, never nested — a link inside a button (or vice versa) is
-// invalid HTML and unreachable by keyboard in a browser's own way.
-//
-// A draft chip navigates nowhere; instead its label is the button that
-// opens the tag's own parameter sliders (F6), which is why `onSelect`
-// and `href` are alternatives rather than companions.
+// It navigates to the topic's route, or stands inert where it has none.
 
 import Link from "next/link";
 
@@ -24,29 +14,15 @@ import { testAttributes, type DataNode } from "./data-node";
 export function TopicChip({
   name,
   href,
-  onRemove,
-  removeLabel,
-  onSelect,
-  selectLabel,
-  expanded,
   capped = false,
   here = false,
   testId,
   node,
-  removeNode,
 }: {
   /** The canonical name (hashtag.md §1) — displayed as `#name`. */
   name: string;
-  /** Omit for a draft chip not yet backed by a route (composer). */
+  /** Omit where the chip opens nothing (a detail's one-control line). */
   href?: string;
-  /** Present only for a removable chip. */
-  onRemove?: () => void;
-  removeLabel?: string;
-  /** Makes the label a button — a draft chip opening its sliders (F6). */
-  onSelect?: () => void;
-  selectLabel?: string;
-  /** Whether `onSelect`'s panel is open, for the label's `aria-expanded`. */
-  expanded?: boolean;
   /**
    * The one-line form `TopicsLine` uses: the label on one line, the chip
    * sized to it. It carries NO width ceiling — a chip that cannot fit its
@@ -62,12 +38,10 @@ export function TopicChip({
    * layer, nothing to focus, and a card's door passes it by. `capped` only.
    */
   here?: boolean;
-  /** Names the chip, and is what its controls' own ids derive from. */
+  /** Names the chip, and is what its link's own id derives from. */
   testId?: string;
   /** The registered node the chip is; it then names the chip instead of `testId`. */
   node?: DataNode;
-  /** The registered node the remove control is, likewise. */
-  removeNode?: DataNode;
 }) {
   const label = `#${name}`;
   if (capped) {
@@ -109,30 +83,8 @@ export function TopicChip({
         <Link href={href} data-testid={testId !== undefined ? `${testId}-link` : undefined}>
           {label}
         </Link>
-      ) : onSelect !== undefined ? (
-        <button
-          type="button"
-          aria-label={selectLabel ?? `Adjust ${label}`}
-          aria-expanded={expanded}
-          data-testid={testId !== undefined ? `${testId}-select` : undefined}
-          onClick={onSelect}
-          className="text-on-secondary-container"
-        >
-          {label}
-        </button>
       ) : (
         <span>{label}</span>
-      )}
-      {onRemove !== undefined && (
-        <button
-          type="button"
-          aria-label={removeLabel ?? `Remove ${label}`}
-          {...testAttributes(removeNode, testId !== undefined ? `${testId}-remove` : undefined)}
-          onClick={onRemove}
-          className="flex min-h-6 min-w-6 items-center justify-center rounded-full text-on-secondary-container"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
       )}
     </span>
   );

@@ -29,15 +29,15 @@ import {
   stageApplicant,
   type ApplicationView,
 } from "@/lib/api/invites-api";
-import { failed, refused, success, type Outcome } from "@/lib/api/outcome";
+import { failed, success, type Outcome } from "@/lib/api/outcome";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
-import { askAgain, firstIncomplete, intentOf } from "@/lib/compose/same-signing";
+import { askAgain, intentOf } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { DeviceRefusalError } from "@/lib/signing/device-refusal";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { expectation, stanceRecord } from "@/lib/signing/intent";
-import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
+import type { WriteSigner } from "@/lib/signing/write-signer";
+import { commitOutcomeOf, unreadOutcome } from "@/lib/stance/commit-outcome";
 import type { StancePair } from "@/lib/stance/model";
 import type {
   StanceBundle,
@@ -58,12 +58,12 @@ export const NO_STANDING: StanceBundle = {
   severance: { records: 0 },
 };
 
-/** Where a pick lands over nothing standing: the pick itself, as the fold reports it. */
 /** The tab's account changed under the approval: stopped, answered as a failure. */
 function accountChanged(): Outcome<never> {
   return failed(new Error("the tab's account changed before the approval was signed"));
 }
 
+/** Where a pick lands over nothing standing: the pick itself, as the fold reports it. */
 export function landingOver(pick: StancePair): StanceProjection {
   return {
     landing: pick,
@@ -146,12 +146,10 @@ function approvalData(
           expectation([stanceRecord(parked.node, parked.pick.pDirected, parked.pick.pInterest)]),
         );
         if (asked.kind === "unread") {
-          return asked.outcome.kind === "refused"
-            ? refused(asked.outcome.errors)
-            : failed(asked.outcome.kind === "failed" ? asked.outcome.cause : undefined);
+          return unreadOutcome(asked);
         }
         if (asked.kind === "signed") {
-          const outcome = outcomeOf(asked.results);
+          const outcome = commitOutcomeOf(asked.results);
           if (outcome.kind === "success") forgetLandedApproval(account, application.id);
           return outcome;
         }
@@ -178,7 +176,7 @@ function approvalData(
       });
       // Taken for the owner, and remembered for the owner's Retry: signed only under it.
       if (!still()) return accountChanged();
-      const outcome = outcomeOf(
+      const outcome = commitOutcomeOf(
         await signer.sign(
           prepared.value,
           expectation([stanceRecord(application.graphId, pick.pDirected, pick.pInterest)]),
@@ -202,24 +200,6 @@ function approvalData(
     commitBatch: async () => failed(new Error("an approval never signs in the kept picks' batch")),
     preview: async () => failed(new Error("an approval is never previewed in the kept picks' review")),
   };
-}
-
-/** What a vouch's results say the approval did. */
-function outcomeOf(results: readonly WriteResult[]): Outcome<StanceCommit> {
-  // An expiry beside a write still undecided is not the vouch's answer.
-  const incomplete = firstIncomplete(results);
-  if (incomplete !== undefined && incomplete.kind === "refused") {
-    return refused(incomplete.errors);
-  }
-  // A failed leg keeps its cause: an answered INTERNAL is not no answer.
-  if (incomplete !== undefined && incomplete.kind === "failed") return failed(incomplete.cause);
-  if (incomplete !== undefined && incomplete.kind === "rejectedByDevice") {
-    return failed(new DeviceRefusalError(incomplete.reason));
-  }
-  if (incomplete !== undefined) {
-    return failed(new Error(`staged write ${incomplete.id} did not complete: ${incomplete.kind}`));
-  }
-  return success({ records: results.length });
 }
 
 /** The approval pad on Invites: one application already in the reader's queue. */

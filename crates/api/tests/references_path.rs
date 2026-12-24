@@ -16,7 +16,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use api::l1::{L1Boundary, StandInBoundary};
 use api::loaders::NodeLoaders;
 use api::references::{
     self, MAX_LIVE_REFERENCES_PER_ARTIFACT, MAX_REFERENCES_PER_BATCH, ReferenceDraft,
@@ -25,15 +24,13 @@ use api::references::{
 use async_graphql::dataloader::{DataLoader, Loader};
 use common::l1::census::{Family, LegRole, leg_params};
 use common::l1::client::ActorKey;
-use l1_standin::{StandIn, StandInConfig};
 use postgres_store::references::{ReferenceView, references_of};
-use postgres_store::staged::{self, PreSignedParts};
-use postgres_store::{content as content_store, genesis, references as store_refs};
+use postgres_store::{content as content_store, references as store_refs};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
+mod rig;
+use rig::service::{STAGING, ServiceRig};
 
 fn license() -> api::content::License {
     api::content::License {
@@ -42,70 +39,7 @@ fn license() -> api::content::License {
     }
 }
 
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-}
-
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-        }
-    }
-
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
-    async fn sign_and_relay(&self, id: Uuid, key: &ActorKey) {
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal);
-        let parts = PreSignedParts::from(&pre);
-        let sealed = api::relay::submit_pre_signed(&self.boundary, &self.pool, id, parts)
-            .await
-            .expect("seals");
-        let host_key = self.boundary.host_public_key().await.expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-    }
-
-    async fn close_and_ingest(&self) {
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(
-            outcome.promotion_failures.is_empty(),
-            "promotion failed: {:?}",
-            outcome.promotion_failures
-        );
-    }
-
+impl ServiceRig {
     async fn post(&self, actor: Uuid, key: &ActorKey, title: &str) -> Uuid {
         let prepared = api::content::prepare_post(
             &self.pool,
@@ -201,7 +135,7 @@ fn draft(target: Uuid) -> ReferenceDraft {
 /// ´claim:references:the-batch-cap-is-a-whole-batch-fault´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reference_batch_cap_admits_ten_and_refuses_eleven(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let mut targets = Vec::new();
     for i in 0..MAX_REFERENCES_PER_BATCH + 1 {
@@ -249,7 +183,7 @@ async fn the_cap_is_checked_before_the_entries(pool: PgPool) {
 /// ´claim:references:an-unresolvable-target-names-its-entry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unresolvable_target_names_its_own_entry(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let real = rig.post(alice, &key, "real").await;
 
@@ -288,7 +222,7 @@ async fn a_standalone_unresolvable_target_names_the_bare_field(pool: PgPool) {
 /// ´claim:references:a-duplicate-target-in-a-batch-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn one_target_cited_twice_in_a_batch_is_refused(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let one = rig.post(alice, &key, "one").await;
     let two = rig.post(alice, &key, "two").await;
@@ -313,7 +247,7 @@ async fn one_target_cited_twice_in_a_batch_is_refused(pool: PgPool) {
 /// (´claim:references:an-artifact-cannot-cite-itself´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_artifact_cannot_cite_itself(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let post = rig.post(alice, &key, "post").await;
 
@@ -329,7 +263,7 @@ async fn an_artifact_cannot_cite_itself(pool: PgPool) {
 /// ´claim:references:an-absent-citing-artifact-names-its-field´
 #[sqlx::test(migrations = "../../migrations")]
 async fn citing_from_an_artifact_that_does_not_exist_names_the_artifact(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let target = rig.post(alice, &key, "target").await;
 
@@ -356,7 +290,7 @@ async fn citing_from_an_artifact_that_does_not_exist_names_the_artifact(pool: Pg
 /// ´claim:references:a-mentions-far-end-is-the-person´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_mention_resolves_its_target_to_a_profile(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, _) = rig.funded_actor("alice").await;
     let (bob, _) = rig.funded_actor("bob").await;
     let bob_address = rig.address(bob).await;
@@ -391,7 +325,7 @@ async fn a_mention_resolves_its_target_to_a_profile(pool: PgPool) {
 /// (´claim:references:a-citation-reads-back-as-authored´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_landed_citation_reads_back_at_the_parameters_it_was_authored_with(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -437,7 +371,7 @@ async fn a_landed_citation_reads_back_at_the_parameters_it_was_authored_with(poo
 /// ´claim:references:a-citation-carries-no-payload´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_citation_commits_an_empty_payload(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -563,7 +497,7 @@ async fn seed_standing_set(
 /// (´claim:references:the-standing-set-caps-at-fifty´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_standing_reference_cap_refuses_the_citation_past_fifty(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let artifact = rig.post(alice, &key, "carrier").await;
     let target = rig.post(alice, &key, "cited").await;
@@ -601,7 +535,7 @@ async fn the_standing_reference_cap_refuses_the_citation_past_fifty(pool: PgPool
 /// (´claim:references:the-standing-cap-counts-what-stands´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_netted_bundle_frees_a_slot_under_the_standing_reference_cap(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let artifact = rig.post(alice, &key, "carrier").await;
     let target = rig.post(alice, &key, "cited").await;
@@ -635,7 +569,7 @@ async fn a_netted_bundle_frees_a_slot_under_the_standing_reference_cap(pool: PgP
 /// ´claim:references:the-standing-cap-is-per-author´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_standing_reference_cap_counts_only_the_citing_authors_own_set(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let (bob, _) = rig.funded_actor("bob").await;
     let artifact = rig.post(alice, &key, "carrier").await;
@@ -804,7 +738,7 @@ async fn a_third_party_citation_is_not_folded_into_the_authors(pool: PgPool) {
 /// ´claim:references:a-staged-citation-shows-to-its-author-alone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_pending_citation_shows_only_in_the_pending_inclusive_view(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -914,7 +848,7 @@ async fn the_bundle_read_returns_raw_unclipped_sums(pool: PgPool) {
 /// ´claim:references:withdrawal-costs-the-netting-batch´
 #[sqlx::test(migrations = "../../migrations")]
 async fn withdrawal_stages_the_counter_records_that_net_the_bundle(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -990,7 +924,7 @@ async fn withdrawal_stages_the_counter_records_that_net_the_bundle(pool: PgPool)
 /// ´claim:references:the-quoted-cost-is-the-staged-batch´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_served_withdrawal_cost_is_the_batch_the_prepare_stages(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -1032,7 +966,7 @@ async fn the_served_withdrawal_cost_is_the_batch_the_prepare_stages(pool: PgPool
 /// (´claim:references:the-quoted-cost-is-the-staged-batch´)
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_default_citation_quotes_a_one_act_withdrawal(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -1092,7 +1026,7 @@ impl Loader<String> for CountingPostLoader {
 /// ´claim:references:concurrent-reads-batch-into-one-call´
 #[sqlx::test(migrations = "../../migrations")]
 async fn concurrent_target_resolutions_reach_the_loader_as_one_batch(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let mut nodes = Vec::new();
     for i in 0..8 {
@@ -1136,7 +1070,7 @@ async fn concurrent_target_resolutions_reach_the_loader_as_one_batch(pool: PgPoo
 /// ´claim:references:a-loader-is-silent-about-what-is-not-there´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_node_loaders_answer_for_what_exists_and_stay_silent_otherwise(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let post = rig.post(alice, &key, "one").await;
     let node = rig.node_of(post).await;
@@ -1189,7 +1123,7 @@ async fn the_node_loaders_answer_for_what_exists_and_stay_silent_otherwise(pool:
 /// ´claim:references:withdrawing-nothing-is-refused´
 #[sqlx::test(migrations = "../../migrations")]
 async fn withdrawing_an_absent_citation_is_refused(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;
@@ -1277,7 +1211,7 @@ async fn the_batched_count_is_the_length_of_each_artifacts_list(pool: PgPool) {
 /// ´claim:references:the-count-takes-the-lists-view´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_count_takes_the_pending_view_the_list_takes(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (alice, key) = rig.funded_actor("alice").await;
     let carrier = rig.post(alice, &key, "carrier").await;
     let cited = rig.post(alice, &key, "cited").await;

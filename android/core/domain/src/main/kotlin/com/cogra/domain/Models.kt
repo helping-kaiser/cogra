@@ -962,13 +962,6 @@ data class LicenseChoice(
          * carries no downstream obligation whatever. CoGra's default.
          */
         val PublicDomain = LicenseChoice(0.0, 0.0)
-
-        /**
-         * The degrees CoGra publishes a reading for. The composer
-         * offers these and nothing between them — a degree with no
-         * published reading is a term no reader could check.
-         */
-        val TIERS = listOf(0.0, 0.5, 1.0)
     }
 }
 
@@ -1056,6 +1049,9 @@ sealed interface RecordLink {
     data class ToComment(val postId: String, val commentId: String) : RecordLink
 }
 
+/** The families an actor's chronicle tells apart; [OTHER] is every one it has no words for. */
+enum class ActFamily { PUBLISH, REVIEW, REGISTRATION, OPINION, AFFINITY, TAG, REFERENCE, OTHER }
+
 /**
  * One row of an actor's chronicle — the `User.chronicle` read rendered
  * as an honest labelled history (roadmap "Slice 2.1"). The label derives
@@ -1072,7 +1068,7 @@ data class RecordRow(
      * row by key.
      */
     val id: String,
-    val family: Family,
+    val family: ActFamily,
     /** True when the record minted its node (created), false on updates. */
     val genesis: Boolean,
     val snippet: String?,

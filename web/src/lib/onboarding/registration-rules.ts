@@ -58,10 +58,6 @@ export function handleValid(handle: string): boolean {
   );
 }
 
-export function passwordValid(password: string): boolean {
-  return password.length >= PASSWORD_MIN_CHARS;
-}
-
 /**
  * The address check is the browser's own `<input type="email">` check —
  * the WHATWG HTML standard's "valid email address" — asked of a detached

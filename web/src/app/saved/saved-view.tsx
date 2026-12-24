@@ -55,6 +55,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
@@ -94,9 +95,6 @@ export const SHOW_EVERYTHING = "Show everything";
 
 /** Saved.jsx: the field's placeholder, naming the list it searches. */
 export const SEARCH_WHAT_YOU_SAVED = "Search what you saved";
-
-/** The chronicle's load-more fault (design digest item 57; Saved.md). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** How long the field waits for typing to settle before Saved narrows. */
 export const SAVED_SEARCH_DEBOUNCE_MS = 250;

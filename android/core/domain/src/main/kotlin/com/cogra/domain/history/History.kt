@@ -12,8 +12,8 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileView
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.saved.CommentTarget
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
 import com.cogra.domain.saved.firstLine
 import com.cogra.domain.saved.postTitle
 import com.cogra.domain.saved.redacted

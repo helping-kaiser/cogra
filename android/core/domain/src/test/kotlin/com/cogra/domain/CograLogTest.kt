@@ -44,6 +44,18 @@ class CograLogTest {
         ).inOrder()
     }
 
+    /** A parser's message quotes its input, so a fault is named by its classes alone. */
+    @Test
+    fun faultClassesNameTheChainAndNoneOfItsWords() {
+        val fault = IllegalStateException("seed-secret", java.io.IOException("token-secret"))
+        assertThat(fault.faultClasses()).isEqualTo("IllegalStateException by IOException")
+
+        // A chain that closes on itself still ends.
+        val outer = IllegalStateException("a")
+        outer.initCause(IllegalStateException("b", outer))
+        assertThat(outer.faultClasses().split(" by ")).hasSize(4)
+    }
+
     @Test
     fun uninstallPutsItBack() {
         CograLog.install { _, _, _ -> error("should not be reached") }

@@ -2,6 +2,7 @@ package com.cogra.feature.content.reply
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
@@ -626,9 +627,6 @@ class CommentEditViewModel @Inject constructor(
 
         /** The comment pager's square: a comment clip's face is cut to it (CoverCrop.md). */
         private const val COMMENT_SQUARE = 1f
-
-        /** How long a signing may go unanswered before the foot says the network is slow. */
-        const val SLOW_SIGNING_MS = 5_000L
 
         // The one message still carried as prose: `refusal` is also the
         // channel the server's own words arrive on, so moving this to a

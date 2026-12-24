@@ -5,6 +5,7 @@
 package com.cogra.domain.stance
 
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.removal.removalMark
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

@@ -42,3 +42,25 @@ export function RefusedFileRow({
     </div>
   );
 }
+
+/** The files an edit's add control turned away, each its row, until dismissed. */
+export function RefusedFileList({
+  refusals,
+  onDismiss,
+  testIdPrefix,
+}: {
+  refusals: readonly PickRefusal[];
+  onDismiss: (id: string) => void;
+  testIdPrefix: string;
+}) {
+  if (refusals.length === 0) return null;
+  return (
+    <ul data-testid={`${testIdPrefix}-refusals`} className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {refusals.map((one) => (
+        <li key={one.id}>
+          <RefusedFileRow refusal={one} onDismiss={() => onDismiss(one.id)} testIdPrefix={testIdPrefix} />
+        </li>
+      ))}
+    </ul>
+  );
+}

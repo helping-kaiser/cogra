@@ -23,6 +23,7 @@ package com.cogra.feature.content.edit
 
 import com.cogra.core.designsystem.v2.compose.PickedPicture
 import com.cogra.core.designsystem.v2.media.CropFraming
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.media.CropSpec
@@ -30,7 +31,6 @@ import com.cogra.domain.signing.KnownMedia
 import com.cogra.feature.content.toItem
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.PickedAsset
-import com.cogra.feature.content.wizard.formatDuration
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.toFraming
 
@@ -243,7 +243,7 @@ data class EditGallery(
                 is EditPicture.Kept -> PickedPicture(
                     item = picture.asset.toItem(),
                     described = picture.altText.isNotBlank(),
-                    duration = picture.asset.durationMs?.let { formatDuration(it) },
+                    duration = picture.asset.durationMs?.let { formatRunningTime(it) },
                 )
                 is EditPicture.Added -> listOf(picture.asset).pickedPictures(framingOf).single()
             }

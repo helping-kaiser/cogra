@@ -34,7 +34,7 @@ export function cutsContent(element: HTMLElement): boolean {
  * ellipsis) hides any of its text: its scroll width passes its box, by the
  * same whole-pixel rounding as {@link cutsContent}.
  */
-export function cutsLine(element: HTMLElement): boolean {
+export function overflowsLine(element: HTMLElement): boolean {
   return element.scrollWidth - element.clientWidth > 1;
 }
 
@@ -57,7 +57,7 @@ export function useClampFold(
   const holdClamped = useCallback((next: HTMLElement | null) => setElement(next), []);
 
   const measure = useCallback(() => {
-    setFolds(element !== null && (shape === "line" ? cutsLine(element) : cutsContent(element)));
+    setFolds(element !== null && (shape === "line" ? overflowsLine(element) : cutsContent(element)));
   }, [element, shape]);
 
   useMeasureEffect(() => {

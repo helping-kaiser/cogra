@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   answerLost,
@@ -34,6 +34,39 @@ const rateLimitedError = () =>
   new CombinedGraphQLErrors({
     errors: [{ message: "too many attempts", extensions: { code: "RATE_LIMITED" } }],
   });
+
+describe("the line a failed call leaves", () => {
+  const lines = async (run: () => unknown) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await run();
+    const said = warn.mock.calls.map((args) => args.join(" "));
+    warn.mockRestore();
+    return said;
+  };
+
+  it("names the error's class and the API's codes, never what they carry", async () => {
+    const answered = new CombinedGraphQLErrors({
+      errors: [{ message: "secret-token", extensions: { code: "INTERNAL" } }],
+    });
+    expect(await lines(() => fetchOutcome(() => Promise.reject(new TypeError("secret-token"))))).toEqual([
+      "cogra: an API call failed (TypeError)",
+    ]);
+    expect(await lines(() => fetchOutcome(async () => ({ data: undefined, error: answered })))).toEqual([
+      "cogra: an API call failed (CombinedGraphQLErrors INTERNAL)",
+    ]);
+    expect(await lines(() => fetchOutcome(async () => ({ data: undefined })))).toEqual([
+      "cogra: an API call failed (Error)",
+    ]);
+    expect(await lines(() => payload([], null))).toEqual(["cogra: an API call failed (Error)"]);
+  });
+
+  it("is one line, however many tiers the failure passes, and none for an answer", async () => {
+    const fault = () => Promise.reject(new TypeError("Failed to fetch"));
+    expect(await lines(async () => failed((await payloadOutcome(fault, () => [], () => 1)) as unknown))).toHaveLength(1);
+    expect(await lines(() => fetchOutcome(() => Promise.reject(forbiddenError())))).toEqual([]);
+    expect(await lines(() => fetchOutcome(async () => ({ data: 1 })))).toEqual([]);
+  });
+});
 
 describe("fetchOutcome", () => {
   it("lifts data into success", async () => {

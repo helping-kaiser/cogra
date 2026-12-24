@@ -122,9 +122,11 @@ private fun decode(bytes: ByteArray?): List<KeptPick> {
     if (bytes == null) return emptyList()
     val stored = try {
         json.decodeFromString<List<StoredPick>>(bytes.decodeToString())
-    } catch (_: SerializationException) {
+    } catch (e: SerializationException) {
+        logUndecodable("kept_picks", e)
         return emptyList()
-    } catch (_: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) {
+        logUndecodable("kept_picks", e)
         return emptyList()
     }
     return stored.mapNotNull { it.toDomain() }.sortedBy { it.keptAt }

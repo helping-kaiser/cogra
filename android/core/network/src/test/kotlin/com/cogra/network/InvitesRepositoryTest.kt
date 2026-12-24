@@ -6,33 +6,27 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.invites.LetInPerson
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.InvitesRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
-import javax.inject.Provider
 
 class InvitesRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
+
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     /** The people pages the server answers, in order; the halves answer [halves]. */
     private val peoplePages = ArrayDeque<String>()
@@ -41,9 +35,8 @@ class InvitesRepositoryTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
         // The two reads leave together, so the server answers by operation, not by arrival.
-        server.dispatcher = object : Dispatcher() {
+        api.server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val body = request.body.readUtf8()
                 if ("VouchedInPage" !in body) return halves
@@ -51,27 +44,9 @@ class InvitesRepositoryTest {
                 return peoplePages.removeFirstOrNull()?.let(::json) ?: MockResponse().setResponseCode(500)
             }
         }
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
     }
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun repo() = InvitesRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(
-                tokenStore,
-                EndLocalSession(FakeLockCustodyStore(), tokenStore),
-                Provider { client },
-            ),
-        ),
-    )
+    private fun repo() = InvitesRepositoryImpl(api.client, api.guard())
 
     @Test
     fun peopleYouLetInArriveBesideTheHalvesNewestFirstPagedToTheEnd() = runTest {
