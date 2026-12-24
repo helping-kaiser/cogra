@@ -330,6 +330,7 @@ export function CommentEditView({
   markFailed?: boolean;
   onMarkRetry?: () => void;
   onSensitive: (next: boolean) => void;
+  /** The reason as the sheet showed it at Done, once the author has typed in it; never one left alone. */
   onSensitiveReason: (next: string) => void;
   onSensitiveOpen: (open: boolean) => void;
   onSensitiveHelp: () => void;
@@ -412,6 +413,9 @@ export function CommentEditView({
   useCoversSurface(true, "suspend");
   const pickInput = useRef<HTMLInputElement | null>(null);
   const coverInput = useRef<HTMLInputElement | null>(null);
+  // Whether the author typed in the mark's sheet since it opened. The words can
+  // not tell: typed and cleared again reads as it opened, and is still a choice.
+  const reasonTouched = useRef(false);
   const refusedCitation =
     fault?.kind === "row" ? references.find((reference) => reference.targetId === fault.targetId) : undefined;
 
@@ -906,7 +910,10 @@ export function CommentEditView({
                     </span>
                   }
                   action={sensitive ? "Change" : "Mark"}
-                  onAction={() => onSensitiveOpen(true)}
+                  onAction={() => {
+                    reasonTouched.current = false;
+                    onSensitiveOpen(true);
+                  }}
                   testId="comment-edit-open-sensitive"
                   last
                 />
@@ -974,18 +981,26 @@ export function CommentEditView({
         </>
       )}
 
-      <SensitiveSheet
-        open={sensitiveOpen}
-        reason={sensitiveReason}
-        onDone={(next) => {
-          onSensitive(next.sensitive);
-          onSensitiveReason(next.sensitiveReason);
-          onSensitiveOpen(false);
+      {/* The reason is the sheet's one field, so what changes inside is its typing. */}
+      <div
+        className="contents"
+        onChange={() => {
+          reasonTouched.current = true;
         }}
-        onClose={() => onSensitiveOpen(false)}
-        onHelp={onSensitiveHelp}
-        testIdPrefix="comment-edit"
-      />
+      >
+        <SensitiveSheet
+          open={sensitiveOpen}
+          reason={sensitiveReason}
+          onDone={(next) => {
+            onSensitive(next.sensitive);
+            if (reasonTouched.current) onSensitiveReason(next.sensitiveReason);
+            onSensitiveOpen(false);
+          }}
+          onClose={() => onSensitiveOpen(false)}
+          onHelp={onSensitiveHelp}
+          testIdPrefix="comment-edit"
+        />
+      </div>
 
       <ActsSheet
         open={actsOpen}

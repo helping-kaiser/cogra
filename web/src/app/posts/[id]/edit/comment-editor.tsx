@@ -484,9 +484,6 @@ function LoadedCommentEditor({
       cancelled = true;
     };
   }, [client, guard, comment.id, markRead, markAsk]);
-  // The reason the sheet opened on: Done with it untouched sets the switch
-  // alone, so a reason the read brings meanwhile is never lost unseen.
-  const reasonAtOpen = useRef("");
 
   // ---- the bytes the edit takes ---------------------------------------------
 
@@ -1304,13 +1301,9 @@ function LoadedCommentEditor({
           if (!signingOut) update(() => ({ sensitive, switchMoved: true }), true);
         }}
         onSensitiveReason={(sensitiveReason) => {
-          if (signingOut || sensitiveReason === reasonAtOpen.current) return;
-          update(() => ({ sensitiveReason, reasonMoved: true }), true);
+          if (!signingOut) update(() => ({ sensitiveReason, reasonMoved: true }), true);
         }}
-        onSensitiveOpen={(open) => {
-          if (open) reasonAtOpen.current = editing.sensitiveReason;
-          setSensitiveOpen(open);
-        }}
+        onSensitiveOpen={setSensitiveOpen}
         onSensitiveHelp={() => setHelp(HELP_TOPICS.markingAsSensitive)}
         onSigningHelp={() => setHelp(HELP_TOPICS.howSigningWorks)}
         onPick={(files) => void pick(files)}
