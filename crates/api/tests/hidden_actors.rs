@@ -21,8 +21,8 @@ mod rig;
 
 use chrono::{Duration, Utc};
 use postgres_store::content::{self, LandingOrder};
-use postgres_store::genesis;
 use rig::WireRig;
+use rig::rows::person_named;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -72,25 +72,6 @@ const AUTHORED: &str = r#"query($user: UUID!) {
     posts(first: 20) { totalCount edges { node { id } } }
   }
 }"#;
-
-async fn person(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor");
-    genesis::insert_profile_version(&mut conn, id, handle, None)
-        .await
-        .expect("profile");
-    id
-}
 
 async fn reader(rig: &WireRig, handle: &str) -> (Uuid, String) {
     let email = format!("{handle}@example.test");
@@ -146,8 +127,8 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
 async fn hidden_actors_read_most_recently_hidden_first(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
-    let sol = person(&rig.pool, "sol").await;
+    let ada = person_named(&rig.pool, "ada").await;
+    let sol = person_named(&rig.pool, "sol").await;
     hide(&rig, &token, ada).await;
     hide(&rig, &token, sol).await;
     let page = hidden(&rig, &token, json!({})).await;
@@ -163,7 +144,7 @@ async fn hidden_actors_read_most_recently_hidden_first(pool: PgPool) {
 async fn hiding_twice_keeps_the_first_moment(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let first = hide(&rig, &token, ada).await;
     let second = hide(&rig, &token, ada).await;
     assert_eq!(second["hidden"], first["hidden"]);
@@ -178,7 +159,7 @@ async fn hiding_twice_keeps_the_first_moment(pool: PgPool) {
 async fn unhide_removes_the_row(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     hide(&rig, &token, ada).await;
     assert_eq!(unhide(&rig, &token, ada).await["ok"], true);
     assert_eq!(count(&rig.pool, "user_hidden_actors").await, 0);
@@ -193,7 +174,7 @@ async fn unhide_removes_the_row(pool: PgPool) {
 async fn unhiding_an_actor_not_hidden_is_ok(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let answer = unhide(&rig, &token, ada).await;
     assert_eq!(answer["ok"], true);
     assert_eq!(answer["userErrors"], json!([]));
@@ -208,9 +189,9 @@ async fn unhiding_an_actor_not_hidden_is_ok(pool: PgPool) {
 async fn a_restored_hide_returns_to_its_old_place(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let a = person(&rig.pool, "anna").await;
-    let b = person(&rig.pool, "bert").await;
-    let c = person(&rig.pool, "cleo").await;
+    let a = person_named(&rig.pool, "anna").await;
+    let b = person_named(&rig.pool, "bert").await;
+    let c = person_named(&rig.pool, "cleo").await;
     for (n, id) in [a, b, c].into_iter().enumerate() {
         let when = Utc::now() - Duration::hours(3 - n as i64);
         hide_at(&rig, &token, id, &json!(when.to_rfc3339())).await;
@@ -237,11 +218,11 @@ async fn hidden_actors_page_without_skips_while_hides_land(pool: PgPool) {
     let (_, token) = reader(&rig, "reader").await;
     let mut kept = Vec::new();
     for n in 0..5 {
-        let id = person(&rig.pool, &format!("pal{n}")).await;
+        let id = person_named(&rig.pool, &format!("pal{n}")).await;
         hide(&rig, &token, id).await;
         kept.push(id);
     }
-    let late = person(&rig.pool, "late").await;
+    let late = person_named(&rig.pool, "late").await;
     let first = hidden(&rig, &token, json!({ "first": 2 })).await;
     assert_eq!(ids(&first), vec![kept[4], kept[3]]);
     hide(&rig, &token, late).await;
@@ -270,8 +251,8 @@ async fn hidden_actors_count_is_the_viewers_own(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, mine) = reader(&rig, "reader").await;
     let (_, theirs) = reader(&rig, "other").await;
-    let ada = person(&rig.pool, "ada").await;
-    let sol = person(&rig.pool, "sol").await;
+    let ada = person_named(&rig.pool, "ada").await;
+    let sol = person_named(&rig.pool, "sol").await;
     hide(&rig, &mine, ada).await;
     hide(&rig, &theirs, ada).await;
     hide(&rig, &theirs, sol).await;
@@ -288,7 +269,7 @@ async fn hidden_actors_is_viewer_only(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, owner) = reader(&rig, "owner").await;
     let (_, other) = reader(&rig, "other").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     hide(&rig, &owner, ada).await;
     let query = r#"query { user(handle: "owner") { handle hiddenActors { totalCount } } }"#;
     let as_other = rig.gql_raw(Some(&other), query, json!({})).await;
@@ -307,7 +288,7 @@ async fn hidden_actors_is_viewer_only(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn hide_without_a_session_is_unauthenticated(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let response = rig.gql_raw(None, HIDE, json!({ "actor": ada })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
     assert_eq!(count(&rig.pool, "user_hidden_actors").await, 0);
@@ -320,7 +301,7 @@ async fn hide_without_a_session_is_unauthenticated(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn unhide_without_a_session_is_unauthenticated(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let response = rig.gql_raw(None, UNHIDE, json!({ "actor": ada })).await;
     assert_eq!(first_error_code(&response), Some("UNAUTHENTICATED"));
 }
@@ -364,7 +345,7 @@ async fn hiding_yourself_is_bad_input(pool: PgPool) {
 async fn a_restore_moment_after_now_is_bad_input(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let later = Utc::now() + Duration::minutes(5);
     let response = rig
         .gql_raw(
@@ -410,7 +391,7 @@ async fn an_applicant_hides_and_unhides(pool: PgPool) {
         .execute(&rig.pool)
         .await
         .expect("applicant");
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let response = rig
         .gql_raw(Some(&token), HIDE, json!({ "actor": ada }))
         .await;
@@ -434,7 +415,7 @@ async fn an_unverified_applicant_hides(pool: PgPool) {
     .execute(&rig.pool)
     .await
     .expect("unverified");
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let response = rig
         .gql_raw(Some(&token), HIDE, json!({ "actor": ada }))
         .await;
@@ -451,7 +432,7 @@ async fn an_unverified_applicant_hides(pool: PgPool) {
 async fn a_deleted_account_can_be_hidden(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let gone = person(&rig.pool, "gone").await;
+    let gone = person_named(&rig.pool, "gone").await;
     rig.execute_deletion(gone).await;
     hide(&rig, &token, gone).await;
     let page = hidden(&rig, &token, json!({})).await;
@@ -470,7 +451,7 @@ async fn a_deleted_account_can_be_hidden(pool: PgPool) {
 async fn hiding_writes_no_staged_write_and_no_record(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let (_, token) = reader(&rig, "reader").await;
-    let ada = person(&rig.pool, "ada").await;
+    let ada = person_named(&rig.pool, "ada").await;
     let (staged, records) = (
         count(&rig.pool, "staged_writes").await,
         count(&rig.pool, "mirror_records").await,
@@ -579,8 +560,8 @@ struct Threads {
 }
 
 async fn threads(pool: &PgPool, me: Uuid) -> Threads {
-    let sol = person(pool, "sol").await;
-    let tobias = person(pool, "tobias").await;
+    let sol = person_named(pool, "sol").await;
+    let tobias = person_named(pool, "tobias").await;
     let post = post(pool, sol, 1).await;
     let his = comment(pool, tobias, (post, "post"), 2).await;
     let my_reply = comment(pool, me, (his, "comment"), 3).await;

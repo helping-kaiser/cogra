@@ -14,14 +14,12 @@ mod rig;
 
 use api::ratelimit::{RateLimitConfig, Window};
 use common::hashtag_uuid;
-use postgres_store::content::{self, LandingOrder};
-use postgres_store::{genesis, hashtag};
+use postgres_store::{content, genesis, hashtag};
 use rig::WireRig;
+use rig::rows::{at, comment, person, post, post_with};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
-
-type Timestamp = chrono::DateTime<chrono::Utc>;
 
 const MARK_SEEN: &str = r#"mutation($nodes: [UUID!]!) {
   markSeen(input: { nodes: $nodes }) { ok userErrors { code field } }
@@ -47,84 +45,6 @@ const HISTORY: &str = r#"query($kinds: [NodeKind!], $first: Int, $after: String,
     }
   }
 }"#;
-
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
-fn landed(secs: i64) -> LandingOrder {
-    LandingOrder {
-        landed_epoch: secs + 1,
-        position: 1,
-    }
-}
-
-/// A keyed person with no account.
-async fn person(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor");
-    id
-}
-
-/// A post authored at `secs`: landed, or still pending when `pending`.
-async fn post_at(pool: &PgPool, author: Uuid, secs: i64, title: &str, pending: bool) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut tx = pool.begin().await.expect("tx");
-    content::insert_post(
-        &mut tx,
-        id,
-        author,
-        &format!("mint:act:{id}:0:publish"),
-        "a=0;o=0",
-        (!pending).then(|| landed(secs)),
-        at(secs),
-        Some(title),
-        None,
-        "x",
-        None,
-    )
-    .await
-    .expect("post");
-    tx.commit().await.expect("commit");
-    id
-}
-
-async fn post(pool: &PgPool, author: Uuid, secs: i64, title: &str) -> Uuid {
-    post_at(pool, author, secs, title, false).await
-}
-
-/// A landed comment on `target` (a post, or a comment for a reply).
-async fn comment(pool: &PgPool, author: Uuid, target: Uuid, target_type: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut tx = pool.begin().await.expect("tx");
-    content::insert_comment(
-        &mut tx,
-        id,
-        target,
-        target_type,
-        author,
-        &format!("mint:act:{id}:0:review"),
-        "a=0;o=0",
-        Some(landed(5)),
-        at(5),
-        "a comment",
-        None,
-    )
-    .await
-    .expect("comment");
-    tx.commit().await.expect("commit");
-    id
-}
 
 async fn tag(pool: &PgPool, name: &str) -> Uuid {
     let mut conn = pool.acquire().await.expect("conn");
@@ -499,7 +419,7 @@ async fn a_discarded_pending_post_is_skipped_not_an_error(pool: PgPool) {
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
     let kept = post(&rig.pool, sol, 1, "Kept").await;
-    let pending = post_at(&rig.pool, sol, 2, "Pending", true).await;
+    let pending = post_with(&rig.pool, sol, 2, "Pending", true, None).await;
     mark(&rig, &token, &[kept, pending]).await;
     assert_eq!(
         ids(&history(&rig, &token, json!({})).await),

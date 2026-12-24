@@ -20,14 +20,12 @@ use common::l1::handshake::{
     ActApproval, EpochPackage, PublishedLeg, PublishedRecord, SealAttestation,
 };
 use common::l1::identifier::{ActId, NodeId};
-use postgres_store::content::{self, LandingOrder};
-use postgres_store::{genesis, hashtag, mirror};
+use postgres_store::{content, genesis, hashtag, mirror};
+use rig::rows::{self, at, landed};
 use rig::{WireRig, error_codes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
-
-type Timestamp = chrono::DateTime<chrono::Utc>;
 
 const SEARCH: &str = r#"query($query: String!, $kinds: [NodeKind!],
                                $first: Int, $after: String, $last: Int, $before: String) {
@@ -61,32 +59,11 @@ const REFERENCE_CANDIDATES: &str = r#"query($query: String!, $limit: Int) {
   }
 }"#;
 
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
-fn landed(secs: i64) -> LandingOrder {
-    LandingOrder {
-        landed_epoch: secs + 1,
-        position: 1,
-    }
-}
-
 /// A person with a key and, optionally, a display name.
 async fn person(pool: &PgPool, handle: &str, display_name: Option<&str>) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor");
+    let id = rows::person(pool, handle).await;
     if let Some(name) = display_name {
+        let mut conn = pool.acquire().await.expect("conn");
         genesis::insert_profile_version(&mut conn, id, name, Some("a bio about salt"))
             .await
             .expect("profile");

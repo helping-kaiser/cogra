@@ -22,6 +22,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 mod rig;
+use rig::rows::asset;
 use rig::service::{GC, STAGING, ServiceRig};
 
 const REASON: &str = "user-account-deletion";
@@ -39,27 +40,6 @@ struct Copies {
 }
 
 impl ServiceRig {
-    /// An image asset row of this author's, without the byte pipeline:
-    /// what binds it to a manifest is its digest.
-    async fn asset(&self, author: Uuid, fill: u8) -> Uuid {
-        let id = Uuid::new_v4();
-        media_store::insert(
-            &self.pool,
-            id,
-            author,
-            &[fill; 32],
-            "sha256",
-            &format!("{id}.webp"),
-            "image/webp",
-            1024,
-            &serde_json::json!({ "v": 1, "aspect_ratio": "4:5" }),
-            media_store::MediaScale::Post,
-        )
-        .await
-        .expect("asset row");
-        id
-    }
-
     /// Prepares a post with the gallery, returning its staged write id
     /// and its act id. Nothing is signed. A post's body is words or
     /// media, so beside media the words go in the description.
@@ -326,8 +306,8 @@ async fn an_archived_unit_reproduces_its_records_witness(pool: PgPool) {
 async fn an_archived_unit_verifies_its_media_against_both_digests(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let a = rig.asset(actor, 0x11).await;
-    let b = rig.asset(actor, 0x22).await;
+    let a = asset(&rig.pool, actor, 0x11, "4:5").await;
+    let b = asset(&rig.pool, actor, 0x22, "4:5").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Two pictures.", &[a, b]).await;
     rig.redact(actor, &act_id).await;
 
@@ -890,8 +870,8 @@ async fn a_handle_left_only_on_its_staged_row_is_promoted_before_the_reap(pool: 
 async fn a_shared_asset_stays_live_until_its_last_placement_is_redacted(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let shared = rig.asset(actor, 0x33).await;
-    let own = rig.asset(actor, 0x44).await;
+    let shared = asset(&rig.pool, actor, 0x33, "4:5").await;
+    let own = asset(&rig.pool, actor, 0x44, "4:5").await;
     let (_, first) = rig.landed_post(actor, &key, "First.", &[shared, own]).await;
     let (_, second) = rig.landed_post(actor, &key, "Second.", &[shared]).await;
 
@@ -920,8 +900,8 @@ async fn a_shared_asset_stays_live_until_its_last_placement_is_redacted(pool: Pg
 async fn a_manual_hard_delete_removes_only_media_no_other_held_unit_references(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let shared = rig.asset(actor, 0x55).await;
-    let own = rig.asset(actor, 0x66).await;
+    let shared = asset(&rig.pool, actor, 0x55, "4:5").await;
+    let own = asset(&rig.pool, actor, 0x66, "4:5").await;
     let (_, first) = rig.landed_post(actor, &key, "First.", &[shared, own]).await;
     let (_, second) = rig.landed_post(actor, &key, "Second.", &[shared]).await;
     rig.redact(actor, &first).await;
@@ -971,7 +951,7 @@ async fn a_manual_hard_delete_removes_only_media_no_other_held_unit_references(p
 async fn an_integrity_unit_has_no_hold_expiry_and_no_job_deletes_it(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
-    let picture = rig.asset(actor, 0x77).await;
+    let picture = asset(&rig.pool, actor, 0x77, "4:5").await;
     let (_, act_id) = rig.landed_post(actor, &key, "Held.", &[picture]).await;
     rig.redact(actor, &act_id).await;
     assert_eq!(rig.units(&act_id).await[0].legal_hold_until, None);

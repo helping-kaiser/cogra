@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
+use rig::rows::asset;
 use rig::{WireRig, no_errors};
 
 const PREPARE_POST: &str = "mutation($input: PreparePostInput!) {
@@ -72,27 +73,6 @@ async fn member(rig: &WireRig, handle: &str) -> Member {
         email,
         token,
     }
-}
-
-/// An image asset row of this author's, without the byte pipeline: what
-/// binds it to a manifest is its digest.
-async fn asset(rig: &WireRig, author: Uuid, fill: u8) -> Uuid {
-    let id = Uuid::new_v4();
-    postgres_store::media::insert(
-        &rig.pool,
-        id,
-        author,
-        &[fill; 32],
-        "sha256",
-        &format!("{id}.webp"),
-        "image/webp",
-        1024,
-        &json!({ "v": 1, "aspect_ratio": "4:5" }),
-        postgres_store::media::MediaScale::Post,
-    )
-    .await
-    .expect("asset row");
-    id
 }
 
 /// One described picture, as a gallery of its own.
@@ -301,7 +281,7 @@ async fn delete_with_content(rig: &WireRig, m: &Member) {
 async fn a_removed_posts_picture_descriptions_go_with_its_words(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
-    let picture = asset(&rig, ada.id, 1).await;
+    let picture = asset(&rig.pool, ada.id, 1, "4:5").await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;
     edit_post(&rig, &ada, &id, picture, "Ada on the pier").await;
     rig.close_and_ingest().await;
@@ -340,9 +320,9 @@ async fn a_removed_comments_picture_descriptions_go_with_its_words(pool: PgPool)
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
-    let bos_picture = asset(&rig, bo.id, 1).await;
+    let bos_picture = asset(&rig.pool, bo.id, 1, "4:5").await;
     let parent = post(&rig, &bo, bos_picture, "The old crane").await;
-    let picture = asset(&rig, ada.id, 2).await;
+    let picture = asset(&rig.pool, ada.id, 2, "4:5").await;
     let id = comment(&rig, &ada, &parent, picture, "Ada at the pier").await;
     edit_comment(&rig, &ada, &id, picture, "Ada on the pier").await;
     rig.close_and_ingest().await;
@@ -381,7 +361,7 @@ async fn a_removed_comments_picture_descriptions_go_with_its_words(pool: PgPool)
 async fn removing_one_revision_clears_that_revisions_descriptions_alone(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
-    let picture = asset(&rig, ada.id, 1).await;
+    let picture = asset(&rig.pool, ada.id, 1, "4:5").await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;
     edit_post(&rig, &ada, &id, picture, "The pier").await;
     rig.close_and_ingest().await;
@@ -409,7 +389,7 @@ async fn removing_one_revision_clears_that_revisions_descriptions_alone(pool: Pg
 async fn after_removal_only_the_archive_holds_a_description(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
-    let picture = asset(&rig, ada.id, 1).await;
+    let picture = asset(&rig.pool, ada.id, 1, "4:5").await;
     let id = post(&rig, &ada, picture, "A quincewort in bloom").await;
     let under = comment(&rig, &ada, &id, picture, "The same quincewort").await;
     let held = tables_holding(&rig, "quincewort").await;
@@ -441,9 +421,9 @@ async fn content_level_clears_every_picture_description(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
     let bo = member(&rig, "bo").await;
-    let bos_picture = asset(&rig, bo.id, 1).await;
+    let bos_picture = asset(&rig.pool, bo.id, 1, "4:5").await;
     let bos_post = post(&rig, &bo, bos_picture, "The old crane").await;
-    let picture = asset(&rig, ada.id, 2).await;
+    let picture = asset(&rig.pool, ada.id, 2, "4:5").await;
     let own = post(&rig, &ada, picture, "Ada at the pier").await;
     let under = comment(&rig, &ada, &bos_post, picture, "Ada again").await;
 
@@ -467,7 +447,7 @@ async fn content_level_clears_every_picture_description(pool: PgPool) {
 async fn identity_only_keeps_the_picture_descriptions(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ada = member(&rig, "ada").await;
-    let picture = asset(&rig, ada.id, 1).await;
+    let picture = asset(&rig.pool, ada.id, 1, "4:5").await;
     let id = post(&rig, &ada, picture, "Ada at the pier").await;
 
     rig.execute_deletion(ada.id).await;

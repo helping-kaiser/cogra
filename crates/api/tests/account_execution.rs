@@ -26,6 +26,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
+use rig::rows::asset;
 use rig::{MEMBER_PASSWORD, WireRig, no_errors, transport_code};
 
 const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
@@ -252,26 +253,6 @@ async fn comment(rig: &WireRig, m: &Member, target: &str, body: &str) -> String 
         .await;
     rig.close_and_ingest().await;
     payload["node"].as_str().expect("node").to_string()
-}
-
-/// An image asset row of this author's, without the byte pipeline.
-async fn asset(pool: &PgPool, author: Uuid, fill: u8) -> Uuid {
-    let id = Uuid::new_v4();
-    postgres_store::media::insert(
-        pool,
-        id,
-        author,
-        &[fill; 32],
-        "sha256",
-        &format!("{id}.webp"),
-        "image/webp",
-        1024,
-        &json!({ "v": 1, "aspect_ratio": "1:1" }),
-        postgres_store::media::MediaScale::Post,
-    )
-    .await
-    .expect("asset row");
-    id
 }
 
 /// A member with a landed name and bio, a confirmed deletion past its
@@ -1143,7 +1124,7 @@ async fn a_profile_revision_landing_after_execution_lands_reduced(pool: PgPool) 
 async fn execution_holds_the_avatar(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
-    let avatar = asset(&rig.pool, sol.id, 7).await;
+    let avatar = asset(&rig.pool, sol.id, 7, "1:1").await;
     landed_profile_update(&rig, &sol, json!({ "avatarMediaId": avatar })).await;
     confirmed(&rig, &sol.token, &sol.email, false).await;
     pass_deadline(&rig, sol.id).await;

@@ -16,6 +16,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 mod rig;
+use rig::rows::asset;
 use rig::service::{GC, STAGING, ServiceRig};
 
 impl ServiceRig {
@@ -838,25 +839,6 @@ mod pictures {
     use super::*;
     use postgres_store::media as media_store;
 
-    async fn asset(pool: &PgPool, author: Uuid, fill: u8) -> Uuid {
-        let id = Uuid::new_v4();
-        media_store::insert(
-            pool,
-            id,
-            author,
-            &[fill; 32],
-            "sha256",
-            &format!("{id}.webp"),
-            "image/webp",
-            1024,
-            &serde_json::json!({ "v": 1, "aspect_ratio": "1:1" }),
-            media_store::MediaScale::Post,
-        )
-        .await
-        .expect("asset row");
-        id
-    }
-
     async fn video_asset(pool: &PgPool, author: Uuid, fill: u8) -> Uuid {
         let id = Uuid::new_v4();
         media_store::insert(
@@ -902,7 +884,7 @@ mod pictures {
     async fn a_picture_slot_is_set_then_untouched_then_cleared(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 1).await;
+        let face = asset(&rig.pool, actor, 1, "1:1").await;
 
         rig.land_update(actor, &key, with_picture(Some(Some(face))))
             .await;
@@ -934,7 +916,7 @@ mod pictures {
     async fn the_avatar_slot_carries_both_digests(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 5).await;
+        let face = asset(&rig.pool, actor, 5, "1:1").await;
         let prepared = rig
             .update(actor, with_picture(Some(Some(face))))
             .await
@@ -958,7 +940,7 @@ mod pictures {
         let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
         let (stranger, _stranger_key) = rig.registered_actor("mallory").await;
-        let theirs = asset(&rig.pool, stranger, 3).await;
+        let theirs = asset(&rig.pool, stranger, 3, "1:1").await;
 
         match rig.update(actor, with_picture(Some(Some(theirs)))).await {
             Err(ProfileError::Media(e)) => {
@@ -1006,7 +988,7 @@ mod pictures {
     async fn a_picture_alone_is_enough_to_be_an_update(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, _key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 1).await;
+        let face = asset(&rig.pool, actor, 1, "1:1").await;
         rig.update(actor, with_picture(Some(Some(face))))
             .await
             .expect("prepares");
@@ -1023,7 +1005,7 @@ mod pictures {
     async fn a_text_and_a_picture_change_wait_for_each_other(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 1).await;
+        let face = asset(&rig.pool, actor, 1, "1:1").await;
 
         let text = rig
             .update(actor, draft(Some("Ada L"), Some("First bio"), None))
@@ -1080,7 +1062,7 @@ mod pictures {
     async fn an_update_signed_before_its_predecessor_promotes_builds_on_it(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 1).await;
+        let face = asset(&rig.pool, actor, 1, "1:1").await;
 
         let text = rig
             .update(actor, draft(Some("Ada L"), Some("First bio"), None))
@@ -1140,7 +1122,7 @@ mod pictures {
     async fn an_expired_change_leaves_nothing_for_the_next_to_inherit(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 1).await;
+        let face = asset(&rig.pool, actor, 1, "1:1").await;
         rig.land_update(actor, &key, draft(None, Some("Landed bio"), None))
             .await;
 
@@ -1175,7 +1157,7 @@ mod pictures {
     async fn an_update_signs_only_the_fields_it_changes(pool: PgPool) {
         let rig = ServiceRig::new(pool);
         let (actor, key) = rig.registered_actor("ada").await;
-        let face = asset(&rig.pool, actor, 2).await;
+        let face = asset(&rig.pool, actor, 2, "1:1").await;
         rig.land_update(
             actor,
             &key,

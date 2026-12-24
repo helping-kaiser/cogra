@@ -9,6 +9,7 @@
 )]
 
 pub mod pod;
+pub mod rows;
 pub mod service;
 
 use std::sync::{Arc, Mutex};
