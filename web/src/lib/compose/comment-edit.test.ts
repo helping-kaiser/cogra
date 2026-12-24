@@ -377,7 +377,7 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
   // 2026-12-16, point 25): an upload the server refused with RATE_LIMITED reads
   // the limit sentence in the failed fact's place, row and gate alike.
   it("reads the limit sentence for a rate-limited clip, cover or picture, row and gate", () => {
-    const LIMITED = { kind: "failed" as const, message: "Too many attempts — wait a moment and try again.", retryable: true, limited: true };
+    const LIMITED = { kind: "failed" as const, message: "Limit reached for now. Try again in a little while.", retryable: true, limited: true };
     const limitedClip = withUpload(withClip([], pickedClip()), "clip", LIMITED);
     expect(failedClipRowLineOf(limitedClip)).toBe("Limit reached for now.");
     expect(failedLineOf(limitedClip)).toBe("Limit reached for now.");

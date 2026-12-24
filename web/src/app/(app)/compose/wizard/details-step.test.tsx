@@ -284,7 +284,7 @@ describe("DetailsStep", () => {
             ...VIDEO_ASSET,
             id: "p0",
             kind: "picture",
-            upload: { kind: "failed", message: "Too many attempts — wait a moment and try again.", retryable: true, limited: true },
+            upload: { kind: "failed", message: "Limit reached for now. Try again in a little while.", retryable: true, limited: true },
           },
         ],
         onRemove: vi.fn(),

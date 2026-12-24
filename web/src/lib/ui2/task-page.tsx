@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
 
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { ENTRY_FULL, EntryHeadFull } from "@/lib/ui/entry-head";
-import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { LIMIT_LINE, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { PageHeader } from "@/lib/ui/page-header";
 
 /** The wash that stands under the 48px header; it grows with the header where that carries the deletion band. */
@@ -132,8 +132,8 @@ export const RATE_LIMITED_LINE = "Too many tries. Wait a little, then try again.
  * 2026-12-11 and 2026-12-15; ReportConfirm.md:15, SignOutConfirm.md:31,
  * ChangeEmail.md:27, ChangeEmailConfirm.md:48, DeleteAccount.md:25,
  * DeleteAccountMail.md:15, Join.md:87), and the caller's own attempt limit on
- * the verification resend (round 88, VerifyExpired.md:55). The one place the wording lives;
+ * the verification resend (round 88, VerifyExpired.md:55). The wording lives in `error-messages.ts`;
  * task-page.test pins it to those law lines.
  */
-export const NOT_A_RETRY_LIMIT_LINE = "Limit reached for now. Try again in a little while.";
+export const NOT_A_RETRY_LIMIT_LINE = LIMIT_LINE;
 export const NOT_THROUGH = NOT_THROUGH_LINE;

@@ -24,6 +24,13 @@ export const NOT_THROUGH_LINE = "That didn't go through. Try again.";
 export const NO_ANSWER_LINE = "That didn't send. Try again.";
 
 /**
+ * RATE_LIMITED where nothing was tried again (copy-voice, *Faults by code*):
+ * the one place the wording lives. A surface whose own line is the retry's
+ * says it itself (`RATE_LIMITED_LINE`) and never reaches the tail.
+ */
+export const LIMIT_LINE = "Limit reached for now. Try again in a little while.";
+
+/**
  * An approval that left and got no word back (NetworkError.md:11, :13;
  * EditCompose.md:85), and the act's row once its surface closed on it
  * (DidntSign.md:61).
@@ -104,7 +111,7 @@ export function formFaultLine(outcome: Exclude<Outcome<unknown>, { kind: "succes
 export function fallbackMessage(code: ErrorCode): string {
   switch (code) {
     case "RATE_LIMITED":
-      return "Too many attempts — wait a moment and try again.";
+      return LIMIT_LINE;
     case "FORBIDDEN":
       return NOT_THROUGH_LINE;
     default:

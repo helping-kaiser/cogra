@@ -19,7 +19,8 @@ import { WRITE_RULE_ROW } from "./row-line";
 
 describe("fallbackMessage", () => {
   it("names the rate limit and falls back generically", () => {
-    expect(fallbackMessage("RATE_LIMITED")).toContain("Too many attempts");
+    // copy-voice.md, *Faults by code*: what is not a retry.
+    expect(fallbackMessage("RATE_LIMITED")).toBe("Limit reached for now. Try again in a little while.");
     expect(fallbackMessage("INTERNAL")).toBe("Something went wrong. Try again.");
   });
 

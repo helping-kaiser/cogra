@@ -12,6 +12,24 @@ export const FAKE_SLOT_PUBLIC_KEY = new Uint8Array(32).fill(0x5a);
 /** A public half that is not the fake slot's: the account's attached key on ANOTHER device. */
 export const OTHER_DEVICE_PUBLIC_KEY = new Uint8Array(32).fill(0x6b);
 
+/**
+ * Holds the store's next key reads open until `answer` (a press reads the key
+ * before anything else), then puts its own read back.
+ */
+export function holdKeyRead(store: IdentityStore) {
+  const read = store.actorKey;
+  const waiting: ((key: ActorKey | null) => void)[] = [];
+  store.actorKey = () => new Promise((resolve) => waiting.push(resolve));
+  return {
+    asked: () => waiting.length,
+    async answer(as: "key" | "none" = "key") {
+      store.actorKey = read;
+      const key = as === "key" ? await read() : null;
+      for (const resolve of waiting) resolve(key);
+    },
+  };
+}
+
 export function fakeIdentityStore(initial: {
   keyOnDevice?: boolean;
   seed?: Uint8Array | null;

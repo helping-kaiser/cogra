@@ -39,7 +39,7 @@ import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/c
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   approvalReading,
   editedElsewhere,
@@ -60,6 +60,7 @@ import { postEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/in
 import {
   firstRefusalMessage,
   NO_ANSWER_LINE,
+  NOT_THROUGH_LINE,
   NO_WORD_BACK_LINE,
   outcomeFaultLine,
   wholeActLine,
@@ -122,6 +123,7 @@ import {
   postEditOf,
   postEditProblem,
   postEditReducer,
+  recordCardName,
   recordName,
   uploadRatio,
   type PostEditAction,
@@ -238,6 +240,9 @@ export function PostEditRoute({
   // moment the last one lands (EditCompose.md).
   const [held, setHeld] = useState(false);
   const signing = busy || held;
+  // From the press itself, over the key's own read, until the press is held,
+  // signing or dropped: the header's X is named by it (EditCompose.md:189).
+  const [asking, setAsking] = useState(false);
   const slow = useWaitedPast(signing, SLOW_SIGNING_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [writeRuleRefused, setWriteRuleRefused] = useState(false);
@@ -395,7 +400,7 @@ export function PostEditRoute({
   // at once, and a batch holding an act is asked before anything is discarded
   // (EditCompose.md, DiscardConfirm.md). A crop's X is this same X.
   const leave = () => {
-    if (signing) return;
+    if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
       return;
@@ -420,6 +425,7 @@ export function PostEditRoute({
         addDidntSignRow(owner, {
           kind: "edit",
           name: recordName(state),
+          cardName: recordCardName(state),
           mark: { kind: "cover", url: firstFaceUrl(state) },
           pressedAt,
           state: "noWordBack",
@@ -486,18 +492,23 @@ export function PostEditRoute({
     }
     // A batch refused whole is retired unread, and a refusal of the re-ask (a
     // key that is not the account's, say) is no word of an approval already
-    // out: the lock goes only on the server's own.
-    if (noWord.current) {
-      const fates = await readFates(fateOf, remembered.writes);
-      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
-        end();
-        return false;
-      }
-      if (fates.every((fate) => fate === "taken")) {
-        attempt.current = null;
-        await openWithTheEdit();
-        return false;
-      }
+    // out: nothing new is prepared before the server says none of it is,
+    // whatever line the edit read until now (EditCompose.md:89).
+    const fates = await readFates(fateOf, remembered.writes);
+    if (fates.includes("unconfirmed")) {
+      setUnheard(true);
+      end();
+      return false;
+    }
+    if (fates.includes("unknown")) {
+      if (!noWord.current) setFault(NO_ANSWER_LINE);
+      end();
+      return false;
+    }
+    if (fates.includes("taken")) {
+      attempt.current = null;
+      await openWithTheEdit();
+      return false;
     }
     // Nothing of it can land. Where that is because the same post's edit was
     // prepared somewhere else, a fresh prepare would drop that one in turn
@@ -853,7 +864,9 @@ export function PostEditRoute({
       // (EditCompose.md:77, :79).
       else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
       else setBug(true);
-    } else setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+    } else if (answered.kind === "notThrough") setFault(answered.line);
+    // The server's word that the signing expired is an answer (NetworkError.md:5, :63).
+    else setFault(expiredWhole(results) ? NOT_THROUGH_LINE : NO_ANSWER_LINE);
     setBusy(false);
   };
 
@@ -907,6 +920,7 @@ export function PostEditRoute({
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
     pressing.current = true;
+    setAsking(true);
     try {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
@@ -918,6 +932,7 @@ export function PostEditRoute({
       else await submit();
     } finally {
       pressing.current = false;
+      setAsking(false);
     }
   };
 
@@ -968,6 +983,9 @@ export function PostEditRoute({
   const describingPicture =
     describing === null ? undefined : state.gallery.find((picture) => pictureId(picture) === describing);
   const clip = clipOf(state.gallery);
+  // One X, on the edit and on its crop: Close while it signs and while no word
+  // is back (EditCompose.md:85, :189), else what leaving does.
+  const leaveLabel = asking || signing || unheard ? "Close" : EDIT_LEAVE_LABEL;
 
   const cropScreen =
     cropping === null ? null : (
@@ -981,7 +999,7 @@ export function PostEditRoute({
           backLabel="Back to the edit"
           onBack={() => setCropping(null)}
           onLeave={leave}
-          leaveLabel={EDIT_LEAVE_LABEL}
+          leaveLabel={leaveLabel}
           testId="post-edit-crop-header"
           // The registered ComposeCrop and CoverCrop screens name their band.
           node={{ path: cropping.kind === "pictures" ? "composeCrop.header" : "coverCrop.header" }}
@@ -1088,6 +1106,7 @@ export function PostEditRoute({
           fault={fault ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
           elsewhere={elsewhere}
           locked={unheard}
+          leaveLabel={leaveLabel}
           refusedCitation={refusedCitation}
           onRemoveRefusedCitation={(targetId) => {
             // Unstaged as its × unstages it: it never stood, so nothing is withdrawn.

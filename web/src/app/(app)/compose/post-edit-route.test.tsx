@@ -6,28 +6,29 @@
 
 import { InMemoryCache } from "@apollo/client";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
-import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { listDidntSignRows, resetDidntSignForTests, sweepDidntSignRows } from "@/lib/didnt-sign/rows";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
-import { citable, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
+import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
 import { PostEditRoute } from "./post-edit-route";
 import { EDIT_LEAVE_LABEL } from "./post-edit-view";
@@ -188,6 +189,7 @@ function draw(
     signer?: ReturnType<typeof fakeWriteSigner>;
     settlingPollMs?: number;
     from?: string;
+    store?: ReturnType<typeof fakeIdentityStore>;
   } = {},
 ) {
   const signer = options.signer ?? fakeWriteSigner();
@@ -195,7 +197,7 @@ function draw(
     <PostEditRoute
       postId="p1"
       from={options.from ?? null}
-      store={fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
+      store={options.store ?? fakeIdentityStore({ keyOnDevice: options.keyOnDevice ?? true })}
       settlingPollMs={options.settlingPollMs}
     />,
     { store: signedInStore(), writeSigner: signer },
@@ -1452,6 +1454,8 @@ describe("PostEditRoute — signing", () => {
     server.use(
       gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
       standing({ landed: true }),
+      // The refused batch is asked after before a second one is prepared.
+      stagedWriteState("AWAITING_APPROVAL"),
     );
     const signer = refusingSigner("NOT_FOUND");
     draw({ signer });
@@ -1822,8 +1826,8 @@ describe("PostEditRoute — + Add pictures (EditCompose)", () => {
     // Past 200ms the commit reads its in-flight label in its own place.
     await waitFor(() => expect(sign()).toHaveTextContent("Signing the edit…"), { timeout: 1000 });
     expect(signer.signStaged).not.toHaveBeenCalled();
-    // The ways out refuse while it is held.
-    fireEvent.click(within(screen.getByTestId("postEdit.header")).getByLabelText(EDIT_LEAVE_LABEL));
+    // The ways out refuse while it is held, the X named Close (EditCompose.md:189).
+    fireEvent.click(within(screen.getByTestId("postEdit.header")).getByLabelText("Close"));
     expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
     await bytes.answer("land");
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
@@ -2932,9 +2936,149 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     expect(asked.edits).toBe(1);
   });
 
+  // The same way through a plain fault: the first press was answered INTERNAL,
+  // which says nothing of whether the approval went out (EditCompose.md:89).
+  const answeredPlainly = () =>
+    vi.fn(async (staged: { id: string }) => ({
+      kind: "failed" as const,
+      id: staged.id,
+      cause: new CombinedGraphQLErrors({ errors: [{ message: "no", extensions: { code: "INTERNAL" } }] }),
+    }));
+  async function pressThenPlainFault() {
+    const asked = prepared();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "FORBIDDEN")));
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    draw({ signer: fakeWriteSigner({ signStaged: answeredPlainly(), signAgain }) });
+    await press();
+    await screen.findByText("That didn't go through. Try again.");
+    return { asked, signAgain };
+  }
+
+  it("a_re_ask_refused_whole_after_a_plain_fault_never_prepares_beside_an_unconfirmed_approval", async () => {
+    const { asked } = await pressThenPlainFault();
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(NO_WORD_BACK);
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  it("a_re_ask_refused_whole_after_a_plain_fault_prepares_nothing_while_the_server_cannot_say", async () => {
+    const { asked, signAgain } = await pressThenPlainFault();
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await screen.findByText("That didn't send. Try again.");
+    expect(asked.edits).toBe(1);
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+  });
+
+  it("a_re_ask_refused_whole_after_a_plain_fault_closes_an_edit_the_server_took", async () => {
+    const { asked } = await pressThenPlainFault();
+    server.use(stagedWriteState("RELAYING"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(asked.edits).toBe(1);
+  });
+
+  // The header's X, named from the press itself (EditCompose.md:189, :81), and
+  // as at rest again once nothing signs (:107).
+  const wayOut = () => screen.getByTestId("postEdit.header.leave");
+
+  it("the_x_is_named_close_from_the_press_itself_until_the_fault", async () => {
+    let answer: () => void = () => {};
+    prepared();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => {
+          await new Promise<void>((resolve) => (answer = resolve));
+          return { kind: "failed" as const, id: staged.id, cause: new Error("offline") };
+        }),
+      }),
+    });
+    await screen.findByTestId("postEdit.body.words.input");
+    expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL);
+    await press();
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    await waitFor(() => expect(sign()).toHaveTextContent("Signing the edit…"), { timeout: 1000 });
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    fireEvent.click(wayOut());
+    expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
+    answer();
+    await screen.findByText("That didn't send. Try again.");
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+  });
+
+  // EditCompose.md:189, its second half, in the moment the press reads the key.
+  it("the_x_asks_nothing_while_the_press_still_reads_the_key", async () => {
+    prepared();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store });
+    await screen.findByTestId("postEdit.body.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    expect(key.asked()).toBeGreaterThan(0);
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    fireEvent.click(wayOut());
+    await act(async () => {});
+    expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
+    expect(push).not.toHaveBeenCalled();
+    await act(() => key.answer());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+  });
+
+  it("the_x_answers_again_once_the_key_is_found_missing", async () => {
+    prepared();
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store });
+    await screen.findByTestId("postEdit.body.words.input");
+    const key = holdKeyRead(store);
+    await press();
+    await act(() => key.answer("none"));
+    await screen.findByTestId("post-edit-key-absent");
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+    fireEvent.click(wayOut());
+    await waitFor(() => expect(screen.getByTestId("post-edit-discard-confirm")).toHaveAttribute("open"));
+  });
+
+  it("the_x_is_named_close_from_a_plain_faults_retry", async () => {
+    let answer: () => void = () => {};
+    prepared();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const signAgain = vi.fn(async (ids: readonly string[]) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return ids.map((id) => ({ kind: "failed" as const, id, cause: new Error("offline") }));
+    });
+    draw({ signer: unanswered({ signAgain }) });
+    await press();
+    await screen.findByText("That didn't send. Try again.");
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+    fireEvent.click(screen.getByText("Retry"));
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    answer();
+    await screen.findByText("That didn't send. Try again.");
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL));
+  });
+
+  // A crop's X is the edit's own (ComposeCrop.md), so it is named as it is.
+  it("a_crop_opened_over_a_held_press_names_its_x_close", async () => {
+    installEncoder();
+    serve(editablePost({ attachments: [attachment("m-1")] }));
+    uploads();
+    draw();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await cropOneMore();
+    expect(screen.getByTestId("composeCrop.header.leave")).toHaveAttribute("aria-label", "Close");
+  });
+
   // The batch of two: the record, and a citation beside it.
   function preparedTwo() {
-    prepared();
+    const asked = prepared();
     server.use(
       citable("p-alive"),
       gqlLink.mutation("PrepareReference", () =>
@@ -2949,6 +3093,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
         }),
       ),
     );
+    return asked;
   }
   async function citeAlone() {
     fireEvent.click(await screen.findByTestId("postEdit.references.add"));
@@ -2961,6 +3106,56 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await citeAlone();
     await press();
   }
+
+  // EditCompose.md:89, "NEVER a second edit is signed": the edit was taken and
+  // the citation beside it is dead, so nothing is prepared over what landed.
+  it("a_re_ask_refused_whole_over_a_batch_taken_in_part_closes_and_never_prepares_again", async () => {
+    const asked = preparedTwo();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "FORBIDDEN")));
+    const signer = draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    const signed = vi.mocked(signer.signStaged).mock.calls.length;
+    server.use(fateById({ w0: "RELAYING", "w-cite": "EXPIRED" }));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(asked.edits).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(signed);
+  });
+
+  // NetworkError.md:5, :11, :63: the server answered that the signing expired.
+  // Its Retry asks what became of it and signs a fresh edit, nothing of the
+  // first being alive (DidntSign.md:33, SigningAfterClose.md:27).
+  it("an_expired_signing_reads_the_answered_refusal_and_retry_signs_a_fresh_edit", async () => {
+    const asked = prepared();
+    server.use(stagedWriteState("EXPIRED"), viewerStagedWrites([]));
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "NOT_FOUND")));
+    let signings = 0;
+    const signer = draw({
+      signer: fakeWriteSigner({
+        signStaged: vi.fn(async (staged) =>
+          (signings += 1) === 1
+            ? refusedAs(staged.id, "STAGED_WRITE_EXPIRED")
+            : { kind: "done" as const, id: staged.id, state: "RELAYING" as const },
+        ),
+        signAgain,
+      }),
+    });
+    await press();
+    const fault = await screen.findByRole("alert");
+    expect(fault.textContent).toBe("That didn't go through. Try again.");
+    expect(screen.queryByTestId("postEdit.sign")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
+    expect(screen.queryByText("Back")).toBeNull();
+    expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert");
+    expect(asked.edits).toBe(1);
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
+    expect(asked.edits).toBe(2);
+    expect(signer.signStaged).toHaveBeenCalledTimes(2);
+  });
 
   // The lock goes only when nothing of the batch can still be out.
   it.each([
@@ -3201,6 +3396,43 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
       });
     },
   );
+
+  // DidntSign.jsx draws the name on one line under its own ellipsis, so the
+  // row keeps more of an untitled post's words than a line can show.
+  it("an_untitled_posts_row_keeps_its_words_for_the_rows_own_ellipsis", async () => {
+    const words = "The tide tables were wrong again this morning, so we waited on the slipway for an hour.";
+    prepared();
+    draw({ signer: refusingSigner("APPROVAL_OUTCOME_UNKNOWN") });
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "" } });
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: words } });
+    fireEvent.click(sign());
+    await screen.findByText(NO_WORD_BACK);
+    push.mockClear();
+    fireEvent.click(screen.getByTestId("postEdit.header.leave"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect((await listDidntSignRows("acct-1"))[0]!.name).toBe(words);
+  });
+
+  // ComposeExpired.md:13: the card quotes the name inside a sentence that
+  // wraps, so it keeps the first 60 characters while the row keeps the words.
+  it("an_untitled_posts_did_not_land_card_quotes_its_first_60_characters", async () => {
+    const words = "The tide tables were wrong again this morning, so we waited on the slipway for an hour.";
+    prepared();
+    draw({ signer: refusingSigner("APPROVAL_OUTCOME_UNKNOWN") });
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "" } });
+    fireEvent.change(screen.getByTestId("postEdit.body.words.input"), { target: { value: words } });
+    fireEvent.click(sign());
+    await screen.findByText(NO_WORD_BACK);
+    push.mockClear();
+    fireEvent.click(screen.getByTestId("postEdit.header.leave"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    const expired = await sweepDidntSignRows("acct-1", async () => "expired");
+    expect(expired).toHaveLength(1);
+    render(<ActNotLandedNotice card={{ id: "c1", kind: "edit", name: expired[0]!.name, at: 1 }} onDismiss={() => {}} />);
+    expect(screen.getByTestId(byNode("feed.didntLand.body")).textContent).toBe(
+      "Your edit of \"The tide tables were wrong again this morning, so we waited \" couldn't finish settling. Nothing was signed.",
+    );
+  });
 });
 
 // EditCompose.md:173, the same post's edit prepared somewhere else.
@@ -3281,7 +3513,7 @@ describe("PostEditRoute — the edit was opened somewhere else (EditCompose.md:1
     draw({ signer: refusingSigner("STAGED_WRITE_EXPIRED") });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't send. Try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByText(ELSEWHERE)).toBeNull();
   });
 });

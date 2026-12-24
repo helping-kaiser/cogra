@@ -209,6 +209,7 @@ export function CommentEditView({
   busy,
   locked = false,
   held = false,
+  asking = false,
   settling = false,
   elsewhere = false,
   slow = false,
@@ -286,6 +287,8 @@ export function CommentEditView({
   locked?: boolean;
   /** A press is held at the upload gate, waiting on the bytes. */
   held?: boolean;
+  /** Sign the edit or Retry was pressed and is not held or signing yet. */
+  asking?: boolean;
   /**
    * The comment or its last edit has not landed: the edit holds (CommentEdit.md:
    * 159-167) — `commentEdit.settling` in the foot's place, the gate and the
@@ -392,7 +395,8 @@ export function CommentEditView({
   const leave = () => {
     if (!slowAnswer) onLeave();
   };
-  const leaveLabel = locked ? "Close" : COMMENT_EDIT_LEAVE_LABEL;
+  // Close from the press itself (CommentEdit.md:191, :139), and while no word is back.
+  const leaveLabel = asking || signing || locked ? "Close" : COMMENT_EDIT_LEAVE_LABEL;
   // A modal dialog over the surface that raised it, so it announces itself as
   // one: the stage beneath it is suspended while it is up (Feed.md:31,
   // `covering-layer.tsx`). Mounted only while open, so it covers for as long

@@ -193,7 +193,7 @@ describe("the recovery-code screens", () => {
     [
       "RATE_LIMITED",
       { kind: "refused" as const, errors: [{ message: "x", code: "RATE_LIMITED" as const, field: null }] },
-      "Too many attempts — wait a moment and try again.",
+      "Limit reached for now. Try again in a little while.",
     ],
   ])("a replace answered %s says its line above the commit and keeps the code typed", async (_answer, result, words) => {
     renderBackup({ keyOnDevice: true, backup: fakeBackup({ rekey: vi.fn(() => Promise.resolve(result)) }) });
