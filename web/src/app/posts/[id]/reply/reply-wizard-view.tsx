@@ -81,8 +81,8 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
-  sealFaultOf,
   sealFaultOfOutcome,
+  sealFaultOfPrepare,
   sealFaultOfResults,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -581,7 +581,7 @@ export function ReplyWizard({
       // stands (the post seal's failure pack, at comment scale): the write
       // rule's notice, or a cited post that never landed on its own row
       // (ReplySeal.md:21, ReplySealComment.md:9).
-      const read = sealFaultOf(prepared.errors, state.references);
+      const read = sealFaultOfPrepare(prepared.errors, state.references);
       if (read.kind !== "bug") {
         setFault(read);
         return;

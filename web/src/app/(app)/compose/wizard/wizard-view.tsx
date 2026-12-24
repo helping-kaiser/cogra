@@ -28,8 +28,8 @@ import { preparePost } from "@/lib/api/content-api";
 import { fetchDefaultLicense } from "@/lib/api/settings-api";
 import { isPublicDomain } from "@/lib/license";
 import {
-  sealFaultOf,
   sealFaultOfOutcome,
+  sealFaultOfPrepare,
   sealFaultOfResults,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -889,7 +889,7 @@ export function ComposeWizard({
         refusedTargets(prepared.errors, state.references),
       );
       setBusy(false);
-      setFault(dead === null ? sealFaultOf(prepared.errors, state.references) : { kind: "row", targetId: dead });
+      setFault(dead === null ? sealFaultOfPrepare(prepared.errors, state.references) : { kind: "row", targetId: dead });
       return;
     }
 
