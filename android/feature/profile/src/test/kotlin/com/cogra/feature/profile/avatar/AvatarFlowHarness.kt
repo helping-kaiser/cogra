@@ -14,6 +14,7 @@ import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.over
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryDidntSignStore
@@ -60,6 +61,9 @@ abstract class AvatarFlowHarness {
 
     /** No approval reaches the server while set. */
     protected var approvesUnanswered = false
+
+    /** No read of a staged write is answered while set. */
+    protected var readsUnanswered = false
     protected val writes = object : WriteRepository by sealer {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             writesGate?.await()
@@ -79,6 +83,7 @@ abstract class AvatarFlowHarness {
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             writesGate?.await()
+            if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
             return sealer.stagedWrite(id)
         }
     }
@@ -101,13 +106,13 @@ abstract class AvatarFlowHarness {
     protected val rows = DidntSignRows(didntSignStore, writes)
     protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
 
-    protected fun viewModel() = AvatarFlowViewModel(
+    protected fun viewModel(custody: IdentityStore = identity) = AvatarFlowViewModel(
         profiles,
         media,
         processor,
         WriteSigner(writes, identity),
         signedProfile,
-        identity,
+        custody,
         changes,
         writes,
         TestScope(dispatcher),
@@ -120,6 +125,11 @@ abstract class AvatarFlowHarness {
         vm.onNext()
         dispatcher.scheduler.advanceUntilIdle()
         return vm
+    }
+
+    /** Another account signs in: every read of the session answers for it from here on. */
+    protected fun switchedAccount() {
+        session.tokens.value = AuthTokens("b", "r", "account-b")
     }
 
     protected suspend fun line() = changes.line.first()
