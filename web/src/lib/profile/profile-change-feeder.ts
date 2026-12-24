@@ -45,6 +45,7 @@ import type { WriteResult } from "@/lib/signing/write-signer";
 
 import type { EncodedPicture, PictureUpload } from "./avatar-upload";
 import {
+  approvalUnknown,
   outcomeOf,
   PROFILE_CHANGE_FEEDER,
   PROFILE_CHANGE_KEPT_VERSION,
@@ -266,7 +267,11 @@ function keptFeeder<K extends ProfileChangeKept>(deps: SharedDeps, shape: KeptSh
       );
       if (deps.activeAccount() !== account) return "failedAgain";
       if (deps.superseded(account, row)) return "waiting";
-      const outcome = outcomeOf(await deps.sign(prepared.value, expected));
+      const results = await deps.sign(prepared.value, expected);
+      // The approval left with no word back: known, whatever a read would add
+      // (DidntSign.md:61, as the page's own Retry reads it).
+      if (results.some(approvalUnknown)) return "noWordBack";
+      const outcome = outcomeOf(results);
       // No answer: the page asks the staged writes' fates before it says
       // whether the approval left (DidntSign.md:61, seam 671).
       if (outcome.kind === "offline") return "unanswered";
