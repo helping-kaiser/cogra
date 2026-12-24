@@ -53,8 +53,12 @@ export function intentOf(sent: unknown): string {
 export type AskedAgain =
   /** The same batch was signed again; the results read as a `sign`'s. */
   | { readonly kind: "signed"; readonly results: readonly WriteResult[] }
-  /** The first attempt was approved — read so after a changed gesture or a device refusal: it is landing. */
-  | { readonly kind: "landing" }
+  /**
+   * The first attempt was approved — read so after a changed gesture or a device refusal: it is landing.
+   * `confirmed` only where the server holds every approval it was sent as taken: false beside an
+   * approval with no answer recorded, or a write whose own read went unanswered.
+   */
+  | { readonly kind: "landing"; readonly confirmed: boolean }
   /** The attempt is retired; a fresh prepare may run. */
   | { readonly kind: "fresh" }
   /** A state read did not answer: nothing decided, nothing signed. */
@@ -172,15 +176,15 @@ export async function askAgain(
   // ordered still, so it counts as approved: retiring it would let a second
   // act land beside it.
   const readThenRetire = async (): Promise<AskedAgain> => {
+    let taken = false;
     for (const id of attempt.writes) {
       const read = await deps.read(id);
-      if (read.kind !== "success") return { kind: "unread", outcome: read };
+      if (read.kind !== "success") return taken ? { kind: "landing", confirmed: false } : { kind: "unread", outcome: read };
       const state = read.value?.state;
-      if (state === "RELAYING" || state === "LANDED" || state === "APPROVAL_UNCONFIRMED") {
-        return { kind: "landing" };
-      }
+      if (state === "APPROVAL_UNCONFIRMED") return { kind: "landing", confirmed: false };
+      if (state === "RELAYING" || state === "LANDED") taken = true;
     }
-    return retireAll();
+    return taken ? { kind: "landing", confirmed: true } : retireAll();
   };
 
   if (intent !== attempt.intent) return readThenRetire();
