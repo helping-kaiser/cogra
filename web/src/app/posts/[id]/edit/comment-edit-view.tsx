@@ -114,6 +114,7 @@ const PICTURES = part(NODE, "pictures");
 const VIDEO = part(NODE, "video");
 const COVER = part(NODE, "cover");
 const FACTS = part(NODE, "facts");
+const FAULT = part(NODE, "fault");
 
 /** The header X's accessible name: the edit keeps no draft (CommentEditVideo, WizardHeader boards). */
 export const COMMENT_EDIT_LEAVE_LABEL = "Leave — the edit is discarded";
@@ -406,16 +407,23 @@ export function CommentEditView({
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {
     commit = (
-      <EditBugNotice onTryAgain={onTryAgain} onReport={onReport} onDiscard={onDiscard} testIdPrefix="comment-edit" />
+      <EditBugNotice
+        onTryAgain={onTryAgain}
+        onReport={onReport}
+        onDiscard={onDiscard}
+        testIdPrefix="comment-edit"
+        node={FAULT}
+      />
     );
   } else if (failedLine !== null) {
     // THE NETWORK ERROR'S FOOT, standing where `Sign the edit` stood: the line,
     // an outlined Retry under it (CommentEdit.md:97, NetworkError.md:3).
     commit = (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" {...testAttributes(FAULT)}>
         <TransportError testId="comment-edit-failed" message={failedLine} />
         <PillButton
           testId="comment-edit-retry"
+          node={part(FAULT, "retry")}
           variant="outlined"
           full
           onClick={() => {

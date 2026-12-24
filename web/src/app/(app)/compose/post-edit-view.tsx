@@ -97,6 +97,7 @@ const BODY = part(NODE, "body");
 const FACTS = part(NODE, "facts");
 const VIDEO = part(NODE, "video");
 const COVER = part(NODE, "cover");
+const FAULT = part(NODE, "fault");
 
 function FieldLabel({ children, node }: { children: string; node?: DataNode }) {
   return (
@@ -597,12 +598,14 @@ export function PostEditView({
             onReport={onReport}
             onDiscard={onDiscard}
             testIdPrefix="post-edit"
+            node={FAULT}
           />
         ) : fault !== null ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" {...testAttributes(FAULT)}>
             <TransportError testId="post-edit-failed" message={fault} />
             <PillButton
               testId="post-edit-retry"
+              node={part(FAULT, "retry")}
               variant="outlined"
               full
               onClick={() => {

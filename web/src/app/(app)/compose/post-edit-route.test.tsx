@@ -1259,7 +1259,7 @@ describe("PostEditRoute — signing", () => {
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     // The network error's foot: the outlined Retry stands where Sign the edit stood.
-    expect(screen.getByTestId("post-edit-retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("postEdit.fault.retry")).toHaveTextContent("Retry");
     expect(screen.queryByTestId("post-edit-sign")).toBeNull();
   });
 
@@ -1305,7 +1305,7 @@ describe("PostEditRoute — signing", () => {
     expect(await screen.findByTestId("post-edit-failed")).toHaveTextContent(line);
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.getByTestId("post-edit-retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("postEdit.fault.retry")).toHaveTextContent("Retry");
   });
 
   it("reads a BAD_INPUT naming no field as That didn't go through.", async () => {
@@ -1350,7 +1350,7 @@ describe("PostEditRoute — signing", () => {
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     expect(await screen.findByTestId("post-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
-    expect(screen.getByTestId("post-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("postEdit.fault.retry")).toBeInTheDocument();
   });
 
   // NetworkError.md:3 — a lost answer is the network error's own line, never
@@ -1371,7 +1371,7 @@ describe("PostEditRoute — signing", () => {
     // The line takes the commit's place, an outlined Retry under it where Sign
     // the edit stood (seam 352; CommentEdit.md:97, NetworkError.md:3).
     expect(screen.queryByTestId("post-edit-sign")).toBeNull();
-    const retry = screen.getByTestId("post-edit-retry");
+    const retry = screen.getByTestId("postEdit.fault.retry");
     expect(retry).toHaveTextContent("Retry");
     expect(retry.className).toContain("border-outline");
   });
@@ -1387,7 +1387,7 @@ describe("PostEditRoute — signing", () => {
     draw({ signer: fakeWriteSigner({ signStaged }) });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    fireEvent.click(await screen.findByTestId("post-edit-retry"));
+    fireEvent.click(await screen.findByTestId("postEdit.fault.retry"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signStaged).toHaveBeenCalledTimes(2);
   });
@@ -1404,7 +1404,7 @@ describe("PostEditRoute — signing", () => {
     expect(notice).toHaveTextContent("You've reached the signing limit");
     expect(notice).toHaveTextContent("Nothing was signed — your edit is still here.");
     expect(screen.queryByTestId("post-edit-failed")).toBeNull();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
     fireEvent.click(screen.getByTestId("post-edit-not-now"));
     expect(sign()).not.toBeDisabled();
     expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
@@ -1423,16 +1423,16 @@ describe("PostEditRoute — signing", () => {
       draw({ signer });
       fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
       fireEvent.click(sign());
-      expect(await screen.findByTestId("post-edit-bug")).toHaveTextContent("This shouldn't have happened");
+      expect(await screen.findByTestId("postEdit.fault.notice")).toHaveTextContent("This shouldn't have happened");
       expect(screen.queryByTestId("post-edit-failed")).toBeNull();
-      expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+      expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
       expect(screen.queryByTestId("postEdit.sign")).toBeNull();
 
-      fireEvent.click(screen.getByTestId("post-edit-report"));
+      fireEvent.click(screen.getByTestId("postEdit.fault.report"));
       expect(await screen.findByTestId("reportProblem.layer")).toBeInTheDocument();
 
       push.mockClear();
-      fireEvent.click(screen.getByTestId("post-edit-discard"));
+      fireEvent.click(screen.getByTestId("postEdit.fault.discard"));
       const asked = await screen.findByTestId("post-edit-discard-confirm");
       expect(asked).toHaveTextContent("Discard the changes?");
       expect(asked).toHaveTextContent("Nothing is kept.");
@@ -1450,7 +1450,7 @@ describe("PostEditRoute — signing", () => {
     draw({ signer });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    const again = await screen.findByTestId("post-edit-try-again");
+    const again = await screen.findByTestId("postEdit.fault.notice.retry");
     vi.mocked(signer.signStaged).mockResolvedValue({ kind: "done", id: "w0", state: "RELAYING" });
     fireEvent.click(again);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
@@ -1469,8 +1469,8 @@ describe("PostEditRoute — signing", () => {
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
-    expect(screen.queryByTestId("post-edit-bug")).toBeNull();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
   });
 
   it("holds the edit when the signing is refused while the last change settles", async () => {
@@ -1484,8 +1484,8 @@ describe("PostEditRoute — signing", () => {
     fireEvent.click(sign());
     expect(await screen.findByTestId("postEdit.settling.line")).toBeInTheDocument();
     expect(sign()).toBeDisabled();
-    expect(screen.queryByTestId("post-edit-bug")).toBeNull();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
   });
 
   // The bug's notice says that nothing was signed, so a refusal that does not
@@ -1499,7 +1499,7 @@ describe("PostEditRoute — signing", () => {
       fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
       fireEvent.click(sign());
       expect(await screen.findByTestId("post-edit-failed")).toBeInTheDocument();
-      expect(screen.queryByTestId("post-edit-bug")).toBeNull();
+      expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
     },
   );
 
@@ -2118,7 +2118,7 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     draw({ signer });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    fireEvent.click(await screen.findByTestId("post-edit-retry"));
+    fireEvent.click(await screen.findByTestId("postEdit.fault.retry"));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(prepares).toBe(1);
@@ -2162,7 +2162,7 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     draw({ signer });
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
-    fireEvent.click(await screen.findByTestId("post-edit-retry"));
+    fireEvent.click(await screen.findByTestId("postEdit.fault.retry"));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signer.signAgain).toHaveBeenCalledWith(["w0"], expect.anything());
@@ -2196,7 +2196,7 @@ describe("PostEditRoute — Retry after a signing that did not answer", () => {
     fireEvent.click(sign());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
     expect(screen.queryByText("This shouldn't have happened")).toBeNull();
   });
@@ -2322,7 +2322,7 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     expect(prepared).toBe(false);
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
   });
 
   it("the_hold_goes_when_the_last_edit_lands_and_the_footer_reads_the_batch", async () => {
@@ -2391,7 +2391,7 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("post-edit-refused")).toBeNull();
     expect(screen.queryByTestId("post-edit-failed")).toBeNull();
-    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
   });
 
   it("a_refusal_at_id_the_read_cannot_place_is_the_no_answer_line_never_the_hold", async () => {
@@ -2451,7 +2451,7 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
     fireEvent.click(sign());
     expect(await screen.findByTestId("post-edit-failed")).toHaveTextContent(words);
-    expect(screen.getByTestId("post-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("postEdit.fault.retry")).toBeInTheDocument();
     expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("postEdit.settling")).toBeNull();
@@ -2626,7 +2626,7 @@ describe("PostEditRoute — a cited post that never landed (EditCompose.md:139)"
     draw();
     await cite();
     fireEvent.click(sign());
-    await waitFor(() => expect(screen.getByTestId("post-edit")).toHaveTextContent(/refused|no such reference target/));
+    await waitFor(() => expect(screen.getByTestId("post-edit")).toHaveTextContent("Something in this wasn't accepted"));
     expect(screen.queryByTestId("post-edit-citation-fault")).toBeNull();
     expect(screen.queryByText(/didn't land/)).toBeNull();
   });
@@ -2652,7 +2652,7 @@ describe("PostEditRoute — a cited post that never landed (EditCompose.md:139)"
       fireEvent.click(sign());
       expect(await line()).toHaveTextContent("This post didn't land, so it can't be cited. Remove it");
       expect(screen.queryByText("Retry")).toBeNull();
-      expect(screen.queryByTestId("post-edit-bug")).toBeNull();
+      expect(screen.queryByTestId("postEdit.fault.notice")).toBeNull();
     },
   );
 });
