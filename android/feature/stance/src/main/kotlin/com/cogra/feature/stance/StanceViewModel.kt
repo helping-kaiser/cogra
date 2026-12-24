@@ -177,8 +177,8 @@ private val TargetStance.signing: Boolean
 private val TargetStance.asking: Boolean
     get() = severance != null || emptySign != null
 
-/** What a press is still reading for before its dialog can open or its signing can start. */
-private enum class AskKind { WALK_BACK, PICK_AT_ZERO, STANDING }
+/** What a press is still reading for before its dialog can open. */
+private enum class AskKind { WALK_BACK, PICK_AT_ZERO }
 
 /**
  * One press's read, by identity: only the target's latest one may still be
@@ -343,7 +343,8 @@ class StanceViewModel @Inject constructor(
      * AN ANSWER BELONGS TO THE ASK THAT MADE IT: the one read each target still
      * waits on. A newer ask, a signing, a pad opened or closed, or a moved pick
      * takes it away ([dropAsk]), and its answer is then dropped whole: no dialog,
-     * no fault, and what stood before its press stands again.
+     * no fault, and what stood before its press stands again. A pick waiting on its
+     * standing is none of these: it is signing, and nothing cancels it (PadFailed.md:35).
      */
     private val asks = mutableMapOf<StanceTarget, Ask>()
 
@@ -436,7 +437,7 @@ class StanceViewModel @Inject constructor(
         // place, and a pick already signing would be kept to be signed once more.
         if (entry.pad == PadMode.CLOSED || entry.signing || entry.asking) return
         val pick = entry.pick
-        dropQuote(target)
+        dropAsk(target)
         update(target) { it.copy(pad = PadMode.CLOSED, pick = StancePair.Origin, landing = null) }
         viewModelScope.launch { keptPicks.keep(target, pick, entry.family, stances.kindOf(target)) }
     }
@@ -567,7 +568,8 @@ class StanceViewModel @Inject constructor(
     private fun signChecked(target: StanceTarget, pick: StancePair, before: TargetStance? = null) {
         val landed = _state.value.targets[target]?.landingFor(pick)
         if (landed?.severance == true) {
-            update(target) { it.copy(pick = pick, landing = landed) }
+            // An open pad holds its own pick: this one, or that of a pad opened since.
+            update(target) { if (it.pad == PadMode.CLOSED) it.copy(pick = pick, landing = landed) else it }
             return askAtZero(target, pick, landed, before)
         }
         commit(target, pick)
@@ -635,7 +637,7 @@ class StanceViewModel @Inject constructor(
      */
     fun onDismissPad(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        dropQuote(target)
+        dropAsk(target)
         if (entry.pad == PadMode.CLOSED && entry.emptySign == null && entry.severance == null) return
         update(target) {
             // The asks sit over the parked pad and leave with it; one whose
@@ -722,29 +724,30 @@ class StanceViewModel @Inject constructor(
         signChecked(target, entry.pick)
     }
 
-    /** [pick], pressed on the pad or the row before its standing was read: read, then checked and signed. */
+    /**
+     * [pick], pressed on the pad or the row before its standing was read: read, then
+     * checked and signed. THE PRESS IS THE ACT: a pad closed meanwhile leaves it to
+     * the row (PadFailed.md:41, :45), a dialog over (0, 0) included.
+     */
     private fun commitOnceRead(target: StanceTarget, pick: StancePair) {
         val before = _state.value.targets[target] ?: TargetStance()
-        val ask = ask(target, AskKind.STANDING, before)
         update(target) { it.copy(busy = true, failed = false, refused = false, sent = pick) }
         pressed {
             val press = signing.press()
             val answer = readStanding(target)
+            val held = press?.holds?.invoke() == true
             val read = _state.value.targets[target] ?: return@pressed
             update(target) { it.copy(busy = false) }
             when {
-                !stillAsked(target, ask) -> Unit
                 // Another account is active: nothing ran, the control stands as it was.
-                press?.holds?.invoke() != true -> update(target) { it.faultOf(before) }
+                !held -> update(target) { it.faultOf(before) }
                 read.standingRaw == null -> fail(target, Signed.Failed(refused = answer.saidNo()))
-                // A Set whose pad closed meanwhile goes no further.
-                before.pad != PadMode.CLOSED && read.pad == PadMode.CLOSED -> Unit
                 else -> signChecked(target, pick, before)
             }
         }
     }
 
-    /** An act of [target] is signing, stands in a dialog, or is being read for: Set and Retry wait for it. */
+    /** An act of [target] is signing, stands in a dialog, or is on its way to one: Set and Retry wait for it. */
     private fun occupied(target: StanceTarget, entry: TargetStance): Boolean =
         entry.signing || entry.asking || target in asks
 
@@ -760,11 +763,6 @@ class StanceViewModel @Inject constructor(
     private fun dropAsk(target: StanceTarget) {
         val dropped = asks.remove(target) ?: return
         update(target) { it.faultOf(dropped.before) }
-    }
-
-    /** The pad closed: a dialog still on its way has nothing left to open over. */
-    private fun dropQuote(target: StanceTarget) {
-        if (asks[target]?.kind != AskKind.STANDING) dropAsk(target)
     }
 
     /**
