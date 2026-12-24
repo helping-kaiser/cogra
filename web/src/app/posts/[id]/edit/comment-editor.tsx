@@ -1134,7 +1134,8 @@ function LoadedCommentEditor({
 
   // The last upload landing releases a held press into `submit`, which takes
   // it over as `busy` (it clears `held`). A crop standing open holds it too: the
-  // face in it is the author's until Next sends it up or the arrow lets it go.
+  // face in it is the author's until Next sends it up, and the arrow drops the
+  // press (`leaveCrop`).
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => {
@@ -1308,6 +1309,16 @@ function LoadedCommentEditor({
   const describingPicture =
     describing === null ? undefined : editing.gallery.find((picture) => pictureId(picture) === describing);
 
+  /**
+   * THE CROP'S ARROW: its picture is let go of, and with it a press held under
+   * the crop. Nothing is prepared or signed; the author presses again (jakob
+   * 2026-12-24, question 104).
+   */
+  const leaveCrop = () => {
+    setCropping(null);
+    setHeld(false);
+  };
+
   // Nothing was prepared or signed: Sign waits for this same read.
   if (missing) return <CommentEditNotFound onLeave={onLeave} />;
 
@@ -1364,7 +1375,7 @@ function LoadedCommentEditor({
                   }
                   setCropping(null);
                 },
-                onBack: () => setCropping(null),
+                onBack: leaveCrop,
               }
         }
         refusal={refusal}

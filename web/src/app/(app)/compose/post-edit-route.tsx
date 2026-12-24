@@ -970,7 +970,7 @@ export function PostEditRoute({
   // press into `submit`, which takes it over as `busy` (it clears `held`). It
   // starts as a task of its own, as the network answer it waits on is. A crop
   // standing open holds it too: its pictures are the author's until Next sends
-  // them up or the arrow lets them go.
+  // them up, and the arrow drops the press (`leaveCrop`).
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => {
@@ -1096,6 +1096,15 @@ export function PostEditRoute({
   // is back (EditCompose.md:85, :189), else what leaving does.
   const leaveLabel = asking || signing || unheard ? "Close" : EDIT_LEAVE_LABEL;
 
+  /**
+   * THE CROP'S ARROW: its picture is let go of, and with it a press held under
+   * the crop. Nothing is prepared or signed; the author presses again (jakob
+   * 2026-12-24, question 104).
+   */
+  const leaveCrop = () => {
+    setCropping(null);
+    setHeld(false);
+  };
   const cropScreen =
     cropping === null ? null : (
       <main
@@ -1106,7 +1115,7 @@ export function PostEditRoute({
           title={cropping.kind === "pictures" ? "Crop" : "The cover"}
           // One stage back: the edit as it was left, the pictures unused.
           backLabel="Back to the edit"
-          onBack={() => setCropping(null)}
+          onBack={leaveCrop}
           onLeave={leave}
           leaveLabel={leaveLabel}
           testId="post-edit-crop-header"
