@@ -49,6 +49,7 @@ import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceProjection
 import com.cogra.domain.stance.StanceSignals
 import com.cogra.domain.stance.StanceSlot
+import com.cogra.domain.stance.StanceStanding
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.stance.WRITE_RULE_CODES
 import com.cogra.domain.stance.isEmptySign
@@ -198,6 +199,73 @@ private fun TargetStance.faultOf(before: TargetStance): TargetStance = copy(
     pickMoved = before.pickMoved,
     sent = before.sent,
 )
+
+/**
+ * WHICH ANSWER ABOUT A TARGET'S SUMS IS THE NEWEST. Every read asked, every answer
+ * taken in and every signing gets the next tick of one clock, so an answer that
+ * was overtaken is told by when it was ASKED.
+ */
+private class SumsClock {
+    private var now = 0L
+
+    /** The last signing announced from another screen; it names no target, so it is every target's. */
+    private var elsewhere = 0L
+
+    /** Per target, the newest change to its sums: the asking of the read they came from, or a signing here. */
+    private val changed = mutableMapOf<StanceTarget, Long>()
+
+    /** Per target, when its last answer was taken in. */
+    private val answered = mutableMapOf<StanceTarget, Long>()
+
+    /** The targets with a signing running, since when: the server may count it before this device hears. */
+    private val signing = mutableMapOf<StanceTarget, Long>()
+
+    /** The targets whose answer came while they signed, and was dropped. */
+    private val missed = mutableSetOf<StanceTarget>()
+
+    /** Per target, the start of its first signing that did not land; the server may still count that one. */
+    private val unlanded = mutableMapOf<StanceTarget, Long>()
+
+    fun ask(): Long = ++now
+
+    fun signedElsewhere() {
+        elsewhere = ++now
+    }
+
+    /** Whether the answer to the read asked at [asked] may replace [target]'s sums. */
+    fun takes(target: StanceTarget, asked: Long): Boolean {
+        if (target in signing) missed += target
+        if (target in signing || asked < (changed[target] ?: 0L)) return false
+        changed[target] = asked
+        answered[target] = ++now
+        return true
+    }
+
+    /** Whether the read asked at [asked] counts every signing announced from another screen. */
+    fun current(asked: Long): Boolean = asked > elsewhere
+
+    fun signs(target: StanceTarget) {
+        signing[target] = ++now
+    }
+
+    /** [target]'s signing ended; true where its sums have to be read again for an answer dropped meanwhile. */
+    fun signed(target: StanceTarget, landed: Boolean): Boolean {
+        val since = signing.remove(target) ?: ++now
+        if (!landed) unlanded.putIfAbsent(target, since)
+        return missed.remove(target) && !landed
+    }
+
+    /** This device moved [target]'s sums itself: a read asked before now no longer speaks for them. */
+    fun moved(target: StanceTarget) {
+        changed[target] = ++now
+    }
+
+    /** A pick of [target] landed: whether its sums may have counted it already, as a signing that seemed to fail. */
+    fun maybeCounted(target: StanceTarget): Boolean {
+        val since = unlanded.remove(target) ?: return false
+        return (answered[target] ?: 0L) > since
+    }
+}
 
 /** An open severance confirmation and how it was reached. */
 data class SeveranceState(
@@ -354,8 +422,8 @@ class StanceViewModel @Inject constructor(
     /** This holder's own signings whose announcement has not come back to it yet ([announce]). */
     private var ownAnnounced = 0
 
-    /** The signings taken on other screens: a standing read before the last one may be behind. */
-    private var elsewhere = 0
+    /** Which answer about a target's sums is the newest; asked by every read and told of every signing. */
+    private val sums = SumsClock()
 
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
@@ -392,7 +460,7 @@ class StanceViewModel @Inject constructor(
                 if (ownAnnounced > 0) {
                     ownAnnounced--
                 } else {
-                    elsewhere++
+                    sums.signedElsewhere()
                     _state.update { state ->
                         state.copy(targets = state.targets.mapValues { (_, it) -> it.copy(standingRead = false) })
                     }
@@ -416,8 +484,8 @@ class StanceViewModel @Inject constructor(
      */
     private fun settle(target: StanceTarget) {
         viewModelScope.launch {
-            readStanding(target)
-            val pending = _state.value.targets[target]?.standingRecords ?: return@launch
+            val read = (readStanding(target) as? Outcome.Success)?.value?.records
+            val pending = read ?: _state.value.targets[target]?.standingRecords ?: return@launch
             val ordered = stances.standing(target, includePending = false)
             if (ordered is Outcome.Success && ordered.value.records >= pending) signals.settled(target)
         }
@@ -958,18 +1026,21 @@ class StanceViewModel @Inject constructor(
      * with its own ([showPendingStanding]): the next pick is checked against them,
      * and the read after it may never answer.
      */
-    private fun showPendingWalkBack(target: StanceTarget, quote: SeveranceQuote) = update(target) {
-        if (it.standingRaw == null) return@update it
+    private fun showPendingWalkBack(target: StanceTarget, quote: SeveranceQuote) {
+        sums.moved(target)
         val records = quote.bundleRecords + quote.records
-        it.copy(
-            standing = StancePair.Origin.takeIf { _ -> records > 0 },
-            standingRaw = StancePair.Origin,
-            standingRecords = records,
-            // `StanceBundle.severed`'s own rule: one (0, 0) record over a standing that
-            // already said nothing walks nothing back (open-questions.md Q60).
-            standingSevered = quote.alreadySevered || quote.raw.pDirected != 0.0 || quote.raw.pInterest != 0.0,
-            standingPending = true,
-        )
+        update(target) {
+            if (it.standingRaw == null) return@update it
+            it.copy(
+                standing = StancePair.Origin.takeIf { _ -> records > 0 },
+                standingRaw = StancePair.Origin,
+                standingRecords = records,
+                // `StanceBundle.severed`'s own rule: one (0, 0) record over a standing that
+                // already said nothing walks nothing back (open-questions.md Q60).
+                standingSevered = quote.alreadySevered || quote.raw.pDirected != 0.0 || quote.raw.pInterest != 0.0,
+                standingPending = true,
+            )
+        }
     }
 
     /**
@@ -980,6 +1051,7 @@ class StanceViewModel @Inject constructor(
      */
     private suspend fun signWalkBack(target: StanceTarget, quote: SeveranceQuote, retrying: Boolean): Signed {
         val press = signing.press(retrying) ?: return Signed.Stood
+        sums.signs(target)
         val slotted = signing.sign(StanceSlot.WalkBack(target), severanceIntent(target), press) {
             val graphId = stances.targetGraphId(target).orStop { return@sign it }
             val expected = Expectation(
@@ -989,7 +1061,7 @@ class StanceViewModel @Inject constructor(
             if (!press.holds()) return@sign Staging.Stood
             Staging.Staged(graphId, stances.prepareSeverance(target).orStop { return@sign it }, expected)
         }
-        return when (slotted) {
+        val signed = when (slotted) {
             is Slotted.Answered -> when {
                 slotted.results.any { it.rateLimited() } -> Signed.WriteRule
                 WriteResult.allDone(slotted.results) -> Signed.Done
@@ -998,6 +1070,7 @@ class StanceViewModel @Inject constructor(
             is Slotted.Landing -> Signed.Done
             else -> signedOf(slotted, needsKey = false)
         }
+        return signed.also { ended(target, it) }
     }
 
     /** What a gesture that ran no signing pass to its answer came to. */
@@ -1125,10 +1198,11 @@ class StanceViewModel @Inject constructor(
      */
     private suspend fun sign(target: StanceTarget, pick: StancePair, retrying: Boolean): Signed {
         val press = signing.press(retrying) ?: return Signed.Stood
+        sums.signs(target)
         val slotted = signing.sign(StanceSlot.Pick(target), stanceIntent(target, pick), press, pick) {
             stagePick(target, pick, press)
         }
-        return when (slotted) {
+        val signed = when (slotted) {
             is Slotted.Answered -> when {
                 WriteResult.allDone(slotted.results) -> Signed.Done
                 slotted.results.any { it.rateLimited() } -> Signed.WriteRule
@@ -1139,6 +1213,13 @@ class StanceViewModel @Inject constructor(
             // not on time passing.
             else -> signedOf(slotted, needsKey = true)
         }
+        return signed.also { ended(target, it) }
+    }
+
+    /** One signing of [target] is over: an answer dropped while it ran is asked for again, as a landing does itself. */
+    private fun ended(target: StanceTarget, signed: Signed) {
+        val landed = signed == Signed.Done || signed is Signed.Landed
+        if (sums.signed(target, landed)) viewModelScope.launch { readStanding(target) }
     }
 
     /**
@@ -1167,10 +1248,11 @@ class StanceViewModel @Inject constructor(
      */
     private suspend fun taken(target: StanceTarget, pick: StancePair) {
         announce()
+        // Before anything suspends: a read asked from here on counts the pick itself.
+        showPendingStanding(target, pick)
         // A kept vouch-back signed through its own pad is kept no longer
         // (VouchBackPad.md:49): what waited has been said.
         keptFor(target)?.let { keptPicks.drop(listOf(target), it.family) }
-        showPendingStanding(target, pick)
         update(target) {
             it.copy(
                 busy = false,
@@ -1208,17 +1290,26 @@ class StanceViewModel @Inject constructor(
      *
      * The raw sums move with it: a second pick before the read lands
      * must fold onto the first, not onto the history that preceded it.
+     *
+     * Sums read since a signing of this target seemed to fail may count [pick]
+     * already. They still show, but the next pick reads the standing first.
      */
-    private fun showPendingStanding(target: StanceTarget, pick: StancePair) = update(target) {
-        val raw = it.standingRaw ?: return@update it
+    private fun showPendingStanding(target: StanceTarget, pick: StancePair) {
+        sums.moved(target)
+        val counted = sums.maybeCounted(target)
+        update(target) { it.withPending(pick).copy(standingRead = it.standingRead && !counted) }
+    }
+
+    private fun TargetStance.withPending(pick: StancePair): TargetStance {
+        val raw = standingRaw ?: return this
         val landed = localLanding(raw, pick)
-        it.copy(
+        return copy(
             standing = landed.net,
             standingRaw = StancePair(
                 raw.pDirected + pick.pDirected,
                 raw.pInterest + pick.pInterest,
             ),
-            standingRecords = it.standingRecords + 1,
+            standingRecords = standingRecords + 1,
             // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
             // record — this pick — said something. An empty sign never severs.
             standingSevered = landed.severance && !(pick.pDirected == 0.0 && pick.pInterest == 0.0),
@@ -1231,19 +1322,26 @@ class StanceViewModel @Inject constructor(
      * author already made, so it counts (design.md §9). A bundle with no
      * records is no standing at all, which is the difference between the
      * labelled affordance and a folded pair on the target.
+     *
+     * ONLY THE NEWEST ANSWER IS TAKEN IN ([SumsClock]): one asked before a later
+     * read that answered, or before a signing here that landed, is dropped, and so
+     * is one that comes while the target signs, which may count that signing already.
      */
-    private suspend fun readStanding(target: StanceTarget): Outcome<*> {
-        val asked = elsewhere
+    private suspend fun readStanding(target: StanceTarget): Outcome<StanceStanding> {
+        val asked = sums.ask()
         val outcome = stances.standing(target)
-        when (outcome) {
-            is Outcome.Success -> update(target) {
+        // A missing standing is not a failure the reader has to act
+        // on: the control still works, it simply says less. It is
+        // asked again when the control next comes into view.
+        if (outcome is Outcome.Success && sums.takes(target, asked)) {
+            update(target) {
                 it.copy(
                     standing = outcome.value.net.takeIf { _ -> outcome.value.records > 0 },
                     standingRaw = outcome.value.raw,
                     standingRecords = outcome.value.records,
                     standingSevered = outcome.value.severed,
                     // An answer asked before another screen's signing may not count it.
-                    standingRead = asked == elsewhere,
+                    standingRead = sums.current(asked),
                     standingPending = false,
                     // The pick standing on an open pad now folds onto a
                     // newer history, so the landing it shows has to
@@ -1251,10 +1349,6 @@ class StanceViewModel @Inject constructor(
                     landing = it.landingForRaw(outcome.value.raw),
                 )
             }
-            // A missing standing is not a failure the reader has to act
-            // on: the control still works, it simply says less. It is
-            // asked again when the control next comes into view.
-            else -> Unit
         }
         return outcome
     }
