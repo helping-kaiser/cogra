@@ -1077,15 +1077,16 @@ function LoadedCommentEditor({
   };
 
   // The last upload landing releases a held press into `submit`, which takes
-  // it over as `busy` (it clears `held`).
+  // it over as `busy` (it clears `held`). A crop standing open holds it too: the
+  // face in it is the author's until Next sends it up or the arrow lets it go.
   useEffect(() => {
-    if (!held || pendingUploads > 0 || failedUploads > 0) return;
+    if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => void submit(), 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts are what release it.
+    // trigger, and the upload counts and the crop are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads]);
 
   const press = () => {
     if (settling.held || elsewhere || signing || pressing.current) return;

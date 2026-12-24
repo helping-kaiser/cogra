@@ -919,15 +919,17 @@ export function PostEditRoute({
 
   // Signing is the side effect: the last upload landing releases the held
   // press into `submit`, which takes it over as `busy` (it clears `held`). It
-  // starts as a task of its own, as the network answer it waits on is.
+  // starts as a task of its own, as the network answer it waits on is. A crop
+  // standing open holds it too: its pictures are the author's until Next sends
+  // them up or the arrow lets them go.
   useEffect(() => {
-    if (!held || pendingUploads > 0 || failedUploads > 0) return;
+    if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => void submit(), 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts are what release it.
+    // trigger, and the upload counts and the crop are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
