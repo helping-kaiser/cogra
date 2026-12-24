@@ -21,9 +21,10 @@
 // (taken; or expired, the feed's `Your profile change didn't land`,
 // ProfileEditSeal.md:87) or becomes the row: `One picture didn't upload.` with
 // no Retry where the picture was refused (AvatarSeal.md:77), the change with
-// its Retry otherwise. A process that dies while it signs leaves the entry for
-// the next start to ask after once (`DidntSignReopen`); nothing re-sends by
-// itself.
+// its Retry otherwise. A seal closed over an approval that got no word back
+// writes the row that reads so (NetworkError.md:13). A process that dies while it
+// signs leaves the entry for the next start to ask after once
+// (`DidntSignReopen`); nothing re-sends by itself.
 //
 // A NEWER CHANGE TAKES THE OLDER ROWS WITH IT (jakob 2026-12-15; DidntSign.md
 // drew it for the refused picture): a profile change row's Retry signs the
@@ -245,6 +246,13 @@ class ProfileChanges @Inject constructor(
     private var signings = 0L
     private var latest: Signing? = null
 
+    /**
+     * The open seal's signing whose approval got no word back: over for the head,
+     * but its change may still land, so closing the seal writes it down
+     * (NetworkError.md:13). One at a time: a newer press supersedes it.
+     */
+    private var unheard: Signing? = null
+
     /** This process's last press: every press is strictly later, so two in one millisecond still order. */
     private var lastPressAt = 0L
 
@@ -344,19 +352,23 @@ class ProfileChanges @Inject constructor(
     private suspend fun settle(mine: Long, signing: Signing, outcome: ProfileChangeOutcome) {
         val owner = signing.owner
         val stillOwners = owner != null && tokens.current()?.accountId == owner
-        val land = synchronized(lock) {
+        val (land, closed) = synchronized(lock) {
             // A later change was pressed meanwhile: the head's slot is that change's.
-            if (mine != signings) return@synchronized false
+            if (mine != signings) return@synchronized false to signing.closed
             held.value = null
+            // The open seal keeps the line; its Close, its X or its clearing writes the row.
+            unheard = signing.takeIf { !it.closed && outcome == ProfileChangeOutcome.NoWordBack }
             // Taken after Close: the snackbar confirms only to the owner.
-            signing.closed && outcome == ProfileChangeOutcome.Taken && stillOwners
+            // Read here, once: a Close from now on finds [unheard] and settles it itself.
+            val closed = signing.closed
+            (closed && outcome == ProfileChangeOutcome.Taken && stillOwners) to closed
         }
         if (land) _landed.tryEmit(Unit)
         // TAKEN, the older rows go once more: one written after the press (an
         // older change's runner settling late) leaves with the rest.
         if (outcome == ProfileChangeOutcome.Taken && owner != null) supersedeOlder(owner, signing.pressedAt)
         // THE CLOSED CHANGE'S ENTRY, whichever change holds the head's slot now.
-        signing.settle(outcome)
+        signing.settle(outcome, closed)
     }
 
     /**
@@ -388,13 +400,22 @@ class ProfileChanges @Inject constructor(
      * The seal closed while its change signs: the head takes the wait, and the
      * change is written down at once, so neither a failure nor a process death
      * loses it.
+     *
+     * Closed over no word back, the change is written down as the row that reads
+     * so, with the Retry that asks its staged writes (DidntSign.md:65). Asked
+     * twice (Close, then the seal's clearing) it writes the one row.
      */
     fun close() {
-        val signing = synchronized(lock) {
-            latest?.takeIf { held.value?.line == ProfileChangeLine.Signing && !it.closed }
-        } ?: return
-        signing.closed = true
-        scope.launch { signing.writeDown() }
+        val (signing, answered) = synchronized(lock) {
+            val running = latest?.takeIf { held.value?.line == ProfileChangeLine.Signing && !it.closed }
+            val closing = running ?: unheard ?: return
+            unheard = null
+            closing.closed = true
+            closing to (running == null)
+        }
+        scope.launch {
+            if (answered) signing.settle(ProfileChangeOutcome.NoWordBack, closed = true) else signing.writeDown()
+        }
     }
 
     /** One signing of a change, and what is known of it for its row. */
@@ -474,7 +495,7 @@ class ProfileChanges @Inject constructor(
         }
 
         /** Taken or expired, the entry goes; anything else, it becomes the change's row. */
-        suspend fun settle(outcome: ProfileChangeOutcome) = ops.withLock {
+        suspend fun settle(outcome: ProfileChangeOutcome, closed: Boolean) = ops.withLock {
             if (!closed) {
                 // ON THE OPEN SEAL TOO an expiry is the feed's card, for the account that
                 // pressed, never a row and never the bug notice (ProfileEditSeal.md:87).
@@ -520,7 +541,8 @@ class ProfileChanges @Inject constructor(
                 entry.failed(DidntSignState.PICTURE_REFUSED, DidntSignRetry.None)
             // DidntSign.md:77: the limit's line, and its Retry kept.
             outcome == ProfileChangeOutcome.UploadLimited -> entry.failed(DidntSignState.UPLOAD_LIMITED, retry)
-            noWordBack -> entry.failed(DidntSignState.NO_WORD_BACK, retry)
+            noWordBack || outcome == ProfileChangeOutcome.NoWordBack ->
+                entry.failed(DidntSignState.NO_WORD_BACK, retry)
             else -> entry.failed(DidntSignState.FAILED, retry)
         }
     }
