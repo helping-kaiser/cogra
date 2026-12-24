@@ -55,6 +55,7 @@ import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TagRow
 import com.cogra.feature.content.TagSectionState
 import com.cogra.feature.content.editableRow
+import com.cogra.feature.content.withPicker
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.ComposeWizardState
 import com.cogra.feature.content.wizard.PickedAsset
@@ -66,7 +67,6 @@ import com.cogra.feature.content.wizard.ratio
 import com.cogra.feature.content.wizard.sealFaultOf
 import com.cogra.feature.content.wizard.signingFaultOf
 import com.cogra.feature.content.wizard.wholeActFaultOf
-import com.cogra.feature.content.withPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

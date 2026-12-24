@@ -53,6 +53,7 @@ import com.cogra.feature.content.edit.EditSigning
 import com.cogra.feature.content.edit.PreparedEdit
 import com.cogra.feature.content.edit.undoWithdrawal
 import com.cogra.feature.content.editableRow
+import com.cogra.feature.content.withPicker
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.SealFault
@@ -60,7 +61,6 @@ import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.sealFaultOf
 import com.cogra.feature.content.wizard.signingFaultOf
-import com.cogra.feature.content.withPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

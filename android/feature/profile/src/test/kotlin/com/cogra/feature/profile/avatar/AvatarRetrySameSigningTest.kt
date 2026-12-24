@@ -64,11 +64,12 @@ class AvatarRetrySameSigningTest : AvatarFlowHarness() {
 
     // SigningAfterClose.md:27: a fresh one only once nothing of the first can land.
     @Test
-    fun aSigningRefusedForGoodIsPreparedAnewOnRetry() = runTest(dispatcher) {
+    fun aSigningTheServerNoLongerHoldsIsPreparedAnewOnRetry() = runTest(dispatcher) {
         submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "no")))
         val vm = startedAtSeal().apply { press() }
         assertThat(vm.state.value.fault).isEqualTo(ProfileSealFault.NotThrough)
         submitOutcome = null
+        sealer.staged.clear()
 
         vm.press()
 
