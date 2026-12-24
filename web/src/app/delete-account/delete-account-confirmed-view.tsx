@@ -36,7 +36,6 @@ import {
   confirmedBody,
   deletionSentence,
   LINK_WAS_THE_PROOF,
-  NO_ANSWER,
   SWEEP_ADDED,
   SWEEP_HINT,
   SWEEP_LABEL,
@@ -46,11 +45,12 @@ import { useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { formFaultLine } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError } from "@/lib/ui/transport-error";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { QuietNote } from "@/lib/ui2/quiet-note";
-import { NOT_THROUGH, RATE_LIMITED_LINE } from "@/lib/ui2/task-page";
+import { RATE_LIMITED_LINE } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 const NODE: DataNode = { path: "deleteAccount" };
@@ -132,10 +132,8 @@ export function DeleteAccountConfirmedView() {
       void refreshStanding();
       return;
     }
-    // The box keeps its tick, and the commit is the retry (`:33`).
-    setFault(
-      outcome.kind === "failed" ? NO_ANSWER : hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : NOT_THROUGH,
-    );
+    // The box keeps its tick, and the commit is the retry (`:41`, `:43`).
+    setFault(hasCode(outcome, "RATE_LIMITED") ? RATE_LIMITED_LINE : formFaultLine(outcome));
   };
 
   const signedIn = phase === "signedIn";
