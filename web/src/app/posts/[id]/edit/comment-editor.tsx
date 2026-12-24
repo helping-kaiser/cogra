@@ -424,15 +424,27 @@ function LoadedCommentEditor({
   // THE EDIT ADDS THROUGH THE PICKERS (CommentEdit draws `+ Add a tag` and
   // `+ Cite something`): every pick lands in the batch as it is made.
   const [picking, setPicking] = useState<"tags" | "references" | null>(null);
-  /** Sets or lifts the lock; what stood open over the edit gives way to the line. */
-  const setUnheard = (next: boolean) => {
-    noWord.current = next;
-    showUnheard(next);
-    if (!next) return;
+  /**
+   * NOTHING OUTSIDE THE FORM CHANGES AN EDIT THAT SIGNS (NetworkError.md:11):
+   * what stands open over it closes as its signing starts, and again as its
+   * approval gets no word back. The form itself is inert under both.
+   */
+  const closeWhatIsOpen = () => {
     setPicking(null);
     setCropping(null);
     setDescribing(null);
     setSensitiveOpen(false);
+    setActsOpen(false);
+    setConfirmingDiscard(false);
+  };
+  // What a sheet or a crop still says on its way out, or one raised by a
+  // picture screened meanwhile, reaches the edit only while it is free.
+  const signingOut = busy || unheard;
+  /** Sets or lifts the lock; what stood open over the edit gives way to the line. */
+  const setUnheard = (next: boolean) => {
+    noWord.current = next;
+    showUnheard(next);
+    if (next) closeWhatIsOpen();
   };
   const started = useRef(new Set<string>());
   // The editor as last committed, for the one decision an await can outlive
@@ -726,6 +738,7 @@ function LoadedCommentEditor({
   const submit = async () => {
     setBusy(true);
     setHeld(false);
+    closeWhatIsOpen();
 
     // AFTER NO WORD BACK the question is the signed batch's alone, asked as it
     // was pressed: nothing is read or rebuilt from the form first, so no fault
@@ -1270,6 +1283,7 @@ function LoadedCommentEditor({
                 crop: cropping.crop,
                 onCrop: (crop) => setCropping({ ...cropping, crop }),
                 onNext: () => {
+                  if (signingOut) return;
                   // The face is set and the cover row is back; its cropped
                   // export starts uploading (CoverCrop.md).
                   if (clip !== undefined) {
@@ -1285,9 +1299,11 @@ function LoadedCommentEditor({
         refusal={refusal}
         failedLine={failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
         onWords={(draft) => update(() => ({ draft }), true)}
-        onSensitive={(sensitive) => update(() => ({ sensitive, switchMoved: true }), true)}
+        onSensitive={(sensitive) => {
+          if (!signingOut) update(() => ({ sensitive, switchMoved: true }), true);
+        }}
         onSensitiveReason={(sensitiveReason) => {
-          if (sensitiveReason === reasonAtOpen.current) return;
+          if (signingOut || sensitiveReason === reasonAtOpen.current) return;
           update(() => ({ sensitiveReason, reasonMoved: true }), true);
         }}
         onSensitiveOpen={(open) => {
@@ -1333,14 +1349,18 @@ function LoadedCommentEditor({
           picking === "tags" ? (
             <TagPicker
               tags={editing.tags}
-              onTags={(tags) => update(() => ({ tags }))}
+              onTags={(tags) => {
+                if (!signingOut) update(() => ({ tags }));
+              }}
               onDone={() => setPicking(null)}
               origin="comment"
             />
           ) : picking === "references" ? (
             <ReferencePicker
               references={editing.references}
-              onReferences={(references) => update(() => ({ references }))}
+              onReferences={(references) => {
+                if (!signingOut) update(() => ({ references }));
+              }}
               onDone={() => setPicking(null)}
               origin="comment"
             />
@@ -1409,7 +1429,7 @@ function LoadedCommentEditor({
         value={describingPicture === undefined ? "" : pictureAltText(describingPicture)}
         onChange={(altText) => {
           const id = describing;
-          if (id !== null) update((current) => ({ gallery: withAltText(current.gallery, id, altText) }), true);
+          if (id !== null && !signingOut) update((current) => ({ gallery: withAltText(current.gallery, id, altText) }), true);
         }}
         video={
           describingPicture?.kind === "addedClip" || (describingPicture?.kind === "kept" && describingPicture.video)
