@@ -153,8 +153,41 @@ query FeedCards($orderedIds: [UUID!]!, $includePending: Boolean! = true) {
             value
             status
           }
-          # The tag card's glimpse: the newest three things carrying it.
+          # The tag card's glimpse. The newest three things carrying it are
+          # its marks, a removed one's among them; the count and the thing it
+          # names, whose mark leads the row, are the tag's own, under the same
+          # `includePending`.
           taggedContent(limit: 3, includePending: $includePending) {
+            node {
+              __typename
+              ... on Post {
+                id
+                title {
+                  status
+                }
+                content {
+                  status
+                }
+                attachments {
+                  url
+                  status
+                  mimeType
+                  coverMedia {
+                    url
+                    status
+                  }
+                }
+              }
+              ... on Comment {
+                id
+                content {
+                  status
+                }
+              }
+            }
+          }
+          taggedContentCount(includePending: $includePending)
+          newestUnremovedContent(includePending: $includePending) {
             node {
               __typename
               ... on Post {

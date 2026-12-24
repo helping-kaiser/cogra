@@ -159,37 +159,41 @@ function personNode(id: string, handle: string, name: string) {
   };
 }
 
+/** A topic as History reads it, with the server's count and its newest thing that was not removed. */
 function tagNode(id: string, name: string, tagged = true) {
+  const things = tagged
+    ? [
+        {
+          __typename: "TaggedContent",
+          node: {
+            __typename: "Post",
+            id: "p7",
+            title: moderated("Low tide at six tomorrow"),
+            content: moderated("words"),
+            attachments: [],
+            author: { __typename: "User", id: "u2", handle: "tobias" },
+            createdAt: hoursAgo(2),
+          },
+        },
+        {
+          __typename: "TaggedContent",
+          node: {
+            __typename: "Comment",
+            id: "c7",
+            content: moderated("Low tide is kinder to the rubbings"),
+            author: { __typename: "User", id: "u1", handle: "ada" },
+            createdAt: daysAgo(4),
+          },
+        },
+      ]
+    : [];
   return {
     __typename: "Hashtag",
     id,
     name: moderated(name),
-    taggedContent: tagged
-      ? [
-          {
-            __typename: "TaggedContent",
-            node: {
-              __typename: "Post",
-              id: "p7",
-              title: moderated("Low tide at six tomorrow"),
-              content: moderated("words"),
-              attachments: [],
-              author: { __typename: "User", id: "u2", handle: "tobias" },
-              createdAt: hoursAgo(2),
-            },
-          },
-          {
-            __typename: "TaggedContent",
-            node: {
-              __typename: "Comment",
-              id: "c7",
-              content: moderated("Low tide is kinder to the rubbings"),
-              author: { __typename: "User", id: "u1", handle: "ada" },
-              createdAt: daysAgo(4),
-            },
-          },
-        ]
-      : [],
+    taggedContent: things,
+    taggedContentCount: things.length,
+    newestUnremovedContent: things[0] ?? null,
   };
 }
 
@@ -594,6 +598,121 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.queryByTestId(byNode("history.tagCard.timestamp", "t2"))).toBeNull();
   });
 
+  it("a_tag_card_counts_and_names_past_the_three_things_it_reads", async () => {
+    // FeedTagShapes.md:19, :21, which History's card reads as the feed's: the
+    // count is the tag's own, and the named thing the newest that still stands,
+    // also where the three newest were removed.
+    const thing = (id: string, words: string | null, hours: number) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: moderated(null),
+        content: { __typename: "ModeratedText", value: words, status: words === null ? "REDACTED" : "NORMAL" },
+        attachments: [],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(hours),
+      },
+    });
+    const standing = [thing("p11", "Low tide at six", 2), thing("p12", "Second", 3), thing("p13", "Third", 4)];
+    const gone = [thing("p21", null, 2), thing("p22", null, 3), thing("p23", null, 4)];
+    const seen = (id: string, facts: Record<string, unknown>) => ({
+      node: { ...tagNode(id, "mudflats", false), ...facts },
+      firstSeenAt: hoursAgo(1),
+    });
+    serveHistory(() =>
+      page([
+        seen("t6", { taggedContent: standing, taggedContentCount: 7, newestUnremovedContent: standing[0] }),
+        seen("t7", { taggedContent: gone, taggedContentCount: 4, newestUnremovedContent: thing("p24", "Still here", 5) }),
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t6"))).toHaveTextContent(/^Low tide at six$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t6"))).toHaveTextContent(/^@tobias · and 6 more$/);
+    expect(screen.queryByTestId(byNode("history.tagCard.leftOut", "t7"))).toBeNull();
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t7"))).toHaveTextContent(/^Still here$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t7"))).toHaveTextContent(/^@tobias · and 3 more$/);
+    expect(screen.getByTestId(byNode("history.tagCard.timestamp", "t7"))).toHaveTextContent(/^5h$/);
+  });
+
+  it("a_tag_cards_newest_picture_post_leads_with_its_cover_and_is_named_by_its_kind", async () => {
+    // FeedTagShapes.md:23, the cover; copy-voice.md, "An untitled post", the
+    // name. One post is read twice, for its mark and for its name, each with a
+    // selection of its own, and neither read may take the other's fields away.
+    const picture = {
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id: "p31",
+        title: moderated(null),
+        content: moderated(null),
+        attachments: [
+          { __typename: "MediaAttachment", url: "/media/flats.jpg", status: "NORMAL", mimeType: "image/jpeg", coverMedia: null },
+        ],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    };
+    serveHistory(() =>
+      page([
+        {
+          node: {
+            ...tagNode("t8", "mudflats", false),
+            taggedContent: [picture],
+            taggedContentCount: 1,
+            newestUnremovedContent: picture,
+          },
+          firstSeenAt: hoursAgo(1),
+        },
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    const glimpse = screen.getByTestId(byNode("history.tagCard.glimpse", "t8"));
+    expect(glimpse.querySelector("img")).toHaveAttribute("src", "/media/flats.jpg");
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t8"))).toHaveTextContent(/^Pictures by @tobias$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t8"))).toHaveTextContent(/^@tobias$/);
+  });
+
+  it("a_tag_cards_mark_row_leads_with_the_named_thing_past_three_removed_ones", async () => {
+    // FeedTagShapes.md:23 with :21: the named thing is outside the three rows the
+    // card reads, so its cover comes with the read of the named thing itself.
+    const post = (id: string, cover: string | null) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        content: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        attachments:
+          cover === null
+            ? []
+            : [{ __typename: "MediaAttachment", url: cover, status: "NORMAL", mimeType: "image/jpeg", coverMedia: null }],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    });
+    serveHistory(() =>
+      page([
+        {
+          node: {
+            ...tagNode("t9", "mudflats", false),
+            taggedContent: [post("p41", null), post("p42", null), post("p43", null)],
+            taggedContentCount: 4,
+            newestUnremovedContent: post("p44", "/media/pier.jpg"),
+          },
+          firstSeenAt: hoursAgo(1),
+        },
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    const row = screen.getByTestId(byNode("history.tagCard.glimpse", "t9")).firstElementChild!;
+    expect(row.children).toHaveLength(3);
+    expect(row.firstElementChild!.querySelector("img")?.getAttribute("src")).toBe("/media/pier.jpg");
+  });
+
   it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
     // History.md:169: on History's OWN list, not only its search, the card
     // stands and history.tagCard.leftOut reads the count in the glimpse's
@@ -611,10 +730,15 @@ describe("History — the seen-list as a feed (History.md)", () => {
       },
     });
     const tag = (id: string, count: number) => ({
-      node: { ...tagNode(id, "mudflats", false), taggedContent: Array.from({ length: count }, (_, i) => removed(`${id}-p${i}`)) },
+      node: {
+        ...tagNode(id, "mudflats", false),
+        // The list is read to three; the count is the tag's own.
+        taggedContent: Array.from({ length: Math.min(count, 3) }, (_, i) => removed(`${id}-p${i}`)),
+        taggedContentCount: count,
+      },
       firstSeenAt: hoursAgo(1),
     });
-    serveHistory(() => page([tag("t3", 2), tag("t4", 1)]));
+    serveHistory(() => page([tag("t3", 2), tag("t4", 1), tag("t5", 5)]));
     render();
     await screen.findByTestId("history-list");
     // The own list: no query stands in the field.
@@ -623,7 +747,9 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(many).toHaveTextContent(/^2 removed things aren't shown\.$/);
     expect(many).toHaveClass("text-on-surface-variant");
     expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t4"))).toHaveTextContent(/^1 removed thing isn't shown\.$/);
-    for (const key of ["t3", "t4"]) {
+    // "its number the count": every removed thing, past the three rows read.
+    expect(screen.getByTestId(byNode("history.tagCard.leftOut", "t5"))).toHaveTextContent(/^5 removed things aren't shown\.$/);
+    for (const key of ["t3", "t4", "t5"]) {
       expect(screen.getByTestId(byNode("history.tagCard.name", key))).toHaveTextContent("#mudflats");
       expect(screen.queryByTestId(byNode("history.tagCard.glimpse.newest", key))).toBeNull();
       expect(screen.queryByTestId(byNode("history.tagCard.timestamp", key))).toBeNull();

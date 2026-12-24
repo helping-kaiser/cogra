@@ -29,9 +29,13 @@
 // 2026-12-11). The glimpse names the newest thing that still stands, stepping
 // past a removed newer one, and its how-many-more still counts the removed
 // beside it (:19). With every thing removed the glimpse gives way to the tag
-// page's own quiet line, `{n} removed things aren't shown.`, and no age. The
-// count is of what the card read (`taggedContent(limit: 3)`): no field carries
-// how many things a tag holds (a deviation candidate, reported).
+// page's own quiet line, `{n} removed things aren't shown.`, and no age. Both
+// numbers and the named thing are the server's word on the whole tag
+// (`taggedContentCount`, `newestUnremovedContent`); the three rows the card
+// also reads (`taggedContent(limit: 3)`) are its marks alone.
+//
+// THE NAMED THING'S MARK LEADS THE ROW (:23 read with :21), also where that
+// thing is older than the three rows; the other marks keep their order.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,11 +66,11 @@ export const TAG_ACT = "Tag a new post with it";
 /** An empty tag's glimpse: `TagPageEmpty`'s own first sentence. */
 export const TAG_NOTHING_RECENT = "Nothing carries this tag right now.";
 
-/** Every thing the card read was removed: the tag page's own words (TagPage.md:61). */
+/** Every thing carrying the tag was removed: the tag page's own words (TagPage.md:63). */
 export const tagCardLeftOut = (count: number): string =>
   count === 1 ? "1 removed thing isn't shown." : `${count} removed things aren't shown.`;
 
-/** How many tagged things the glimpse reads — the board's three marks. */
+/** How many tagged things the glimpse marks: the board's three. */
 export const TAG_GLIMPSE_LIMIT = 3;
 
 /** The why-line's own two-name law (`_shared.jsx` `reachesThrough`). */
@@ -81,22 +85,38 @@ type Attachment = {
   readonly coverMedia?: { readonly url: string; readonly status: string } | null;
 };
 
-/** A thing the tag carries, as the glimpse reads it. */
-export type TaggedThing =
+/** One of the newest things the tag carries, as the glimpse marks it. */
+export type MarkedThing =
+  | {
+      readonly __typename: "Post";
+      readonly id: string;
+      readonly title: { readonly status: string } | null;
+      readonly content: { readonly status: string } | null;
+      readonly attachments: readonly Attachment[];
+    }
+  | {
+      readonly __typename: "Comment";
+      readonly id: string;
+      readonly content: { readonly status: string } | null;
+    }
+  | { readonly __typename: string };
+
+/** The newest thing the tag carries that was not removed, as the glimpse marks and names it. */
+export type NamedThing =
   | {
       readonly __typename: "Post";
       readonly id: string;
       readonly title: Moderated | null;
       readonly content: Moderated | null;
       readonly attachments: readonly Attachment[];
-      readonly author: { readonly id: string; readonly handle: string } | null;
+      readonly author: { readonly handle: string } | null;
       readonly createdAt: string;
     }
   | {
       readonly __typename: "Comment";
       readonly id: string;
       readonly content: Moderated | null;
-      readonly author: { readonly id: string; readonly handle: string } | null;
+      readonly author: { readonly handle: string } | null;
       readonly createdAt: string;
     }
   | { readonly __typename: string };
@@ -105,20 +125,22 @@ export type TaggedThing =
 export type TagCardTopic = {
   readonly id: string;
   readonly name: Moderated;
-  readonly taggedContent: readonly { readonly node: TaggedThing }[];
+  /** The newest few things carrying it, removed ones included. */
+  readonly taggedContent: readonly { readonly node: MarkedThing }[];
+  /** How many things carry it, removed ones included. */
+  readonly taggedContentCount: number;
+  /** Null when nothing carries it, and when every thing carrying it was removed. */
+  readonly newestUnremovedContent: { readonly node: NamedThing } | null;
 };
 
-type Glimpsed = {
+type Mark = {
   readonly id: string;
   readonly kind: "post" | "comment";
-  readonly title: string;
   readonly cover: string | null;
   readonly removed: boolean;
-  readonly handle: string | null;
-  readonly createdAt: string;
 };
 
-function glimpsed(thing: TaggedThing): Glimpsed | null {
+function markOf(thing: MarkedThing): Mark | null {
   if (thing.__typename === "Post" && "attachments" in thing) {
     const removed = thing.content?.status === "REDACTED" || thing.title?.status === "REDACTED";
     const cover = thing.attachments[0];
@@ -129,24 +151,23 @@ function glimpsed(thing: TaggedThing): Glimpsed | null {
           ? cover.coverMedia.url
           : null
         : cover.url;
-    return {
-      id: thing.id,
-      kind: "post",
-      title: postTitle(thing),
-      cover: removed ? null : still,
-      removed,
-      handle: thing.author?.handle ?? null,
-      createdAt: thing.createdAt,
-    };
+    return { id: thing.id, kind: "post", cover: removed ? null : still, removed };
   }
-  if (thing.__typename === "Comment" && "content" in thing && "createdAt" in thing) {
-    const removed = thing.content?.status === "REDACTED";
+  if (thing.__typename === "Comment" && "content" in thing) {
+    return { id: thing.id, kind: "comment", cover: null, removed: thing.content?.status === "REDACTED" };
+  }
+  return null;
+}
+
+type Named = { readonly title: string; readonly handle: string | null; readonly createdAt: string };
+
+function nameOf(thing: NamedThing): Named | null {
+  if (thing.__typename === "Post" && "attachments" in thing) {
+    return { title: postTitle(thing), handle: thing.author?.handle ?? null, createdAt: thing.createdAt };
+  }
+  if (thing.__typename === "Comment" && "createdAt" in thing) {
     return {
-      id: thing.id,
-      kind: "comment",
       title: firstLine(thing.content?.value ?? ""),
-      cover: null,
-      removed,
       handle: thing.author?.handle ?? null,
       createdAt: thing.createdAt,
     };
@@ -193,16 +214,20 @@ export function TagFeedCard({
   const name = topic.name.value ?? "";
   const tag = `#${name}`;
   const href = `/topics/${encodeURIComponent(name)}?from=${from}`;
-  const things = topic.taggedContent
-    .map(({ node: thing }) => glimpsed(thing))
-    .filter((thing): thing is Glimpsed => thing !== null)
-    .slice(0, TAG_GLIMPSE_LIMIT);
+  const count = topic.taggedContentCount;
   // The named thing: the newest that still stands (FeedTagShapes.md:21).
   // With every thing removed the card reads its leftOut line in the glimpse's
   // place: `feed.tagCard.leftOut` (FeedTagShapes.md:29) and, the same words,
   // `history.tagCard.leftOut` (HistorySearch.md:51, jakob 2026-12-16, point 6).
-  const newest = things.find((thing) => !thing.removed);
-  const stamp = newest === undefined ? "" : shortTimestamp(newest.createdAt);
+  const standing = topic.newestUnremovedContent;
+  const allRemoved = count > 0 && standing === null;
+  const newest = standing === null ? null : nameOf(standing.node);
+  const lead = standing === null ? null : markOf(standing.node);
+  const others = topic.taggedContent.map(({ node: thing }) => markOf(thing)).filter((mark) => mark?.id !== lead?.id);
+  const marks = [lead, ...others]
+    .filter((mark): mark is Mark => mark !== null)
+    .slice(0, TAG_GLIMPSE_LIMIT);
+  const stamp = newest === null ? "" : shortTimestamp(newest.createdAt);
 
   return (
     <Card testId={testId} node={node} door>
@@ -232,7 +257,7 @@ export function TagFeedCard({
             )}
           </span>
         </Link>
-        {stamp !== "" && newest !== undefined && (
+        {stamp !== "" && newest !== null && (
           <time
             dateTime={newest.createdAt}
             {...testAttributes(part(node, "timestamp"), `${testId}-timestamp`)}
@@ -243,19 +268,19 @@ export function TagFeedCard({
         )}
       </div>
       <Link href={href} tabIndex={-1} aria-hidden="true" className="cg-door block">
-        {things.length === 0 ? (
+        {allRemoved ? (
+          <span
+            {...testAttributes(part(node, "leftOut"), `${testId}-leftOut`)}
+            className="text-body-small text-on-surface-variant"
+          >
+            {tagCardLeftOut(count)}
+          </span>
+        ) : newest === null ? (
           <span
             {...testAttributes(part(node, "nothing"), `${testId}-nothing`)}
             className="text-body-small text-on-surface-variant"
           >
             {TAG_NOTHING_RECENT}
-          </span>
-        ) : newest === undefined ? (
-          <span
-            {...testAttributes(part(node, "leftOut"), `${testId}-leftOut`)}
-            className="text-body-small text-on-surface-variant"
-          >
-            {tagCardLeftOut(things.length)}
           </span>
         ) : (
           <span
@@ -263,8 +288,8 @@ export function TagFeedCard({
             className="flex min-w-0 items-center gap-3"
           >
             <span className="flex flex-none gap-1">
-              {things.map((thing) => (
-                <NodeMark key={thing.id} kind={thing.kind} src={thing.cover} redacted={thing.removed} />
+              {marks.map((mark) => (
+                <NodeMark key={mark.id} kind={mark.kind} src={mark.cover} redacted={mark.removed} />
               ))}
             </span>
             <span className="flex min-w-0 flex-col">
@@ -282,7 +307,7 @@ export function TagFeedCard({
               >
                 {nameInLine(
                   `${newest.handle === null ? "" : `@${newest.handle}`}${
-                    things.length > 1 ? ` · and ${things.length - 1} more` : ""
+                    count > 1 ? ` · and ${count - 1} more` : ""
                   }`,
                 )}
               </span>

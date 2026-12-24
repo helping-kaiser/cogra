@@ -138,8 +138,16 @@ function person(id: string, handle: string): Node {
   };
 }
 
-function tag(id: string, name: string): Node {
-  return { __typename: "Hashtag", id, name: moderated(name), taggedContent: [] };
+function tag(id: string, name: string, facts: Record<string, unknown> = {}): Node {
+  return {
+    __typename: "Hashtag",
+    id,
+    name: moderated(name),
+    taggedContent: [],
+    taggedContentCount: 0,
+    newestUnremovedContent: null,
+    ...facts,
+  };
 }
 
 const KIND: Record<string, string> = { Post: "POST", Comment: "COMMENT", User: "USER", Hashtag: "HASHTAG" };
@@ -774,6 +782,82 @@ describe("the feed filter", () => {
       // The other kinds hydrate through their own read; the posts through the feed's.
       expect(r.windows).toContainEqual(["u3", "t1"]);
     });
+  });
+
+  // FeedTagShapes.md:19, :21, :29: what the feed's own read (`FeedCards`) hands
+  // the tag card of a tag more than three things carry.
+  describe("a tag more than three things carry (FeedTagShapes.md)", () => {
+    const thing = (id: string, words: string | null) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: moderated(null),
+        content: { __typename: "ModeratedText", value: words, status: words === null ? "REDACTED" : "NORMAL" },
+        attachments: [],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: "2026-10-27T10:00:00Z",
+      },
+    });
+
+    it("reads the tag's count and its newest standing thing, never the three rows' own", async () => {
+      const standing = [thing("p11", "Low tide at six"), thing("p12", "Second"), thing("p13", "Third")];
+      const gone = [thing("p21", null), thing("p22", null), thing("p23", null)];
+      writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, kinds: ["topics"] });
+      server.use(
+        ...rankedFeed(
+          [
+            tag("t1", "saltmaps", { taggedContent: standing, taggedContentCount: 7, newestUnremovedContent: standing[0] }),
+            tag("t2", "oldpier", { taggedContent: gone, taggedContentCount: 4, newestUnremovedContent: thing("p24", "Still here") }),
+            tag("t3", "millpond", { taggedContent: gone, taggedContentCount: 5 }),
+          ],
+          reads(),
+        ),
+      );
+      renderFeed();
+      expect(await screen.findByTestId(byNode("feed.tagCard.glimpse.by", "t1"))).toHaveTextContent(/^@tobias · and 6 more$/);
+      expect(screen.queryByTestId(byNode("feed.tagCard.leftOut", "t2"))).toBeNull();
+      expect(screen.getByTestId(byNode("feed.tagCard.glimpse.newest", "t2"))).toHaveTextContent(/^Still here$/);
+      expect(screen.getByTestId(byNode("feed.tagCard.glimpse.by", "t2"))).toHaveTextContent(/^@tobias · and 3 more$/);
+      expect(screen.getByTestId(byNode("feed.tagCard.leftOut", "t3"))).toHaveTextContent(/^5 removed things aren't shown\.$/);
+    });
+  });
+
+  // FeedTagShapes.md:23 with :21: the named thing is outside the three rows the
+  // card reads, so its cover comes with the read of the named thing itself.
+  it("a tag card's row leads with the named thing's cover past three removed ones", async () => {
+    const thing = (id: string, cover: string | null) => ({
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id,
+        title: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        content: { __typename: "ModeratedText", value: null, status: cover === null ? "REDACTED" : "NORMAL" },
+        attachments:
+          cover === null
+            ? []
+            : [{ __typename: "MediaAttachment", url: cover, status: "NORMAL", mimeType: "image/jpeg", coverMedia: null }],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: "2026-10-27T10:00:00Z",
+      },
+    });
+    writeReaderDefault("acct-1", { ...FEED_FILTER_DEFAULT, kinds: ["topics"] });
+    server.use(
+      ...rankedFeed(
+        [
+          tag("t4", "oldpier", {
+            taggedContent: [thing("p41", null), thing("p42", null), thing("p43", null)],
+            taggedContentCount: 4,
+            newestUnremovedContent: thing("p44", "/media/pier.jpg"),
+          }),
+        ],
+        reads(),
+      ),
+    );
+    renderFeed();
+    const row = (await screen.findByTestId(byNode("feed.tagCard.glimpse", "t4"))).firstElementChild!;
+    expect(row.children).toHaveLength(3);
+    expect(row.firstElementChild!.querySelector("img")?.getAttribute("src")).toBe("/media/pier.jpg");
   });
 
   describe("restored pages", () => {
