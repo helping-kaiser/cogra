@@ -73,7 +73,7 @@ abstract class ProfileEditHarness {
         var approvalLost = false
 
         /** How that approval came back: no answer, or a fault that decides nothing. */
-        var approvalFault: Throwable = IOException("the answer was lost")
+        var approvalFault: Exception = IOException("the answer was lost")
 
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             if (!approvalLost) return inner.approveAct(stagedWriteId, signatureBase64)
