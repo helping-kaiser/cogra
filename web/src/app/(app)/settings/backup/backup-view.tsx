@@ -27,7 +27,7 @@ import { createBackupManager, type BackupManager, type PreparedBackup } from "@/
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
-import { fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
+import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { pressFaultLine } from "@/lib/ui/recovery-code";
@@ -38,7 +38,7 @@ import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -145,8 +145,15 @@ export function BackupView({
       case "noBackup":
         setFault(NO_BACKUP);
         break;
-      case "refused":
-        setFault(fallbackMessage(result.errors[0].code));
+      // The server answering INTERNAL is the not-through line whichever tier
+      // carried it, never the no-answer one (SettingsBackup.md:29, :31).
+      case "refused": {
+        const { code } = result.errors[0];
+        setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
+        break;
+      }
+      case "failed":
+        setFault(failedCallLine(result.cause));
         break;
       default:
         setFault(NO_ANSWER);
