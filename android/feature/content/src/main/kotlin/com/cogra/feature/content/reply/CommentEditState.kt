@@ -97,6 +97,10 @@ data class CommentEditState(
      * (CommentEdit.md).
      */
     val heldPress: Boolean = false,
+    /** Picked batches still being read off the device: the first part of their upload. */
+    val screening: Int = 0,
+    /** A picture picked for the press now held was refused as it was read: it drops the press, its line standing. */
+    val pickRefused: Boolean = false,
     val submitting: Boolean = false,
     /** The signing has gone 5s unanswered — the slow line stands under the count. */
     val slow: Boolean = false,
@@ -182,6 +186,13 @@ data class CommentEditState(
      * and disabled while the gate shows its fault reading (CommentEdit.md).
      */
     val canSign: Boolean get() = !pressed && !keyAbsent && signable
+
+    /** A picture the edit took has no answer yet, read or uploaded: a press is held for it (CommentEdit.md:81). */
+    val mediaUnsettled: Boolean
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || gallery.claims == null)
+
+    /** A picture that cannot go up, or has not, drops the held press (CommentEdit.md:101). */
+    val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
 
     /** The batch holds an act, and every field and upload of it can be signed as it stands. */
     val signable: Boolean

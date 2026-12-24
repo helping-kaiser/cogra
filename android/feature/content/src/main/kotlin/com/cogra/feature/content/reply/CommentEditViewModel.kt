@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.UserError
@@ -230,6 +231,7 @@ class CommentEditViewModel @Inject constructor(
      */
     fun onPicked(uris: List<String>) {
         if (uris.isEmpty() || !_state.value.canAddPicture) return
+        _state.update { it.copy(screening = it.screening + 1) }
         viewModelScope.launch {
             val screened = uploads.screen(
                 uris = uris,
@@ -241,6 +243,8 @@ class CommentEditViewModel @Inject constructor(
                 it.copy(
                     gallery = it.gallery.adding(screened.accepted, CommentEditState.MAX_PICTURES),
                     refused = it.refused + screened.refused,
+                    screening = it.screening - 1,
+                    pickRefused = it.pickRefused || (it.pressed && screened.refused.isNotEmpty()),
                     recordStaged = it.recordStaged || screened.accepted.isNotEmpty(),
                 )
             }
@@ -449,13 +453,23 @@ class CommentEditViewModel @Inject constructor(
         if (!at.canSign) return
         beginPress()
         viewModelScope.launch {
-            val settled = _state.first { it.gallery.uploadsFailed > 0 || it.gallery.claims != null }
-            // A failure drops the held press: the gate takes its fault
-            // reading and nothing signs until Sign the edit is pressed again.
-            if (settled.gallery.uploadsFailed > 0) return@launch end { it }
-            _state.update { it.signing() }
-            signTheBatch(before = at.fault)
+            signOnceSettled(before = at.fault)
         }
+    }
+
+    /**
+     * Holds the press, nothing locked, until every picture has its answer, then
+     * signs the edit as it stands. A press waits here; so does the fresh prepare
+     * a Retry frees after no word back, so none is ever sent short of a picture.
+     */
+    private suspend fun signOnceSettled(before: SealFault?) {
+        _state.update { it.copy(heldPress = true, submitting = false) }
+        val settled = _state.first { it.pressDropped || !it.mediaUnsettled }
+        // A failure drops the held press: the gate takes its fault
+        // reading and nothing signs until Sign the edit is pressed again.
+        if (settled.pressDropped) return end { it }
+        _state.update { it.signing() }
+        signTheBatch(before)
     }
 
     private fun askWhatBecameOfIt() {
@@ -488,7 +502,8 @@ class CommentEditViewModel @Inject constructor(
                     },
                 )
             }
-            EditAnswer.NotPrepared -> Unit
+            // Its pictures were not ready, or what stopped it is said.
+            EditAnswer.NotPrepared -> if (current.mediaUnsettled) signOnceSettled(before = null)
             EditAnswer.Stood -> end { it.copy(fault = before) }
         }
     }
@@ -497,9 +512,13 @@ class CommentEditViewModel @Inject constructor(
     private suspend fun prepared(current: CommentEditState): PreparedEdit? {
         // Nothing of an earlier press can land any more: its line is answered.
         _state.update { if (it.noWordBack) it.copy(fault = null) else it }
-        if (!current.signable) return null.also { end { it.copy(fault = SealFault.NotThrough) } }
-        val expected = expectation(current) ?: return null
-        val writes = prepareBatch(current) ?: return null
+        // Not ready is no edit without pictures: [signTheBatch] holds the press for them.
+        if (current.mediaUnsettled) return null
+        val claims = current.gallery.claims
+        if (!current.signable || claims == null) return null.also { end { it.copy(fault = SealFault.NotThrough) } }
+        val sent = sentContent(current, claims)
+        val expected = expectation(current, sent) ?: return null
+        val writes = prepareBatch(current, sent) ?: return null
         // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
         // nothing is signed: the held press drops (CommentEdit.md).
         if (writes.size != current.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
@@ -510,7 +529,7 @@ class CommentEditViewModel @Inject constructor(
     private fun editIntent(current: CommentEditState): String = intentOf(
         current.commentId,
         current.contentChanged,
-        sentContent(current),
+        current.gallery.claims?.let { sentContent(current, it) },
         current.tagSection.adds.map { it.toClaim() },
         current.tagSection.removes.map { it.name },
         current.referenceSection.adds.map { it.toClaim() },
@@ -526,6 +545,7 @@ class CommentEditViewModel @Inject constructor(
                 confirmingDiscard = false,
                 slow = false,
                 countChanged = false,
+                pickRefused = false,
                 // No word back stands until the server answers for the attempt.
                 fault = it.fault.takeIf { _ -> it.noWordBack },
                 refusal = null,
@@ -546,10 +566,9 @@ class CommentEditViewModel @Inject constructor(
      * act (F10) — then each topic and citation change, its own priced act
      * (post.md §3). Null once a prepare refused or failed — already reported.
      */
-    private suspend fun prepareBatch(current: CommentEditState): List<PreparedWriteView>? {
+    private suspend fun prepareBatch(current: CommentEditState, sent: SentContent): List<PreparedWriteView>? {
         val writes = mutableListOf<PreparedWriteView>()
         if (current.contentChanged) {
-            val sent = sentContent(current)
             val record = content.prepareCommentEdit(
                 id = current.commentId,
                 content = current.body,
@@ -602,7 +621,7 @@ class CommentEditViewModel @Inject constructor(
      * touches are read first, before anything is staged. Null once a read
      * failed — already reported.
      */
-    private suspend fun expectation(current: CommentEditState): Expectation? {
+    private suspend fun expectation(current: CommentEditState, sent: SentContent): Expectation? {
         val parent = parentOf(current.commentId) ?: return null
         val refs = current.referenceSection
         val ids = listOf(current.commentId, parent) + (refs.adds + refs.removes).map { it.targetId }
@@ -613,7 +632,7 @@ class CommentEditViewModel @Inject constructor(
         }
         val commentGraphId = graphIds.getValue(current.commentId)
         val record = if (current.contentChanged) {
-            val content = contentExpected(current) ?: return null
+            val content = contentExpected(current, sent) ?: return null
             commentEdit(graphIds.getValue(parent), commentGraphId, content)
         } else {
             null
@@ -643,8 +662,7 @@ class CommentEditViewModel @Inject constructor(
      * of the asset each names, read back by id (PayloadExpectation.kt). Null
      * once the read-back failed — already reported.
      */
-    private suspend fun contentExpected(current: CommentEditState): ExpectedContent? {
-        val sent = sentContent(current)
+    private suspend fun contentExpected(current: CommentEditState, sent: SentContent): ExpectedContent? {
         val ledger = when (val read = media.ledgerFor(sent.attachments, current.gallery.ownKnown).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
@@ -660,9 +678,9 @@ class CommentEditViewModel @Inject constructor(
      * edit set — and the mark as the transport sends it for an edit, the
      * reason untouched (RepositoryImpls `prepareCommentEdit`).
      */
-    private fun sentContent(current: CommentEditState): SentContent = SentContent(
+    private fun sentContent(current: CommentEditState, claims: List<AttachmentClaim>): SentContent = SentContent(
         content = current.body,
-        attachments = current.gallery.claims.orEmpty(),
+        attachments = claims,
         sensitive = current.sensitive,
         sensitiveReason = current.sensitiveReason,
     )

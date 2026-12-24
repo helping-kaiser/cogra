@@ -8,6 +8,7 @@ import com.cogra.core.designsystem.hundredth
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.media.cappedToTallestTile
 import com.cogra.core.designsystem.walkBackPick
+import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostBacking
@@ -771,13 +772,23 @@ class PostEditViewModel @Inject constructor(
         viewModelScope.launch {
             // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
             if (identity.actorSeed() == null) return@launch end { it.copy(keyAbsent = true) }
-            val settled = _state.first { it.gallery.uploadsFailed > 0 || it.gallery.claims != null }
-            // A failure drops the held press: the gate takes its fault
-            // reading, the commit reads itself again, the ways out answer.
-            if (settled.gallery.uploadsFailed > 0) return@launch end { it }
-            _state.update { it.signing() }
-            signTheBatch(before = at.fault)
+            signOnceSettled(before = at.fault)
         }
+    }
+
+    /**
+     * Holds the press, nothing locked, until every picture has its answer, then
+     * signs the edit as it stands. A press waits here; so does the fresh prepare
+     * a Retry frees after no word back, so none is ever sent short of a picture.
+     */
+    private suspend fun signOnceSettled(before: SealFault?) {
+        _state.update { it.copy(heldPress = true, submitting = false) }
+        val settled = _state.first { it.gallery.uploadsFailed > 0 || !it.gallery.unsettled }
+        // A failure drops the held press: the gate takes its fault
+        // reading, the commit reads itself again, the ways out answer.
+        if (settled.gallery.uploadsFailed > 0) return end { it }
+        _state.update { it.signing() }
+        signTheBatch(before)
     }
 
     private fun askWhatBecameOfIt() {
@@ -811,7 +822,8 @@ class PostEditViewModel @Inject constructor(
                     },
                 )
             }
-            EditAnswer.NotPrepared -> Unit
+            // Its pictures were not ready, or what stopped it is said.
+            EditAnswer.NotPrepared -> if (s.gallery.unsettled) signOnceSettled(before = null)
             EditAnswer.Stood -> end { it.copy(fault = before) }
         }
     }
@@ -820,9 +832,13 @@ class PostEditViewModel @Inject constructor(
     private suspend fun prepared(s: PostEditUiState, postId: String): PreparedEdit? {
         // Nothing of an earlier press can land any more: its line is answered.
         _state.update { if (it.noWordBack) it.copy(fault = null) else it }
-        if (!s.signable) return null.also { end { it.standing(SealFault.NotThrough) } }
-        val expected = expectation(s, postId) ?: return null
-        val writes = prepareBatch(s, postId) ?: return null
+        // Not ready is no edit without pictures: [signTheBatch] holds the press for them.
+        if (s.gallery.unsettled) return null
+        val claims = s.gallery.claims
+        if (!s.signable || claims == null) return null.also { end { it.standing(SealFault.NotThrough) } }
+        val sent = sentContent(s, claims)
+        val expected = expectation(s, postId, sent) ?: return null
+        val writes = prepareBatch(s, postId, sent) ?: return null
         // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
         // nothing is signed: the held press drops (EditCompose.md).
         if (writes.size != s.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
@@ -833,7 +849,7 @@ class PostEditViewModel @Inject constructor(
     private fun editIntent(s: PostEditUiState, postId: String): String = intentOf(
         postId,
         s.recordStaged,
-        sentContent(s),
+        s.gallery.claims?.let { sentContent(s, it) },
         s.pick,
         s.tagSection.adds.map { it.toClaim() },
         s.tagSection.removes.map { it.name },
@@ -847,7 +863,7 @@ class PostEditViewModel @Inject constructor(
      * before anything is staged. Null once the read failed — already
      * reported.
      */
-    private suspend fun expectation(s: PostEditUiState, postId: String): Expectation? {
+    private suspend fun expectation(s: PostEditUiState, postId: String, sent: SentContent): Expectation? {
         val refs = s.referenceSection
         val ids = listOf(postId) + (refs.adds + refs.removes).map { it.targetId }
         val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
@@ -861,7 +877,6 @@ class PostEditViewModel @Inject constructor(
         // since no gallery read selects them; the bytes this edit uploaded
         // are held to the digests this device computed (PayloadExpectation.kt).
         val record = if (s.recordStaged) {
-            val sent = sentContent(s)
             val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown).faultAsAnswer()) {
                 is Outcome.Success -> read.value
                 is Outcome.Refused -> return null.also { refuse(read.errors) }
@@ -913,9 +928,9 @@ class PostEditViewModel @Inject constructor(
      * server's own GC to collect. Null once a prepare refused or failed —
      * already reported.
      */
-    private suspend fun prepareBatch(s: PostEditUiState, postId: String): List<PreparedWriteView>? {
+    private suspend fun prepareBatch(s: PostEditUiState, postId: String, sent: SentContent): List<PreparedWriteView>? {
         val writes = mutableListOf<PreparedWriteView>()
-        val record = if (s.recordStaged) prepareRecord(s, postId) ?: return null else emptyList()
+        val record = if (s.recordStaged) prepareRecord(s, postId, sent) ?: return null else emptyList()
         writes += record
         for (row in s.tagSection.adds) {
             val staged = staged(topics.prepareTag(postId, row.name, row.relevance, row.confidence)) {
@@ -948,23 +963,21 @@ class PostEditViewModel @Inject constructor(
      * The edit record's request: the post's complete new content state —
      * read by the prepare and by the payload expectation alike.
      */
-    private fun sentContent(s: PostEditUiState): SentContent = SentContent(
+    private fun sentContent(s: PostEditUiState, claims: List<AttachmentClaim>): SentContent = SentContent(
         title = s.title.ifBlank { null },
         // The words path carries no description (K8.1/D4).
         description = s.description.ifBlank { null }.takeIf { s.mediaBody },
         // Words XOR media: a media post sends no words at all.
         content = s.body.takeIf { !s.mediaBody },
         // The whole gallery the edit leaves standing, in its order, each
-        // placement naming the cover it keeps or the face the edit set. The
-        // press is held until every upload landed, so every id exists.
-        attachments = s.gallery.claims.orEmpty(),
+        // placement naming the cover it keeps or the face the edit set.
+        attachments = claims,
         sensitive = s.sensitive,
         sensitiveReason = wireReason(s.sensitive, s.sensitiveReason),
     )
 
     /** The edit record: the post's complete new content state. */
-    private suspend fun prepareRecord(s: PostEditUiState, postId: String): List<PreparedWriteView>? {
-        val sent = sentContent(s)
+    private suspend fun prepareRecord(s: PostEditUiState, postId: String, sent: SentContent): List<PreparedWriteView>? {
         val outcome = content.preparePostEdit(
             id = postId,
             title = sent.title,
