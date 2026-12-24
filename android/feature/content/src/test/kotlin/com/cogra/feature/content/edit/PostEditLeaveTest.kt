@@ -27,6 +27,7 @@ import com.cogra.domain.testing.TEST_POST_ID
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -71,6 +72,8 @@ class PostEditLeaveTest {
         ScriptedClips(),
         com.cogra.domain.testing.ScriptedSearchRepository(),
         com.cogra.domain.testing.removedMeanwhile(),
+        SealingWriteRepository(actor),
+        signedInSession(),
     )
 
     private var leaves = 0

@@ -31,6 +31,7 @@ import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.removedMeanwhile
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testPost
 import com.cogra.feature.content.isNode
 import com.google.common.truth.Truth.assertThat
@@ -95,6 +96,8 @@ class PostEditFaultLineTest {
         ScriptedClips(),
         ScriptedSearchRepository(),
         removedMeanwhile(),
+        SealingWriteRepository(actor),
+        signedInSession(),
     )
 
     /** The edit opened, retitled and signed once, the server answering [answer]. */

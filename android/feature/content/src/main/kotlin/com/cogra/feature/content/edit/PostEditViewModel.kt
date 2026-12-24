@@ -29,6 +29,7 @@ import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
@@ -44,6 +45,7 @@ import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
 import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
+import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
 import com.cogra.feature.content.ReferenceCandidateRow
 import com.cogra.feature.content.ReferencePickerEditor
@@ -281,6 +283,9 @@ class PostEditViewModel @Inject constructor(
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
     private val removedMeanwhile: RemovedMeanwhile,
+    /** What a Retry asks what became of its attempt, and whose attempt it is. */
+    stagedWrites: WriteRepository,
+    tokens: TokenStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PostEditUiState())

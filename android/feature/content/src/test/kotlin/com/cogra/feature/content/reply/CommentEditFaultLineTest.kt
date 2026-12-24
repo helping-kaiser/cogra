@@ -31,6 +31,7 @@ import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.removedMeanwhile
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testComment
 import com.cogra.feature.content.edit.ScriptedClips
 import com.cogra.feature.content.isNode
@@ -86,6 +87,9 @@ class CommentEditFaultLineTest {
         ScriptedClips(),
         ScriptedSearchRepository(),
         removedMeanwhile(),
+        SealingWriteRepository(actor),
+        identity,
+        signedInSession(),
     )
 
     /** The edit opened, reworded and signed once, the server answering [answer]. */

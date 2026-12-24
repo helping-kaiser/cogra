@@ -921,7 +921,7 @@ private fun LazyListScope.liveLinks(
                     .padding(start = Space.x4, end = Space.x4, top = if (index == 0) 0.dp else Space.x2)
                     .focusRequester(requester),
                 // Invites.md:109: the line stands last on that link's own card, Retry at its end.
-                footer = if (state.revokeFailedOn == link.id) {
+                footer = if (state.revokeFailed(link.id)) {
                     { RowLine(RowLineState.DidntGoThrough { actions.onRevoke(link) }, "invites_revoke_failed") }
                 } else {
                     null

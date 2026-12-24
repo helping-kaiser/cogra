@@ -353,7 +353,7 @@ class InvitesViewModelTest {
         advanceUntilIdle()
         vm.onRevoke(vm.state.value.links.single())
         advanceUntilIdle()
-        assertThat(vm.state.value.revokeFailedOn).isEqualTo("one")
+        assertThat(vm.state.value.revokeFailed("one")).isTrue()
         assertThat(vm.state.value.links).hasSize(1)
         assertThat(vm.state.value.snack).isNull()
     }

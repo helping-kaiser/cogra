@@ -140,6 +140,9 @@ data class InvitesUiState(
     val layout: QueueLayout get() = layoutQueue(read?.queue.orEmpty())
     val links: List<InviteLinkInfo> get() = liveLinks(read?.links.orEmpty())
 
+    /** Whether the Revoke of link [id] did not go through: its line stands on that card (Invites.md:109). */
+    fun revokeFailed(id: String): Boolean = revokeFailedOn == id
+
     /** Everyone the reader vouched in, newest first (Invites.md:11). */
     val people: List<LetInPerson> get() = read?.people.orEmpty()
 

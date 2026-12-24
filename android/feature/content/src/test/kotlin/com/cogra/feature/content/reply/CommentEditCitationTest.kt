@@ -24,6 +24,7 @@ import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.removedMeanwhile
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testMentionTarget
@@ -111,6 +112,9 @@ class CommentEditCitationTest {
             ScriptedClips(),
             ScriptedSearchRepository(),
             removedMeanwhile(),
+            sealer,
+            identity,
+            signedInSession(),
         )
         vm.start(TEST_COMMENT_ID, "A post")
         dispatcher.scheduler.advanceUntilIdle()

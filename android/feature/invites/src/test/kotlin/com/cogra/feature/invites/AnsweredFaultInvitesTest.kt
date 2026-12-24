@@ -188,7 +188,7 @@ class AnsweredFaultInvitesTest {
             advanceUntilIdle()
             vm.onRevoke(vm.state.value.links.single())
             advanceUntilIdle()
-            assertThat(vm.state.value.revokeFailedOn).isEqualTo("one")
+            assertThat(vm.state.value.revokeFailed("one")).isTrue()
             assertThat(vm.state.value.snack).isNull()
         }
     }
@@ -204,9 +204,9 @@ class AnsweredFaultInvitesTest {
         advanceUntilIdle()
         vm.onRevoke(vm.state.value.links.single())
         assertThat(vm.state.value.revoking).isEqualTo("one")
-        assertThat(vm.state.value.revokeFailedOn).isEqualTo("one")
+        assertThat(vm.state.value.revokeFailed("one")).isTrue()
         advanceUntilIdle()
-        assertThat(vm.state.value.revokeFailedOn).isNull()
+        assertThat(vm.state.value.revokeFailed("one")).isFalse()
         assertThat(vm.state.value.snack).isEqualTo(InvitesSnack.Revoked)
     }
 
