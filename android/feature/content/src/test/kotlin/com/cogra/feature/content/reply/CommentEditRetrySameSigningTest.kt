@@ -8,6 +8,8 @@ package com.cogra.feature.content.reply
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -196,7 +198,7 @@ class CommentEditRetrySameSigningTest {
     fun nothingInTheEditOpensWhileNoWordBackStands() {
         host.unheardApproves = 1
         signedOnce()
-        compose.onNodeWithTag("comment_edit_body").performScrollTo().performTextInput("More ")
+        compose.onNode(hasSetTextAction() and hasText("Reworded")).performScrollTo().performTextInput("More ")
         compose.runOnIdle { assertThat(viewModel.state.value.body).isEqualTo("Reworded") }
         compose.onNodeWithText("Mark").performScrollTo().performClick()
         compose.runOnIdle { assertThat(viewModel.state.value.sensitiveOpen).isFalse() }

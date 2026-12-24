@@ -6,6 +6,8 @@ package com.cogra.feature.content.edit
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -133,7 +135,7 @@ class PostEditNoWordBackTest {
     fun nothingInTheEditOpensWhileItStands() {
         host.unheardApproves = 1
         signedOnce()
-        compose.onNodeWithTag("post_edit_title").performScrollTo().performTextInput("More ")
+        compose.onNode(hasSetTextAction() and hasText("Retitled")).performScrollTo().performTextInput("More ")
         compose.runOnIdle { assertThat(viewModel.state.value.title).isEqualTo("Retitled") }
         compose.onNodeWithText("Mark").performScrollTo().performClick()
         compose.runOnIdle { assertThat(viewModel.state.value.sensitiveOpen).isFalse() }
