@@ -1887,7 +1887,7 @@ const markRead = (sensitive: boolean, reason: string | null) =>
 const mediaIds = (input: Record<string, unknown>) =>
   ((input.attachments ?? []) as { mediaId: string }[]).map((entry) => entry.mediaId);
 
-// CommentEdit.md:91, :127: nothing is signed before the last upload lands,
+// CommentEdit.md:81, :99: nothing is signed before the last upload lands,
 // whichever control asks. An edit re-states its whole gallery, so one prepared
 // short of a picture takes that picture away for good.
 describe("CommentEditor — no edit is prepared short of a picture", () => {

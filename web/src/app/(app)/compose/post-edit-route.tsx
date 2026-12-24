@@ -549,6 +549,15 @@ export function PostEditRoute({
       }
     }
 
+    // NOT READY IS NO EDIT, NEVER ONE WITHOUT ITS PICTURES (EditCompose.md:67):
+    // the record re-states the whole gallery, so a prepare short of a picture
+    // takes that picture away for good. Whatever route came here, none is sent.
+    const sent = postEditInput(state);
+    if (sent === null) {
+      end();
+      return;
+    }
+
     // The L1 ids of the post and of every cited node the edit touches,
     // read before anything is staged: the batch is checked against them,
     // and against the acts card, before its first pre-signature (intent.ts).
@@ -579,7 +588,6 @@ export function PostEditRoute({
     // is held to the digests of the asset it names, read back by id, since
     // no gallery read selects them; the bytes the edit uploaded are held to
     // the digests this device computed (payload-expectation.ts).
-    const sent = postEditInput(state);
     let record: ExpectedWrite | null = null;
     if (state.recordStaged) {
       const known = await guard.run(() => fetchKnownMedia(client, keptMediaIds(state.gallery)));

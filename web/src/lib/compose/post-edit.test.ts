@@ -9,7 +9,7 @@ import {
   coverRatio,
   isClipBody,
   isMediaBody,
-  postEditInput,
+  postEditInput as inputOf,
   postEditReducer,
   postEditProblem,
   recordName,
@@ -17,6 +17,13 @@ import {
   type PostEditAction,
   type PostEditState,
 } from "./post-edit";
+
+/** What the prepare is sent, for an edit whose pictures are all settled. */
+function postEditInput(state: PostEditState) {
+  const input = inputOf(state);
+  if (input === null) throw new Error("a picture of the edit is not settled");
+  return input;
+}
 
 function kept(id: string, altText = "", extra: Partial<KeptPicture> = {}): EditGallery[number] {
   return {
@@ -254,7 +261,7 @@ describe("the edit's add paths", () => {
     const grown = run(media(), { type: "addPictures", assets: [framed("a1")], shape: "tall" });
     // Not ready is no edit at all, never an edit without its pictures: an edit
     // re-states the whole gallery, so a short one would take pictures away.
-    expect(postEditInput(grown)).toBeNull();
+    expect(inputOf(grown)).toBeNull();
     const landed = run(grown, { type: "upload", id: "a1", upload: { kind: "done", mediaId: "m9" } });
     expect(postEditInput(landed).attachments.map((entry) => entry.mediaId)).toEqual(["m1", "m2", "m9"]);
   });

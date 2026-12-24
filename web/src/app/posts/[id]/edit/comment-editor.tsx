@@ -706,6 +706,15 @@ function LoadedCommentEditor({
       }
     }
 
+    // NOT READY IS NO EDIT, NEVER ONE WITHOUT ITS PICTURES (CommentEdit.md:81):
+    // the record re-states the whole gallery, so a prepare short of a picture
+    // takes that picture away for good. Whatever route came here, none is sent.
+    const attachments = editClaims(editing.gallery);
+    if (attachments === null) {
+      end();
+      return;
+    }
+
     const writes: StagedWriteView[] = [];
     const perTag: Record<number, string> = {};
     const perReference: Record<number, string> = {};
@@ -742,7 +751,7 @@ function LoadedCommentEditor({
       content: editing.draft,
       // Re-stated, never omitted: the edit carries the whole state — the
       // gallery for the same reason as the mark.
-      attachments: editClaims(editing.gallery) ?? undefined,
+      attachments,
       sensitive: editing.sensitive,
       sensitiveReason: editing.sensitiveReason,
     };
@@ -1291,10 +1300,8 @@ function LoadedCommentEditor({
         onKeyRestore={() =>
           holdEditForRestore(holdKey, { comment, parentId, editing } satisfies HeldCommentEdit)
         }
-        onTryAgain={() => {
-          setFault(null);
-          void submit();
-        }}
+        // The press itself, every guard of it included.
+        onTryAgain={press}
         onReport={openReport}
         onDiscard={() => setConfirmingDiscard(true)}
         onRemoveRefusedCitation={(targetId) => {
