@@ -238,6 +238,9 @@ export function PostEditRoute({
   // moment the last one lands (EditCompose.md).
   const [held, setHeld] = useState(false);
   const signing = busy || held;
+  // From the press itself, over the key's own read, until the press is held,
+  // signing or dropped: the header's X is named by it (EditCompose.md:189).
+  const [asking, setAsking] = useState(false);
   const slow = useWaitedPast(signing, SLOW_SIGNING_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [writeRuleRefused, setWriteRuleRefused] = useState(false);
@@ -912,6 +915,7 @@ export function PostEditRoute({
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
     pressing.current = true;
+    setAsking(true);
     try {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
@@ -923,6 +927,7 @@ export function PostEditRoute({
       else await submit();
     } finally {
       pressing.current = false;
+      setAsking(false);
     }
   };
 
@@ -973,6 +978,9 @@ export function PostEditRoute({
   const describingPicture =
     describing === null ? undefined : state.gallery.find((picture) => pictureId(picture) === describing);
   const clip = clipOf(state.gallery);
+  // One X, on the edit and on its crop: Close while it signs and while no word
+  // is back (EditCompose.md:85, :189), else what leaving does.
+  const leaveLabel = asking || signing || unheard ? "Close" : EDIT_LEAVE_LABEL;
 
   const cropScreen =
     cropping === null ? null : (
@@ -986,7 +994,7 @@ export function PostEditRoute({
           backLabel="Back to the edit"
           onBack={() => setCropping(null)}
           onLeave={leave}
-          leaveLabel={EDIT_LEAVE_LABEL}
+          leaveLabel={leaveLabel}
           testId="post-edit-crop-header"
           // The registered ComposeCrop and CoverCrop screens name their band.
           node={{ path: cropping.kind === "pictures" ? "composeCrop.header" : "coverCrop.header" }}
@@ -1093,6 +1101,7 @@ export function PostEditRoute({
           fault={fault ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
           elsewhere={elsewhere}
           locked={unheard}
+          leaveLabel={leaveLabel}
           refusedCitation={refusedCitation}
           onRemoveRefusedCitation={(targetId) => {
             // Unstaged as its × unstages it: it never stood, so nothing is withdrawn.

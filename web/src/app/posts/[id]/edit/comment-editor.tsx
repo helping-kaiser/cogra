@@ -379,6 +379,9 @@ function LoadedCommentEditor({
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState(false);
   const signing = busy || held;
+  // From the press itself, over the key's own read, until the press is held,
+  // signing or dropped: the header's X is named by it (CommentEdit.md:191).
+  const [asking, setAsking] = useState(false);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [fault, setFault] = useState<SealFault | null>(null);
@@ -1036,6 +1039,7 @@ function LoadedCommentEditor({
     // this browser nothing is staged or signed: the key-absent seal stands,
     // the changes as they were (CommentEdit.md:147).
     pressing.current = true;
+    setAsking(true);
     void (async () => {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
@@ -1045,6 +1049,7 @@ function LoadedCommentEditor({
       else await submit();
     })().finally(() => {
       pressing.current = false;
+      setAsking(false);
     });
   };
 
@@ -1173,6 +1178,7 @@ function LoadedCommentEditor({
         busy={busy}
         locked={unheard}
         held={held}
+        asking={asking}
         settling={settling.held}
         elsewhere={elsewhere}
         slow={slow}

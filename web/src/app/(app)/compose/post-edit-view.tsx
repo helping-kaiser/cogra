@@ -133,6 +133,7 @@ export function PostEditView({
   settling = false,
   elsewhere,
   locked,
+  leaveLabel,
   slow,
   countChanged,
   writeRuleRefused,
@@ -207,11 +208,10 @@ export function PostEditView({
    * field still holding what was typed.
    */
   elsewhere: boolean;
-  /**
-   * The approval got no word back (EditCompose.md:85, :87): nothing in the
-   * edit opens, and the header's X is named Close.
-   */
+  /** The approval got no word back (EditCompose.md:85, :87): nothing in the edit opens. */
   locked: boolean;
+  /** The header X's name: {@link EDIT_LEAVE_LABEL} at rest, Close from the press on (EditCompose.md:189). */
+  leaveLabel: string;
   /** The press has gone 5s unanswered. */
   slow: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
@@ -334,7 +334,7 @@ export function PostEditView({
         backLabel={backLabel}
         onBack={leave}
         onLeave={leave}
-        leaveLabel={locked ? "Close" : EDIT_LEAVE_LABEL}
+        leaveLabel={leaveLabel}
         help={<HelpDot ariaLabel="Editing" onOpen={onHelp} node={part(NODE, "header.help")} />}
         testId="post-edit-header"
         node={part(NODE, "header")}
