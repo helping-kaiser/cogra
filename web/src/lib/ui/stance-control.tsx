@@ -167,25 +167,9 @@ type Confirming = {
   pick: StancePair | null;
   records: number;
   alreadySevered: boolean;
-  /**
-   * The standing the explicit walk-back states and signs: its total, its cost
-   * and the batch the signer checks are all this one reading. Null for a pick.
-   */
-  shown: StanceBundle | null;
   /** Where confirming leaves the bundle — the fold's answer, for the receipt. */
   landing: StanceLanding;
 };
-
-/**
- * Whether two readings of the standing state the same walk-back
- * (SeveranceConfirm.md:7, :17): the same raw total, the same cost, and the
- * same answer to whether anything is left to walk back.
- */
-const sameWalkBack = (a: StanceBundle, b: StanceBundle): boolean =>
-  a.rawSum.pDirected === b.rawSum.pDirected &&
-  a.rawSum.pInterest === b.rawSum.pInterest &&
-  a.severance.records === b.severance.records &&
-  a.severed === b.severed;
 
 /** Everything reaching severance lands at the origin, by definition. */
 const SEVERED: StanceLanding = { landing: ORIGIN, inert: true, severed: true };
@@ -1248,7 +1232,7 @@ export function StanceControl({
   const askAtTap = (chosen: StancePair, shown: StanceLanding, by: string | null) => {
     const ask = (tapAsk.current += 1);
     if (shown.empty === true) setEmptyAsk({ pick: chosen, landing: { ...shown, severed: false } });
-    else setConfirming({ pick: chosen, records: 1, alreadySevered: false, shown: null, landing: shown });
+    else setConfirming({ pick: chosen, records: 1, alreadySevered: false, landing: shown });
     checkTap(ask, chosen, shown, by);
   };
 
@@ -1277,7 +1261,7 @@ export function StanceControl({
       setEmptyAsk(null);
       if (!fresh.severed) readBundle({ fresh: true });
       else if (nothingStands) setEmptyAsk({ pick: chosen, landing: { ...fresh, severed: false } });
-      else setConfirming({ pick: chosen, records: 1, alreadySevered: false, shown: null, landing: fresh });
+      else setConfirming({ pick: chosen, records: 1, alreadySevered: false, landing: fresh });
       return "differs";
     });
     // A row's re-check (`ask` below zero) answers its own Retry only.
@@ -1379,7 +1363,7 @@ export function StanceControl({
         return;
       case "severs":
         // Confirmed, never refused — one record, asked over the pad.
-        setConfirming({ pick: chosen, records: 1, alreadySevered: false, shown: null, landing: answer.landing });
+        setConfirming({ pick: chosen, records: 1, alreadySevered: false, landing: answer.landing });
         return;
       case "empty":
         // Asked, never blocked: an empty sign is an ordinary record, so the
@@ -1498,13 +1482,8 @@ export function StanceControl({
     setSignedOf(sessionStore.activeAccountId(), null);
     setPadFault(null);
     setConfirmFault(null);
-    raiseWalkBack(bundle ?? null);
-  };
-
-  /** The walk-back's dialog over `shown`: what it states is what it signs. */
-  const raiseWalkBack = (shown: StanceBundle | null) => {
-    const records = shown === null ? 0 : shown.severance.records;
-    setConfirming({ pick: null, records, alreadySevered: records === 0, shown, landing: SEVERED });
+    const records = bundle === null || bundle === undefined ? 0 : bundle.severance.records;
+    setConfirming({ pick: null, records, alreadySevered: records === 0, landing: SEVERED });
   };
 
   const onConfirmSeverance = async () => {
@@ -1514,15 +1493,8 @@ export function StanceControl({
     if (asked.pick === null) {
       // The walk-back is checked against the standing the reader confirmed;
       // with none known there is nothing to check against.
-      if (asked.shown === null || bundle === null || bundle === undefined) {
+      if (bundle === null || bundle === undefined) {
         setConfirmFault("failed");
-        return;
-      }
-      // THE STANDING CHANGED UNDER THE DIALOG: the walk-back it states is no
-      // longer the one to sign, so nothing is signed and the dialog states the
-      // new one, as a dialog raised at Set's tap is asked again (`checkTap`).
-      if (!sameWalkBack(asked.shown, bundle)) {
-        raiseWalkBack(bundle);
         return;
       }
       await signDialogAct({ kind: "walkBack", shown: bundle }, "confirm", sessionStore.activeAccountId());
@@ -2279,7 +2251,7 @@ export function StanceControl({
         <SeveranceConfirm
           pick={confirming.pick}
           targetLabel={target.label}
-          bundle={confirming.pick === null ? confirming.shown : bundle}
+          bundle={bundle}
           records={confirming.records}
           alreadySevered={confirming.alreadySevered}
           busy={inFlight === "confirm"}
