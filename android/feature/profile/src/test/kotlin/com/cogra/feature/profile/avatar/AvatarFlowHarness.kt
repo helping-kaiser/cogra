@@ -57,6 +57,9 @@ abstract class AvatarFlowHarness {
 
     /** A submit, and a read of a staged write, hang until the test lets them through: a signing being asked. */
     protected var writesGate: CompletableDeferred<Unit>? = null
+
+    /** No approval reaches the server while set. */
+    protected var approvesUnanswered = false
     protected val writes = object : WriteRepository by sealer {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             writesGate?.await()
@@ -66,6 +69,13 @@ abstract class AvatarFlowHarness {
             submitAnswersLost -= 1
             return Outcome.Failed(IOException("the answer was lost"))
         }
+
+        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
+            if (approvesUnanswered) {
+                Outcome.Failed(IOException("no answer"))
+            } else {
+                sealer.approveAct(stagedWriteId, signatureBase64)
+            }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             writesGate?.await()

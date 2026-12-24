@@ -86,7 +86,7 @@ internal class AvatarChangeSigning(
         var kept = keptNow(KeptAsset(picture.mediaId, picture.url, picture.known))
         progress.kept(kept)
         // This picture's signing is staged already: closed from here on, the
-        // change's row asks that one again too, never a fresh one.
+        // change's row asks that one again too, until this device retires it.
         again?.heldFor(picture.mediaId)?.let { progress.staged(it.attempt.writes, it.kept) }
         val profile = when (val read = profiles.myProfile().faultAsAnswer()) {
             is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
@@ -99,7 +99,8 @@ internal class AvatarChangeSigning(
         // whose answer is lost can still be recognised on the server.
         kept = kept.copy(profileId = profileId, sent = sent)
         progress.kept(kept)
-        askedAgain(pressing, sent, picture, profileId)?.let { return it }
+        val asPrepared = kept
+        askedAgain(pressing, sent, picture, profileId) { progress.retired(asPrepared) }?.let { return it }
         val prepared = when (
             val outcome = profiles.prepareProfileUpdate(sent.displayName, sent.bio, sent.websiteUrl, sent.avatar)
                 .faultAsAnswer()
@@ -137,19 +138,21 @@ internal class AvatarChangeSigning(
      * THE SEAL'S RETRY ASKS THE SAME SIGNING AGAIN (SealSigning.md:31,
      * NetworkError.md:47): what the signing this seal already started came to, or
      * null when there is none, or nothing of it can land any more, and a fresh
-     * prepare may run.
+     * prepare may run. [retiring] hears of the first signing's end before its
+     * material goes, so no row is left asking for it.
      */
     private suspend fun askedAgain(
         pressing: StillPressing,
         sent: SentProfile,
         picture: AvatarUpload.Done,
         profileId: String,
+        retiring: suspend () -> Unit,
     ): ProfileChangeOutcome? {
         val memory = again ?: return null
         val held = memory.held ?: return null
         val signing = deps.head.begin()
         val asked = try {
-            memory.ask(held, sent, { expectation(sent, picture, profileId) }, pressing)
+            memory.ask(held, sent, { expectation(sent, picture, profileId) }, pressing, retiring)
         } catch (_: NoActorKeyException) {
             return ProfileChangeOutcome.KeyAbsent
         }
@@ -236,9 +239,9 @@ internal class AvatarChangeSigning(
  * closed on leaves it to the change's row on `Didn't sign`.
  */
 internal class AvatarSameSigning(
-    signer: WriteSigner,
-    writes: WriteRepository,
-    identity: IdentityStore,
+    private val signer: WriteSigner,
+    private val writes: WriteRepository,
+    private val identity: IdentityStore,
     private val account: suspend () -> String?,
 ) {
     /** The attempt, the picture it was made for, and what its row would keep. */
@@ -253,12 +256,15 @@ internal class AvatarSameSigning(
     var ranOut = false
         private set
 
-    private val sameSigning = SameSigning(
+    private fun sameSigning(retiring: suspend () -> Unit) = SameSigning(
         signAgain = { ids, expected ->
             signer.signAgain(ids, expected).also { ranOut = outcomeOfUntaken(it) == ProfileChangeOutcome.Expired }
         },
         read = writes::stagedWrite,
-        retire = identity::clearHandshake,
+        retire = { id ->
+            retiring()
+            identity.clearHandshake(id)
+        },
     )
 
     /** The active account's attempt at the picture [mediaId], if one is held. */
@@ -282,11 +288,12 @@ internal class AvatarSameSigning(
         sent: SentProfile,
         expected: suspend () -> Expectation,
         pressing: StillPressing,
+        retiring: suspend () -> Unit,
     ): AskedAgain {
         ranOut = false
         // The attempt is its account's (auth.md "Multi-account device custody").
         if (held.attempt.owner != account()) return AskedAgain.Foreign
-        return sameSigning.askAgain(held.attempt, intentOf(sent), expected, pressing::holds)
+        return sameSigning(retiring).askAgain(held.attempt, intentOf(sent), expected, pressing::holds)
     }
 
     fun forget() {

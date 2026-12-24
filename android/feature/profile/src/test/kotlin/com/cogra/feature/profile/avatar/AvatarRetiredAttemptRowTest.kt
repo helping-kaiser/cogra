@@ -113,10 +113,8 @@ class AvatarRetiredAttemptRowTest : AvatarFlowHarness() {
     // SealSigning.md:31: still to be taken, it is the one the row asks.
     @Test
     fun aSigningStillAskedWhenTheSealClosesStaysTheRowsOwn() = runTest(dispatcher) {
-        submitOutcome = Outcome.Failed(IOException("down"))
-        val vm = startedAtSeal()
-        vm.seal.onSign()
-        settle()
+        val vm = unansweredOnce()
+        approvesUnanswered = true
         val first = sealer.staged.keys.single()
         val gate = CompletableDeferred<Unit>().also { writesGate = it }
         vm.seal.onSign()
