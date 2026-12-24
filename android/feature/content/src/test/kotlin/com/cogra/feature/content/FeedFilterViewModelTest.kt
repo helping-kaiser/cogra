@@ -32,7 +32,6 @@ import com.cogra.domain.feed.ReaderDefaults
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.history.SeenRecord
 import com.cogra.domain.history.SeenTracker
-import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.removal.RemovedMarks
 import com.cogra.domain.score.FeedStandings
 import com.cogra.domain.score.Standing
@@ -48,9 +47,9 @@ import com.cogra.domain.testing.ThrowingAccountRepository
 import com.cogra.domain.testing.entry
 import com.cogra.domain.testing.rankingOf
 import com.cogra.domain.testing.testComment
-import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -344,7 +343,7 @@ class FeedFilterViewModelTest {
     fun theOtherKindsHydrateThroughFeedCardsAndKeepTheRankedOrder() = runTest(dispatcher) {
         val comment = FeedCard.Comment(testComment("c1"), target = null, threadPostId = "p1")
         val person = FeedCard.Person(testProfile("u-mira", "mira", "Mira"))
-        val tag = FeedCard.Tag(TagCardTopic("h1", testModeratedField("saltmaps"), emptyList()))
+        val tag = FeedCard.Tag(testTagCardTopic("saltmaps"))
         listOf(comment, person, tag).forEach { feed.cardsById[it.id] = it }
         feed.answer = Outcome.Success(
             FeedRanking(
@@ -371,7 +370,7 @@ class FeedFilterViewModelTest {
     @Test
     fun aCardsReadNeverCarriesMoreThanItsTwenty() = runTest(dispatcher) {
         val ids = (1..22).map { "h$it" }
-        ids.forEach { feed.cardsById[it] = FeedCard.Tag(TagCardTopic(it, testModeratedField(it), emptyList())) }
+        ids.forEach { feed.cardsById[it] = FeedCard.Tag(testTagCardTopic(it).copy(id = it)) }
         feed.answer = Outcome.Success(
             FeedRanking(3, ids.mapIndexed { i, id -> entry(id, i, kind = FeedKind.TAG) }, emptyList()),
         )

@@ -22,8 +22,11 @@
 // AN EMPTY TAG keeps its card, and its glimpse gives way to one quiet line,
 // `Nothing carries this tag right now.`, with no age, since nothing is newest.
 // A TAG WHOSE EVERY THING WAS REMOVED reads the tag page's line in its place,
-// `2 removed things aren't shown.`, the count in it and no age (FeedTagShapes.md:29);
-// the card reads at most three things, so a tag with more reads the three it has.
+// `2 removed things aren't shown.`, the count in it and no age (FeedTagShapes.md:29).
+//
+// BOTH NUMBERS AND THE NAMED THING ARE THE SERVER'S WORD ON THE WHOLE TAG. The
+// three newest things the card also reads are marks alone, behind the named
+// thing's own (FeedTagShapes.md:21, :23).
 
 package com.cogra.feature.content
 
@@ -60,7 +63,6 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ageLadder
 import com.cogra.domain.history.TagCardTopic
-import com.cogra.domain.history.TaggedGlimpse
 import com.cogra.domain.score.TraceThingKind
 import java.time.Instant
 
@@ -158,7 +160,7 @@ private fun TagLead(name: String, through: List<String>, topic: TagCardTopic, ca
             }
         }
         // AN EMPTY OR ALL-REMOVED TAG SHOWS NO AGE: nothing standing is newest (FeedTagShapes.md:27, :29).
-        topic.newestStanding()?.let { newest ->
+        topic.newest?.let { newest ->
             Text(
                 text = ageLadder(newest.createdAt, now),
                 style = MaterialTheme.typography.bodySmall,
@@ -189,24 +191,18 @@ private fun TopicMark(node: DataNode) {
 }
 
 /**
- * The newest thing carrying the tag that still stands (FeedTagShapes.md:21):
- * the glimpse steps past a removed one and never names it.
- */
-internal fun TagCardTopic.newestStanding(): TaggedGlimpse? = tagged.firstOrNull { !it.removed }
-
-/**
- * The newest things tagged: their marks side by side, the newest standing one
- * named over its author — or the empty tag's line, or the all-removed tag's.
+ * The newest things tagged: their marks side by side, the named one's first, and
+ * the newest standing one named over its author with how many more, or the empty
+ * tag's line, or the all-removed tag's.
  */
 @Composable
 private fun Glimpse(topic: TagCardTopic, card: DataNode) {
-    val newest = topic.newestStanding()
+    val newest = topic.newest
     if (newest == null) {
-        val removed = topic.tagged.size
         Text(
-            text = if (removed > 0) {
+            text = if (topic.allRemoved) {
                 // FeedTagShapes.md:29: the count in the line, no age, no removed thing named.
-                pluralStringResource(R.plurals.content_tag_left_out, removed, removed)
+                pluralStringResource(R.plurals.content_tag_left_out, topic.count, topic.count)
             } else {
                 stringResource(R.string.content_tag_nothing)
             },
@@ -214,7 +210,7 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             // `feed.tagCard.leftOut` (FeedTagShapes) and `history.tagCard.leftOut`
             // (HistorySearch.md:51, round 88) are registered; the empty tag's `nothing` is not.
-            modifier = Modifier.dataNode(card / if (removed > 0) "leftOut" else "nothing"),
+            modifier = Modifier.dataNode(card / if (topic.allRemoved) "leftOut" else "nothing"),
         )
         return
     }
@@ -225,7 +221,7 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.x1)) {
-            topic.tagged.forEach { thing ->
+            topic.marks().forEach { thing ->
                 NodeMark(
                     comment = thing.comment,
                     coverUrl = thing.coverUrl,
@@ -242,7 +238,7 @@ private fun Glimpse(topic: TagCardTopic, card: DataNode) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().dataNode(glimpse / "newest"),
             )
-            val more = topic.tagged.size - 1
+            val more = topic.count - 1
             val by = newest.authorHandle?.let { "@$it" }.orEmpty()
             // A one-line place: the handle yields, `and N more` stays.
             NameInLine(

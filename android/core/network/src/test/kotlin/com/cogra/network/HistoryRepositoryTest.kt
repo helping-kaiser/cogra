@@ -88,7 +88,8 @@ class HistoryRepositoryTest {
                 "content":{"__typename":"ModeratedText","value":"Kinder at low tide","status":"NORMAL"},
                 "author":{"__typename":"User","id":"u-a","handle":"ada"},
                 "createdAt":"2026-10-01T07:00:00Z"}}
-            ]}}""",
+            ],"taggedContentCount":2,
+            "newestUnremovedContent":${taggedPostJson("p1", "Low tide at six", "tobias")}}}""",
             more = "\"hasMorePeople\":true,\"hasMoreTags\":true",
         )
         val page = (repo().historyPage("s", emptySet(), null) as Outcome.Success<HistoryPage?>).value!!
@@ -99,8 +100,7 @@ class HistoryRepositoryTest {
         assertThat(entry.firstSeenAt).isEqualTo(Instant.parse("2026-10-04T08:00:00Z"))
         val topic = (entry.card as HistoryCard.Tag).topic
         assertThat(topic.name.value).isEqualTo("saltmaps")
-        assertThat(topic.tagged.map { it.title }).containsExactly("Low tide at six", "Kinder at low tide").inOrder()
-        assertThat(topic.tagged.map { it.authorHandle }).containsExactly("tobias", "ada").inOrder()
+        assertThat(topic.tagged.map { it.id }).containsExactly("p1", "c1").inOrder()
         assertThat(topic.tagged.map { it.comment }).containsExactly(false, true).inOrder()
     }
 }
