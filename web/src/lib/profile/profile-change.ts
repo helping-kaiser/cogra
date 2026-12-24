@@ -293,13 +293,21 @@ export function registerProfileChangeFateReader(read: (writeId: string) => Promi
  * reopen path asks (DidntSign.md:61, jakob 2026-12-11): its staged writes'
  * fates decide whether its approval left with no word back. Nothing is
  * signed or sent; a change never staged was never sent, and is a plain row.
+ *
+ * ASKED AS THE SIGNING ACCOUNT ALONE: a staged write is read as the active
+ * account's (query.rs, `stagedWrite`), so another account's answer says
+ * nothing of this change. Then nothing is decided: the row keeps the same
+ * signing, and its Retry or its own account's next feed finds the truth.
  */
 async function closedOfflineAnswer(
+  by: string,
   writeIds: readonly string[] | null,
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
   const read = readFate;
-  if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
-  return closedOfflineVerdict(await readFates(read, writeIds));
+  const stillTheirs = () => tokenStore.activeAccountId() === by;
+  if (writeIds === null || writeIds.length === 0 || read === null || !stillTheirs()) return "failed";
+  const fates = await readFates(read, writeIds);
+  return stillTheirs() ? closedOfflineVerdict(fates) : "failed";
 }
 const listeners = new Set<() => void>();
 
@@ -472,7 +480,7 @@ export async function signProfileChange(
   // own answer stays what the signing said (it is closed and reads nothing).
   const asked =
     outcome.kind === "offline" && signing.closed && by !== null
-      ? await closedOfflineAnswer(signing.staged?.writeIds ?? null)
+      ? await closedOfflineAnswer(by, signing.staged?.writeIds ?? null)
       : null;
   const answered: ProfileChangeOutcome =
     asked === "taken"

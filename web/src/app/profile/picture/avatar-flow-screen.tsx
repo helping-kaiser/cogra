@@ -303,8 +303,9 @@ export function AvatarFlowScreen({
     /**
      * What became of the change this screen already signed, asked before
      * another is prepared; null once nothing of it can land. A staged write is
-     * read as the active account's, so once the owner is not that any more no
-     * answer speaks of this change: nothing of it is forgotten, cleared or said.
+     * read as the active account's, so once the owner is not that any more only
+     * an answer that names this change taken speaks of it: another account is
+     * never told so. Nothing else of it is forgotten, cleared or said then.
      */
     const askTheFirst = async (
       first: SignedPicture,
@@ -320,6 +321,12 @@ export function AvatarFlowScreen({
         return unlanded === undefined ? { kind: "taken" } : { kind: "taken", unlanded };
       };
       const again = first.mediaId === mediaId;
+      // Nothing decided: a closed seal's row asks these same writes, even where
+      // the change was being let go of when the account changed.
+      const undecided = (): ProfileChangeOutcome => {
+        if (again) progress.staged(attempt.writes, expected);
+        return { kind: "offline" };
+      };
       if (again) {
         // The same change: a seal closed meanwhile leaves a row asking these same writes.
         signedRef.current = picture;
@@ -341,7 +348,12 @@ export function AvatarFlowScreen({
           intentOf({ avatarMediaId: mediaId }),
           expected,
         );
-        if (!ownersStill()) return { kind: "offline" };
+        if (again) {
+          if (asked.kind === "landing" && asked.confirmed) return taken(attempt.writes);
+          const signed = asked.kind === "signed" ? outcomeOf(asked.results) : null;
+          if (signed?.kind === "taken") return taken(signed.unlanded);
+        }
+        if (!ownersStill()) return undecided();
         if (asked.kind === "unread") return unansweredBy(asked.outcome);
         if (!again) {
           // The first change may be landing: nothing is prepared beside it.
@@ -349,16 +361,15 @@ export function AvatarFlowScreen({
           signedPicture.current = null;
           return null;
         }
-        if (asked.kind === "landing") return asked.confirmed ? taken(attempt.writes) : { kind: "offline" };
+        if (asked.kind === "landing") return { kind: "offline" };
         if (asked.kind === "signed") {
           const outcome = outcomeOf(asked.results);
-          if (outcome.kind === "taken") return taken(outcome.unlanded);
           // A refusal of the asking says nothing of an approval already out.
           const states = [];
           for (const id of attempt.writes) states.push(await read(id));
-          if (!ownersStill()) return { kind: "offline" };
           const fates = states.map(writeFateOf);
           if (fates.every((fate) => fate === "taken")) return taken(attempt.writes);
+          if (!ownersStill()) return undecided();
           if (fates.includes("unconfirmed")) return { kind: "offline" };
           // PAST THE PRE-SIGNATURE WITH NOTHING LEFT HERE TO APPROVE IT WITH (a
           // refusal spends what this device kept): only this device could, so
@@ -369,7 +380,7 @@ export function AvatarFlowScreen({
               (answer.value?.state === "SEALING" || answer.value?.state === "AWAITING_APPROVAL"),
           );
           const kept = waits ? await store.handshakeIds().catch(() => attempt.writes) : attempt.writes;
-          if (!ownersStill()) return { kind: "offline" };
+          if (!ownersStill()) return undecided();
           if (attempt.writes.some((id) => kept.includes(id))) return outcome;
           signedPicture.current = null;
           progress.retired();
@@ -378,7 +389,8 @@ export function AvatarFlowScreen({
       }
       // Let go, and the server says whether its approval is out all the same.
       const fates = await readFates(async (id) => writeFateOf(await read(id)), attempt.writes);
-      if (!ownersStill()) return { kind: "offline" };
+      if (again && fates.every((fate) => fate === "taken")) return taken(attempt.writes);
+      if (!ownersStill()) return undecided();
       if (fates.includes("unconfirmed") || fates.includes("unknown")) {
         progress.staged(attempt.writes, expected);
         return { kind: "offline" };

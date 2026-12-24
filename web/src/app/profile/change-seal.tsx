@@ -68,6 +68,7 @@ import {
   type SignedChange,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
+import { tokenStore } from "@/lib/session/token-store";
 
 /** The reader's own profile, where every profile change is begun. */
 const PROFILE_HOME = "/profile";
@@ -171,6 +172,9 @@ export function ChangeSeal({
   const [help, setHelp] = useState<"change" | "key" | null>(null);
   /** The bug notice's `Report a problem`: the one report page, over this seal (ReportProblem.md:3,31). */
   const { openReport, reportLayer } = useReportProblem();
+  // THE CHANGE IS THE ACCOUNT'S THAT OPENED THE SEAL (auth.md "Multi-account
+  // device custody"), whichever account is active when its signing answers.
+  const [openedBy] = useState(() => tokenStore.activeAccountId());
   const signing = foot.kind === "signing";
   const slowAnswer = useSlowAnswer(signing);
   const slowNetwork = useWaitedPast(signing, SLOW_NETWORK_MS);
@@ -198,7 +202,9 @@ export function ChangeSeal({
     }
     setFoot({ kind: "signing" });
     const outcome = await signProfileChange(sign, { signed, row });
-    if (outcome.kind === "taken") onTaken();
+    // Taken under another account, the seal goes and says nothing of it: its
+    // own account's profile and feed show the change.
+    if (outcome.kind === "taken") (tokenStore.activeAccountId() === openedBy ? onTaken : onClosed)();
     // EXPIRED BEFORE IT WAS TAKEN: the seal closes and the feed's `Your
     // profile change didn't land` stands, never the bug notice
     // (ProfileEditSeal.md, jakob 2026-12-04 question 14).

@@ -1141,6 +1141,27 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(signAgain).toHaveBeenCalledTimes(1);
     });
 
+    it("a_closed_seal_whose_account_changes_as_the_change_is_let_go_keeps_a_row_asking_the_same_writes", async () => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      const { named, signAgain, store } = await atTheFault(refusedAs("FORBIDDEN"));
+      let answer!: () => void;
+      const out = new Promise<void>((resolve) => (answer = resolve));
+      signAgain.mockImplementation(async (ids) => {
+        await out;
+        return refusedAs("FORBIDDEN")(ids);
+      });
+      vi.spyOn(store, "clearHandshake").mockImplementationOnce(async () => becomes("u2"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByTestId("avatar-seal-back"));
+      answer();
+      await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+      const [row] = await listDidntSignRows("u1");
+      expect(row!.retry).toMatchObject({ kind: "staged", writeIds: ["w1"] });
+      expect(await listDidntSignRows("u2")).toEqual([]);
+      expect(named).toEqual(["m-9"]);
+    });
+
     // AWAY AND BACK: what was asked in between was asked as the other account,
     // though the owner is the active one again when it is read.
     const awayAndBack = () => {
