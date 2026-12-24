@@ -2943,8 +2943,8 @@ class StanceViewModelTest {
     }
 
     /** `Walk it all back?` stands open for [pick], and nothing was staged past [before]. */
-    private fun asksFirst(vm: StanceViewModel, pick: StancePair, vararg before: StancePair) {
-        assertThat(stances.staged).containsExactly(*before).inOrder()
+    private fun asksFirst(vm: StanceViewModel, pick: StancePair, before: List<StancePair> = emptyList()) {
+        assertThat(stances.staged).containsExactlyElementsIn(before).inOrder()
         assertThat(shownInTheDialog(vm)).isEqualTo(pick)
     }
 
@@ -3030,7 +3030,7 @@ class StanceViewModelTest {
 
         openAndSetAt(vm, StancePair(-0.3, -0.3))
 
-        asksFirst(vm, StancePair(-0.3, -0.3), StancePair(-0.1, -0.1), StancePair(-0.1, -0.1))
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
     }
 
     @Test
@@ -3041,7 +3041,7 @@ class StanceViewModelTest {
 
         openAndSetAt(vm, StancePair(-0.3, -0.3))
 
-        asksFirst(vm, StancePair(-0.3, -0.3), StancePair(-0.1, -0.1), StancePair(-0.1, -0.1))
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
     }
 
     @Test
@@ -3085,7 +3085,7 @@ class StanceViewModelTest {
 
         openAndSetAt(vm, StancePair(-0.25, -0.25))
 
-        asksFirst(vm, StancePair(-0.25, -0.25), StancePair(-0.25, -0.25))
+        asksFirst(vm, StancePair(-0.25, -0.25), listOf(StancePair(-0.25, -0.25)))
     }
 
     // The same, where the first signing failed and a read since may count it.
@@ -3108,7 +3108,7 @@ class StanceViewModelTest {
 
         openAndSetAt(vm, StancePair(-0.4, -0.4))
 
-        asksFirst(vm, StancePair(-0.4, -0.4), StancePair(-0.1, -0.1), StancePair(-0.1, -0.1))
+        asksFirst(vm, StancePair(-0.4, -0.4), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
     }
 
     // A read dropped because the target was signing is asked again where nothing landed.
@@ -3143,6 +3143,6 @@ class StanceViewModelTest {
 
         openAndSetAt(vm, StancePair(-0.3, -0.3))
 
-        asksFirst(vm, StancePair(-0.3, -0.3), StancePair(0.2, 0.2))
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(0.2, 0.2)))
     }
 }
