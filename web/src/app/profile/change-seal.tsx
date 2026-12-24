@@ -200,6 +200,13 @@ export function ChangeSeal({
   const signOnce = async () => {
     const mayHaveLeft = foot.kind === "offline" && foot.noWordBack === true;
     const keyHere = await hasKey();
+    // ANOTHER ACCOUNT'S PRESS IS NOT THIS CHANGE'S, and stops before anything
+    // is marked, dropped or signed: a press supersedes the older changes of
+    // the account active at it. The line on the seal stays or is the fault's.
+    if (tokenStore.activeAccountId() !== openedBy) {
+      setFoot(mayHaveLeft ? foot : { kind: "offline" });
+      return;
+    }
     if (!keyHere && !mayHaveLeft) {
       setFoot({ kind: "keyAbsent" });
       return;
