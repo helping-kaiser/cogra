@@ -331,6 +331,7 @@ label.
 | `test:integration:a-removal-during-a-pending-edit-stays-removed-when-the-edit-lands`                           | a_removal_during_a_pending_edit_stays_removed_when_the_edit_lands                           |
 | `test:integration:a-removal-never-moves-updated-at`                                                            | a_removal_never_moves_updated_at                                                            |
 | `test:integration:a-removal-reason-names-its-agent`                                                            | a_removal_reason_names_its_agent                                                            |
+| `test:integration:a-removed-clips-still-reads-redacted-to-its-uploader`                                        | a_removed_clips_still_reads_redacted_to_its_uploader                                        |
 | `test:integration:a-removed-comment-is-never-found-under-a-scope`                                              | a_removed_comment_is_never_found_under_a_scope                                              |
 | `test:integration:a-removed-comment-reads-removal-by-author`                                                   | a_removed_comment_reads_removal_by_author                                                   |
 | `test:integration:a-removed-comments-picture-descriptions-go-with-its-words`                                   | a_removed_comments_picture_descriptions_go_with_its_words                                   |

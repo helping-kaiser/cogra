@@ -647,6 +647,96 @@ async fn a_removed_post_serves_every_field_redacted_and_no_gallery(pool: PgPool)
     assert_eq!(read["author"]["handle"], "ada", "the author chip stays");
 }
 
+/// A clip's still leaves with its post: the post serves no gallery, the
+/// still's bytes have left the live store, and the one read that still
+/// answers for the asset, its uploader's own `mediaAttachment`, says
+/// REDACTED, as the contract words the field: "NORMAL, or REDACTED once
+/// the bytes are removed" (api-spec.md `MediaAttachment.status`).
+///
+/// A removed clip's still reads REDACTED to its uploader.
+/// ´claim:removal:a-removed-clips-still-reads-redacted´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_removed_clips_still_reads_redacted_to_its_uploader(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let ada = member(&rig, "ada").await;
+    let clip = Uuid::new_v4();
+    postgres_store::media::insert(
+        &rig.pool,
+        clip,
+        ada.id,
+        &[0x41; 32],
+        "sha256",
+        &format!("{clip}.mp4"),
+        "video/mp4",
+        4096,
+        &json!({ "v": 1, "aspect_ratio": "9:16" }),
+        postgres_store::media::MediaScale::Post,
+    )
+    .await
+    .expect("clip row");
+    let uploaded = rig
+        .upload_media_raw(&ada.token, &rig::photo_with_location())
+        .await;
+    let still = uploaded["data"]["uploadMedia"]["media"]["id"]
+        .as_str()
+        .expect("uploaded")
+        .to_string();
+    let prepared = rig
+        .gql(
+            Some(&ada.token),
+            PREPARE_POST,
+            json!({ "input": {
+                "title": "Clip",
+                "description": "A clip under its still.",
+                "license": { "attribution": 1.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+                "attachments": [{
+                    "mediaId": clip.to_string(), "displayOrder": 0, "isCover": true,
+                    "coverMediaId": still, "coverTaken": false,
+                }],
+            }}),
+        )
+        .await;
+    let payload = &prepared["preparePost"];
+    no_errors(payload);
+    rig.sign_prepared(&ada.token, &ada.key, &payload["writes"])
+        .await;
+    rig.close_and_ingest().await;
+    let id = payload["node"].as_str().expect("node").to_string();
+    const READ_STILL: &str = r#"query($id: UUID!) { post(id: $id) {
+      attachments { status url coverMedia { id status url } }
+    } }"#;
+    let standing = rig.gql(None, READ_STILL, json!({ "id": id })).await;
+    let cover = &standing["post"]["attachments"][0]["coverMedia"];
+    assert_eq!(cover["id"], still.as_str(), "{standing}");
+    assert_eq!(cover["status"], "NORMAL", "{standing}");
+
+    remove_post(&rig, &ada, &id).await;
+    let read = rig.gql(None, READ_STILL, json!({ "id": id })).await;
+    assert_eq!(
+        read["post"]["attachments"],
+        json!([]),
+        "no reader is handed the still through its post"
+    );
+    let area: String = sqlx::query_scalar("SELECT area FROM media_attachments WHERE id = $1")
+        .bind(still.parse::<Uuid>().expect("uuid"))
+        .fetch_one(&rig.pool)
+        .await
+        .expect("asset");
+    assert_eq!(area, "held", "its bytes left the live store");
+
+    const READ_OWN: &str = r#"query($id: UUID!) {
+      mediaAttachment(id: $id) { id status url }
+    }"#;
+    let own = rig
+        .gql(Some(&ada.token), READ_OWN, json!({ "id": still }))
+        .await;
+    assert_eq!(
+        own["mediaAttachment"]["status"], "REDACTED",
+        "the uploader's own read of a removed clip's still: {own}"
+    );
+}
+
 /// Graph law: removal deletes nothing. Every node, entity, version,
 /// junction, asset and mirror row is still there; the tombstone is one
 /// version row more.
