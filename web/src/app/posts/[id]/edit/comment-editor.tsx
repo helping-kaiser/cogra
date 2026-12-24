@@ -636,6 +636,9 @@ function LoadedCommentEditor({
     editing.draft.trim() !== "" &&
     editBlocked(editing.gallery, editing.draft) === null &&
     reasonProblem === null;
+  // WHAT A PRESS TAKES, the one answer read at the press and again as a held one
+  // is released: nothing is signed that `Sign the edit` would refuse.
+  const pressable = signable();
   const bytesUp = () => uploadsPending(editing.gallery) === 0 && editClaims(editing.gallery) !== null;
 
   const end = () => setBusy(false);
@@ -1139,27 +1142,29 @@ function LoadedCommentEditor({
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => {
-      if (count === pressedCount.current) {
+      const counted = count === pressedCount.current;
+      if (counted && pressable) {
         void submit();
         return;
       }
-      // The author changed the batch inside the hold: what the footer reads now
-      // was never pressed, so nothing is prepared and nothing open closes.
+      // The author changed the edit inside the hold, to another count than the
+      // one pressed or into a form the commit rests over: nothing is prepared
+      // and nothing open closes. Only a moved count has a line of its own.
       setHeld(false);
-      setCountChanged(true);
+      if (!counted) setCountChanged(true);
     }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
     // trigger, the upload counts and the crop are what release it, and the
-    // count is what it is held to.
+    // count and what a press takes are what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads, count]);
+  }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
 
   const press = () => {
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
-    if (!noWord.current && !signable()) return;
+    if (!noWord.current && !pressable) return;
     pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);

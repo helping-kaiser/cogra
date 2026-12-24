@@ -478,6 +478,10 @@ export function PostEditRoute({
     back();
   };
 
+  // WHAT A PRESS TAKES, the one answer read at the press and again as a held one
+  // is released: nothing is signed that `Sign the edit` would refuse.
+  const pressable = state !== null && count > 0 && postEditProblem(state) === null && failedUploads === 0;
+
   /** Whether the edit as it stands could be signed: something staged, nothing over a cap, every byte up. */
   const signable = () =>
     state !== null && count > 0 && postEditProblem(state) === null && editClaims(state.gallery) !== null;
@@ -974,21 +978,23 @@ export function PostEditRoute({
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => {
-      if (count === pressedCount.current) {
+      const counted = count === pressedCount.current;
+      if (counted && pressable) {
         void submit();
         return;
       }
-      // The author changed the batch inside the hold: what the footer reads now
-      // was never pressed, so nothing is prepared and nothing open closes.
+      // The author changed the edit inside the hold, to another count than the
+      // one pressed or into a form the commit rests over: nothing is prepared
+      // and nothing open closes. Only a moved count has a line of its own.
       setHeld(false);
-      setCountChanged(true);
+      if (!counted) setCountChanged(true);
     }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
     // trigger, the upload counts and the crop are what release it, and the
-    // count is what it is held to.
+    // count and what a press takes are what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads, count]);
+  }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
@@ -1018,7 +1024,7 @@ export function PostEditRoute({
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
-    if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
+    if (!noWord.current && !pressable) return;
     pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
