@@ -46,6 +46,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { heldReplyTarget } from "@/lib/compose/reply-hold";
 import { commentEditHoldKey, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -86,7 +87,7 @@ import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { useSheetBeneathAsk } from "@/lib/legal/left-screen";
-import { commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
+import { backFor, commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
 import {
   holdThread,
   NO_DOOR,
@@ -112,6 +113,11 @@ import { commentTarget, ReplyWizard } from "@/app/posts/[id]/reply/reply-wizard-
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
+import { EditKeyAbsentNotice, KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { useCoversSurface } from "@/lib/ui2/covering-layer";
+import { DIALOG_SURFACE_BOX } from "@/lib/ui2/dialog-surface";
+import { HELP_TOPICS, HelpDialog } from "@/lib/ui2/help-dialog";
+import { useScrimPress } from "@/lib/ui2/sheet-drag";
 import { RowLine } from "@/lib/ui/row-line";
 import { RowLineSlot, SettlingSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
@@ -371,6 +377,9 @@ export function CommentsSheet({
   // A reply back from the restore begun at its seal opens its wizard again,
   // over this thread, on the target it was written to (`reply-hold.ts`).
   const [replying, setReplying] = useState<ReplyTarget | null>(() => heldReplyTarget(viewerId, post.id));
+  const keyOnDevice = useKeyOnDevice(store);
+  // The reply asked for while this browser has no key, or has not said yet.
+  const [replyAsked, setReplyAsked] = useState<ReplyTarget | null>(null);
   const [commentSigned, setCommentSigned] = useState(false);
   const { snack: menuSnack, notify, dismiss: dismissMenuSnack } = useHostSnack();
   const writes = useSavedWrites();
@@ -1020,6 +1029,13 @@ export function CommentsSheet({
    * leave the wizard beneath it inert. The reader's place is taken on the way
    * out, because a closed dialog no longer holds one.
    */
+  const compose = (target: ReplyTarget) => {
+    depart();
+    setEditing(null);
+    setReplying(target);
+  };
+
+  /** The two doors to it, `Add a comment` and `Reply`, and a landing aimed at a reply. */
   const openComposer = (target: ReplyTarget) => {
     // A GUEST IS ASKED OVER THE SHEET, never bounced (ReplyEntry.md:23,
     // GuestGate.md:3); AN APPLICANT IS TOLD, NEVER THE COMPOSER (ReplyEntry.md:25;
@@ -1032,10 +1048,23 @@ export function CommentsSheet({
       notify(COMMENT_LOCKED);
       return;
     }
-    depart();
-    setEditing(null);
-    setReplying(target);
+    // A REPLY KEEPS NO DRAFT, so with the key elsewhere the notice comes before
+    // a word is written (ReplyKeyAbsent.md:3, :5). A press that came before the
+    // key was read waits for it.
+    if (keyOnDevice !== true) {
+      setReplyAsked(target);
+      return;
+    }
+    compose(target);
   };
+  const composeAsked = useEffectEvent(() => {
+    if (replyAsked === null) return;
+    setReplyAsked(null);
+    compose(replyAsked);
+  });
+  useEffect(() => {
+    if (replyAsked !== null && keyOnDevice === true) composeAsked();
+  }, [replyAsked, keyOnDevice]);
 
   // A LANDING THAT CAME FROM A COMMENT CARD'S GLYPH (FeedKinds.md, Saved.md)
   // opens the reply composer aimed at the comment it came to rest on — once.
@@ -1538,6 +1567,7 @@ export function CommentsSheet({
           // it there closes it, and the reader has closed no thread.
           if (!open || composing) return;
           dismissed.current = true;
+          setReplyAsked(null);
           onClosed?.();
           onOpenChange(false);
         }}
@@ -1876,6 +1906,65 @@ export function CommentsSheet({
         />
       )}
       {joinOpen && <JoinPrompt open onClose={() => setJoinOpen(false)} />}
+      {replyAsked !== null && keyOnDevice === false && (
+        <ReplyKeyNotice
+          // The way back raises this thread as it stands, wherever it stood
+          // (ReplyKeyAbsent.md:17): a door out of it, taken at the comment the
+          // reply was for.
+          restoreFrom={backFor(doorFrom(replyAsked.id)).href}
+          onRestore={() => holdForDoor(postPageHref(post.id, doorFrom(replyAsked.id)))}
+          onClose={() => setReplyAsked(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * THE KEY ELSEWHERE, MET AT THE REPLY'S DOOR (ReplyKeyAbsent.md): the pad's
+ * notice without the pad, on the house dialog's surface over the thread. `Not
+ * now`, the scrim and Escape are one answer, and nothing is kept.
+ */
+function ReplyKeyNotice({
+  restoreFrom,
+  onRestore,
+  onClose,
+}: {
+  restoreFrom: string;
+  onRestore: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [helping, setHelping] = useState(false);
+  useCoversSurface(true, "suspend");
+  const scrim = useScrimPress(ref, () => ref.current?.close());
+  useEffect(() => {
+    if (ref.current?.open === false) ref.current.showModal();
+  }, []);
+  return (
+    <>
+      <dialog
+        ref={ref}
+        aria-label={KEY_ABSENT_TITLE}
+        data-testid="reply-door"
+        onClose={onClose}
+        {...scrim}
+        className={DIALOG_SURFACE_BOX}
+      >
+        <div className="flex flex-col gap-3">
+          <EditKeyAbsentNotice
+            line="A reply can't wait as pending — restore the key before you write."
+            onHelp={() => setHelping(true)}
+            onNotNow={() => ref.current?.close()}
+            restoreFrom={restoreFrom}
+            onRestore={onRestore}
+            testIdPrefix="reply-door"
+          />
+        </div>
+      </dialog>
+      {helping && (
+        <HelpDialog open topic={HELP_TOPICS.yourKey} onClose={() => setHelping(false)} testId="reply-door-help" />
+      )}
+    </>
   );
 }

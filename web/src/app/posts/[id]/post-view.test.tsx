@@ -6765,12 +6765,12 @@ describe("the reply's door with the key elsewhere", () => {
     fireEvent.click(screen.getByTestId("reply-door-key-help"));
     expect(screen.getByTestId("reply-door-help")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("reply-door-not-now"));
-    expect(screen.queryByTestId("reply-door-key-absent")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("reply-door-key-absent")).not.toBeInTheDocument());
     expect(threadIsUp()).toBe(true);
     expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
   });
 
-  it(":9 the press outside closes it, the thread as it was", async () => {
+  it(":9 closed any other way, the thread is as it was", async () => {
     await atTheDoor("Reply");
     await notice();
     const dialog = screen.getByTestId<HTMLDialogElement>("reply-door");
