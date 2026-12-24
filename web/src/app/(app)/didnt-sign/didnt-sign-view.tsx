@@ -50,6 +50,7 @@ import { useWriteSigner } from "@/lib/signing/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { Icon } from "@/lib/ui/icons";
 import { NodeMark } from "@/lib/ui/node-mark";
 import { PageHeader } from "@/lib/ui/page-header";
@@ -65,7 +66,7 @@ export const DIDNT_SIGN_TITLE = "Didn't sign";
 /** DidntSign.md:69. */
 export const DIDNT_SIGN_EMPTY = "Nothing here yet.";
 /** DidntSign.md:61, the act closed on after its approval got no word back. */
-export const NO_WORD_BACK_ROW = "Can't reach the server — this may or may not have gone through.";
+export const NO_WORD_BACK_ROW = NO_WORD_BACK_LINE;
 /** DidntSign.md:53, the profile change whose picture the server refused. */
 export const PICTURE_REFUSED_ROW = "One picture didn't upload.";
 /** DidntSign.md:45, a post refused for a staged citation or tag after its seal was closed. */

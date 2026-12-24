@@ -106,6 +106,25 @@ export function SettlingLine({ node }: { node: DataNode }) {
   );
 }
 
+/** The dropped edit's line (EditCompose.md:173, CommentEdit.md:183). */
+export const ELSEWHERE_LINE =
+  "This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.";
+
+/**
+ * The edit the server dropped because it was prepared somewhere else, in the
+ * footer's place: the settling line's shape and quiet voice, a status and
+ * never a fault (`EditElsewhereLine`, `postEdit.elsewhere`).
+ */
+export function ElsewhereLine({ node, testId }: { node?: DataNode; testId?: string }) {
+  return (
+    <div role="status" className="flex items-center justify-center" {...testAttributes(node, testId)}>
+      <p className="m-0 text-label-small text-on-surface-variant" {...testAttributes(part(node, "line"))}>
+        {ELSEWHERE_LINE}
+      </p>
+    </div>
+  );
+}
+
 /** The count seen bare and heard whole (`ActsCard.jsx`'s rule). */
 function ActCount({ count, noun }: { count: number; noun: string }) {
   return (
