@@ -17,6 +17,9 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 
+mod rig;
+use rig::{payload_codes, transport_code};
+
 /// Captures outbound mail so the test can read codes like a user reads
 /// their inbox.
 #[derive(Default)]
@@ -237,7 +240,7 @@ impl Rig {
 
     async fn request_change(&self, token: &str, new_email: &str, password: &str) {
         let payload = self.request(token, new_email, password).await;
-        assert_eq!(codes(&payload), Vec::<&str>::new());
+        assert_eq!(payload_codes(&payload), Vec::<&str>::new());
         assert_eq!(payload["pendingEmailChange"]["newEmail"], new_email);
     }
 
@@ -347,20 +350,6 @@ const ME: &str = "query {
     }
 }";
 
-fn codes(payload: &Value) -> Vec<&str> {
-    payload["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
-}
-
-/// The transport-tier code of a refused request.
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
-
 /// A wrong code distinct from `right` — the same shape as a real one.
 fn wrong_code_for(right: &str) -> String {
     if right == "000000" {
@@ -370,7 +359,7 @@ fn wrong_code_for(right: &str) -> String {
     }
 }
 
-const PASSWORD: &str = "a strong password";
+const PASSWORD: &str = rig::MEMBER_PASSWORD;
 
 /// Neither proof alone moves the stored address; the change applies on
 /// the second one whichever side it arrives from. Both orders are run in
@@ -389,12 +378,12 @@ async fn the_change_applies_once_both_sides_confirm_in_either_order(pool: PgPool
     let partial = rig
         .confirm(&token, &rig.mailer.latest_code_for("old@example.com"))
         .await;
-    assert_eq!(codes(&partial), Vec::<&str>::new());
+    assert_eq!(payload_codes(&partial), Vec::<&str>::new());
     assert_eq!(rig.stored_email(user).await, "old@example.com");
     let done = rig
         .confirm(&token, &rig.mailer.latest_code_for("first@example.com"))
         .await;
-    assert_eq!(codes(&done), Vec::<&str>::new());
+    assert_eq!(payload_codes(&done), Vec::<&str>::new());
     assert_eq!(rig.stored_email(user).await, "first@example.com");
     assert_eq!(done["user"]["email"], "first@example.com");
     assert!(done["user"]["pendingEmailChange"].is_null());
@@ -423,7 +412,7 @@ async fn request_with_a_wrong_password_is_invalid_credentials_and_mails_nothing(
     let refused = rig
         .request(&token, "new@example.com", "not the password")
         .await;
-    assert_eq!(codes(&refused), vec!["INVALID_CREDENTIALS"]);
+    assert_eq!(payload_codes(&refused), vec!["INVALID_CREDENTIALS"]);
     assert_eq!(
         refused["userErrors"][0]["field"],
         json!(["currentPassword"])
@@ -444,7 +433,7 @@ async fn request_with_a_malformed_address_is_bad_input(pool: PgPool) {
     let token = rig.access_token("old@example.com", PASSWORD).await;
 
     let refused = rig.request(&token, "not-an-address", PASSWORD).await;
-    assert_eq!(codes(&refused), vec!["BAD_INPUT"]);
+    assert_eq!(payload_codes(&refused), vec!["BAD_INPUT"]);
     assert_eq!(refused["userErrors"][0]["field"], json!(["newEmail"]));
     assert_eq!(rig.mailer.total(), 0);
 }
@@ -464,8 +453,8 @@ async fn request_to_a_taken_address_reads_as_success(pool: PgPool) {
 
     let taken = rig.request(&token, "taken@example.com", PASSWORD).await;
     let free = rig.request(&token, "free@example.com", PASSWORD).await;
-    assert_eq!(codes(&taken), Vec::<&str>::new());
-    assert_eq!(codes(&free), Vec::<&str>::new());
+    assert_eq!(payload_codes(&taken), Vec::<&str>::new());
+    assert_eq!(payload_codes(&free), Vec::<&str>::new());
     assert_eq!(
         taken["pendingEmailChange"]["requiresCode"],
         free["pendingEmailChange"]["requiresCode"]
@@ -522,13 +511,13 @@ async fn a_collision_surfaces_email_in_use_and_retries_stay_truthful(pool: PgPoo
 
     let squatter = rig.seed_user("bob", "wanted@example.com", PASSWORD).await;
     let collided = rig.confirm(&token, &new_code).await;
-    assert_eq!(codes(&collided), vec!["EMAIL_IN_USE"]);
+    assert_eq!(payload_codes(&collided), vec!["EMAIL_IN_USE"]);
     assert_eq!(rig.stored_email(user).await, "old@example.com");
 
     let retried = rig.confirm(&token, &new_code).await;
-    assert_eq!(codes(&retried), vec!["EMAIL_IN_USE"]);
+    assert_eq!(payload_codes(&retried), vec!["EMAIL_IN_USE"]);
     let retried_code = rig.confirm(&token, &original_code).await;
-    assert_eq!(codes(&retried_code), vec!["EMAIL_IN_USE"]);
+    assert_eq!(payload_codes(&retried_code), vec!["EMAIL_IN_USE"]);
 
     sqlx::query("UPDATE user_credentials SET email = 'elsewhere@example.com' WHERE actor_id = $1")
         .bind(squatter)
@@ -536,7 +525,7 @@ async fn a_collision_surfaces_email_in_use_and_retries_stay_truthful(pool: PgPoo
         .await
         .expect("frees");
     let applied = rig.confirm(&token, &new_code).await;
-    assert_eq!(codes(&applied), Vec::<&str>::new());
+    assert_eq!(payload_codes(&applied), Vec::<&str>::new());
     assert_eq!(rig.stored_email(user).await, "wanted@example.com");
 }
 
@@ -548,7 +537,7 @@ async fn a_garbage_code_with_no_pending_change_is_a_token_error(pool: PgPool) {
     rig.seed_user("alice", "a@example.com", PASSWORD).await;
     let token = rig.access_token("a@example.com", PASSWORD).await;
     let refused = rig.confirm(&token, "123456").await;
-    assert_eq!(codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
+    assert_eq!(payload_codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
     assert_eq!(refused["userErrors"][0]["field"], json!(["code"]));
     assert!(refused["user"].is_null());
 }
@@ -567,7 +556,7 @@ async fn a_wrong_code_against_a_pending_change_is_token_invalid(pool: PgPool) {
     let right = rig.mailer.latest_code_for("a@example.com");
 
     let refused = rig.confirm(&token, &wrong_code_for(&right)).await;
-    assert_eq!(codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
+    assert_eq!(payload_codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
     assert_eq!(refused["userErrors"][0]["field"], json!(["code"]));
     assert_eq!(rig.stored_email(user).await, "a@example.com");
     assert_eq!(
@@ -592,11 +581,11 @@ async fn confirming_after_the_window_is_email_change_expired(pool: PgPool) {
     rig.run_out(user).await;
 
     assert_eq!(
-        codes(&rig.confirm(&token, &code).await),
+        payload_codes(&rig.confirm(&token, &code).await),
         vec!["EMAIL_CHANGE_EXPIRED"]
     );
     assert_eq!(
-        codes(&rig.confirm(&token, &link).await),
+        payload_codes(&rig.confirm(&token, &link).await),
         vec!["EMAIL_CHANGE_EXPIRED"]
     );
     assert_eq!(rig.stored_email(user).await, "a@example.com");
@@ -620,18 +609,24 @@ async fn five_wrong_codes_disable_the_code(pool: PgPool) {
 
     for _ in 0..4 {
         assert_eq!(
-            codes(&rig.confirm(&token, &wrong).await),
+            payload_codes(&rig.confirm(&token, &wrong).await),
             vec!["VERIFICATION_TOKEN_INVALID"]
         );
     }
     let fifth = rig.confirm(&token, &wrong).await;
-    assert_eq!(codes(&fifth), vec!["EMAIL_CHANGE_CODE_DISABLED"]);
+    assert_eq!(payload_codes(&fifth), vec!["EMAIL_CHANGE_CODE_DISABLED"]);
     assert_eq!(fifth["userErrors"][0]["field"], json!(["code"]));
     let right_after = rig.confirm(&token, &right).await;
-    assert_eq!(codes(&right_after), vec!["EMAIL_CHANGE_CODE_DISABLED"]);
+    assert_eq!(
+        payload_codes(&right_after),
+        vec!["EMAIL_CHANGE_CODE_DISABLED"]
+    );
 
     let link = rig.mailer.latest_code_for("b@example.com");
-    assert_eq!(codes(&rig.confirm(&token, &link).await), Vec::<&str>::new());
+    assert_eq!(
+        payload_codes(&rig.confirm(&token, &link).await),
+        Vec::<&str>::new()
+    );
     let pending = &rig.me(&token).await["pendingEmailChange"];
     assert_eq!(pending["linkConfirmed"], true);
     assert_eq!(pending["codeConfirmed"], false);
@@ -655,16 +650,16 @@ async fn a_resend_after_disabling_rearms_the_code(pool: PgPool) {
         rig.confirm(&token, &wrong).await;
     }
 
-    assert_eq!(codes(&rig.resend(&token).await), Vec::<&str>::new());
+    assert_eq!(payload_codes(&rig.resend(&token).await), Vec::<&str>::new());
     let fresh = rig.mailer.latest_code_for("a@example.com");
     let wrong = wrong_code_for(&fresh);
     assert_eq!(
-        codes(&rig.confirm(&token, &wrong).await),
+        payload_codes(&rig.confirm(&token, &wrong).await),
         vec!["VERIFICATION_TOKEN_INVALID"],
         "the fresh code starts a fresh count"
     );
     assert_eq!(
-        codes(&rig.confirm(&token, &fresh).await),
+        payload_codes(&rig.confirm(&token, &fresh).await),
         Vec::<&str>::new()
     );
     rig.confirm(&token, &rig.mailer.latest_code_for("b@example.com"))
@@ -690,7 +685,7 @@ async fn a_canceled_changes_link_is_email_change_canceled_and_moves_nothing(pool
     let refused = rig
         .confirm(&token, &rig.mailer.latest_code_for("b@example.com"))
         .await;
-    assert_eq!(codes(&refused), vec!["EMAIL_CHANGE_CANCELED"]);
+    assert_eq!(payload_codes(&refused), vec!["EMAIL_CHANGE_CANCELED"]);
     assert!(refused["user"].is_null());
     assert_eq!(rig.stored_email(user).await, "a@example.com");
 }
@@ -720,7 +715,10 @@ async fn reopening_an_applied_changes_link_is_already_applied_and_applies_nothin
     assert_eq!(rig.stored_email(user).await, "c@example.com");
 
     let reopened = rig.confirm(&token, &link).await;
-    assert_eq!(codes(&reopened), vec!["EMAIL_CHANGE_ALREADY_APPLIED"]);
+    assert_eq!(
+        payload_codes(&reopened),
+        vec!["EMAIL_CHANGE_ALREADY_APPLIED"]
+    );
     assert_eq!(rig.stored_email(user).await, "c@example.com");
 }
 
@@ -774,7 +772,7 @@ async fn email_change_resends_trip_the_account_rate_limit(pool: PgPool) {
     rig.seed_user("alice", "a@example.com", PASSWORD).await;
     let token = rig.access_token("a@example.com", PASSWORD).await;
     rig.request_change(&token, "b@example.com", PASSWORD).await;
-    assert_eq!(codes(&rig.resend(&token).await), Vec::<&str>::new());
+    assert_eq!(payload_codes(&rig.resend(&token).await), Vec::<&str>::new());
     let mailed = rig.mailer.total();
 
     let refused = rig.gql_raw(Some(&token), RESEND_CHANGE, json!({})).await;
@@ -797,7 +795,7 @@ async fn resend_with_the_link_confirmed_mails_only_the_code(pool: PgPool) {
         .await;
 
     let resent = rig.resend(&token).await;
-    assert_eq!(codes(&resent), Vec::<&str>::new());
+    assert_eq!(payload_codes(&resent), Vec::<&str>::new());
     assert_eq!(rig.mailer.count_for("a@example.com"), 2);
     assert_eq!(rig.mailer.count_for("b@example.com"), 1);
     assert_eq!(resent["pendingEmailChange"]["linkConfirmed"], true);
@@ -818,7 +816,7 @@ async fn resend_with_the_code_confirmed_mails_only_the_link(pool: PgPool) {
         .await;
 
     let resent = rig.resend(&token).await;
-    assert_eq!(codes(&resent), Vec::<&str>::new());
+    assert_eq!(payload_codes(&resent), Vec::<&str>::new());
     assert_eq!(rig.mailer.count_for("a@example.com"), 1);
     assert_eq!(rig.mailer.count_for("b@example.com"), 2);
     assert_eq!(resent["pendingEmailChange"]["codeConfirmed"], true);
@@ -869,12 +867,12 @@ async fn resend_rotates_the_owed_secrets(pool: PgPool) {
     assert_ne!(old_link, new_link);
     if old_code != new_code {
         assert_eq!(
-            codes(&rig.confirm(&token, &old_code).await),
+            payload_codes(&rig.confirm(&token, &old_code).await),
             vec!["VERIFICATION_TOKEN_INVALID"]
         );
     }
     assert_eq!(
-        codes(&rig.confirm(&token, &old_link).await),
+        payload_codes(&rig.confirm(&token, &old_link).await),
         vec!["VERIFICATION_TOKEN_INVALID"]
     );
     rig.confirm(&token, &new_code).await;
@@ -897,19 +895,19 @@ async fn cancel_kills_both_secrets(pool: PgPool) {
     let link = rig.mailer.latest_code_for("b@example.com");
 
     let canceled = rig.cancel(&token).await;
-    assert_eq!(codes(&canceled), Vec::<&str>::new());
+    assert_eq!(payload_codes(&canceled), Vec::<&str>::new());
     assert_eq!(canceled["user"]["email"], "a@example.com");
     assert!(canceled["user"]["pendingEmailChange"].is_null());
     assert_eq!(
-        codes(&rig.confirm(&token, &code).await),
+        payload_codes(&rig.confirm(&token, &code).await),
         vec!["VERIFICATION_TOKEN_INVALID"]
     );
     assert_eq!(
-        codes(&rig.confirm(&token, &link).await),
+        payload_codes(&rig.confirm(&token, &link).await),
         vec!["EMAIL_CHANGE_CANCELED"]
     );
     assert_eq!(
-        codes(&rig.resend(&token).await),
+        payload_codes(&rig.resend(&token).await),
         vec!["NOT_FOUND"],
         "nothing is pending to resend"
     );
@@ -935,12 +933,12 @@ async fn a_second_request_supersedes_the_first(pool: PgPool) {
     let second_code = rig.mailer.latest_code_for("a@example.com");
 
     assert_eq!(
-        codes(&rig.confirm(&token, &first_link).await),
+        payload_codes(&rig.confirm(&token, &first_link).await),
         vec!["EMAIL_CHANGE_CANCELED"]
     );
     if first_code != second_code {
         assert_eq!(
-            codes(&rig.confirm(&token, &first_code).await),
+            payload_codes(&rig.confirm(&token, &first_code).await),
             vec!["VERIFICATION_TOKEN_INVALID"]
         );
     }
@@ -1030,7 +1028,7 @@ async fn another_accounts_new_side_token_is_other_account_and_not_consumed(pool:
     let new_code = rig.mailer.latest_code_for("moved@example.com");
 
     let refused = rig.confirm(&intruder_token, &new_code).await;
-    assert_eq!(codes(&refused), vec!["EMAIL_CHANGE_OTHER_ACCOUNT"]);
+    assert_eq!(payload_codes(&refused), vec!["EMAIL_CHANGE_OTHER_ACCOUNT"]);
     assert_eq!(rig.stored_email(owner).await, "a@example.com");
     assert_eq!(
         rig.me(&owner_token).await["pendingEmailChange"]["linkConfirmed"],
@@ -1058,7 +1056,7 @@ async fn an_unverified_account_changes_email_by_the_new_link_alone(pool: PgPool)
     let token = rig.access_token("typo@example.com", PASSWORD).await;
 
     let requested = rig.request(&token, "right@example.com", PASSWORD).await;
-    assert_eq!(codes(&requested), Vec::<&str>::new());
+    assert_eq!(payload_codes(&requested), Vec::<&str>::new());
     assert_eq!(requested["pendingEmailChange"]["requiresCode"], false);
     assert_eq!(rig.mailer.count_for("typo@example.com"), 0, "no code");
     let link = rig.mailer.latest_for("right@example.com");
@@ -1092,7 +1090,7 @@ async fn the_replaced_addresss_link_dies(pool: PgPool) {
 
     let dead = rig.verify(&registration_link).await;
     assert_eq!(dead["ok"], false);
-    assert_eq!(codes(&dead), vec!["VERIFICATION_TOKEN_INVALID"]);
+    assert_eq!(payload_codes(&dead), vec!["VERIFICATION_TOKEN_INVALID"]);
     assert!(!rig.verified(user).await);
 
     rig.gql(
@@ -1139,7 +1137,7 @@ async fn resend_during_a_pending_carve_out_mails_the_new_address(pool: PgPool) {
     );
 
     assert_eq!(
-        codes(&rig.verify(&first).await),
+        payload_codes(&rig.verify(&first).await),
         vec!["VERIFICATION_TOKEN_INVALID"]
     );
     let verified = rig
@@ -1169,7 +1167,7 @@ async fn the_replaced_addresss_link_is_verification_token_invalid(pool: PgPool) 
 
     let refused = rig.verify(&replaced).await;
     assert_eq!(refused["ok"], false);
-    assert_eq!(codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
+    assert_eq!(payload_codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
     assert!(!rig.verified(user).await);
 
     let fresh = rig
@@ -1199,7 +1197,7 @@ async fn the_carve_out_link_to_a_taken_address_is_email_in_use(pool: PgPool) {
         .verify(&rig.mailer.latest_code_for("right@example.com"))
         .await;
     assert_eq!(collided["ok"], false);
-    assert_eq!(codes(&collided), vec!["EMAIL_IN_USE"]);
+    assert_eq!(payload_codes(&collided), vec!["EMAIL_IN_USE"]);
     assert_eq!(rig.stored_email(user).await, "typo@example.com");
     assert!(!rig.verified(user).await);
 }
@@ -1244,7 +1242,7 @@ async fn the_reap_window_does_not_restart(pool: PgPool) {
         .verify(&rig.mailer.latest_code_for("right@example.com"))
         .await;
     assert_eq!(refused["ok"], false);
-    assert_eq!(codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
+    assert_eq!(payload_codes(&refused), vec!["VERIFICATION_TOKEN_INVALID"]);
     assert_eq!(rig.stored_email(user).await, "typo@example.com");
 }
 
@@ -1300,7 +1298,10 @@ async fn email_change_link_check_stays_pending_while_a_side_is_owed(pool: PgPool
 
     rig.request_change(&token, "c@example.com", PASSWORD).await;
     let link = rig.mailer.latest_code_for("c@example.com");
-    assert_eq!(codes(&rig.confirm(&token, &link).await), Vec::<&str>::new());
+    assert_eq!(
+        payload_codes(&rig.confirm(&token, &link).await),
+        Vec::<&str>::new()
+    );
     assert_eq!(rig.link_check(None, &link).await, pending("c@example.com"));
 }
 
@@ -1475,7 +1476,10 @@ async fn email_change_link_check_never_confirms_or_consumes_the_side(pool: PgPoo
     );
     assert_eq!(rig.stored_email(user).await, "a@example.com");
 
-    assert_eq!(codes(&rig.confirm(&token, &link).await), Vec::<&str>::new());
+    assert_eq!(
+        payload_codes(&rig.confirm(&token, &link).await),
+        Vec::<&str>::new()
+    );
     assert_eq!(rig.stored_email(user).await, "b@example.com");
 }
 
@@ -1540,10 +1544,10 @@ async fn a_carve_out_link_at_the_confirm_answers_as_a_link(pool: PgPool) {
     let link = rig.mailer.latest_code_for("right@example.com");
 
     let refused = rig.confirm(&intruder, &link).await;
-    assert_eq!(codes(&refused), vec!["EMAIL_CHANGE_OTHER_ACCOUNT"]);
+    assert_eq!(payload_codes(&refused), vec!["EMAIL_CHANGE_OTHER_ACCOUNT"]);
 
     let applied = rig.confirm(&token, &link).await;
-    assert_eq!(codes(&applied), Vec::<&str>::new(), "{applied}");
+    assert_eq!(payload_codes(&applied), Vec::<&str>::new(), "{applied}");
     assert_eq!(rig.stored_email(user).await, "right@example.com");
     assert!(rig.verified(user).await);
 }

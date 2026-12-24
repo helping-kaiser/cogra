@@ -27,18 +27,10 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use cogra_linter::graph::NodeKind;
-use cogra_linter::{Adoption, Diagnostic, Enforcement, Run, Walk, nodes_of};
+use cogra_linter::{Diagnostic, Enforcement, Run, Walk, nodes_of};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+mod common;
+use common::{adoption, root};
 
 /// The whole corpus, checked once.
 fn run() -> &'static Run {

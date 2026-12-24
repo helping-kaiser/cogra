@@ -11,6 +11,9 @@ use common::l1::identifier::{ActId, NodeId};
 use postgres_store::mirror::{self, MirrorError};
 use sqlx::PgPool;
 
+mod support;
+use support::apply_migrations;
+
 fn registration(author: &str, epoch: i64, position: i64) -> PublishedRecord {
     PublishedRecord {
         act_id: ActId::new(author, 0, Family::Registration).expect("ok"),
@@ -476,32 +479,6 @@ async fn the_floor_repair_fills_only_records_without_one(pool: PgPool) {
 }
 
 const FLOOR: &str = "20261127120001_mirror_replay_floor.sql";
-
-/// Applies every workspace migration whose file name `wanted` selects, in
-/// order, one file to a transaction as sqlx applies them.
-async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
-        .expect("the migrations directory")
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| path.extension().is_some_and(|e| e == "sql"))
-        .filter(|path| {
-            path.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(&wanted)
-        })
-        .collect();
-    files.sort();
-    for path in files {
-        let text = std::fs::read_to_string(&path).expect("a readable migration");
-        let mut tx = pool.begin().await.expect("begin");
-        sqlx::raw_sql(&text)
-            .execute(&mut *tx)
-            .await
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        tx.commit().await.expect("commit");
-    }
-}
 
 /// A mirror holding epochs before the floor migration gives every one of
 /// them approval form 1, the form each was published in, and keeps no

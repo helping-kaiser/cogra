@@ -20,32 +20,11 @@
 //! Trace convention: every test's doc comment names the clause it traces to.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use cogra_linter::{Adoption, ProfileId, Sweep, fix};
 
 mod common;
-use common::git;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption_text() -> &'static str {
-    static LOADED: OnceLock<String> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        std::fs::read_to_string(root().join("corpus-adoption.toml"))
-            .expect("the adoption data is readable")
-    })
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::from_str(adoption_text(), Path::new("corpus-adoption.toml"))
-            .expect("the ruled adoption loads")
-    })
-}
+use common::{adoption, adoption_text, git};
 
 /// The ruled adoption with the module profile put back where it entered from.
 ///

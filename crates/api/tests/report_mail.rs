@@ -8,9 +8,8 @@ mod rig;
 
 use api::ratelimit::{RateLimitConfig, Window};
 use api::report::CONTENT_REPORT_ADDRESS;
-use postgres_store::content::{self, LandingOrder};
-use postgres_store::genesis;
 use rig::WireRig;
+use rig::rows::{comment_at, person, post};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -18,80 +17,6 @@ use uuid::Uuid;
 const SEND_REPORT: &str = r#"mutation($target: UUID!) {
   sendReport(input: { target: $target }) { reportedAt userErrors { code field } }
 }"#;
-
-fn landed(secs: i64) -> LandingOrder {
-    LandingOrder {
-        landed_epoch: secs + 1,
-        position: 1,
-    }
-}
-
-fn at(secs: i64) -> chrono::DateTime<chrono::Utc> {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
-/// A keyed person with no account.
-async fn person(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor");
-    id
-}
-
-/// A landed post by `author`.
-async fn post(pool: &PgPool, author: Uuid) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut tx = pool.begin().await.expect("tx");
-    content::insert_post(
-        &mut tx,
-        id,
-        author,
-        &format!("mint:act:{id}:0:publish"),
-        "a=0;o=0",
-        Some(landed(1)),
-        at(1),
-        Some("A post"),
-        None,
-        "x",
-        None,
-    )
-    .await
-    .expect("post");
-    tx.commit().await.expect("commit");
-    id
-}
-
-/// A landed comment by `author` on the post `target`.
-async fn comment(pool: &PgPool, author: Uuid, target: Uuid) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut tx = pool.begin().await.expect("tx");
-    content::insert_comment(
-        &mut tx,
-        id,
-        target,
-        "post",
-        author,
-        &format!("mint:act:{id}:0:review"),
-        "a=0;o=0",
-        Some(landed(2)),
-        at(2),
-        "a comment",
-        None,
-    )
-    .await
-    .expect("comment");
-    tx.commit().await.expect("commit");
-    id
-}
 
 /// A member with a session.
 async fn reader(rig: &WireRig, handle: &str) -> (Uuid, String) {
@@ -135,7 +60,7 @@ async fn the_eleventh_report_in_a_day_is_rate_limited_and_mails_nothing(pool: Pg
     let rig = WireRig::new(pool, limits);
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
-    let target = post(&rig.pool, sol).await;
+    let target = post(&rig.pool, sol, 1, "A post").await;
 
     for _ in 0..10 {
         let sent = report(&rig, &token, target).await;
@@ -160,7 +85,7 @@ async fn the_eleventh_report_in_a_day_is_rate_limited_and_mails_nothing(pool: Pg
 async fn a_report_without_a_session_is_unauthenticated(pool: PgPool) {
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let sol = person(&rig.pool, "sol").await;
-    let target = post(&rig.pool, sol).await;
+    let target = post(&rig.pool, sol, 1, "A post").await;
 
     let refused = rig
         .gql_raw(None, SEND_REPORT, json!({ "target": target }))
@@ -200,7 +125,7 @@ async fn reporting_an_unknown_node_is_not_found_and_mails_nothing(pool: PgPool) 
     assert_eq!(rig.mailer.count(), 0);
 
     let sol = person(&rig.pool, "sol").await;
-    let target = post(&rig.pool, sol).await;
+    let target = post(&rig.pool, sol, 1, "A post").await;
     assert_eq!(
         report(&rig, &token, target).await["userErrors"],
         json!([]),
@@ -218,8 +143,8 @@ async fn reporting_an_unknown_node_is_not_found_and_mails_nothing(pool: PgPool) 
 async fn reporting_your_own_post_is_bad_input_and_mails_nothing(pool: PgPool) {
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (me, token) = reader(&rig, "reader").await;
-    let own_post = post(&rig.pool, me).await;
-    let own_comment = comment(&rig.pool, me, own_post).await;
+    let own_post = post(&rig.pool, me, 1, "A post").await;
+    let own_comment = comment_at(&rig.pool, me, own_post, "post", 2).await;
 
     for own in [own_post, own_comment, me] {
         let refused = report(&rig, &token, own).await;
@@ -242,7 +167,7 @@ async fn a_report_mails_the_reporter_the_target_and_the_time_only(pool: PgPool) 
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (me, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
-    let target = post(&rig.pool, sol).await;
+    let target = post(&rig.pool, sol, 1, "A post").await;
 
     let sent = report(&rig, &token, target).await;
     assert_eq!(sent["userErrors"], json!([]));
@@ -273,8 +198,8 @@ async fn a_comment_and_a_profile_are_reported_under_their_own_kinds(pool: PgPool
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (_, token) = reader(&rig, "reader").await;
     let sol = person(&rig.pool, "sol").await;
-    let on = post(&rig.pool, sol).await;
-    let remark = comment(&rig.pool, sol, on).await;
+    let on = post(&rig.pool, sol, 1, "A post").await;
+    let remark = comment_at(&rig.pool, sol, on, "post", 2).await;
 
     assert_eq!(report(&rig, &token, remark).await["userErrors"], json!([]));
     assert!(

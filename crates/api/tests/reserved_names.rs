@@ -8,7 +8,6 @@
 
 use std::path::Path;
 
-use api::ratelimit::RateLimitConfig;
 use api::reserved::{RESERVED_DISPLAY_NAMES, RESERVED_HANDLES};
 use postgres_store::PgPool;
 use serde_json::{Value, json};
@@ -25,10 +24,6 @@ const CHANGE_HANDLE: &str = "mutation($input: ChangeHandleInput!) {
 }";
 
 const OWN_HANDLE: &str = "{ me { handle } }";
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// The spellings of a reserved handle a person might type, each folding
 /// to it under the handle normalization: as listed, upper-cased, and
@@ -136,7 +131,7 @@ fn the_reserved_lists_are_the_design_files_lists() {
 /// ´claim:onboarding:a-reserved-handle-registers-as-taken´
 #[sqlx::test(migrations = "../../migrations")]
 async fn registering_a_reserved_handle_is_refused_as_a_held_one(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("holder", "holder@example.com").await;
     let token = rig.log_in("holder@example.com").await;
     let link = invite_link(&rig, &token).await;
@@ -159,7 +154,7 @@ async fn registering_a_reserved_handle_is_refused_as_a_held_one(pool: PgPool) {
 /// ´claim:onboarding:a-reserved-handle-refuses-at-the-held-handles-place´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reserved_handle_refuses_where_a_held_one_does(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("holder", "holder@example.com").await;
     let dead_link = uuid::Uuid::new_v4().to_string();
 
@@ -176,7 +171,7 @@ async fn a_reserved_handle_refuses_where_a_held_one_does(pool: PgPool) {
 /// ´claim:auth:a-reserved-handle-refuses-the-change-as-taken´
 #[sqlx::test(migrations = "../../migrations")]
 async fn changing_to_a_reserved_handle_is_refused_as_a_held_one(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", "alice@example.com").await;
     rig.seed_member("bob", "bob@example.com").await;
     let token = rig.log_in("alice@example.com").await;
@@ -202,7 +197,7 @@ async fn changing_to_a_reserved_handle_is_refused_as_a_held_one(pool: PgPool) {
 /// ´claim:auth:a-reserved-handle-stays-with-its-holder´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_reserved_handle_stays_with_its_holder_alone(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("moderator", "holder@example.com").await;
     let token = rig.log_in("holder@example.com").await;
 

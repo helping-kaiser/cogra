@@ -22,7 +22,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 mod rig;
-use rig::TestMailer;
+use rig::{MEMBER_PASSWORD, TestMailer};
 
 struct Rig {
     app: axum::Router,
@@ -256,7 +256,7 @@ async fn new_invite_link(rig: &Rig, inviter_token: &str) -> String {
 async fn an_invite_link_becomes_a_landed_funded_reciprocated_member(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (inviter_id, inviter_key) = rig
-        .seed_member("inviter", "inviter@example.com", "a strong password")
+        .seed_member("inviter", "inviter@example.com", MEMBER_PASSWORD)
         .await;
 
     let login = rig
@@ -265,7 +265,7 @@ async fn an_invite_link_becomes_a_landed_funded_reciprocated_member(pool: PgPool
             r#"mutation($input: LogInInput!) {
                  logIn(input: $input) { auth { accessToken } userErrors { code } }
                }"#,
-            json!({ "input": { "email": "inviter@example.com", "password": "a strong password" }}),
+            json!({ "input": { "email": "inviter@example.com", "password": MEMBER_PASSWORD }}),
         )
         .await;
     let inviter_token = login["logIn"]["auth"]["accessToken"]
