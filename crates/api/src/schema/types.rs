@@ -4287,11 +4287,26 @@ impl HashtagType {
         ctx: &Context<'_>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<Option<TaggedContent>> {
-        Ok(self
-            .tagged_content(ctx, Some(1), include_pending)
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let Some(row) = topics_store::newest_unremoved(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        Ok(resolve_node_id(ctx, &row.node)
             .await?
-            .into_iter()
-            .next())
+            .map(|node| TaggedContent {
+                node,
+                relevance: Dimension(row.relevance),
+                confidence: Dimension(row.confidence),
+                pending: row.pending,
+            }))
     }
 
     /// The viewer's own Affinity bundle toward this topic — the follow

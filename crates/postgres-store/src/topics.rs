@@ -411,6 +411,118 @@ pub async fn tagged_count(
     .await?)
 }
 
+/// The first row [`tagged_with`] would serve whose thing was not removed:
+/// the same fold, channel, view and order. `None` when nothing carries the
+/// Type, and when everything carrying it was removed.
+///
+/// A post or a comment is removed when its current version is redacted,
+/// whoever removed it — the mark `Post.removal` and `Comment.removal` read
+/// — and an account when its deletion has closed over the handle
+/// (`deletion::redacted_handle`). A node with no display row is stepped
+/// past too: there is nothing to name.
+pub async fn newest_unremoved(
+    pool: &PgPool,
+    canonical_name: &str,
+    channel: TagChannel,
+    view: TopicView<'_>,
+) -> Result<Option<TaggedNode>, TopicsError> {
+    let target = format!("name:{canonical_name}");
+    let (with_pending, pending_actor) = view.params();
+    let author_owned = channel == TagChannel::AuthorOwned;
+    let row = sqlx::query!(
+        r#"WITH candidates AS (
+               SELECT l.source                AS node,
+                      r.author                AS author,
+                      l.p_i                   AS relevance,
+                      l.p_d                   AS confidence,
+                      FALSE                   AS pending,
+                      r.epoch                 AS epoch,
+                      r.position              AS position,
+                      NULL::timestamptz       AS authored_at
+               FROM mirror_record_legs l
+               JOIN mirror_records r ON r.record_id = l.record_id
+               WHERE l.leg = 't' AND l.family = 'tag'
+                 AND l.target = $1
+                 AND NOT r.payload_marked
+                 AND NOT l.census_unknown
+                 AND (NOT $2 OR r.author = CASE
+                         WHEN l.source LIKE 'mint:act:%' THEN split_part(l.source, ':', 3)
+                         WHEN l.source LIKE 'prof:%'     THEN split_part(l.source, ':', 2)
+                         ELSE NULL
+                     END)
+             UNION ALL
+               SELECT s.middle, s.author, s.p_d, s.p_i, TRUE, 0, 0, s.pre_signed_at
+               FROM staged_writes s
+               WHERE $3
+                 AND s.family = 'tag'
+                 AND s.target = $1
+                 AND s.author = $4
+                 AND s.middle IS NOT NULL
+                 AND octet_length(s.payload) = 0
+                 AND s.pre_signed_at IS NOT NULL
+                 AND s.state NOT IN ('landed', 'expired')
+                 AND (NOT $2 OR s.author = CASE
+                         WHEN s.middle LIKE 'mint:act:%' THEN split_part(s.middle, ':', 3)
+                         WHEN s.middle LIKE 'prof:%'     THEN split_part(s.middle, ':', 2)
+                         ELSE NULL
+                     END)
+           ),
+           winners AS (
+               SELECT DISTINCT ON (author, node) *
+               FROM candidates
+               ORDER BY author, node, pending DESC,
+                        epoch DESC, position DESC,
+                        authored_at DESC
+           )
+           SELECT w.node        AS "node!",
+                  w.author      AS "author!",
+                  w.relevance   AS "relevance!",
+                  w.confidence  AS "confidence!",
+                  w.pending     AS "pending!"
+           FROM winners w
+           WHERE NOT (w.relevance = 0 AND w.confidence = 0)
+             AND (EXISTS (SELECT 1 FROM actors a
+                          WHERE w.node LIKE 'prof:%'
+                            AND a.realization_address = substr(w.node, 6)
+                            AND a.handle <> 'redacted-user-' || a.id::text)
+                  OR EXISTS (SELECT 1 FROM posts p
+                             WHERE p.l1_node_id = w.node
+                               AND (SELECT v.redaction_reason IS NULL
+                                    FROM post_versions v WHERE v.post_id = p.id
+                                    ORDER BY pending DESC,
+                                             landed_epoch DESC NULLS LAST,
+                                             position DESC NULLS LAST,
+                                             created_at DESC, version_id DESC
+                                    LIMIT 1))
+                  OR EXISTS (SELECT 1 FROM comments c
+                             WHERE c.l1_node_id = w.node
+                               AND (SELECT v.redaction_reason IS NULL
+                                    FROM comment_versions v WHERE v.comment_id = c.id
+                                    ORDER BY pending DESC,
+                                             landed_epoch DESC NULLS LAST,
+                                             position DESC NULLS LAST,
+                                             created_at DESC, version_id DESC
+                                    LIMIT 1)))
+           ORDER BY w.pending DESC, w.epoch DESC, w.position DESC,
+                    w.authored_at DESC, w.node
+           LIMIT 1"#,
+        target,
+        author_owned,
+        with_pending,
+        pending_actor,
+    )
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(row.map(|r| TaggedNode {
+        node: r.node,
+        author: r.author,
+        relevance: r.relevance,
+        confidence: r.confidence,
+        pending: r.pending,
+    }))
+}
+
 #[cfg(test)]
 mod name_tests {
     use super::{TopicsError, type_name};

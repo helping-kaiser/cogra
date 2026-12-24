@@ -14,9 +14,10 @@
 //! ```
 //!
 //! It appears in `topics::topics_of`, `topics::tagged_with`,
-//! `topics::tagged_count`, `references::references_of`,
-//! `references::reference_counts`, `references::bundle`,
-//! `stance::standing`, `stance::held_topics` and `stance::count_held_topics`. sqlx's macros
+//! `topics::tagged_count`, `topics::newest_unremoved`,
+//! `references::references_of`, `references::reference_counts`,
+//! `references::bundle`, `stance::standing`,
+//! `stance::held_topics` and `stance::count_held_topics`. sqlx's macros
 //! take a string literal and nothing that expands to one, so the fragment
 //! cannot be shared; what can be shared
 //! is the reason. Two of its three conjuncts are also the partial-index
