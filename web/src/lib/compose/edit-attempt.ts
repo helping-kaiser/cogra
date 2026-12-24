@@ -95,7 +95,7 @@ export async function approvalReading(
       result.kind === "failed" ||
       (standing && result.kind !== "done" && !refusedWith(result, ["STAGED_WRITE_EXPIRED"])),
   );
-  if (asked.length === 0) return standing ? "notSent" : "unknown";
+  if (asked.length === 0) return "notSent";
   const fates = await readFates(read, asked.map((result) => result.id));
   if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
   if (fates.some((fate) => fate === "unknown")) return "unknown";
