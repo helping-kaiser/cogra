@@ -778,6 +778,58 @@ describe("the seal's Retry asks the same signing again", () => {
     expect(signed).toEqual(["w1"]);
   });
 
+  it("a_change_let_go_of_with_its_fate_unread_is_asked_after_again_never_signed_again", async () => {
+    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    retry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settled();
+    expect(named).toEqual(["m-9"]);
+    server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+    fireEvent.click(await screen.findByTestId("avatar-seal-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(named).toEqual(["m-9", "m-9"]);
+    expect(signed).toEqual(["w1", "w2"]);
+  });
+
+  // AvatarSeal.md:83, :89: a change refused because the last one is in flight.
+  it("a_prepare_refused_while_the_last_change_settles_holds_the_crop_never_the_bug_notice", async () => {
+    installEncoder();
+    holdPicture(face());
+    let landing = "LANDED";
+    server.use(
+      myProfileHandler(),
+      uploadHandler("m-9"),
+      gqlLink.query("MyProfileStanding", () =>
+        HttpResponse.json({
+          data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state: landing } } },
+        }),
+      ),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "in flight", field: ["input"] }],
+            },
+          },
+        }),
+      ),
+    );
+    const signer = draw();
+    fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+    await screen.findByTestId("avatar-seal");
+    landing = "PENDING";
+    fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+    expect(await screen.findByTestId("avatarCrop.settling.line")).toHaveTextContent(
+      "Your last change is still settling.",
+    );
+    expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
   // AvatarSeal.md:95: the seal closes, the feed's card stands, never the bug notice.
   it("a_change_that_expired_closes_the_seal_and_prepares_nothing", async () => {
     server.use(stagedWriteState("EXPIRED"));

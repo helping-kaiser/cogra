@@ -1885,7 +1885,9 @@ it("wears_the_faults_registered_ids", async () => {
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
 
 /** The author's own mark on c1, as the edit's own read answers it. */
-const markRead = (sensitive: boolean, reason: string | null) =>
+const markRead = (sensitive: boolean, reason: string | null) => ({
+  data: ,
+});| null) =>
   HttpResponse.json({
     data: { comment: { __typename: "Comment", id: "c1", sensitiveSelfMark: sensitive, sensitiveReason: reason } },
   });
@@ -1975,7 +1977,7 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     server.use(
       gqlLink.query("CommentSelfMark", async () => {
         await out;
-        return markRead(true, "A dead seabird.");
+        return HttpResponse.json(markRead(true, "A dead seabird."));
       }),
     );
     const { signer, onSigned } = draw(comment());
@@ -1996,7 +1998,7 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     prepared((input) => sent.push(input));
     let fails = true;
     server.use(
-      gqlLink.query("CommentSelfMark", () => (fails ? HttpResponse.error() : markRead(true, "A dead seabird."))),
+      gqlLink.query("CommentSelfMark", () => (fails ? HttpResponse.error() : HttpResponse.json(markRead(true, "A dead seabird.")))),
     );
     const { signer, onSigned } = draw(comment());
     await newWords();
@@ -2021,7 +2023,7 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     server.use(
       gqlLink.query("CommentSelfMark", async () => {
         await out;
-        return markRead(false, null);
+        return HttpResponse.json(markRead(false, null));
       }),
     );
     const { onSigned } = draw(comment());
@@ -2043,7 +2045,7 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     server.use(
       gqlLink.query("CommentSelfMark", async () => {
         await out;
-        return markRead(true, "A dead seabird.");
+        return HttpResponse.json(markRead(true, "A dead seabird."));
       }),
     );
     const { onSigned } = draw(comment());
