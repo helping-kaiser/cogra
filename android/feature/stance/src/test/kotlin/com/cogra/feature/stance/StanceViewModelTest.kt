@@ -120,9 +120,11 @@ class StanceViewModelTest {
         /** The sums the last quote was read at — what the server's batch walks back. */
         var quoted: StancePair? = null
         var quoteOutcome: Outcome<SeveranceQuote>? = null
+        var quoteCalls = 0
 
-        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> =
-            quoteOutcome ?: Outcome.Success(
+        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> {
+            quoteCalls += 1
+            return quoteOutcome ?: Outcome.Success(
                 SeveranceQuote(
                     target = target,
                     standing = net,
@@ -132,6 +134,7 @@ class StanceViewModelTest {
                     bundleRecords = records,
                 ),
             )
+        }
 
         override suspend fun prepareSeverance(target: StanceTarget): Outcome<List<PreparedWriteView>> {
             severanceCalls += 1
@@ -1676,5 +1679,133 @@ class StanceViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+    }
+
+    // -- A Retry asks the act that failed, never another (PadFailed.md:27 "opens as its own act") --
+
+    /** `Walk it back` pressed on the open pad while its quote's read gets no answer. */
+    private fun walkBackUnread(): StanceViewModel {
+        stances.net = StancePair(0.8, 0.8)
+        stances.records = 2
+        stances.quoteOutcome = Outcome.Failed(IllegalStateException("offline"))
+        val vm = viewModel()
+        vm.observe(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
+        vm.onOpenSeverance(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).failed).isTrue()
+        return vm
+    }
+
+    @Test
+    fun thePadsRetryAfterAnUnreadWalkBackAsksTheWalkBackAndSignsNoPick() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        stances.quoteOutcome = null
+
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+        // Asked and answered: the fault is gone, and Keep it finds the pick with Set.
+        vm.onDismissSeverance(TARGET)
+        assertThat(entry(vm).failed).isFalse()
+        assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(stances.staged).containsExactly(StancePair.TapDefault)
+    }
+
+    // PadFailed.md:17 "Retry refuses a second press until the signing answers".
+    @Test
+    fun aSecondPressOfAnUnreadWalkBacksRetryAsksNothingMore() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+
+        vm.onCommit(TARGET)
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(stances.quoteCalls).isEqualTo(2)
+        assertThat(entry(vm).failed).isTrue()
+    }
+
+    // The pad closed over the fault: the row's Retry asks the same act.
+    @Test
+    fun theRowsRetryAfterAnUnreadWalkBackAsksTheWalkBackAndSignsNoPick() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    // A hold landing at zero whose dialog could not open: its Retry is that hold's,
+    // never an earlier Set's pick.
+    @Test
+    fun theRowsRetryAfterAnUnreadZeroHoldAsksThatHoldNotAnEarlierPick() = runTest(dispatcher) {
+        stances.net = StancePair(-0.6, -0.6)
+        stances.records = 1
+        val vm = viewModel()
+        vm.observe(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        stances.net = StancePair(-0.1, -0.1)
+        stances.records = 2
+        pressSetAt(vm, StancePair(0.5, 0.5))
+        stances.quoteOutcome = Outcome.Failed(IllegalStateException("offline"))
+        vm.onHoldDefault(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).failed).isTrue()
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+        assertThat(entry(vm).severance?.fromPick).isTrue()
+    }
+
+    // A Set whose standing never arrived: the row asks that pick, never the hold's default.
+    @Test
+    fun theRowsRetryAfterASetWithNoStandingAsksThatPick() = runTest(dispatcher) {
+        stances.standingFails = true
+        val vm = viewModel()
+        pressSetAt(vm, StancePair(0.5, 0.5))
+        assertThat(entry(vm).failed).isTrue()
+        vm.onDismissPad(TARGET)
+        stances.standingFails = false
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+    }
+
+    // "untouched by the failed one": a pick's own fault stands beneath the dialog.
+    @Test
+    fun aWalkBackOpenedOverAFailedPickLeavesThatPicksFault() = runTest(dispatcher) {
+        stances.net = StancePair(0.8, 0.8)
+        stances.records = 2
+        stances.prepareOutcome = Outcome.Failed(IllegalStateException("offline"))
+        val vm = viewModel()
+        pressSetAt(vm, StancePair(0.2, 0.2))
+        vm.onOpenSeverance(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+
+        vm.onDismissSeverance(TARGET)
+        assertThat(entry(vm).failed).isTrue()
+        stances.prepareOutcome = null
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(stances.severanceCalls).isEqualTo(0)
     }
 }
