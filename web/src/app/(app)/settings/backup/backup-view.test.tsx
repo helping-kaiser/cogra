@@ -1,3 +1,4 @@
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -166,6 +167,46 @@ describe("the recovery-code screens", () => {
     });
     fireEvent.click(screen.getByTestId("settings_backup_rekey"));
     expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+  });
+
+  // SettingsBackup.md:31 WHEN press Create a new recovery code in a browser
+  // GIVEN the server answers INTERNAL -> the field keeps what was typed AND the
+  // line That didn't go through. Try again. stands above Create a new recovery
+  // code AND Create a new recovery code stays, the retry AND NEVER the old
+  // backup changes. :29 the same press GIVEN no answer reaches the device reads
+  // That didn't send. Try again.; the rate limit's line is as it was.
+  it.each([
+    [
+      "INTERNAL as a top-level error",
+      {
+        kind: "failed" as const,
+        cause: new CombinedGraphQLErrors({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      },
+      "That didn't go through. Try again.",
+    ],
+    [
+      "INTERNAL as a refusal",
+      { kind: "refused" as const, errors: [{ message: "x", code: "INTERNAL" as const, field: null }] },
+      "That didn't go through. Try again.",
+    ],
+    ["no answer", { kind: "failed" as const, cause: new TypeError("net") }, "That didn't send. Try again."],
+    [
+      "RATE_LIMITED",
+      { kind: "refused" as const, errors: [{ message: "x", code: "RATE_LIMITED" as const, field: null }] },
+      "Too many attempts — wait a moment and try again.",
+    ],
+  ])("a replace answered %s says its line above the commit and keeps the code typed", async (_answer, result, words) => {
+    renderBackup({ keyOnDevice: true, backup: fakeBackup({ rekey: vi.fn(() => Promise.resolve(result)) }) });
+    fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    const line = await screen.findByTestId("commit-fault");
+    expect(line.textContent).toBe(words);
+    const commit = screen.getByTestId("settings_backup_rekey");
+    expect(line.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(commit).toHaveTextContent(/^Create a new recovery code$/);
+    expect(commit).toBeEnabled();
+    expect(screen.getByTestId("settings_rekey_code")).toHaveValue(CODE);
+    expect(screen.queryByTestId("recoveryCode.code.value")).not.toBeInTheDocument();
   });
 
   // NetworkError.md:13 with copy-voice's form placement: a FORBIDDEN answer

@@ -1026,6 +1026,33 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(onRemoved).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
   });
+
+  // The edit's own read is part of the press (CommentEdit.md:173), so its
+  // answer words the fault: CommentEdit.md:137 GIVEN ... the server answers
+  // INTERNAL ... -> commentEdit.fault reads That didn't go through. Try again.;
+  // NetworkError.md:37 AND NEVER the line says the server can't be reached.
+  // :135 no answer keeps That didn't send. Try again.
+  it.each([
+    [
+      "INTERNAL",
+      () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      "That didn't go through. Try again.",
+    ],
+    ["no answer", () => HttpResponse.error(), "That didn't send. Try again."],
+  ])("a_refusal_at_id_whose_read_is_answered_%s_says_that_answers_line", async (_answer, reply, words) => {
+    servedCitations([]);
+    refusedInFlight();
+    server.use(gqlLink.query("CommentEditStanding", () => reply()));
+    const { signer } = draw(comment());
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(words);
+    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
+    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+  });
 });
 
 
