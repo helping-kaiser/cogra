@@ -36,9 +36,7 @@ import com.cogra.domain.signing.commentExpectation
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
-import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
-import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
@@ -61,14 +59,15 @@ import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.attachmentFieldIndex
 import com.cogra.feature.content.wizard.failedUpload
-import com.cogra.feature.content.wizard.refusesTheWholeAct
 import com.cogra.feature.content.wizard.refusesVideo
 import com.cogra.feature.content.wizard.screenPicture
 import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.stoppedByTheRateLimit
 import com.cogra.feature.content.wizard.storesFirstFrame
 import com.cogra.feature.content.wizard.toResolvedUpload
 import com.cogra.feature.content.wizard.uploadFirstFrame
 import com.cogra.feature.content.wizard.uploadPicture
+import com.cogra.feature.content.wizard.wholeActFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -152,9 +151,9 @@ class ReplyWizardViewModel @Inject constructor(
         references = references,
         state = _state,
         tagsOf = { it.tagSection },
-        withTags = { state, tags -> state.copy(tagSection = tags) },
+        withTags = ReplyWizardState::withTags,
         referencesOf = { it.referenceSection },
-        withReferences = { state, refs -> state.copy(referenceSection = refs) },
+        withReferences = ReplyWizardState::withReferences,
     )
 
     /** The seal's `+ Add a tag`: the tag picker in the reply's place (TagPicker; round 27). */
@@ -163,7 +162,7 @@ class ReplyWizardViewModel @Inject constructor(
         search = search,
         state = _state,
         tagsOf = { it.tagSection },
-        withTags = { state, tags -> state.copy(tagSection = tags) },
+        withTags = ReplyWizardState::withTags,
     )
 
     /** The seal's `+ Cite something`: the citation picker in the reply's place (ReplyCited.md). */
@@ -172,7 +171,7 @@ class ReplyWizardViewModel @Inject constructor(
         references = references,
         state = _state,
         referencesOf = { it.referenceSection },
-        withReferences = { state, refs -> state.copy(referenceSection = refs) },
+        withReferences = ReplyWizardState::withReferences,
     )
 
     private var started = false
@@ -563,7 +562,8 @@ class ReplyWizardViewModel @Inject constructor(
     /** `Discard the reply` under the bug's notice: it asks first, always (ReplySeal.md:27). */
     fun onDiscardAsked() = _state.update { if (it.outcome == null) it.copy(confirmingDiscard = true) else it }
 
-    fun onSensitiveReasonChange(reason: String) = _state.update { it.copy(sensitiveReason = reason) }
+    fun onSensitiveReasonChange(reason: String) =
+        _state.update { it.copy(sensitiveReason = reason).plainCommit() }
 
     fun onOpenHelp(topic: HelpTopic) = _state.update { it.copy(help = topic) }
 
@@ -706,6 +706,8 @@ class ReplyWizardViewModel @Inject constructor(
                 keyAbsent = false,
                 transportFailed = false,
                 notThrough = false,
+                unverifiedEmail = false,
+                limited = false,
             )
         }
         // UNDISPATCHED (kotlinx.coroutines `CoroutineStart`), as the profile
@@ -818,7 +820,7 @@ class ReplyWizardViewModel @Inject constructor(
         if (!press.holds()) return stand()
         val prepared = when (val outcome = press.prepare().faultAsAnswer()) {
             is Outcome.Success -> outcome.value
-            is Outcome.Refused -> return refuse(outcome.errors)
+            is Outcome.Refused -> return refusePrepare(outcome.errors)
             is Outcome.Failed -> return failTransport()
         }
         val expected = press.expectedFor(prepared.node) ?: return
@@ -841,18 +843,16 @@ class ReplyWizardViewModel @Inject constructor(
             // rule's, an unlanded citation's or the whole act's is the bug
             // (ReplySeal.md:25). What is left was answered no or never answered.
             val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
-            val bug = refused != null &&
-                !refusesTheWholeAct(refused.errors) &&
-                sealFaultOf(refused.errors, _state.value.referenceSection.references) == SealFault.Bug
-            val writeRule = refused != null && isWriteRule(refused.errors)
+            val fault = refused?.let { sealFaultOf(it.errors, _state.value.referenceSection.references) }
             val answered = refused != null || results.answeredNo()
             _state.update {
                 it.copy(
                     submitting = false,
                     signingFailed = !answered,
-                    notThrough = answered && !bug && !writeRule,
-                    bugNotice = bug,
-                    writeRuleRefused = writeRule,
+                    notThrough = answered && fault !in OWN_READINGS,
+                    bugNotice = fault == SealFault.Bug,
+                    writeRuleRefused = fault == SealFault.WriteRule,
+                    unverifiedEmail = fault == SealFault.UnverifiedEmail,
                 )
             }
         }
@@ -913,10 +913,17 @@ class ReplyWizardViewModel @Inject constructor(
      * its piece once.
      */
     private fun refuse(errors: List<UserError>) = _state.update { st ->
-        // The write rule is a notice, never the server's words (ReplySeal.md:29).
-        if (isWriteRule(errors)) return@update st.copy(submitting = false, writeRuleRefused = true)
-        // Nor is the whole act's: its line and Retry (NetworkError.md:37-41).
-        if (refusesWholeAct(errors)) return@update st.copy(submitting = false, notThrough = true)
+        // The write rule is a notice, never the server's words (ReplySeal.md:29);
+        // nor is the whole act's: its line and Retry (NetworkError.md:37-43).
+        val whole = wholeActFaultOf(errors)
+        if (whole != null) {
+            return@update st.copy(
+                submitting = false,
+                writeRuleRefused = whole == SealFault.WriteRule,
+                notThrough = whole == SealFault.NotThrough,
+                unverifiedEmail = whole == SealFault.UnverifiedEmail,
+            )
+        }
         var tags = st.tagSection
         var refs = st.referenceSection
         var picks = st.picked
@@ -952,7 +959,7 @@ class ReplyWizardViewModel @Inject constructor(
         // whole act: a staged act refused whose
         // target landed — the bug's notice, never the server's words
         // (ReplySeal.md:25, SealFaultBug.md:13).
-        val bug = unplaced.size == errors.size && !refusesTheWholeAct(errors)
+        val bug = unplaced.size == errors.size
         st.copy(
             submitting = false,
             tagSection = tags,
@@ -961,6 +968,12 @@ class ReplyWizardViewModel @Inject constructor(
             refusal = if (bug) null else unplaced.firstOrNull(),
             bugNotice = bug,
         )
+    }
+
+    /** The prepare's refusal: the rate limit's reads above Sign comment, nothing signed; any other as [refuse] says. */
+    private fun refusePrepare(errors: List<UserError>) {
+        if (!stoppedByTheRateLimit(errors)) return refuse(errors)
+        _state.update { it.copy(submitting = false, limited = true) }
     }
 
     private fun failTransport() = _state.update { it.copy(submitting = false, transportFailed = true) }
@@ -990,7 +1003,28 @@ private fun ReplyWizardState.plainCommit(): ReplyWizardState = copy(
     signingFailed = false,
     transportFailed = false,
     notThrough = false,
+    unverifiedEmail = false,
+    limited = false,
 )
+
+/** The refusals of a signing with a reading of their own; any other answered no is `That didn't go through.` */
+private val OWN_READINGS = setOf(SealFault.Bug, SealFault.WriteRule, SealFault.UnverifiedEmail)
+
+/**
+ * The tag section replaced. A tag added or its weight moved changes what would be
+ * signed, so the plain commit is back (SealSigning.md:33); opening a picker or a
+ * row's tuning changes nothing.
+ */
+private fun ReplyWizardState.withTags(next: TagSectionState): ReplyWizardState {
+    val changed = next.tags.map { it.toClaim() } != tagSection.tags.map { it.toClaim() }
+    return copy(tagSection = next).let { if (changed) it.plainCommit() else it }
+}
+
+/** The citation section replaced, a changed fact read as [withTags] reads a tag's. */
+private fun ReplyWizardState.withReferences(next: ReferenceSectionState): ReplyWizardState {
+    val changed = next.references.map { it.toClaim() } != referenceSection.references.map { it.toClaim() }
+    return copy(referenceSection = next).let { if (changed) it.plainCommit() else it }
+}
 
 /**
  * The reply's prepare request as its attempt's key (`intentOf`): every field

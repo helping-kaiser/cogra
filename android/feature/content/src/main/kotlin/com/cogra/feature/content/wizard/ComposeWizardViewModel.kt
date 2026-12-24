@@ -527,9 +527,12 @@ class ComposeWizardViewModel @Inject constructor(
 
     fun onDoneTuningTag() = sections.onDoneTuningTag()
 
-    fun onTagRelevanceChange(name: String, value: Double) = sections.onTagRelevanceChange(name, value)
+    // A weight moved on the seal's sheets is a changed fact: the refusal reading goes (SealSigning.md:33).
+    fun onTagRelevanceChange(name: String, value: Double) =
+        sections.onTagRelevanceChange(name, value).also { clearFault() }
 
-    fun onTagConfidenceChange(name: String, value: Double) = sections.onTagConfidenceChange(name, value)
+    fun onTagConfidenceChange(name: String, value: Double) =
+        sections.onTagConfidenceChange(name, value).also { clearFault() }
 
     private fun updateTags(block: (TagSectionState) -> TagSectionState) = sections.updateTags(block)
 
@@ -549,10 +552,12 @@ class ComposeWizardViewModel @Inject constructor(
     fun onDoneTuningReference() = sections.onDoneTuningReference()
 
     fun onReferenceRelevanceChange(targetId: String, value: Double) =
-        sections.onReferenceRelevanceChange(targetId, value)
+        sections.onReferenceRelevanceChange(targetId, value).also { clearFault() }
 
     fun onReferenceSupportChange(targetId: String, value: Double) =
-        sections.onReferenceSupportChange(targetId, value)
+        sections.onReferenceSupportChange(targetId, value).also { clearFault() }
+
+    private fun clearFault() = _state.update { it.copy(fault = null) }
 
     private fun updateReferences(block: (ReferenceSectionState) -> ReferenceSectionState) =
         sections.updateReferences(block)
@@ -691,7 +696,7 @@ class ComposeWizardViewModel @Inject constructor(
     }
 
     fun onSensitiveReasonChange(reason: String) =
-        _state.update { it.copy(sensitiveReason = reason) }
+        _state.update { it.copy(sensitiveReason = reason, fault = null) }
 
     /**
      * Opening the pad starts it from the stance that is standing, so

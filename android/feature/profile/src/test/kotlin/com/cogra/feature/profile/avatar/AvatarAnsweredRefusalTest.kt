@@ -39,6 +39,13 @@ class AvatarAnsweredRefusalTest : AvatarFlowHarness() {
         assertThat(signedFault()).isEqualTo(ProfileSealFault.NotThrough)
     }
 
+    // NetworkError.md:43.
+    @Test
+    fun aPrepareRefusedForAnUnverifiedMailReadsAsItsOwnLine() = runTest(dispatcher) {
+        profiles.prepareOutcome = Outcome.Refused(listOf(UserError(ErrorCode.EMAIL_NOT_VERIFIED, "no")))
+        assertThat(signedFault()).isEqualTo(ProfileSealFault.UnverifiedEmail)
+    }
+
     // The seal reads the profile afresh before it prepares: that read's answer counts alike.
     @Test
     fun theProfilesReadAnsweredByAFaultReadsAsNotThrough() = runTest(dispatcher) {

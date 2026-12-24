@@ -50,6 +50,9 @@ import org.junit.Test
 internal class CountingPostEdits(private val sealer: SealingWriteRepository) : ThrowingContentRepository() {
     var prepares = 0
 
+    /** The pictures each prepare was sent, by their assets. */
+    val sentPictures = mutableListOf<List<String>>()
+
     override suspend fun post(
         id: String,
         commentsFirst: Int,
@@ -76,6 +79,7 @@ internal class CountingPostEdits(private val sealer: SealingWriteRepository) : T
         pDirected: Double,
     ): Outcome<PreparedContentView> {
         prepares += 1
+        sentPictures += attachments.map { it.mediaId }
         val sent = SentContent(title, description, content, attachments, sensitive, sensitiveReason)
         val record = postEdit(testGraphId(id), faithfulContent(id, sent, ContentShape.POST), pDirected)
         return Outcome.Success(PreparedContentView(id, sealer.stageFaithful(Expectation(listOf(record)))))

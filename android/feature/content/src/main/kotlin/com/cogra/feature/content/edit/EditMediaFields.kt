@@ -432,11 +432,11 @@ internal data class EditCropActions(
  * pictures on their way in, or `CoverCrop` locked to the clip's (the
  * comment's square) for its face. A stage of the edit, as the wizard's crop
  * is a stage of the wizard: its back arrow returns to the edit with the
- * picture unused, its X is the edit's own X (`Leave — the edit is
- * discarded`), asking first where the batch holds an act (CoverCrop.md).
+ * picture unused, its X is the edit's own X and wears the edit's name for it
+ * ([leaveLabel]), asking first where the batch holds an act (CoverCrop.md).
  */
 @Composable
-internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, testTagPrefix: String) {
+internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, leaveLabel: String, testTagPrefix: String) {
     // The two crops are registered boards of their own: `ComposeCrop` for
     // pictures on their way in, `CoverCrop` for a clip's face.
     val node = if (crop is EditCrop.Cover) COVER_CROP else COMPOSE_CROP
@@ -450,7 +450,7 @@ internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, testTagPref
             onBack = actions.onBack,
             backContentDescription = "Back to the edit",
             onLeave = actions.onLeave,
-            leaveContentDescription = EDIT_LEAVE_LABEL,
+            leaveContentDescription = leaveLabel,
             testTag = "${testTagPrefix}_crop_header",
             node = node / "header",
         )

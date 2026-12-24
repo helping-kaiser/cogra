@@ -21,7 +21,6 @@ import com.cogra.domain.testing.ScriptedMedia
 import com.cogra.domain.testing.ScriptedProcessor
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.TEST_PROFILE_ID
-import com.cogra.domain.testing.ThrowingWriteRepository
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChanges
@@ -36,6 +35,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
+import java.io.IOException
 
 /**
  * The avatar flow's test harness: the scripted repositories, the session, the
@@ -51,9 +51,36 @@ abstract class AvatarFlowHarness {
 
     /** The sealer, its submit answered by [submitOutcome] when one is scripted. */
     protected var submitOutcome: Outcome<StagedWriteView>? = null
+
+    /** How many submits the server takes while their answers are lost. */
+    protected var submitAnswersLost = 0
+
+    /** A submit, and a read of a staged write, hang until the test lets them through: a signing being asked. */
+    protected var writesGate: CompletableDeferred<Unit>? = null
+
+    /** No approval reaches the server while set. */
+    protected var approvesUnanswered = false
     protected val writes = object : WriteRepository by sealer {
-        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
-            submitOutcome ?: sealer.submitProposal(stagedWriteId, signatureBase64)
+        override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            writesGate?.await()
+            submitOutcome?.let { return it }
+            val taken = sealer.submitProposal(stagedWriteId, signatureBase64)
+            if (submitAnswersLost == 0) return taken
+            submitAnswersLost -= 1
+            return Outcome.Failed(IOException("the answer was lost"))
+        }
+
+        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
+            if (approvesUnanswered) {
+                Outcome.Failed(IOException("no answer"))
+            } else {
+                sealer.approveAct(stagedWriteId, signatureBase64)
+            }
+
+        override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            writesGate?.await()
+            return sealer.stagedWrite(id)
+        }
     }
 
     protected val profiles = ScriptedProfiles(
@@ -71,7 +98,7 @@ abstract class AvatarFlowHarness {
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
     protected val signedProfile = SignedProfile(session, TestScope(dispatcher))
     protected val didntSignStore = InMemoryDidntSignStore()
-    protected val rows = DidntSignRows(didntSignStore, ThrowingWriteRepository())
+    protected val rows = DidntSignRows(didntSignStore, writes)
     protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
 
     protected fun viewModel() = AvatarFlowViewModel(
@@ -82,6 +109,7 @@ abstract class AvatarFlowHarness {
         signedProfile,
         identity,
         changes,
+        writes,
         TestScope(dispatcher),
     )
 

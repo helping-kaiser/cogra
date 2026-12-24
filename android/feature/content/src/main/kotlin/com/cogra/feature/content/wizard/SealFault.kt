@@ -38,6 +38,16 @@ sealed interface SealFault {
      */
     data object NotThrough : SealFault
 
+    /** The account's mail address is not verified yet: its own line and Retry (NetworkError.md:43). */
+    data object UnverifiedEmail : SealFault
+
+    /**
+     * The rate limit stopped the prepare: its line stands above the commit, which
+     * keeps its word, and no Retry beside it (copy-voice, *Faults by code*). The
+     * seals' alone, and never the write rule's notice.
+     */
+    data object Limited : SealFault
+
     /**
      * No word back on the approval: it may have gone through, so nothing is said
      * of it and nothing is free to change (NetworkError.md:11). The edits' alone.
@@ -65,8 +75,24 @@ fun sealFaultOf(errors: List<UserError>, references: List<ReferenceRow>): SealFa
             return SealFault.Row(reference.targetId)
         }
     }
-    return if (refusesWholeAct(errors)) SealFault.NotThrough else SealFault.Bug
+    return wholeActFaultOf(errors) ?: SealFault.Bug
 }
+
+/**
+ * How a refusal of the WHOLE act reads, never one staged act's: the write rule's
+ * notice, the unverified address's line (NetworkError.md:43), or `That didn't go
+ * through.` (NetworkError.md:37-41). Null for any other refusal.
+ */
+internal fun wholeActFaultOf(errors: List<UserError>): SealFault? = when {
+    isWriteRule(errors) -> SealFault.WriteRule
+    errors.any { it.code == ErrorCode.EMAIL_NOT_VERIFIED } -> SealFault.UnverifiedEmail
+    refusesWholeAct(errors) -> SealFault.NotThrough
+    else -> null
+}
+
+/** Whether the rate limit stopped a prepare, which is never the write rule's refusal (NetworkError.md:55). */
+internal fun stoppedByTheRateLimit(errors: List<UserError>): Boolean =
+    !isWriteRule(errors) && errors.any { it.code == ErrorCode.RATE_LIMITED }
 
 /**
  * What a signing that did not finish reads as: a refusal by its codes, else by
@@ -80,24 +106,6 @@ internal fun signingFaultOf(results: List<WriteResult>, references: List<Referen
         else -> SealFault.Offline
     }
 }
-
-/**
- * Whether [errors] refuse the WHOLE act rather than one staged act — the
- * web's `wholeActLine` (`lib/ui/error-messages.ts`): FORBIDDEN, INTERNAL,
- * SIGNATURE_INVALID, EMAIL_NOT_VERIFIED, or a BAD_INPUT naming no field. Such
- * an answer is `That didn't go through.` in the boards (EditCompose.md:77,
- * CommentEdit.md:131, NetworkError.md), never the bug's notice.
- */
-internal fun refusesTheWholeAct(errors: List<UserError>): Boolean = errors.any { error ->
-    error.code in WHOLE_ACT_CODES || (error.code == ErrorCode.BAD_INPUT && error.field.isNullOrEmpty())
-}
-
-private val WHOLE_ACT_CODES = setOf(
-    ErrorCode.FORBIDDEN,
-    ErrorCode.INTERNAL,
-    ErrorCode.SIGNATURE_INVALID,
-    ErrorCode.EMAIL_NOT_VERIFIED,
-)
 
 /** The test tags one seal's [SealFault.Bug] notice wears (`SealBugNotice`): the panel and its three ways out. */
 internal class SealBugTags(val panel: String, val tryAgain: String, val report: String, val discard: String)

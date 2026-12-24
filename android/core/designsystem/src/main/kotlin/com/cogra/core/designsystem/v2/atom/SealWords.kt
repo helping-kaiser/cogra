@@ -16,6 +16,9 @@ const val SEAL_OFFLINE_LINE = "That didn't send. Try again."
  */
 const val SEAL_NOT_THROUGH_LINE = "That didn't go through. Try again."
 
+/** `EMAIL_NOT_VERIFIED`: what the refusal asks for before a Retry can help (NetworkError.md:43). */
+const val SEAL_VERIFY_EMAIL_LINE = "Verify your email first — the link is in your inbox."
+
 /** A refusal the picking stage should have blocked: the system telling on itself. */
 const val SEAL_BUG_TITLE = "This shouldn't have happened"
 const val SEAL_BUG_FACT =

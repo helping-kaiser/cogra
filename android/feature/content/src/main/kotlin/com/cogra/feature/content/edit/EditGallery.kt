@@ -143,6 +143,13 @@ data class EditGallery(
         }
 
     /**
+     * An upload is still on its way, so there is no gallery to prepare: a null
+     * [claims] is NOT READY, never an edit without pictures. A failed upload is
+     * an answer, which the gate reads.
+     */
+    val unsettled: Boolean get() = uploadsFailed == 0 && claims == null
+
+    /**
      * The digests this device computed for the bytes it uploaded — the
      * ledger's own half. The kept placements' are read back by id at sign
      * time (`ledgerFor`), since no gallery read selects them.

@@ -106,6 +106,9 @@ enum class ProfileChangeOutcome {
      */
     NotThrough,
 
+    /** `Verify your email first — the link is in your inbox.` (NetworkError.md:43). */
+    UnverifiedEmail,
+
     /** `You've reached the signing limit` — the write rule's refusal. */
     WriteRule,
 
@@ -205,6 +208,13 @@ interface ProfileChangeProgress {
      * row's Retry asks this same signing again and never signs afresh.
      */
     suspend fun staged(writeIds: List<String>, kept: ProfileChangeKept)
+
+    /**
+     * This device retires the staged writes: nothing of them can be signed any
+     * more, so the row keeps what a fresh signing needs in their place. Called
+     * BEFORE their material is let go.
+     */
+    suspend fun retired(kept: ProfileChangeKept) = kept(kept)
 }
 
 @Singleton
@@ -395,16 +405,26 @@ class ProfileChanges @Inject constructor(
 
         val progress = object : ProfileChangeProgress {
             override suspend fun kept(kept: ProfileChangeKept) =
-                keep(if (kept.signable) DidntSignRetry.Unstaged(kept.content()) else DidntSignRetry.None)
+                keep(afresh(kept))
 
             override suspend fun staged(writeIds: List<String>, kept: ProfileChangeKept) =
                 keep(DidntSignRetry.Staged(writeIds, kept.content()))
+
+            override suspend fun retired(kept: ProfileChangeKept) = ops.withLock { replace(afresh(kept)) }
         }
+
+        private fun afresh(kept: ProfileChangeKept): DidntSignRetry =
+            if (kept.signable) DidntSignRetry.Unstaged(kept.content()) else DidntSignRetry.None
 
         private suspend fun keep(next: DidntSignRetry) = ops.withLock {
             // ONCE STAGED, ALWAYS ASKED AGAIN: nothing later turns the row back
-            // into a fresh signing beside writes the server holds.
+            // into a fresh signing beside writes the server holds. Only the
+            // device retiring them does ([ProfileChangeProgress.retired]).
             if (retry is DidntSignRetry.Staged && next !is DidntSignRetry.Staged) return@withLock
+            replace(next)
+        }
+
+        private suspend fun replace(next: DidntSignRetry) {
             retry = next
             entry?.update(next)
         }

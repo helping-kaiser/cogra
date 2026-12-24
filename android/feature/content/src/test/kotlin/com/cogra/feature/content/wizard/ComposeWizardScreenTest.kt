@@ -1189,6 +1189,31 @@ class ComposeWizardScreenTest {
         assertThat(signs).isEqualTo(2)
     }
 
+    // NetworkError.md:43.
+    @Test
+    fun anUnverifiedMailStandsItsLineWithRetryInTheCommitsPlace() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.UnverifiedEmail)) }
+        compose.onNodeWithTag("wizard_seal_unverified_email")
+            .assertTextEquals("Verify your email first — the link is in your inbox.")
+        compose.onNodeWithTag("wizard_sign").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_retry").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
+    // copy-voice, Faults by code, RATE_LIMITED: the line above the commit, "The submit stays."
+    @Test
+    fun aRateLimitStandsItsLineAboveTheCommitWithNoRetry() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.Limited)) }
+        compose.onNodeWithTag("wizard_seal_limited")
+            .assertTextEquals("Limit reached for now. Try again in a little while.")
+        compose.onNodeWithTag("wizard_retry").assertDoesNotExist()
+        val line = compose.onNodeWithTag("wizard_seal_limited").fetchSemanticsNode().boundsInRoot
+        val commit = compose.onNodeWithTag("wizard_sign").fetchSemanticsNode().boundsInRoot
+        assertThat(line.bottom).isAtMost(commit.top)
+        compose.onNodeWithTag("wizard_sign").assertTextEquals("Sign and publish").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
     // NetworkError.md:37-41.
     @Test
     fun anAnsweredRefusalStandsItsOwnLineWithRetryInTheCommitsPlace() {

@@ -18,6 +18,7 @@ import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.feature.content.R
 
@@ -62,6 +63,7 @@ internal fun EditFaultFoot(fault: SealFault, onRetry: () -> Unit, retryEnabled: 
     val (line, key) = when (fault) {
         SealFault.NoWordBack -> stringResource(R.string.content_didnt_sign_no_word_back) to "noWordBack"
         SealFault.NotThrough -> SEAL_NOT_THROUGH_LINE to "refused"
+        SealFault.UnverifiedEmail -> SEAL_VERIFY_EMAIL_LINE to "refused"
         else -> SEAL_OFFLINE_LINE to "unsent"
     }
     SealFaultFoot(

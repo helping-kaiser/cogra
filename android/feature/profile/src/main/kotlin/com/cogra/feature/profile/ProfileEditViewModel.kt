@@ -134,9 +134,10 @@ enum class ProfileEditStage { Form, Seal }
  * What took the commit's place on the seal when a press did not land
  * (ProfileEditSeal.md:49-:63): the fault line and Retry — no answer
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
- * refusal) — the write rule's notice, the bug's, or the key-absent notice.
+ * refusal), or the mail address not verified yet ([UnverifiedEmail],
+ * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
  */
-enum class ProfileSealFault { Offline, NotThrough, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -811,6 +812,7 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
         copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
+    ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
     // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
@@ -831,13 +833,15 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
 /**
  * A refusal by its codes (copy-voice, *Faults by code*; the post seal's
  * `sealFaultOf`): the reserved name goes back to its field; the write rule is
- * its notice; a refusal of the whole act is its own line (ProfileEditSeal.md:59,
- * AvatarSeal.md:49); anything else is a bug.
+ * its notice; an unverified mail address its line (NetworkError.md:43); a refusal
+ * of the whole act its own (ProfileEditSeal.md:59, AvatarSeal.md:49); anything
+ * else is a bug.
  */
 internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
     errors.any { it.code == ErrorCode.DISPLAY_NAME_RESERVED && it.field?.firstOrNull() == "displayName" } ->
         ProfileChangeOutcome.NameReserved
     isWriteRule(errors) -> ProfileChangeOutcome.WriteRule
+    errors.any { it.code == ErrorCode.EMAIL_NOT_VERIFIED } -> ProfileChangeOutcome.UnverifiedEmail
     // ONE CHANGE IN FLIGHT (api-spec.md `PrepareProfileUpdateInput`): BAD_INPUT at
     // `input`, read against the standing profile before it is answered.
     errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("input") } ->

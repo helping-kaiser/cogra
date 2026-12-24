@@ -64,6 +64,7 @@ import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
 import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
@@ -294,6 +295,8 @@ private fun SealFoot(
         // The device refused its own signing: an answered refusal's words in the
         // same shape — the line in the commit's place, an outlined Retry under it.
         ProfileSealFault.NotThrough -> FaultLineFoot(SEAL_NOT_THROUGH_LINE, "${tag}_not_through", tag, actions)
+        ProfileSealFault.UnverifiedEmail ->
+            FaultLineFoot(SEAL_VERIFY_EMAIL_LINE, "${tag}_unverified_email", tag, actions)
         ProfileSealFault.KeyAbsent -> KeyAbsentFoot(tag, actions, onHelp = { onHelp(SealHelp.Key) })
         null -> RestingFoot(reading, status, participle, actions)
     }

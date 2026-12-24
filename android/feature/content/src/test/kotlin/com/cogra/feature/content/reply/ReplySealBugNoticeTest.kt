@@ -201,7 +201,7 @@ class ReplySealBugNoticeTest {
         returnsTheCommit("stance") { viewModel.onStanceChange(0.4, -0.2) }
         returnsTheCommit("license") { viewModel.onLicenseChange(LicenseChoice(1.0, 0.0)) }
         returnsTheCommit("mark") { viewModel.onSensitiveChange(true) }
-        compose.runOnIdle { viewModel.tagPicker.onStageTag("rust") }
+        returnsTheCommit("added tag") { viewModel.tagPicker.onStageTag("rust") }
         returnsTheCommit("tag") { viewModel.onRemoveTag("rust") }
     }
 
