@@ -23,6 +23,13 @@ export const NOT_THROUGH_LINE = "That didn't go through. Try again.";
  */
 export const NO_ANSWER_LINE = "That didn't send. Try again.";
 
+/**
+ * An approval that left and got no word back (NetworkError.md:11, :13;
+ * EditCompose.md:85), and the act's row once its surface closed on it
+ * (DidntSign.md:61).
+ */
+export const NO_WORD_BACK_LINE = "Can't reach the server — this may or may not have gone through.";
+
 /** The next page of a list that did not arrive (copy-voice; Feed.md:25), beside its Retry. */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 

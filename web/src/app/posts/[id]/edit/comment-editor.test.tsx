@@ -16,10 +16,12 @@ import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { echoedMedia } from "@/test/media-echo";
 import { fakeIdentityStore } from "@/test/identity";
+import { byNode } from "@/test/data-node";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
+import { citable, graphIdsWithout, stagedEdit, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
 // The device's upload digest, pinned so the server can echo it (test/media-echo.ts).
@@ -29,6 +31,8 @@ vi.mock("@/lib/api/media-api", async (importOriginal) => ({
 }));
 
 const server = startMswServer(
+  // No other edit of the comment is staged, unless a test says so.
+  viewerStagedWrites(),
   gqlLink.query("CommentSelfMark", ({ variables }) =>
     HttpResponse.json({
       data: {
@@ -439,7 +443,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.queryByText(/You can't do that here|reach the server/)).toBeNull();
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
@@ -460,8 +464,8 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
   });
 
   // NetworkError.md:13-19 — the rest of the answered whole-edit faults.
@@ -478,7 +482,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(line);
-    expect(screen.getByTestId("comment-edit-retry")).toHaveTextContent("Retry");
+    expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
 
@@ -514,8 +518,8 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
   });
 
   // NetworkError.md:3 — a lost answer says the network error's own line.
@@ -533,7 +537,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     // In the commit's place, an outlined Retry under it where Sign the edit
     // stood (CommentEdit.md:97, NetworkError.md:3; seam 352).
     expect(screen.queryByTestId("comment-edit-save")).toBeNull();
-    expect(screen.getByTestId("comment-edit-retry").className).toContain("border-outline");
+    expect(screen.getByTestId("commentEdit.fault.retry").className).toContain("border-outline");
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
   });
 });
@@ -844,7 +848,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
-    fireEvent.click(await screen.findByTestId("comment-edit-retry"));
+    fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
 
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(prepares).toBe(1);
@@ -885,7 +889,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
-    fireEvent.click(await screen.findByTestId("comment-edit-retry"));
+    fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
 
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(signer.signAgain).toHaveBeenCalledWith(["w-edit"], expect.anything());
@@ -960,7 +964,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     fireEvent.click(save());
     expect(prepares).toBe(0);
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
   });
 
   it("the_hold_goes_when_the_last_edit_lands_and_sign_answers_the_batch", async () => {
@@ -989,9 +993,9 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(save()).toBeDisabled();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
     expect(signer.signStaged).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.retry")).toBeNull();
   });
 
   // CommentEdit.md:171 — removed while the edit stood open: the edit closes
@@ -1011,7 +1015,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.retry")).toBeNull();
     expect(screen.queryByText("This shouldn't have happened")).toBeNull();
   });
 
@@ -1047,11 +1051,11 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
     fireEvent.click(save());
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(words);
-    expect(screen.getByTestId("comment-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
-    expect(screen.queryByTestId("comment-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
   });
 });
 
@@ -1134,4 +1138,170 @@ it("says at the key-absent seal that there is no backup, with no restore", async
   expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
   expect(screen.getByTestId("comment-edit-key-help")).toBeInTheDocument();
   expect(screen.getByTestId("comment-edit-not-now")).toBeInTheDocument();
+});
+
+// CommentEdit.md:149, a staged citation whose target never landed. The server
+// refuses such a target BAD_INPUT at `target` (references.rs) and an act over it
+// STAGED_WRITE_EXPIRED, never saying so by the code: nothing answers for the
+// target any more, and one that landed always does.
+describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)", () => {
+  const WORDS = "This post didn't land, so it can't be cited. Remove it";
+  const line = () => screen.findByTestId("comment-edit-citation-fault");
+
+  async function cite() {
+    fireEvent.click(await screen.findByTestId("commentEdit.references.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Cite something" }), { target: { value: "fold" } });
+    fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
+    fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
+    await screen.findByTestId("commentEdit.words.input");
+  }
+
+  const citation = (answer: { writes: unknown; userErrors: unknown[] }) =>
+    gqlLink.mutation("PrepareReference", () =>
+      HttpResponse.json({ data: { prepareReference: { __typename: "PreparePayload", ...answer } } }),
+    );
+
+  it("says_so_before_anything_is_staged_and_remove_it_unstages_it", async () => {
+    let edits = 0;
+    prepared(() => (edits += 1));
+    server.use(citable("p-dead"), ...graphIdsWithout(() => ["p-dead"]));
+    const { signer } = draw(comment());
+    await cite();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(edits).toBe(0);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("comment-edit-citation-fault-remove"));
+    expect(screen.queryByTestId("comment-edit-citation-fault")).toBeNull();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    expect(save()).not.toBeDisabled();
+  });
+
+  it("says_so_when_the_target_dies_before_its_prepare", async () => {
+    let reads = 0;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => (++reads > 1 ? ["p-dead"] : [])),
+      citation({
+        writes: null,
+        userErrors: [
+          { __typename: "UserError", code: "BAD_INPUT", message: "no such reference target", field: ["target"] },
+        ],
+      }),
+    );
+    const { signer } = draw(comment());
+    await cite();
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+  });
+
+  it("says_so_when_the_target_dies_while_it_signs", async () => {
+    let dead = false;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => (dead ? ["p-dead"] : [])),
+      citation({
+        writes: [
+          {
+            __typename: "PreparedWrite",
+            id: "w-cite",
+            family: "REFERENCE",
+            canonicalProposal: "cHJvcG9zYWw=",
+            gcAfterEpochs: 8,
+          },
+        ],
+        userErrors: [],
+      }),
+    );
+    draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => {
+          dead = true;
+          return {
+            kind: "refused" as const,
+            id: staged.id,
+            errors: [{ code: "STAGED_WRITE_EXPIRED" as const, message: "", field: null }],
+          };
+        }),
+      }),
+    );
+    await cite();
+    fireEvent.click(save());
+    expect(await line()).toHaveTextContent(WORDS);
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.queryByText("Retry")).toBeNull();
+  });
+});
+
+// CommentEdit.md:183, the same comment's edit prepared somewhere else.
+describe("CommentEditor — the edit was opened somewhere else (CommentEdit.md:183)", () => {
+  const ELSEWHERE = "This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.";
+  const listed = [
+    stagedEdit({ id: "w-other", state: "AWAITING_PRE_SIGN", seq: 5, family: "review" }),
+    stagedEdit({ id: "w-edit", state: "EXPIRED", seq: 4, family: "review" }),
+  ];
+  const expired = (id: string) => ({
+    kind: "refused" as const,
+    id,
+    errors: [{ code: "STAGED_WRITE_EXPIRED" as const, message: "", field: null }],
+  });
+
+  function stands() {
+    expect(screen.queryByTestId("commentEdit.acts")).toBeNull();
+    expect(save()).toBeVisible();
+    expect(save()).toBeDisabled();
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  it("says_so_at_the_press", async () => {
+    prepared();
+    server.use(viewerStagedWrites(listed));
+    draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => expired(staged.id)) }));
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await screen.findByText(ELSEWHERE);
+    stands();
+  });
+
+  it("says_so_at_retry_and_never_prepares_over_the_newer_one", async () => {
+    let edits = 0;
+    prepared(() => (edits += 1));
+    draw(
+      comment(),
+      fakeWriteSigner({
+        signStaged: vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
+        signAgain: vi.fn(async (ids: readonly string[]) => ids.map(expired)),
+      }),
+    );
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await screen.findByText("Retry");
+    server.use(viewerStagedWrites(listed));
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText(ELSEWHERE);
+    stands();
+    expect(edits).toBe(1);
+  });
+});
+
+// The registered ids are the ids (nodes.json, `commentEdit.fault`).
+it("wears_the_faults_registered_ids", async () => {
+  prepared();
+  draw(
+    comment(),
+    fakeWriteSigner({
+      signStaged: vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("offline") })),
+    }),
+  );
+  fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+  fireEvent.click(save());
+  expect(await screen.findByTestId("commentEdit.fault")).toHaveTextContent("That didn't send. Try again.");
+  expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
 });

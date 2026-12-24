@@ -33,10 +33,12 @@ import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine, WR
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
-import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { editedElsewhere, recordExpired, refusedCitations, type EditActs } from "@/lib/compose/edit-attempt";
+import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
@@ -318,6 +320,7 @@ function LoadedCommentEditor({
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
+  const pressed = useRef<EditActs | null>(null);
   // THE KEY-ABSENT SEAL (CommentEdit.md:147): Sign pressed with the key not
   // on this browser stages and signs nothing.
   const keyOnDevice = useKeyOnDevice(store);
@@ -352,6 +355,8 @@ function LoadedCommentEditor({
   // The network error's foot: its line in the commit's place, Retry under it
   // (NetworkError.md:3, :13-19; CommentEdit.md:97). Null at rest.
   const [failedLine, setFailedLine] = useState<string | null>(null);
+  // The same comment's edit was prepared somewhere else (CommentEdit.md:183).
+  const [elsewhere, setElsewhere] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
@@ -549,7 +554,12 @@ function LoadedCommentEditor({
     );
     if (graphIds.kind !== "success") {
       end();
-      unanswered(graphIds);
+      const dead = unlandedCitation(
+        graphIds,
+        referenceChangeList.flatMap((change) => (change.kind === "reference" ? [change.reference] : [])),
+      );
+      if (dead !== null) setFault({ kind: "row", targetId: dead });
+      else unanswered(graphIds);
       return;
     }
     const commentGraphId = graphIdOf(graphIds.value, comment.id);
@@ -622,16 +632,34 @@ function LoadedCommentEditor({
         return;
       }
       if (asked.kind === "signed") {
-        settle(asked.results);
+        await settle(asked.results);
         return;
       }
-      // Retired: nothing of it can land, and a fresh prepare may run.
+      // Retired: nothing of it can land. Where that is because the same
+      // comment's edit was prepared somewhere else, a fresh prepare would drop
+      // that one in turn (CommentEdit.md:183: "It can't be signed from here").
+      const record = pressed.current?.record ?? null;
+      if (record !== null) {
+        const listed = await guard.run(() => fetchViewerStagedWrites(client));
+        if (listed.kind !== "success") {
+          end();
+          unanswered(listed);
+          return;
+        }
+        if (editedElsewhere(record, remembered.writes, listed.value)) {
+          end();
+          setElsewhere(true);
+          return;
+        }
+      }
       attempt.current = null;
     }
 
     // THE RECORD IS PREPARED FIRST, and a refused record stops the batch: no
     // tag or citation is staged for an edit the server will not take.
     let recordRefused = false;
+    let recordId: string | null = null;
+    const citations = new Map<string, ReferenceDraft>();
     if (editing.recordStaged) {
       const prepared = await guard.run(() => prepareCommentEdit(client, sent));
       if (prepared.kind === "failed") {
@@ -672,6 +700,7 @@ function LoadedCommentEditor({
         else if (wholeActLine(prepared.errors) !== null) notThrough = notThrough ?? wholeActLine(prepared.errors);
         else general = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
       } else {
+        recordId = prepared.value.writes[0]?.id ?? null;
         writes.push(...prepared.value.writes);
       }
     }
@@ -747,14 +776,14 @@ function LoadedCommentEditor({
         }
         // A cited post that never landed: its row says so, with Remove it
         // (CommentEdit.md; copy-voice, *One staged act refused*).
-        const unlanded =
-          change.kind === "reference" &&
-          prepared.errors.some(
-            (error) => error.code === "NOT_FOUND" && error.field?.[error.field.length - 1] === "target",
-          );
-        if (unlanded) {
-          nextFault = nextFault ?? { kind: "row", targetId: change.reference.targetId };
-          continue;
+        // The code is any refused target's, so the target itself says it
+        // (`unlanded-citation.ts`).
+        if (change.kind === "reference" && refusedAt(prepared.errors, "target")) {
+          const dead = await askUnlandedCitation(readGraphIds, [change.reference]);
+          if (dead !== null) {
+            nextFault = nextFault ?? { kind: "row", targetId: dead };
+            continue;
+          }
         }
         const message = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
         const index =
@@ -764,6 +793,9 @@ function LoadedCommentEditor({
         if (index >= 0) perReference[index] = message;
         else general = general ?? message;
       } else {
+        if (change.kind === "reference") {
+          for (const write of prepared.value) citations.set(write.id, change.reference);
+        }
         writes.push(...prepared.value);
       }
     }
@@ -796,16 +828,37 @@ function LoadedCommentEditor({
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: comment.id, writes: writes.map((write) => write.id), intent };
-    settle(await signer.sign(writes, expected));
+    pressed.current = { record: recordId, cited: citations };
+    await settle(await signer.sign(writes, expected));
   };
 
+  const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
+
   /** What one signing of the batch answered, read onto the edit. */
-  const settle = (results: readonly WriteResult[]) => {
-    setBusy(false);
+  const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
+      setBusy(false);
       attempt.current = null;
       // The edit settles IN THE THREAD (`CommentEdit` → the thread).
       onSigned();
+      return;
+    }
+    const batch = pressed.current;
+    if (batch !== null && recordExpired(results, batch.record)) {
+      // A read that does not answer proves nothing: the fault below stands.
+      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const mine = attempt.current?.writes ?? [];
+      if (batch.record !== null && listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
+        setBusy(false);
+        setElsewhere(true);
+        return;
+      }
+    }
+    const dead =
+      batch === null ? null : await askUnlandedCitation(readGraphIds, refusedCitations(results, batch.cited));
+    setBusy(false);
+    if (dead !== null) {
+      setFault({ kind: "row", targetId: dead });
       return;
     }
     // An answered fault of the whole edit: its own line, never the bug notice
@@ -846,6 +899,7 @@ function LoadedCommentEditor({
     // A comment needs words (the reply's own gate), whatever else it carries.
     if (
       settling.held ||
+      elsewhere ||
       signing ||
       count === 0 ||
       editing.draft.trim() === "" ||
@@ -969,6 +1023,7 @@ function LoadedCommentEditor({
         busy={busy}
         held={held}
         settling={settling.held}
+        elsewhere={elsewhere}
         slow={slow}
         countChanged={countChanged}
         fault={fault}

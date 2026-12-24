@@ -60,7 +60,14 @@ import { RefusedFileList } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { SLOW_SIGNING_LINE } from "@/lib/ui2/compose/acts-card";
-import { ActsFooter, ActsSheet, EDIT_COUNT_CHANGED_LINE, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import {
+  ActsFooter,
+  ActsSheet,
+  EDIT_COUNT_CHANGED_LINE,
+  ElsewhereLine,
+  SettlingLine,
+  WithdrawnLine,
+} from "@/lib/ui2/compose/edit-acts";
 import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { FieldLabel, LockGlyph } from "@/lib/ui2/compose/edit-parts";
 import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
@@ -114,6 +121,7 @@ const PICTURES = part(NODE, "pictures");
 const VIDEO = part(NODE, "video");
 const COVER = part(NODE, "cover");
 const FACTS = part(NODE, "facts");
+const FAULT = part(NODE, "fault");
 
 /** The header X's accessible name: the edit keeps no draft (CommentEditVideo, WizardHeader boards). */
 export const COMMENT_EDIT_LEAVE_LABEL = "Leave — the edit is discarded";
@@ -201,6 +209,7 @@ export function CommentEditView({
   busy,
   held = false,
   settling = false,
+  elsewhere = false,
   slow = false,
   countChanged = false,
   fault = null,
@@ -277,6 +286,12 @@ export function CommentEditView({
    * faults gone, `Sign the edit` visible and inert.
    */
   settling?: boolean;
+  /**
+   * The server dropped this edit because the same comment's edit was prepared
+   * somewhere else (CommentEdit.md:183): the line in the footer's place, as
+   * the settling line stands, and nothing to retry.
+   */
+  elsewhere?: boolean;
   /** The press has gone 5s unanswered. */
   slow?: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
@@ -381,10 +396,13 @@ export function CommentEditView({
   const refusedCitation =
     fault?.kind === "row" ? references.find((reference) => reference.targetId === fault.targetId) : undefined;
 
+  // Either line stands in the foot's place over an inert commit.
+  const heldFoot = settling || elsewhere;
+
   const subline = slow ? SLOW_SIGNING_LINE : countChanged ? EDIT_COUNT_CHANGED_LINE : null;
 
   let commit: ReactNode;
-  if (settling) {
+  if (heldFoot) {
     // THE HOLD (the board's `last: settling`): visible and inert, never a
     // fault, never Retry, never the bug notice.
     commit = (
@@ -406,16 +424,23 @@ export function CommentEditView({
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {
     commit = (
-      <EditBugNotice onTryAgain={onTryAgain} onReport={onReport} onDiscard={onDiscard} testIdPrefix="comment-edit" />
+      <EditBugNotice
+        onTryAgain={onTryAgain}
+        onReport={onReport}
+        onDiscard={onDiscard}
+        testIdPrefix="comment-edit"
+        node={FAULT}
+      />
     );
   } else if (failedLine !== null) {
     // THE NETWORK ERROR'S FOOT, standing where `Sign the edit` stood: the line,
     // an outlined Retry under it (CommentEdit.md:97, NetworkError.md:3).
     commit = (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" {...testAttributes(FAULT)}>
         <TransportError testId="comment-edit-failed" message={failedLine} />
         <PillButton
           testId="comment-edit-retry"
+          node={part(FAULT, "retry")}
           variant="outlined"
           full
           onClick={() => {
@@ -862,7 +887,7 @@ export function CommentEditView({
             {/* THE GATE: while the bytes the edit took go up, the seal's line
                 over the foot — naming the cover where the edit set one; failed,
                 its fault reading with Retry. */}
-            {settling ? null : faulted > 0 ? (
+            {heldFoot ? null : faulted > 0 ? (
               <UploadStatusLine
                 done={0}
                 total={0}
@@ -892,7 +917,10 @@ export function CommentEditView({
             {/* What the edit would sign, and the way into the detail — or,
                 while the last change settles, the hold's line in its place
                 (CommentEdit.md:161). */}
-            {settling ? (
+            {elsewhere ? (
+              // No registered id: the comment's board draws no such chip (nodes.json).
+              <ElsewhereLine testId="comment-edit-elsewhere" />
+            ) : settling ? (
               <SettlingLine node={part(NODE, "settling")} />
             ) : (
               <ActsFooter
