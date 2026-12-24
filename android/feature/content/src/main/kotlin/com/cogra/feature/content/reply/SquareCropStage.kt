@@ -201,8 +201,9 @@ private fun rememberSquareFramings(pictures: List<SquareCropPicture>): Map<Strin
 }
 
 private fun SquareCropPicture.framed(state: CropState): SquareFraming {
-    val opened = crop?.window ?: state.sourceRatio?.let(::centredSquare)
-    // Nothing is known of its shape, so nothing could be framed: the exporter centres the square.
+    // With nothing known of its shape nothing could be framed: the exporter centres the square.
+    val opened = crop?.window
+        ?: state.sourceRatio?.let(::centredSquare)
         ?: return SquareFraming(id, CropSpec(SQUARE), reframed = false)
     val spec = state.toSpec(SQUARE)
     return SquareFraming(id, spec, reframed = spec.window?.sameAs(opened) != true)
