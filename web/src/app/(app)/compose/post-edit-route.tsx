@@ -48,7 +48,7 @@ import {
   type EditActs,
 } from "@/lib/compose/edit-attempt";
 import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
-import { addDidntSignRow, writeFateOf } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
@@ -431,6 +431,8 @@ export function PostEditRoute({
 
   const end = () => setBusy(false);
 
+  const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+
   // A step that did not answer with what the edit needed: an answered fault
   // of the whole edit says its own line (NetworkError.md:13-19), anything
   // else is no answer at all (NetworkError.md:3). Neither says anything of an
@@ -476,6 +478,21 @@ export function PostEditRoute({
     if (asked.kind === "signed") {
       await settle(asked.results);
       return false;
+    }
+    // A batch refused whole is retired unread, and a refusal of the re-ask (a
+    // key that is not the account's, say) is no word of an approval already
+    // out: the lock goes only on the server's own.
+    if (noWord.current) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        end();
+        return false;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        attempt.current = null;
+        await openWithTheEdit();
+        return false;
+      }
     }
     // Nothing of it can land. Where that is because the same post's edit was
     // prepared somewhere else, a fresh prepare would drop that one in turn
@@ -776,11 +793,7 @@ export function PostEditRoute({
     }
     // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
     // may have gone through, no other answer of the batch may free the edit.
-    const approval = await approvalReading(
-      results,
-      async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
-      noWord.current,
-    );
+    const approval = await approvalReading(results, fateOf, noWord.current);
     if (approval === "taken") {
       attempt.current = null;
       await openWithTheEdit();
