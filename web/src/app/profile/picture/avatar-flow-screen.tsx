@@ -56,6 +56,7 @@ import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { fetchMyProfile, prepareAvatarChange } from "@/lib/api/profile-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { reportFault } from "@/lib/report-fault";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { readFates, writeFateOf } from "@/lib/didnt-sign/rows";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -75,6 +76,7 @@ import { heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import {
   approvalOf,
   NO_WORD_BACK,
+  orUnanswered,
   outcomeAskedAfter,
   outcomeOf,
   PROFILE_SIGNED,
@@ -113,6 +115,8 @@ type SignedPicture = {
   readonly expected: Expectation;
   /** This device let go of it, so it can only be asked after, never signed again. */
   letGo: boolean;
+  /** Its last press left it unknown whether the approval went out. */
+  unheard: boolean;
 };
 
 /** The seal's line for a step that brought nothing: an answered fault's own, else no answer (NetworkError.md:3, :13). */
@@ -366,7 +370,12 @@ export function AvatarFlowScreen({
           attempt,
           intentOf({ avatarMediaId: mediaId }),
           expected,
-        );
+        ).catch((cause: unknown) => {
+          reportFault("a profile change", cause);
+          return null;
+        });
+        // A fault of this device's own part-way: nothing says what became of it.
+        if (asked === null) return undecided();
         if (again) {
           if (asked.kind === "landing" && asked.confirmed) return taken(attempt.writes);
           const signed = asked.kind === "signed" ? outcomeOf(asked.results) : null;
@@ -427,7 +436,11 @@ export function AvatarFlowScreen({
       // change's owner, a Retry's included — is the active one.
       const account = holdAccount();
       try {
-        return await runAs(account, progress);
+        const outcome = await runAs(account, progress);
+        if (signedPicture.current !== null) {
+          signedPicture.current.unheard = outcome.kind === "offline" && outcome.noWordBack === true;
+        }
+        return outcome;
       } finally {
         account.release();
       }
@@ -447,7 +460,13 @@ export function AvatarFlowScreen({
       if (known !== undefined) {
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
-      if (current.by !== owner || !ownersStill()) return { kind: "offline" };
+      if (current.by !== owner || !ownersStill()) {
+        // Nothing was asked: what the last press of this change left unknown still is.
+        const last = signedPicture.current;
+        if (last === null || last.mediaId !== answer.selection.mediaId) return { kind: "offline" };
+        progress.staged(last.attempt.writes, last.expected);
+        return last.unheard ? NO_WORD_BACK : { kind: "offline" };
+      }
       // THE PROFILE'S OWN ID IS KNOWN BEFORE ANYTHING IS ASKED: the payload binds
       // to it, and the device refuses to sign one that names no profile. A read
       // that failed as the screen opened is asked again, as part of the press.
@@ -494,8 +513,14 @@ export function AvatarFlowScreen({
         attempt: { node, writes, intent: intentOf({ avatarMediaId: mediaId }) },
         expected,
         letGo: false,
+        unheard: false,
       };
-      const outcome = await outcomeAskedAfter(await signer.sign(prepared.value, expected), fateOf, ownersStill, false);
+      const outcome = await outcomeAskedAfter(
+        await orUnanswered(writes, signer.sign(prepared.value, expected)),
+        fateOf,
+        ownersStill,
+        false,
+      );
       if (outcome.kind === "taken" || outcome.kind === "expired") signedPicture.current = null;
       return outcome;
     };

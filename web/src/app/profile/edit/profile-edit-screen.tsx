@@ -83,6 +83,7 @@ import type { Expectation } from "@/lib/signing/intent";
 import {
   approvalOf,
   NO_WORD_BACK,
+  orUnanswered,
   outcomeAskedAfter,
   PROFILE_SIGNED,
   refusalOutcomeOf,
@@ -583,7 +584,12 @@ export function ProfileEditScreen({
           if (!(await keyHere())) return held === "unsent" ? { kind: "offline" } : NO_WORD_BACK;
           if (!account.still()) return NO_WORD_BACK;
         }
-        const outcome = await outcomeAskedAfter(await signer.sign(writes, expected), fateOf, account.still, standing);
+        const outcome = await outcomeAskedAfter(
+          await orUnanswered(ids, signer.sign(writes, expected)),
+          fateOf,
+          account.still,
+          standing,
+        );
         unheard.current = outcome.kind === "offline" && outcome.noWordBack === true ? writes : null;
         return outcome;
       } finally {

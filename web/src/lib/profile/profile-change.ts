@@ -184,10 +184,21 @@ export async function approvalOf(
 }
 
 /**
+ * A signing that threw, a fault of this device's own, ended with no answer:
+ * its approval may be out, so its writes are asked after as a silent one's are.
+ */
+export const orUnanswered = (writes: readonly string[], signing: Promise<WriteResult[]>): Promise<WriteResult[]> =>
+  signing.catch((cause: unknown) => {
+    reportFault("a profile change", cause);
+    return writes.map((id): WriteResult => ({ kind: "failed", id, cause }));
+  });
+
+/**
  * `outcomeOf`, asked after where the signing itself does not say whether its
  * approval left: `That didn't send.` is for one known never to have left
  * (NetworkError.md:11). `standing`: an earlier press of this same signing got
- * no word back already, so no refusal of this one settles it.
+ * no word back already, so no refusal of this one settles it; nor does one
+ * answered after the account changed, which was answered to the other account.
  */
 export async function outcomeAskedAfter(
   results: readonly WriteResult[],
@@ -198,7 +209,8 @@ export async function outcomeAskedAfter(
   const outcome = outcomeOf(results);
   if (outcome.kind === "taken" || outcome.kind === "expired" || outcome === NO_WORD_BACK) return outcome;
   const silent = outcome.kind === "offline" && results.some((result) => result.kind === "failed");
-  if (!standing && !silent) return outcome;
+  const theirs = outcome.kind === "offline" || stillTheirs();
+  if (!standing && !silent && theirs) return outcome;
   const writes = results.map((result) => result.id);
   const held = await approvalOf(writes, read, stillTheirs);
   if (held === "taken") return { kind: "taken", unlanded: writes };

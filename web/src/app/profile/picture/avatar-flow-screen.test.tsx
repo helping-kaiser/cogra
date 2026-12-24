@@ -753,6 +753,29 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(line()).toHaveTextContent("That didn't send. Try again.");
     });
 
+    it("a_signing_that_threw_is_asked_after_and_never_reads_that_it_did_not_send_unless_known", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { signAgain } = await atTheFault(done, [], () => {
+        throw new Error("storage");
+      });
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      signAgain.mockRejectedValueOnce(new Error("storage"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    it("a_first_press_refused_as_another_account_never_reads_nothing_was_signed", async () => {
+      const { named } = await atTheFault(done, [], (ids) => {
+        tokenStore.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "u2" });
+        return refusedAs("NOT_FOUND")(ids);
+      });
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+      expect(named).toEqual(["m-9"]);
+    });
+
     it("reads_so_when_the_host_says_its_answer_was_not_recorded_and_after_a_retry_that_found_it_unconfirmed", async () => {
       server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
       const { signAgain } = await atTheFault(
