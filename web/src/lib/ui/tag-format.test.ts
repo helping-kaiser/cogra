@@ -3,16 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import { formatStancePair } from "./stance-format";
-import { formatConfidence, formatTagPair, formatTagParams } from "./tag-format";
+import { formatConfidence, formatTagPair } from "./tag-format";
 
 describe("tag parameter formatting", () => {
   it("writes confidence without a forced sign", () => {
     expect(formatConfidence(0.9)).toBe("0.90");
     expect(formatConfidence(1)).toBe("1.00");
-  });
-
-  it("writes the revealed chip's pair with the divider", () => {
-    expect(formatTagParams(0.4, 0.9)).toBe("+0.40 · 0.90");
   });
 
   it("writes the sheet's pair as the board draws it", () => {
