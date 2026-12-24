@@ -148,6 +148,13 @@ const VIEWBOX: Partial<Record<keyof typeof PATHS, string>> = {
   graph: "0 -960 960 960",
 };
 
+/**
+ * Two glyphs' path data for the few places that draw their own `<svg>` around
+ * it, since `Icon` brings a class (`flex-none`) theirs does not carry.
+ */
+export const CLOSE_PATH = PATHS.close[0];
+export const PLAY_PATH = PATHS.play_arrow[0];
+
 export type GlyphName = keyof typeof PATHS;
 export type IconName = GlyphName | "mark";
 
