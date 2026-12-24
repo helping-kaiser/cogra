@@ -122,7 +122,7 @@ import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
-import { CommentEditView, CommentEditWaiting } from "./comment-edit-view";
+import { CommentEditNotFound, CommentEditView, CommentEditWaiting } from "./comment-edit-view";
 
 /** The comment pager's square — the window a comment clip's face is cut to (CoverCrop.md). */
 const COMMENT_COVER_RATIO = 1;
@@ -461,6 +461,8 @@ function LoadedCommentEditor({
   // in, Sign is inert; a read that brought none is asked again by its Retry, as
   // the edit's own load is. An edit back from the restore brings its mark along.
   const [markFailed, setMarkFailed] = useState(false);
+  // The read answered that there is no such comment (copy-voice.md:2010).
+  const [missing, setMissing] = useState(false);
   const [markAsk, setMarkAsk] = useState(0);
   const markRead = editing.markRead;
   useEffect(() => {
@@ -468,8 +470,12 @@ function LoadedCommentEditor({
     let cancelled = false;
     void guard.run(() => fetchCommentSelfMark(client, comment.id)).then((outcome) => {
       if (cancelled) return;
-      if (outcome.kind !== "success" || outcome.value === null) {
+      if (outcome.kind !== "success") {
         setMarkFailed(true);
+        return;
+      }
+      if (outcome.value === null) {
+        setMissing(true);
         return;
       }
       const mark = outcome.value;
@@ -1250,6 +1256,9 @@ function LoadedCommentEditor({
 
   const describingPicture =
     describing === null ? undefined : editing.gallery.find((picture) => pictureId(picture) === describing);
+
+  // Nothing was prepared or signed: Sign waits for this same read.
+  if (missing) return <CommentEditNotFound onLeave={onLeave} />;
 
   return (
     <>
