@@ -29,6 +29,12 @@ internal enum class Stand {
     Unread,
 }
 
+/**
+ * This read of an attempt already found approved, or sent with no answer: landing
+ * once the server took it, else still without a word.
+ */
+internal fun Stand.ofApproved(): Stand = if (this == Stand.Taken) Stand.Taken else Stand.Unheard
+
 /** One read of [ids], each once: what the server holds of the change. */
 internal suspend fun WriteRepository.standOf(ids: List<String>): Stand {
     val states = ids.map { id ->

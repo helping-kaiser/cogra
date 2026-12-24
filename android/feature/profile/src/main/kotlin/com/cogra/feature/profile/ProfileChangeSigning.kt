@@ -1,7 +1,3 @@
-        if (!pressing.holds() || active() != preparedFor) {
-            // Over no word back nothing is asked under another account, and the line stands.
-            return if (unheard) ProfileChangeOutcome.NoWordBack else ProfileChangeOutcome.Foreign
-        }
 // ONE PROFILE CHANGE, FROM SAVE'S PREPARATION TO ITS SIGNING: what the edit's
 // Save asks the server to prepare (ProfileEdit.md:53) and what the seal's commit
 // then signs (ProfileEditSeal.md:33-61). Split from the ViewModel, which holds
@@ -136,27 +132,37 @@ internal class ProfileChangeSigning(
         // What the server staged is the row's BEFORE the first signature: a
         // closed change's Retry asks this same signing again, never a fresh one.
         progress.staged(prepared.map { it.id }, kept)
+        signPrepared(prepared, deps, progress)
+    }
+
+    /** The staged batch signed, or — asked before — the same signing again. */
+    private suspend fun signPrepared(
+        prepared: List<PreparedWriteView>,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
         // One profile update on this device's own profile, its payload held
         // to the fields this form sent and the avatar this device uploaded
         // (PayloadExpectation.kt).
         val expected = Expectation(listOf(profileUpdate(profileExpectation(profileId, sent, ledger))))
-        val signing = head.begin()
+        val signing = deps.head.begin()
+        val ids = prepared.map { it.id }
         val results = try {
             if (signedOnce) {
-                signer.signAgain(prepared.map { it.id }, expected)
+                deps.signer.signAgain(ids, expected)
             } else {
-                signer.sign(prepared, expected).also { signedOnce = true }
+                deps.signer.sign(prepared, expected).also { signedOnce = true }
             }
         } catch (_: NoActorKeyException) {
             // The key went between the press and the signing: nothing was signed now, and a
             // first signing that may land is still asked after.
             return if (unheard) {
-                withoutTheKey(prepared.map { it.id }, deps, progress)
+                withoutTheKey(ids, deps, progress)
             } else {
                 ProfileChangeOutcome.KeyAbsent
             }
         }
-        concluded(stagedWrites.whatBecameOf(prepared.map { it.id }, results, unheard), signing, deps)
+        return concluded(deps.stagedWrites.whatBecameOf(ids, results, unheard), signing, deps)
     }
 
     /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */

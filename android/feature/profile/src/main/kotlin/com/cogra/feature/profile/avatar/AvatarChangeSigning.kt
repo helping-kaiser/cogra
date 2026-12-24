@@ -43,6 +43,7 @@ import com.cogra.feature.profile.ProfileChangeProgress
 import com.cogra.feature.profile.Stand
 import com.cogra.feature.profile.StillPressing
 import com.cogra.feature.profile.askedWithoutTheKey
+import com.cogra.feature.profile.ofApproved
 import com.cogra.feature.profile.outcomeOfUntaken
 import com.cogra.feature.profile.refusalOf
 import com.cogra.feature.profile.standOf
@@ -217,10 +218,8 @@ internal class AvatarChangeSigning(
             is AskedAgain.Unread -> memory.noWordBack()
             is AskedAgain.Signed -> answered(asked.results, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.
-            AskedAgain.Landing -> {
-                val landing = deps.stagedWrites.standOf(held.attempt.writes) == Stand.Taken
-                stoodAs(if (landing) Stand.Taken else Stand.Unheard, held, signing, picture)
-            }
+            AskedAgain.Landing ->
+                stoodAs(deps.stagedWrites.standOf(held.attempt.writes).ofApproved(), held, signing, picture)
             // A staged change that ran out closes the seal (AvatarSeal.md:95); any
             // other ended one is prepared anew.
             AskedAgain.Fresh -> {
