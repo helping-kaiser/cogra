@@ -71,7 +71,7 @@ import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { bestEffort } from "@/lib/report-fault";
+import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -524,7 +524,6 @@ export function PostEditRoute({
       }
       // The FIRST version was approved and is landing; an edit keeps no
       // draft (SigningAfterClose.md:57), so the edit finishes as taken.
-      attempt.current = null;
       await openWithTheEdit();
       return false;
     }
@@ -548,7 +547,6 @@ export function PostEditRoute({
       return false;
     }
     if (fates.includes("taken")) {
-      attempt.current = null;
       await openWithTheEdit();
       return false;
     }
@@ -574,7 +572,7 @@ export function PostEditRoute({
     return true;
   };
 
-  const submit = async () => {
+  const signTheEdit = async () => {
     if (state === null) return;
     setBusy(true);
     setHeld(false);
@@ -835,18 +833,21 @@ export function PostEditRoute({
    *
    * The landing says it is one (`edited`): the page an edit lands on is no
    * seeing (jakob 2026-12-16; `post-view.tsx`).
+   *
+   * The batch is let go of last, so a landing that throws still knows it.
    */
   const openWithTheEdit = async () => {
-    await fetchPostDetail(client, postId);
+    await bestEffort("post edit: reading the post again", () => fetchPostDetail(client, postId));
     // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
     // left, on that clip, the score settling: no second stream, never a
     // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
     // stream re-enters at the clip (`streamFor`), the clip already seen.
     if (streamClipOf(from) === postId) {
       router.push(streamHref(postId));
-      return;
+    } else {
+      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
     }
-    router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    attempt.current = null;
   };
 
   const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
@@ -854,7 +855,6 @@ export function PostEditRoute({
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      attempt.current = null;
       await openWithTheEdit();
       return;
     }
@@ -864,7 +864,6 @@ export function PostEditRoute({
     // (EditCompose.md:85); an answered fault keeps its own line (:79).
     const approval = await approvalReading(results, fateOf, noWord.current);
     if (approval === "taken") {
-      attempt.current = null;
       await openWithTheEdit();
       return;
     }
@@ -919,6 +918,52 @@ export function PostEditRoute({
     // The server's word that the signing expired is an answer (NetworkError.md:5, :63).
     else setFault(expiredWhole(results) ? NOT_THROUGH_LINE : NO_ANSWER_LINE);
     setBusy(false);
+  };
+
+  /**
+   * A STEP OF THE SIGNING THREW, on this device and with no answer to read: the
+   * edit ends in its fault with Retry (EditCompose.md:79, NetworkError.md:7), never in a commit
+   * that signs for good. Before a batch is remembered nothing was signed. After,
+   * its approval may be out, so the server is asked first: taken closes the edit
+   * as signed, and one it cannot rule out reads no word back.
+   */
+  const brokeOff = async (cause: unknown) => {
+    reportFault("post edit: signing", cause);
+    // The lock's own line stands, and its Retry asks again.
+    if (noWord.current) {
+      end();
+      return;
+    }
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        setUnheard(true);
+        end();
+        return;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        await openWithTheEdit();
+        return;
+      }
+    }
+    setFault(NOT_THROUGH_LINE);
+    end();
+  };
+
+  const submit = async () => {
+    try {
+      await signTheEdit();
+    } catch (cause) {
+      try {
+        await brokeOff(cause);
+      } catch (again) {
+        // The server took it and the close itself threw: never a free edit.
+        reportFault("post edit: closing a signed edit", again);
+        setUnheard(true);
+        end();
+      }
+    }
   };
 
   // Signing is the side effect: the last upload landing releases the held

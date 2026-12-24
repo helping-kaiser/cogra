@@ -38,7 +38,7 @@ import {
   wholeActLine,
   WRITE_REFUSED_LINE,
 } from "@/lib/ui/error-messages";
-import { bestEffort } from "@/lib/report-fault";
+import { bestEffort, reportFault } from "@/lib/report-fault";
 import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
@@ -650,11 +650,14 @@ function LoadedCommentEditor({
 
   const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
 
-  /** The signing was taken: the edit settles IN THE THREAD (`CommentEdit` → the thread). */
+  /**
+   * The signing was taken: the edit settles IN THE THREAD (`CommentEdit` → the
+   * thread). The batch is let go of last, so a close that throws still knows it.
+   */
   const taken = () => {
     end();
-    attempt.current = null;
     onSigned();
+    attempt.current = null;
   };
 
   /**
@@ -742,7 +745,7 @@ function LoadedCommentEditor({
    * staged only when a field it carries moved; staged writes nobody signs are
    * collected by the server's own GC.
    */
-  const submit = async () => {
+  const signTheEdit = async () => {
     setBusy(true);
     setHeld(false);
     closeWhatIsOpen();
@@ -1081,6 +1084,52 @@ function LoadedCommentEditor({
     // No answer reached the edit: the network error answers, and everything
     // the reader chose stays as it was.
     setFailedLine(NO_ANSWER_LINE);
+  };
+
+  /**
+   * A STEP OF THE SIGNING THREW, on this device and with no answer to read: the
+   * edit ends in its fault with Retry (CommentEdit.md:133, NetworkError.md:7), never in a commit
+   * that signs for good. Before a batch is remembered nothing was signed. After,
+   * its approval may be out, so the server is asked first: taken closes the edit
+   * as signed, and one it cannot rule out reads no word back.
+   */
+  const brokeOff = async (cause: unknown) => {
+    reportFault("comment edit: signing", cause);
+    // The lock's own line stands, and its Retry asks again.
+    if (noWord.current) {
+      end();
+      return;
+    }
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        setUnheard(true);
+        end();
+        return;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        taken();
+        return;
+      }
+    }
+    setFailedLine(NOT_THROUGH_LINE);
+    end();
+  };
+
+  const submit = async () => {
+    try {
+      await signTheEdit();
+    } catch (cause) {
+      try {
+        await brokeOff(cause);
+      } catch (again) {
+        // The server took it and the close itself threw: never a free edit.
+        reportFault("comment edit: closing a signed edit", again);
+        setUnheard(true);
+        end();
+      }
+    }
   };
 
   // The last upload landing releases a held press into `submit`, which takes
