@@ -94,6 +94,8 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.LocalOnRestoreKey
 import com.cogra.core.designsystem.LocalSnackbarHostState
+import com.cogra.core.designsystem.RowLine
+import com.cogra.core.designsystem.RowLineState
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.StanceSignedSnackbar
 import com.cogra.core.designsystem.collapsingTop
@@ -918,15 +920,12 @@ private fun LazyListScope.liveLinks(
                 modifier = Modifier
                     .padding(start = Space.x4, end = Space.x4, top = if (index == 0) 0.dp else Space.x2)
                     .focusRequester(requester),
-            )
-        }
-    }
-    if (state.revokeFailed) {
-        item(key = "revokeFailed") {
-            ErrorLine(
-                R.string.invites_transport,
-                testTag = "invites_revoke_failed",
-                modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
+                // Invites.md:109: the line stands last on that link's own card, Retry at its end.
+                footer = if (state.revokeFailedOn == link.id) {
+                    { RowLine(RowLineState.DidntGoThrough { actions.onRevoke(link) }, "invites_revoke_failed") }
+                } else {
+                    null
+                },
             )
         }
     }

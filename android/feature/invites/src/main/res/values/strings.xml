@@ -75,6 +75,7 @@
     <string name="reject_closing_them">Closing them…</string>
     <string name="reject_keep_them">Keep them</string>
     <string name="reject_didnt_send">That didn\'t send. Try again.</string>
+    <string name="reject_not_through">That didn\'t go through. Try again.</string>
     <string name="reject_retry">Retry</string>
     <!-- A count in the batch dialog's prose: spelled out to twelve, digits past it. -->
     <string-array name="reject_count_words">

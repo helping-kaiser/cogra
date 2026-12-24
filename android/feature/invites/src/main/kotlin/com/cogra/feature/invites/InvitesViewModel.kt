@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.domain.AccountState
 import com.cogra.domain.Outcome
 import com.cogra.domain.di.WebOrigin
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.invites.ApplicationGroup
 import com.cogra.domain.invites.ApplicationInfo
 import com.cogra.domain.invites.InviteLinkInfo
@@ -119,7 +120,6 @@ data class InvitesUiState(
     /** The reader is not a member: Invites never stands for them (ProfileApplicant.md:18). */
     val notMember: Boolean = false,
     val revoking: String? = null,
-    val revokeFailed: Boolean = false,
     /** The link whose Revoke did not go through: the line stands last on its card (Invites.md:109). */
     val revokeFailedOn: String? = null,
     val sheet: InviteSheetState? = null,
@@ -336,7 +336,7 @@ class InvitesViewModel @Inject constructor(
     fun onConfirmClose() {
         val closing = _state.value.closing ?: return
         if (closing.working) return
-        _state.update { it.copy(closing = closing.copy(working = true, failed = false)) }
+        _state.update { it.copy(closing = closing.copy(working = true, failed = false, refused = false)) }
         viewModelScope.launch {
             val first = when (val target = closing.target) {
                 is CloseTarget.One -> target.application
@@ -360,8 +360,9 @@ class InvitesViewModel @Inject constructor(
                     it.copy(closing = null, focusAfter = FocusAfter(FocusAfter.Section.APPLICATION, index))
                 }
             } else {
-                // The dialog stays up with its pair, the application still waiting (RejectConfirm.md:23).
-                _state.update { it.copy(closing = closing.copy(working = false, failed = true)) }
+                // The dialog stays up with its pair, the application still waiting (RejectConfirm.md:23, :25).
+                val refused = outcome.faultAsAnswer() is Outcome.Refused
+                _state.update { it.copy(closing = closing.copy(working = false, failed = true, refused = refused)) }
             }
         }
     }
@@ -377,12 +378,13 @@ class InvitesViewModel @Inject constructor(
     /**
      * Revoke: the card holds until the revoke answers, refuses a second press,
      * and no dialog asks (Invites.md:49-53). A revoke that did not go through
-     * keeps the card and answers in the network fault's grammar (:59).
+     * keeps the card, its line last on that card whatever answered (:109), and
+     * the line leaves once a retry is answered (:111).
      */
     fun onRevoke(link: InviteLinkInfo) {
         if (_state.value.revoking != null) return
         val index = _state.value.links.indexOfFirst { it.id == link.id }.coerceAtLeast(0)
-        _state.update { it.copy(revoking = link.id, revokeFailed = false) }
+        _state.update { it.copy(revoking = link.id) }
         viewModelScope.launch {
             when (invites.revokeInviteLink(link.id)) {
                 is Outcome.Success -> {
@@ -390,12 +392,13 @@ class InvitesViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             revoking = null,
+                            revokeFailedOn = it.revokeFailedOn.takeIf { failed -> failed != link.id },
                             snack = InvitesSnack.Revoked,
                             focusAfter = FocusAfter(FocusAfter.Section.LINK, index),
                         )
                     }
                 }
-                else -> _state.update { it.copy(revoking = null, revokeFailed = true) }
+                else -> _state.update { it.copy(revoking = null, revokeFailedOn = link.id) }
             }
         }
     }
@@ -420,15 +423,16 @@ class InvitesViewModel @Inject constructor(
     fun onCreate() {
         val sheet = _state.value.sheet ?: return
         if (sheet.creating || sheet.created != null) return
-        updateSheet { it.copy(creating = true, failed = false) }
+        updateSheet { it.copy(creating = true, failed = false, refused = false) }
         viewModelScope.launch {
             val outcome = invites.createInviteLink(now().plus(sheet.expiry.lifetime), sheet.singleUse)
             if (outcome is Outcome.Success) {
                 updateSheet { it.copy(creating = false, created = outcome.value) }
                 read()
             } else {
-                // The staged choices stay as they were (InviteNew.md:23).
-                updateSheet { it.copy(creating = false, failed = true) }
+                // The staged choices stay as they were (InviteNew.md:23, :25).
+                val refused = outcome.faultAsAnswer() is Outcome.Refused
+                updateSheet { it.copy(creating = false, failed = true, refused = refused) }
             }
         }
     }
