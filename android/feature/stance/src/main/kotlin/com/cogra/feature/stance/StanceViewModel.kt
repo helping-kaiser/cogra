@@ -412,8 +412,9 @@ class StanceViewModel @Inject constructor(
      */
     fun onKeepPending(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        // A second tap in the closing fade would keep the reset pick in the kept one's place.
-        if (entry.pad == PadMode.CLOSED) return
+        // A second tap in the closing fade would keep the reset pick in the kept one's
+        // place, and a pick already signing would be kept to be signed once more.
+        if (entry.pad == PadMode.CLOSED || entry.signing || entry.asking) return
         val pick = entry.pick
         dropQuote(target)
         update(target) { it.copy(pad = PadMode.CLOSED, pick = StancePair.Origin, landing = null) }
@@ -532,7 +533,8 @@ class StanceViewModel @Inject constructor(
         // THE HOLD IS CHECKED LIKE SET (the master's `commitChecked(TAP_DEFAULT)`),
         // the standing it is checked against read first where no read has answered.
         val entry = _state.value.targets[target]
-        if (entry?.busy == true) return
+        // The anchor refuses a hold beside an act that signs (RowSigning.md:3), a dialog's too.
+        if (entry != null && (entry.signing || entry.asking)) return
         if (entry?.standingRaw == null) return commitOnceRead(target, pick)
         signChecked(target, pick)
     }
@@ -586,10 +588,14 @@ class StanceViewModel @Inject constructor(
      * local arithmetic on the raw sums the surface was already served,
      * so there is no round trip to wait for and nothing to debounce
      * (design.md §8.3).
+     *
+     * While an act of the target signs, its wait for the standing included,
+     * nothing of it is free to change (NetworkError.md:11): the pick stays the
+     * pressed one, though the alternates' inputs stay live.
      */
     fun onPick(target: StanceTarget, pick: StancePair) {
         val entry = _state.value.targets[target] ?: return
-        if (entry.pad == PadMode.CLOSED) return
+        if (entry.pad == PadMode.CLOSED || entry.signing) return
         val moved = entry.pick != pick
         if (moved && asks[target]?.kind != AskKind.WALK_BACK) asks.remove(target)
         update(target) { it.copy(pick = pick, landing = it.landingFor(pick)) }
@@ -797,10 +803,15 @@ class StanceViewModel @Inject constructor(
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
     }
 
-    /** `Walk it back` on the open pad: the route for the reader who came to sever (design.md §8.5). */
+    /**
+     * `Walk it back` on the open pad: the route for the reader who came to sever
+     * (design.md §8.5). It asks nothing while an act of the target signs
+     * (NetworkError.md:11), nor over a dialog already open: its quote would answer
+     * for a standing that act is moving.
+     */
     fun onOpenSeverance(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        if (entry.pad == PadMode.CLOSED) return
+        if (entry.pad == PadMode.CLOSED || entry.signing || entry.asking) return
         openSeverance(target, pick = null)
     }
 
@@ -1069,15 +1080,12 @@ class StanceViewModel @Inject constructor(
         // A kept vouch-back signed through its own pad is kept no longer
         // (VouchBackPad.md:49): what waited has been said.
         keptFor(target)?.let { keptPicks.drop(listOf(target), it.family) }
-        // A walk-back asked while this signed was quoted before it landed.
-        dropQuote(target)
         showPendingStanding(target, pick)
         update(target) {
             it.copy(
                 busy = false,
-                // A pick's fault is answered by a pick that signed, through its
-                // dialog too; a walk-back that never opened still waits.
-                failed = it.walkBackUnread,
+                // A fault is answered by a pick that signed, through its dialog too.
+                failed = false,
                 refused = false,
                 needsKey = false,
                 taken = true,
