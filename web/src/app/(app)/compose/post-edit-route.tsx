@@ -263,8 +263,9 @@ export function PostEditRoute({
   // The staged citation whose target never landed (EditCompose.md:139).
   const [refusedCitation, setRefusedCitation] = useState<string | null>(null);
   const closing = useRef(false);
-  // A press is one press while it still reads the key: `signing` stands only
-  // once the read is back, and a second press before it would sign a second edit.
+  // One press at a time, held from the press until its signing is over: `signing`
+  // stands only once React has drawn it, after the key's read, and a second press
+  // before that would sign a second edit.
   const pressing = useRef(false);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
@@ -911,7 +912,7 @@ export function PostEditRoute({
       // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
       // effect above releases it (EditCompose.md).
       if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
-      else void submit();
+      else await submit();
     } finally {
       pressing.current = false;
     }

@@ -394,8 +394,9 @@ function LoadedCommentEditor({
   const [unheard, showUnheard] = useState(false);
   const noWord = useRef(false);
   const closing = useRef(false);
-  // A press is one press while it still reads the key: `signing` stands only
-  // once the read is back, and a second press before it would sign a second edit.
+  // One press at a time, held from the press until its signing is over: `signing`
+  // stands only once React has drawn it, after the key's read, and a second press
+  // before that would sign a second edit.
   const pressing = useRef(false);
   // The same comment's edit was prepared somewhere else (CommentEdit.md:183).
   const [elsewhere, setElsewhere] = useState(false);
@@ -1045,7 +1046,7 @@ function LoadedCommentEditor({
         return;
       }
       if (!noWord.current && !bytesUp()) setHeld(true);
-      else void submit();
+      else await submit();
     })().finally(() => {
       pressing.current = false;
     });
