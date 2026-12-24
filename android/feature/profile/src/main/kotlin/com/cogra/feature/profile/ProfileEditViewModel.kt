@@ -136,8 +136,10 @@ enum class ProfileEditStage { Form, Seal }
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
  * refusal), or the mail address not verified yet ([UnverifiedEmail],
  * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
+ * [NoWordBack] is the approval that may still land: its line stands with Retry
+ * and Close, and the seal stays locked under it (NetworkError.md:11).
  */
-enum class ProfileSealFault { Offline, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NoWordBack, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -811,6 +813,7 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     ProfileChangeOutcome.NameReserved ->
         copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+    ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
@@ -860,6 +863,9 @@ internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
 internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome {
     val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
     return when {
+        // THE SERVER ITSELF DOES NOT KNOW (api-spec.md `approveActs`): never a refusal,
+        // so never the bug notice over a change that may still land.
+        results.any { it.outcomeUnknown() } -> ProfileChangeOutcome.NoWordBack
         // EVERY WRITE COLLECTED UNLANDED is the whole change's answer
         // (ProfileEditSeal.md:89-:91); beside a write still undecided it reads
         // as that write.
@@ -872,3 +878,6 @@ internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome 
 
 private fun WriteResult.expired(): Boolean =
     this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }
+
+private fun WriteResult.outcomeUnknown(): Boolean =
+    this is WriteResult.Refused && errors.any { it.code == ErrorCode.APPROVAL_OUTCOME_UNKNOWN }

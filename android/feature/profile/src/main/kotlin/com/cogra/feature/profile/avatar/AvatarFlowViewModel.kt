@@ -297,6 +297,7 @@ private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowS
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
         copy(signing = false)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+    ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)

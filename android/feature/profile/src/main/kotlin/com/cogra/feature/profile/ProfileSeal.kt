@@ -19,7 +19,8 @@
 // alone, the commit disabled). In the commit's place: the fault line and Retry
 // where no answer reached the seal, or where this device's own signer refused
 // the change (copy-voice: an answered refusal's words, `That didn't go through.
-// Try again.`); the write rule's notice with `Not now`;
+// Try again.`); the may-or-may-not line, Retry and Close where the approval got no
+// word back, the seal locked under it; the write rule's notice with `Not now`;
 // the bug's with `Try again`, `Report a problem` and `Not now`; the key-absent
 // notice with `Restore the key` and `Not now`.
 
@@ -45,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.ErrorLine
@@ -147,7 +149,13 @@ internal class ProfileSealStatus(
      * reading it stands in for (AvatarSeal.md:85, ProfileEditSeal.md:95).
      */
     val gateLimited: Boolean = false,
-)
+) {
+    /**
+     * The change is out and may land: while it signs, and while its approval has
+     * no word back. The way out only closes the seal (NetworkError.md:13, :19).
+     */
+    val locked: Boolean get() = signing || fault == ProfileSealFault.NoWordBack
+}
 
 /** What the seal's controls do; the route wires them to the ViewModel. */
 internal class ProfileSealActions(
@@ -187,9 +195,9 @@ internal fun ProfileSealPage(
         WizardHeader(
             title = SEAL_TITLE,
             onBack = actions.onBack,
-            backContentDescription = if (status.signing) SEAL_CLOSE else SEAL_BACK_A_STEP,
+            backContentDescription = if (status.locked) SEAL_CLOSE else SEAL_BACK_A_STEP,
             onLeave = actions.onLeave,
-            leaveContentDescription = if (status.signing) SEAL_CLOSE else SEAL_LEAVE,
+            leaveContentDescription = if (status.locked) SEAL_CLOSE else SEAL_LEAVE,
             onHelp = { help = SealHelp.Seal },
             helpContentDescription = reading.helpTitle,
             node = reading.node / "header",
@@ -292,6 +300,20 @@ private fun SealFoot(
         }
         ProfileSealFault.Bug -> BugFoot(tag, actions)
         ProfileSealFault.Offline -> FaultLineFoot(SEAL_OFFLINE_LINE, "${tag}_offline", tag, actions)
+        // No word back on the approval: the same shape, `Close` in the place of Back.
+        // Its Retry keeps the line until the in-flight label takes its place.
+        ProfileSealFault.NoWordBack -> if (participle) {
+            RestingFoot(reading, status, participle, actions)
+        } else {
+            FaultLineFoot(
+                stringResource(R.string.profile_seal_no_word_back),
+                "${tag}_no_word_back",
+                tag,
+                actions,
+                signing = status.signing,
+                wayOut = SEAL_CLOSE,
+            )
+        }
         // The device refused its own signing: an answered refusal's words in the
         // same shape — the line in the commit's place, an outlined Retry under it.
         ProfileSealFault.NotThrough -> FaultLineFoot(SEAL_NOT_THROUGH_LINE, "${tag}_not_through", tag, actions)
@@ -350,10 +372,19 @@ private fun KeyAbsentFoot(tag: String, actions: ProfileSealActions, onHelp: () -
 
 /**
  * A press that did not go through (`NetworkError`): the fault [line] and Retry in
- * the commit's place, and Back — the words follow the answer, the shape the host.
+ * the commit's place, and the [wayOut] under it: Back, or Close where the change may
+ * still land — the words follow the answer, the shape the host. Retry is inert
+ * while a press is [signing].
  */
 @Composable
-private fun FaultLineFoot(line: String, lineTag: String, tag: String, actions: ProfileSealActions) {
+private fun FaultLineFoot(
+    line: String,
+    lineTag: String,
+    tag: String,
+    actions: ProfileSealActions,
+    signing: Boolean = false,
+    wayOut: String = SEAL_BACK,
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(Space.x2),
         modifier = Modifier.fillMaxWidth(),
@@ -361,12 +392,12 @@ private fun FaultLineFoot(line: String, lineTag: String, tag: String, actions: P
         ErrorLine(line, testTag = lineTag)
         CograButton(
             text = SEAL_RETRY,
-            onClick = actions.onSign,
+            onClick = { if (!signing) actions.onSign() },
             kind = ButtonKind.Outlined,
             modifier = Modifier.fillMaxWidth(),
             testTag = "${tag}_retry",
         )
-        FootText(SEAL_BACK, actions.onBack, "${tag}_back")
+        FootText(wayOut, actions.onBack, "${tag}_back")
     }
 }
 

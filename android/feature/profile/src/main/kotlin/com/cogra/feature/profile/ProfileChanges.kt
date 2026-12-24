@@ -99,6 +99,12 @@ enum class ProfileChangeOutcome {
     Offline,
 
     /**
+     * No word back on the approval: it may or may not have been taken, so the
+     * seal reads the may-or-may-not line and stays locked (NetworkError.md:11).
+     */
+    NoWordBack,
+
+    /**
      * `That didn't go through. Try again.` — the server refused the whole act or
      * faulted (ProfileEditSeal.md:59, AvatarSeal.md:49), or the signer on this
      * device refused it, which reads the same (copy-voice, *One rule for a refused
