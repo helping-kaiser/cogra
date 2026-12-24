@@ -8,12 +8,13 @@
 // the date under it, and that any device can cancel. A re-open inside the
 // grace is the same landing counting the days left; the grace never
 // restarts (`:5`). When the request left the content sweep off, the landing
-// offers it again; it never offers to take it back out (`:19`-`:23`).
+// offers it again; it never offers to take it back out (`:27`-`:31`).
 
 package com.cogra.feature.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,10 +41,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.CograSnackbarHost
-import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
+import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.domain.ErrorCode
@@ -70,8 +72,14 @@ sealed interface ConfirmedLanding {
     /** The deletion is confirmed; its grace runs to [deletion]'s deadline. */
     data class Confirmed(val deletion: AccountDeletion) : ConfirmedLanding
 
-    /** No answer reached the device: nothing confirmed yet, and Retry. */
+    /**
+     * No answer, or the server's own fault, the link's check being a read
+     * (`DeleteAccountConfirmed.md:11`, `:13`): nothing confirmed, and `Try again`.
+     */
     data object Unreachable : ConfirmedLanding
+
+    /** The confirm refused by its rate limit (`:15`): nothing confirmed, and `Try again`. */
+    data object Limited : ConfirmedLanding
 
     /**
      * A dead link — one `DELETION_TOKEN_INVALID` whatever the cause (used,
@@ -80,7 +88,7 @@ sealed interface ConfirmedLanding {
      */
     data object Dead : ConfirmedLanding
 
-    /** Any other refusal: it did not go through, and the way on. */
+    /** Any other refusal, which the rule file does not name: it did not go through, and the way on. */
     data object Refused : ConfirmedLanding
 }
 
@@ -124,6 +132,7 @@ class DeleteAccountConfirmedViewModel @Inject constructor(
         confirm()
     }
 
+    /** `Try again`: the same link is checked again, and the landing answers as the check does (`:17`). */
     fun onRetry() {
         _state.update { it.copy(landing = ConfirmedLanding.Loading) }
         confirm()
@@ -138,14 +147,14 @@ class DeleteAccountConfirmedViewModel @Inject constructor(
         }
     }
 
-    /** Ticks or unticks; nothing changes until `Add it to the deletion` (`:25`). */
+    /** Ticks or unticks; nothing changes until `Add it to the deletion` (`:33`). */
     fun onToggleSweep() = _state.update { if (it.adding) it else it.copy(sweepTicked = !it.sweepTicked) }
 
     /**
      * `Add it to the deletion`: with the box ticked the sweep joins; unticked,
      * the re-call adds nothing and the deletion stands account-only, exactly
-     * as the link left it (`:27`, `:29`). With no answer the box keeps its
-     * tick, the line stands and the commitment is the retry (`:33`).
+     * as the link left it (`:35`, `:37`). With no answer the box keeps its
+     * tick, the line stands and the commitment is the retry (`:41`).
      */
     fun onAdd() {
         val s = _state.value
@@ -187,6 +196,7 @@ class DeleteAccountConfirmedViewModel @Inject constructor(
         is Outcome.Failed -> ConfirmedLanding.Unreachable
         is Outcome.Refused -> when {
             outcome.refusedWith(ErrorCode.DELETION_TOKEN_INVALID) -> ConfirmedLanding.Dead
+            outcome.refusedWith(ErrorCode.RATE_LIMITED) -> ConfirmedLanding.Limited
             else -> ConfirmedLanding.Refused
         }
     }
@@ -234,7 +244,9 @@ fun DeleteAccountConfirmedRoute(
  * ours — and `VerifyExpired`'s left column, because it carries a form
  * control. The way on is the plain text button: `Go to the feed` with a
  * session; signed out, one quiet line says the link was enough and the way
- * on reads `Sign in` (`:35`-`:41`).
+ * on reads `Sign in` (`:45`-`:51`). A link that did not confirm holds the
+ * fault alone, with no word that it was the proof (`:11`-`:17`, the board's
+ * `answer` chip).
  */
 @Composable
 fun DeleteAccountConfirmedScreen(
@@ -267,14 +279,14 @@ fun DeleteAccountConfirmedScreen(
         ) {
             when (val landing = state.landing) {
                 is ConfirmedLanding.Confirmed -> ConfirmedBody(landing.deletion, state, onToggleSweep, onAdd)
+                // The fault alone holds the page: no proof line, no way on.
                 ConfirmedLanding.Unreachable -> {
-                    Lead(stringResource(R.string.error_transport))
-                    Spacer(Modifier.height(24.dp))
-                    DeletionCommit(
-                        label = stringResource(R.string.retry),
-                        onCommit = onRetry,
-                        node = DataNode("delete_confirmed_retry"),
-                    )
+                    LinkFault("fault", R.string.delete_confirmed_unconfirmed, onRetry)
+                    return@Column
+                }
+                ConfirmedLanding.Limited -> {
+                    LinkFault("limited", R.string.rate_limited, onRetry)
+                    return@Column
                 }
                 ConfirmedLanding.Refused -> Lead(stringResource(R.string.settings_save_failed))
                 ConfirmedLanding.Loading, ConfirmedLanding.Dead -> Unit
@@ -283,7 +295,7 @@ fun DeleteAccountConfirmedScreen(
                 Spacer(Modifier.height(24.dp))
                 QuietNote(
                     text = stringResource(R.string.delete_confirmed_signed_out),
-                    modifier = Modifier.dataNode(DataNode("delete_confirmed_signed_out")),
+                    modifier = Modifier.dataNode(page / "proof"),
                 )
             }
             Spacer(Modifier.height(if (signedIn) 24.dp else 8.dp))
@@ -296,6 +308,25 @@ fun DeleteAccountConfirmedScreen(
                     .dataNode(page / "onward"),
             )
         }
+    }
+}
+
+/** The fault family's one shape (`DeleteAccountConfirmed.jsx` `FAULT`): the line over `Try again`. */
+@Composable
+private fun LinkFault(key: String, @StringRes line: Int, onRetry: () -> Unit) {
+    val fault = DeleteAccountPage / "fault"
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().dataNode(fault.keyed(key)),
+    ) {
+        ErrorLine(text = line, testTag = "delete_confirmed_fault_line")
+        CograButton(
+            text = stringResource(R.string.delete_confirmed_try_again),
+            onClick = onRetry,
+            kind = ButtonKind.Outlined,
+            size = ButtonSize.Compact,
+            testTag = (fault / "retry").tag,
+        )
     }
 }
 

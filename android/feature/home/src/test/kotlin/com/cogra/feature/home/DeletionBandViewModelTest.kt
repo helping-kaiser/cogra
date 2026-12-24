@@ -1,7 +1,9 @@
 package com.cogra.feature.home
 
 import com.cogra.domain.AccountDeletionPath
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.UserError
 import com.cogra.domain.deletion.AccountDeletion
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.DeletionStanding
@@ -142,5 +144,26 @@ class DeletionBandViewModelTest {
         state.cancel()
         idle()
         assertThat(vm.state.value.deletion).isNull()
+    }
+
+    // NetworkError.md:79 "ALWAYS a failure is never carried on the snackbar, save on a
+    // surface with no calm place of its own for a line"; NetworkError.md:73 "whether no
+    // answer came or a refusal": a refused Cancel stands on the band as an unanswered one does.
+    @Test
+    fun `a_refused_cancel_stands_on_the_band_and_never_on_the_snackbar`() = runTest(dispatcher) {
+        for (code in listOf(ErrorCode.FORBIDDEN, ErrorCode.RATE_LIMITED)) {
+            deletions.cancel = Outcome.Refused(listOf(UserError(code, "no")))
+            val vm = viewModel()
+            val lines = mutableListOf<Int>()
+            val collecting = launch { vm.snackbars.toList(lines) }
+            vm.onSession(signedIn = true)
+            idle()
+            vm.onCancel()
+            idle()
+            assertThat(lines).isEmpty()
+            assertThat(vm.state.value.cancelFailed).isTrue()
+            assertThat(vm.state.value.deletion).isEqualTo(grace)
+            collecting.cancel()
+        }
     }
 }

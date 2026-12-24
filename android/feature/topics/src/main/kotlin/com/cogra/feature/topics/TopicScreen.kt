@@ -19,7 +19,7 @@
 // the page is public, the face wears the same no-standing affordance a
 // reader with nothing said wears, and the tap raises the join prompt.
 //
-// EVERY ROW IS THE CLAIM AND THE THING'S OWN CARD (TagPage.md:15, :19):
+// EVERY ROW IS THE CLAIM AND THE THING'S OWN CARD (TagPage.md:29, :69):
 // the feed's post card, or the comment card leading with the thread it
 // answers, attached under the claim that put it here ([TaggedRow]). The
 // cards are hosted by the shell for the same reason the row is — this
@@ -128,16 +128,16 @@ import kotlinx.coroutines.launch
 /** The `from` a History tag card opens a topic with (`Back to History`). */
 const val TOPIC_FROM_HISTORY = "history"
 
-/** The `from` a search result opens a topic with (`Back to the search`, TagPage.md:35). */
+/** The `from` a search result opens a topic with (`Back to the search`, TagPage.md:91). */
 const val TOPIC_FROM_SEARCH = "search"
 
-/** The `from` a Your-topics row opens a topic with (`Back to Your tags`, TagPage.md:49). */
+/** The `from` a Your-topics row opens a topic with (`Back to Your tags`, TagPage.md:91). */
 const val TOPIC_FROM_YOUR_TOPICS = "yourTopics"
 
-/** The `from` a feed card's chip opens a topic with (`Back to feed`, TagPage.md:49). */
+/** The `from` a feed card's chip opens a topic with (`Back to feed`, TagPage.md:91). */
 const val TOPIC_FROM_FEED = "feed"
 
-/** The `from` a post's tags-and-references sheet opens a topic with (`Back to the post`, TagPage.md:49). */
+/** The `from` a post's tags-and-references sheet opens a topic with (`Back to the post`, TagPage.md:91). */
 const val TOPIC_FROM_POST = "post"
 
 /**
@@ -147,13 +147,13 @@ const val TOPIC_FROM_POST = "post"
  */
 const val TOPIC_FROM_COMMENTS = "comments"
 
-/** The `from` a card on another's profile opens a topic with (`Back to the profile`, TagPage.md:49). */
+/** The `from` a card on another's profile opens a topic with (`Back to the profile`, TagPage.md:91). */
 const val TOPIC_FROM_PROFILE = "profile"
 
-/** The `from` a card on the reader's own profile opens a topic with (`Back to your profile`, TagPage.md:49). */
+/** The `from` a card on the reader's own profile opens a topic with (`Back to your profile`, TagPage.md:91). */
 const val TOPIC_FROM_OWN_PROFILE = "ownProfile"
 
-/** The `from` a Saved card opens a topic with (`Back to Saved`, TagPage.md:49). */
+/** The `from` a Saved card opens a topic with (`Back to Saved`, TagPage.md:91). */
 const val TOPIC_FROM_SAVED = "saved"
 
 /**
@@ -162,7 +162,7 @@ const val TOPIC_FROM_SAVED = "saved"
  */
 const val TOPIC_FROM_STREAM = "stream"
 
-/** The `from` another tag's page opens a topic with: that tag, `#` and all (`Back to #fieldnotes`, TagPage.md:49). */
+/** The `from` another tag's page opens a topic with: that tag, `#` and all (`Back to #fieldnotes`, TagPage.md:91). */
 fun topicFromTopic(name: String): String = "#$name"
 
 /** The tag page's registered root (`tagPage.*`: TagPage, TagPageHeldPad, the menu boards). */
@@ -213,13 +213,13 @@ val NoTopicCards: TopicCardsHost = { _, content -> content(TopicCards({ _, _ -> 
 @Composable
 fun TopicRoute(
     name: String,
-    /** Where the page was opened from; it names the way back (TagPage.md:49). */
+    /** Where the page was opened from; it names the way back (TagPage.md:91). */
     from: String? = null,
     onBack: () -> Unit,
     stanceControl: TopicStanceSlot? = null,
     /** The deletion band, while the account's confirmed deletion is in its grace (`FeedDeleting.md:3`). */
     deletionBand: @Composable () -> Unit = {},
-    /** The feed's cards, hosted over the page by the shell (TagPage.md:15). */
+    /** The feed's cards, hosted over the page by the shell (TagPage.md:29). */
     cardsHost: TopicCardsHost = NoTopicCards,
     /** The guest gate the cards' Save and Hide raise; null when signed in. */
     onRequireAccount: (() -> Unit)? = null,
@@ -254,7 +254,7 @@ private fun Context.shareTopic(url: String) {
     startActivity(Intent.createChooser(send, null))
 }
 
-/** The back arrow's origin noun (TagPage.md:49); null is the plain `Back`. */
+/** The back arrow's origin noun (TagPage.md:91); null is the plain `Back`. */
 @Composable
 internal fun topicBack(from: String?): String? = when {
     from == TOPIC_FROM_HISTORY -> stringResource(R.string.topics_back_history)
@@ -365,7 +365,7 @@ fun TopicScreen(
 }
 
 /**
- * THE HOUSE HEADER (`PageHeader`, TagPage.md:3, :7) as `tagPage.header`: the
+ * THE HOUSE HEADER (`PageHeader`, TagPage.md:3, :21, :91) as `tagPage.header`: the
  * arrow naming its origin and the tag, # and all — and no control; the
  * deletion band directly under it (FeedDeleting.md:5).
  */
@@ -418,9 +418,9 @@ private const val TAG_NAME_FLOOR = 12
 
 /**
  * The page's place where nothing could be listed, the header standing above it:
- * the answer no for a name that cannot be a tag (TagPage.md:69-71) — the
+ * the answer no for a name that cannot be a tag (TagPage.md:113-115) — the
  * not-found family's `EmptyState`, never the failure voice or its colour, and
- * nothing on it retries — or no answer at all (:65), the house line over an
+ * nothing on it retries — or no answer at all (:109), the house line over an
  * outlined Retry leading the column, `ProfileUnreachable`'s shape, standing
  * until the read of a [retrying] press is late (:121).
  */
@@ -512,9 +512,9 @@ private class TopicSeen(
 )
 
 /**
- * The rows, newest claim first as the read hands them (TagPage.md:11): each
+ * The rows, newest claim first as the read hands them (TagPage.md:25): each
  * the claim and the thing's own card under it, on the feed's one stage — at
- * most one clip plays, re-electing at the list's hard top (:27, :33-35).
+ * most one clip plays, re-electing at the list's hard top (:77, :83-85).
  */
 @Composable
 private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: TopicCards, seen: TopicSeen) {
@@ -548,7 +548,7 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
             items(rows, key = { it.listKey() }) { entry ->
                 ScrollStageRow(entry.listKey()) { TaggedCard(entry, cards) }
             }
-            // THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:61; the
+            // THE QUIET LINE UNDER THE LAST STANDING THING (TagPage.md:63; the
             // board's `leftOut` row, 8px under the list, `4px 16px 0`): only
             // while the feed's Removed is off and the read left something out.
             if (state.leftOut > 0 && !state.onlyRemoved && !state.contentLoading) {
@@ -575,7 +575,7 @@ private fun TaggedList(state: TopicUiState, listState: LazyListState, cards: Top
 }
 
 /**
- * THE "?" OPENS THE REASON (TagPage.md:65): a plain dialog titled `Removed
+ * THE "?" OPENS THE REASON (TagPage.md:67): a plain dialog titled `Removed
  * things`, copy-voice's two paragraphs, Close its one answer. Returns what the
  * dot's tap does.
  */
@@ -603,7 +603,7 @@ private fun rememberLeftOutHelp(): () -> Unit {
  * around it is the page's, unregistered (TagPageEmpty.jsx) — the 4 is the
  * list's own top padding.
  *
- * EVERY TAGGED THING REMOVED, `Removed` OFF (TagPage.md:63; `TagPage`'s
+ * EVERY TAGGED THING REMOVED, `Removed` OFF (TagPage.md:65; `TagPage`'s
  * `leftOut` = `all`): the same place and inset carry this case's own sentence,
  * the quiet line and its "?" under it. `Nothing carries this tag right now.`
  * stays the line for a name nothing carries at all.
@@ -625,7 +625,7 @@ private fun LazyListScope.emptied(state: TopicUiState, onHelp: () -> Unit) {
 }
 
 /**
- * `tagPage.leftOut` (TagPage.md:61): `{n} removed things aren't shown.`, the
+ * `tagPage.leftOut` (TagPage.md:63): `{n} removed things aren't shown.`, the
  * singular `1 removed thing isn't shown.`, in the quiet register
  * ([QuietNote]), and at its end the "?" whose name is its dialog's title
  * (`HelpDot`), 8 apart.

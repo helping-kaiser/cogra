@@ -4,7 +4,6 @@
 
 package com.cogra.feature.home
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +44,10 @@ data class DeletionBandUiState(
     /** The moment the count reads from. */
     val now: Instant = Instant.EPOCH,
     val canceling: Boolean = false,
-    /** The last Cancel got no answer: the band's line with Retry in Cancel's place (`FeedDeleting.md:21`). */
+    /**
+     * The last Cancel did not go through, with no answer or refused: the band's
+     * line with Retry in Cancel's place (`FeedDeleting.md:21`, `NetworkError.md:73`).
+     */
     val cancelFailed: Boolean = false,
 )
 
@@ -132,27 +134,20 @@ class DeletionBandViewModel @Inject constructor(
     /**
      * Cancel: the request is abandoned, the band goes, and the canceled
      * snackbar — never with Undo, never a confirmation screen
-     * (`FeedDeleting.md:19`). With no answer the band and the deletion stay,
-     * and the band's own line stands with Retry in Cancel's place, never the
-     * snackbar (`:21`, jakob 2026-12-15).
+     * (`FeedDeleting.md:19`). With no answer, or refused, the band and the
+     * deletion stay, and the band's own line stands with Retry in Cancel's
+     * place, never the snackbar (`:21`, `:25`; `NetworkError.md:73`, `:79`).
      */
     fun onCancel() {
         if (_state.value.canceling) return
         _state.update { it.copy(canceling = true, cancelFailed = false) }
         viewModelScope.launch {
             val outcome = deletion.cancel()
-            _state.update { it.copy(canceling = false, cancelFailed = outcome is Outcome.Failed) }
-            cancelLine(outcome)?.let { _snackbars.send(it) }
+            val landed = outcome is Outcome.Success
+            _state.update { it.copy(canceling = false, cancelFailed = !landed) }
+            if (landed) _snackbars.send(R.string.deletion_canceled)
         }
     }
-}
-
-/** The snackbar a Cancel's answer speaks; none for no answer, which stands on the band. */
-@StringRes
-internal fun cancelLine(outcome: Outcome<Unit>): Int? = when (outcome) {
-    is Outcome.Success -> R.string.deletion_canceled
-    is Outcome.Failed -> null
-    is Outcome.Refused -> R.string.deletion_cancel_refused
 }
 
 /**
@@ -174,11 +169,8 @@ fun DeletionBandRoute(
     LaunchedEffect(refreshSignal) { if (refreshSignal > 0) viewModel.refresh() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val host = LocalSnackbarHostState.current
-    // Resolved in composition, so a configuration change re-reads them.
-    val lines = mapOf(
-        R.string.deletion_canceled to stringResource(R.string.deletion_canceled),
-        R.string.deletion_cancel_refused to stringResource(R.string.deletion_cancel_refused),
-    )
+    // Resolved in composition, so a configuration change re-reads it.
+    val lines = mapOf(R.string.deletion_canceled to stringResource(R.string.deletion_canceled))
     val currentLines by rememberUpdatedState(lines)
     LaunchedEffect(viewModel, host) {
         viewModel.snackbars.collect { line -> currentLines[line]?.let { host?.showSnackbar(it) } }
