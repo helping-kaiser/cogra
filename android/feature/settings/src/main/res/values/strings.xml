@@ -166,7 +166,7 @@
     <string name="delete_pending_cancel">Cancel</string>
     <string name="delete_pending_canceling">Canceling…</string>
 
-    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :13-41). -->
+    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :11-51). -->
     <string name="delete_confirmed_title">Your account is deleted in %1$s</string>
     <string name="delete_confirmed_title_content">Your account and everything you posted are deleted in %1$s</string>
     <string name="delete_confirmed_body">That\'s %1$s. Until then nothing changes, and you can cancel from any device.</string>
@@ -175,6 +175,9 @@
     <string name="delete_confirmed_added">Added — what you posted goes too.</string>
     <string name="delete_confirmed_feed">Go to the feed</string>
     <string name="delete_confirmed_signed_out">You\'re not signed in here, and you don\'t need to be — the link was the proof.</string>
+    <!-- The link's check got no answer, or the server's own fault (:11, :13), over its retry. -->
+    <string name="delete_confirmed_unconfirmed">Can\'t reach the server — the deletion can\'t be confirmed right now.</string>
+    <string name="delete_confirmed_try_again">Try again</string>
 
     <!-- DeleteLinkExpired (DeleteLinkExpired.jsx, .md; ER-G1). The way on is back_to_settings or linked_sign_in. -->
     <string name="delete_dead_title">This link doesn\'t work anymore</string>
