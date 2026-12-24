@@ -65,6 +65,8 @@ data class ChangeHandleUiState(
     val inFlight: Boolean = false,
     /** No answer reached the device: the line stands in the dialog and `Change it` reads `Retry`. */
     val dialogFault: Boolean = false,
+    /** The fault was an answer: `That didn't go through. Try again.` (ChangeHandleConfirm.md:41). */
+    val dialogRefused: Boolean = false,
     /** The handle the change landed on — the route's cue to return. */
     val changedTo: String? = null,
 ) {

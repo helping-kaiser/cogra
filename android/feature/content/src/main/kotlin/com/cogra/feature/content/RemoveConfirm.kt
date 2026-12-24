@@ -78,6 +78,8 @@ data class RemoveUiState(
     val working: String? = null,
     /** Nodes whose last removal did not go through: their dialog reads the line and Retry. */
     val failed: Set<String> = emptySet(),
+    /** Of [failed], the nodes whose removal the server answered with a refusal (RemoveConfirm.md:15). */
+    val refused: Set<String> = emptySet(),
     /** The node whose removal was just taken — the UI consumes it (UI events as state). */
     val taken: String? = null,
     /**

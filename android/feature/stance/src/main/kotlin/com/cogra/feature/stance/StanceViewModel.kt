@@ -100,6 +100,8 @@ data class TargetStance(
     val landing: StanceProjection? = null,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The failure is a husk device, not a fault: the key has to come back. */
     val needsKey: Boolean = false,
     val severance: SeveranceState? = null,
@@ -159,6 +161,8 @@ data class SeveranceState(
     val fromPick: Boolean,
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The write rule refused the walk-back: a notice, not a fault (round 21, ask 15). */
     val writeRule: Boolean = false,
 )
@@ -167,6 +171,8 @@ data class SeveranceState(
 data class EmptySignState(
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The write rule refused the empty sign — [SeveranceState.writeRule]'s state. */
     val writeRule: Boolean = false,
 )

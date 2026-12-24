@@ -69,6 +69,8 @@ data class InviteSheetState(
     val choosing: Boolean = false,
     val creating: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The fresh link: the sheet's second stage (InviteCreated.md). */
     val created: InviteLinkInfo? = null,
 )
@@ -85,6 +87,8 @@ data class ClosingState(
     val target: CloseTarget,
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
 )
 
 /** The page's one-shot snackbars. */
@@ -116,6 +120,8 @@ data class InvitesUiState(
     val notMember: Boolean = false,
     val revoking: String? = null,
     val revokeFailed: Boolean = false,
+    /** The link whose Revoke did not go through: the line stands last on its card (Invites.md:109). */
+    val revokeFailedOn: String? = null,
     val sheet: InviteSheetState? = null,
     val closing: ClosingState? = null,
     /** The application whose approval pad is up. */

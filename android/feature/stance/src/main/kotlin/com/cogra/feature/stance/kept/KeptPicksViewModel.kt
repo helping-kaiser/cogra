@@ -79,6 +79,9 @@ enum class KeptSealFault {
     /** No answer reached the seal: the fault line and Retry. */
     OFFLINE,
 
+    /** The server answered no to the whole batch: its own line and Retry (NetworkError.md:37-41). */
+    NOT_THROUGH,
+
     /** The write rule refused the batch: the notice, and `Not now` back to the review. */
     WRITE_RULE,
 

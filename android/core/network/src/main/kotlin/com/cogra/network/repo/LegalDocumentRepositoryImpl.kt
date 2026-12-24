@@ -6,9 +6,8 @@
 package com.cogra.network.repo
 
 import com.apollographql.apollo.ApolloClient
-import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
-import com.cogra.domain.UserError
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.flatMap
 import com.cogra.domain.legal.AccountTerms
 import com.cogra.domain.legal.LegalDocumentKind
@@ -16,7 +15,6 @@ import com.cogra.domain.legal.LegalDocumentRepository
 import com.cogra.domain.legal.LegalText
 import com.cogra.domain.map
 import com.cogra.domain.store.TokenStore
-import com.cogra.network.GraphQlFaultException
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.AcceptTermsMutation
@@ -72,16 +70,6 @@ class LegalDocumentRepositoryImpl @Inject constructor(
 
 private fun LegalVersionFields?.texts(): List<LegalText> =
     this?.texts.orEmpty().map { LegalText(it.language, it.body) }
-
-/**
- * A server fault rides GraphQL's errors array (api-spec.md "Errors are
- * tiered") and is an ANSWER: the page says it did not go through, and keeps
- * "didn't send" for no answer at all (TermsAccept.md:23, :25).
- */
-private fun <T> Outcome<T>.faultAsAnswer(): Outcome<T> {
-    val fault = (this as? Outcome.Failed)?.cause as? GraphQlFaultException ?: return this
-    return Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, fault.message.orEmpty())))
-}
 
 private fun LegalDocumentKind.wire(): WireKind = when (this) {
     LegalDocumentKind.TERMS -> WireKind.TERMS

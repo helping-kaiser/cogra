@@ -28,6 +28,12 @@ sealed interface SealFault {
     /** No answer reached the seal — the fault line and Retry take the commit's place. */
     data object Offline : SealFault
 
+    /**
+     * The server, or the signer on this device, refused the whole act: its own
+     * line and Retry (NetworkError.md:7, :37-41).
+     */
+    data object NotThrough : SealFault
+
     /** The citation of [targetId] points at something that never landed. */
     data class Row(val targetId: String) : SealFault
 

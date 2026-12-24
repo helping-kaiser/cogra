@@ -80,6 +80,8 @@ data class ApprovalPadState(
     val pick: StancePair = StancePair.TapDefault,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     val needsKey: Boolean = false,
     val writeRule: Boolean = false,
     val keyAbsent: Boolean = false,

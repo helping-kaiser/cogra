@@ -203,6 +203,8 @@ data class SeverancePrompt(
     val fromPick: Boolean,
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The pick that raised it, for the pick line; null on the explicit route. */
     val pick: StancePoint? = null,
     /**
@@ -229,6 +231,8 @@ data class SeverancePrompt(
 data class EmptySignPrompt(
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The write rule refused the empty sign — [SeverancePrompt.writeRule]'s state. */
     val writeRule: Boolean = false,
 )
@@ -249,6 +253,8 @@ data class StanceControlState(
     val landing: StanceLanding? = null,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The failure was a husk device: the key has to come back first. */
     val needsKey: Boolean = false,
     /** The reader's chosen input surface (design.md §8.6). */

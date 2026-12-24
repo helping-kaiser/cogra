@@ -214,6 +214,8 @@ data class ReplyWizardState(
     val writeRuleRefused: Boolean = false,
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,
+    /** The server, or the signer on this device, refused the whole reply (NetworkError.md:7, :37-41). */
+    val notThrough: Boolean = false,
     val outcome: ReplyOutcome? = null,
 ) {
     /**

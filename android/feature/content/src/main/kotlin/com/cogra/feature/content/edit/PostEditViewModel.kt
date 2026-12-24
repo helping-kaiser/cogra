@@ -57,6 +57,7 @@ import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.ComposeWizardState
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
+import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.ratio
 import com.cogra.feature.content.wizard.refusesTheWholeAct
@@ -162,6 +163,8 @@ data class PostEditUiState(
     val bugNotice: Boolean = false,
     /** The key is not on this device: the key-absent seal stands, nothing staged. */
     val keyAbsent: Boolean = false,
+    /** What became of a press that did not go through, the edit standing open (EditCompose.md:77, :79). */
+    val fault: SealFault? = null,
     val refusal: String? = null,
     val signingFailed: Boolean = false,
     val transportFailed: Boolean = false,

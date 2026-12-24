@@ -266,7 +266,7 @@ class ChangeEmailConfirmViewModel @Inject constructor(
                     val line = if (limited) {
                         DesignR.string.limit_reached_for_now
                     } else {
-                        R.string.confirm_email_cancel_refused
+                        R.string.settings_not_through
                     }
                     _state.update { it.copy(canceling = false, fault = line) }
                     // Any other refusal may mean the change already ended (applied, canceled or
