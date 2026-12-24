@@ -41,11 +41,11 @@ import com.cogra.core.designsystem.WORD_JOINER
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModerationState
-import com.cogra.domain.history.TagCardTopic
-import com.cogra.domain.history.TaggedGlimpse
+import com.cogra.domain.testing.TestTagged
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.cogra.feature.content.reply.ReplySealStepBody
 import com.cogra.feature.content.reply.ReplyStep
 import com.cogra.feature.content.reply.ReplyTarget
@@ -248,10 +248,10 @@ class LongTextContentTest {
     @Test
     fun theTagCardsGlimpseCutsTheHandleAndKeepsTheCount() {
         val now = Instant.parse("2026-10-05T10:00:00Z")
-        fun thing(id: String) = TaggedGlimpse(id, false, "A long walk", null, false, HANDLE.drop(1), now)
+        fun thing(id: String) = TestTagged(id, "A long walk", HANDLE.drop(1), now)
         show {
             TagFeedCard(
-                topic = TagCardTopic("h1", testModeratedField("saltmaps"), listOf(thing("p1"), thing("p2"))),
+                topic = testTagCardTopic("saltmaps", listOf(thing("p1"), thing("p2"))),
                 node = DataNode("history") / "tagCard",
                 actions = TagCardActions(onOpen = {}, onCompose = {}, onShare = {}, stance = { _, _ -> }),
                 through = emptyList(),

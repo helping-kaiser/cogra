@@ -26,17 +26,18 @@ import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.feed.FeedOrder
 import com.cogra.domain.feed.PeopleScope
 import com.cogra.domain.feed.PeopleSign
-import com.cogra.domain.history.TagCardTopic
+import com.cogra.domain.testing.TestTagged
 import com.cogra.domain.testing.testComment
-import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h4000dp")
@@ -189,7 +190,7 @@ class FeedFilterScreenTest {
                     FeedCard.Post(testPost("p1")),
                     FeedCard.Comment(testComment("c1"), target = null, threadPostId = "p1"),
                     FeedCard.Person(testProfile("u-mira", "mira", "Mira")),
-                    FeedCard.Tag(TagCardTopic("h1", testModeratedField("saltmaps"), emptyList())),
+                    FeedCard.Tag(testTagCardTopic("saltmaps")),
                 ),
             ),
         )
@@ -199,5 +200,20 @@ class FeedFilterScreenTest {
         node("feed.tagCard:saltmaps").assertExists()
         // FeedTagShapes.md — an empty tag keeps its card and says so.
         compose.onNodeWithText("Nothing carries this tag right now.").assertIsDisplayed()
+    }
+
+    // FeedTagShapes.md:19: the feed's card counts the whole tag beside the one it names.
+    @Test
+    fun theFeedsTagCardCountsTheWholeTagBesideTheOneItNames() {
+        val at = Instant.parse("2026-10-05T09:00:00Z")
+        val rows = listOf("p1", "p2", "p3").map { TestTagged(it, "Low tide", "tobias", at) }
+        render(
+            FeedUiState(
+                loading = false,
+                filter = FeedFilter.DEFAULT.copy(kinds = FeedKind.entries.toSet()),
+                cards = listOf(FeedCard.Tag(testTagCardTopic("saltmaps", rows, count = 7))),
+            ),
+        )
+        node("feed.tagCard.glimpse.by").assertTextEquals("@tobias · and 6 more")
     }
 }

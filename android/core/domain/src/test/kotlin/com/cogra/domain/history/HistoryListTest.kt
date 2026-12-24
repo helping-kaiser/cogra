@@ -11,6 +11,7 @@ import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.time.Instant
@@ -157,5 +158,5 @@ class HistoryListTest {
 
     private fun entry(card: HistoryCard) = HistoryEntry(card, now)
 
-    private fun topic(name: String) = TagCardTopic("hashtag-$name", testModeratedField(name), emptyList())
+    private fun topic(name: String) = testTagCardTopic(name).copy(id = "hashtag-$name")
 }

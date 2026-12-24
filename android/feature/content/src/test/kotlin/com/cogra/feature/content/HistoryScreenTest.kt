@@ -29,13 +29,13 @@ import com.cogra.domain.RemovalAgent
 import com.cogra.domain.feed.FeedKind
 import com.cogra.domain.history.HistoryCard
 import com.cogra.domain.history.HistoryEntry
-import com.cogra.domain.history.TagCardTopic
-import com.cogra.domain.history.TaggedGlimpse
 import com.cogra.domain.saved.CommentTarget
+import com.cogra.domain.testing.TestTagged
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -82,13 +82,7 @@ class HistoryScreenTest {
     private val postEntry = HistoryEntry(HistoryCard.Post(testPost("p1", author = ada)), today)
     private val personEntry = HistoryEntry(HistoryCard.Person(testProfile("u-mira", "mira", "Mira Voss")), yesterday)
     private val tagEntry = HistoryEntry(
-        HistoryCard.Tag(
-            TagCardTopic(
-                "h1",
-                testModeratedField("saltmaps"),
-                listOf(TaggedGlimpse("p9", false, "Low tide", null, false, "tobias", yesterday)),
-            ),
-        ),
+        HistoryCard.Tag(testTagCardTopic("saltmaps", listOf(TestTagged("p9", "Low tide", "tobias", yesterday)))),
         yesterday,
     )
     private val oldPost = HistoryEntry(HistoryCard.Post(testPost("p3")), longAgo)
@@ -487,14 +481,35 @@ class HistoryScreenTest {
     // all-removed tag card's line in the glimpse's place, with no age.
     @Test
     fun historysOwnListKeepsTheAllRemovedTagCardsLine() {
-        val removed = TaggedGlimpse("p9", false, "Removed by its author", null, true, "tobias", yesterday)
-        val topic = TagCardTopic("h2", testModeratedField("millpond"), listOf(removed, removed.copy(id = "p8")))
+        val gone = TestTagged("p9", "Low tide", "tobias", yesterday, removed = true)
+        val topic = testTagCardTopic("millpond", listOf(gone, gone.copy(id = "p8"))).copy(id = "h2")
         val millpond = HistoryEntry(HistoryCard.Tag(topic), yesterday)
         render(whole(postEntry, millpond))
         compose.onNodeIn("history.tagCard:millpond", "history.tagCard.leftOut", useUnmergedTree = true)
             .assertTextEquals("2 removed things aren't shown.")
         compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // History.md:169, "its number the count": five things, of which the card
+    // marks three, all removed.
+    @Test
+    fun historysOwnListCountsEveryRemovedThingPastTheThreeItMarks() {
+        val gone = listOf("p9", "p8", "p7").map { TestTagged(it, "Low tide", "tobias", yesterday, removed = true) }
+        val topic = testTagCardTopic("millpond", gone, count = 5).copy(id = "h2")
+        render(whole(postEntry, HistoryEntry(HistoryCard.Tag(topic), yesterday)))
+        compose.onNodeIn("history.tagCard:millpond", "history.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("5 removed things aren't shown.")
+        compose.onAllNodesWithTag("history.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // FeedTagShapes.md:19: History's card counts the whole tag beside the one it names.
+    @Test
+    fun historysTagCardCountsTheWholeTagBesideTheOneItNames() {
+        val rows = listOf("p9", "p8", "p7").map { TestTagged(it, "Low tide", "tobias", yesterday) }
+        render(whole(HistoryEntry(HistoryCard.Tag(testTagCardTopic("saltmaps", rows, count = 7)), yesterday)))
+        compose.onNodeIn("history.tagCard:saltmaps", "history.tagCard.glimpse.by", useUnmergedTree = true)
+            .assertTextEquals("@tobias · and 6 more")
     }
 
     // HistoryFilter.md:3-13, :25 — the sheet: its title, the four kinds, no "?",
