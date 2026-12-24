@@ -71,15 +71,19 @@ import {
   type StanceSelector,
 } from "@/lib/api/writes-api";
 import { askAgain } from "@/lib/compose/same-signing";
+import { fromBase64 } from "@/lib/crypto/bytes";
+import { decodeProposal } from "@/lib/crypto/wire";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
+import { DeviceRefusalError } from "@/lib/signing/device-refusal";
 import {
   expectation,
   joinExpectations,
   severance,
   stanceRecord,
   type Expectation,
+  type ExpectedWrite,
 } from "@/lib/signing/intent";
 import type { WriteSigner } from "@/lib/signing/write-signer";
 import { commitOutcomeOf, unreadOutcome } from "./commit-outcome";
@@ -112,6 +116,8 @@ type Staged = {
   readonly expected: Expectation;
   /** The kept picks a batch staged, remembered with its attempt. */
   readonly entries?: readonly KeptEntry[];
+  /** A walk-back's records one by one, remembered with its attempt (`recordsOf`). */
+  readonly records?: ReadonlyMap<string, ExpectedWrite>;
 };
 import {
   INCLUDE_PENDING_DEFAULT,
@@ -222,8 +228,33 @@ function wireBundle(
   }
 }
 
-/** Whether a slot is a target's walk-back slot. */
-const isWalkBack = (slot: Slot): boolean => typeof slot === "object" && "walkBack" in slot;
+/** The target a walk-back slot is of; null for any other slot. */
+const walkedBackOf = (slot: Slot): StanceTarget | null =>
+  typeof slot === "object" && "walkBack" in slot ? slot.walkBack : null;
+
+/**
+ * What each record of a prepared walk-back says, by its staged write, read off
+ * the very bytes the batch is checked in, so one of them can be finished later
+ * without the rest. One that cannot be read has no entry, and is never finished.
+ */
+function recordsOf(node: string, writes: readonly StagedWriteView[]): ReadonlyMap<string, ExpectedWrite> {
+  const records = new Map<string, ExpectedWrite>();
+  for (const write of writes) {
+    try {
+      const { body } = decodeProposal(fromBase64(write.canonicalProposal));
+      records.set(write.id, stanceRecord(node, body.pD, body.pI));
+    } catch {
+      // The signer refuses the whole batch over bytes it cannot read.
+    }
+  }
+  return records;
+}
+
+/** Whether two standings are walked back by the same total at the same cost. */
+const sameStanding = (a: StanceBundle, b: StanceBundle): boolean =>
+  a.rawSum.pDirected === b.rawSum.pDirected &&
+  a.rawSum.pInterest === b.rawSum.pInterest &&
+  a.severance.records === b.severance.records;
 
 /** A target as the seam keys it: its kind and id together, since the id alone names no root. */
 const keyOfTarget = (target: StanceTarget) => `${target.kind}:${target.id}`;
@@ -499,9 +530,9 @@ export function createApolloStanceData(deps: {
   ): Promise<Outcome<StanceCommit>> => {
     const staged = await stage();
     if (staged.kind !== "success") return staged;
-    const { node, writes, expected, entries } = staged.value;
+    const { node, writes, expected, entries, records } = staged.value;
     if (intent !== null) {
-      mine.remember(target, { node, writes: writes.map((write) => write.id), intent, expected, entries });
+      mine.remember(target, { node, writes: writes.map((write) => write.id), intent, expected, entries, records });
     }
     // Staged under the account that pressed, signed only under it.
     if (!still()) return accountChanged();
@@ -511,32 +542,76 @@ export function createApolloStanceData(deps: {
   };
 
   /**
-   * A WALK-BACK PREPARED FOR A STANDING THAT IS GONE IS NEVER SIGNED. The
-   * server says what became of each of its writes before anything is decided:
-   * one on its way or landed is left alone, and one not approved is retired, so
-   * it can never land beside the walk-back prepared next. While an approval's
-   * fate is unknown nothing is decided and nothing is signed, since what stands
-   * is not known either. That its first one landed is never reported as THIS
-   * walk-back: the reader confirmed another total.
+   * A WALK-BACK PREPARED FOR A STANDING THAT IS GONE IS SETTLED BEFORE THE ONE
+   * STATED NOW (`shown`) IS PREPARED, by what the server says of each write:
+   *
+   * - on its way or landed: left alone;
+   * - not counted (never pre-signed, expired, gone): retired, so it can never
+   *   land beside the walk-back prepared next;
+   * - counted and not approved: FINISHED, its approval sent. The standing the
+   *   server states has it in, and whatever is prepared next depends on it: left
+   *   unapproved it expires and takes that one along.
+   *
+   * COUNTED IS READ OFF THE STATE, since no read names what the standing counts:
+   * the server counts a write from its pre-commitment until it lands or expires
+   * (crates/postgres-store stance.rs `netted_standing`). That rule is open
+   * question 102; if it changes, this changes with it.
+   *
+   * Nothing is finished or prepared unless `shown` is the server's standing, so
+   * the finished writes and the batch prepared next net exactly that; nor while
+   * an approval's fate is unknown, or a counted write cannot be finished here.
+   * That the first walk-back landed is never reported as THIS one: the reader
+   * confirmed another total.
    */
   const settleStale = async (
+    target: StanceTarget,
+    shown: StanceBundle,
     attempt: StanceAttempt,
     still: () => boolean,
   ): Promise<Outcome<null>> => {
-    const unapproved: string[] = [];
+    const uncounted: string[] = [];
+    const counted: string[] = [];
     for (const id of attempt.writes) {
       const read = await guard.run(() => fetchStagedWrite(client, id));
       if (read.kind !== "success") return read;
-      const state = read.value?.state;
-      if (state === "APPROVAL_UNCONFIRMED") {
-        return failed(new Error("an earlier walk-back's approval has no answer recorded"));
+      switch (read.value?.state) {
+        case "RELAYING":
+        case "LANDED":
+          break;
+        case undefined:
+        case "AWAITING_PRE_SIGN":
+        case "EXPIRED":
+          uncounted.push(id);
+          break;
+        case "SEALING":
+        case "AWAITING_APPROVAL":
+          counted.push(id);
+          break;
+        case "APPROVAL_UNCONFIRMED":
+          return failed(new Error("an earlier walk-back's approval has no answer recorded"));
+        default:
+          return failed(new Error("an earlier walk-back's write cannot be finished on this device"));
       }
-      if (state !== "RELAYING" && state !== "LANDED") unapproved.push(id);
     }
     // The states were read as the account that pressed, or they say nothing.
     if (!still()) return accountChanged();
-    for (const id of unapproved) await store.clearHandshake(id);
-    return success(null);
+    for (const id of uncounted) await store.clearHandshake(id);
+
+    const now = await read(target, null);
+    if (now.kind !== "success") return now;
+    if (!still()) return accountChanged();
+    if (!sameStanding(bundleOf(now.value), shown)) {
+      return failed(new DeviceRefusalError("the opinion is not the one this walk-back was confirmed over"));
+    }
+
+    if (counted.length === 0) return success(null);
+    const records = counted.flatMap((id) => attempt.records?.get(id) ?? []);
+    if (signer.signAgain === undefined || records.length !== counted.length) {
+      return failed(new Error("an earlier walk-back's write cannot be finished on this device"));
+    }
+    const finished = commitOutcomeOf(await signer.signAgain(counted, expectation(records)));
+    if (finished.kind !== "success") return finished;
+    return still() ? success(null) : accountChanged();
   };
 
   /**
@@ -561,6 +636,8 @@ export function createApolloStanceData(deps: {
     stage: () => Promise<Outcome<Staged>>,
     pressed: Pressed,
     source?: CommitSource,
+    /** The standing a walk-back was confirmed over; a pick has none. */
+    shown?: StanceBundle,
   ): Promise<Outcome<StanceCommit>> => {
     const { attempts: mine, still } = pressed;
     // The commit's own slot: its source's answered attempt, the target's, or
@@ -569,6 +646,7 @@ export function createApolloStanceData(deps: {
     if (target === null) return stageAndSign(primary, stage, null, pressed);
     const remembered = mine.answered(target);
     const outdated = mine.outdated(target);
+    const walkedBack = walkedBackOf(primary);
     // Held from here, before anything is awaited, so a gesture that arrives
     // meanwhile finds this one asking.
     mine.begin(target);
@@ -576,8 +654,8 @@ export function createApolloStanceData(deps: {
       if (remembered !== null) {
         if (!still()) return accountChanged();
         // A walk-back is asked again only for the standing it was prepared for.
-        if (isWalkBack(primary) && (outdated || remembered.intent !== intent)) {
-          const settled = await settleStale(remembered, still);
+        if (walkedBack !== null && shown !== undefined && (outdated || remembered.intent !== intent)) {
+          const settled = await settleStale(walkedBack, shown, remembered, still);
           if (settled.kind !== "success") return settled;
           mine.forget(target);
           mine.begin(target);
@@ -857,8 +935,9 @@ export function createApolloStanceData(deps: {
               }),
             ],
           ),
+          records: recordsOf(node.value, prepared.value),
         });
-      }, pressed, options?.source);
+      }, pressed, options?.source, shown);
     },
   };
 }

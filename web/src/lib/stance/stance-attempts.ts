@@ -30,7 +30,7 @@
 // active when it answers.
 
 import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
-import type { Expectation } from "@/lib/signing/intent";
+import type { Expectation, ExpectedWrite } from "@/lib/signing/intent";
 import type { StancePair } from "./model";
 import type { CommitSource, KeptEntry, StanceBundle, StanceTarget } from "./stance-data";
 
@@ -55,11 +55,14 @@ export type Slot =
 /**
  * A target's attempt, and what its batch was checked against when it was
  * staged. A pick's and the kept batch's attempts also keep the picks they staged,
- * so a changed gesture that finds one landing lands exactly those.
+ * so a changed gesture that finds one landing lands exactly those. A walk-back's
+ * keeps what each of its writes says, so one the server counts can be finished
+ * without the rest.
  */
 export type StanceAttempt = SigningAttempt & {
   readonly expected: Expectation;
   readonly entries?: readonly KeptEntry[];
+  readonly records?: ReadonlyMap<string, ExpectedWrite>;
 };
 
 /**
