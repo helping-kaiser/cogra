@@ -2888,4 +2888,31 @@ class StanceViewModelTest {
         settle()
         assertThat(stances.staged).hasSize(2)
     }
+
+    // The fault's Retry is its account's (`SlottedSigning`), a standing read again first or not.
+    @Test
+    fun aRetryUnderAnotherAccountOverAStandingReadAgainSignsNothing() = runTest(dispatcher) {
+        val session = signedInSession()
+        val vm = standingUnread(StancePair(0.4, 0.4), session)
+        vm.onOpenPad(TARGET)
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onDismissPad(TARGET)
+        stances.prepareOutcome = null
+        signals.announceSigned()
+        settle()
+
+        val own = session.tokens.value
+        session.tokens.value = signedInSession("acct-other").tokens.value
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(entry(vm).failed).isTrue()
+
+        session.tokens.value = own
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(entry(vm).failed).isFalse()
+    }
 }
