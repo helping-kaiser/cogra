@@ -676,6 +676,8 @@ export function StanceControl({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Counts the account changes: a hold pressed before the last one was dropped, and signs nothing. */
+  const accountChanges = useRef(0);
   /** Each pressing account's [SETTING_AFTER_MS] timer. */
   const slowTimers = useRef(new Map<string | null, ReturnType<typeof setTimeout>>());
   const suppressClick = useRef(false);
@@ -1028,6 +1030,10 @@ export function StanceControl({
   // its own account's row. A first account arriving (a guest signing in, a
   // hydration) is no change.
   const onAccountChanged = useEffectEvent(() => {
+    // A running hold is the last account's press: dropped, it signs nothing.
+    accountChanges.current += 1;
+    clearHold();
+    setHoldReached(false);
     setConfirming(null);
     setConfirmFault(null);
     setEmptyAsk(null);
@@ -1553,16 +1559,29 @@ export function StanceControl({
       element.setPointerCapture(event.pointerId);
       captured.current = { element, pointerId: event.pointerId };
     }
+    // THE HOLD IS SIGNED BY THE ACCOUNT THAT HELD, OR BY NOBODY (auth.md
+    // "Multi-account device custody"): taken at the press, and asked again at
+    // the 500ms and once the key has answered, since another tab can change
+    // this one's account under the finger.
+    const by = sessionStore.activeAccountId();
+    const changes = accountChanges.current;
     setHolding(true);
     holdTimer.current = setTimeout(() => {
       holdTimer.current = null;
       setHolding(false);
+      if (!stillAs(by)) return;
       setHoldReached(true);
       suppressClick.current = true;
       // WITH THE KEY ELSEWHERE THE HOLD OPENS THE PAD, as a tap does, and
       // signs nothing (PadKeyAbsent.md) — a held finger cannot spend a
       // signature this device cannot give.
       void data.keyOnDevice().then((present) => {
+        // Dropped meanwhile: the answer is the last account's key, not this one's.
+        if (changes !== accountChanges.current) return;
+        if (!stillAs(by)) {
+          setHoldReached(false);
+          return;
+        }
         setKeyAbsent(!present);
         // Batched with what follows: a signing's flight takes the ring over
         // in the same render, so it never flickers open between the two.
