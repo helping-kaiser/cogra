@@ -426,6 +426,13 @@ class StanceViewModel @Inject constructor(
     /** Which answer about a target's sums is the newest; asked by every read and told of every signing. */
     private val sums = SumsClock()
 
+    /**
+     * How many acts of each target were taken here. ONLY THE NEWEST ACT'S LINE IS
+     * SAID: the snackbar's words are where the reader stands, or that nothing does,
+     * and an older act whose read answers late no longer knows (SeveranceConfirm.md:31).
+     */
+    private val acts = mutableMapOf<StanceTarget, Long>()
+
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
 
@@ -1007,6 +1014,7 @@ class StanceViewModel @Inject constructor(
     /** The explicit walk-back taken: the pad closes, and the snackbar counts what it signed. */
     private suspend fun walkedBackAll(target: StanceTarget, quote: SeveranceQuote) {
         announce()
+        newestAct(target)
         showPendingWalkBack(target, quote)
         update(target) {
             it.copy(
@@ -1017,6 +1025,8 @@ class StanceViewModel @Inject constructor(
                 // `Signed 3 things, still settling. You've walked …
                 // back to nothing.` (SeveranceConfirm.md).
                 walkedBack = quote.records,
+                // A pick's line still waiting to be said was true before this act only.
+                confirmation = null,
             )
         }
         readStanding(target)
@@ -1249,6 +1259,7 @@ class StanceViewModel @Inject constructor(
      */
     private suspend fun taken(target: StanceTarget, pick: StancePair) {
         announce()
+        val act = newestAct(target)
         // Before anything suspends: a read asked from here on counts the pick itself.
         showPendingStanding(target, pick)
         // A kept vouch-back signed through its own pad is kept no longer
@@ -1272,14 +1283,23 @@ class StanceViewModel @Inject constructor(
         readStanding(target)
         // A pick that walked the bundle back confirms as the walk-back it was,
         // one thing signed; everything else — an empty sign's (0, 0) included
-        // — is the ordinary `Current opinion` line.
+        // — is the ordinary `Current opinion` line. A later act taken while the read
+        // was out has said, or will say, its own.
+        if (acts[target] != act) return
         update(target) {
             if (it.standingSevered) {
-                it.copy(walkedBack = 1)
+                it.copy(walkedBack = 1, confirmation = null)
             } else {
-                it.copy(confirmation = it.standing ?: pick)
+                it.copy(confirmation = it.standing ?: pick, walkedBack = null)
             }
         }
+    }
+
+    /** One more act of [target] was taken: its number, the newest until the next ([acts]). */
+    private fun newestAct(target: StanceTarget): Long {
+        val act = (acts[target] ?: 0L) + 1
+        acts[target] = act
+        return act
     }
 
     /**
