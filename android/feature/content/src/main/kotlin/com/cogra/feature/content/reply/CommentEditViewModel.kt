@@ -57,6 +57,7 @@ import com.cogra.feature.content.editableRow
 import com.cogra.feature.content.withPicker
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.PickedAsset
+import com.cogra.feature.content.wizard.RefusedPick
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.expired
@@ -69,6 +70,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -239,16 +241,21 @@ class CommentEditViewModel @Inject constructor(
                 overCap = UploadFailure.COMMENT_PICTURE_COUNT,
                 mayHoldVideo = false,
             )
-            _state.update {
+            val before = _state.getAndUpdate {
+                // Read beside another batch, which may have taken the room since.
+                val late = it.gallery.pastCap(screened.accepted, CommentEditState.MAX_PICTURES)
+                    .map { asset -> RefusedPick(asset.uri, UploadFailure.COMMENT_PICTURE_COUNT) }
+                val refused = screened.refused + late
+                val gallery = it.gallery.adding(screened.accepted, CommentEditState.MAX_PICTURES)
                 it.copy(
-                    gallery = it.gallery.adding(screened.accepted, CommentEditState.MAX_PICTURES),
-                    refused = it.refused + screened.refused,
+                    gallery = gallery,
+                    refused = it.refused + refused,
                     screening = it.screening - 1,
-                    pickRefused = it.pickRefused || (it.pressed && screened.refused.isNotEmpty()),
-                    recordStaged = it.recordStaged || screened.accepted.isNotEmpty(),
+                    pickRefused = it.pickRefused || (it.pressed && refused.isNotEmpty()),
+                    recordStaged = it.recordStaged || gallery.size > it.gallery.size,
                 )
             }
-            screened.accepted.forEach { uploads.upload(it.uri) }
+            before.gallery.joining(screened.accepted, CommentEditState.MAX_PICTURES).forEach { uploads.upload(it.uri) }
         }
     }
 

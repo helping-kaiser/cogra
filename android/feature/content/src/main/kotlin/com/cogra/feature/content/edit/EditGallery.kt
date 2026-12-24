@@ -205,13 +205,18 @@ data class EditGallery(
         return copy(pictures = pictures.toMutableList().apply { add(to, removeAt(from)) })
     }
 
+    /** What of [assets] [adding] takes, up to [cap]. */
+    fun joining(assets: List<PickedAsset>, cap: Int): List<PickedAsset> = unheld(assets).take(room(cap))
+
     /**
-     * Adds pictures up to [cap]. Each caller screens the batch first, so
-     * nothing past the cap reaches here to be dropped in silence.
+     * What of [assets] finds no place under [cap]: another batch, read at the same
+     * time, took the room it was screened against. Each caller refuses it in words.
      */
+    fun pastCap(assets: List<PickedAsset>, cap: Int): List<PickedAsset> = unheld(assets).drop(room(cap))
+
+    /** Adds pictures up to [cap]; what is [pastCap] is the caller's to refuse. */
     fun adding(assets: List<PickedAsset>, cap: Int, framings: Map<String, CropSpec> = emptyMap()): EditGallery {
-        val room = (cap - pictures.size).coerceAtLeast(0)
-        val taken = assets.distinctBy { it.uri }.filterNot { asset -> pictures.any { it.key == asset.uri } }.take(room)
+        val taken = joining(assets, cap)
         return copy(
             pictures = pictures + taken.map { EditPicture.Added(it) },
             crops = crops + framings.filterKeys { uri -> taken.any { it.uri == uri } },
@@ -256,3 +261,10 @@ data class EditGallery(
             EditGallery(pictures = attachments.map { EditPicture.Kept(it) })
     }
 }
+
+/** Those of [assets] the gallery does not hold yet, each file once. */
+private fun EditGallery.unheld(assets: List<PickedAsset>): List<PickedAsset> =
+    assets.distinctBy { it.uri }.filterNot { asset -> pictures.any { it.key == asset.uri } }
+
+/** The places left under [cap]. */
+private fun EditGallery.room(cap: Int): Int = (cap - pictures.size).coerceAtLeast(0)
