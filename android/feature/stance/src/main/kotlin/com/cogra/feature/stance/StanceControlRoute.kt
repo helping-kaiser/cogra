@@ -305,7 +305,7 @@ internal fun TargetStance.toControlState(
             working = it.working,
             failed = it.failed,
             refused = it.refused,
-            pick = pick.toPoint().takeIf { _ -> it.fromPick },
+            pick = it.pick?.toPoint(),
             bundleRecords = it.quote.bundleRecords,
             writeRule = it.writeRule,
         )
