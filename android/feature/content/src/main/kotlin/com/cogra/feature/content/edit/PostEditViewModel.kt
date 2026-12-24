@@ -587,6 +587,7 @@ class PostEditViewModel @Inject constructor(
      * the edit cannot take yet — and what is refused says why on the media
      * row. What is taken passes the crop: locked to the post's one shape, or,
      * on a words post, with the chips, the first framing setting the shape.
+     * A batch read beside another joins the crop that one raised.
      */
     fun onAddPictures(uris: List<String>) {
         if (uris.isEmpty()) return
@@ -599,20 +600,7 @@ class PostEditViewModel @Inject constructor(
                 // Only the words edit's `+ Add pictures or a video` can bring a clip back.
                 mayHoldVideo = !_state.value.mediaBody,
             )
-            _state.update { st ->
-                st.copy(
-                    refused = st.refused + screened.refused,
-                    screening = st.screening - 1,
-                    pickRefused = st.pickRefused || (st.pressed && screened.refused.isNotEmpty()),
-                    cropping = screened.accepted.takeIf { it.isNotEmpty() }?.let { picked ->
-                        EditCrop.Pictures(
-                            picked = picked,
-                            shape = st.shape ?: DraftShape.Tall,
-                            locked = st.shape != null,
-                        )
-                    } ?: st.cropping,
-                )
-            }
+            _state.update { st -> st.withScreened(screened) }
         }
     }
 
@@ -1078,6 +1066,30 @@ class PostEditViewModel @Inject constructor(
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */
         const val WITHDRAWN = 0.0
     }
+}
+
+/**
+ * A batch read off the device takes its place: what it brought passes the crop, a
+ * crop already up growing by it (EditCompose.md:33), and what another batch left
+ * no room for is refused in the cap's words (EditCompose.md:39).
+ */
+private fun PostEditUiState.withScreened(screened: ScreenedPick): PostEditUiState {
+    val raised = cropping as? EditCrop.Pictures
+    val spoken = gallery.adding(raised?.picked.orEmpty(), PostEditUiState.MAX_PICTURES)
+    val late = spoken.pastCap(screened.accepted, PostEditUiState.MAX_PICTURES)
+        .map { RefusedPick(it.uri, UploadFailure.POST_PICTURE_COUNT) }
+    val fresh = spoken.joining(screened.accepted, PostEditUiState.MAX_PICTURES)
+    val turnedAway = screened.refused + late
+    return copy(
+        refused = refused + turnedAway,
+        screening = screening - 1,
+        pickRefused = pickRefused || (pressed && turnedAway.isNotEmpty()),
+        cropping = when {
+            fresh.isEmpty() -> cropping
+            raised != null -> raised.copy(picked = raised.picked + fresh)
+            else -> EditCrop.Pictures(picked = fresh, shape = shape ?: DraftShape.Tall, locked = shape != null)
+        },
+    )
 }
 
 /** The signing itself starts: the hold ends, and a picker still open closes, since nothing can be picked into it. */
