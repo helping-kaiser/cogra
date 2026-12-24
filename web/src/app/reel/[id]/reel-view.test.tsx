@@ -39,7 +39,7 @@ import { TAP_DEFAULT } from "@/lib/stance/model";
 import { LONG_PRESS_MS } from "@/lib/ui/stance-control";
 import { backFor } from "@/lib/ui/back-origin";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
-import type { PostDoor } from "@/lib/reel/stream-door";
+import { streamDoorHref, type PostDoor } from "@/lib/reel/stream-door";
 import { citedByLabel, opinionsLabel } from "@/lib/ui2/post-menu";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { citingRecord, citingRecords, nodeOpinions, opinionRecord } from "@/test/inbound";
@@ -3279,5 +3279,49 @@ describe("the thread over the stream comes back as it was left", () => {
     expect(threadReads).toBe(0);
     // The same stream it was raised over.
     expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
+  });
+
+  // CitedBy.md:21, on a clip: the row leads through the post's page, which hands
+  // the reader on to the stream's door (`stream-door.ts`), here the very address
+  // the thread was closed at.
+  it("a_citing_comments_row_raises_the_thread_the_reader_had_closed_at_the_same_address", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    const asks = { from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false };
+    const address = streamDoorHref("p1", asks);
+    const landings: unknown[] = [];
+    server.use(
+      gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })),
+      gqlLink.query("CommentParent", ({ variables }) => {
+        landings.push(variables.id);
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+      citingRecords([citingRecord("bob", { kind: "comment", id: "c1", body: "First!", root: "p1" }, 0.5, 0.5)]),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1")], startId: "p1" });
+    window.history.replaceState(null, "", address);
+    route = address;
+    const arrive = () =>
+      renderWithProviders(<ReelView postId="p1" door={asks} />, { store: signedInStore(), stanceData: createStubStanceData() });
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    const first = arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    await waitFor(() => expect(landings).toEqual(["c1"]));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const menu = screen.getAllByTestId("reel.menuSheet").find((dialog) => dialog.hasAttribute("open"));
+    fireEvent.click(within(menu!).getByTestId("reel.menuSheet.citedBy"));
+    const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+    const href = (row.closest("a") ?? row).getAttribute("href")!;
+    expect(href).toBe("/posts/p1?comment=c1&from=stream%3Ap1%2Fsaved");
+    fireEvent.click(row.closest("a") ?? row);
+    first.unmount();
+    // The post's page stands at the row's entry and replaces it with the door's:
+    // the stream renders for the door while the row's entry is still on screen.
+    window.history.pushState(null, "", href);
+    arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    await waitFor(() => expect(landings).toEqual(["c1", "c1"]));
   });
 });
