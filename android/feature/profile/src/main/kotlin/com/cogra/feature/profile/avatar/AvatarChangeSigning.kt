@@ -204,7 +204,8 @@ internal class AvatarChangeSigning(
             AskedAgain.Unchecked -> ProfileChangeOutcome.Foreign
             is AskedAgain.Unread -> when (val read = asked.outcome.faultAsAnswer()) {
                 is Outcome.Refused -> refusalOf(read.errors)
-                else -> ProfileChangeOutcome.Offline
+                // The first signing left, and no read says what became of it.
+                else -> memory.noWordBack()
             }
             is AskedAgain.Signed -> answered(asked.results, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.

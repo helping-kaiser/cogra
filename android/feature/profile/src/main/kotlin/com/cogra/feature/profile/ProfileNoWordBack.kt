@@ -69,8 +69,9 @@ internal suspend fun WriteRepository.whatBecameOf(
     if (!unheard && !silent) return answered
     return when (standOf(ids)) {
         Stand.Taken -> ProfileChangeOutcome.Taken
-        Stand.Unheard -> ProfileChangeOutcome.NoWordBack
+        // The read got no answer either: this device cannot know the approval did not leave.
+        Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
         Stand.Gone -> ProfileChangeOutcome.Expired
-        Stand.NotTaken, Stand.Unread -> answered
+        Stand.NotTaken -> answered
     }
 }
