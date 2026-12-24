@@ -187,6 +187,59 @@ describe("DeleteAccountConfirmed", () => {
     expect(screen.getByTestId("deleteAccount.add")).toHaveTextContent("Add it to the deletion");
   });
 
+  // DeleteAccountConfirmed.md:43 WHEN press Add it to the deletion GIVEN the
+  // server answers INTERNAL -> the box keeps its tick AND the line That didn't
+  // go through. Try again. stands above Add it to the deletion AND Add it to
+  // the deletion stays, the retry AND NEVER the sweep joins the deletion.
+  // The other answers of the same press read as they did: the rate limit's own
+  // line, the not-through line for a refusal, the no-answer line (:41) where none
+  // reached the device.
+  const topLevel = (code: string) => () =>
+    HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code } }] });
+  const payloadRefusal = (code: string) => () =>
+    HttpResponse.json({
+      data: {
+        confirmAccountDeletion: {
+          __typename: "AccountDeletionPayload",
+          accountDeletion: null,
+          userErrors: [{ __typename: "UserError", message: "x", code, field: null }],
+        },
+      },
+    });
+  it.each([
+    ["INTERNAL as a top-level error", topLevel("INTERNAL"), "That didn't go through. Try again."],
+    ["INTERNAL as a payload refusal", payloadRefusal("INTERNAL"), "That didn't go through. Try again."],
+    ["FORBIDDEN", topLevel("FORBIDDEN"), "That didn't go through. Try again."],
+    ["RATE_LIMITED", topLevel("RATE_LIMITED"), "Too many tries. Wait a little, then try again."],
+    ["no answer", () => HttpResponse.error(), "That didn't send. Try again."],
+  ])("adding answered %s keeps the tick and says its line above the add", async (_answer, reply, words) => {
+    let calls = 0;
+    let down = true;
+    server.use(
+      gqlLink.mutation("ConfirmAccountDeletion", () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.json(confirmed(false));
+        return down ? reply() : HttpResponse.json(confirmed(true));
+      }),
+    );
+    renderLanding();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Also remove what I posted" }));
+    fireEvent.click(screen.getByTestId("deleteAccount.add"));
+    const line = await screen.findByTestId("commit-fault");
+    expect(line.textContent).toBe(words);
+    expect(screen.getByRole("checkbox", { name: "Also remove what I posted" })).toBeChecked();
+    const add = screen.getByTestId("deleteAccount.add");
+    expect(add).toHaveTextContent(/^Add it to the deletion$/);
+    expect(line.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("deleteAccount.title")).toHaveTextContent(/^Your account is deleted in 7 days$/);
+    expect(screen.queryByTestId("delete-account-snackbar")).not.toBeInTheDocument();
+
+    down = false;
+    fireEvent.click(add);
+    expect(await screen.findByTestId("delete-account-snackbar")).toHaveTextContent("Added — what you posted goes too.");
+    expect(screen.queryByTestId("commit-fault")).not.toBeInTheDocument();
+  });
+
   function deadLink() {
     return gqlLink.mutation("ConfirmAccountDeletion", () =>
       HttpResponse.json({

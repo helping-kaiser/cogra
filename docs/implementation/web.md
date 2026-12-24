@@ -711,6 +711,13 @@ beside its button, never a read fault. The fault reflects the
 last *completed* fetch — it clears on success, never eagerly at
 fetch start, so a failed retry never flashes the error surface.
 
+**A render that throws ends on the crash page**, one line and `Reload`
+([AppCrash.md](../../design/designs/canonical/behavior/AppCrash.md)).
+`src/app/global-error.tsx` is the app's one error boundary: it stands
+in the root layout's place, with its own document, styles, font and
+theme. No route has an `error` file, because Next.js draws one inside
+the layout above it, so inside the shell and its bottom bar.
+
 ## Media
 
 **`next/image`** draws every served asset — Next.js's documented

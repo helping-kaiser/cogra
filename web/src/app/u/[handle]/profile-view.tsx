@@ -79,9 +79,9 @@ import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { instance, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { InlineAction } from "@/lib/ui2/inline-action";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
-import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { KeyGoneCard, KeyGoneOr } from "@/lib/ui/key-gone";
@@ -1121,22 +1121,18 @@ export function ProfileScreen({
                   </p>
                 </div>
               )}
-              {/* A NEXT PAGE THAT DID NOT ARRIVE (Profile.md:51,
-                  ProfileOther.md:103): the quiet line and Retry where the next
-                  page would have stood — never the error colour. */}
+              {/* A NEXT PAGE THAT DID NOT ARRIVE (ProfileMoreFailed.md:3-9;
+                  Profile.md:55, ProfileOther.md:111): the quiet line with its
+                  inline Retry where the next page would have stood — never the
+                  error colour. A card tab's gutter is 12px, the line's own 4px
+                  making the 16 (`ProfileTabNextPage`). */}
               {pageFailed && listed > 0 && (
-                <div className={`flex items-center gap-3 ${lineGutter}`} role="alert">
-                  <span className="text-body-medium text-on-surface-variant" data-testid="profile-rows-failed">
-                    {COULDNT_LOAD_MORE}
-                  </span>
-                  <Button
-                    testId="profile-rows-retry"
-                    variant="text"
-                    size="sm"
-                    onClick={() => profile && void loadRows(profile.id, filter, endCursor, own)}
-                  >
-                    Retry
-                  </Button>
+                <div className={cardView ? "px-3" : ""}>
+                  <MoreFault
+                    testId="profile-rows-failed"
+                    retryTestId="profile-rows-retry"
+                    onRetry={() => profile && void loadRows(profile.id, filter, endCursor, own)}
+                  />
                 </div>
               )}
             </div>

@@ -60,7 +60,7 @@ import {
   SIGN_IN_OR_JOIN,
 } from "@/lib/ui/borrowed-view-band";
 import { Button } from "@/lib/ui/button";
-import { InlineAction } from "@/lib/ui2/inline-action";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
@@ -78,7 +78,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -1267,12 +1266,7 @@ export function FeedView({
           would have — never the error colour, never the top-of-page fault. */}
       {moreFaultShown && (
         <div className="px-3">
-          <p role="alert" className="m-0 px-1 pb-4 pt-2 text-body-medium text-on-surface-variant" {...testAttributes(MORE_FAULT)}>
-            {COULDNT_LOAD_MORE} <span aria-hidden="true">—</span>{" "}
-            <InlineAction size="sm" node={part(MORE_FAULT, "retry")} onClick={() => void loadMore()}>
-              Retry
-            </InlineAction>
-          </p>
+          <MoreFault node={MORE_FAULT} onRetry={() => void loadMore()} />
         </div>
       )}
       <div className="flex flex-col gap-4 px-6 pt-4">

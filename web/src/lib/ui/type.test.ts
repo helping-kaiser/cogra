@@ -18,7 +18,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const CSS = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf-8");
-const LAYOUT = readFileSync(new URL("../../app/layout.tsx", import.meta.url), "utf-8");
+const FONTS = readFileSync(new URL("../../app/fonts.ts", import.meta.url), "utf-8");
 
 const TOKENS_DIR = new URL("../../../node_modules/@material/web/tokens/versions/latest/sass/", import.meta.url);
 const TYPESCALE = readFileSync(new URL("_md-sys-typescale.scss", TOKENS_DIR), "utf-8");
@@ -86,14 +86,14 @@ function sourceFiles(): string[] {
 
 describe("type", () => {
   it("loads Figtree, and only Figtree, through next/font", () => {
-    const imports = LAYOUT.match(/import\s*\{([^}]*)\}\s*from\s*"next\/font\/google"/);
+    const imports = FONTS.match(/import\s*\{([^}]*)\}\s*from\s*"next\/font\/google"/);
     expect(imports, "no next/font/google import").not.toBeNull();
     expect(imports![1].split(",").map((name) => name.trim())).toEqual(["Figtree"]);
-    expect(LAYOUT).toContain('variable: "--font-figtree"');
+    expect(FONTS).toContain('variable: "--font-figtree"');
   });
 
   it("subsets latin and latin-ext", () => {
-    expect(LAYOUT).toContain('subsets: ["latin", "latin-ext"]');
+    expect(FONTS).toContain('subsets: ["latin", "latin-ext"]');
   });
 
   it("drives font-sans from the loaded family", () => {

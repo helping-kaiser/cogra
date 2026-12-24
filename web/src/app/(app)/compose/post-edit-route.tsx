@@ -473,7 +473,8 @@ export function PostEditRoute({
         // id holds the edit where the edit's own read finds the post or its
         // last edit unlanded — never the bug notice, never Retry, everything
         // chosen kept. A removed post is the same code's other meaning.
-        const reading = readingOf(await readStanding());
+        const read = await readStanding();
+        const reading = readingOf(read);
         if (reading === "settling") {
           end();
           holdSettling();
@@ -490,7 +491,7 @@ export function PostEditRoute({
         }
         if (reading === "unread") {
           end();
-          setFault(NO_ANSWER_LINE);
+          unanswered(read);
           return;
         }
       }

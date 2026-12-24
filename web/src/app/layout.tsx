@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree } from "next/font/google";
 import "./globals.css";
 
 import { ApolloWrapper } from "@/lib/apollo-wrapper";
@@ -24,16 +23,8 @@ import { ClientMoves } from "@/lib/ui/client-moves";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
 import { AccountFrozenGate } from "./account-frozen-gate";
+import { figtree } from "./fonts";
 import { AppShell } from "./shell";
-
-// One variable family for everything (design.md §3). latin-ext is not
-// optional: `İ ğ ş` live there, so a latin-only subset silently breaks
-// Turkish. next/font self-hosts at build time, so no request reaches Google
-// from the browser.
-const figtree = Figtree({
-  variable: "--font-figtree",
-  subsets: ["latin", "latin-ext"],
-});
 
 export const metadata: Metadata = {
   title: "CoGra",

@@ -253,6 +253,52 @@ describe("VerifyView", () => {
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  // Given a session, the press reads the account's address first where it has
+  // not come yet, and that read is the press's own answer. VerifyExpired.md:29
+  // WHEN press Resend the link GIVEN the server answers INTERNAL -> the screen
+  // stays AND the line That didn't go through. Try again. stands above Resend
+  // the link AND Resend the link stays, the retry; :27 GIVEN no answer reaches
+  // the device -> That didn't send. Try again.; :55 GIVEN the server answers
+  // RATE_LIMITED -> Limit reached for now. Try again in a little while.
+  it.each([
+    [
+      "INTERNAL",
+      () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      "That didn't go through. Try again.",
+    ],
+    [
+      "RATE_LIMITED",
+      () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "RATE_LIMITED" } }] }),
+      "Limit reached for now. Try again in a little while.",
+    ],
+    ["no answer", () => HttpResponse.error(), "That didn't send. Try again."],
+  ])("a press whose address read is answered %s says its line above resend and sends nothing", async (_a, reply, words) => {
+    let sent = 0;
+    server.use(
+      verifyInvalid,
+      gqlLink.query("SettingsAccount", () => reply()),
+      gqlLink.mutation("ResendVerificationEmail", () => {
+        sent += 1;
+        return HttpResponse.json({
+          data: { resendVerificationEmail: { __typename: "ResendVerificationEmailPayload", ok: true } },
+        });
+      }),
+    );
+    const store = createTokenStore();
+    store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
+    renderWithProviders(<VerifyView />, { store });
+    expect(await screen.findByTestId("verify.onward")).toHaveTextContent("Go to the feed");
+    fireEvent.click(screen.getByTestId("verify.resend"));
+    const line = await screen.findByTestId("verify_resend_fault");
+    expect(line.textContent).toBe(words);
+    const resend = screen.getByTestId("verify.resend");
+    expect(line.compareDocumentPosition(resend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resend).toHaveTextContent("Resend the link");
+    expect(resend).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByTestId("verify_resent")).not.toBeInTheDocument();
+    expect(sent).toBe(0);
+  });
 });
 
 // Verified.md:25-31 — the link's check answered with no link: the fault leads

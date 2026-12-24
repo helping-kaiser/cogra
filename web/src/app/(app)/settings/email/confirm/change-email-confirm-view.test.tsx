@@ -63,6 +63,9 @@ function confirmAnswer(body: Record<string, unknown> | "offline", wait = 0) {
   });
 }
 
+/** The server answered, with INTERNAL on the errors array. */
+const ANSWERED_INTERNAL = { data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] };
+
 function refused(code: string, field: string[] | null = null) {
   return confirmAnswer({ user: null, userErrors: [{ __typename: "UserError", message: "x", code, field }] });
 }
@@ -346,6 +349,21 @@ describe("ChangeEmailConfirm", () => {
     expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
   });
 
+  // NetworkError.md:5, :79: an answered refusal never reads as no answer, and
+  // a page with a place for a line never says a failure on its snackbar.
+  it.each(["INTERNAL", "FORBIDDEN"])("a_resend_answered_%s_stands_the_answered_line_above_confirm", async (code) => {
+    server.use(
+      gqlLink.mutation("ResendEmailChange", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code } }] }),
+      ),
+    );
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.pair.resend"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+  });
+
   it("a resend with nothing pending reroutes by the settings row", async () => {
     server.use(
       gqlLink.mutation("ResendEmailChange", () =>
@@ -433,6 +451,46 @@ describe("ChangeEmailConfirm", () => {
     expect(
       line.compareDocumentPosition(screen.getByTestId("changeEmail.commit.action")) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // ChangeEmailConfirm.md:36: the server ANSWERED INTERNAL, which rides the
+  // errors array; never the no-answer line (NetworkError.md:37).
+  it("change_email_confirm_md_36_an_answered_internal_reads_the_not_through_line_and_keeps_the_code", async () => {
+    server.use(gqlLink.mutation("ConfirmEmailChange", () => HttpResponse.json(ANSWERED_INTERNAL)));
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    typeCode("123456");
+    press();
+    const line = await screen.findByText(/^That didn't (go through|send)\. Try again\.$/);
+    expect(line).toHaveTextContent(/^That didn't go through\. Try again\.$/);
+    expect(
+      line.compareDocumentPosition(screen.getByTestId("changeEmail.commit.action")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(code()).toHaveValue("123456");
+    expect(screen.getByTestId("changeEmail.commit.action")).toHaveTextContent("Confirm the code");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  // ChangeEmailConfirm.md:34, the other half of the same split.
+  it("change_email_confirm_md_34_no_answer_reads_the_no_answer_line_and_keeps_the_code", async () => {
+    server.use(confirmAnswer("offline"));
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    typeCode("123456");
+    press();
+    expect(await screen.findByText(/^That didn't send\. Try again\.$/)).toBeInTheDocument();
+    expect(code()).toHaveValue("123456");
+  });
+
+  // ChangeEmailConfirm.md:58, "any other answer": INTERNAL on the errors array.
+  it("change_email_confirm_md_58_cancel_answered_internal_reads_the_not_through_line", async () => {
+    server.use(gqlLink.mutation("CancelEmailChange", () => HttpResponse.json(ANSWERED_INTERNAL)));
+    rendered();
+    await screen.findByTestId("changeEmail.code.input");
+    fireEvent.click(screen.getByTestId("changeEmail.cancel"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
     expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
     expect(push).not.toHaveBeenCalled();
   });

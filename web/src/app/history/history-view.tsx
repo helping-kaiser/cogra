@@ -64,7 +64,6 @@ import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
 import { EmptyState } from "@/lib/ui/empty-state";
-import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
@@ -91,6 +90,7 @@ import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { SectionLabel } from "@/lib/ui2/section-label";
 
 /** HistoryEmpty.md:3, verbatim. */
@@ -661,13 +661,8 @@ export function HistoryScreen({
         </StageHost>
       )}
       {moreFailed && (
-        <div className="flex items-center gap-3 px-4 pt-3" role="alert">
-          <span className="text-body-medium text-error" data-testid="history-more-failed">
-            {COULDNT_LOAD_MORE}
-          </span>
-          <Button testId="history-more-retry" variant="text" size="sm" onClick={() => void loadMore()}>
-            Retry
-          </Button>
+        <div className="px-3">
+          <MoreFault testId="history-more-failed" retryTestId="history-more-retry" onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

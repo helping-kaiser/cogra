@@ -264,6 +264,22 @@ describe("DeleteAccountPending", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // NetworkError.md:3, :5: the words follow the answer. The server answered,
+  // so the no-answer line of DeleteAccountPending.md:15 is not its line.
+  it.each(["INTERNAL", "FORBIDDEN"])("cancel_answered_%s_reads_the_not_through_line_and_the_deletion_stands", async (code) => {
+    server.use(
+      gqlLink.mutation("CancelAccountDeletion", () =>
+        HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code } }] }),
+      ),
+    );
+    renderScreen();
+    fireEvent.click(await screen.findByTestId("deleteAccount.cancel"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't go through\. Try again\.$/);
+    expect(screen.getByTestId("deleteAccount.body")).toHaveTextContent("Your account is deleted in 6 days");
+    expect(screen.getByTestId("deleteAccount.cancel")).toHaveTextContent("Cancel");
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("back_returns_to_settings_under_the_band", async () => {
     renderScreen();
     expect(await screen.findByTestId("deleteAccount.header.back")).toHaveAttribute("href", "/settings");

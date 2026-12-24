@@ -2414,6 +2414,45 @@ describe("PostEditRoute — the edit holds while the last change settles (EditCo
     expect(screen.queryByTestId("postEdit.settling")).toBeNull();
   });
 
+  // The edit's own read is part of the press (EditCompose.md:163), so its
+  // answer words the fault: EditCompose.md:79 GIVEN ... the server answers
+  // INTERNAL ... -> postEdit.fault reads That didn't go through. Try again.;
+  // NetworkError.md:37 AND NEVER the line says the server can't be reached.
+  // :77 no answer keeps That didn't send. Try again.
+  it.each([
+    [
+      "INTERNAL",
+      () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      "That didn't go through. Try again.",
+    ],
+    ["no answer", () => HttpResponse.error(), "That didn't send. Try again."],
+  ])("a_refusal_at_id_whose_read_is_answered_%s_says_that_answers_line", async (_answer, reply, words) => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () =>
+        HttpResponse.json({
+          data: {
+            preparePostEdit: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "x", field: ["id"] }],
+            },
+          },
+        }),
+      ),
+      gqlLink.query("PostEditStanding", () => reply()),
+    );
+    const signer = draw();
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("post-edit-failed")).toHaveTextContent(words);
+    expect(screen.getByTestId("post-edit-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("postEdit.settling")).toBeNull();
+  });
+
   it("a_landed_post_opens_and_signs_as_before", async () => {
     serve(editablePost());
     server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));

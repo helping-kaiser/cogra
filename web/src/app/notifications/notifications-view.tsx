@@ -37,14 +37,13 @@ import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
-import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { ladderAge } from "@/lib/ui/timestamp";
 import { TransportError } from "@/lib/ui/transport-error";
 import { ContentRow } from "@/lib/ui2/content-row";
-import { InlineAction } from "@/lib/ui2/inline-action";
+import { MoreFault } from "@/lib/ui2/more-fault";
 
 /** The first read with no answer: the house line's noun form (copy-voice *Faults by code*, round 25). */
 export const NOTIFICATIONS_FAULT = "Can't reach the server — notifications can't load right now.";
@@ -226,18 +225,7 @@ export function NotificationsScreen({ from }: { from: string | null }) {
           {/* Notifications.md:63 — the next page that did not come while rows
               stand: `Couldn't load more — Retry` ending the list in its quiet
               register (`ProfileMoreFailed`'s row), never the error colour. */}
-          {moreFailed && (
-            <p
-              role="alert"
-              className="m-0 px-1 pb-4 pt-2 text-body-medium text-on-surface-variant"
-              {...testAttributes(part(LIST, "moreFault"))}
-            >
-              {COULDNT_LOAD_MORE} <span aria-hidden="true">—</span>{" "}
-              <InlineAction size="sm" onClick={() => void loadMore()} node={part(part(LIST, "moreFault"), "retry")}>
-                Retry
-              </InlineAction>
-            </p>
-          )}
+          {moreFailed && <MoreFault node={part(LIST, "moreFault")} onRetry={() => void loadMore()} />}
           {loadingMore && (
             <p role="status" aria-live="polite" data-testid="notifications-loading-more" className="m-0 pt-1 text-body-medium text-on-surface-variant">
               Loading…
