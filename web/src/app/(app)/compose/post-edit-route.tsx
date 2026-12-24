@@ -263,6 +263,9 @@ export function PostEditRoute({
   // The staged citation whose target never landed (EditCompose.md:139).
   const [refusedCitation, setRefusedCitation] = useState<string | null>(null);
   const closing = useRef(false);
+  // A press is one press while it still reads the key: `signing` stands only
+  // once the read is back, and a second press before it would sign a second edit.
+  const pressing = useRef(false);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [sheet, setSheet] = useState<"acts" | "pictures" | "sensitive" | "backing" | null>(null);
@@ -887,7 +890,7 @@ export function PostEditRoute({
   }
 
   const press = async () => {
-    if (settling.held || elsewhere || signing) return;
+    if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
@@ -899,14 +902,19 @@ export function PostEditRoute({
     setTagErrors({});
     setReferenceErrors({});
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
-    if (keyOnDevice === false || (await store.actorKey()) === null) {
-      setKeyAbsent(true);
-      return;
+    pressing.current = true;
+    try {
+      if (keyOnDevice === false || (await store.actorKey()) === null) {
+        setKeyAbsent(true);
+        return;
+      }
+      // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
+      // effect above releases it (EditCompose.md).
+      if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
+      else void submit();
+    } finally {
+      pressing.current = false;
     }
-    // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
-    // effect above releases it (EditCompose.md).
-    if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
-    else void submit();
   };
 
   const retryUploads = () => {

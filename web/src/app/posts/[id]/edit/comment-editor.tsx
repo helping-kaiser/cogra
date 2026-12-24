@@ -394,6 +394,9 @@ function LoadedCommentEditor({
   const [unheard, showUnheard] = useState(false);
   const noWord = useRef(false);
   const closing = useRef(false);
+  // A press is one press while it still reads the key: `signing` stands only
+  // once the read is back, and a second press before it would sign a second edit.
+  const pressing = useRef(false);
   // The same comment's edit was prepared somewhere else (CommentEdit.md:183).
   const [elsewhere, setElsewhere] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -1021,7 +1024,7 @@ function LoadedCommentEditor({
   }, [held, pendingUploads, failedUploads]);
 
   const press = () => {
-    if (settling.held || elsewhere || signing) return;
+    if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && !signable()) return;
@@ -1035,6 +1038,7 @@ function LoadedCommentEditor({
     // sheet, and no dialog asks again (CommentEditActs). With the key not on
     // this browser nothing is staged or signed: the key-absent seal stands,
     // the changes as they were (CommentEdit.md:147).
+    pressing.current = true;
     void (async () => {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
@@ -1042,7 +1046,9 @@ function LoadedCommentEditor({
       }
       if (!noWord.current && !bytesUp()) setHeld(true);
       else void submit();
-    })();
+    })().finally(() => {
+      pressing.current = false;
+    });
   };
 
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
