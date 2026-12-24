@@ -64,6 +64,7 @@ import {
   closedOfflineVerdict,
   dropDidntSignEntriesBefore,
   markDidntSignInFlight,
+  readFates,
   type DidntSignMark,
   type DidntSignRetry,
   type DidntSignRow,
@@ -296,9 +297,7 @@ async function closedOfflineAnswer(
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
   const read = readFate;
   if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
-  const fates: WriteFate[] = [];
-  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
-  return closedOfflineVerdict(fates);
+  return closedOfflineVerdict(await readFates(read, writeIds));
 }
 const listeners = new Set<() => void>();
 

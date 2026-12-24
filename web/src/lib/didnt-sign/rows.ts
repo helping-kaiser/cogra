@@ -524,6 +524,16 @@ export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired
   return "failed";
 }
 
+/** Each write's fate, asked one after the other in the order given; a read that throws is `unknown`. */
+export async function readFates(
+  read: (writeId: string) => Promise<WriteFate>,
+  writeIds: readonly string[],
+): Promise<WriteFate[]> {
+  const fates: WriteFate[] = [];
+  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  return fates;
+}
+
 /**
  * What a closed act whose signing ended with no answer (`offline`) becomes,
  * from its staged writes' fates, read once as it ends (DidntSign.md:61: the

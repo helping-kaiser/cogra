@@ -40,7 +40,7 @@ import { reportFault } from "@/lib/report-fault";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteSigner } from "@/lib/signing/write-signer";
 
-import { closedOfflineVerdict, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
+import { closedOfflineVerdict, readFates, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
 
 /**
  * How one Retry ended: the act was taken; it did not go through again; its
@@ -220,8 +220,7 @@ async function unansweredRetry(
 ): Promise<RetryAnswer> {
   const read = deps.fate;
   if (read === undefined || writeIds.length === 0) return "failedAgain";
-  const fates: WriteFate[] = [];
-  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  const fates = await readFates(read, writeIds);
   const verdict = closedOfflineVerdict(fates);
   if (verdict === "taken" || verdict === "noWordBack") return verdict;
   const nothingNewKnown = fates.every((fate) => fate === "unknown" || fate === "taken");
