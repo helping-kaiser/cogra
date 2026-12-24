@@ -15,6 +15,9 @@
 // Retry asks the first again — but a pick and a walk-back are different
 // gestures, and one never retires or "lands on" the other's attempt. Across
 // kinds each goes main's road, and the server nets what it holds.
+// WHAT A WALK-BACK NETS IS THE STANDING IT WAS PREPARED FOR, so its slot is
+// asked again only for that standing: one confirmed over another, or after a
+// pick there was taken (`standingMoved`), is settled first and prepared afresh.
 //
 // Memory only, per target, kept beside the account that pressed (auth.md
 // "Multi-account device custody": bound "to the account it belongs to, never
@@ -29,7 +32,7 @@
 import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import type { Expectation } from "@/lib/signing/intent";
 import type { StancePair } from "./model";
-import type { CommitSource, KeptEntry, StanceTarget } from "./stance-data";
+import type { CommitSource, KeptEntry, StanceBundle, StanceTarget } from "./stance-data";
 
 /**
  * The kept picks' seal: one batch across many targets, signed in one pass
@@ -94,6 +97,14 @@ export type StanceAttempts = {
   /** The asking commit answered not done: its attempt, if any, waits for a Retry. */
   settle(slot: Slot): void;
   forget(slot: Slot): void;
+  /**
+   * The opinion toward `target` moved (a pick there was taken), so every
+   * walk-back attempted there before, one still asking included, was prepared
+   * for a standing that is gone.
+   */
+  standingMoved(target: StanceTarget): void;
+  /** Whether the standing moved since the slot's walk-back was attempted. */
+  outdated(slot: Slot): boolean;
 };
 
 const targetKey = (target: StanceTarget) => `${target.kind}:${target.id}`;
@@ -105,6 +116,9 @@ const keyOf = (slot: Slot): string =>
       : "walkBack" in slot
         ? `sever:${targetKey(slot.walkBack)}`
         : targetKey(slot);
+
+/** The target's own slot's key, of a key that may name a commit's own slot beside it. */
+const slotOf = (key: string): string => key.replace(/^(?:commit:\d+:)+/, "");
 
 /** The gesture a commit toward `target` was prepared from; a changed pick is another signing. */
 export function stanceIntent(target: StanceTarget, pick: StancePair): string {
@@ -118,9 +132,22 @@ export function keptBatchIntent(entries: readonly { target: StanceTarget; pick: 
   });
 }
 
-/** The walk-back toward `target`: one gesture whatever it nets, so its Retry is always the same. */
-export function severanceIntent(target: StanceTarget): string {
-  return intentOf({ target: keyOf(target), sever: true });
+/**
+ * The walk-back of the standing the reader confirmed (SeveranceConfirm.md:7,
+ * :17: the dialog states its raw total and its cost). Over another standing it
+ * is another signing: a batch prepared for the first one nets what stood THEN.
+ * The record count is part of it, since a walk-back that landed and picks after
+ * it can bring the very same sums back.
+ */
+export function severanceIntent(target: StanceTarget, shown: StanceBundle): string {
+  return intentOf({
+    target: keyOf(target),
+    sever: true,
+    rawPDirected: shown.rawSum.pDirected,
+    rawPInterest: shown.rawSum.pInterest,
+    cost: shown.severance.records,
+    records: shown.records,
+  });
 }
 
 /** Every account's attempts in the tab, each account's apart. */
@@ -143,7 +170,7 @@ export function createStanceAttempts(): AccountStanceAttempts {
 }
 
 function createAccountAttempts(): StanceAttempts {
-  const attempts = new Map<string, { attempt: StanceAttempt | null; asking: boolean }>();
+  const attempts = new Map<string, { attempt: StanceAttempt | null; asking: boolean; outdated: boolean }>();
   const held = (slot: Slot) => attempts.get(keyOf(slot));
   /** Each source's last slot per primary; a source gone with its surface takes its entry along. */
   const sources = new WeakMap<CommitSource, Map<string, Slot>>();
@@ -174,7 +201,7 @@ function createAccountAttempts(): StanceAttempts {
     begin: (target) => {
       const entry = held(target);
       if (entry !== undefined) entry.asking = true;
-      else attempts.set(keyOf(target), { attempt: null, asking: true });
+      else attempts.set(keyOf(target), { attempt: null, asking: true, outdated: false });
     },
     remember: (target, attempt) => {
       const entry = held(target);
@@ -188,5 +215,13 @@ function createAccountAttempts(): StanceAttempts {
       else entry.asking = false;
     },
     forget: (target) => void attempts.delete(keyOf(target)),
+    standingMoved: (target) => {
+      const walkBack = keyOf({ walkBack: target });
+      for (const [key, entry] of attempts) {
+        // The target's own walk-back slot, and every one taken beside it.
+        if (slotOf(key) === walkBack) entry.outdated = true;
+      }
+    },
+    outdated: (slot) => held(slot)?.outdated === true,
   };
 }

@@ -98,6 +98,7 @@ import {
   severanceIntent,
   stanceIntent,
   type Slot,
+  type StanceAttempt,
   type StanceAttempts,
 } from "./stance-attempts";
 
@@ -220,6 +221,9 @@ function wireBundle(
       );
   }
 }
+
+/** Whether a slot is a target's walk-back slot. */
+const isWalkBack = (slot: Slot): boolean => typeof slot === "object" && "walkBack" in slot;
 
 /** A target as the seam keys it: its kind and id together, since the id alone names no root. */
 const keyOfTarget = (target: StanceTarget) => `${target.kind}:${target.id}`;
@@ -507,6 +511,35 @@ export function createApolloStanceData(deps: {
   };
 
   /**
+   * A WALK-BACK PREPARED FOR A STANDING THAT IS GONE IS NEVER SIGNED. The
+   * server says what became of each of its writes before anything is decided:
+   * one on its way or landed is left alone, and one not approved is retired, so
+   * it can never land beside the walk-back prepared next. While an approval's
+   * fate is unknown nothing is decided and nothing is signed, since what stands
+   * is not known either. That its first one landed is never reported as THIS
+   * walk-back: the reader confirmed another total.
+   */
+  const settleStale = async (
+    attempt: StanceAttempt,
+    still: () => boolean,
+  ): Promise<Outcome<null>> => {
+    const unapproved: string[] = [];
+    for (const id of attempt.writes) {
+      const read = await guard.run(() => fetchStagedWrite(client, id));
+      if (read.kind !== "success") return read;
+      const state = read.value?.state;
+      if (state === "APPROVAL_UNCONFIRMED") {
+        return failed(new Error("an earlier walk-back's approval has no answer recorded"));
+      }
+      if (state !== "RELAYING" && state !== "LANDED") unapproved.push(id);
+    }
+    // The states were read as the account that pressed, or they say nothing.
+    if (!still()) return accountChanged();
+    for (const id of unapproved) await store.clearHandshake(id);
+    return success(null);
+  };
+
+  /**
    * EVERY SIGNED GESTURE GOES THROUGH ITS KIND'S SLOT — a target's pick
    * slot, or its walk-back slot (stance-attempts.ts `Slot`). A gesture is
    * only ever compared with an earlier attempt of its own kind; one of the
@@ -515,7 +548,8 @@ export function createApolloStanceData(deps: {
    * - A GESTURE WHOSE SIGNING HAS NOT ANSWERED DONE IS ASKED AGAIN, never
    *   staged beside (stance-attempts.ts): the same gesture re-signs the first
    *   attempt from where it stands; a changed one finds it landing, or
-   *   retires it before the new one is staged.
+   *   retires it before the new one is staged. A walk-back over a changed
+   *   standing is settled first instead (`settleStale`).
    * - A GESTURE WHILE ANOTHER TOWARD THE TARGET IS STILL ASKING IS NOT A
    *   RETRY: it is an act of its own, staged and signed as any is, and the
    *   first attempt's memory and material are left alone. Named by its
@@ -534,12 +568,21 @@ export function createApolloStanceData(deps: {
     const target = mine.claim(primary, source);
     if (target === null) return stageAndSign(primary, stage, null, pressed);
     const remembered = mine.answered(target);
+    const outdated = mine.outdated(target);
     // Held from here, before anything is awaited, so a gesture that arrives
     // meanwhile finds this one asking.
     mine.begin(target);
     try {
       if (remembered !== null) {
         if (!still()) return accountChanged();
+        // A walk-back is asked again only for the standing it was prepared for.
+        if (isWalkBack(primary) && (outdated || remembered.intent !== intent)) {
+          const settled = await settleStale(remembered, still);
+          if (settled.kind !== "success") return settled;
+          mine.forget(target);
+          mine.begin(target);
+          return await stageAndSign(target, stage, intent, pressed);
+        }
         const asked = await askAgain(
           {
             signer,
@@ -630,15 +673,17 @@ export function createApolloStanceData(deps: {
       });
     },
 
-    commit(target, pick, options): Promise<Outcome<StanceCommit>> {
+    async commit(target, pick, options): Promise<Outcome<StanceCommit>> {
       const pressed = pressedAs();
-      return slotted(
+      const outcome = await slotted(
         target,
         stanceIntent(target, pick),
         stagePick(target, pick, pressed.still),
         pressed,
         options?.source,
       );
+      if (outcome.kind === "success") pressed.attempts.standingMoved(target);
+      return outcome;
     },
 
     keyOnDevice(): Promise<boolean> {
@@ -687,7 +732,7 @@ export function createApolloStanceData(deps: {
       );
     },
 
-    commitBatch(entries, progress): Promise<Outcome<StanceCommit>> {
+    async commitBatch(entries, progress): Promise<Outcome<StanceCommit>> {
       // THE SEAL'S RETRY IS THE SAME BATCH (KeptPicksSeal.md:33, :65): each
       // pick is a record of its own in a bundle that sums, so a batch
       // prepared afresh beside one the server took sums every pick twice.
@@ -702,7 +747,7 @@ export function createApolloStanceData(deps: {
       // awaited, so the slot is still claimed before anything is awaited.
       const remembered = pressed.attempts.answered(KEPT_BATCH);
       if (remembered !== null) void progress?.staged(remembered.writes, remembered.expected);
-      return slotted(
+      const outcome = await slotted(
         KEPT_BATCH,
         keptBatchIntent(entries),
         async () => {
@@ -738,6 +783,10 @@ export function createApolloStanceData(deps: {
         },
         pressed,
       );
+      if (outcome.kind === "success") {
+        for (const { target } of outcome.value.landed ?? entries) pressed.attempts.standingMoved(target);
+      }
+      return outcome;
     },
 
     async preview(target): Promise<Outcome<KeptTargetPreview>> {
@@ -788,7 +837,7 @@ export function createApolloStanceData(deps: {
       // that Home's Resume would both land.
       const pressed = pressedAs();
       const { still } = pressed;
-      return slotted({ walkBack: target }, severanceIntent(target), async () => {
+      return slotted({ walkBack: target }, severanceIntent(target, shown), async () => {
         const node = await graphIdOf(target);
         if (node.kind !== "success") return node;
         if (!still()) return accountChanged();
