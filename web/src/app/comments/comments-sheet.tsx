@@ -255,6 +255,7 @@ export function CommentsSheet({
   onCount,
   refreshToken = 0,
   landOn = null,
+  landAgain = 0,
   aimReply = false,
   node,
   from = null,
@@ -332,6 +333,8 @@ export function CommentsSheet({
    * read, it pages and unfolds until that comment stands, then scrolls to it.
    */
   landOn?: string | null;
+  /** How often that same comment was asked for again: each ask lands on it anew. */
+  landAgain?: number;
   /**
    * The landing came from a comment card's comment glyph (FeedKinds.md): once
    * the comment stands, the reply composer opens aimed at it.
@@ -704,14 +707,15 @@ export function CommentsSheet({
   // A HIDDEN PERSON'S COMMENT LANDS TOO (ReplyEntry.md:67, :69): each comment of
   // the chain stands whoever wrote it, set in its place where no page brings
   // it (`standIn`).
-  const landedOn = useRef<string | null>(null);
+  const landedOn = useRef<{ readonly comment: string; readonly ask: number } | null>(null);
   const [landing, setLanding] = useState(false);
   const [landingAt, setLandingAt] = useState<string | null>(null);
   // Where the landing came to rest — what an aimed reply opens on.
   const landedAt = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || landOn === null || landedOn.current === landOn || loading) return;
-    landedOn.current = landOn;
+    if (!open || landOn === null || loading) return;
+    if (landedOn.current?.comment === landOn && landedOn.current.ask === landAgain) return;
+    landedOn.current = { comment: landOn, ask: landAgain };
     void (async () => {
       setLanding(true);
       const chain = await fetchCommentChain(client, landOn);
@@ -754,7 +758,7 @@ export function CommentsSheet({
       setLanding(false);
       if (deepest !== null) setLandingAt(deepest);
     })();
-  }, [open, landOn, loading, client, post.id, keeps, setTheDoor]);
+  }, [open, landOn, landAgain, loading, client, post.id, keeps, setTheDoor]);
 
   // The comment stands once its branch has rendered: scroll it into the
   // sheet's view and hand it focus, so the reader lands where they asked to.
