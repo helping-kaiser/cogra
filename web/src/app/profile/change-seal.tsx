@@ -1,3 +1,17 @@
+  // Held from the press until its signing answers: `signing` stands only once
+  // the key has been read, and a second press before that would sign twice.
+  const pressing = useRef(false);
+  const press = async () => {
+    // Refuses a second press until the signing answers; never dims.
+    if (signing || gateShut || pressing.current) return;
+    pressing.current = true;
+    try {
+      await signOnce();
+    } finally {
+      pressing.current = false;
+    }
+  };
+  const signOnce = async () => {
 "use client";
 
 // The profile's "What you sign" moment — one drawing behind both of the
@@ -39,7 +53,7 @@
 //    reads the fact alone, no Retry, the commit disabled and Back the way out.
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
