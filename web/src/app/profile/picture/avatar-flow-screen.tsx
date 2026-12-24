@@ -175,8 +175,9 @@ export function AvatarFlowScreen({
   }, [heldFile]);
   const file = pick?.kind === "fine" ? pick.file : null;
   const [crop, setCrop] = useState<Crop>(CENTERED);
-  // The account's own id: the node a profile payload binds to.
-  const [profileNode, setProfileNode] = useState<string | null>(null);
+  // The account's own id: the node a profile payload binds to. A ref, since a
+  // press that had to read it again goes on with it at once.
+  const profileNode = useRef<string | null>(null);
   const [name, setName] = useState("");
   // The reader's own circle, the mark of the change's row on `Didn't sign`.
   const [handle, setHandle] = useState("");
@@ -230,7 +231,7 @@ export function AvatarFlowScreen({
       .run(() => fetchMyProfile(client))
       .then((outcome) => {
         if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
-        setProfileNode(outcome.value.id);
+        profileNode.current = outcome.value.id;
         setName(outcome.value.displayName.value ?? outcome.value.handle);
         setHandle(outcome.value.handle);
         setCurrentAvatar(outcome.value.avatar?.url ?? null);
@@ -399,8 +400,18 @@ export function AvatarFlowScreen({
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
       if (current.by !== owner || !ownersStill()) return { kind: "offline" };
+      // THE PROFILE'S OWN ID IS KNOWN BEFORE ANYTHING IS ASKED: the payload binds
+      // to it, and the device refuses to sign one that names no profile. A read
+      // that failed as the screen opened is asked again, as part of the press.
+      if (profileNode.current === null) {
+        const mine = await guard.run(() => fetchMyProfile(client));
+        if (mine.kind !== "success") return unansweredBy(mine);
+        if (mine.value === null || !ownersStill()) return { kind: "offline" };
+        profileNode.current = mine.value.id;
+      }
+      const node = profileNode.current;
       const mediaId = answer.selection.mediaId;
-      const picture: SignedProfileChange = { profileId: profileNode, fields: { avatar: answer.picture } };
+      const picture: SignedProfileChange = { profileId: node, fields: { avatar: answer.picture } };
       const first = signedPicture.current;
       if (first !== null && first.owner === owner) {
         const settled = await askTheFirst(first, mediaId, picture, progress);
@@ -422,10 +433,8 @@ export function AvatarFlowScreen({
       if (prepared.kind === "failed") return unansweredBy(prepared);
       if (!ownersStill()) return { kind: "offline" };
       // One profile update on this device's own profile, its payload held to
-      // the avatar this device uploaded and no other field. Without the
-      // profile's own id there is nothing to bind it to, and the batch is
-      // refused rather than signed.
-      const expected = expectation([profileUpdate(avatarExpectation(profileNode ?? "", answer.selection, answer.ledger))]);
+      // the avatar this device uploaded and no other field.
+      const expected = expectation([profileUpdate(avatarExpectation(node, answer.selection, answer.ledger))]);
       signedRef.current = picture;
       const writes = prepared.value.map((write) => write.id);
       // Staged: a closed change's row asks this same signing again, never a
@@ -434,7 +443,7 @@ export function AvatarFlowScreen({
       signedPicture.current = {
         owner,
         mediaId,
-        attempt: { node: profileNode ?? "", writes, intent: intentOf({ avatarMediaId: mediaId }) },
+        attempt: { node, writes, intent: intentOf({ avatarMediaId: mediaId }) },
         expected,
         letGo: false,
       };
@@ -469,7 +478,7 @@ export function AvatarFlowScreen({
           // Nothing of the change is staged before the press: what a fresh
           // signing needs is the framed picture itself (seam 650 point 2).
           kept: async () => ({
-            profileNode,
+            profileNode: profileNode.current,
             bytes: await encoded.blob.arrayBuffer(),
             mime: encoded.blob.type,
             uploadDigest: encoded.uploadDigest,
