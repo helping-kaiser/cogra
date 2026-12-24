@@ -105,6 +105,13 @@ data class TargetStance(
     val standingPending: Boolean = false,
     /** Where [pick] leaves the bundle; null while the fold is in flight. */
     val landing: StanceProjection? = null,
+    /**
+     * What [landing] read as, an empty sign or not, when its pick was taken; null
+     * before. The sums move with the signature and the pad closes only once the kept
+     * pick's landing is stored: the line stays the one that was signed meanwhile,
+     * never read against sums that already count it.
+     */
+    val landedEmpty: Boolean? = null,
     val busy: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -170,9 +177,12 @@ data class TargetStance(
 private fun TargetStance.landingFor(pick: StancePair): StanceProjection? =
     standingRaw?.let { localLanding(it, pick) }
 
-/** The same fold against freshly read sums, for a pad that is open. */
-private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? =
-    if (pad == PadMode.CLOSED) null else localLanding(raw, pick)
+/** The same fold against freshly read sums, for a pad that is open; a pick already taken keeps its own. */
+private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? = when {
+    pad == PadMode.CLOSED -> null
+    landedEmpty != null -> landing
+    else -> localLanding(raw, pick)
+}
 
 /** A signing on this target is waiting for its answer, by the pad, the row or a dialog over it. */
 private val TargetStance.signing: Boolean
@@ -790,6 +800,7 @@ class StanceViewModel @Inject constructor(
                 pad = mode,
                 pick = at,
                 landing = it.landingFor(at),
+                landedEmpty = null,
                 failed = false,
                 refused = false,
                 writeRule = false,
@@ -1276,6 +1287,7 @@ class StanceViewModel @Inject constructor(
                 pad = PadMode.CLOSED,
                 pick = StancePair.Origin,
                 landing = null,
+                landedEmpty = null,
                 severance = null,
                 emptySign = null,
             )
@@ -1318,7 +1330,12 @@ class StanceViewModel @Inject constructor(
     private fun showPendingStanding(target: StanceTarget, pick: StancePair) {
         sums.moved(target)
         val counted = sums.maybeCounted(target)
-        update(target) { it.withPending(pick).copy(standingRead = it.standingRead && !counted) }
+        update(target) {
+            it.withPending(pick).copy(
+                standingRead = it.standingRead && !counted,
+                landedEmpty = it.landing?.let { line -> isEmptySign(line, it.standingRecords, it.standingSevered) },
+            )
+        }
     }
 
     private fun TargetStance.withPending(pick: StancePair): TargetStance {
