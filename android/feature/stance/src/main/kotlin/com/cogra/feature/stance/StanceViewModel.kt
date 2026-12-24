@@ -772,7 +772,6 @@ class StanceViewModel @Inject constructor(
     fun onConfirmEmptySign(target: StanceTarget) {
         val open = _state.value.targets[target]?.emptySign ?: return
         if (open.working || open.writeRule) return
-        asks.remove(target)
         update(target) { it.copy(emptySign = open.copy(working = true, failed = false, refused = false)) }
         // The empty sign is a pick: its Retry asks the pick slot's attempt
         // (EmptySignConfirm.md:35 "Set it anyway reads Retry").
@@ -827,7 +826,6 @@ class StanceViewModel @Inject constructor(
     fun onConfirmSeverance(target: StanceTarget) {
         val open = _state.value.targets[target]?.severance ?: return
         if (open.working || open.writeRule) return
-        asks.remove(target)
         update(target) { it.copy(severance = open.copy(working = true, failed = false, refused = false)) }
         // THE PICK ROUTE SIGNS EXACTLY ONE RECORD — the pick itself (jakob
         // 2026-10-05, P5; StanceControl.jsx `commitChecked`): it nets the
