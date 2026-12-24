@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedPostFragmentDoc, type FeedPostFragment } from "@/__generated__/graphql";
 import { readCachedPost } from "@/lib/api/content-api";
+import type { UserError } from "@/lib/api/outcome";
 import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
 import { createTokenStore } from "@/lib/session/token-store";
 import { postBackingHandler } from "@/test/backing";
@@ -215,6 +216,14 @@ function standing({ landed, removed = false }: { landed: boolean; removed?: bool
 
 const footer = () => screen.getByTestId("postEdit.acts.line");
 const sign = () => screen.getByTestId("postEdit.sign");
+
+/** A signer whose signing legs refuse the write with `code`, as the server names it there. */
+const refusingSigner = (code: UserError["code"]) =>
+  fakeWriteSigner({
+    signStaged: vi.fn(() =>
+      Promise.resolve({ kind: "refused" as const, id: "w0", errors: [{ code, message: "", field: ["proposals", "0"] }] }),
+    ),
+  });
 
 describe("PostEditRoute — the guard is the acts batch (EditComposeUnchanged)", () => {
   beforeEach(() => push.mockClear());
@@ -1378,6 +1387,117 @@ describe("PostEditRoute — signing", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
     expect(signStaged).toHaveBeenCalledTimes(2);
   });
+
+  // EditCompose.md:137: the signing refused by the write rule takes its notice,
+  // whichever step of the signing answers it.
+  it("takes the commit's place with the write rule's notice when the signing itself is refused by it", async () => {
+    serve(editablePost());
+    server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+    draw({ signer: refusingSigner("WRITE_RULE_FAILED") });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    const notice = await screen.findByTestId("post-edit-write-rule");
+    expect(notice).toHaveTextContent("You've reached the signing limit");
+    expect(notice).toHaveTextContent("Nothing was signed — your edit is still here.");
+    expect(screen.queryByTestId("post-edit-failed")).toBeNull();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+    fireEvent.click(screen.getByTestId("post-edit-not-now"));
+    expect(sign()).not.toBeDisabled();
+    expect(screen.getByTestId("postEdit.body.words.input")).toHaveValue("x");
+  });
+
+  // EditCompose.md:147, :149: one staged act refused, its target landed.
+  it.each(["BAD_INPUT", "NOT_FOUND"] as const)(
+    "takes the commit's place with the bug's notice when a staged act is refused %s while signing",
+    async (code) => {
+      serve(editablePost());
+      server.use(
+        gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+        standing({ landed: true }),
+      );
+      const signer = refusingSigner(code);
+      draw({ signer });
+      fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+      fireEvent.click(sign());
+      expect(await screen.findByTestId("post-edit-bug")).toHaveTextContent("This shouldn't have happened");
+      expect(screen.queryByTestId("post-edit-failed")).toBeNull();
+      expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+      expect(screen.queryByTestId("postEdit.sign")).toBeNull();
+
+      fireEvent.click(screen.getByTestId("post-edit-report"));
+      expect(await screen.findByTestId("reportProblem.layer")).toBeInTheDocument();
+
+      push.mockClear();
+      fireEvent.click(screen.getByTestId("post-edit-discard"));
+      const asked = await screen.findByTestId("post-edit-discard-confirm");
+      expect(asked).toHaveTextContent("Discard the changes?");
+      expect(asked).toHaveTextContent("Nothing is kept.");
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
+
+  it("signs again from Try again under the bug's notice", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      standing({ landed: true }),
+    );
+    const signer = refusingSigner("NOT_FOUND");
+    draw({ signer });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    const again = await screen.findByTestId("post-edit-try-again");
+    vi.mocked(signer.signStaged).mockResolvedValue({ kind: "done", id: "w0", state: "RELAYING" });
+    fireEvent.click(again);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+  });
+
+  // EditCompose.md:157, :161: neither a post removed under the edit nor a
+  // change still settling is ever answered with the bug's notice.
+  it("closes onto the post's page when the signing is refused because the post was removed", async () => {
+    push.mockClear();
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      standing({ landed: false, removed: true }),
+    );
+    draw({ signer: refusingSigner("BAD_INPUT") });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1"));
+    expect(screen.queryByTestId("post-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+  });
+
+  it("holds the edit when the signing is refused while the last change settles", async () => {
+    serve(editablePost());
+    server.use(
+      gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })),
+      standing({ landed: false }),
+    );
+    draw({ signer: refusingSigner("BAD_INPUT") });
+    fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+    fireEvent.click(sign());
+    expect(await screen.findByTestId("postEdit.settling.line")).toBeInTheDocument();
+    expect(sign()).toBeDisabled();
+    expect(screen.queryByTestId("post-edit-bug")).toBeNull();
+    expect(screen.queryByTestId("post-edit-retry")).toBeNull();
+  });
+
+  // The bug's notice says that nothing was signed, so a refusal that does not
+  // say so keeps the line it had.
+  it.each(["STAGED_WRITE_EXPIRED", "APPROVAL_OUTCOME_UNKNOWN", "RATE_LIMITED"] as const)(
+    "never calls %s while signing a bug",
+    async (code) => {
+      serve(editablePost());
+      server.use(gqlLink.mutation("PreparePostEdit", () => HttpResponse.json({ data: editPrepared() })));
+      draw({ signer: refusingSigner(code) });
+      fireEvent.change(await screen.findByTestId("postEdit.body.words.input"), { target: { value: "x" } });
+      fireEvent.click(sign());
+      expect(await screen.findByTestId("post-edit-failed")).toBeInTheDocument();
+      expect(screen.queryByTestId("post-edit-bug")).toBeNull();
+    },
+  );
 
   it("takes the commit's place with the write rule's notice and no Retry", async () => {
     serve(editablePost());
