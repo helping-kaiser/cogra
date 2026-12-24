@@ -94,7 +94,10 @@ data class TargetStance(
      */
     val standingRaw: StancePair? = null,
     val standingRecords: Int = 0,
-    /** The fold has answered at least once; a failed read has not. */
+    /**
+     * The fold has answered, and no signing was taken on another screen since; a
+     * failed read has not. False, a pick reads the standing before it signs.
+     */
     val standingRead: Boolean = false,
     /** The shown standing counts a record still being signed. */
     val standingPending: Boolean = false,
@@ -348,6 +351,12 @@ class StanceViewModel @Inject constructor(
      */
     private val asks = mutableMapOf<StanceTarget, Ask>()
 
+    /** This holder's own signings whose announcement has not come back to it yet ([announce]). */
+    private var ownAnnounced = 0
+
+    /** The signings taken on other screens: a standing read before the last one may be behind. */
+    private var elsewhere = 0
+
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
 
@@ -375,6 +384,27 @@ class StanceViewModel @Inject constructor(
                 settling.filter { it in _state.value.targets && settled.add(it) }.forEach(::settle)
             }
         }
+        // A signing taken on another screen may have moved any standing read here
+        // (the announcement names no target): each is read again when its control
+        // comes back into view, or by the next pick before it signs.
+        viewModelScope.launch {
+            signals.signed.collect {
+                if (ownAnnounced > 0) {
+                    ownAnnounced--
+                } else {
+                    elsewhere++
+                    _state.update { state ->
+                        state.copy(targets = state.targets.mapValues { (_, it) -> it.copy(standingRead = false) })
+                    }
+                }
+            }
+        }
+    }
+
+    /** Announces a signing taken here, whose targets this holder has already moved itself. */
+    private fun announce() {
+        ownAnnounced++
+        signals.announceSigned()
     }
 
     /**
@@ -450,10 +480,10 @@ class StanceViewModel @Inject constructor(
 
     /**
      * Registers a control and reads the standing behind it. A read that
-     * ANSWERED is not asked again — a node's bundle does not change
-     * under the reader — but one that failed is, the next time the
-     * control comes back into view. Otherwise a single transport blip
-     * leaves that card a mystery button for the rest of the session.
+     * ANSWERED is not asked again until a signing is taken on another
+     * screen, but one that failed is, the next time the control comes
+     * back into view. Otherwise a single transport blip leaves that card
+     * a mystery button for the rest of the session.
      */
     fun observe(target: StanceTarget) {
         // A reader reading their own standing has a session: no borrowed
@@ -557,7 +587,7 @@ class StanceViewModel @Inject constructor(
         // The anchor refuses a hold beside an act that signs (RowSigning.md:3), a dialog's too.
         if (entry.signing || entry.asking) return
         dropAsk(target)
-        if (entry.standingRaw == null) return commitOnceRead(target, pick)
+        if (!entry.standingRead) return commitOnceRead(target, pick)
         signChecked(target, pick)
     }
 
@@ -716,11 +746,11 @@ class StanceViewModel @Inject constructor(
         val entry = _state.value.targets[target] ?: return
         if (entry.pad == PadMode.CLOSED || occupied(target, entry)) return
         if (entry.walkBackUnread && !entry.pickMoved) return askWalkBackAgain(target)
-        // A Set pressed before the standing has loaded has no landing to
-        // check yet; it waits for the read rather than skipping the (0, 0)
-        // ask, and a read that fails signs nothing (StanceControl.jsx `commitChecked`
-        // always holds the bundle).
-        if (entry.standingRaw == null) return commitOnceRead(target, entry.pick)
+        // A Set pressed before the standing has loaded, or over one another
+        // screen may have moved, has no landing to check yet; it waits for the
+        // read rather than skipping the (0, 0) ask, and a read that fails signs
+        // nothing (StanceControl.jsx `commitChecked` always holds the bundle).
+        if (!entry.standingRead) return commitOnceRead(target, entry.pick)
         signChecked(target, entry.pick)
     }
 
@@ -741,7 +771,9 @@ class StanceViewModel @Inject constructor(
             when {
                 // Another account is active: nothing ran, the control stands as it was.
                 !held -> update(target) { it.faultOf(before) }
-                read.standingRaw == null -> fail(target, Signed.Failed(refused = answer.saidNo()))
+                // Another read of it may have answered beside this one.
+                answer !is Outcome.Success && !read.standingRead ->
+                    fail(target, Signed.Failed(refused = answer.saidNo()))
                 else -> signChecked(target, pick, before)
             }
         }
@@ -898,7 +930,7 @@ class StanceViewModel @Inject constructor(
 
     /** The explicit walk-back taken: the pad closes, and the snackbar counts what it signed. */
     private suspend fun walkedBackAll(target: StanceTarget, quote: SeveranceQuote) {
-        signals.announceSigned()
+        announce()
         showPendingWalkBack(target, quote)
         update(target) {
             it.copy(
@@ -1125,7 +1157,7 @@ class StanceViewModel @Inject constructor(
      * what it left them at.
      */
     private suspend fun taken(target: StanceTarget, pick: StancePair) {
-        signals.announceSigned()
+        announce()
         // A kept vouch-back signed through its own pad is kept no longer
         // (VouchBackPad.md:49): what waited has been said.
         keptFor(target)?.let { keptPicks.drop(listOf(target), it.family) }
@@ -1192,6 +1224,7 @@ class StanceViewModel @Inject constructor(
      * labelled affordance and a folded pair on the target.
      */
     private suspend fun readStanding(target: StanceTarget): Outcome<*> {
+        val asked = elsewhere
         val outcome = stances.standing(target)
         when (outcome) {
             is Outcome.Success -> update(target) {
@@ -1200,7 +1233,8 @@ class StanceViewModel @Inject constructor(
                     standingRaw = outcome.value.raw,
                     standingRecords = outcome.value.records,
                     standingSevered = outcome.value.severed,
-                    standingRead = true,
+                    // An answer asked before another screen's signing may not count it.
+                    standingRead = asked == elsewhere,
                     standingPending = false,
                     // The pick standing on an open pad now folds onto a
                     // newer history, so the landing it shows has to
