@@ -223,6 +223,20 @@ private val TargetStance.asking: Boolean
 private val TargetStance.pickFailed: Boolean
     get() = failed && !walkBackUnread
 
+/**
+ * Whether a press of [pick] is that fault's Retry, on the pad with whatever pick it shows
+ * or on the row with the pick that was sent (RowSigning.md:41 "the same hold"). A hold
+ * over another pick's fault is an act of its own.
+ */
+private fun TargetStance.retries(pick: StancePair): Boolean =
+    pickFailed && (pad != PadMode.CLOSED || pick == (sent ?: StancePair.TapDefault))
+
+private fun Outcome<*>.saidNo(): Boolean = faultAsAnswer() is Outcome.Refused
+
+/** The write rule refused this result (`WRITE_RULE_CODES`): a notice, not a fault. */
+private fun WriteResult.rateLimited(): Boolean =
+    this is WriteResult.Refused && errors.any { it.code in WRITE_RULE_CODES }
+
 /** What a press is still reading for before its dialog can open. */
 private enum class AskKind { WALK_BACK, PICK_AT_ZERO }
 
@@ -908,8 +922,10 @@ class StanceViewModel @Inject constructor(
             when {
                 // Another account is active: nothing ran, the control stands as it was.
                 !held -> update(target) { it.faultOf(before) }
-                _state.value.targets[target]?.standingRead != true ->
+                _state.value.targets[target]?.standingRead != true -> {
+                    if (!before.retries(pick)) signing.forget(StanceSlot.Pick(target))
                     fail(target, Signed.Failed(refused = answer.saidNo()))
+                }
                 else -> signChecked(target, pick, before)
             }
         }
@@ -948,7 +964,7 @@ class StanceViewModel @Inject constructor(
     ) {
         val entry = _state.value.targets[target] ?: return
         if (isEmptySign(landing, entry.standingRecords, entry.standingSevered)) {
-            update(target) { it.copy(emptySign = EmptySignState(pick, retries = (before ?: entry).pickFailed)) }
+            update(target) { it.copy(emptySign = EmptySignState(pick, retries = (before ?: entry).retries(pick))) }
         } else {
             openSeverance(target, pick, before)
         }
@@ -1179,12 +1195,14 @@ class StanceViewModel @Inject constructor(
         viewModelScope.launch {
             val outcome = stances.severanceQuote(target)
             if (!stillAsked(target, ask)) return@launch
+            val retries = pick != null && ask.before.retries(pick)
+            if (pick != null && !retries && outcome !is Outcome.Success) signing.forget(StanceSlot.Pick(target))
             when (outcome) {
                 is Outcome.Success -> update(target) {
                     // The unread quote's fault is answered; a pick's own stands under
                     // the dialog, untouched (PadFailed.md:27).
                     it.copy(
-                        severance = SeveranceState(outcome.value, pick != null, pick, ask.before.pickFailed),
+                        severance = SeveranceState(outcome.value, pick != null, pick, retries),
                         failed = it.failed && !it.walkBackUnread,
                     )
                 }
@@ -1215,6 +1233,7 @@ class StanceViewModel @Inject constructor(
         val found = before ?: entry
         // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41).
         val retrying = found.pickFailed
+        if (!found.retries(pick)) signing.forget(StanceSlot.Pick(target))
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
@@ -1295,10 +1314,6 @@ class StanceViewModel @Inject constructor(
         if (!press.holds()) return Staging.Stood
         return Staging.Staged(graphId, stances.prepareStance(target, pick).orStop { return it }, expected)
     }
-
-    /** The write rule refused this result (`WRITE_RULE_CODES`): a notice, not a fault. */
-    private fun WriteResult.rateLimited(): Boolean =
-        this is WriteResult.Refused && errors.any { it.code in WRITE_RULE_CODES }
 
     /**
      * THE SIGNATURE IS TAKEN — and only now does the opinion move (the
@@ -1414,8 +1429,6 @@ class StanceViewModel @Inject constructor(
         }
         return outcome
     }
-
-    private fun Outcome<*>.saidNo(): Boolean = faultAsAnswer() is Outcome.Refused
 
     // The pad is left where it was: a hold that failed must not conjure a
     // pad the reader never asked for, and an open pad keeps its place.

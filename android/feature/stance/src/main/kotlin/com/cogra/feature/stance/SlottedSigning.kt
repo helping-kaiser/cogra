@@ -217,9 +217,20 @@ internal class SlottedSigning(
         // Another holder is asking in the slot, this very attempt perhaps: read now, it
         // could be retired under that signing. The fault stands, and Retry asks later.
         if (mine.asking(gesture.slot)) return Slotted.Stood
-        // Another holder asked it to its end, landed or retired. Which one is only read,
-        // as a changed gesture's is: signed again, a retired one would never answer done.
+        // Another holder asked it to its end: landed, retired, or its approval sent and not
+        // confirmed, which `SameSigning` reads as landed. Which one is only read, as a changed
+        // gesture's is: signed again, a retired one would never answer done.
         return askOwn(gesture, own, READ_ONLY)
+    }
+
+    /**
+     * The fault standing here is no longer the one this holder's attempt in [slot] stands
+     * for: its Retry is another act's, and must not be answered with that attempt. The slot
+     * remembers it, or another holder brought it to its end. One nobody else remembers
+     * ([Own.alone]) may still land, and is kept to be asked first.
+     */
+    fun forget(slot: StanceSlot) {
+        owns.entries.removeAll { it.key.second == slot && !it.value.alone }
     }
 
     private suspend fun askOwn(gesture: Gesture, own: Own, intent: String): Slotted? {
