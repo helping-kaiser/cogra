@@ -36,11 +36,11 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { EmptyState } from "@/lib/ui/empty-state";
 import type { DataNode } from "@/lib/ui/data-node";
-import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { TransportError } from "@/lib/ui/transport-error";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 
 /** The page title (copy-voice, *The list is `Your tags`*). */
@@ -184,13 +184,8 @@ export function YourTopicsView() {
         </div>
       )}
       {moreFailed && (
-        <div className="flex items-center gap-3 px-6 pt-3" role="alert">
-          <span className="text-body-medium text-error" data-testid="your-topics-more-failed">
-            {COULDNT_LOAD_MORE}
-          </span>
-          <Button testId="your-topics-more-retry" variant="text" size="sm" onClick={() => void loadMore()}>
-            Retry
-          </Button>
+        <div className="px-5">
+          <MoreFault testId="your-topics-more-failed" retryTestId="your-topics-more-retry" onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (
