@@ -115,7 +115,7 @@ data class EditGallery(
     /**
      * The gallery the edit leaves standing, or null while an upload it took is
      * unresolved — a placement names an asset id, so nothing is prepared until
-     * every id exists.
+     * every id exists. Null is NOT READY, never an edit without pictures.
      *
      * A kept placement re-states the poster it already named: an edit carries
      * the whole gallery, so a placement that came back without its cover would
@@ -141,13 +141,6 @@ data class EditGallery(
                 }
             }
         }
-
-    /**
-     * An upload is still on its way, so there is no gallery to prepare: a null
-     * [claims] is NOT READY, never an edit without pictures. A failed upload is
-     * an answer, which the gate reads.
-     */
-    val unsettled: Boolean get() = uploadsFailed == 0 && claims == null
 
     /**
      * The digests this device computed for the bytes it uploaded — the
