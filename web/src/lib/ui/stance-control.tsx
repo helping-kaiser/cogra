@@ -223,6 +223,14 @@ type Pending = {
   severed: boolean;
 };
 
+/** An act whose Retry found an earlier pick of its own taken instead: that pick, and the standing read after it. */
+type EarlierTaken = {
+  readonly kind: "earlier";
+  readonly records: number;
+  readonly pick: StancePair | null;
+  readonly standing: StanceBundle | null;
+};
+
 /**
  * What did not go through on a surface: no answer (`failed`), an answered
  * fault of the whole act (`notThrough` — FORBIDDEN, INTERNAL,
@@ -1130,6 +1138,47 @@ export function StanceControl({
   };
 
   /**
+   * WHAT IS SHOWN AS LANDED IS WHAT LANDED (PadFailed.md:57, :59: "NEVER a
+   * second pick is signed", the face "moves to the new opinion"). A Retry over a
+   * changed pick can find the first one taken, its answer lost: the seam then
+   * signs nothing and names what landed (`StanceCommit.landed`). Where the
+   * asked pick would have landed says nothing of that, so the standing is read
+   * afresh, inside the act's own flight; null where it could not be read, or
+   * the tab's account changed meanwhile. Null altogether for a commit that
+   * signed what it was asked.
+   */
+  const earlierOf = async (commit: StanceCommit, by: string | null): Promise<EarlierTaken | null> => {
+    if (commit.landed === undefined) return null;
+    const read = await data.bundle(seamTarget, { fresh: true });
+    return {
+      kind: "earlier",
+      records: commit.records,
+      pick: commit.landed[0]?.pick ?? null,
+      standing: read.kind === "success" && stillAs(by) ? read.value : null,
+    };
+  };
+
+  /**
+   * An earlier pick of `by`'s is what was taken: the surfaces close as for any
+   * taken signing, and the face and the snackbar say the standing as read.
+   * Unread, neither claims an opinion.
+   */
+  const takenEarlier = ({ records, pick: landed, standing }: EarlierTaken, by: string | null) => {
+    spend(by, records);
+    announceStanceSigned();
+    readBundle({ fresh: true });
+    if (variant !== undefined) {
+      const at = standing?.current ?? landed;
+      if (at !== null) variant.onTaken(at);
+      return;
+    }
+    if (stillAs(by)) closeSurfaces();
+    if (standing === null) return;
+    setPendingOf(by, { pair: standing.current, severed: standing.severed });
+    setSignedOf(by, signedLine(standing.current, records, standing.severed, target.label, axes));
+  };
+
+  /**
    * A signing did not go through: its own surface re-raises it. `sent` is the
    * pick that was sent, so a row's Retry asks THAT act again — the hold's
    * default after a hold, the pick after a Set whose pad was cancelled while
@@ -1301,6 +1350,8 @@ export function StanceControl({
       }
       const committed = await data.commit(seamTarget, chosen, commitSource);
       if (committed.kind === "success") {
+        const earlier = await earlierOf(committed.value, by);
+        if (earlier !== null) return earlier;
         return { kind: "taken" as const, landing, records: committed.value.records };
       }
       return { kind: refusalFault(committed) };
@@ -1310,6 +1361,9 @@ export function StanceControl({
         return;
       case "taken":
         taken(answer.landing, answer.records, by);
+        return;
+      case "earlier":
+        takenEarlier(answer, by);
         return;
       case "severs":
         // Confirmed, never refused — one record, asked over the pad.
@@ -1378,15 +1432,16 @@ export function StanceControl({
       const verdict = checked === null ? "agrees" : await checked();
       if (verdict === "differs") return { kind: "dropped" as const };
       if (verdict === "failed") return { kind: "failed" as const };
-      return answerOf(
+      const outcome =
         act.kind === "walkBack"
           ? await data.sever(seamTarget, act.shown, commitSource)
-          : await data.commit(seamTarget, act.pick, commitSource),
-      );
+          : await data.commit(seamTarget, act.pick, commitSource);
+      const earlier = outcome.kind === "success" ? await earlierOf(outcome.value, by) : null;
+      return earlier ?? answerOf(outcome);
     });
     if (answer.kind === "dropped") return;
     const onDialog = from !== "row" && stillAs(by) && dialogUpRef.current;
-    if (answer.kind !== "taken") {
+    if (answer.kind !== "taken" && answer.kind !== "earlier") {
       // On its dialog: a fault with Retry in the act's slot, or the write
       // rule's quiet line with the act dimmed and no Retry (round 21).
       if (!onDialog) raiseRow(answer.kind, by, () => void signDialogAct(act, "row", by, checked));
@@ -1397,6 +1452,10 @@ export function StanceControl({
     if (onDialog) {
       setConfirming(null);
       setEmptyAsk(null);
+    }
+    if (answer.kind === "earlier") {
+      takenEarlier(answer, by);
+      return;
     }
     if (act.kind === "pick") {
       taken(act.landing, answer.records, by);
