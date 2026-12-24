@@ -64,7 +64,6 @@ import {
   viewerField,
   type Outcome,
 } from "@/lib/api/outcome";
-import { DeviceRefusalError } from "@/lib/signing/device-refusal";
 import {
   fetchStagedWrite,
   prepareSeverance,
@@ -72,7 +71,7 @@ import {
   type StagedWriteView,
   type StanceSelector,
 } from "@/lib/api/writes-api";
-import { askAgain, firstIncomplete } from "@/lib/compose/same-signing";
+import { askAgain } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
@@ -83,7 +82,8 @@ import {
   stanceRecord,
   type Expectation,
 } from "@/lib/signing/intent";
-import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
+import type { WriteSigner } from "@/lib/signing/write-signer";
+import { commitOutcomeOf, unreadOutcome } from "./commit-outcome";
 import {
   commentPreview,
   postPreview,
@@ -454,10 +454,6 @@ export function createApolloStanceData(deps: {
   };
 
   /**
-   * Signs a prepared batch against the gesture's expectation. Every
-   * element must complete for the gesture to have happened.
-   */
-  /**
    * EVERY SIGNED GESTURE IS THE PRESSING ACCOUNT'S (auth.md "Multi-account
    * device custody"). A pad, a row or the kept picks' seal closes mid-signing
    * and the act goes on, so the tab's account can change before a prepare or
@@ -476,36 +472,14 @@ export function createApolloStanceData(deps: {
   const accountChanged = (): Outcome<never> =>
     failed(new Error("the tab's account changed before the gesture was signed"));
 
+  /**
+   * Signs a prepared batch against the gesture's expectation. Every
+   * element must complete for the gesture to have happened.
+   */
   const signAll = async (
     writes: readonly StagedWriteView[],
     expected: Expectation,
-  ): Promise<Outcome<StanceCommit>> => outcomeOf(await signer.sign(writes, expected));
-
-  /** What a batch's results say the gesture did. */
-  const outcomeOf = (results: readonly WriteResult[]): Outcome<StanceCommit> => {
-    // An expiry beside a write still undecided is not the batch's answer
-    // (same-signing.ts `faultReading`): the undecided write's is.
-    const incomplete = firstIncomplete(results);
-    // A REFUSAL KEEPS ITS CODES. The write rule's is a notice and not a
-    // fault (PadWriteRule.md, RowWriteRule.md): the control says `You can't
-    // sign right now` with no Retry, which it can only do if the refusal
-    // reaches it as one rather than as a generic failure.
-    if (incomplete !== undefined && incomplete.kind === "refused") {
-      return refused(incomplete.errors);
-    }
-    // A FAILED LEG KEEPS ITS CAUSE: an INTERNAL the server answered is read as
-    // an answer, never as no answer (NetworkError.md:13).
-    if (incomplete !== undefined && incomplete.kind === "failed") return failed(incomplete.cause);
-    if (incomplete !== undefined && incomplete.kind === "rejectedByDevice") {
-      return failed(new DeviceRefusalError(incomplete.reason));
-    }
-    if (incomplete !== undefined) {
-      return failed(
-        new Error(`staged write ${incomplete.id} did not complete: ${incomplete.kind}`),
-      );
-    }
-    return success({ records: results.length });
-  };
+  ): Promise<Outcome<StanceCommit>> => commitOutcomeOf(await signer.sign(writes, expected));
 
   /**
    * One gesture's batch, staged and signed. With an `intent` the gesture
@@ -581,9 +555,7 @@ export function createApolloStanceData(deps: {
           case "unread":
             // Nothing decided, nothing signed: the read's own fault
             // stands, and the next Retry asks again.
-            return asked.outcome.kind === "refused"
-              ? refused(asked.outcome.errors)
-              : failed(asked.outcome.kind === "failed" ? asked.outcome.cause : undefined);
+            return unreadOutcome(asked);
           case "landing":
             // The first gesture is relaying: it is what lands, and nothing
             // else is signed (SigningAfterClose.md:27). A kept batch names
@@ -595,7 +567,7 @@ export function createApolloStanceData(deps: {
                 : { records: remembered.writes.length, landed: remembered.entries },
             );
           case "signed": {
-            const outcome = outcomeOf(asked.results);
+            const outcome = commitOutcomeOf(asked.results);
             if (outcome.kind === "success") mine.forget(target);
             return outcome;
           }
