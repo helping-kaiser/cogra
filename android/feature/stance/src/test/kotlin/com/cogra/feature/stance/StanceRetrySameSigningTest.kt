@@ -123,11 +123,11 @@ class StanceRetrySameSigningTest {
         override suspend fun borrowedView() = Outcome.Success(null)
     }
 
-    private fun viewModel() = StanceViewModel(
+    private fun viewModel(signals: StanceSignals = StanceSignals()) = StanceViewModel(
         stances = stances,
         signer = WriteSigner(asked, identity),
         identity = identity,
-        signals = StanceSignals(),
+        signals = signals,
         account = account,
         keptPicks = InMemoryKeptPickStore(),
         standing = ReaderStanding(),
@@ -148,7 +148,10 @@ class StanceRetrySameSigningTest {
     private fun StanceViewModel.entry() = state.value.targets.getValue(TARGET)
 
     /** A control read and its pad opened at [pick]. */
-    private fun opened(pick: StancePair = PICK): StanceViewModel = viewModel().apply {
+    private fun opened(
+        pick: StancePair = PICK,
+        signals: StanceSignals = StanceSignals(),
+    ): StanceViewModel = viewModel(signals).apply {
         observe(TARGET)
         settle()
         onOpenPad(TARGET)
@@ -650,6 +653,62 @@ class StanceRetrySameSigningTest {
         assertThat(stances.staged).containsExactly(PICK, OTHER).inOrder()
         assertThat(host.approved).containsExactly("w1", "w2")
         assertThat(first.entry().failed).isFalse()
+    }
+
+    /**
+     * [pick]'s signing lost its answer in one holder, another holder landed it, and
+     * what stands by then ([net], [records]) makes the first one's Retry ask before it signs.
+     */
+    private fun retryThatAsks(pick: StancePair, net: StancePair, records: Int): StanceViewModel {
+        host.loseApproves = 1
+        val signals = StanceSignals()
+        val first = opened(pick, signals)
+        first.set()
+        assertThat(first.entry().failed).isTrue()
+        val second = opened(pick)
+        second.set()
+        assertThat(second.entry().confirmation).isNotNull()
+        stances.net = net
+        stances.records = records
+        signals.announceSigned()
+        settle()
+        first.set()
+        return first
+    }
+
+    // The dialog a Retry meets on its way is still that Retry (PadFailed.md:57, :59).
+    @Test
+    fun aRetryThatMeetsTheWalkBackDialogStillAsksItsOwnRecord() = runTest(dispatcher) {
+        val pick = StancePair(-0.3, -0.2)
+        stances.net = StancePair(0.6, 0.4)
+        stances.records = 1
+        val vm = retryThatAsks(pick, StancePair(0.3, 0.2), records = 2)
+        assertThat(vm.entry().severance).isNotNull()
+
+        vm.onConfirmSeverance(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(pick)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(vm.entry().severance).isNull()
+        assertThat(vm.entry().failed).isFalse()
+        assertThat(vm.entry().confirmation).isEqualTo(StancePair(0.3, 0.2))
+    }
+
+    @Test
+    fun aRetryThatMeetsTheEmptySignsDialogStillAsksItsOwnRecord() = runTest(dispatcher) {
+        stances.net = StancePair(0.3, 0.2)
+        stances.records = 1
+        val vm = retryThatAsks(StancePair.Origin, StancePair.Origin, records = 0)
+        assertThat(vm.entry().emptySign).isNotNull()
+
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.Origin)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(vm.entry().emptySign).isNull()
+        assertThat(vm.entry().failed).isFalse()
     }
 
     private companion object {
