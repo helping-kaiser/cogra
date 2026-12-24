@@ -30,7 +30,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, fallbackMessage } from "@/lib/ui/error-messages";
+import { answeredFaultLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 
 import { FormTextField } from "./form-fields";
@@ -51,7 +51,6 @@ const UNKEPT = "This device won't keep it.";
 /** YourKeyGate.md:45, Restore.md:59: a code, and no backup for it to open. */
 export const NO_BACKUP_TO_OPEN = "There's no backup on the server to open.";
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 
 /** Where a reveal that showed nothing says so: on the field, or above the commit. */
@@ -62,7 +61,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
     case "malformedCode":
       return { field: CODE_LENGTH };
     case "wrongCode":
-      return { field: WRONG_CODE };
+      return { field: WRONG_CODE_LINE };
     case "noSeed":
       return { fault: "This browser no longer holds your key." };
     case "noBackup":

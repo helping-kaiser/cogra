@@ -34,7 +34,7 @@ import { useRegistrationFlow } from "@/lib/signing/provider";
 import { keptOpinions, listKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { RESTORE_HOME, restoreOrigin } from "@/lib/ui/restore-origin";
 import { Checkbox } from "@/lib/ui2/checkbox";
 import { FormTextField } from "@/lib/ui2/form-fields";
@@ -48,7 +48,7 @@ function fieldLineOf(result: RestoreResult | null): string | null {
     case "malformedCode":
       return "A recovery code is 26 characters.";
     case "wrongCode":
-      return "That code doesn't check out.";
+      return WRONG_CODE_LINE;
     default:
       return null;
   }

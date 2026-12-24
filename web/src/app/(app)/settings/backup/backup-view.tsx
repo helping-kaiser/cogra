@@ -27,7 +27,7 @@ import { createBackupManager, type BackupManager, type PreparedBackup } from "@/
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
-import { fallbackMessage } from "@/lib/ui/error-messages";
+import { fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { pressFaultLine } from "@/lib/ui/recovery-code";
@@ -46,7 +46,6 @@ import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
 /** Enable-late from the retained seed, replace via the current code, or no key here. */
 type BackupMode = "create" | "rekey" | "none";
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 const NO_BACKUP = "There's no backup on the server to replace.";
 
@@ -141,7 +140,7 @@ export function BackupView({
         setFieldLine({ kind: "length", text: CODE_LENGTH });
         break;
       case "wrongCode":
-        setFieldLine({ kind: "wrong", text: WRONG_CODE });
+        setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
         break;
       case "noBackup":
         setFault(NO_BACKUP);

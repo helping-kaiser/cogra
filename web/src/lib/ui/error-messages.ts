@@ -26,6 +26,12 @@ export const NO_ANSWER_LINE = "That didn't send. Try again.";
 /** The next page of a list that did not arrive (copy-voice; Feed.md:25), beside its Retry. */
 export const COULDNT_LOAD_MORE = "Couldn't load more";
 
+/** A code the server or the backup did not take (Restore.md; ChangeEmailConfirm.md), on its field. */
+export const WRONG_CODE_LINE = "That code doesn't check out.";
+
+/** The caller's own sentence for a signed write refused with an empty list ({@link firstRefusalMessage}). */
+export const WRITE_REFUSED_LINE = "The server refused this write.";
+
 /** EMAIL_NOT_VERIFIED, in the same place (NetworkError.md:19; copy-voice, *Faults by code*). */
 export const UNVERIFIED_LINE = "Verify your email first — the link is in your inbox.";
 
