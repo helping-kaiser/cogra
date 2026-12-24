@@ -2169,11 +2169,11 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     sent.map((input) => (input.attachments as { mediaId: string; coverMediaId: string | null }[]).map((entry) => [entry.mediaId, entry.coverMediaId]));
 
   /** Sign held for the first face's upload, a second face in the crop, the first face landed. */
-  async function aSecondFaceInTheCrop(signer = fakeWriteSigner()) {
+  async function aSecondFaceInTheCrop() {
     const sent: Record<string, unknown>[] = [];
     prepared((input) => sent.push(input));
     const bytes = uploads();
-    const drawn = draw(comment([CLIP]), signer);
+    const drawn = draw(comment([CLIP]));
     await pickInto("comment-edit-cover-input", [picture("first.jpg")]);
     fireEvent.click(await screen.findByTestId("coverCrop.next"));
     await screen.findByTestId("commentEdit.gate");
@@ -2200,9 +2200,21 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
   });
 
-  it("the_back_arrow_lets_the_held_press_sign_the_edit_as_it_stands", async () => {
+  // jakob 2026-12-24, question 104: leaving the crop by its arrow drops the press.
+  it("the_back_arrow_drops_the_held_press", async () => {
     const { sent, signer, onSigned } = await aSecondFaceInTheCrop();
     fireEvent.click(screen.getByLabelText("Back to the edit"));
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(save()).toHaveTextContent("Sign the edit");
+    expect(save()).toBeEnabled();
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/The count changed/)).not.toBeInTheDocument();
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(covers(sent)).toEqual([[["clip-1", "up-0"]]]);
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
@@ -2214,11 +2226,10 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     const SLOW = "Still signing — the network is slow right now.";
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
-      const signing = vi.fn(() => new Promise<WriteResult>(() => {}));
-      await aSecondFaceInTheCrop(fakeWriteSigner({ signStaged: signing }));
+      await aSecondFaceInTheCrop();
       await act(() => vi.advanceTimersByTimeAsync(SLOW_NETWORK_MS + 1000));
-      fireEvent.click(screen.getByLabelText("Back to the edit"));
-      await waitFor(() => expect(signing).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByTestId("coverCrop.next"));
+      await settled();
       expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
       // From the crop's close it counts as from a press.
       await act(() => vi.advanceTimersByTimeAsync(SLOW_NETWORK_MS));

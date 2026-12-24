@@ -3668,12 +3668,28 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     await screen.findByText("That didn't send. Try again.");
   });
 
-  it("a_crop_open_over_a_held_press_left_by_its_arrow_signs_the_edit_as_it_stands", async () => {
-    const { bytes, out, ids } = await anotherPictureInTheCrop();
+  /** The held press is over with no word of it, and the edit is the author's again. */
+  async function restsUnsigned({ sent, out }: Pick<ReturnType<typeof overPictures>, "sent" | "out">) {
+    await turns();
+    expect(sent).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(sign()).toHaveTextContent("Sign the edit");
+    expect(sign()).toBeEnabled();
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+  }
+
+  // jakob 2026-12-24, question 104: leaving the crop by its arrow drops the press.
+  it("a_crop_open_over_a_held_press_left_by_its_arrow_drops_the_press", async () => {
+    const { bytes, sent, out, ids } = await anotherPictureInTheCrop();
     fireEvent.click(within(screen.getByTestId("composeCrop.header")).getByLabelText("Back to the edit"));
+    await restsUnsigned({ sent, out });
+    expect(bytes.calls()).toBe(1);
+    fireEvent.click(sign());
     await waitFor(() => expect(out.answer).not.toBeNull());
     expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
-    expect(bytes.calls()).toBe(1);
     out.answer!();
     await screen.findByText("That didn't send. Try again.");
   });
@@ -3697,6 +3713,21 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     expect(sent[0]!.attachments).toEqual([expect.objectContaining({ mediaId: "clip-1", coverMediaId: "up-1" })]);
     out.answer!();
     await screen.findByText("That didn't send. Try again.");
+  });
+
+  it("a_cover_crop_open_over_a_held_press_left_by_its_arrow_drops_the_press", async () => {
+    const bytes = uploads();
+    const { sent, out } = overPictures({ attachments: [clipAttachment()] });
+    await pickInto("post-edit-cover-input", [picture("first.jpg")]);
+    fireEvent.click(await screen.findByTestId("coverCrop.next"));
+    await screen.findByTestId("postEdit.gate");
+    fireEvent.click(sign());
+    await pickInto("post-edit-cover-input", [picture("second.jpg")]);
+    await screen.findByTestId("post-edit-cover-crop");
+    // Left while the first cover is still on its way: its landing signs nothing.
+    fireEvent.click(within(screen.getByTestId("coverCrop.header")).getByLabelText("Back to the edit"));
+    await bytes.answer("land");
+    await restsUnsigned({ sent, out });
   });
 
   it.each([
@@ -3840,10 +3871,10 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     const SLOW = "Still signing — the network is slow right now.";
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     try {
-      const { out } = await anotherPictureInTheCrop();
+      const { bytes } = await anotherPictureInTheCrop();
       await act(() => vi.advanceTimersByTimeAsync(SLOW_SIGNING_MS + 1000));
-      fireEvent.click(within(screen.getByTestId("composeCrop.header")).getByLabelText("Back to the edit"));
-      await waitFor(() => expect(out.answer).not.toBeNull());
+      fireEvent.click(screen.getByTestId("composeCrop.next"));
+      await waitFor(() => expect(bytes.calls()).toBe(2));
       expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
       // From the crop's close it counts as from a press.
       await act(() => vi.advanceTimersByTimeAsync(SLOW_SIGNING_MS));
