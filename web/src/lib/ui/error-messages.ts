@@ -79,6 +79,20 @@ export function outcomeFaultLine(outcome: Outcome<unknown>): string | null {
   return null;
 }
 
+/** The line of a call that failed: answered on the transport tier, or no answer at all. */
+export function failedCallLine(cause: unknown): string {
+  return answeredFaultLine(cause) ?? NO_ANSWER_LINE;
+}
+
+/**
+ * The line a form says above its commit once it has read the refusals it has
+ * words for: EVERY refusal left over is the not-through line, unlike
+ * {@link outcomeFaultLine}, which names it for some codes only.
+ */
+export function formFaultLine(outcome: Exclude<Outcome<unknown>, { kind: "success" }>): string {
+  return outcome.kind === "failed" ? failedCallLine(outcome.cause) : NOT_THROUGH_LINE;
+}
+
 /** The tail arms of every refusal mapper. */
 export function fallbackMessage(code: ErrorCode): string {
   switch (code) {

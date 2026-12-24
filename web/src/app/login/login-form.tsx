@@ -35,7 +35,7 @@ import { useApolloClient } from "@apollo/client/react";
 import type { ErrorCode } from "@/__generated__/graphql";
 import { APK_HREF, APK_LINE } from "@/lib/ui/apk-download";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { failedCallLine, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { logIn, type LoginGrant } from "@/lib/api/auth-api";
 import type { DeviceLockEngine, SignInLeg } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -185,7 +185,7 @@ export function LoginForm({
         if (outcome.kind === "refused") setError(outcome.errors[0].code);
         // An INTERNAL rides the errors array, so it arrives as `failed`: it
         // was answered (SignIn.md:77), only a lost request is SignIn.md:75.
-        else setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER_LINE);
+        else setFailedLine(failedCallLine(outcome.cause));
         return;
       }
       grant = outcome.value;

@@ -30,12 +30,11 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
+import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 
 import { FormTextField } from "./form-fields";
 import { InlineAction } from "./inline-action";
-import { NO_ANSWER } from "./task-page";
 import { WaitingCommit } from "./waiting-commit";
 
 /** Retained seed, seed behind the blob, or no key on this browser. */
@@ -70,7 +69,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
       return { fault: fallbackMessage(result.errors[0].code) };
     case "failed":
       // YourKeyGate.md: an INTERNAL is an answer, and only silence is no answer.
-      return { fault: answeredFaultLine(result.cause) ?? NO_ANSWER };
+      return { fault: failedCallLine(result.cause) };
   }
 }
 

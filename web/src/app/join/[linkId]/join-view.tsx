@@ -67,10 +67,10 @@ import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { carrySnackbar, carrySnackbarAcrossLoads } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { ENTRY_QUIET, EntryHeadQuiet } from "@/lib/ui/entry-head";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { NameInText } from "@/lib/ui/names";
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 import { buttonClassName } from "@/lib/ui/button";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -512,7 +512,7 @@ function ApplyForm({
       }
       case "failed":
         // Join.md:83 / :85 — an INTERNAL on the errors array was answered.
-        setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+        setFault(failedCallLine(outcome.cause));
         return;
     }
   };
