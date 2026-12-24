@@ -52,6 +52,7 @@ import com.cogra.domain.stance.StanceSlot
 import com.cogra.domain.stance.StanceStanding
 import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.stance.WRITE_RULE_CODES
+import com.cogra.domain.stance.exactSum
 import com.cogra.domain.stance.isEmptySign
 import com.cogra.domain.stance.keptFor
 import com.cogra.domain.stance.localLanding
@@ -1302,13 +1303,16 @@ class StanceViewModel @Inject constructor(
 
     private fun TargetStance.withPending(pick: StancePair): TargetStance {
         val raw = standingRaw ?: return this
-        val landed = localLanding(raw, pick)
+        // Added as the decimals they denote, as the server adds them (Exact.kt): in
+        // doubles 0.10 + 0.20 - 0.30 is not nothing, and would sign with no dialog.
+        val sum = StancePair(
+            exactSum(listOf(raw.pDirected, pick.pDirected)),
+            exactSum(listOf(raw.pInterest, pick.pInterest)),
+        )
+        val landed = localLanding(sum, StancePair.Origin)
         return copy(
             standing = landed.net,
-            standingRaw = StancePair(
-                raw.pDirected + pick.pDirected,
-                raw.pInterest + pick.pInterest,
-            ),
+            standingRaw = sum,
             standingRecords = standingRecords + 1,
             // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
             // record — this pick — said something. An empty sign never severs.
