@@ -202,11 +202,8 @@ internal class AvatarChangeSigning(
         return when (asked) {
             AskedAgain.Foreign -> stoodAs(stand, held, signing, picture)
             AskedAgain.Unchecked -> ProfileChangeOutcome.Foreign
-            is AskedAgain.Unread -> when (val read = asked.outcome.faultAsAnswer()) {
-                is Outcome.Refused -> refusalOf(read.errors)
-                // The first signing left, and no read says what became of it.
-                else -> memory.noWordBack()
-            }
+            // The first signing left, and no read says what became of it.
+            is AskedAgain.Unread -> memory.noWordBack()
             is AskedAgain.Signed -> answered(asked.results, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.
             AskedAgain.Landing -> {
@@ -277,7 +274,7 @@ internal class AvatarChangeSigning(
         picture: AvatarUpload.Done,
         profileId: String,
     ): ProfileChangeOutcome {
-        val outcome = deps.stagedWrites.whatBecameOf(results.map { it.id }, results, again?.unheard != null)
+        val outcome = deps.stagedWrites.whatBecameOf(results.map { it.stagedWriteId }, results, again?.unheard != null)
         again?.heard(outcome)
         if (outcome != ProfileChangeOutcome.Taken) return outcome
         again?.forget()
