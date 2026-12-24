@@ -176,7 +176,10 @@ class ReplySealBugNoticeTest {
         compose.onNodeWithTag("reply_retry").assert(hasTextExactly("Retry"))
         compose.onNodeWithTag("reply_sign").assertDoesNotExist()
         compose.onNodeWithTag("reply_problem").assertDoesNotExist()
-        compose.onNodeWithText("Well answered").assertExists()
+        // Everything above the foot stays as it was, the words kept for the Retry.
+        compose.onNodeWithTag("reply_seal_stance").assertExists()
+        compose.onNodeWithTag("reply_seal_back").assertExists()
+        assertThat(viewModel.state.value.body).isEqualTo("Well answered")
     }
 
     // ReplySeal.md:19, NetworkError.md:5.
