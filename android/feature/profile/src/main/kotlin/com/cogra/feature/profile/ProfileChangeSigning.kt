@@ -123,7 +123,10 @@ internal class ProfileChangeSigning(
         progress.kept(kept)
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // signed (ProfileEditSeal.md:65; the post edit's twin check).
-        if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
+        if (identity.actorSeed() == null) {
+            val asked = batch?.takeIf { unheard } ?: return ProfileChangeOutcome.KeyAbsent
+            return withoutTheKey(asked.map { it.id }, deps, progress)
+        }
         val prepared = batch ?: run {
             prepare(repository)?.let { return it }
             // The account may have changed while the prepare ran.
@@ -145,16 +148,39 @@ internal class ProfileChangeSigning(
                 signer.sign(prepared, expected).also { signedOnce = true }
             }
         } catch (_: NoActorKeyException) {
-            // The key went between the press and the signing: nothing was signed.
-            return ProfileChangeOutcome.KeyAbsent
+            // The key went between the press and the signing: nothing was signed now, and a
+            // first signing that may land is still asked after.
+            return if (unheard) {
+                withoutTheKey(prepared.map { it.id }, deps, progress)
+            } else {
+                ProfileChangeOutcome.KeyAbsent
+            }
         }
-        val outcome = stagedWrites.whatBecameOf(prepared.map { it.id }, results, unheard)
+        concluded(stagedWrites.whatBecameOf(prepared.map { it.id }, results, unheard), signing, deps)
+    }
+
+    /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */
+    private suspend fun withoutTheKey(
+        ids: List<String>,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
+        progress.staged(ids, kept)
+        val signing = deps.head.begin()
+        return concluded(deps.stagedWrites.askedWithoutTheKey(ids), signing, deps)
+    }
+
+    /** What the signing came to: whether a word is still owed and, taken, the change laid over the head. */
+    private suspend fun concluded(
+        outcome: ProfileChangeOutcome,
+        signing: SignedProfile.Signing,
+        deps: ProfileChangeDeps,
+    ): ProfileChangeOutcome {
         unheard = outcome == ProfileChangeOutcome.NoWordBack
-        if (outcome != ProfileChangeOutcome.Taken) return outcome
         // Taken: the profile shows the change from the return's first frame
         // (ProfileEditSeal.md:45) — exactly the fields it set.
-        head.lay(signing, profileId, fields)
-        ProfileChangeOutcome.Taken
+        if (outcome == ProfileChangeOutcome.Taken) deps.head.lay(signing, profileId, fields)
+        return outcome
     }
 }
 

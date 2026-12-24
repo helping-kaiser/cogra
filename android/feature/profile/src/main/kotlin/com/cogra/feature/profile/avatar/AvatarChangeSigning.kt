@@ -42,6 +42,7 @@ import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeProgress
 import com.cogra.feature.profile.Stand
 import com.cogra.feature.profile.StillPressing
+import com.cogra.feature.profile.askedWithoutTheKey
 import com.cogra.feature.profile.outcomeOfUntaken
 import com.cogra.feature.profile.refusalOf
 import com.cogra.feature.profile.standOf
@@ -146,13 +147,21 @@ internal class AvatarChangeSigning(
         if (!pressing.holds() || again?.owns(held) != true) return ProfileChangeOutcome.NoWordBack
         progress.staged(held.attempt.writes, held.kept)
         val expected = held.kept.expectation() ?: return ProfileChangeOutcome.NoWordBack
+        val picture = held.picture() ?: return ProfileChangeOutcome.NoWordBack
         val signing = deps.head.begin()
+        val ids = held.attempt.writes
         val results = try {
-            deps.signer.signAgain(held.attempt.writes, expected)
+            if (deps.identity.actorSeed() == null) null else deps.signer.signAgain(ids, expected)
         } catch (_: NoActorKeyException) {
-            return ProfileChangeOutcome.KeyAbsent
+            null
         }
-        return answered(results, signing, held.picture() ?: return ProfileChangeOutcome.NoWordBack, held.attempt.node)
+        // The key gone, the server is asked all the same: its notice only once a signing is owed.
+        val outcome = if (results == null) {
+            deps.stagedWrites.askedWithoutTheKey(ids)
+        } else {
+            deps.stagedWrites.whatBecameOf(ids, results, unheard = true)
+        }
+        return concluded(outcome, signing, picture, held.attempt.node)
     }
 
     /** What a row keeps of this change so far: the framed bytes, and the asset once up. */
@@ -274,7 +283,17 @@ internal class AvatarChangeSigning(
         picture: AvatarUpload.Done,
         profileId: String,
     ): ProfileChangeOutcome {
-        val outcome = deps.stagedWrites.whatBecameOf(results.map { it.stagedWriteId }, results, again?.unheard != null)
+        val outcome = deps.stagedWrites.whatBecameOf(results.map { it.stagedWriteId }, results, unheard = false)
+        return concluded(outcome, signing, picture, profileId)
+    }
+
+    /** What the signing came to: whether a word is still owed and, taken, the picture laid. */
+    private suspend fun concluded(
+        outcome: ProfileChangeOutcome,
+        signing: SignedProfile.Signing,
+        picture: AvatarUpload.Done,
+        profileId: String,
+    ): ProfileChangeOutcome {
         again?.heard(outcome)
         if (outcome != ProfileChangeOutcome.Taken) return outcome
         again?.forget()

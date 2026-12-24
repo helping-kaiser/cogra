@@ -75,3 +75,16 @@ internal suspend fun WriteRepository.whatBecameOf(
         Stand.NotTaken -> answered
     }
 }
+
+/**
+ * A Retry over no word back with the key gone from this device: asking the server
+ * needs none, so it is asked first, and the key's notice stands only once a
+ * signing is owed. Nothing is sent.
+ */
+internal suspend fun WriteRepository.askedWithoutTheKey(ids: List<String>): ProfileChangeOutcome =
+    when (standOf(ids)) {
+        Stand.Taken -> ProfileChangeOutcome.Taken
+        Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
+        Stand.Gone -> ProfileChangeOutcome.Expired
+        Stand.NotTaken -> ProfileChangeOutcome.KeyAbsent
+    }
