@@ -1,17 +1,3 @@
-  // Held from the press until its signing answers: `signing` stands only once
-  // the key has been read, and a second press before that would sign twice.
-  const pressing = useRef(false);
-  const press = async () => {
-    // Refuses a second press until the signing answers; never dims.
-    if (signing || gateShut || pressing.current) return;
-    pressing.current = true;
-    try {
-      await signOnce();
-    } finally {
-      pressing.current = false;
-    }
-  };
-  const signOnce = async () => {
 "use client";
 
 // The profile's "What you sign" moment — one drawing behind both of the
@@ -192,9 +178,20 @@ export function ChangeSeal({
   // A failed or refused upload is the one thing that disables the commit.
   const gateShut = gate !== null && gate.reading !== "uploading";
 
+  // Held from the press until its signing answers: `signing` stands only once
+  // the key has been read, and a second press before that would sign twice.
+  const pressing = useRef(false);
   const press = async () => {
     // Refuses a second press until the signing answers; never dims.
-    if (signing || gateShut) return;
+    if (signing || gateShut || pressing.current) return;
+    pressing.current = true;
+    try {
+      await signOnce();
+    } finally {
+      pressing.current = false;
+    }
+  };
+  const signOnce = async () => {
     if (!(await hasKey())) {
       setFoot({ kind: "keyAbsent" });
       return;
