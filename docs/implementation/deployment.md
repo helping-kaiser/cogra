@@ -874,9 +874,10 @@ sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|leg
 
 `delete` reads the account's full handle from standard input, so the
 container needs its input attached (`-i`). Without it the command
-prints its question, reads nothing and ends with `nothing changed: that
-is not the account's handle`. The line is pasted alone: a line pasted
-with it is read as the answer. `show` with the id that `delete` prints
+prints its question and ends with `nothing changed: no answer could be
+read`. The question waits five minutes for its answer, then the command
+ends with nothing changed. The line is pasted alone: a line pasted with
+it is read as the answer. `show` with the id that `delete` prints
 says when the server has finished; the handle then finds no account.
 
 The command and the API are one image. `delete` is run only once
