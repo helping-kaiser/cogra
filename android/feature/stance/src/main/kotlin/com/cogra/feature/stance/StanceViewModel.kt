@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.domain.AccountState
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReaderStanding
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.repo.BorrowedStanceRepository
 import com.cogra.domain.repo.StanceRepository
@@ -34,6 +35,7 @@ import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.SameSigning
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.answeredNo
 import com.cogra.domain.signing.severance
 import com.cogra.domain.signing.stanceRecord
 import com.cogra.domain.stance.BorrowedStance
@@ -587,6 +589,7 @@ class StanceViewModel @Inject constructor(
                 pick = at,
                 landing = it.landingFor(at),
                 failed = false,
+                refused = false,
                 writeRule = false,
             )
         }
@@ -616,13 +619,13 @@ class StanceViewModel @Inject constructor(
 
     private fun commitOnceRead(target: StanceTarget) {
         if (_state.value.targets[target]?.busy == true) return
-        update(target) { it.copy(busy = true, failed = false) }
+        update(target) { it.copy(busy = true, failed = false, refused = false) }
         viewModelScope.launch {
-            readStanding(target)
+            val answer = readStanding(target)
             val read = _state.value.targets[target] ?: return@launch
             update(target) { it.copy(busy = false) }
             when {
-                read.standingRaw == null -> fail(target, needsKey = false)
+                read.standingRaw == null -> fail(target, Signed.Failed(refused = answer.saidNo()))
                 read.pad != PadMode.CLOSED -> onCommit(target)
             }
         }
@@ -671,7 +674,9 @@ class StanceViewModel @Inject constructor(
                 // The write rule's no is a notice (EmptySignConfirm.md, round 21):
                 // the act dims and no Retry is offered.
                 Signed.WriteRule -> update(target) { it.copy(emptySign = EmptySignState(writeRule = true)) }
-                is Signed.Failed -> update(target) { it.copy(emptySign = EmptySignState(failed = true)) }
+                is Signed.Failed -> update(target) {
+                    it.copy(emptySign = EmptySignState(failed = true, refused = signed.refused))
+                }
                 Signed.Stood -> update(target) { it.copy(emptySign = it.emptySign?.let { open }) }
             }
         }
@@ -702,7 +707,7 @@ class StanceViewModel @Inject constructor(
     fun onConfirmSeverance(target: StanceTarget) {
         val open = _state.value.targets[target]?.severance ?: return
         if (open.working || open.writeRule) return
-        update(target) { it.copy(severance = open.copy(working = true, failed = false)) }
+        update(target) { it.copy(severance = open.copy(working = true, failed = false, refused = false)) }
         // THE PICK ROUTE SIGNS EXACTLY ONE RECORD — the pick itself (jakob
         // 2026-10-05, P5; StanceControl.jsx `commitChecked`): it nets the
         // bundle to (0, 0) as an ordinary opinion would, and the dialog stays
@@ -716,9 +721,9 @@ class StanceViewModel @Inject constructor(
         // walk-back's batch again (SeveranceConfirm.md:33 "Walk it back reads Retry").
         pressed {
             val quote = open.quote
-            when (signWalkBack(target, quote, retrying = open.failed)) {
+            when (val signed = signWalkBack(target, quote, retrying = open.failed)) {
                 Signed.WriteRule -> severanceWriteRule(target)
-                is Signed.Failed -> failSeverance(target)
+                is Signed.Failed -> failSeverance(target, signed.refused)
                 Signed.Done, is Signed.Landed -> walkedBackAll(target, quote.records)
                 Signed.Stood -> standSeverance(target, open)
             }
@@ -731,7 +736,7 @@ class StanceViewModel @Inject constructor(
             Signed.Done -> taken(target, pick)
             is Signed.Landed -> taken(target, signed.first)
             Signed.WriteRule -> severanceWriteRule(target)
-            is Signed.Failed -> failSeverance(target)
+            is Signed.Failed -> failSeverance(target, signed.refused)
             Signed.Stood -> standSeverance(target, open)
         }
     }
@@ -767,24 +772,19 @@ class StanceViewModel @Inject constructor(
     private suspend fun signWalkBack(target: StanceTarget, quote: SeveranceQuote, retrying: Boolean): Signed {
         val press = signing.press(retrying) ?: return Signed.Stood
         val slotted = signing.sign(StanceSlot.WalkBack(target), severanceIntent(target), press) {
-            val graphId = (stances.targetGraphId(target) as? Outcome.Success)?.value
-                ?: return@sign Staging.Unreachable
+            val graphId = stances.targetGraphId(target).orStop { return@sign it }
             val expected = Expectation(
                 writes = emptyList(),
                 netting = listOf(severance(graphId, quote.raw.pDirected, quote.raw.pInterest, quote.records)),
             )
             if (!press.holds()) return@sign Staging.Stood
-            when (val outcome = stances.prepareSeverance(target)) {
-                is Outcome.Success -> Staging.Staged(graphId, outcome.value, expected)
-                is Outcome.Refused -> Staging.Refused(outcome.errors)
-                is Outcome.Failed -> Staging.Unreachable
-            }
+            Staging.Staged(graphId, stances.prepareSeverance(target).orStop { return@sign it }, expected)
         }
         return when (slotted) {
             is Slotted.Answered -> when {
                 slotted.results.any { it.rateLimited() } -> Signed.WriteRule
                 WriteResult.allDone(slotted.results) -> Signed.Done
-                else -> Signed.Failed(needsKey = false)
+                else -> Signed.Failed(refused = slotted.results.answeredNo())
             }
             is Slotted.Landing -> Signed.Done
             else -> signedOf(slotted, needsKey = false)
@@ -797,11 +797,11 @@ class StanceViewModel @Inject constructor(
         is Slotted.Refused -> if (slotted.errors.any { it.code in WRITE_RULE_CODES }) {
             Signed.WriteRule
         } else {
-            Signed.Failed(needsKey = false)
+            Signed.Failed(refused = true)
         }
         Slotted.NoKey -> Signed.Failed(needsKey = needsKey)
         Slotted.Stood -> Signed.Stood
-        Slotted.Unreachable, is Slotted.Answered, is Slotted.Landing -> Signed.Failed(needsKey = false)
+        Slotted.Unreachable, is Slotted.Answered, is Slotted.Landing -> Signed.Failed()
     }
 
     /** Puts the first-ever open's line on [target]'s open pad and spends it. */
@@ -817,7 +817,7 @@ class StanceViewModel @Inject constructor(
                 is Outcome.Success -> update(target) {
                     it.copy(severance = SeveranceState(outcome.value, fromPick = fromPick))
                 }
-                else -> update(target) { it.copy(failed = true) }
+                else -> update(target) { it.copy(failed = true, refused = outcome.saidNo()) }
             }
         }
     }
@@ -834,7 +834,7 @@ class StanceViewModel @Inject constructor(
         // A press while the fault stands is its Retry (PadFailed.md:3, RowSigning.md:23).
         val retrying = entry?.failed == true
         // The act sent, kept for the row's Retry once its pad is gone.
-        update(target) { it.copy(busy = true, failed = false, needsKey = false, sent = pick) }
+        update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
             when (val signed = sign(target, pick, retrying)) {
                 Signed.Done -> taken(target, pick)
@@ -843,10 +843,12 @@ class StanceViewModel @Inject constructor(
                 // behaviour (#676); PadFailed.md:15 says Retry signs the pick
                 // the pad shows, which a landing first pick cannot.
                 is Signed.Landed -> taken(target, signed.first)
-                is Signed.Failed -> fail(target, needsKey = signed.needsKey)
+                is Signed.Failed -> fail(target, signed)
                 Signed.WriteRule -> update(target) { it.copy(busy = false, writeRule = true) }
                 // Another account is active: nothing ran, the control stands as it was.
-                Signed.Stood -> update(target) { it.copy(busy = false, failed = retrying) }
+                Signed.Stood -> update(target) {
+                    it.copy(busy = false, failed = retrying, refused = retrying && entry?.refused == true)
+                }
             }
         }
     }
@@ -858,7 +860,8 @@ class StanceViewModel @Inject constructor(
         /** A changed pick found the first one approved: [first] is what lands. */
         data class Landed(val first: StancePair) : Signed
 
-        data class Failed(val needsKey: Boolean) : Signed
+        /** [refused]: the server or the signer on this device answered no (PadFailed.md:73). */
+        data class Failed(val needsKey: Boolean = false, val refused: Boolean = false) : Signed
 
         /** The write rule refused it — a notice, not a fault. */
         data object WriteRule : Signed
@@ -883,7 +886,7 @@ class StanceViewModel @Inject constructor(
             is Slotted.Answered -> when {
                 WriteResult.allDone(slotted.results) -> Signed.Done
                 slotted.results.any { it.rateLimited() } -> Signed.WriteRule
-                else -> Signed.Failed(needsKey = false)
+                else -> Signed.Failed(refused = slotted.results.answeredNo())
             }
             is Slotted.Landing -> slotted.first.pick?.let { Signed.Landed(it) } ?: Signed.Done
             // A husk device: the write waits on the reader restoring the key,
@@ -897,17 +900,10 @@ class StanceViewModel @Inject constructor(
      * toward the node the standing read named (Intent.kt).
      */
     private suspend fun stagePick(target: StanceTarget, pick: StancePair, press: StancePress): Staging {
-        val graphId = when (val read = stances.targetGraphId(target)) {
-            is Outcome.Success -> read.value
-            else -> return Staging.Unreachable
-        }
+        val graphId = stances.targetGraphId(target).orStop { return it }
         val expected = Expectation(listOf(stanceRecord(graphId, pick.pDirected, pick.pInterest)))
         if (!press.holds()) return Staging.Stood
-        return when (val outcome = stances.prepareStance(target, pick)) {
-            is Outcome.Success -> Staging.Staged(graphId, outcome.value, expected)
-            is Outcome.Refused -> Staging.Refused(outcome.errors)
-            is Outcome.Failed -> Staging.Unreachable
-        }
+        return Staging.Staged(graphId, stances.prepareStance(target, pick).orStop { return it }, expected)
     }
 
     /** The write rule refused this result (`WRITE_RULE_CODES`): a notice, not a fault. */
@@ -986,8 +982,9 @@ class StanceViewModel @Inject constructor(
      * records is no standing at all, which is the difference between the
      * labelled affordance and a folded pair on the target.
      */
-    private suspend fun readStanding(target: StanceTarget) {
-        when (val outcome = stances.standing(target)) {
+    private suspend fun readStanding(target: StanceTarget): Outcome<*> {
+        val outcome = stances.standing(target)
+        when (outcome) {
             is Outcome.Success -> update(target) {
                 it.copy(
                     standing = outcome.value.net.takeIf { _ -> outcome.value.records > 0 },
@@ -1007,26 +1004,31 @@ class StanceViewModel @Inject constructor(
             // asked again when the control next comes into view.
             else -> Unit
         }
+        return outcome
     }
+
+    private fun Outcome<*>.saidNo(): Boolean = faultAsAnswer() is Outcome.Refused
 
     // The pad is left where it was: a hold that failed must not conjure a
     // pad the reader never asked for, and an open pad keeps its place.
     // A pending standing does not survive it — the write did not keep
     // the promise the pending answer made, so the fold is asked again.
-    private fun fail(target: StanceTarget, needsKey: Boolean) {
+    private fun fail(target: StanceTarget, signed: Signed.Failed) {
         val pending = _state.value.targets[target]?.standingPending == true
-        update(target) { it.copy(busy = false, failed = true, needsKey = needsKey) }
-        if (needsKey) _state.update { it.copy(keyAbsent = true) }
+        update(target) {
+            it.copy(busy = false, failed = true, refused = signed.refused, needsKey = signed.needsKey)
+        }
+        if (signed.needsKey) _state.update { it.copy(keyAbsent = true) }
         if (pending) viewModelScope.launch { readStanding(target) }
     }
 
-    private fun failSeverance(target: StanceTarget) = update(target) {
-        it.copy(severance = it.severance?.copy(working = false, failed = true))
+    private fun failSeverance(target: StanceTarget, refused: Boolean) = update(target) {
+        it.copy(severance = it.severance?.copy(working = false, failed = true, refused = refused))
     }
 
     /** The write rule's no on the walk-back: the dialog stays, the act dims, no Retry (round 21, ask 15). */
     private fun severanceWriteRule(target: StanceTarget) = update(target) {
-        it.copy(severance = it.severance?.copy(working = false, failed = false, writeRule = true))
+        it.copy(severance = it.severance?.copy(working = false, failed = false, refused = false, writeRule = true))
     }
 
     private fun update(target: StanceTarget, block: (TargetStance) -> TargetStance) {

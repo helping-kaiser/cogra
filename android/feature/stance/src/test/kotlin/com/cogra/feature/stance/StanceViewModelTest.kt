@@ -1111,7 +1111,7 @@ class StanceViewModelTest {
         vm.onConfirmEmptySign(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(entry(vm).emptySign).isEqualTo(EmptySignState(failed = true))
+        assertThat(entry(vm).emptySign).isEqualTo(EmptySignState(failed = true, refused = true))
         assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
         assertThat(entry(vm).confirmation).isNull()
     }

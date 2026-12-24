@@ -289,7 +289,7 @@ class KeptPicksViewModelTest {
     @Test
     fun seal37_anyOtherRefusalIsTheBugNotice() = runTest(dispatcher) {
         keepThree()
-        stances.refusals[POST] = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no", null)))
+        stances.refusals[POST] = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no", listOf("target"))))
         val vm = viewModel()
         idle()
         vm.onSignThem()

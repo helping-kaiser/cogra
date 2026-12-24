@@ -28,6 +28,7 @@
 package com.cogra.core.designsystem
 
 import android.view.HapticFeedbackConstants
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -1411,7 +1412,7 @@ private fun PadFoot(
         state.keyAbsent -> KeyAbsentNotice(testTagPrefix, state.noBackup, onKeepPending)
         state.writeRule -> WriteRuleNotice(onCancel, testTagPrefix, padNode)
         else -> {
-            if (state.failed) PadFault(state.needsKey, testTagPrefix)
+            if (state.failed) PadFault(state.needsKey, state.refused, testTagPrefix)
             PadCommitRow(
                 state = state,
                 explaining = explaining,
@@ -1674,19 +1675,24 @@ internal fun KeyAbsentNotice(testTagPrefix: String, noBackup: Boolean, onKeepPen
     }
 }
 
+/** No answer and an answered no have their own words on the pad and both its dialogs (PadFailed.md:3, :73). */
+@StringRes
+internal fun stanceFaultLine(refused: Boolean): Int =
+    if (refused) R.string.stance_pad_refused else R.string.stance_pad_failed
+
 /**
- * The fault above the commit row (PadFailed.md): `That didn't send. Try again.`,
+ * The fault above the commit row (PadFailed.md): its line by what answered,
  * announced as an alert — the master's `TransportError`, a block-wide line at
  * body-medium in the failure ink (TransportError.jsx:18-27).
  */
 @Composable
-private fun PadFault(needsKey: Boolean, testTagPrefix: String) {
+private fun PadFault(needsKey: Boolean, refused: Boolean, testTagPrefix: String) {
     if (needsKey) {
         StanceFailure(testTagPrefix)
         return
     }
     Text(
-        text = stringResource(R.string.stance_pad_failed),
+        text = stringResource(stanceFaultLine(refused)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier

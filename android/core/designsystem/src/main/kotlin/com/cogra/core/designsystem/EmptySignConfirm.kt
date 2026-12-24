@@ -117,7 +117,7 @@ private fun EmptySignBody(prompt: EmptySignPrompt, target: String, vouchIn: Bool
         // line, and `Retry` in the act's slot.
         if (prompt.failed) {
             Text(
-                text = stringResource(R.string.stance_pad_failed),
+                text = stringResource(stanceFaultLine(prompt.refused)),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .semantics { liveRegion = LiveRegionMode.Assertive }

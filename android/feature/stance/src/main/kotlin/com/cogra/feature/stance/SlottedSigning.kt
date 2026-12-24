@@ -26,6 +26,7 @@ package com.cogra.feature.stance
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.UserError
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.signing.AskedAgain
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.NoActorKeyException
@@ -50,7 +51,7 @@ internal sealed interface Staging {
         val entries: List<KeptPick>? = null,
     ) : Staging
 
-    /** A prepare was refused; its codes say whether the write rule said no. */
+    /** A read or a prepare was refused; its codes say whether the write rule said no. */
     data class Refused(val errors: List<UserError>) : Staging
 
     /** A read or a prepare did not answer. */
@@ -58,6 +59,16 @@ internal sealed interface Staging {
 
     /** The pressing account is no longer the active one. */
     data object Stood : Staging
+}
+
+/**
+ * What a read or a prepare answered, or [stop] with why nothing was staged: a
+ * server fault is an answer, never a missing one (NetworkError.md:5).
+ */
+internal inline fun <T> Outcome<T>.orStop(stop: (Staging) -> Nothing): T = when (val told = faultAsAnswer()) {
+    is Outcome.Success -> told.value
+    is Outcome.Refused -> stop(Staging.Refused(told.errors))
+    is Outcome.Failed -> stop(Staging.Unreachable)
 }
 
 /** What a slotted gesture came to. */
@@ -162,7 +173,7 @@ internal class SlottedSigning(
                     AskedAgain.Unchecked -> return Slotted.Unreachable
                     // Nothing decided, nothing signed: the read's own fault
                     // stands, and the next Retry asks again.
-                    is AskedAgain.Unread -> return when (val read = asked.outcome) {
+                    is AskedAgain.Unread -> return when (val read = asked.outcome.faultAsAnswer()) {
                         is Outcome.Refused -> Slotted.Refused(read.errors)
                         else -> Slotted.Unreachable
                     }

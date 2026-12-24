@@ -285,6 +285,7 @@ internal fun TargetStance.toControlState(
     },
     busy = busy,
     failed = failed,
+    refused = refused,
     needsKey = needsKey,
     inputMode = when (inputMode) {
         StanceInputMode.PAD -> StanceInputSurface.PAD
@@ -301,13 +302,19 @@ internal fun TargetStance.toControlState(
             fromPick = it.fromPick,
             working = it.working,
             failed = it.failed,
+            refused = it.refused,
             pick = pick.toPoint().takeIf { _ -> it.fromPick },
             bundleRecords = it.quote.bundleRecords,
             writeRule = it.writeRule,
         )
     },
     emptySign = emptySign?.let {
-        EmptySignPrompt(working = it.working, failed = it.failed, writeRule = it.writeRule)
+        EmptySignPrompt(
+            working = it.working,
+            failed = it.failed,
+            refused = it.refused,
+            writeRule = it.writeRule,
+        )
     },
     coaching = coaching,
     confirmation = confirmation?.toPoint(),
