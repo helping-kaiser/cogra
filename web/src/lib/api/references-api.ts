@@ -30,6 +30,7 @@ import {
 import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { isQueryable, targetView } from "@/lib/references/normalize";
 import { fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
+import { readToEnd } from "./pagination";
 import { stagedFromPrepared, type StagedWriteView } from "./writes-api";
 
 /** How many candidates one lookup asks for. */
@@ -180,9 +181,6 @@ export type CitingTarget = NonNullable<
 /** One standing citation of this node: a cited-by row. */
 export type CitingArtifactView = CitingArtifact<CitingTarget | null>;
 
-/** How many pages the whole set may take before the read gives up (100 apiece). */
-const MAX_PAGES = 50;
-
 /**
  * Everything that cites a node, newest first — one row per standing
  * citation, however many records it took, and none for a withdrawn one
@@ -199,24 +197,20 @@ export async function fetchCitingArtifacts(
   client: ApolloClient,
   nodeId: string,
 ): Promise<Outcome<readonly CitingArtifactView[]>> {
-  const records: ReferenceRecord<CitingTarget | null>[] = [];
-  let after: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const fetched = await fetchOutcome(() =>
+  const read = await readToEnd((after) =>
+    fetchOutcome(() =>
       client.query({
         query: CitingRecordsDocument,
         variables: { id: nodeId, after },
         fetchPolicy: "network-only",
       }),
-    );
-    if (fetched.kind !== "success") return fetched;
-    const connection = fetched.value.records;
-    for (const { node } of connection.edges) {
-      records.push({ ...node, targetId: node.targetId ?? node.id, target: node.target ?? null });
-    }
-    if (!connection.pageInfo.hasNextPage) break;
-    after = connection.pageInfo.endCursor ?? null;
-    if (after === null) break;
-  }
+    ).then((fetched) => (fetched.kind === "success" ? success(fetched.value.records) : fetched)),
+  );
+  if (read.kind !== "success") return read;
+  const records: ReferenceRecord<CitingTarget | null>[] = read.value.map(({ node }) => ({
+    ...node,
+    targetId: node.targetId ?? node.id,
+    target: node.target ?? null,
+  }));
   return success(foldCitingArtifacts(records));
 }
