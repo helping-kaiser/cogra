@@ -102,6 +102,8 @@ internal class AvatarChangeSigning(
             is Outcome.Refused -> return ProfileChangeOutcome.NotThrough
             is Outcome.Failed -> return ProfileChangeOutcome.Offline
         }
+        // Read after a switch the profile is another account's: never this row's fields.
+        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
         val profileId = profile.id
         val sent = restated(profile, picture)
         // What is sent to prepare is the row's before it is sent: a prepare
