@@ -85,6 +85,12 @@ class StanceRetrySameSigningTest {
         /** Holds the next prepare open until completed, then lets every later one through. */
         var gate: CompletableDeferred<Unit>? = null
 
+        var standingFails = false
+        var quoteFails = false
+
+        /** Holds the walk-back's quotes open. */
+        var quoteGate: CompletableDeferred<Unit>? = null
+
         override suspend fun prepareStance(target: StanceTarget, pick: StancePair): Outcome<List<PreparedWriteView>> {
             gate?.let {
                 gate = null
@@ -96,10 +102,16 @@ class StanceRetrySameSigningTest {
         }
 
         override suspend fun standing(target: StanceTarget, includePending: Boolean): Outcome<StanceStanding> =
-            Outcome.Success(StanceStanding(target, net, net, records, includePending, false))
+            if (standingFails) {
+                Outcome.Failed(IllegalStateException("offline"))
+            } else {
+                Outcome.Success(StanceStanding(target, net, net, records, includePending, false))
+            }
 
-        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> =
-            Outcome.Success(
+        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> {
+            quoteGate?.await()
+            if (quoteFails) return Outcome.Failed(IllegalStateException("offline"))
+            return Outcome.Success(
                 SeveranceQuote(
                     target = target,
                     standing = net,
@@ -109,6 +121,7 @@ class StanceRetrySameSigningTest {
                     bundleRecords = records,
                 ),
             )
+        }
 
         override suspend fun prepareSeverance(target: StanceTarget): Outcome<List<PreparedWriteView>> {
             severanceCalls += 1
@@ -709,6 +722,165 @@ class StanceRetrySameSigningTest {
         assertThat(host.approved).containsExactly("w1")
         assertThat(vm.entry().emptySign).isNull()
         assertThat(vm.entry().failed).isFalse()
+    }
+
+    // -- An attempt is asked by the Retry of the fault it stands for, never by another act's --
+
+    /**
+     * One holder's [PICK] lost its approval's answer, and another holder landed it since:
+     * nothing is left in the slot, and the first one's fault still stands on its open pad.
+     */
+    private fun landedElsewhere(signals: StanceSignals = StanceSignals()): StanceViewModel {
+        host.loseApproves = 1
+        val first = opened(signals = signals)
+        first.set()
+        assertThat(first.entry().failed).isTrue()
+        val second = opened()
+        second.set()
+        assertThat(second.entry().confirmation).isNotNull()
+        return first
+    }
+
+    /** The pad closed and opened again at [OTHER]: no fault stands on it. */
+    private fun StanceViewModel.reopenedAtOther() {
+        onDismissPad(TARGET)
+        onOpenPad(TARGET)
+        onPick(TARGET, OTHER)
+        assertThat(entry().failed).isFalse()
+    }
+
+    /** Set pressed while the standing has to be read again and cannot be. */
+    private fun StanceViewModel.setUnread(signals: StanceSignals) {
+        signals.announceSigned()
+        settle()
+        stances.standingFails = true
+        set()
+        assertThat(entry().failed).isTrue()
+        stances.standingFails = false
+    }
+
+    @Test
+    fun aNewPickThatFailedOnItsReadIsSignedByItsRetry() = runTest(dispatcher) {
+        val signals = StanceSignals()
+        val vm = landedElsewhere(signals)
+        vm.reopenedAtOther()
+        vm.setUnread(signals)
+
+        vm.set()
+
+        assertThat(stances.staged).containsExactly(PICK, OTHER).inOrder()
+        assertThat(host.approved).containsExactly("w1", "w2").inOrder()
+        assertThat(vm.entry().failed).isFalse()
+    }
+
+    @Test
+    fun aNewPickThatFailedOnItsQuoteIsSignedByItsRetry() = runTest(dispatcher) {
+        stances.net = StancePair(-0.6, 0.1)
+        stances.records = 1
+        val vm = landedElsewhere()
+        vm.reopenedAtOther()
+        stances.quoteFails = true
+        vm.set()
+        assertThat(vm.entry().failed).isTrue()
+        stances.quoteFails = false
+
+        vm.set()
+        vm.onConfirmSeverance(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(PICK, OTHER).inOrder()
+        assertThat(host.approved).containsExactly("w1", "w2").inOrder()
+    }
+
+    @Test
+    fun aHoldOverAnotherPicksFaultSignsTheHoldsPick() = runTest(dispatcher) {
+        val vm = landedElsewhere()
+        vm.onDismissPad(TARGET)
+
+        vm.onHoldDefault(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(PICK, StancePair.TapDefault).inOrder()
+        assertThat(host.approved).containsExactly("w1", "w2").inOrder()
+    }
+
+    @Test
+    fun aHoldThatAsksOverAnotherPicksFaultSignsTheHoldsPick() = runTest(dispatcher) {
+        stances.net = StancePair(-0.1, -0.1)
+        stances.records = 1
+        val vm = landedElsewhere()
+        vm.onDismissPad(TARGET)
+
+        vm.onHoldDefault(TARGET)
+        settle()
+        assertThat(vm.entry().severance).isNotNull()
+        vm.onConfirmSeverance(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(PICK, StancePair.TapDefault).inOrder()
+        assertThat(host.approved).containsExactly("w1", "w2").inOrder()
+    }
+
+    // A hold whose dialog never opened is no act: the fault that stood stands again, with its attempt.
+    @Test
+    fun aHoldDroppedOnItsWayLeavesTheFaultsRetryItsOwnRecord() = runTest(dispatcher) {
+        stances.net = StancePair(-0.1, -0.1)
+        stances.records = 1
+        val vm = landedElsewhere()
+        vm.onDismissPad(TARGET)
+        val quote = CompletableDeferred<Unit>().also { stances.quoteGate = it }
+        vm.onHoldDefault(TARGET)
+        settle()
+        vm.onDismissPad(TARGET)
+        quote.complete(Unit)
+        settle()
+        assertThat(vm.entry().severance).isNull()
+
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(vm.entry().failed).isFalse()
+    }
+
+    // The same fault through every Retry of it, one that could not read the standing included.
+    @Test
+    fun aRetryAfterOneThatCouldNotReadTheStandingStillFindsItsPickLanded() = runTest(dispatcher) {
+        val signals = StanceSignals()
+        val vm = landedElsewhere(signals)
+        vm.setUnread(signals)
+
+        vm.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(vm.entry().failed).isFalse()
+        assertThat(vm.entry().pad).isEqualTo(PadMode.CLOSED)
+    }
+
+    // Nobody else remembers an attempt staged beside another: it is asked before anything is signed.
+    @Test
+    fun aNewPickOverAnAttemptOnlyItsHolderRemembersAsksThatOneFirst() = runTest(dispatcher) {
+        val signals = StanceSignals()
+        val first = opened()
+        val second = opened(signals = signals)
+        val preparing = CompletableDeferred<Unit>().also { stances.gate = it }
+        first.set()
+        host.loseApproves = 1
+        second.set()
+        assertThat(second.entry().failed).isTrue()
+        second.reopenedAtOther()
+        second.setUnread(signals)
+        assertThat(stances.staged).containsExactly(PICK)
+
+        second.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.read).containsExactly("w1")
+        assertThat(second.entry().pad).isEqualTo(PadMode.CLOSED)
+        preparing.complete(Unit)
+        settle()
     }
 
     private companion object {

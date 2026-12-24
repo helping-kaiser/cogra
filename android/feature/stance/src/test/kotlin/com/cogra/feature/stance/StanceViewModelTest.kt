@@ -3507,4 +3507,38 @@ class StanceViewModelTest {
         settle()
         asksFirst(vm, StancePair(-0.25, -0.25))
     }
+
+    // An older act's line that no snackbar has said yet is not said over a newer pick either.
+    @Test
+    fun aPicksLineNotYetSaidIsNeverSaidOnceANewerPickIsTaken() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        setAt(vm, StancePair(0.2, 0.2))
+        assertThat(entry(vm).confirmation).isNotNull()
+        val after = slowRead()
+
+        openAndSetAt(vm, StancePair(-0.1, -0.1))
+        assertThat(entry(vm).pad).isEqualTo(PadMode.CLOSED)
+        assertThat(entry(vm).confirmation).isNull()
+        after.stands(StancePair(0.4, 0.4))
+
+        assertThat(entry(vm).confirmation).isEqualTo(StancePair(0.4, 0.4))
+    }
+
+    @Test
+    fun aWalkBacksLineNotYetSaidIsNeverSaidOnceANewerPickIsTaken() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        vm.onOpenSeverance(TARGET)
+        settle()
+        confirmWalkBack(vm)
+        assertThat(entry(vm).walkedBack).isEqualTo(1)
+        val after = slowRead()
+
+        openAndSetAt(vm, StancePair(0.2, 0.2))
+        assertThat(entry(vm).pad).isEqualTo(PadMode.CLOSED)
+        assertThat(entry(vm).walkedBack).isNull()
+        after.stands(StancePair(0.2, 0.2))
+
+        assertThat(entry(vm).walkedBack).isNull()
+        assertThat(entry(vm).confirmation).isEqualTo(StancePair(0.2, 0.2))
+    }
 }
