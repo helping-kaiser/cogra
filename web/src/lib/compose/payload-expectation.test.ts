@@ -8,7 +8,6 @@ import type { KnownMedia } from "@/lib/api/media-api";
 import {
   avatarExpectation,
   contentExpectation,
-  galleryMediaIds,
   ledgerEntry,
   profileExpectation,
   type MediaLedger,
@@ -152,14 +151,5 @@ describe("the ledger", () => {
     expect(ledgerEntry({ kind: "done", mediaId: "m", media: STILL })).toEqual([["m", STILL]]);
     expect(ledgerEntry({ kind: "done", mediaId: "m" })).toEqual([]);
     expect(ledgerEntry({ kind: "processing", mediaId: "m" })).toEqual([]);
-  });
-
-  it("reads every asset a gallery names, posters included", () => {
-    expect(
-      galleryMediaIds([
-        { mediaId: "a", altText: null },
-        { mediaId: "b", altText: null, coverMediaId: "c" },
-      ]),
-    ).toEqual(["a", "b", "c"]);
   });
 });

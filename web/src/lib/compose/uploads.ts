@@ -266,11 +266,6 @@ export async function runUpload(
   step({ kind: "failed", message: "Couldn't reach the server.", retryable: true });
 }
 
-/** Which assets an effect should start right now. */
-export function waitingAssets(assets: readonly PickedAsset[]): readonly PickedAsset[] {
-  return assets.filter((asset) => asset.upload.kind === "waiting");
-}
-
 /**
  * A video and its cover: two standalone assets the placement ties together.
  *

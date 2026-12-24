@@ -13,7 +13,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import type { Refresher } from "@/lib/session/refresher";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { COMMENT_SCALE, POST_SCALE } from "./pick";
-import { ECHO_MISMATCH, runUpload, runVideoUpload, waitingAssets } from "./uploads";
+import { ECHO_MISMATCH, runUpload, runVideoUpload } from "./uploads";
 import { failed } from "@/lib/api/outcome";
 import { UploadPartsError } from "@/lib/api/part-uploader";
 import type { AssetUpload, CoverAsset, PickedAsset } from "./wizard";
@@ -1035,19 +1035,6 @@ describe("runVideoUpload", () => {
     await expect(
       runVideoUpload(clientAnswering({}), guard, clip, cover, () => {}, () => {}, SCALE),
     ).resolves.toBeUndefined();
-  });
-});
-
-describe("waitingAssets", () => {
-  it("picks out exactly what has not been started", () => {
-    const assets: PickedAsset[] = [
-      { ...asset, id: "a", upload: { kind: "waiting" } },
-      { ...asset, id: "b", upload: { kind: "uploading" } },
-      { ...asset, id: "c", upload: { kind: "done", mediaId: "m" } },
-      { ...asset, id: "d", upload: { kind: "failed", message: "x", retryable: true } },
-      { ...asset, id: "e", upload: { kind: "waiting" } },
-    ];
-    expect(waitingAssets(assets).map((a) => a.id)).toEqual(["a", "e"]);
   });
 });
 

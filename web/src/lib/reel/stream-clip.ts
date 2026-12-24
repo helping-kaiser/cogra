@@ -86,8 +86,3 @@ const NEAR_NINE_SIXTEEN = 0.01;
 export function streamFit(ratio: number | null): ClipFit {
   return ratio !== null && ratio <= NINE_SIXTEEN * (1 + NEAR_NINE_SIXTEEN) ? "stage" : "contain";
 }
-
-/** A list narrowed to its stream clips, in the list's own order — never re-ordered. */
-export function streamClipsOf<T extends StreamCandidate>(rows: readonly T[]): T[] {
-  return rows.filter(isStreamClip);
-}
