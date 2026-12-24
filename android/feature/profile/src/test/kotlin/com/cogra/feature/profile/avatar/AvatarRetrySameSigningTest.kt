@@ -11,6 +11,7 @@ import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
+import com.cogra.domain.testing.fakeUpload
 import com.cogra.feature.profile.ProfileSealFault
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -79,6 +80,7 @@ class AvatarRetrySameSigningTest : AvatarFlowHarness() {
     @Test
     fun aNewFramingIsPreparedAsItsOwnChange() = runTest(dispatcher) {
         val vm = unansweredOnce()
+        media.outcome = Outcome.Success(fakeUpload("m2"))
         vm.onBack()
         vm.onCropCommitted(CropSpec(targetRatio = 1f, window = CropWindow(0f, 0f, 0.5f, 0.5f)))
         vm.onNext()

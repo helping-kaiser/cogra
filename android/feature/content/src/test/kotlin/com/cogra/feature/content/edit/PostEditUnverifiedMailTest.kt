@@ -8,8 +8,8 @@ import com.cogra.crypto.ActorKey
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.UserError
-import com.cogra.domain.references.ReferenceTargetView
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.FaithfulMediaRepository
 import com.cogra.domain.testing.FakeIdentityStore

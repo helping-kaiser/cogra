@@ -12,10 +12,10 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
+import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.UserError
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.references.ReferenceClaim
-import com.cogra.domain.references.ReferenceTargetView
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.WriteSigner
