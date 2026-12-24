@@ -182,7 +182,7 @@ internal fun ColumnScope.CropFrames(
  * reaches its framing in the [SideEffect].
  */
 @Composable
-internal fun rememberFramings(
+private fun rememberFramings(
     picked: List<PickedAsset>,
     crops: Map<String, CropSpec>,
     shape: MediaShape,
