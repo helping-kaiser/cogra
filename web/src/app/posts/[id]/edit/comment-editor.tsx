@@ -397,7 +397,6 @@ function LoadedCommentEditor({
   // From the press itself, over the key's own read, until the press is held,
   // signing or dropped: the header's X is named by it (CommentEdit.md:191).
   const [asking, setAsking] = useState(false);
-  const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [fault, setFault] = useState<SealFault | null>(null);
   // The network error's foot: its line in the commit's place, Retry under it
@@ -423,6 +422,9 @@ function LoadedCommentEditor({
   // A picture back from the picker for the clip's face, standing in the
   // cover's crop until Next sets it or the back arrow lets it go.
   const [cropping, setCropping] = useState<PickedAsset | null>(null);
+  // The slow line speaks of the network, so a hold counts from the crop's
+  // close: the time spent framing is the author's own (CommentEdit.md:85).
+  const slow = useWaitedPast(busy || (held && cropping === null), SLOW_NETWORK_MS);
   // THE EDIT ADDS THROUGH THE PICKERS (CommentEdit draws `+ Add a tag` and
   // `+ Cite something`): every pick lands in the batch as it is made.
   const [picking, setPicking] = useState<"tags" | "references" | null>(null);

@@ -244,7 +244,6 @@ export function PostEditRoute({
   // From the press itself, over the key's own read, until the press is held,
   // signing or dropped: the header's X is named by it (EditCompose.md:189).
   const [asking, setAsking] = useState(false);
-  const slow = useWaitedPast(signing, SLOW_SIGNING_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [writeRuleRefused, setWriteRuleRefused] = useState(false);
   // One staged act was refused as a bug of ours (EditCompose.md:147).
@@ -291,6 +290,9 @@ export function PostEditRoute({
   // Files the add control turned away, standing on the media row until dismissed.
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>([]);
   const [cropping, setCropping] = useState<Cropping | null>(null);
+  // The slow line speaks of the network, so a hold counts from the crop's
+  // close: the time spent framing is the author's own (EditCompose.md:73).
+  const slow = useWaitedPast(busy || (held && cropping === null), SLOW_SIGNING_MS);
   // THE EDIT ADDS THROUGH THE PICKERS, as the composer does (EditCompose draws
   // `+ Add a tag` and `+ Cite something`, the quiet doors, under the staged
   // chips): a task page in the edit's place, every pick applied to the batch
