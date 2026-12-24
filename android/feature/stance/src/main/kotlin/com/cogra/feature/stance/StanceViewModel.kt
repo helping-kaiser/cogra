@@ -397,10 +397,12 @@ class StanceViewModel @Inject constructor(
     /**
      * `Keep it pending, restore later` (PadKeyAbsent.md:27, :21): the pad or the
      * alternates close, and the pick waits on this device — replacing whatever
-     * was kept on the target (:29). Nothing is staged or signed.
+     * was kept on the target (:41). Nothing is staged or signed.
      */
     fun onKeepPending(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
+        // A second tap in the closing fade would keep the reset pick in the kept one's place.
+        if (entry.pad == PadMode.CLOSED) return
         val pick = entry.pick
         dropQuote(target)
         update(target) { it.copy(pad = PadMode.CLOSED, pick = StancePair.Origin, landing = null) }
@@ -575,7 +577,9 @@ class StanceViewModel @Inject constructor(
      * (design.md §8.3).
      */
     fun onPick(target: StanceTarget, pick: StancePair) {
-        val moved = _state.value.targets[target]?.pick != pick
+        val entry = _state.value.targets[target] ?: return
+        if (entry.pad == PadMode.CLOSED) return
+        val moved = entry.pick != pick
         if (moved && asks[target]?.kind != AskKind.WALK_BACK) asks.remove(target)
         update(target) { it.copy(pick = pick, landing = it.landingFor(pick)) }
     }
@@ -655,9 +659,15 @@ class StanceViewModel @Inject constructor(
      *
      * It is the pad's Retry too, which repeats the act that failed: over a
      * walk-back whose quote was never read it asks the walk-back again.
+     *
+     * A PAD ALREADY CLOSED TAKES NO ACT: its buttons are still drawn, and live, for
+     * the closing fade, and its pick is the reset one, which nobody chose. Set,
+     * the pad's Retry and the alternates' `Sign it` are all pressed on an open one;
+     * the row signs through [signFromRow].
      */
     fun onCommit(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
+        if (entry.pad == PadMode.CLOSED) return
         if (entry.walkBackUnread) return askWalkBackAgain(target)
         // A Set pressed before the standing has loaded has no landing to
         // check yet; it waits for the read rather than skipping the (0, 0)
@@ -772,8 +782,12 @@ class StanceViewModel @Inject constructor(
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { block() }
     }
 
-    /** The route for the reader who came to sever (design.md §8.5). */
-    fun onOpenSeverance(target: StanceTarget) = openSeverance(target, fromPick = false)
+    /** `Walk it back` on the open pad: the route for the reader who came to sever (design.md §8.5). */
+    fun onOpenSeverance(target: StanceTarget) {
+        val entry = _state.value.targets[target] ?: return
+        if (entry.pad == PadMode.CLOSED) return
+        openSeverance(target, fromPick = false)
+    }
 
     /**
      * `Keep it`, the scrim or Back on the walk-back: the pad keeps its pick —
