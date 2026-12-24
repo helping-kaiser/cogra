@@ -14,10 +14,11 @@ import { HttpResponse } from "msw/http";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AuthGuard } from "@/lib/session/guard";
-import { expectation, severance, type Expectation } from "@/lib/signing/intent";
+import { expectation, severance, stanceRecord, type Expectation } from "@/lib/signing/intent";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { opinionProposal } from "@/test/stance-host";
 import { createApolloStanceData } from "./apollo-stance-data";
 import type { StanceBundle, StanceTarget } from "./stance-data";
 
@@ -37,6 +38,12 @@ const SHOWN: StanceBundle = {
 };
 const WALK_BACK = expectation([], [severance(POST_GRAPH_ID, { rawPDirected: 1.4, rawPInterest: 0.6, cost: 2 })]);
 
+/** The two records the server stages for it. */
+const COUNTER_RECORDS = [
+  { pDirected: -1, pInterest: -0.6 },
+  { pDirected: -0.4, pInterest: 0 },
+];
+
 const guard: AuthGuard = { run: (block) => block(), prime: async () => {}, refresh: async () => false };
 
 function client() {
@@ -46,9 +53,16 @@ function client() {
 /**
  * The server: a severance batch it holds (`held`) is in the pending-inclusive
  * standing, so the next prepare is refused; one it never saw is not, and the
- * next prepare stages the whole walk-back again.
+ * next prepare stages the whole walk-back again. What it says of a write
+ * agrees: one it holds awaits its approval, one it never saw its first signature.
+ * `standing` is what it answers a read with, the confirmed one until it moves.
  */
-function host(opts: { held: boolean; states?: Record<string, string>; onRead?: () => void }) {
+function host(opts: {
+  held: boolean;
+  states?: Record<string, string>;
+  standing?: StanceBundle;
+  onRead?: () => void;
+}) {
   const batches: string[][] = [];
   const stances: { pDirected: number; pInterest: number }[] = [];
   server.use(
@@ -61,14 +75,13 @@ function host(opts: { held: boolean; states?: Record<string, string>; onRead?: (
             viewerStance: {
               __typename: "StanceBundle",
               targetGraphId: POST_GRAPH_ID,
-              pDirected: 1,
-              pInterest: 0.6,
-              rawPDirected: 1.4,
-              rawPInterest: 0.6,
-              recordCount: 2,
+              ...(opts.standing ?? SHOWN).current,
+              rawPDirected: (opts.standing ?? SHOWN).rawSum.pDirected,
+              rawPInterest: (opts.standing ?? SHOWN).rawSum.pInterest,
+              recordCount: (opts.standing ?? SHOWN).records,
               inert: false,
               severed: false,
-              severanceCost: 2,
+              severanceCost: (opts.standing ?? SHOWN).severance.records,
               projected: null,
             },
           },
@@ -101,11 +114,11 @@ function host(opts: { held: boolean; states?: Record<string, string>; onRead?: (
         data: {
           prepareSeverance: {
             __typename: "PreparePayload",
-            writes: ids.map((id) => ({
+            writes: ids.map((id, i) => ({
               __typename: "PreparedWrite",
               id,
               family: "OPINION",
-              canonicalProposal: "cHJvcG9zYWw=",
+              canonicalProposal: opinionProposal(POST_GRAPH_ID, n * 2 + i + 1, COUNTER_RECORDS[i]),
               carried: false,
             })),
             userErrors: [],
@@ -135,7 +148,7 @@ function host(opts: { held: boolean; states?: Record<string, string>; onRead?: (
           stagedWrite: {
             __typename: "StagedWrite",
             id,
-            state: opts.states?.[id] ?? "AWAITING_APPROVAL",
+            state: opts.states?.[id] ?? (opts.held ? "AWAITING_APPROVAL" : "AWAITING_PRE_SIGN"),
             carried: false,
             family: "OPINION",
             canonicalProposal: "cHJvcG9zYWw=",
@@ -356,7 +369,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
     );
 
     it("SeveranceConfirm_md_17_after_a_pick_in_between_the_walk_back_stated_now_is_signed_never_the_old_batch", async () => {
-      const { batches, stances } = host({ held: false });
+      const { batches, stances } = host({ held: false, standing: AFTER });
       const { writes, signed, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
@@ -376,30 +389,30 @@ describe("the walk-back's Retry asks the same signing again", () => {
     });
 
     it("the_old_batch_is_not_signed_even_where_the_surface_still_shows_the_standing_before_the_pick", async () => {
-      // Confirmed before the surface's re-read answered: the batch prepared now
-      // nets the server's standing, and the device checks it against the one shown.
-      const { batches } = host({ held: false });
+      // Confirmed before the surface's re-read answered: the server's standing is
+      // another one, so nothing is prepared over the one still shown.
+      const { batches } = host({ held: false, standing: AFTER });
       const { writes, signed, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
       await data.sever(POST, SHOWN);
       await data.commit(POST, PICK);
-      await data.sever(POST, SHOWN);
+      expect((await data.sever(POST, SHOWN)).kind).toBe("failed");
 
       expect(signedAgain).toEqual([]);
       expect(retired).toEqual(["s-1", "s-2"]);
-      expect(batches).toHaveLength(2);
-      expect(signed.at(-1)).toEqual({ ids: ["s-3", "s-4"], expected: WALK_BACK });
+      expect(batches).toHaveLength(1);
+      expect(signed.map((call) => call.ids)).toEqual([["s-1", "s-2"], ["p-1"]]);
     });
 
     it("the_kept_picks_batch_landing_in_between_ends_the_old_walk_back_too", async () => {
-      const { batches } = host({ held: false });
+      const { batches } = host({ held: false, standing: AFTER });
       const { writes, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
       await data.sever(POST, SHOWN);
       expect((await data.commitBatch([{ target: POST, pick: PICK }])).kind).toBe("success");
-      await data.sever(POST, SHOWN);
+      await data.sever(POST, AFTER);
 
       expect(signedAgain).toEqual([]);
       expect(retired).toEqual(["s-1", "s-2"]);
@@ -438,7 +451,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
     });
 
     it("a_first_walk_back_that_landed_is_left_alone_and_the_one_stated_now_is_signed", async () => {
-      const { batches } = host({ held: false, states: { "s-1": "RELAYING", "s-2": "RELAYING" } });
+      const { batches } = host({ held: false, standing: AFTER, states: { "s-1": "RELAYING", "s-2": "RELAYING" } });
       const { writes, signed, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
@@ -452,7 +465,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
     });
 
     it("of_a_first_walk_back_that_landed_in_part_only_the_rest_is_retired", async () => {
-      const { batches } = host({ held: false, states: { "s-1": "RELAYING", "s-2": "AWAITING_PRE_SIGN" } });
+      const { batches } = host({ held: false, standing: AFTER, states: { "s-1": "RELAYING", "s-2": "AWAITING_PRE_SIGN" } });
       const { writes, signed, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
@@ -467,7 +480,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
 
     it("SeveranceConfirm_md_39_while_the_first_approvals_fate_is_unknown_nothing_is_signed", async () => {
       const states: Record<string, string> = { "s-1": "AWAITING_APPROVAL", "s-2": "APPROVAL_UNCONFIRMED" };
-      const { batches } = host({ held: false, states });
+      const { batches } = host({ held: false, standing: AFTER, states });
       const { writes, signed, signedAgain } = signer([lost]);
       const { data, retired } = seam(writes);
 
@@ -480,10 +493,14 @@ describe("the walk-back's Retry asks the same signing again", () => {
       expect(retired).toEqual([]);
       expect(batches).toHaveLength(1);
 
-      // Its fate known, the next Retry reads it and signs what is stated.
+      // Its fate known, the next Retry finishes the one the server counts and
+      // signs what is stated.
       states["s-2"] = "RELAYING";
       expect((await data.sever(POST, AFTER)).kind).toBe("success");
-      expect(retired).toEqual(["s-1"]);
+      expect(signedAgain).toEqual([
+        { ids: ["s-1"], expected: expectation([stanceRecord(POST_GRAPH_ID, -1, -0.6)], []) },
+      ]);
+      expect(retired).toEqual([]);
       expect(signed.at(-1)).toEqual({ ids: ["s-3", "s-4"], expected: WALK_BACK_AFTER });
     });
 
@@ -517,7 +534,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
     });
 
     it("a_first_walk_back_still_signing_while_a_pick_lands_is_not_signed_again_blind", async () => {
-      const { batches } = host({ held: false });
+      const { batches } = host({ held: false, standing: AFTER });
       let release: (answer: Answer) => void = () => {};
       const first = new Promise<Answer>((resolve) => (release = resolve));
       const { writes, signedAgain } = signer([]);
@@ -534,7 +551,7 @@ describe("the walk-back's Retry asks the same signing again", () => {
       await data.commit(POST, PICK);
       release(lost);
       expect((await asking).kind).toBe("failed");
-      await data.sever(POST, SHOWN);
+      await data.sever(POST, AFTER);
 
       expect(signedAgain).toEqual([]);
       expect(retired).toEqual(["s-1", "s-2"]);
