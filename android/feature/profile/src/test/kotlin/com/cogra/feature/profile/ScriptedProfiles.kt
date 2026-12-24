@@ -28,7 +28,13 @@ class ScriptedProfiles(
     var lastAvatar: MediaFieldUpdate? = null
     var prepareCalls = 0
 
-    override suspend fun myProfile(): Outcome<ProfileView?> = mine
+    /** The profile's read hangs until the test lets it through. */
+    var mineGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun myProfile(): Outcome<ProfileView?> {
+        mineGate?.await()
+        return mine
+    }
 
     /** Where the last change stands, one answer per read; empty means landed. */
     val standings = ArrayDeque<Outcome<Boolean?>>()

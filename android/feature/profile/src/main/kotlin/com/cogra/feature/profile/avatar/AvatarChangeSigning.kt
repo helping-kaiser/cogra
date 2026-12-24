@@ -101,6 +101,8 @@ internal class AvatarChangeSigning(
         progress.kept(kept)
         val asPrepared = kept
         askedAgain(pressing, sent, picture, profileId) { progress.retired(asPrepared) }?.let { return it }
+        // The profile's read, or the first signing's end, may have outlasted the account.
+        if (!pressing.holds()) return ProfileChangeOutcome.Foreign
         val prepared = when (
             val outcome = profiles.prepareProfileUpdate(sent.displayName, sent.bio, sent.websiteUrl, sent.avatar)
                 .faultAsAnswer()
@@ -139,14 +141,14 @@ internal class AvatarChangeSigning(
      * NetworkError.md:47): what the signing this seal already started came to, or
      * null when there is none, or nothing of it can land any more, and a fresh
      * prepare may run. [retiring] hears of the first signing's end before its
-     * material goes, so no row is left asking for it.
+     * material goes, so no row is left asking for it, and answers whether it may go.
      */
     private suspend fun askedAgain(
         pressing: StillPressing,
         sent: SentProfile,
         picture: AvatarUpload.Done,
         profileId: String,
-        retiring: suspend () -> Unit,
+        retiring: suspend () -> Boolean,
     ): ProfileChangeOutcome? {
         val memory = again ?: return null
         val held = memory.held ?: return null
@@ -256,15 +258,14 @@ internal class AvatarSameSigning(
     var ranOut = false
         private set
 
-    private fun sameSigning(retiring: suspend () -> Unit) = SameSigning(
+    private fun sameSigning(retiring: suspend () -> Boolean) = SameSigning(
         signAgain = { ids, expected ->
             signer.signAgain(ids, expected).also { ranOut = outcomeOfUntaken(it) == ProfileChangeOutcome.Expired }
         },
         read = writes::stagedWrite,
-        retire = { id ->
-            retiring()
-            identity.clearHandshake(id)
-        },
+        // Custody is the active account's: read again after the wait on the row
+        // ([ProfileChangeProgress.retired]), so no other account's is touched.
+        retire = { id -> if (retiring()) identity.clearHandshake(id) },
     )
 
     /** The active account's attempt at the picture [mediaId], if one is held. */
@@ -288,12 +289,16 @@ internal class AvatarSameSigning(
         sent: SentProfile,
         expected: suspend () -> Expectation,
         pressing: StillPressing,
-        retiring: suspend () -> Unit,
+        retiring: suspend () -> Boolean,
     ): AskedAgain {
         ranOut = false
         // The attempt is its account's (auth.md "Multi-account device custody").
         if (held.attempt.owner != account()) return AskedAgain.Foreign
-        return sameSigning(retiring).askAgain(held.attempt, intentOf(sent), expected, pressing::holds)
+        var letGo = true
+        val signing = sameSigning { retiring().also { letGo = letGo && it } }
+        val asked = signing.askAgain(held.attempt, intentOf(sent), expected, pressing::holds)
+        // Its material stands: the attempt is not retired, and its own account asks it again.
+        return if (letGo) asked else AskedAgain.Foreign
     }
 
     fun forget() {
