@@ -4,6 +4,7 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 
 import type { ErrorCode } from "@/__generated__/graphql";
+import { reportFault } from "@/lib/report-fault";
 
 export type UserError = {
   message: string;
@@ -26,6 +27,16 @@ export function refused(errors: readonly UserError[]): Outcome<never> {
 
 export function failed(cause: unknown): Outcome<never> {
   return { kind: "failed", cause };
+}
+
+/**
+ * A call that failed, recorded once, here where its result is read: its cause
+ * picks a sentence further up and is dropped there. A `failed` built from an
+ * outcome already in hand is not a second one.
+ */
+function failedCall(cause: unknown): Outcome<never> {
+  reportFault("an API call", cause);
+  return failed(cause);
 }
 
 /** The refusal a null viewer read and an errors-array UNAUTHENTICATED share. */
@@ -102,7 +113,7 @@ function classify(error: unknown): Outcome<never> {
       }
     }
   }
-  return failed(error);
+  return failedCall(error);
 }
 
 /**
@@ -137,7 +148,7 @@ export async function fetchOutcome<D>(
   }
   if (result.error !== undefined) return classify(result.error);
   if (result.data === undefined || result.data === null) {
-    return failed(new Error("response carried no data"));
+    return failedCall(new Error("response carried no data"));
   }
   return success(result.data);
 }
@@ -152,7 +163,7 @@ export function payload<T>(
 ): Outcome<T> {
   if (errors.length > 0) return refused(errors);
   if (value === null || value === undefined) {
-    return failed(new Error("null result without userErrors"));
+    return failedCall(new Error("null result without userErrors"));
   }
   return success(value);
 }

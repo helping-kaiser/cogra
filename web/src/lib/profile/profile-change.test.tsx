@@ -1,6 +1,6 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserError } from "@/lib/api/outcome";
 import { tokenStore } from "@/lib/session/token-store";
@@ -73,6 +73,13 @@ describe("a profile change and the seal that started it", () => {
       outcome = await signProfileChange(() => Promise.reject(new Error("socket")));
     });
     expect(outcome).toEqual({ kind: "offline" });
+  });
+
+  it("leaves one line for a signing that throws, without its words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await signProfileChange(() => Promise.reject(new TypeError("secret-words")));
+    expect(warn.mock.calls).toEqual([["cogra: a profile change failed (TypeError)"]]);
+    warn.mockRestore();
   });
 });
 
