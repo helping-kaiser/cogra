@@ -3407,4 +3407,104 @@ class StanceViewModelTest {
         gate.complete(Unit)
         settle()
     }
+
+    // -- The orderings around a read that answers late --
+
+    @Test
+    fun aLateReadsAnswerIsWhereTheLineSaysTheReaderStands() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val after = slowRead()
+        setAt(vm, StancePair(-0.1, -0.1))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.4, 0.4))
+        assertThat(entry(vm).confirmation).isNull()
+
+        after.stands(StancePair(0.35, 0.35))
+
+        assertThat(entry(vm).confirmation).isEqualTo(StancePair(0.35, 0.35))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.35, 0.35))
+    }
+
+    // A later act that only signs has not moved anything yet: the taken one still says its line.
+    @Test
+    fun aLateReadBesideALaterSigningStillSaysTheTakenPicksLine() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val first = slowRead()
+        setAt(vm, StancePair(-0.1, -0.1))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        openAndSetAt(vm, StancePair(-0.2, -0.2))
+
+        first.stands(StancePair(0.4, 0.4))
+        assertThat(entry(vm).confirmation).isEqualTo(StancePair(0.4, 0.4))
+        assertThat(entry(vm).busy).isTrue()
+        stances.net = StancePair(0.2, 0.2)
+        gate.complete(Unit)
+        settle()
+
+        assertThat(entry(vm).confirmation).isEqualTo(StancePair(0.2, 0.2))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.2, 0.2))
+    }
+
+    @Test
+    fun theReadAFailedSigningAskedForIsAskedAgainWhenTheRetryOvertakesIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.prepareOutcome = offline
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        setAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        val during = slowRead()
+        vm.observe(TARGET)
+        settle()
+        val own = slowRead()
+        during.stands(StancePair(0.4, 0.4))
+        gate.complete(Unit)
+        settle()
+        assertThat(entry(vm).failed).isTrue()
+
+        // This press reads the standing first; its own signing then waits.
+        val pressed = slowRead()
+        val retry = CompletableDeferred<Unit>().also { stances.gate = it }
+        vm.onCommit(TARGET)
+        settle()
+        pressed.stands(StancePair(0.5, 0.5))
+        assertThat(entry(vm).busy).isTrue()
+        own.stands(StancePair(0.4, 0.4))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.5, 0.5))
+        stances.net = StancePair(0.4, 0.4)
+        retry.complete(Unit)
+        settle()
+
+        assertThat(entry(vm).failed).isTrue()
+        assertThat(entry(vm).pick).isEqualTo(StancePair(-0.25, -0.25))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.4, 0.4))
+    }
+
+    // auth.md "Multi-account device custody": the press is the account's that pressed, every round of it.
+    @Test
+    fun anAccountChangeWhileTheStandingIsReadAgainSignsAndAsksNothing() = runTest(dispatcher) {
+        val session = signedInSession()
+        val vm = standingUnread(StancePair(0.5, 0.5), session)
+        val behind = slowRead()
+        val current = slowRead()
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        behind.stands(StancePair(0.5, 0.5))
+        assertThat(entry(vm).busy).isTrue()
+
+        val own = session.tokens.value
+        session.tokens.value = signedInSession("acct-other").tokens.value
+        current.stands(StancePair(0.25, 0.25))
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isFalse()
+        assertThat(entry(vm).failed).isFalse()
+        assertThat(entry(vm).severance).isNull()
+
+        session.tokens.value = own
+        stances.net = StancePair(0.25, 0.25)
+        vm.onCommit(TARGET)
+        settle()
+        asksFirst(vm, StancePair(-0.25, -0.25))
+    }
 }

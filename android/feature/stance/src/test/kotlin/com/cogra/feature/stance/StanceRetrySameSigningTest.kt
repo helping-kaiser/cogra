@@ -615,6 +615,43 @@ class StanceRetrySameSigningTest {
         assertThat(first.entry().failed).isFalse()
     }
 
+    // Nothing decided, nothing signed: the attempt is still the one the next Retry asks.
+    @Test
+    fun aRetryThatCannotReadItsOwnRecordKeepsItAndStagesNothing() = runTest(dispatcher) {
+        val pressed = pressedAtOnce()
+        host.readsFail = true
+        pressed.second.set()
+        assertThat(pressed.second.entry().failed).isTrue()
+        host.readsFail = false
+
+        pressed.second.set()
+
+        assertThat(stances.staged).containsExactly(PICK)
+        assertThat(host.approved).containsExactly("w1")
+        assertThat(pressed.second.entry().failed).isFalse()
+        pressed.preparing.complete(Unit)
+        settle()
+    }
+
+    // A pad opened anew shows no fault, so its Set is no Retry: another opinion, signed as one.
+    @Test
+    fun aNewPickOverOneAnotherHolderLandedIsAnActOfItsOwn() = runTest(dispatcher) {
+        host.loseApproves = 1
+        val first = opened()
+        first.set()
+        val second = opened()
+        second.set()
+        first.onDismissPad(TARGET)
+        first.onOpenPad(TARGET)
+        first.onPick(TARGET, OTHER)
+
+        first.set()
+
+        assertThat(stances.staged).containsExactly(PICK, OTHER).inOrder()
+        assertThat(host.approved).containsExactly("w1", "w2")
+        assertThat(first.entry().failed).isFalse()
+    }
+
     private companion object {
         val PICK = StancePair(0.3, 0.2)
         val OTHER = StancePair(0.6, -0.1)
