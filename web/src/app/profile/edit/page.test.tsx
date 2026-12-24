@@ -11,9 +11,11 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
+import { stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 
 /** The screen with the signing key on this browser. */
@@ -1766,6 +1768,63 @@ describe("the seal's gate over the new picture's upload", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
     expect(update.calls()).toBe(1);
     expect(vi.mocked(signer.signStaged).mock.calls.map(([staged]) => staged.id)).toEqual(["w1", "w1"]);
+  });
+
+  // NetworkError.md:11, :17, :19 (seam 887): an approval that may have left
+  // never reads `That didn't send.`, and its Retry asks the server first,
+  // which needs no key.
+  describe("an approval that may have left", () => {
+    async function pressedInSilence() {
+      const update = preparing([]);
+      const signer = fakeWriteSigner();
+      signer.signStaged = vi.fn(async (staged) => ({ kind: "failed" as const, id: staged.id, cause: new Error("no answer") }));
+      const store = fakeIdentityStore({ keyOnDevice: true });
+      server.use(myProfileHandler(), update.handler);
+      renderWithProviders(<ProfileEditScreen store={store} />, { store: signedInStore(), writeSigner: signer });
+      fireEvent.change(await screen.findByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+      fireEvent.click(screen.getByTestId("profileEdit.save"));
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      expect(await screen.findByTestId("profile-edit-seal-offline")).toHaveTextContent(NO_WORD_BACK_LINE);
+      return { update, signer, store };
+    }
+
+    it("reads_that_it_may_have_gone_through_when_its_state_cannot_be_read", async () => {
+      const asks = { count: 0 };
+      server.use(
+        gqlLink.query("StagedWrite", () => {
+          asks.count += 1;
+          return HttpResponse.error();
+        }),
+      );
+      const { signer } = await pressedInSilence();
+      expect(asks.count).toBe(1);
+      // Nothing is sent while the server cannot be asked.
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      await waitFor(() => expect(asks.count).toBe(2));
+      expect(await screen.findByTestId("profile-edit-seal-offline")).toHaveTextContent(NO_WORD_BACK_LINE);
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+    });
+
+    it("a_retry_without_the_key_asks_the_server_first_and_finishes_as_taken", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { update, signer, store } = await pressedInSilence();
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      server.use(stagedWriteState("RELAYING"));
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+      expect(update.calls()).toBe(1);
+    });
+
+    it("not_taken_and_without_the_key_the_key_notice_stands_only_then", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { signer, store } = await pressedInSilence();
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      server.use(stagedWriteState("AWAITING_APPROVAL"));
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      expect(await screen.findByTestId("profile-edit-seal-key-absent")).toBeInTheDocument();
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+    });
   });
 
   // The change's payload binds to the profile's own id: a press after the

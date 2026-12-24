@@ -18,6 +18,7 @@ import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -735,6 +736,63 @@ describe("the seal's Retry asks the same signing again", () => {
     expect(signed).toEqual(["w1"]);
   });
 
+  // NetworkError.md:11: `That didn't send.` is for an approval known never to
+  // have left; where the server cannot say, it may have (seam 887).
+  describe("an approval that may have left", () => {
+    const line = () => screen.getByTestId("avatar-seal-offline");
+
+    it("reads_that_it_may_have_gone_through_when_its_state_cannot_be_read", async () => {
+      server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+      await atTheFault(lost);
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    it("reads_so_when_the_host_says_its_answer_was_not_recorded_and_after_a_retry_that_found_it_unconfirmed", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { signAgain } = await atTheFault(
+        refusedAs("APPROVAL_OUTCOME_UNKNOWN"),
+        [],
+        refusedAs("APPROVAL_OUTCOME_UNKNOWN"),
+      );
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    // NetworkError.md:17, :19: the asking needs no key.
+    it("a_retry_without_the_key_asks_the_server_first_and_finishes_as_taken", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { named, signed, signAgain, store } = await atTheFault(done);
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      server.use(stagedWriteState("RELAYING"));
+      retry();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_retry_without_the_key_keeps_the_line_until_the_server_says_it_was_not_taken", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { named, signed, signAgain, store } = await atTheFault(done);
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      const cleared = vi.spyOn(store, "clearHandshake");
+      retry();
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      expect(screen.queryByTestId("avatar-seal-key-absent")).toBeNull();
+      server.use(stagedWriteState("AWAITING_APPROVAL"));
+      retry();
+      expect(await screen.findByTestId("avatar-seal-key-absent")).toBeInTheDocument();
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(cleared).not.toHaveBeenCalled();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+  });
+
   it("a_retry_with_no_answer_keeps_the_same_signing_for_the_next_retry", async () => {
     const { named, signed, signAgain } = await atTheFault(lost);
     retry();
@@ -992,8 +1050,8 @@ describe("the seal's Retry asks the same signing again", () => {
     });
 
     it("a_switch_while_a_refused_ask_reads_the_state_says_nothing_of_the_change", async () => {
-      server.use(notTheirs(() => becomes("u2")));
       const { named, signed, signAgain } = await atTheFault(refusedAs("RATE_LIMITED"));
+      server.use(notTheirs(() => becomes("u2")));
       retry();
       await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
       await nothingWasDecided(named);
@@ -1067,6 +1125,9 @@ describe("the seal's Retry asks the same signing again", () => {
       let moved = false;
       const active = vi.spyOn(tokenStore, "activeAccountId").mockImplementation(() => (moved ? "u2" : "u1"));
       onTestFinished(() => active.mockRestore());
+      const { named, signed, signAgain } = await atTheFault((ids) =>
+        ids.map((id) => ({ kind: "rejectedByDevice", id, reason: "" })),
+      );
       server.use(
         gqlLink.query("StagedWrite", ({ variables }) => {
           moved = true;
@@ -1074,9 +1135,6 @@ describe("the seal's Retry asks the same signing again", () => {
             data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "RELAYING", seq: 4 }) },
           });
         }),
-      );
-      const { named, signed, signAgain } = await atTheFault((ids) =>
-        ids.map((id) => ({ kind: "rejectedByDevice", id, reason: "" })),
       );
       retry();
       await takenForItsAccountAlone(named, signed);
