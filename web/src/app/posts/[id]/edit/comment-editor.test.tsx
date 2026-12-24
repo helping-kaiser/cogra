@@ -2165,7 +2165,8 @@ describe("CommentEditor — a held press waits for the crop that stands open", (
     await pickInto("comment-edit-cover-input", [picture("second.jpg")]);
     await screen.findByTestId("comment-edit-cover-crop");
     await bytes.answer("land");
-    await settled();
+    // The landing, the render it brings and the release that could follow: a turn each.
+    for (let turn = 0; turn < 3; turn++) await settled();
     expect(sent).toEqual([]);
     expect(drawn.signer.signStaged).not.toHaveBeenCalled();
     expect(screen.getByTestId("comment-edit-cover-crop")).toBeInTheDocument();
@@ -2318,7 +2319,7 @@ describe("CommentEditor — the reason is what the mark's sheet showed at Done",
   it("a_reason_typed_in_a_sheet_dismissed_is_no_reason_of_the_next_opening", async () => {
     const { read, signedInput } = await openedBeforeTheRead();
     type("A wound.");
-    fireEvent(screen.getByTestId("comment-edit-sensitive-sheet"), new Event("cancel", { cancelable: true }));
+    act(() => screen.getByTestId<HTMLDialogElement>("comment-edit-sensitive-sheet").close());
     await waitFor(() => expect(screen.getByTestId("comment-edit-sensitive-sheet")).not.toHaveAttribute("open"));
     fireEvent.click(screen.getByTestId("commentEdit.facts.sensitive.action"));
     await read();

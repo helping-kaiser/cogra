@@ -3634,6 +3634,11 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     return { sent, out, ids: () => sent.map((input) => input.attachments.map((entry) => entry.mediaId)) };
   }
 
+  /** The landing, the render it brings and the release that could follow: a turn each. */
+  async function turns() {
+    for (let turn = 0; turn < 3; turn++) await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+  }
+
   /** Sign held for the first picture's upload, another picture in the crop, the first picture landed. */
   async function anotherPictureInTheCrop() {
     const bytes = uploads();
@@ -3644,7 +3649,7 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     fireEvent.click(sign());
     await cropOneMore();
     await bytes.answer("land");
-    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    await turns();
     // EditCompose.md:33, :77: what the author chose stays theirs.
     expect(edit.ids()).toEqual([]);
     expect(edit.out.answer).toBeNull();
@@ -3684,7 +3689,7 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     await pickInto("post-edit-cover-input", [picture("second.jpg")]);
     await screen.findByTestId("post-edit-cover-crop");
     await bytes.answer("land");
-    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    await turns();
     expect(sent).toEqual([]);
     fireEvent.click(screen.getByTestId("coverCrop.next"));
     await bytes.answer("land");

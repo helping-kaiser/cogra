@@ -963,9 +963,10 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(signed).toEqual(["w1"]);
     });
 
-    it("a_switch_while_its_fate_is_read_never_reads_as_expired", async () => {
-      server.use(notTheirs(() => becomes("u2")));
-      const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+    it("a_switch_before_its_fate_is_read_never_reads_as_expired", async () => {
+      server.use(notTheirs());
+      const { named, signed, signAgain, store } = await atTheFault(refusedAs("FORBIDDEN"));
+      vi.spyOn(store, "clearHandshake").mockImplementationOnce(async () => becomes("u2"));
       retry();
       await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
       await nothingWasDecided(named);
@@ -1004,14 +1005,13 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(signed).toEqual(["w1"]);
     });
 
-    it("a_switch_while_a_picture_framed_anew_asks_after_the_first_clears_and_forgets_nothing", async () => {
-      server.use(notTheirs(() => becomes("u2")));
+    it("a_switch_while_a_picture_framed_anew_lets_the_first_go_forgets_nothing", async () => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
       const { named, signed, signAgain, store } = await atTheFault(done);
-      const cleared = vi.spyOn(store, "clearHandshake");
+      vi.spyOn(store, "clearHandshake").mockImplementationOnce(async () => becomes("u2"));
       await framedAnew();
       fireEvent.click(screen.getByTestId("avatar-seal-sign"));
       await nothingWasDecided(named);
-      expect(cleared).not.toHaveBeenCalled();
       // The owner back, the first change still stands before the second.
       act(() => becomes("u1"));
       server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
