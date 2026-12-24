@@ -220,6 +220,9 @@ export function CommentEditView({
   refusal,
   failedLine,
   onWords,
+  markRead = true,
+  markFailed = false,
+  onMarkRetry,
   onSensitive,
   onSensitiveReason,
   onSensitiveOpen,
@@ -321,6 +324,11 @@ export function CommentEditView({
   /** The network error's line in the commit's place, Retry under it (NetworkError.md:3, :13-19); null at rest. */
   failedLine: string | null;
   onWords: (words: string) => void;
+  /** The author's own mark is read; until it is, the commit is inert. */
+  markRead?: boolean;
+  /** The mark's read brought none: the load's own line and Retry stand for the commit. */
+  markFailed?: boolean;
+  onMarkRetry?: () => void;
   onSensitive: (next: boolean) => void;
   onSensitiveReason: (next: string) => void;
   onSensitiveOpen: (open: boolean) => void;
@@ -421,6 +429,17 @@ export function CommentEditView({
         Sign the edit
       </PillButton>
     );
+  } else if (markFailed) {
+    // Nothing is prepared before the author's own mark is read, and the read is
+    // asked again as the edit's own load is (`CommentEditWaiting`).
+    commit = (
+      <div className="flex items-center gap-3">
+        <TransportError testId="comment-edit-mark-failed" />
+        <Button testId="comment-edit-mark-retry" variant="outline" size="sm" onClick={onMarkRetry}>
+          Retry
+        </Button>
+      </div>
+    );
   } else if (keyAbsent) {
     commit = (
       <EditKeyAbsentNotice
@@ -474,6 +493,7 @@ export function CommentEditView({
         node={part(NODE, "sign")}
         full
         disabled={
+          !markRead ||
           count === 0 ||
           words.trim() === "" ||
           wordsIssue !== null ||

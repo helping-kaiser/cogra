@@ -238,6 +238,11 @@ async function pickInto(testId: string, files: File[]) {
 }
 
 const save = () => screen.getByTestId("commentEdit.sign");
+/** The press, once the author's own mark is read and the commit answers. */
+const pressSave = async () => {
+  await waitFor(() => expect(save()).toBeEnabled());
+  fireEvent.click(save());
+};
 const gate = () => screen.queryByTestId("commentEdit.gate");
 
 beforeEach(() => installEncoder());
@@ -257,7 +262,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     expect(await screen.findByTestId("commentEdit.gate")).toHaveTextContent(
       "Uploading 0 of 1 — signing waits for the picture.",
     );
-    expect(save()).not.toBeDisabled();
+    await waitFor(() => expect(save()).toBeEnabled());
     fireEvent.click(save());
     fireEvent.click(save());
     // CommentEdit.md:191: the X is named Close from the press itself.
@@ -283,7 +288,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     const bytes = uploads();
     const { signer, onLeave } = draw(comment());
     await pickInto("comment-edit-media-input", [picture("a.jpg")]);
-    fireEvent.click(save());
+    await pressSave();
     await bytes.answer("fail");
     await waitFor(() => expect(gate()).toHaveTextContent("One picture didn't upload. Signing waits for it."));
     expect(save()).toBeDisabled();
@@ -304,13 +309,13 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     const bytes = uploads();
     const { signer, onSigned } = draw(comment());
     await pickInto("comment-edit-media-input", [picture("a.jpg")]);
-    fireEvent.click(save());
+    await pressSave();
     await bytes.answer("fail");
     fireEvent.click(await screen.findByTestId("commentEdit.gate.retry"));
     await bytes.answer("land");
     await waitFor(() => expect(gate()).not.toBeInTheDocument());
     expect(signer.signStaged).not.toHaveBeenCalled();
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
   });
 
@@ -367,7 +372,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     );
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-signed-actions-subline")).toHaveTextContent(
       "The count changed while you were editing — check it, then sign again.",
     );
@@ -395,7 +400,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     );
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-write-rule")).toHaveTextContent(
       "Nothing was signed — your edit is still here.",
     );
@@ -419,7 +424,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     );
     const { signer } = draw(comment(), fakeWriteSigner(), undefined, false);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     const notice = await screen.findByTestId("comment-edit-key-absent");
     expect(notice).toHaveTextContent("Your key isn't on this browser");
     // Restore.md:39, CommentEdit.md's last line (G5c): the restore returns over
@@ -450,7 +455,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     );
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByTestId("comment-edit-refused")).toBeNull();
     expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
@@ -472,7 +477,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     });
     draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
     expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
@@ -490,7 +495,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     );
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(line);
     expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
     expect(signer.signStaged).not.toHaveBeenCalled();
@@ -526,7 +531,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     const signer = fakeWriteSigner({ signStaged: vi.fn((staged) => Promise.resolve(result(staged.id))) });
     draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
     expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
@@ -541,7 +546,7 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     });
     draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     const line = await screen.findByTestId("comment-edit-failed");
     expect(line).toHaveTextContent("That didn't send. Try again.");
     expect(line).not.toHaveTextContent(/reach the server/);
@@ -574,7 +579,7 @@ describe("CommentEditor — a clip's face (CommentEditVideo)", () => {
       "Uploading 0 of 1 — signing waits for the cover.",
     );
     expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
-    fireEvent.click(save());
+    await pressSave();
     await bytes.answer("land");
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
     expect(sent!.attachments).toEqual([
@@ -630,7 +635,7 @@ describe("CommentEditor — a clip's face (CommentEditVideo)", () => {
     fireEvent.click(await screen.findByLabelText("Remove this video"));
     expect(screen.queryByTestId("commentEdit.video.thumb")).not.toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.pictures.add")).toHaveTextContent("+ Add pictures or a video");
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
     // An omitted gallery is a comment without one (api-spec.md, edit as complete state).
     expect(sent!.attachments ?? []).toEqual([]);
@@ -814,7 +819,7 @@ describe("CommentEditor — a standing citation's pair (RefPairEdit)", () => {
     );
     fireEvent.click(screen.getByTestId("comment-edit-reference-pair-done"));
     expect(line()).toHaveTextContent("You're signing 1 thing");
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
     expect(inputs).toEqual([{ artifact: "c1", target: "ada", relevance: pick, support: 0 }]);
     const expected = vi.mocked(signer.sign).mock.calls[0]![1] as unknown as {
@@ -854,6 +859,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     });
     const { signer, onSigned } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    await waitFor(() => expect(save()).toBeEnabled());
     fireEvent.click(save());
     fireEvent.click(save());
     await waitFor(() => expect(onSigned).toHaveBeenCalled());
@@ -877,7 +883,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     });
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
 
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
@@ -901,7 +907,7 @@ describe("CommentEditor — Retry after a signing that did not answer", () => {
     });
     const { onSigned } = draw(comment(), signer);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     const retry = await screen.findByTestId("commentEdit.fault.retry");
     server.use(stagedWriteState("RELAYING"));
     fireEvent.click(retry);
@@ -993,7 +999,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     state = "LANDED";
     await waitFor(() => expect(screen.queryByTestId("commentEdit.settling")).toBeNull());
     expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
   });
 
@@ -1003,7 +1009,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     standing(() => "PENDING");
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByTestId("commentEdit.settling.line");
     expect(save()).toBeDisabled();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
@@ -1022,7 +1028,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     standing(() => "PENDING", true);
     const { signer, onRemoved, onLeave } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() =>
       expect(onRemoved).toHaveBeenCalledWith(expect.objectContaining({ at: "2026-12-01T10:00:00Z", by: "AUTHOR" })),
     );
@@ -1040,7 +1046,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     standing(() => "LANDED");
     const { onRemoved } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByTestId("comment-edit-refused");
     expect(onRemoved).not.toHaveBeenCalled();
     expect(screen.queryByTestId("commentEdit.settling")).toBeNull();
@@ -1064,7 +1070,7 @@ describe("CommentEditor — the edit holds while the last change settles (Commen
     server.use(gqlLink.query("CommentEditStanding", () => reply()));
     const { signer } = draw(comment());
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await screen.findByTestId("comment-edit-failed")).toHaveTextContent(words);
     expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
@@ -1086,7 +1092,7 @@ describe("a comment edit's restore", () => {
     const stored = () => [Object.keys(localStorage).sort(), Object.keys(sessionStorage).sort()];
     draw(comment(), fakeWriteSigner(), undefined, false, { threadFrom: "saved" });
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "Kept across the restore." } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByTestId("comment-edit-key-absent");
     const before = { kept: stored(), databases: await databases() };
     const restore = screen.getByTestId("comment-edit-restore");
@@ -1106,7 +1112,7 @@ describe("a comment edit's restore", () => {
   it("comment_edit_md_back_from_the_restore_the_edit_stands_with_the_changes_as_they_were", async () => {
     draw(comment(), fakeWriteSigner(), undefined, false);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "Kept across the restore." } });
-    fireEvent.click(save());
+    await pressSave();
     fireEvent.click(await screen.findByTestId("comment-edit-restore"));
     cleanup();
     draw(comment(), fakeWriteSigner(), undefined, true, { resume: true });
@@ -1130,7 +1136,7 @@ it("says the account can't sign anymore at Sign the edit, with Not now alone", a
   try {
     const { signer } = draw(comment(), fakeWriteSigner(), undefined, false);
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(screen.getByTestId("comment-edit-key-absent").textContent).toBe(KEY_GONE_LAW));
     expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
     expect(screen.queryByTestId("comment-edit-key-help")).not.toBeInTheDocument();
@@ -1148,7 +1154,7 @@ it("says at the key-absent seal that there is no backup, with no restore", async
   server.use(backupAnswers("none"));
   draw(comment(), fakeWriteSigner(), undefined, false);
   fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-  fireEvent.click(save());
+  await pressSave();
   await waitFor(() => expect(screen.getByTestId("comment-edit-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
   expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
   expect(screen.getByTestId("comment-edit-key-help")).toBeInTheDocument();
@@ -1183,7 +1189,7 @@ describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)"
     const { signer } = draw(comment());
     await cite();
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     expect(await line()).toHaveTextContent(WORDS);
     expect(screen.queryByText("Retry")).toBeNull();
     // The commit stays live (SealFaultRow.md:5), and a press with the citation
@@ -1191,7 +1197,7 @@ describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)"
     expect(save()).not.toBeDisabled();
     let reads = 0;
     server.use(...graphIdsWithout(() => (void (reads += 1), ["p-dead"])));
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(reads).toBeGreaterThan(0));
     expect(await line()).toHaveTextContent(WORDS);
     expect(edits).toBe(0);
@@ -1216,7 +1222,7 @@ describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)"
     );
     const { signer } = draw(comment());
     await cite();
-    fireEvent.click(save());
+    await pressSave();
     expect(await line()).toHaveTextContent(WORDS);
     expect(signer.signStaged).not.toHaveBeenCalled();
   });
@@ -1256,14 +1262,14 @@ describe("CommentEditor — a cited post that never landed (CommentEdit.md:149)"
       }),
     );
     await cite();
-    fireEvent.click(save());
+    await pressSave();
     expect(await line()).toHaveTextContent(WORDS);
     expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
     expect(screen.queryByText("Retry")).toBeNull();
     // SealFaultRow.md:23 again, now over a batch that was signed once.
     expect(save()).not.toBeDisabled();
     const before = reads;
-    fireEvent.click(save());
+    await pressSave();
     await waitFor(() => expect(reads).toBeGreaterThan(before));
     expect(await line()).toHaveTextContent(WORDS);
     expect(signer.signStaged).toHaveBeenCalledTimes(1);
@@ -1307,7 +1313,7 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
   }
   async function press() {
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
   }
   const fields = () => screen.getByTestId("comment-edit-fields");
   const wayOut = () => screen.getByTestId("commentEdit.header.leave");
@@ -1777,7 +1783,7 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     counted();
     const { onLeave } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: words } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByText(NO_WORD_BACK);
     fireEvent.click(wayOut());
     await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
@@ -1791,7 +1797,7 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     counted();
     const { onLeave } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: words } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByText(NO_WORD_BACK);
     fireEvent.click(wayOut());
     await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
@@ -1832,7 +1838,7 @@ describe("CommentEditor — the edit was opened somewhere else (CommentEdit.md:1
     server.use(viewerStagedWrites(listed));
     draw(comment(), fakeWriteSigner({ signStaged: vi.fn(async (staged) => expired(staged.id)) }));
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByText(ELSEWHERE);
     stands();
   });
@@ -1849,7 +1855,7 @@ describe("CommentEditor — the edit was opened somewhere else (CommentEdit.md:1
       }),
     );
     fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-    fireEvent.click(save());
+    await pressSave();
     await screen.findByText("Retry");
     server.use(viewerStagedWrites(listed), stagedWriteState("EXPIRED"));
     fireEvent.click(screen.getByText("Retry"));
@@ -1870,7 +1876,7 @@ it("wears_the_faults_registered_ids", async () => {
     }),
   );
   fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
-  fireEvent.click(save());
+  await pressSave();
   expect(await screen.findByTestId("commentEdit.fault")).toHaveTextContent("That didn't send. Try again.");
   expect(screen.getByTestId("commentEdit.fault.retry")).toHaveTextContent("Retry");
 });

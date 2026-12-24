@@ -142,6 +142,14 @@ type Editing = {
   /** The author's own mark as it holds it now. */
   sensitive: boolean;
   sensitiveReason: string;
+  /**
+   * Whether that mark is known: false until the author's own mark is read. An
+   * edit re-states the mark, so none is prepared before it is.
+   */
+  markRead: boolean;
+  /** What the author has set of the mark here, which a late read never takes back. */
+  switchMoved: boolean;
+  reasonMoved: boolean;
   license: License;
   /**
    * Whether the edit record is in the batch: set by the first change to a
@@ -188,6 +196,9 @@ function editingOf(comment: EditedComment): Editing {
     // so the switch starts unmarked and the read turns it on.
     sensitive: false,
     sensitiveReason: "",
+    markRead: false,
+    switchMoved: false,
+    reasonMoved: false,
     license: comment.license ?? PUBLIC_DOMAIN,
     recordStaged: false,
   };
@@ -430,19 +441,39 @@ function LoadedCommentEditor({
     latest.current = editing;
   }, [editing]);
 
+  // THE AUTHOR'S OWN MARK IS READ BEFORE ANYTHING IS PREPARED: the edit's record
+  // re-states it, so one prepared unread would sign it away. Until the read is
+  // in, Sign is inert; a read that brought none is asked again by its Retry, as
+  // the edit's own load is. An edit back from the restore brings its mark along.
+  const [markFailed, setMarkFailed] = useState(false);
+  const [markAsk, setMarkAsk] = useState(0);
+  const markRead = editing.markRead;
   useEffect(() => {
+    if (markRead) return;
     let cancelled = false;
-    void fetchCommentSelfMark(client, comment.id).then((outcome) => {
-      if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
+    void guard.run(() => fetchCommentSelfMark(client, comment.id)).then((outcome) => {
+      if (cancelled) return;
+      if (outcome.kind !== "success" || outcome.value === null) {
+        setMarkFailed(true);
+        return;
+      }
       const mark = outcome.value;
       // The read lands as the switch itself, so arriving marked is not a
-      // change the editor offers to sign.
-      setEditing((current) => ({ ...current, sensitive: mark.sensitive, sensitiveReason: mark.reason }));
+      // change the editor offers to sign; what the author set since stands.
+      setEditing((current) => ({
+        ...current,
+        markRead: true,
+        sensitive: current.switchMoved ? current.sensitive : mark.sensitive,
+        sensitiveReason: current.reasonMoved ? current.sensitiveReason : mark.reason,
+      }));
     });
     return () => {
       cancelled = true;
     };
-  }, [client, comment.id]);
+  }, [client, guard, comment.id, markRead, markAsk]);
+  // The reason the sheet opened on: Done with it untouched sets the switch
+  // alone, so a reason the read brings meanwhile is never lost unseen.
+  const reasonAtOpen = useRef("");
 
   // ---- the bytes the edit takes ---------------------------------------------
 
@@ -574,12 +605,13 @@ function LoadedCommentEditor({
     }));
 
   /**
-   * Whether the edit as it stands may be signed: something staged, and words,
-   * gallery and reason within their caps. A comment needs words (the reply's
-   * own gate); the reason answers to its cap only while the mark is on, since
-   * an unmarked edit's reason is never sent (`sensitiveInput`).
+   * Whether the edit as it stands may be signed: the author's own mark read,
+   * something staged, and words, gallery and reason within their caps. A comment
+   * needs words (the reply's own gate); the reason answers to its cap only
+   * while the mark is on, since an unmarked edit's reason is never sent (`sensitiveInput`).
    */
   const signable = () =>
+    editing.markRead &&
     count > 0 &&
     editing.draft.trim() !== "" &&
     editBlocked(editing.gallery, editing.draft) === null &&
@@ -709,8 +741,9 @@ function LoadedCommentEditor({
     // NOT READY IS NO EDIT, NEVER ONE WITHOUT ITS PICTURES (CommentEdit.md:81):
     // the record re-states the whole gallery, so a prepare short of a picture
     // takes that picture away for good. Whatever route came here, none is sent.
+    // Nor is one whose mark is not read, for the same reason.
     const attachments = editClaims(editing.gallery);
-    if (attachments === null) {
+    if (attachments === null || !editing.markRead) {
       end();
       return;
     }
@@ -1190,6 +1223,12 @@ function LoadedCommentEditor({
         referenceErrors={referenceErrors}
         sensitive={editing.sensitive}
         sensitiveReason={editing.sensitiveReason}
+        markRead={editing.markRead}
+        markFailed={markFailed}
+        onMarkRetry={() => {
+          setMarkFailed(false);
+          setMarkAsk((asked) => asked + 1);
+        }}
         sensitiveOpen={sensitiveOpen}
         acts={rows}
         actsOpen={actsOpen}
@@ -1226,9 +1265,15 @@ function LoadedCommentEditor({
         refusal={refusal}
         failedLine={failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
         onWords={(draft) => update(() => ({ draft }), true)}
-        onSensitive={(sensitive) => update(() => ({ sensitive }), true)}
-        onSensitiveReason={(sensitiveReason) => update(() => ({ sensitiveReason }), true)}
-        onSensitiveOpen={setSensitiveOpen}
+        onSensitive={(sensitive) => update(() => ({ sensitive, switchMoved: true }), true)}
+        onSensitiveReason={(sensitiveReason) => {
+          if (sensitiveReason === reasonAtOpen.current) return;
+          update(() => ({ sensitiveReason, reasonMoved: true }), true);
+        }}
+        onSensitiveOpen={(open) => {
+          if (open) reasonAtOpen.current = editing.sensitiveReason;
+          setSensitiveOpen(open);
+        }}
         onSensitiveHelp={() => setHelp(HELP_TOPICS.markingAsSensitive)}
         onSigningHelp={() => setHelp(HELP_TOPICS.howSigningWorks)}
         onPick={(files) => void pick(files)}
