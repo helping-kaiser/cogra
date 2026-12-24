@@ -330,6 +330,87 @@ pub async fn tagged_with(
         .collect())
 }
 
+/// How many rows [`tagged_with`] would serve with no limit, less the ones
+/// CoGra carries no display row for, which the topic page drops: the same
+/// fold, channel and view, counted in the database.
+///
+/// A display row is what the page's own lookup answers by: an actor for a
+/// Profile, a post or a comment with a version for a minted node.
+pub async fn tagged_count(
+    pool: &PgPool,
+    canonical_name: &str,
+    channel: TagChannel,
+    view: TopicView<'_>,
+) -> Result<i64, TopicsError> {
+    let target = format!("name:{canonical_name}");
+    let (with_pending, pending_actor) = view.params();
+    let author_owned = channel == TagChannel::AuthorOwned;
+    Ok(sqlx::query_scalar!(
+        r#"WITH candidates AS (
+               SELECT l.source                AS node,
+                      r.author                AS author,
+                      l.p_i                   AS relevance,
+                      l.p_d                   AS confidence,
+                      FALSE                   AS pending,
+                      r.epoch                 AS epoch,
+                      r.position              AS position,
+                      NULL::timestamptz       AS authored_at
+               FROM mirror_record_legs l
+               JOIN mirror_records r ON r.record_id = l.record_id
+               WHERE l.leg = 't' AND l.family = 'tag'
+                 AND l.target = $1
+                 AND NOT r.payload_marked
+                 AND NOT l.census_unknown
+                 AND (NOT $2 OR r.author = CASE
+                         WHEN l.source LIKE 'mint:act:%' THEN split_part(l.source, ':', 3)
+                         WHEN l.source LIKE 'prof:%'     THEN split_part(l.source, ':', 2)
+                         ELSE NULL
+                     END)
+             UNION ALL
+               SELECT s.middle, s.author, s.p_d, s.p_i, TRUE, 0, 0, s.pre_signed_at
+               FROM staged_writes s
+               WHERE $3
+                 AND s.family = 'tag'
+                 AND s.target = $1
+                 AND s.author = $4
+                 AND s.middle IS NOT NULL
+                 AND octet_length(s.payload) = 0
+                 AND s.pre_signed_at IS NOT NULL
+                 AND s.state NOT IN ('landed', 'expired')
+                 AND (NOT $2 OR s.author = CASE
+                         WHEN s.middle LIKE 'mint:act:%' THEN split_part(s.middle, ':', 3)
+                         WHEN s.middle LIKE 'prof:%'     THEN split_part(s.middle, ':', 2)
+                         ELSE NULL
+                     END)
+           ),
+           winners AS (
+               SELECT DISTINCT ON (author, node) *
+               FROM candidates
+               ORDER BY author, node, pending DESC,
+                        epoch DESC, position DESC,
+                        authored_at DESC
+           )
+           SELECT COUNT(*) AS "count!"
+           FROM winners w
+           WHERE NOT (w.relevance = 0 AND w.confidence = 0)
+             AND (EXISTS (SELECT 1 FROM actors a
+                          WHERE w.node LIKE 'prof:%'
+                            AND a.realization_address = substr(w.node, 6))
+                  OR EXISTS (SELECT 1 FROM posts p
+                             JOIN post_versions v ON v.post_id = p.id
+                             WHERE p.l1_node_id = w.node)
+                  OR EXISTS (SELECT 1 FROM comments c
+                             JOIN comment_versions v ON v.comment_id = c.id
+                             WHERE c.l1_node_id = w.node))"#,
+        target,
+        author_owned,
+        with_pending,
+        pending_actor,
+    )
+    .fetch_one(pool)
+    .await?)
+}
+
 #[cfg(test)]
 mod name_tests {
     use super::{TopicsError, type_name};

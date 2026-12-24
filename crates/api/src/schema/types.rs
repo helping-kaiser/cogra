@@ -4265,8 +4265,16 @@ impl HashtagType {
         ctx: &Context<'_>,
         #[graphql(default = true)] include_pending: bool,
     ) -> async_graphql::Result<i32> {
-        let _ = (ctx, include_pending);
-        Ok(-1)
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let count = topics_store::tagged_count(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?;
+        Ok(i32::try_from(count).unwrap_or(i32::MAX))
     }
 
     /// The newest thing carrying this topic that was not removed, as
