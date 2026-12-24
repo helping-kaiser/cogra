@@ -27,7 +27,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
-import { citable, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
+import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
 import { PostEditRoute } from "./post-edit-route";
 import { EDIT_LEAVE_LABEL } from "./post-edit-view";
@@ -3044,7 +3044,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
 
   // The batch of two: the record, and a citation beside it.
   function preparedTwo() {
-    prepared();
+    const asked = prepared();
     server.use(
       citable("p-alive"),
       gqlLink.mutation("PrepareReference", () =>
@@ -3059,6 +3059,7 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
         }),
       ),
     );
+    return asked;
   }
   async function citeAlone() {
     fireEvent.click(await screen.findByTestId("postEdit.references.add"));
@@ -3071,6 +3072,23 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     await citeAlone();
     await press();
   }
+
+  // EditCompose.md:89, "NEVER a second edit is signed": the edit was taken and
+  // the citation beside it is dead, so nothing is prepared over what landed.
+  it("a_re_ask_refused_whole_over_a_batch_taken_in_part_closes_and_never_prepares_again", async () => {
+    const asked = preparedTwo();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "FORBIDDEN")));
+    const signer = draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    const signed = vi.mocked(signer.signStaged).mock.calls.length;
+    server.use(fateById({ w0: "RELAYING", "w-cite": "EXPIRED" }));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(asked.edits).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(signed);
+  });
 
   // The lock goes only when nothing of the batch can still be out.
   it.each([

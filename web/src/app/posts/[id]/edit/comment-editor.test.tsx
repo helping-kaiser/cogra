@@ -25,7 +25,7 @@ import { fakeWriteSigner } from "@/test/registration";
 import { IDBFactory } from "fake-indexeddb";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
-import { citable, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
+import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
 // The device's upload digest, pinned so the server can echo it (test/media-echo.ts).
@@ -1524,7 +1524,7 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
 
   // The batch of two: the record, and a citation beside it.
   async function pressTwo() {
-    counted();
+    const asked = counted();
     server.use(
       citable("p-alive"),
       gqlLink.mutation("PrepareReference", () =>
@@ -1552,7 +1552,24 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
     fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
     await press();
+    return asked;
   }
+
+  // NetworkError.md:17, "NEVER a second act is signed" (:25 for an edit): it was taken
+  // and the citation beside it is dead, so nothing is prepared over what landed.
+  it("a_re_ask_refused_whole_over_a_batch_taken_in_part_closes_and_never_prepares_again", async () => {
+    const signAgain = allRefused("FORBIDDEN");
+    const { signer, onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
+    const asked = await pressTwo();
+    await screen.findByText(NO_WORD_BACK);
+    const signed = vi.mocked(signer.signStaged).mock.calls.length;
+    server.use(fateById({ "w-edit": "RELAYING", "w-cite": "EXPIRED" }));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(asked.edits).toBe(1);
+    expect(signer.signStaged).toHaveBeenCalledTimes(signed);
+  });
 
   it.each([
     ["STAGED_WRITE_EXPIRED", "INTERNAL"],
