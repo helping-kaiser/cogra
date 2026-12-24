@@ -455,6 +455,8 @@ export function CommentEditView({
     // Inert, never hidden, at an empty batch; a press while the signing is
     // out or held is refused without the button dimming (CommentEdit.md). A
     // failed upload shuts it, the gate saying why; a running one never does.
+    // A refused citation leaves it live (SealFaultRow.md:5): a press with the
+    // citation still staged brings its line back and signs nothing (:23).
     commit = (
       <PillButton
         testId="comment-edit-save"
@@ -465,8 +467,7 @@ export function CommentEditView({
           words.trim() === "" ||
           wordsIssue !== null ||
           (sensitive && sensitiveReasonProblem(sensitiveReason) !== null) ||
-          faulted > 0 ||
-          refusedCitation !== undefined
+          faulted > 0
         }
         onClick={() => {
           if (!signing) onSign();

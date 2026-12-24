@@ -290,9 +290,10 @@ export function PostEditView({
   // Inert, never hidden, at an empty batch (EditComposeUnchanged.md:5): the
   // control stays where it is and the foot says why it goes nowhere. A failed
   // upload shuts it too, the gate saying why; a running one never does.
-  // A refused citation shuts it until the row is dealt with, as the comment's.
   const refused = state.references.find((reference) => reference.targetId === refusedCitation);
-  const inert = count === 0 || problem !== null || faulted > 0 || refused !== undefined;
+  // A refused citation leaves the commit live (SealFaultRow.md:5): a press with
+  // the citation still staged brings its line back and signs nothing (:23).
+  const inert = count === 0 || problem !== null || faulted > 0;
   // Either line stands in the foot's place over an inert commit.
   const heldFoot = settling || elsewhere;
   const withdrawnTagList = withdrawnTags(state.loadedTags, state.tags);
