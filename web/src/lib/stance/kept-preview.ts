@@ -9,8 +9,9 @@
 // place of a live preview — the tile empty, the mark in the name's place in
 // the system's voice (KeptPicksReview.md:13; readme "The kept picks, ruled").
 
-import { firstLine, postTitle, REMOVED_BY_AUTHOR } from "@/lib/content/naming";
-import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import type { RemovalAgent } from "@/__generated__/graphql";
+import { firstLine, postTitle } from "@/lib/content/naming";
+import { REDACTED_ACTOR_NAME, removalMark } from "@/lib/content/removal";
 import type { StanceTarget } from "./stance-data";
 
 /** `NodeMark`'s kinds as the row draws them: a person is a circle, the rest tiles. */
@@ -27,23 +28,6 @@ export type KeptTargetPreview = {
   /** The removal mark, standing where the name stood; null for a live target. */
   readonly removed: string | null;
 };
-
-/** Who removed a payload — `RemovalAgent` (api-spec.md "Removal"). */
-export type RemovalAgent = "AUTHOR" | "ACCOUNT" | "PLATFORM" | "MODERATION";
-
-/** The mark a moderation verdict's or CoGra's own removal reads (copy-voice, *The kept picks' review*). */
-export const REMOVED_UNDER_RULES = "Removed under the platform's rules";
-
-/**
- * A removal's mark in the system's voice (copy-voice, *The kept picks'
- * review*): AUTHOR and ACCOUNT both read `Removed by its author` (api-spec.md:
- * "the data keeps them distinct"), a moderation verdict and CoGra's own
- * removal `Removed under the platform's rules`.
- */
-export function removalMark(removal: { readonly by: RemovalAgent } | null | undefined): string | null {
-  if (removal === null || removal === undefined) return null;
-  return removal.by === "MODERATION" || removal.by === "PLATFORM" ? REMOVED_UNDER_RULES : REMOVED_BY_AUTHOR;
-}
 
 type Moderated = { readonly value?: string | null; readonly status: string } | null | undefined;
 

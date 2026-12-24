@@ -37,7 +37,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { REMOVED_BY_AUTHOR, firstLine, postTitle } from "@/lib/content/naming";
+import { firstLine, postTitle } from "@/lib/content/naming";
+import { REMOVED_BY_AUTHOR } from "@/lib/content/removal";
 import { useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { carrySnackbar } from "./carried-snackbar";

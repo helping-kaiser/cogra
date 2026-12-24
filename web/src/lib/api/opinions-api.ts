@@ -15,7 +15,7 @@ import {
 import type { OpinionDirection } from "@/lib/profile/opinions-route";
 import { foldHeldOpinions } from "@/lib/stance/held-opinions";
 import type { StancePair } from "@/lib/stance/model";
-import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { fetchOutcome, success, type Outcome } from "./outcome";
 import { readToEnd } from "./pagination";
 

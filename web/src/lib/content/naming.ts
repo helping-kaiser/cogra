@@ -2,9 +2,6 @@
 // and 50; B11 for the untitled post's stand-in): wherever a row or a head row
 // names a thing in one line.
 
-/** The words a removed post's or comment's row carries, in the system's voice. */
-export const REMOVED_BY_AUTHOR = "Removed by its author";
-
 type Moderated = { readonly value?: string | null; readonly status: string };
 
 function text(field: Moderated | null | undefined): string {
