@@ -242,6 +242,15 @@ data class PostEditUiState(
     /** The approval got no word back: its line stands and nothing here is free to change (EditCompose.md:85, :87). */
     val noWordBack: Boolean get() = fault == SealFault.NoWordBack
 
+    /**
+     * Nothing here is free to change: the signing itself runs, or its approval got
+     * no word back (NetworkError.md:11). A press held for the uploads locks nothing.
+     */
+    val locked: Boolean get() = submitting || noWordBack
+
+    /** The header's X reads `Close` from the press itself (EditCompose.md:189) and while no word came back. */
+    val leaveReadsClose: Boolean get() = pressed || noWordBack
+
     /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
     val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
@@ -766,7 +775,7 @@ class PostEditViewModel @Inject constructor(
             // A failure drops the held press: the gate takes its fault
             // reading, the commit reads itself again, the ways out answer.
             if (settled.gallery.uploadsFailed > 0) return@launch end { it }
-            _state.update { it.copy(heldPress = false, submitting = true) }
+            _state.update { it.signing() }
             signTheBatch(before = at.fault)
         }
     }
@@ -774,7 +783,7 @@ class PostEditViewModel @Inject constructor(
     private fun askWhatBecameOfIt() {
         beginPress()
         viewModelScope.launch {
-            _state.update { it.copy(heldPress = false, submitting = true) }
+            _state.update { it.signing() }
             signTheBatch(before = SealFault.NoWordBack)
         }
     }
@@ -878,6 +887,8 @@ class PostEditViewModel @Inject constructor(
         _state.update {
             it.copy(
                 heldPress = true,
+                // No discard is asked over a signing (EditCompose.md:189).
+                confirmingDiscard = false,
                 slow = false,
                 countChanged = false,
                 refusal = null,

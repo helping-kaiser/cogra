@@ -195,6 +195,15 @@ data class CommentEditState(
     /** The approval got no word back: its line stands and nothing here is free to change (NetworkError.md:11, :25). */
     val noWordBack: Boolean get() = fault == SealFault.NoWordBack
 
+    /**
+     * Nothing here is free to change: the signing itself runs, or its approval got
+     * no word back (NetworkError.md:11). A press held for the uploads locks nothing.
+     */
+    val locked: Boolean get() = submitting || noWordBack
+
+    /** The header's X reads `Close` from the press itself (CommentEdit.md:191) and while no word came back. */
+    val leaveReadsClose: Boolean get() = pressed || noWordBack
+
     /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
     val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 

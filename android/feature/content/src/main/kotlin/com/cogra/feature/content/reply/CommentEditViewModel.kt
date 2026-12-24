@@ -60,6 +60,7 @@ import com.cogra.feature.content.wizard.UploadFailure
 import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.sealFaultOf
 import com.cogra.feature.content.wizard.signingFaultOf
+import com.cogra.feature.content.withPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -370,7 +371,7 @@ class CommentEditViewModel @Inject constructor(
     fun onKeepWriting() = _state.update { it.copy(confirmingDiscard = false) }
 
     /** `Discard the edit` under the bug notice: asks first (`Discard the changes?`). */
-    fun onDiscardAsked() = _state.update { it.copy(confirmingDiscard = true) }
+    fun onDiscardAsked() = _state.update { if (it.pressed) it else it.copy(confirmingDiscard = true) }
 
     /**
      * `Not now` under the write rule's notice or the key-absent seal: back to
@@ -452,7 +453,7 @@ class CommentEditViewModel @Inject constructor(
             // A failure drops the held press: the gate takes its fault
             // reading and nothing signs until Sign the edit is pressed again.
             if (settled.gallery.uploadsFailed > 0) return@launch end { it }
-            _state.update { it.copy(heldPress = false, submitting = true) }
+            _state.update { it.signing() }
             signTheBatch(before = at.fault)
         }
     }
@@ -460,7 +461,7 @@ class CommentEditViewModel @Inject constructor(
     private fun askWhatBecameOfIt() {
         beginPress()
         viewModelScope.launch {
-            _state.update { it.copy(heldPress = false, submitting = true) }
+            _state.update { it.signing() }
             signTheBatch(before = SealFault.NoWordBack)
         }
     }
@@ -521,6 +522,8 @@ class CommentEditViewModel @Inject constructor(
         _state.update {
             it.copy(
                 heldPress = true,
+                // No discard is asked over a signing (CommentEdit.md:191).
+                confirmingDiscard = false,
                 slow = false,
                 countChanged = false,
                 // No word back stands until the server answers for the attempt.
@@ -701,3 +704,11 @@ class CommentEditViewModel @Inject constructor(
         private const val GONE = "That comment is no longer there."
     }
 }
+
+/** The signing itself starts: the hold ends, and a picker still open closes, since nothing can be picked into it. */
+private fun CommentEditState.signing(): CommentEditState = copy(
+    heldPress = false,
+    submitting = true,
+    tagSection = tagSection.withPicker(null),
+    referenceSection = referenceSection.withPicker(null),
+)
