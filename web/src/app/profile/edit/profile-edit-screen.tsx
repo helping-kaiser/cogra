@@ -40,7 +40,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
-import { fetchMyProfile, prepareProfileUpdate } from "@/lib/api/profile-api";
+import { fetchMyProfile, prepareProfileUpdate, type ProfileView } from "@/lib/api/profile-api";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
@@ -140,10 +140,14 @@ type PictureAttempt = UploadHold & {
   readonly answer: Promise<PictureUpload>;
 };
 
-/** The prepared change the seal holds and signs. */
 /** The text fields as Save sends them; the picture rides beside them. */
 type SentFields = { readonly displayName: string; readonly bio: string | null; readonly websiteUrl: string | null };
 
+/** A blank bio or website is the explicit clear. */
+const sentBio = (bio: string) => (bio.trim() === "" ? null : bio);
+const sentWebsite = (websiteUrl: string) => (websiteUrl.trim() === "" ? null : websiteUrl.trim());
+
+/** The prepared change the seal holds and signs. */
 type Sealing =
   | {
       readonly kind: "prepared";
@@ -314,6 +318,49 @@ export function ProfileEditScreen({
 
   if (!signedIn) return null;
 
+  /**
+   * THE PROFILE'S OWN ID IS KNOWN BEFORE ANYTHING IS PREPARED: the payload
+   * binds to it, and the device refuses to sign one that names no profile. A
+   * read that failed as the edit opened is asked again, as part of the press.
+   * The update restates every field, and a field the reader never touched
+   * stood empty only for want of that read: it is sent, and stands, as the
+   * profile has it, never as cleared.
+   */
+  const boundToProfile = async (
+    fields: SentFields,
+  ): Promise<
+    | { readonly kind: "bound"; readonly node: string; readonly fields: SentFields }
+    | { readonly kind: "unread"; readonly line: string | null }
+  > => {
+    if (profileNode !== null) return { kind: "bound", node: profileNode, fields };
+    const account = holdAccount();
+    try {
+      const mine = await guard.run(() => fetchMyProfile(client));
+      if (mine.kind !== "success") return { kind: "unread", line: outcomeFaultLine(mine) };
+      if (mine.value === null || !account.still()) return { kind: "unread", line: null };
+      const own: ProfileView = mine.value;
+      const standingBio = own.bio.value ?? "";
+      const standingWebsite = own.websiteUrl.value ?? "";
+      setProfileNode(own.id);
+      setAvatarUrl(own.avatar?.url ?? null);
+      setHandle(own.handle);
+      setStandingName(own.displayName.value ?? own.handle);
+      if (!staged.bio) setBio((was) => (was === "" ? standingBio : was));
+      if (!staged.websiteUrl) setWebsiteUrl((was) => (was === "" ? standingWebsite : was));
+      return {
+        kind: "bound",
+        node: own.id,
+        fields: {
+          displayName: fields.displayName,
+          bio: staged.bio ? fields.bio : sentBio(standingBio),
+          websiteUrl: staged.websiteUrl ? fields.websiteUrl : sentWebsite(standingWebsite),
+        },
+      };
+    } finally {
+      account.release();
+    }
+  };
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     // ProfileEdit.md:47: nothing staged -> NEVER the seal opens AND NEVER
@@ -333,8 +380,8 @@ export function ProfileEditScreen({
 
     const fields: SentFields = {
       displayName: displayName.trim(),
-      bio: bio.trim() === "" ? null : bio,
-      websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
+      bio: sentBio(bio),
+      websiteUrl: sentWebsite(websiteUrl),
     };
 
     // A NEW PICTURE THAT IS NOT UP OPENS THE SEAL AT ONCE: its gate reads the
@@ -350,12 +397,20 @@ export function ProfileEditScreen({
       return;
     }
 
+    const bound = await boundToProfile(fields);
+    if (bound.kind === "unread") {
+      setSubmitting(false);
+      if (bound.line !== null) setRefusedMessage(bound.line);
+      else setTransportFailed(true);
+      return;
+    }
+
     // THE PICTURE'S THREE VALUES: untouched stays `unchanged` and serialises to
     // an absent field, a removal is an explicit null, and a new picture is the
     // id of the asset its bytes made.
     const up = picture?.kind === "uploaded" ? picture : null;
     const sent = {
-      ...fields,
+      ...bound.fields,
       avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
     const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
@@ -408,10 +463,8 @@ export function ProfileEditScreen({
     }
     // One profile update on this device's own profile, its payload held to
     // the fields this form sent and the avatar this device uploaded
-    // (payload-expectation.ts). The profile's own id was read with the form;
-    // without it there is nothing to bind the payload to, and the batch is
-    // refused rather than signed.
-    const profile = profileExpectation(profileNode ?? "", sent, up?.ledger ?? new Map());
+    // (payload-expectation.ts).
+    const profile = profileExpectation(bound.node, sent, up?.ledger ?? new Map());
     setSubmitting(false);
     // The change's seal opens; nothing is signed before its own commit.
     setSealing({
@@ -422,9 +475,9 @@ export function ProfileEditScreen({
       // What the profile's head wears once the change is taken: the fields as
       // sent, the picture only where the change touched it.
       signed: {
-        profileId: profileNode,
+        profileId: bound.node,
         fields: {
-          ...fields,
+          ...bound.fields,
           ...(up !== null ? { avatar: up.picture } : avatar.kind === "cleared" && { avatar: null }),
         },
       },
@@ -567,7 +620,12 @@ export function ProfileEditScreen({
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
       if (!ownersStill()) return { kind: "offline" };
-      const sent = { ...fields, avatar: answer.selection };
+      const bound = await boundToProfile(fields);
+      if (bound.kind === "unread") return bound.line === null ? { kind: "offline" } : { kind: "notThrough", line: bound.line };
+      if (!ownersStill()) return { kind: "offline" };
+      // The next press goes on with what was read.
+      setSealing((was) => (was?.kind === "gated" ? { ...was, fields: bound.fields } : was));
+      const sent = { ...bound.fields, avatar: answer.selection };
       const answered = await guard.run(() => prepareProfileUpdate(client, sent));
       if (answered.kind === "refused") {
         // A REFUSAL THE EDIT ANSWERS SENDS THE READER BACK TO IT (jakob
@@ -610,8 +668,8 @@ export function ProfileEditScreen({
         return line === null ? { kind: "offline" } : { kind: "notThrough", line };
       }
       if (!ownersStill()) return { kind: "offline" };
-      const expected = expectation([profileUpdate(profileExpectation(profileNode ?? "", sent, answer.ledger))]);
-      gatedSigned.current = { profileId: profileNode, fields: { ...fields, avatar: answer.picture } };
+      const expected = expectation([profileUpdate(profileExpectation(bound.node, sent, answer.ledger))]);
+      gatedSigned.current = { profileId: bound.node, fields: { ...bound.fields, avatar: answer.picture } };
       gatedPrepared.current = { writes: answered.value, expected };
       return prepared(progress, answered.value, expected);
     };
