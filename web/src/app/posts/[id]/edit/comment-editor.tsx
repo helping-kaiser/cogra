@@ -77,6 +77,7 @@ import {
   editActRows,
   undoReferenceWithdrawal,
   undoTagWithdrawal,
+  wordsName,
 } from "@/lib/compose/edit-batch";
 import {
   addTo,
@@ -545,7 +546,7 @@ function LoadedCommentEditor({
   // own act, a citation's withdrawal at its counter-records (`withdrawalCost`).
   const changes = tagChanges(editing.loadedTags, editing.tags);
   const referenceChangeList = referenceChanges(editing.loadedReferences, editing.references);
-  const recordName = editing.draft.trim().slice(0, 60) || "Your comment";
+  const recordName = wordsName(editing.draft) ?? "Your comment";
   const rows = editActRows({
     recordStaged: editing.recordStaged,
     recordName,

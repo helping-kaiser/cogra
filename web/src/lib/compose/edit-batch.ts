@@ -85,6 +85,21 @@ function hashtag(name: string): string {
   return name.startsWith("#") ? name : `#${name}`;
 }
 
+/** More than any one line shows, so a row's own ellipsis is what cuts the name. */
+const WORDS_NAME_MAX = 240;
+
+/**
+ * What an edit with no title is named by: its words, null where it has none.
+ * The rows that show it on one line cut it themselves (DidntSign.jsx, the
+ * acts card); the feed's did-not-land card wraps it, so words past the cap say
+ * they were cut.
+ */
+export function wordsName(words: string): string | null {
+  const whole = [...words.trim()];
+  if (whole.length === 0) return null;
+  return whole.length <= WORDS_NAME_MAX ? whole.join("") : `${whole.slice(0, WORDS_NAME_MAX).join("")}…`;
+}
+
 /** The acts the batch holds, one row per kind present, in the card's order. */
 export function editActRows(input: EditBatchInput): readonly EditActRow[] {
   const loadedTagNames = new Set(input.loadedTags.map((tag) => tag.name));

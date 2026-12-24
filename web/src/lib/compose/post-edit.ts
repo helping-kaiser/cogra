@@ -30,6 +30,7 @@ import {
   withUpload,
   type EditGallery,
 } from "./comment-edit";
+import { wordsName } from "./edit-batch";
 import {
   bodyProblem,
   descriptionProblem,
@@ -283,12 +284,11 @@ export function postEditInput(state: PostEditState): {
   };
 }
 
-/** What the acts card's Edit row names: the title, else the words' head. */
+/** What the acts card's Edit row and the row on `Didn't sign` name: the title, else the words. */
 export function recordName(state: PostEditState): string {
   const title = state.title.trim();
   if (title !== "") return title;
-  const words = state.words.trim();
-  return words === "" ? "The post" : words.slice(0, 60);
+  return wordsName(state.words) ?? "The post";
 }
 
 /**
