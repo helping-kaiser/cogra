@@ -66,7 +66,7 @@ export const TAG_ACT = "Tag a new post with it";
 /** An empty tag's glimpse: `TagPageEmpty`'s own first sentence. */
 export const TAG_NOTHING_RECENT = "Nothing carries this tag right now.";
 
-/** Every thing carrying the tag was removed: the tag page's own words (TagPage.md:61). */
+/** Every thing carrying the tag was removed: the tag page's own words (TagPage.md:63). */
 export const tagCardLeftOut = (count: number): string =>
   count === 1 ? "1 removed thing isn't shown." : `${count} removed things aren't shown.`;
 
