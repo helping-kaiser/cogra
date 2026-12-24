@@ -159,6 +159,11 @@ type PressedEdit = EditActs & {
   readonly expected: Expectation;
 };
 
+/** Stamped as the batch goes to its signing, once (`profile-change.ts` stamps its press alike). */
+function pressedNow(batch: Omit<PressedEdit, "pressedAt">): PressedEdit {
+  return { ...batch, pressedAt: Date.now() };
+}
+
 function reducer(state: PostEditState | null, action: PostEditAction | { type: "load"; state: PostEditState }) {
   if (action.type === "load") return action.state;
   return state === null ? null : postEditReducer(state, action);
@@ -695,7 +700,7 @@ export function PostEditRoute({
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: postId, writes: writes.map((write) => write.id), intent };
-    pressed.current = { record: recordId, cited: citations, expected, account, pressedAt: Date.now() };
+    pressed.current = pressedNow({ record: recordId, cited: citations, expected, account });
     await settle(await signer.sign(writes, expected));
   };
 
