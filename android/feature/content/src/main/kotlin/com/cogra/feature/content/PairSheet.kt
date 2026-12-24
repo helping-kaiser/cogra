@@ -498,7 +498,7 @@ private fun citationReading(label: String, pair: PairPoint): PairReading {
 @Composable
 private fun citationTitle(target: ReferenceTargetView?): String {
     val label = referenceLabel(target)
-    return removedCitationName(target) ?: referenceSupporting(target)?.let { "$label — $it" } ?: label
+    return removedPairTitle(target) ?: referenceSupporting(target)?.let { "$label — $it" } ?: label
 }
 
 /** What taking a citation off signs (copy-voice, "Removing a citation says its cost where the control is"). */

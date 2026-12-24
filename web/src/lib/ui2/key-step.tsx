@@ -16,9 +16,9 @@
 // component or the account it belongs to. It is handed to no host, written
 // nowhere and logged nowhere; the one way out is the reader's own copy.
 //
-// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that its
-// fault stands (`onFault`), for the words around it (SignOutConfirm.md:69);
-// no answer and no commitment beside it waits on it.
+// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that the
+// kept key's failed read stands (`onUnread`), for the words around it
+// (SignOutConfirm.md:69); no answer and no commitment beside it waits on it.
 
 import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -353,8 +353,8 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
-  /** Hears whether the step's `fault` stands; never anything of the key. */
-  onFault?: (standing: boolean) => void;
+  /** Hears whether the line of the kept key's failed read stands, never the gate's refusals and never anything of the key. */
+  onUnread?: (standing: boolean) => void;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -383,7 +383,7 @@ function AccountKeyStep({
   node,
   className = "",
   unkept = false,
-  onFault,
+  onUnread,
   store = identityStore,
   backup,
 }: KeyStepProps) {
@@ -392,13 +392,13 @@ function AccountKeyStep({
   // `useKeyReveal` holds a single fault. The last line alone places the gate's
   // refusal; `{ lead: readFault ?? gate.fault, gate: null }` stands it under the lead.
   const lines = { lead: readFault, gate: gate.fault };
-  const faultStands = lines.lead !== null || (secrets === null && custody === "sealed" && gateFaultStands(gate));
+  const unreadStands = readFault !== null;
   // Before the paint, so the host's words never stand beside a line they contradict.
   useLayoutEffect(() => {
-    if (!faultStands) return;
-    onFault?.(true);
-    return () => onFault?.(false);
-  }, [faultStands, onFault]);
+    if (!unreadStands) return;
+    onUnread?.(true);
+    return () => onUnread?.(false);
+  }, [unreadStands, onUnread]);
   const { copy, answer } = useKeyCopy("key-step-snackbar");
   if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
   return (

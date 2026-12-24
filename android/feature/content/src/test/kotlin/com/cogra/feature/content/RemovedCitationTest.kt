@@ -4,15 +4,21 @@
 
 package com.cogra.feature.content
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.RemovalAgent
@@ -22,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 class RemovedCitationTest {
@@ -41,6 +48,14 @@ class RemovedCitationTest {
 
     private val row = ReferenceRow(targetId = "l1-p2", target = removedTarget(), relevance = 0.4, support = 0.2)
 
+    /** The mark each remover leaves. */
+    private val marks = mapOf(
+        RemovalAgent.AUTHOR to "Removed by its author",
+        RemovalAgent.ACCOUNT to "Removed by its author",
+        RemovalAgent.MODERATION to "Removed under the platform's rules",
+        RemovalAgent.PLATFORM to "Removed under the platform's rules",
+    )
+
     @Test
     fun theStagedRowKeepsItsPlaceAndNamesItselfByTheMark() {
         var edits = 0
@@ -59,53 +74,100 @@ class RemovedCitationTest {
     }
 
     /**
-     * Seam 546: the staged row cuts the platform's line at its width, so it is
-     * not written there; the row keeps what it reads for every agent until
-     * jakob answers (design backlog 352).
+     * EditCompose.md:55-57, CommentEdit.md:69-71: the row reads the mark by who
+     * removed the target, and its controls name it by that mark (copy-voice "A
+     * standing citation whose target was removed"). An account's holder deleting
+     * it took the content as its author (copy-voice, *Two removal marks*).
      */
     @Test
-    fun theStagedRowKeepsItsLineForATargetAPassedProposalRemoved() {
+    fun theStagedRowReadsTheMarkByWhoRemovedTheTarget() {
+        val shown = mutableStateOf(row)
+        compose.setContent { StagedReferenceRow(row = shown.value, onEdit = {}, onRemove = {}, testTag = "edit_ref") }
+
+        marks.forEach { (by, mark) ->
+            shown.value = row.copy(target = removedTarget().copy(removedBy = by))
+            compose.onNodeWithText(mark).assertExists()
+            marks.values.filter { it != mark }.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+            compose.onNodeWithContentDescription("Post, $mark — set how it relates").assertExists()
+            compose.onNodeWithContentDescription("Remove this citation: Post, $mark").assertExists()
+            // The acts sheet and the `Withdrawn:` line call it the same.
+            assertThat(shown.value.label()).isEqualTo("Post, $mark")
+        }
+    }
+
+    /** The mark alone: no row says which proposal, or why. */
+    @Test
+    fun theStagedRowNeverStatesACause() {
         val moderated = row.copy(target = removedTarget().copy(removedBy = RemovalAgent.MODERATION))
         compose.setContent { StagedReferenceRow(row = moderated, onEdit = {}, onRemove = {}, testTag = "edit_ref") }
 
-        compose.onNodeWithText("Removed by its author").assertExists()
-        compose.onNodeWithText("platform's rules", substring = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Remove this citation: Post, Removed by its author").assertExists()
-        assertThat(moderated.label()).isEqualTo("Post, Removed by its author")
+        compose.onNodeWithText("proposal", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("CoGra", substring = true).assertDoesNotExist()
     }
 
-    /** EditCompose.md:57, CommentEdit.md:71: a target that went with an account CoGra deleted. */
+    /**
+     * RefPairEdit.md:17, :19 write one title for a removed target. Which title a
+     * passed proposal's removal takes has no line of its own yet, so the sheet
+     * keeps the written one.
+     */
     @Test
-    fun theStagedRowReadsThePlatformsLineForATargetCograRemoved() {
-        val cogras = row.copy(target = removedTarget().copy(removedBy = RemovalAgent.PLATFORM))
-        compose.setContent { StagedReferenceRow(row = cogras, onEdit = {}, onRemove = {}, testTag = "edit_ref") }
+    fun thePairSheetKeepsItsWrittenTitleForATargetAPassedProposalRemoved() {
+        val moderated = row.copy(target = removedTarget().copy(removedBy = RemovalAgent.MODERATION))
+        compose.setContent {
+            ReferencePairSheet(row = moderated, testTagPrefix = "edit", onDone = { _, _ -> }, onDismiss = {})
+        }
 
-        val spoken = "Post, Removed under the platform's rules"
-        compose.onNodeWithText("Removed under the platform's rules").assertExists()
-        compose.onNodeWithText("by its author", substring = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("$spoken — set how it relates").assertExists()
-        compose.onNodeWithContentDescription("Remove this citation: $spoken").assertExists()
-        assertThat(cogras.label()).isEqualTo(spoken)
+        compose.onNodeWithText("Post, Removed by its author").assertExists()
     }
 
     /** EditCompose.md:57: the mark wraps and the row grows, never cut; a standing name keeps its one line. */
     @Test
     fun theStagedRowNeverCutsTheMark() {
-        val target = mutableStateOf(removedTarget().copy(removedBy = RemovalAgent.PLATFORM))
+        val target = mutableStateOf(removedTarget())
         compose.setContent {
             StagedReferenceRow(row = row.copy(target = target.value), onEdit = {}, onRemove = {}, testTag = "edit_ref")
         }
 
-        assertThat(maxLinesOf("Removed under the platform's rules")).isEqualTo(Int.MAX_VALUE)
+        marks.forEach { (by, mark) ->
+            target.value = removedTarget().copy(removedBy = by)
+            assertThat(maxLinesOf(mark)).isEqualTo(Int.MAX_VALUE)
+        }
         target.value = removedTarget().copy(removed = false, title = "Salt maps")
         assertThat(maxLinesOf("Salt maps — @ada")).isEqualTo(1)
     }
 
-    private fun maxLinesOf(text: String): Int {
+    /** Drawn narrow, the platform's line stands on a second line, whole, and the row is taller for it. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun aNarrowStagedRowGrowsForTheMark() {
+        val target = mutableStateOf(removedTarget().copy(removed = false, title = "Salt"))
+        compose.setContent {
+            Box(Modifier.width(280.dp)) {
+                StagedReferenceRow(
+                    row = row.copy(target = target.value),
+                    onEdit = {},
+                    onRemove = {},
+                    modifier = Modifier.testTag("row"),
+                )
+            }
+        }
+        val standing = compose.onNodeWithTag("row").getUnclippedBoundsInRoot().height.value
+
+        target.value = removedTarget().copy(removedBy = RemovalAgent.MODERATION)
+        val mark = layoutOf("Removed under the platform's rules")
+        assertThat(mark.lineCount).isGreaterThan(1)
+        assertThat((0 until mark.lineCount).none(mark::isLineEllipsized)).isTrue()
+        assertThat(mark.didOverflowHeight).isFalse()
+        assertThat(compose.onNodeWithTag("row").getUnclippedBoundsInRoot().height.value).isGreaterThan(standing)
+    }
+
+    private fun maxLinesOf(text: String): Int = layoutOf(text).layoutInput.maxLines
+
+    private fun layoutOf(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        return layouts.single().layoutInput.maxLines
+        return layouts.single()
     }
 
     @Test

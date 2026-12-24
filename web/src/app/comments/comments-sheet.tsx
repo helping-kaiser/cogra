@@ -249,6 +249,7 @@ async function standIn<R extends ThreadComment>(
 export function CommentsSheet({
   open,
   onOpenChange,
+  onClosed,
   post,
   store = identityStore,
   onCount,
@@ -305,6 +306,8 @@ export function CommentsSheet({
    * halves of that are this one flag.
    */
   onOpenChange: (open: boolean) => void;
+  /** The reader closed the sheet, as against its composer taking the screen. */
+  onClosed?: () => void;
   /** The post whose thread this is — whichever surface's count was tapped. */
   post: PostView;
   /** Test injection, for the composer this sheet opens. */
@@ -437,6 +440,7 @@ export function CommentsSheet({
     const held = peekHeldEdit<HeldCommentEdit>(commentEditHoldKey(resumeEdit));
     return held === null ? null : { comment: held.comment as ThreadComment, parentId: held.parentId, resume: true };
   });
+  const composing = replying !== null || editing !== null;
 
   // ---- where the reader was -----------------------------------------------
 
@@ -1521,9 +1525,16 @@ export function CommentsSheet({
           The surface underneath keeps its place — the sheet is a drawer over
           the page, so nothing there scrolls when it opens or drops. */}
       <BottomSheet
-        open={open}
+        // The thread yields to its composer however the composer came to stand: back
+        // from a restore the page asks for both at once, and a modal sheet left up
+        // would leave the composer inert and take the Back meant for it.
+        open={open && !composing}
         onClose={() => {
+          // Yielding, the sheet is already on its way out: a history step that finds
+          // it there closes it, and the reader has closed no thread.
+          if (!open || composing) return;
           dismissed.current = true;
+          onClosed?.();
           onOpenChange(false);
         }}
         title="Comments"
@@ -1536,7 +1547,7 @@ export function CommentsSheet({
         // leaves; holding the sheet's cover through the takeover is what
         // keeps the surface beneath from reading the moment between as the
         // suspension lifting (`BottomSheet`'s `coverHeld`).
-        coverHeld={replying !== null || editing !== null}
+        coverHeld={composing}
         foot={
           <>
             {/* A completed action is confirmed by a SNACKBAR on both platforms

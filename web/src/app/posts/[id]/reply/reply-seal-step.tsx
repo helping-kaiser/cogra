@@ -59,6 +59,8 @@ import { ParkedPad } from "@/lib/ui2/compose/parked-pad";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { StancePad } from "@/lib/ui2/compose/stance-pad";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
+import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
 import type { SealFault } from "@/lib/compose/seal-fault";
@@ -383,16 +385,22 @@ export function ReplySealStep({
           under it — never a way to keep a draft, since a comment keeps none. */}
       {keyOnDevice === false ? (
         <>
-          <NoticePanel
-            title="Your key isn't on this browser"
-            help={{ label: "Your key", onOpen: onKeyHelp, testId: "reply-key-help" }}
-            testId="reply-key-absent"
-          >
-            <NoticeLine>{REPLY_KEY_ABSENT_LINE}</NoticeLine>
-            <PillButton testId="reply-restore-key" variant="inverse" full onClick={onRestoreKey}>
-              Restore the key
-            </PillButton>
-          </NoticePanel>
+          <KeyGoneOr gone={<KeyGonePanel testId="reply-key-absent" />}>
+            {(noBackup) => (
+              <NoticePanel
+                title="Your key isn't on this browser"
+                help={{ label: "Your key", onOpen: onKeyHelp, testId: "reply-key-help" }}
+                testId="reply-key-absent"
+              >
+                <NoticeLine>{noBackup ? NO_BACKUP_LINE : REPLY_KEY_ABSENT_LINE}</NoticeLine>
+                {!noBackup && (
+                  <PillButton testId="reply-restore-key" variant="inverse" full onClick={onRestoreKey}>
+                    Restore the key
+                  </PillButton>
+                )}
+              </NoticePanel>
+            )}
+          </KeyGoneOr>
           <PillButton testId="reply-discard" variant="text" full onClick={onDiscard}>
             Discard the reply
           </PillButton>

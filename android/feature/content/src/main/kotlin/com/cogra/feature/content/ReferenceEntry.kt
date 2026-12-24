@@ -44,7 +44,7 @@ import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.references.MAX_REFERENCES
 import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
+import com.cogra.domain.stance.removalMark
 import com.cogra.feature.content.R
 
 /**
@@ -323,23 +323,34 @@ internal fun referenceLabel(target: ReferenceTargetView?): String = when (target
     null -> stringResource(R.string.reference_chip_unresolved)
 }
 
-/** A removed target's mark: the platform's where CoGra removed it, else the author's (EditCompose.md:55-57). */
-private fun ReferenceTargetView.Content.removedLine(): String =
-    if (removedBy == RemovalAgent.PLATFORM) REMOVED_BY_THE_PLATFORM else REMOVED_BY_AUTHOR
+/** A removed target's mark, by who removed it ([removalMark]; EditCompose.md:55-57, CommentEdit.md:69-71). */
+private fun ReferenceTargetView.Content.removedLine(): String = removalMark(removedBy) ?: REMOVED_BY_AUTHOR
 
 /**
- * What a removed target's controls and its pair's sheet call it: its kind and
- * the mark, `Post, Removed by its author` — never the removed name
- * (RefPairEdit.md:17-21; copy-voice "A standing citation whose target was
- * removed"). Null for every live target.
+ * What a removed target's controls call it: its kind and the mark,
+ * `Post, Removed by its author` — never the removed name (copy-voice "A
+ * standing citation whose target was removed"). Null for every live target.
  */
 internal fun removedCitationName(target: ReferenceTargetView?): String? {
     if (target !is ReferenceTargetView.Content || !target.removed) return null
-    val kind = when (target.kind) {
-        ReferenceContentKind.POST -> "Post"
-        ReferenceContentKind.COMMENT -> "Comment"
+    return "${target.kindWord()}, ${target.removedLine()}"
+}
+
+/**
+ * What a removed target's pair sheet is titled by, as [removedCitationName]
+ * but for a passed proposal's removal: RefPairEdit.md:17, :19 write the
+ * author's line for a removed target and no line gives that removal another.
+ */
+internal fun removedPairTitle(target: ReferenceTargetView?): String? =
+    if (target is ReferenceTargetView.Content && target.removed && target.removedBy == RemovalAgent.MODERATION) {
+        "${target.kindWord()}, $REMOVED_BY_AUTHOR"
+    } else {
+        removedCitationName(target)
     }
-    return "$kind, ${target.removedLine()}"
+
+private fun ReferenceTargetView.Content.kindWord(): String = when (kind) {
+    ReferenceContentKind.POST -> "Post"
+    ReferenceContentKind.COMMENT -> "Comment"
 }
 
 /** The author beside a quoted artifact; a mention is already its own name. */

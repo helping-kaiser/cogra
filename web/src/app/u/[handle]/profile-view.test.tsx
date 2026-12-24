@@ -19,6 +19,7 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -2675,5 +2676,36 @@ describe("the held profile's Everything doors", () => {
     expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2", "p3"]);
     expect(streamBack(held.snapshot.origin).label).toBe("Back to the profile");
     expect(held.pendingOpening?.comment).toBe("c1");
+  });
+});
+
+// KeyElsewhereNoBackup.md:5: the standing card takes the key card's place,
+// which the own profile carries too.
+describe("the own profile of an account that can never sign again", () => {
+  it.each([
+    ["none", true],
+    ["one", false],
+  ] as const)("backup %s: the standing card %s", async (backup, gone) => {
+    server.use(
+      meHandler(),
+      backupAnswers(backup),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    loseTheLock("u1");
+    try {
+      renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({})} />, { store: signedInStore() });
+      if (gone) {
+        const card = await screen.findByTestId("home_key_gone_card");
+        expect(card).toHaveTextContent(KEY_GONE_LAW);
+        expect(screen.getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/settings/delete");
+        expect(screen.queryByTestId("home_restore")).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+        expect(screen.queryByTestId("home_key_gone_card")).not.toBeInTheDocument();
+      }
+    } finally {
+      forgetTheLostLock("u1");
+    }
   });
 });

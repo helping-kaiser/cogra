@@ -21,6 +21,7 @@ import type { StanceCommit, StanceTargetRef } from "@/lib/stance/stance-data";
 import { createStubStanceData, type StubStanceOptions } from "@/lib/stance/stub-stance-data";
 import { raisedLayersForTests } from "@/lib/ui2/covering-layer";
 import { declared } from "@/test/css";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { renderWithProviders } from "@/test/providers";
 import { CarriedSnackbar } from "./carried-snackbar";
 import { SHIELD_TEST_ID } from "./outside-press";
@@ -4894,5 +4895,45 @@ describe("a guest's face wears the borrowed view's stance", () => {
     await settle();
     expect(face()).toHaveTextContent("🫥");
     expect(screen.queryByTestId(`${PREFIX}-resting-exact`)).toBeNull();
+  });
+});
+
+// PadKeyAbsent.md:61-:65, given an account that can never sign again.
+describe("the pad of an account that can never sign again", () => {
+  beforeEach(() => {
+    alreadyTaught();
+    loseTheLock("u1");
+  });
+  afterEach(() => forgetTheLostLock("u1"));
+
+  it.each(["pad", "sliders"] as const)("%s: the standing card's words alone, and nothing kept on the way out", async (mode) => {
+    const data = mount({ keyAbsent: true, noBackup: true }, { mode });
+    await settle();
+    await openPad();
+    await settle();
+    const notice = screen.getByTestId(`${PREFIX}-key-absent`);
+    expect(notice.textContent).toBe(KEY_GONE_LAW);
+    expect(notice.querySelectorAll("a, button")).toHaveLength(0);
+    expect(notice.className).toContain("bg-tertiary-container");
+    expect(screen.queryByTestId(`${PREFIX}-keep-pending`)).toBeNull();
+    for (const gone of ["set", "cancel", "sever", "landing"]) {
+      expect(screen.queryByTestId(`${PREFIX}-${gone}`)).toBeNull();
+    }
+    expect(screen.queryByTestId("stance-alt-commit")).toBeNull();
+    // PadKeyAbsent.md:63: the way out drops the pick.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await settle();
+    expect(await listKeptPicks("u1")).toEqual([]);
+    expect(data.sent).toEqual([]);
+  });
+
+  it("keeps the restore where the server names a backup", async () => {
+    mount({ keyAbsent: true });
+    await settle();
+    await openPad();
+    await settle();
+    expect(screen.getByTestId(`${PREFIX}-key-absent`)).toHaveTextContent("Your key isn't on this browser");
+    expect(screen.getByTestId(`${PREFIX}-restore`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${PREFIX}-keep-pending`)).toBeInTheDocument();
   });
 });

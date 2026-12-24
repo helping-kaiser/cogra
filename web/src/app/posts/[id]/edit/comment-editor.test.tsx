@@ -16,6 +16,7 @@ import type { CommentView } from "@/lib/api/content-api";
 import { createTokenStore } from "@/lib/session/token-store";
 import { echoedMedia } from "@/test/media-echo";
 import { fakeIdentityStore } from "@/test/identity";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -1073,4 +1074,37 @@ describe("a comment edit's restore", () => {
     draw(comment());
     expect(await screen.findByTestId("commentEdit.words.input")).not.toHaveValue("stale");
   });
+});
+
+// CommentEdit.md:195, given an account that can never sign again; :147 keeps
+// `Not now`, the way back to the edit.
+it("says the account can't sign anymore at Sign the edit, with Not now alone", async () => {
+  server.use(backupAnswers("none"));
+  loseTheLock("acct-1");
+  try {
+    const { signer } = draw(comment(), fakeWriteSigner(), undefined, false);
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByTestId("comment-edit-key-absent").textContent).toBe(KEY_GONE_LAW));
+    expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("comment-edit-key-help")).not.toBeInTheDocument();
+    expect(signer.signStaged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("comment-edit-not-now"));
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("New words.");
+    expect(save()).toBeInTheDocument();
+  } finally {
+    forgetTheLostLock("acct-1");
+  }
+});
+
+// KeyElsewhereNoBackup.md:17
+it("says at the key-absent seal that there is no backup, with no restore", async () => {
+  server.use(backupAnswers("none"));
+  draw(comment(), fakeWriteSigner(), undefined, false);
+  fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+  fireEvent.click(save());
+  await waitFor(() => expect(screen.getByTestId("comment-edit-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+  expect(screen.queryByTestId("comment-edit-restore")).not.toBeInTheDocument();
+  expect(screen.getByTestId("comment-edit-key-help")).toBeInTheDocument();
+  expect(screen.getByTestId("comment-edit-not-now")).toBeInTheDocument();
 });

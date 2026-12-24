@@ -82,6 +82,7 @@ import {
 } from "@/lib/compose/draft-store";
 import { fateOf, sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
 import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
 import { findPublishedMatch, publishedOn, type PublishedMatch } from "@/lib/compose/published-match";
@@ -192,8 +193,11 @@ export function ComposeWizard({
   // restore comes back to this composer's address with `resume=1`, and the
   // draft on the device is taken up at once, step and all, with no offer.
   // The post the already-published marker opened comes back the same way
-  // (ComposeDetailsReused.md:11).
-  const resuming = params.get(RESUME) === "1";
+  // (ComposeDetailsReused.md:11), by its arrow and by the browser's own Back,
+  // which finds the entry the marker was followed from (`draft-entry.ts`). Read
+  // at mount: the stages rewind to the entry the composer was opened on.
+  const [backAtDraft] = useState(isDraftEntry);
+  const resuming = params.get(RESUME) === "1" || backAtDraft;
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -500,11 +504,15 @@ export function ComposeWizard({
   // composer shut.
   const draftFound = useEffectEvent((draft: WizardState) => {
     if (resuming) {
+      // The return is spent: a later reload of this address offers the draft as
+      // any opening does. Before the draft's stages push their entries, which
+      // take the address as it stands, so no entry of theirs keeps it.
+      if (params.has(RESUME)) {
+        const rest = new URLSearchParams(params.toString());
+        rest.delete(RESUME);
+        window.history.replaceState(null, "", rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`);
+      }
       adopt(draft);
-      // The return is spent: a later reload of this address offers the draft as any opening does.
-      const rest = new URLSearchParams(params.toString());
-      rest.delete(RESUME);
-      router.replace(rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`, { scroll: false });
     } else {
       setOffered(draft);
     }
@@ -1360,6 +1368,7 @@ export function ComposeWizard({
           // matching post opens").
           onOpenPublished={(postId) => {
             keep();
+            markDraftEntry();
             router.push(postPageHref(postId, draftOrigin(params.get("from"))));
           }}
         />

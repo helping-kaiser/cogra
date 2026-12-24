@@ -50,6 +50,7 @@ import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-closed";
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { onAccountChange } from "@/lib/session/account-change";
@@ -84,9 +85,9 @@ export function PostView({
   postId,
   store = identityStore,
   from = null,
-  landOn = null,
+  landOn: named = null,
   headRow = false,
-  resumeEdit = null,
+  resumeEdit: namedEdit = null,
   aimReply = false,
   published = null,
   edited = null,
@@ -178,6 +179,11 @@ export function PostView({
     const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
     return sheet?.post.id === postId ? sheet : null;
   });
+  // A thread the reader closed here is no longer on the page, though the address
+  // still names its comment or edit (`thread-closed.ts`).
+  const closedHere = useThreadClosedHere(postId);
+  const landOn = closedHere ? null : named;
+  const resumeEdit = closedHere ? null : namedEdit;
   const [resumed] = useState(
     () => beneathAsk?.thread ?? recallThread({ reader: viewerId, postId, landOn, from }),
   );
@@ -202,6 +208,13 @@ export function PostView({
       landOn === postId ||
       hasHeldReply(viewerId, postId) ||
       resumeEdit !== null,
+  );
+  const changeComments = useCallback(
+    (open: boolean) => {
+      setCommentsOpen(open);
+      if (open) noteThreadClosed(postId, false);
+    },
+    [postId],
   );
   useEffect(() => {
     if (landTo === null) return;
@@ -662,7 +675,7 @@ export function PostView({
           // THE COUNT RAISES THE THREAD (graph.json: every `comment count`
           // edge advances to `ReplyEntry`), here as on every other board that
           // carries it.
-          onOpenComments={() => setCommentsOpen(true)}
+          onOpenComments={() => changeComments(true)}
           onLinkCopied={() => notify(LINK_COPIED)}
           opinions={opinions?.length ?? 0}
           onOpenOpinions={() => setOpinionsOpen(true)}
@@ -675,7 +688,8 @@ export function PostView({
           thread stands whether it was raised from here or from a feed card. */}
       <CommentsSheet
         open={commentsOpen}
-        onOpenChange={setCommentsOpen}
+        onOpenChange={changeComments}
+        onClosed={() => noteThreadClosed(postId, true)}
         post={post}
         store={store}
         onCount={setLiveComments}

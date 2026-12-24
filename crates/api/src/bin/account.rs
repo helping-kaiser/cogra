@@ -21,10 +21,14 @@
 //! Every act can be repeated: the second time it changes nothing and says
 //! so. `freeze` refuses a held account, so that a hold is never loosened by
 //! an act that does not name it. `delete` says what it is about to do and
-//! reads the account's full handle from standard input before it does it.
+//! reads the account's full handle from standard input before it does it;
+//! an input that ends, or gives no answer in time, deletes nothing.
 //!
 //! It never migrates, and refuses a database whose migrations are not the
 //! ones it carries.
+
+use std::io::{BufRead, BufReader, Read};
+use std::time::Duration;
 
 use anyhow::{Context, bail};
 use common::l1::census::Family;
@@ -33,6 +37,7 @@ use postgres_store::deletion::{self, ExecutedDeletion, PlatformRefusal};
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
 use postgres_store::removal::PlatformCause;
 use postgres_store::{MigrationSet, PgPool, SchemaMatch};
+use tokio::sync::oneshot;
 use uuid::Uuid;
 
 const USAGE: &str =
@@ -199,6 +204,43 @@ fn platform_refusal_line(refusal: &PlatformRefusal) -> String {
     }
 }
 
+/// How long the question before a deletion waits. It covers reading what the
+/// command printed and typing the handle. An operator whose connection
+/// drops leaves the command running in its container with an input nobody
+/// can answer and nothing closes, so the command itself has to end.
+const ANSWER_WAIT: Duration = Duration::from_secs(5 * 60);
+
+/// The one line typed into `input`. An input that ends before anything was
+/// typed, that cannot be read, or that says nothing within `wait` is an
+/// error saying that nothing was changed.
+///
+/// A blocking read cannot be cancelled, so it gets a thread of its own, as
+/// tokio's `io::stdin` advises for interactive input: the runtime does not
+/// wait for that thread at its end, and the process ends it.
+async fn answer(input: impl Read + Send + 'static, wait: Duration) -> anyhow::Result<String> {
+    const UNREAD: &str = "nothing changed: the answer could not be read";
+    let (send, receive) = oneshot::channel();
+    std::thread::Builder::new()
+        .name("answer".into())
+        .spawn(move || {
+            let mut line = String::new();
+            let read = BufReader::new(input).read_line(&mut line).map(|_| line);
+            let _ = send.send(read);
+        })
+        .context(UNREAD)?;
+    let Ok(read) = tokio::time::timeout(wait, receive).await else {
+        bail!("nothing changed: no answer came in time. Run the command again to be asked again");
+    };
+    let line = read.context(UNREAD)?.context(UNREAD)?;
+    if line.is_empty() {
+        bail!(
+            "nothing changed: no answer could be read. The command's input may not be attached; \
+             in a container it needs `exec -i`"
+        );
+    }
+    Ok(line)
+}
+
 /// Carries out `delete`: refuses, or says what is about to happen, asks
 /// for the full handle, and only then deletes. Every refusal is asked
 /// again at the claim, under the account lock, so what changed while the
@@ -233,11 +275,13 @@ async fn delete(
         "CoGra loses the holder's mail address now: anything they must be told has to be sent \
          first."
     );
-    println!("Type the account's full handle to delete it:");
-    let mut typed = String::new();
-    std::io::stdin()
-        .read_line(&mut typed)
-        .context("reading the handle")?;
+    println!(
+        "Type the account's full handle to delete {} ({}), within {} minutes:",
+        account.handle,
+        account.id,
+        ANSWER_WAIT.as_secs() / 60
+    );
+    let typed = answer(std::io::stdin(), ANSWER_WAIT).await?;
     if plain(&typed) != account.handle {
         bail!("nothing changed: that is not the account's handle");
     }
@@ -402,5 +446,58 @@ mod tests {
         ] {
             assert!(parsed(bad).is_err(), "{bad:?}");
         }
+    }
+
+    /// An empty line is an answer, and so is one the input ends after. An
+    /// input that ends at once, or fails, is none, and says so.
+    ///
+    /// An input that ends or fails before any answer is told apart from a wrong handle.
+    /// ´claim:deletion:no-answer-is-not-a-wrong-one´
+    #[tokio::test]
+    async fn an_answer_is_told_apart_from_none() {
+        for typed in ["\n", "noa\n", "noa"] {
+            assert_eq!(
+                answer(typed.as_bytes(), ANSWER_WAIT).await.expect("a line"),
+                typed
+            );
+        }
+        let ended = answer(std::io::empty(), ANSWER_WAIT)
+            .await
+            .expect_err("ended");
+        assert!(
+            ended
+                .to_string()
+                .starts_with("nothing changed: no answer could be read. "),
+            "{ended}"
+        );
+        let failed = answer(&b"\xff\n"[..], ANSWER_WAIT)
+            .await
+            .expect_err("no text");
+        assert_eq!(
+            failed.to_string(),
+            "nothing changed: the answer could not be read"
+        );
+    }
+
+    /// The input stays open and silent, as a dropped connection leaves it.
+    /// The outer limit is what a command that waits for ever would meet.
+    ///
+    /// The deletion's question closes by itself when nobody answers it.
+    /// ´claim:deletion:the-question-closes-unanswered´
+    #[tokio::test]
+    async fn the_question_closes_when_nobody_answers() {
+        let (silent, open) = std::io::pipe().expect("a pipe");
+        let asked = answer(silent, Duration::from_millis(50));
+        let unanswered = tokio::time::timeout(Duration::from_secs(20), asked)
+            .await
+            .expect("the question closes")
+            .expect_err("no answer");
+        assert!(
+            unanswered
+                .to_string()
+                .starts_with("nothing changed: no answer came in time. "),
+            "{unanswered}"
+        );
+        drop(open);
     }
 }

@@ -57,14 +57,13 @@ export type ReferenceTargetView = {
   readonly createdAt?: string;
   readonly cover?: string | null;
   /**
-   * The cited post or comment was removed: `label` is the removal mark, the
-   * name is gone, and `href` is null (`normalize.ts`, `removedTargetView`).
+   * The cited post or comment was removed: `label` is the removal mark and the
+   * name is gone; `href` still opens it (`normalize.ts`, `removedTargetView`).
    */
   readonly removed?: boolean;
   /**
-   * Who removed it (`RemovalAgent`), where `removed` is set. The reference
-   * row reads its own line by it (`refs-sheet.tsx`); the edit's staged row
-   * reads `label`.
+   * Who removed it (`RemovalAgent`), where `removed` is set. Every row reads
+   * `label`; the pair's sheet titles itself by the agent (`citationName`).
    */
   readonly removedBy?: string;
 };

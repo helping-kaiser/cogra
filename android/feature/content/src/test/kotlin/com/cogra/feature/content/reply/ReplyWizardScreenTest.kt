@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
+import com.cogra.domain.RemovalAgent
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.media.VideoFrame
 import com.cogra.feature.content.RecordingReferencePicker
@@ -453,6 +454,18 @@ class ReplyWizardScreenTest {
         compose.setContent { Wizard(sealWithCitations(1)) }
         compose.onNodeWithTag("reply_seal_cited_repair").performClick()
         assertThat(referenceTunings).containsExactly("p-0")
+    }
+
+    /** copy-voice "A one-line place under a passed proposal or CoGra": the reply's seal holds the platform's mark. */
+    @Test
+    fun theOneCitationReadsThePlatformsMarkWhereAPassedProposalRemovedIt() {
+        val cited = sealWithCitations(1)
+        val row = cited.referenceSection.references.single()
+        val removed = (row.target as ReferenceTargetView.Content)
+            .copy(removed = true, removedBy = RemovalAgent.MODERATION)
+        val section = ReferenceSectionState(references = listOf(row.copy(target = removed)))
+        compose.setContent { Wizard(cited.copy(referenceSection = section)) }
+        compose.onNodeWithTag("reply_seal_cited_repair").assertTextEquals("Removed under the platform's rules")
     }
 
     /** ReplyCitedMany.md: ALWAYS + Add a tag and + Cite something stay GIVEN two or more citations. */

@@ -99,10 +99,8 @@ import com.cogra.domain.PostView
 import com.cogra.domain.ReferenceClaimView
 import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
-import com.cogra.domain.RemovalAgent
 import com.cogra.domain.TopicClaimView
 import com.cogra.domain.repo.ReferenceRepository
-import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
 import com.cogra.feature.content.R
 import com.cogra.feature.content.edit.rememberSlowAnswer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -432,10 +430,8 @@ private fun CitationRow(
 ) {
     val target = claim.target
     val removed = (target as? ReferenceTargetView.Content)?.removed == true
-    // A passed proposal's removal reads the platform's line in the name's
-    // place (copy-voice, *Two removal marks, never interchangeable*; seam 546).
-    val moderated = removed && (target as ReferenceTargetView.Content).removedBy == RemovalAgent.MODERATION
-    val label = if (moderated) REMOVED_BY_THE_PLATFORM else referenceLabel(target)
+    // A removed target reads the mark of who removed it in the name's place (RefsSheet.md:11, :13).
+    val label = referenceLabel(target)
     // `RefsSheet` 2: the referenced node's own surface. A comment has no
     // permalink, so it lands on the post carrying it; a claim this instance
     // cannot type has no destination and stays a plain row.

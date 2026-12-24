@@ -55,7 +55,8 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
-import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { KEY_ABSENT_TITLE, NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
@@ -236,28 +237,36 @@ export function ChangeSeal({
         <div className="flex-1" />
 
         {foot.kind === "keyAbsent" ? (
-          <>
-            <NoticePanel
-              title={KEY_ABSENT_TITLE}
-              help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
-              testId={`${id}-key-absent`}
-            >
-              {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
-                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:71,
-                  Restore.md:39; jakob 2026-12-16, point 9). */}
-              <Link
-                href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
-                onNavigate={onRestoreKey}
-                data-testid={`${id}-restore`}
-                className={pillClassName({ variant: "inverse", full: true })}
-              >
-                Restore the key
-              </Link>
-            </NoticePanel>
-            <PillButton testId={`${id}-not-now`} variant="text" full onClick={rest}>
-              Not now
-            </PillButton>
-          </>
+          <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix={id} onNotNow={rest} />}>
+            {(noBackup) => (
+              <>
+                <NoticePanel
+                  title={KEY_ABSENT_TITLE}
+                  help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
+                  testId={`${id}-key-absent`}
+                >
+                  {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
+                      never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:71,
+                      Restore.md:39; jakob 2026-12-16, point 9). */}
+                  {noBackup ? (
+                    <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
+                  ) : (
+                    <Link
+                      href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
+                      onNavigate={onRestoreKey}
+                      data-testid={`${id}-restore`}
+                      className={pillClassName({ variant: "inverse", full: true })}
+                    >
+                      Restore the key
+                    </Link>
+                  )}
+                </NoticePanel>
+                <PillButton testId={`${id}-not-now`} variant="text" full onClick={rest}>
+                  Not now
+                </PillButton>
+              </>
+            )}
+          </KeyGoneOr>
         ) : foot.kind === "offline" || foot.kind === "notThrough" ? (
           <div className="flex flex-col gap-2">
             <TransportError

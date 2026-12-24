@@ -11,6 +11,8 @@
 // reading: the whole-body veil, readme §9); A REMOVED ONE ITS MARK'S OWN
 // WORDS in the body's place — the removed words never reach a cover.
 
+import { REMOVED_BY_AUTHOR } from "@/lib/saved/row-content";
+import { removalMark, type RemovalAgent } from "@/lib/stance/kept-preview";
 import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
 import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";
 import type { TraceThingKind } from "./trace-model";
@@ -90,18 +92,21 @@ export function postCover(post: CoverPost): TraceCover {
   };
 }
 
-/** A comment's cover: its author's handle over its first words. */
+/**
+ * A comment's cover: its author's handle over its first words, a removed one's
+ * mark in their place, the author's or the platform's (copy-voice.md:709-722).
+ */
 export function commentCover(comment: {
   readonly content: Text;
   readonly author?: Author;
   readonly createdAt?: string | null;
-  readonly removal?: { readonly by: string } | null;
+  readonly removal?: { readonly by: RemovalAgent } | null;
 }): TraceCover {
-  const removed = comment.removal?.by === "PLATFORM" ? REMOVED_WORDS.cogra : REMOVED_WORDS.author;
+  const mark = removalMark(comment.removal) ?? REMOVED_BY_AUTHOR;
   return {
     kind: "comment",
     title: comment.author ? `@${comment.author.handle}` : "Deleted account",
-    snippet: comment.content.status === "REDACTED" ? removed : words(comment.content.value),
+    snippet: comment.content.status === "REDACTED" ? mark : words(comment.content.value),
     disc: discOf(comment.author ?? null),
     markSrc: null,
     createdAt: comment.createdAt ?? null,
