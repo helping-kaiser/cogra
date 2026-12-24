@@ -9,13 +9,18 @@
 //! `init`/`add`/`commit` onto the repository it names instead of the
 //! fixture. Clearing them here is the one place that needs to happen.
 //!
-//! Each test binary that pulls in this module uses only one or the other
-//! of `git`/`track`, never both directly, so each binary's own dead-code
-//! pass sees the other as unreachable — `#[allow(dead_code)]` on both is
-//! that, not slack.
+//! The corpus itself is the other thing the suites share: where its root
+//! is, and the adoption data that stands there, read once per binary.
+//!
+//! Each test binary that pulls in this module uses only some of it, so
+//! each binary's own dead-code pass sees the rest as unreachable;
+//! `#[allow(dead_code)]` on every helper is that, not slack.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
+
+use cogra_linter::Adoption;
 
 /// Runs `git` against the fixture repository at `at`, scrubbed of any
 /// git environment inherited from the caller.
@@ -45,4 +50,30 @@ pub fn track(root: &Path) {
     for args in [&["init", "-q"][..], &["add", "-A"][..]] {
         git(root, args);
     }
+}
+
+/// The repository root, whose corpus the suites read.
+#[allow(dead_code)]
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The corpus's own adoption file, as text.
+#[allow(dead_code)]
+pub fn adoption_text() -> &'static str {
+    static LOADED: OnceLock<String> = OnceLock::new();
+    LOADED.get_or_init(|| {
+        std::fs::read_to_string(root().join("corpus-adoption.toml"))
+            .expect("the adoption data is readable")
+    })
+}
+
+/// The corpus's own adoption data, loaded once.
+#[allow(dead_code)]
+pub fn adoption() -> &'static Adoption {
+    static LOADED: OnceLock<Adoption> = OnceLock::new();
+    LOADED.get_or_init(|| {
+        Adoption::from_str(adoption_text(), Path::new("corpus-adoption.toml"))
+            .expect("the adoption loads")
+    })
 }

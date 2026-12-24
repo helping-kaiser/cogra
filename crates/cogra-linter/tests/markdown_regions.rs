@@ -10,24 +10,15 @@
 //! separator is, and which formats carry heads are all
 //! `corpus-adoption.toml`'s, never this file's.
 
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::path::PathBuf;
 
 use cogra_linter::frontend::{Parsed, Region, RegionKind};
 use cogra_linter::pretokenize::pretokenize;
 use cogra_linter::scan::{NearMissKind, Occurrence, RegionScan, Syntax, scan_prose};
-use cogra_linter::{Adoption, ByteSpan, Language, OwnerId, SourceFile, frontend, frontend_md};
+use cogra_linter::{ByteSpan, Language, OwnerId, SourceFile, frontend, frontend_md};
 
-/// The corpus's own adoption data, loaded once.
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let toml = std::fs::read_to_string(root.join("corpus-adoption.toml"))
-            .expect("the adoption data is readable");
-        Adoption::from_str(&toml, Path::new("corpus-adoption.toml")).expect("the adoption loads")
-    })
-}
+mod common;
+use common::adoption;
 
 fn source(markdown: &str) -> SourceFile {
     SourceFile {

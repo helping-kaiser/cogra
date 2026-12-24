@@ -32,7 +32,6 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use petgraph::stable_graph::NodeIndex;
 use proptest::prelude::*;
@@ -44,21 +43,10 @@ use cogra_linter::graph::{
 };
 use cogra_linter::judge::labels;
 use cogra_linter::scan::{Label, Prefix, Syntax};
-use cogra_linter::{Adoption, ByteSpan, Diagnostic, Language, OwnerId, SourceFile};
+use cogra_linter::{ByteSpan, Diagnostic, Language, OwnerId, SourceFile};
 
 mod common;
-use common::track;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+use common::{adoption, root, track};
 
 /// A small alphabet, so that collisions between generated names are common
 /// enough to exercise duplicate minting and cross-owner resolution.

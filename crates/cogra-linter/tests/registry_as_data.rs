@@ -14,14 +14,17 @@
 //! to.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use cogra_linter::frontend::{Head, Parsed, Table};
 use cogra_linter::{
-    Adoption, Diagnostic, HeadVerdict, HeadlineCounts, Kind, KindRegistry, Language, OwnerId,
-    SourceFile, frontend_md, judge,
+    Diagnostic, HeadVerdict, HeadlineCounts, Kind, KindRegistry, Language, OwnerId, SourceFile,
+    frontend_md, judge,
 };
+
+mod common;
+use common::{adoption, root};
 
 /// The registry document, relative to the corpus root.
 const REGISTRY: &str = "crates/cogra-linter/docs/environment-kinds.md";
@@ -43,19 +46,6 @@ const WRITTEN_UNDER_THE_DISCIPLINE: [&str; 13] = [
     "crates/cogra-linter/docs/kickoff.md",
     "crates/cogra-linter/docs/label-calculus.md",
 ];
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        let toml = std::fs::read_to_string(root().join("corpus-adoption.toml"))
-            .expect("the adoption data is readable");
-        Adoption::from_str(&toml, Path::new("corpus-adoption.toml")).expect("the adoption loads")
-    })
-}
 
 fn parse(path: &str, markdown: &str) -> Parsed {
     let source = SourceFile {
