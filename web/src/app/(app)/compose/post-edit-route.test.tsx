@@ -1452,7 +1452,7 @@ describe("PostEditRoute — signing", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/p1?edited=1"));
   });
 
-  // EditCompose.md:157, :161: neither a post removed under the edit nor a
+  // EditCompose.md:161, :165: neither a post removed under the edit nor a
   // change still settling is ever answered with the bug's notice.
   it("closes onto the post's page when the signing is refused because the post was removed", async () => {
     push.mockClear();

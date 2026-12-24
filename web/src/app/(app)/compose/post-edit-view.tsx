@@ -53,7 +53,7 @@ import { DescribeCounter, PickedRow, type PickedThumb } from "@/lib/ui2/compose/
 import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { ActsFooter, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
-import { EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
+import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { PICKABLE_VIDEO_TYPES } from "@/lib/ui2/media/video";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
@@ -132,6 +132,9 @@ export function PostEditView({
   slow,
   countChanged,
   writeRuleRefused,
+  bug,
+  onReport,
+  onDiscard,
   keyAbsent,
   refusal,
   fault,
@@ -196,6 +199,11 @@ export function PostEditView({
   /** The prepared batch was not the one the foot read; the held press dropped. */
   countChanged: boolean;
   writeRuleRefused: boolean;
+  /** One staged act was refused though its target landed: the bug's own notice (EditCompose.md:147). */
+  bug: boolean;
+  onReport: () => void;
+  /** Asks before anything is discarded (EditCompose.md:149). */
+  onDiscard: () => void;
   keyAbsent: boolean;
   refusal: string | null;
   /**
@@ -581,6 +589,15 @@ export function PostEditView({
           // on what is true for an edit, `Not now` its way out and no Retry
           // (EditCompose.md).
           <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onWriteRuleNotNow} testIdPrefix="post-edit" />
+        ) : bug ? (
+          <EditBugNotice
+            onTryAgain={() => {
+              if (!signing) onSign();
+            }}
+            onReport={onReport}
+            onDiscard={onDiscard}
+            testIdPrefix="post-edit"
+          />
         ) : fault !== null ? (
           <div className="flex flex-col gap-2">
             <TransportError testId="post-edit-failed" message={fault} />
