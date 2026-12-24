@@ -4937,3 +4937,509 @@ describe("the pad of an account that can never sign again", () => {
     expect(screen.getByTestId(`${PREFIX}-keep-pending`)).toBeInTheDocument();
   });
 });
+
+// WHAT A PRESS SIGNS, whatever else moved meanwhile: a signing is a record
+// that sums into the opinion and costs the reader, so each of these asserts
+// the pair, the walk-back or the nothing that reached the seam.
+describe("a press signs what it said, once", () => {
+  beforeEach(() => {
+    alreadyTaught();
+  });
+
+  type Pair = { pDirected: number; pInterest: number };
+  const HALF_UP: Pair = { pDirected: 0.5, pInterest: 0.5 };
+  const STANDING = { seed: { "post-1": { records: [HALF_UP] } } };
+  const press = async (testId: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(testId));
+    });
+    await settle();
+  };
+  const signedText = () => screen.queryByTestId(`${PREFIX}-signed`)?.textContent ?? "";
+
+  function signInAs(store: ReturnType<typeof createTokenStore>, account: string) {
+    store.save({ accessToken: `access-${account}`, refreshToken: `refresh-${account}`, accountId: account });
+  }
+
+  /** Every commit waits until the test answers it; `picks` is what each one was asked to sign. */
+  function gateCommits(data: ReturnType<typeof mount>) {
+    const commit = data.commit;
+    const gate: { picks: Pair[]; answer: (taken: boolean) => void } = { picks: [], answer: () => {} };
+    data.commit = (target, pick) =>
+      new Promise((resolve) => {
+        gate.picks.push(pick);
+        gate.answer = (taken) =>
+          resolve(taken ? commit(target, pick) : createStubStanceData({ offline: true }).commit(target, pick));
+      });
+    return gate;
+  }
+
+  // SeveranceConfirm.md:7, :13, :17: the dialog states the raw total and the
+  // cost, "the larger of the two raw sums rounded up", and the press signs
+  // that walk-back.
+  describe("the walk-back's dialog states one standing and signs that one", () => {
+    /**
+     * A hold's record is taken over +0.50 and its re-read is held, so the
+     * dialog opens over the standing before it: +0.50, 1 thing.
+     */
+    async function openedBeforeTheReRead() {
+      const data = mount(STANDING);
+      await settle();
+      const sever = vi.fn(data.sever);
+      data.sever = sever;
+      const bundle = data.bundle;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      data.bundle = async (target, options) => {
+        await held;
+        return bundle(target, options);
+      };
+      await hold();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      await openPad();
+      await press(`${PREFIX}-sever`);
+      expect(screen.getByTestId("severance-raw")).toHaveTextContent("+0.50 / +0.50");
+      expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 1 thing.");
+      const reRead = async () => {
+        release();
+        await settle();
+      };
+      return { data, sever, release: reRead };
+    }
+
+    it("SeveranceConfirm_md_17_a_standing_that_changed_under_the_dialog_is_never_signed_at_the_old_cost", async () => {
+      const { data, sever, release } = await openedBeforeTheReRead();
+      await release();
+      const stated = ["severance-raw", "severance-cost"].map((id) => screen.getByTestId(id).textContent);
+      await press("severance-proceed");
+      expect(sever).not.toHaveBeenCalled();
+      expect(data.severed).toEqual([]);
+      // The total and the cost are one reading, before the press and after it.
+      expect(stated[0]).toContain("+0.50 / +0.50");
+      expect(stated[1]).toBe("It signs 1 thing.");
+      expect(screen.getByTestId("severance-raw")).toHaveTextContent("+0.60 / +0.60");
+      expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 2 things.");
+
+      // The next press signs the walk-back now stated.
+      await press("severance-proceed");
+      expect(sever).toHaveBeenCalledTimes(1);
+      expect(sever.mock.calls[0][1].rawSum).toEqual({ pDirected: 0.6, pInterest: 0.6 });
+      expect(sever.mock.calls[0][1].severance).toEqual({ records: 2 });
+      expect(data.severed).toEqual(["post-1"]);
+    });
+
+    it("an_unchanged_standing_is_walked_back_at_the_first_press", async () => {
+      const data = mount(STANDING);
+      await settle();
+      const sever = vi.fn(data.sever);
+      data.sever = sever;
+      await openPad();
+      await press(`${PREFIX}-sever`);
+      await press("severance-proceed");
+      expect(sever).toHaveBeenCalledTimes(1);
+      expect(sever.mock.calls[0][1].rawSum).toEqual(HALF_UP);
+      expect(data.severed).toEqual(["post-1"]);
+    });
+  });
+
+  // VouchBackPad.md:35: "WHEN tap Set GIVEN the pad opened as the vouch-back
+  // and the signing is taken -> the ceremony opens". Until the route change
+  // renders the control still stands.
+  describe("a variant's control signs once", () => {
+    async function mountVariant(data = createStubStanceData(), mode: StanceInputMode = "pad") {
+      if (mode !== "pad") writeStanceInputMode("u1", mode);
+      const store = signedInStore();
+      const onTaken = vi.fn();
+      renderWithProviders(
+        <StanceControl
+          target={TARGET}
+          testIdPrefix={PREFIX}
+          variant={{ title: "Your vouch back", help: [], note: "A note", onTaken }}
+        />,
+        { store, stanceData: data },
+      );
+      await settle();
+      return { data, onTaken, store };
+    }
+
+    it("VouchBackPad_md_35_set_pressed_again_before_the_ceremony_opens_signs_nothing_more", async () => {
+      const { data, onTaken } = await mountVariant();
+      await openPad();
+      await pressSet();
+      await settle();
+      expect(onTaken).toHaveBeenCalledTimes(1);
+      await pressSet();
+      await settle();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(onTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it("VouchBackPad_md_35_a_second_hold_after_a_taken_one_signs_nothing_more", async () => {
+      const { data, onTaken } = await mountVariant();
+      await hold();
+      expect(onTaken).toHaveBeenCalledTimes(1);
+      await hold();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(onTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it("VouchBackPad_md_35_the_alternates_sign_it_pressed_again_signs_nothing_more", async () => {
+      const { data } = await mountVariant(createStubStanceData(), "sliders");
+      await openPad();
+      await press("stance-alt-commit");
+      await press("stance-alt-commit");
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+
+    it("VouchBackPad_md_45_after_a_taken_empty_sign_neither_set_nor_its_ask_signs_again", async () => {
+      const { data, onTaken } = await mountVariant();
+      await openPad();
+      await dragAndSet(-0.1 * HALF, 0.1 * HALF);
+      await press("empty-sign-proceed");
+      expect(data.sent).toHaveLength(1);
+      expect(onTaken).toHaveBeenCalledTimes(1);
+      await pressSet();
+      await settle();
+      const ask = screen.queryByTestId("empty-sign-proceed");
+      if (ask !== null) await press("empty-sign-proceed");
+      expect(data.sent).toEqual([{ target: "post-1", pick: ORIGIN }]);
+      expect(onTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it("a_signing_that_failed_leaves_its_retry_live", async () => {
+      const data = createStubStanceData();
+      const commit = data.commit;
+      data.commit = createStubStanceData({ offline: true }).commit;
+      const { onTaken } = await mountVariant(data);
+      await openPad();
+      await pressSet();
+      await settle();
+      expect(onTaken).not.toHaveBeenCalled();
+      data.commit = commit;
+      await pressSet();
+      await settle();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(onTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it("an_act_that_took_another_road_and_signed_nothing_leaves_the_control_live", async () => {
+      // The ask link's detour answers taken with no record signed.
+      const data = createStubStanceData();
+      const commit = data.commit;
+      data.commit = async () => ({ kind: "success", value: { records: 0 } });
+      const { onTaken } = await mountVariant(data);
+      await openPad();
+      await pressSet();
+      await settle();
+      expect(onTaken).toHaveBeenCalledTimes(1);
+      expect(data.sent).toEqual([]);
+      data.commit = commit;
+      await pressSet();
+      await settle();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+
+    it("another_account_on_the_same_control_signs_its_own", async () => {
+      const { data, store } = await mountVariant();
+      await hold();
+      act(() => signInAs(store, "u2"));
+      await settle();
+      await hold();
+      await hold();
+      expect(data.sent).toEqual([
+        { target: "post-1", pick: TAP_DEFAULT },
+        { target: "post-1", pick: TAP_DEFAULT },
+      ]);
+    });
+  });
+
+  // NetworkError.md:11: "still working, read in the commit's wait and the
+  // slow line with nothing free to change"; PadFailed.md:37: "the pick, the
+  // field and the landing line stay as they were".
+  describe("nothing of a target is free to change while it signs", () => {
+    it("PadFailed_md_37_the_field_ignores_a_drag_while_set_signs_and_retry_signs_the_sent_pick", async () => {
+      const data = mount();
+      await settle();
+      await openPad();
+      const gate = gateCommits(data);
+      await pressSet();
+      await settle();
+      layOutPad();
+      moveKnob(0.3 * HALF, -0.2 * HALF);
+      await settle();
+      await release();
+      fireEvent.keyDown(screen.getByTestId(FIELD_ID), { key: "ArrowUp" });
+      await act(async () => gate.answer(false));
+      await settle();
+      await pressSet();
+      await settle();
+      expect(gate.picks).toEqual([TAP_DEFAULT, TAP_DEFAULT]);
+      await act(async () => gate.answer(true));
+      await settle();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+
+    it("PadFailed_md_15_once_the_signing_failed_the_pick_moves_again_and_retry_signs_the_pick_shown", async () => {
+      const data = mount();
+      await settle();
+      await openPad();
+      const gate = gateCommits(data);
+      await pressSet();
+      await settle();
+      await act(async () => gate.answer(false));
+      await settle();
+      layOutPad();
+      moveKnob(0.3 * HALF, -0.2 * HALF);
+      await settle();
+      await release();
+      await pressSet();
+      await settle();
+      expect(gate.picks).toEqual([TAP_DEFAULT, { pDirected: 0.4, pInterest: 0.3 }]);
+    });
+
+    it("NetworkError_md_11_the_sliders_and_the_typed_fields_ignore_input_while_sign_it_signs", async () => {
+      const data = mount({}, { mode: "sliders" });
+      await settle();
+      await openPad();
+      const gate = gateCommits(data);
+      await press("stance-alt-commit");
+      fireEvent.change(screen.getByTestId("stance-alt-directed"), { target: { value: "0.9" } });
+      await press("stance-alt-swap");
+      const typed = screen.getByTestId<HTMLInputElement>("stance-entry-interest");
+      fireEvent.change(typed, { target: { value: "0.8" } });
+      // The field never reads a number that is not the pick being signed.
+      expect(typed.value).toBe("0.1");
+      await act(async () => gate.answer(false));
+      await settle();
+      await press("stance-alt-commit");
+      expect(gate.picks).toEqual([TAP_DEFAULT, TAP_DEFAULT]);
+    });
+
+    it("NetworkError_md_11_walk_it_back_asks_nothing_while_set_signs", async () => {
+      const data = mount(STANDING);
+      await settle();
+      const sever = vi.fn(data.sever);
+      data.sever = sever;
+      await openPad();
+      const gate = gateCommits(data);
+      await pressSet();
+      await settle();
+      await press(`${PREFIX}-sever`);
+      await act(async () => gate.answer(true));
+      await settle();
+      const left = screen.queryByTestId("severance-proceed");
+      if (left !== null) await press("severance-proceed");
+      expect(sever).not.toHaveBeenCalled();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+
+    it("NetworkError_md_11_the_alternates_walk_it_back_asks_nothing_while_sign_it_signs", async () => {
+      const data = mount(STANDING, { mode: "sliders" });
+      await settle();
+      await openPad();
+      const gate = gateCommits(data);
+      await press("stance-alt-commit");
+      await press("stance-alt-sever");
+      await act(async () => gate.answer(true));
+      await settle();
+      const left = screen.queryByTestId("severance-proceed");
+      if (left !== null) await press("severance-proceed");
+      expect(data.severed).toEqual([]);
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+
+    it("PadFailed_md_27_walk_it_back_asks_again_once_the_signing_failed", async () => {
+      const data = mount(STANDING);
+      await settle();
+      await openPad();
+      const gate = gateCommits(data);
+      await pressSet();
+      await settle();
+      await act(async () => gate.answer(false));
+      await settle();
+      await press(`${PREFIX}-sever`);
+      await press("severance-proceed");
+      expect(data.severed).toEqual(["post-1"]);
+      expect(data.sent).toEqual([]);
+    });
+  });
+
+  // RowSigning.md:3: the hold signs at 500ms. auth.md "Multi-account device
+  // custody": the act is the account's that pressed.
+  describe("a hold is signed by the account that held, or by nobody", () => {
+    async function held() {
+      const store = signedInStore();
+      const data = createStubStanceData();
+      renderWithProviders(<StanceControl target={TARGET} testIdPrefix={PREFIX} />, { store, stanceData: data });
+      await settle();
+      return { store, data };
+    }
+
+    it("RowSigning_md_3_a_switch_while_the_ring_fills_signs_nothing", async () => {
+      const { store, data } = await held();
+      fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
+      await settle(LONG_PRESS_MS / 2);
+      act(() => signInAs(store, "u2"));
+      await settle(LONG_PRESS_MS);
+      expect(data.sent).toEqual([]);
+      expect(data.viewerCalls).not.toContain("commit:post-1");
+      expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
+    });
+
+    it("RowSigning_md_3_a_switch_while_the_key_is_asked_signs_nothing", async () => {
+      const { store, data } = await held();
+      let answer: (present: boolean) => void = () => {};
+      data.keyOnDevice = () => new Promise((resolve) => (answer = resolve));
+      fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
+      await settle(LONG_PRESS_MS + 1);
+      act(() => signInAs(store, "u2"));
+      await act(async () => answer(true));
+      await settle();
+      expect(data.sent).toEqual([]);
+      expect(screen.queryByTestId(`${PREFIX}-hold-ring`)).toBeNull();
+    });
+
+    it("RowSigning_md_3_a_switch_away_and_back_drops_the_hold_too", async () => {
+      const { store, data } = await held();
+      fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
+      await settle(100);
+      act(() => signInAs(store, "u2"));
+      act(() => signInAs(store, "u1"));
+      await settle(LONG_PRESS_MS);
+      expect(data.sent).toEqual([]);
+    });
+
+    it("a_dropped_hold_leaves_the_next_accounts_own_hold_live", async () => {
+      const { store, data } = await held();
+      fireEvent.pointerDown(control(), { pointerId: 1, clientX: 0, clientY: 0 });
+      await settle(100);
+      act(() => signInAs(store, "u2"));
+      await act(async () => {
+        fireEvent.pointerUp(control(), { pointerId: 1 });
+      });
+      await settle(LONG_PRESS_MS);
+      await hold();
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+    });
+  });
+
+  // PadFailed.md:57, :59: "NEVER a second pick is signed" and "the face on the
+  // target moves to the new opinion AND the snackbar confirms the signature":
+  // the opinion that was taken.
+  describe("a Retry that finds the first pick taken shows that pick, never the one it did not sign", () => {
+    const POST_REF = { id: "post-1", kind: "post" } as const;
+
+    /**
+     * The first commit reaches the server and its answer is lost; the next one
+     * answers that the first landed, as the seam's re-ask does.
+     */
+    function firstTakenAnswerLost(data: ReturnType<typeof mount>) {
+      const commit = data.commit;
+      const asked: Pair[] = [];
+      data.commit = async (target, pick) => {
+        asked.push(pick);
+        if (asked.length === 1) {
+          await commit(target, pick);
+          return { kind: "failed", cause: new TypeError("Failed to fetch") };
+        }
+        return { kind: "success", value: { records: 1, landed: [{ target: POST_REF, pick: asked[0] }] } };
+      };
+      return asked;
+    }
+    it("PadFailed_md_59_the_snackbar_and_the_face_say_the_pick_that_landed", async () => {
+      const data = mount();
+      await settle();
+      const asked = firstTakenAnswerLost(data);
+      await openPad();
+      await pressSet();
+      await settle();
+      await dragAndSet(0.3 * HALF, -0.3 * HALF);
+      await settle();
+      expect(asked).toEqual([TAP_DEFAULT, { pDirected: 0.4, pInterest: 0.4 }]);
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(signedText()).toContain("(+0.10 / +0.10)");
+      expect(signedText()).not.toContain("+0.50");
+      expect(screen.getByTestId(`${PREFIX}-resting-exact`)).toHaveTextContent("+0.10 / +0.10");
+      expect(screen.queryByTestId(`${PREFIX}-pad`)).toBeNull();
+    });
+
+    it("PadFailed_md_59_a_pick_confirmed_at_zero_and_not_signed_never_says_walked_back", async () => {
+      const data = mount();
+      await settle();
+      const asked = firstTakenAnswerLost(data);
+      await openPad();
+      await pressSet();
+      await settle();
+      // -0.10 over the +0.10 the server took: the walk-back's dialog, confirmed.
+      await dragAndSet(-0.2 * HALF, 0.2 * HALF);
+      await settle();
+      await press("severance-proceed");
+      expect(asked).toHaveLength(2);
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(signedText()).not.toContain("walked");
+      expect(signedText()).toContain("(+0.10 / +0.10)");
+      expect(screen.queryByTestId("severance-confirm")).toBeNull();
+    });
+
+    it("PadFailed_md_57_where_the_standing_cannot_be_read_no_opinion_is_claimed", async () => {
+      const data = mount();
+      await settle();
+      const asked = firstTakenAnswerLost(data);
+      await openPad();
+      await pressSet();
+      await settle();
+      data.bundle = createStubStanceData({ offline: true }).bundle;
+      await dragAndSet(0.3 * HALF, -0.3 * HALF);
+      await settle();
+      expect(asked).toHaveLength(2);
+      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
+      expect(signedText()).toBe("");
+      expect(screen.queryByTestId(`${PREFIX}-resting-exact`)).toBeNull();
+    });
+  });
+
+  // PadKeyAbsent.md:55: "NEVER a kept pick is signed silently". A pick signed on the pad
+  // is spent, so the review never seals it a second time.
+  describe("a kept pick signed on the pad is kept no longer", () => {
+    const KEPT: Pair = { pDirected: 0.55, pInterest: 0.2 };
+    const REF = { kind: "post", id: "post-1" } as const;
+
+    /** The pad opens holding the kept pick, the key having come back unseen. */
+    async function padHoldingKept() {
+      await keepPick("u1", REF, KEPT);
+      const data = mount({ keyAbsent: true });
+      await settle();
+      data.setKeyAbsent(false);
+      await openPad();
+      await settle();
+      return data;
+    }
+
+    it("PadKeyAbsent_md_55_set_signs_the_kept_pick_once_and_the_review_holds_it_no_more", async () => {
+      const data = await padHoldingKept();
+      await pressSet();
+      await settle();
+      expect(data.sent).toEqual([{ target: "post-1", pick: KEPT }]);
+      expect(await listKeptPicks("u1")).toEqual([]);
+      expect(screen.queryByTestId(`${PREFIX}-kept`)).toBeNull();
+    });
+
+    it("another_pick_signed_there_leaves_the_kept_one_kept", async () => {
+      const data = await padHoldingKept();
+      await dragAndSet(0.2 * HALF, 0);
+      await settle();
+      expect(data.sent).toHaveLength(1);
+      expect(data.sent[0].pick).not.toEqual(KEPT);
+      expect((await listKeptPicks("u1")).map((kept) => kept.pick)).toEqual([KEPT]);
+    });
+
+    it("a_kept_pick_whose_signing_failed_stays_kept", async () => {
+      const data = await padHoldingKept();
+      data.commit = createStubStanceData({ offline: true }).commit;
+      await pressSet();
+      await settle();
+      expect(data.sent).toEqual([]);
+      expect((await listKeptPicks("u1")).map((kept) => kept.pick)).toEqual([KEPT]);
+    });
+  });
+});
