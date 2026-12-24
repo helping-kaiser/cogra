@@ -456,7 +456,7 @@ class AvatarFlowViewModelTest : AvatarFlowHarness() {
         assertThat(vm.state.value.step).isEqualTo(AvatarStep.Seal)
     }
 
-    /** A refusal naming a part of the change is a bug (:53); its Not now returns the crop with the picture as it was (:55). */
+    /** A refusal naming a part of the change is a bug (:53); its Not now returns the crop as it was (:55). */
     @Test
     fun aRefusedChangeIsTheBugAndNotNowReturnsTheCrop() = runTest(dispatcher) {
         profiles.prepareOutcome =

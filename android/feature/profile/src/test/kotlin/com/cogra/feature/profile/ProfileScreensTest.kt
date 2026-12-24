@@ -545,8 +545,8 @@ class ProfileScreensTest {
     fun aFailedPageOffersRetry() {
         var asked = false
         render(loaded().copy(pageFailed = true, rows = listOf(act())), onLoadMore = { asked = true })
-        compose.onNodeWithTag("profile_rows_failed").assertTextEquals("Couldn't load more")
-        compose.onNodeWithTag("profile_rows_retry").performScrollTo().performClick()
+        compose.assertQuietMoreLine("profile.chronicle.moreFault")
+        compose.onNodeWithTag("profile.chronicle.moreFault.retry").performScrollTo().performClick()
         assertThat(asked).isTrue()
     }
 

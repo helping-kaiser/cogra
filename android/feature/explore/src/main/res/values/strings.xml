@@ -49,7 +49,6 @@
     <string name="explore_none">Nothing carries that name.</string>
     <string name="explore_unscoped">Found through people and tags — start with @handle or #tag.</string>
     <!-- The read faults (ExploreSearch.md:85-89; design digest item 27). -->
-    <string name="explore_couldnt_load_more">Couldn\'t load more</string>
     <string name="explore_retry">Retry</string>
     <string name="explore_cant_reach">Can\'t reach the server. Check your connection and try again.</string>
     <!-- The search's results, nothing loaded, over Retry (ExploreSearch.md:87). -->

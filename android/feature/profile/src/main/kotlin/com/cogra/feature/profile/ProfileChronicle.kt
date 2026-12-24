@@ -10,7 +10,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,6 +40,7 @@ import com.cogra.core.designsystem.v2.atom.ContentRowSecond
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.LoadingState
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAbout
@@ -228,6 +228,7 @@ internal fun ChronicleTail(
     paging: Boolean,
     failed: Boolean,
     onRetry: () -> Unit,
+    view: DataNode,
     read: ProfileTab? = null,
     firstPage: TabFirstPage? = null,
 ) {
@@ -245,19 +246,11 @@ internal fun ChronicleTail(
             testTag = (firstPage.view / "loading").tag,
             modifier = Modifier.padding(horizontal = Space.x4),
         )
-        failed -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.x3),
+        failed -> MoreFault(
+            onRetry = onRetry,
+            node = view / "moreFault",
             modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
-        ) {
-            Text(
-                text = stringResource(R.string.profile_more_failed),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("profile_rows_failed"),
-            )
-            InlineAction(stringResource(R.string.profile_more_retry), onRetry, testTag = "profile_rows_retry")
-        }
+        )
         paging && late -> LoadingState(
             testTag = "profile_rows_loading",
             modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),

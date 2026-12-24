@@ -249,8 +249,9 @@ class ProfileTabsScreenTest {
             onRetryPage = { retried++ },
         )
         compose.onNodeWithTag("profile.posts.card:p1").performScrollTo().assertExists()
-        compose.onNodeWithTag("profile_rows_failed").performScrollTo().assertTextEquals("Couldn't load more")
-        compose.onNodeWithTag("profile_rows_retry").performClick()
+        compose.onNodeWithTag("profile.posts.moreFault").performScrollTo()
+        compose.assertQuietMoreLine("profile.posts.moreFault")
+        compose.onNodeWithTag("profile.posts.moreFault.retry").performClick()
         assertThat(retried).isEqualTo(1)
     }
 
