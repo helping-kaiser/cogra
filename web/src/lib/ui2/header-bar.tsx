@@ -1,14 +1,10 @@
 "use client";
 
-// The 2.0 page header — the band every wizard screen wears (ComposePick,
+// The wizard header — the band every wizard screen wears (ComposePick,
 // ComposeCrop, ComposeDetails, ComposeSeal).
 //
 // It owns its band: 48px tall, its own 12px side padding, and a 48px SQUARE
-// back target. The 1.0 header grew a 24px glyph to a 44px target with a
-// negative margin, which was under the 48px minimum and bet on the caller
-// supplying 24px of gutter — inside a surface with none, the target bled off
-// the edge and was clipped. Owning the padding is what fixes that for every
-// caller at once.
+// back target, so the arrow depends on no gutter of the caller's.
 //
 // The title is `title-large` at weight 400. The help slot takes AT MOST ONE
 // `?` per screen (the copy rule of design/readme.md §13), top-right.
