@@ -30,6 +30,7 @@ import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
+import { TITLE_MAX_CHARS } from "@/lib/compose/wizard";
 import { PostEditRoute, SLOW_SIGNING_MS } from "./post-edit-route";
 import { EDIT_LEAVE_LABEL } from "./post-edit-view";
 
@@ -3609,7 +3610,7 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
 
   /** An edit over two pictures, or over `post`, whose signing answers `offline` when told. */
   function overPictures(post: Parameters<typeof editablePost>[0] = { attachments: [attachment("m-1"), attachment("m-2")] }) {
-    const sent: { attachments: { mediaId: string }[]; sensitive: boolean }[] = [];
+    const sent: { attachments: { mediaId: string }[]; title: string | null; sensitive: boolean }[] = [];
     serve(editablePost(post));
     server.use(
       gqlLink.mutation("PreparePostEdit", ({ variables }) => {
@@ -3851,6 +3852,42 @@ describe("PostEditRoute — nothing stands open over an edit that signs", () => 
     await waitFor(() => expect(out.answer).not.toBeNull());
     expect(ids()).toEqual([["m-1", "m-2", "up-0"]]);
     expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+  });
+
+  // The commit rests over a title past its cap, so a press held into one drops.
+  it("a_form_broken_inside_the_hold_drops_the_press_and_prepares_nothing", async () => {
+    const { bytes, sent, out } = await heldOverPairs();
+    fireEvent.change(screen.getByTestId("postEdit.title.input"), {
+      target: { value: "x".repeat(TITLE_MAX_CHARS + 1) },
+    });
+    expect(footer()).toHaveTextContent("You're signing 1 thing");
+    await bytes.answer("land");
+    await turns();
+    expect(sent).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(sign()).toHaveTextContent("Sign the edit");
+    expect(sign()).toBeDisabled();
+    expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", EDIT_LEAVE_LABEL);
+    expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
+    // Mended, it waits for a press of its own.
+    fireEvent.change(screen.getByTestId("postEdit.title.input"), { target: { value: "Mended" } });
+    await turns();
+    expect(sent).toEqual([]);
+    expect(sign()).toBeEnabled();
+    fireEvent.click(sign());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.title)).toEqual(["Mended"]);
+  });
+
+  it("a_form_broken_and_mended_inside_the_hold_still_signs", async () => {
+    const { bytes, sent, out } = await heldOverPairs();
+    const title = screen.getByTestId("postEdit.title.input");
+    fireEvent.change(title, { target: { value: "x".repeat(TITLE_MAX_CHARS + 1) } });
+    await turns();
+    fireEvent.change(title, { target: { value: "Mended" } });
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.title)).toEqual(["Mended"]);
   });
 
   it("a_count_moved_and_put_back_inside_the_hold_signs_as_it_was_pressed", async () => {

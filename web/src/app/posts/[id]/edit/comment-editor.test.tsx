@@ -2431,6 +2431,39 @@ describe("CommentEditor — a pair's sheet open over an edit that signs changes 
     expect(screen.queryByText(COUNT_CHANGED)).not.toBeInTheDocument();
   });
 
+  // The commit rests over an edit with no words, so a press held into one drops.
+  it("words_emptied_inside_the_hold_drop_the_press_and_prepare_nothing", async () => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: " " } });
+    expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing");
+    await bytes.answer("land");
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(out.answer).toBeNull();
+    expect(save()).toHaveTextContent("Sign the edit");
+    expect(save()).toBeDisabled();
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
+    expect(screen.queryByText(/The count changed/)).not.toBeInTheDocument();
+    // Mended, it waits for a press of its own.
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "Mended." } });
+    for (let turn = 0; turn < 3; turn++) await settled();
+    expect(sent).toEqual([]);
+    expect(save()).toBeEnabled();
+    fireEvent.click(save());
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.content)).toEqual(["Mended."]);
+  });
+
+  it("words_emptied_and_written_again_inside_the_hold_still_sign", async () => {
+    const { sent, bytes, out } = await heldOverPairs();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "" } });
+    await settled();
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "Mended." } });
+    await bytes.answer("land");
+    await waitFor(() => expect(out.answer).not.toBeNull());
+    expect(sent.map((input) => input.content)).toEqual(["Mended."]);
+  });
+
   // NetworkError.md:11: nothing is free to change once it signs. While the
   // press is only held, what is open stays open.
   it.each([

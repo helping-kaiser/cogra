@@ -7,7 +7,7 @@ import type { EditActRow } from "@/lib/compose/edit-batch";
 import { newTagDraft } from "@/lib/topics/draft";
 import { raisedLayersForTests } from "@/lib/ui2/covering-layer";
 import { byNode } from "@/test/data-node";
-import { CommentEditView } from "./comment-edit-view";
+import { CommentEditNotFound, CommentEditView, CommentEditWaiting } from "./comment-edit-view";
 
 const EDIT: EditActRow = { kind: "edit", label: "Edit", value: "The glovebox", count: 1, noun: "edit" };
 const WITHDRAWN: EditActRow = {
@@ -441,6 +441,16 @@ describe("CommentEdit", () => {
 describe("CommentEdit as a covering layer", () => {
   it("suspends the surface beneath it while it is up", () => {
     draw();
+    expect(raisedLayersForTests()).toEqual(["suspend"]);
+  });
+
+  it("suspends the surface beneath it while its citations load", () => {
+    render(<CommentEditWaiting late={false} failed={false} onRetry={() => {}} onLeave={() => {}} />);
+    expect(raisedLayersForTests()).toEqual(["suspend"]);
+  });
+
+  it("suspends the surface beneath it over a comment that is not there", () => {
+    render(<CommentEditNotFound onLeave={() => {}} />);
     expect(raisedLayersForTests()).toEqual(["suspend"]);
   });
 });
