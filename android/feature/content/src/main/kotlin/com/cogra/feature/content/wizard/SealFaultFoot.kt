@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -18,6 +19,7 @@ import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.feature.content.R
 
 /**
  * A signing that did not go through, in the commit's place: the line of what
@@ -54,14 +56,19 @@ internal fun SealFaultFoot(
     }
 }
 
-/** An edit's fault line and Retry on its node, [fault] keyed by which way it went (EditCompose.md:77, :79). */
+/** An edit's fault line and Retry on its [node], keyed by which way it went (EditCompose.md:77, :79, :85). */
 @Composable
-internal fun EditFaultFoot(refused: Boolean, onRetry: () -> Unit, retryEnabled: Boolean, fault: DataNode) {
+internal fun EditFaultFoot(fault: SealFault, onRetry: () -> Unit, retryEnabled: Boolean, node: DataNode) {
+    val (line, key) = when (fault) {
+        SealFault.NoWordBack -> stringResource(R.string.content_didnt_sign_no_word_back) to "noWordBack"
+        SealFault.NotThrough -> SEAL_NOT_THROUGH_LINE to "refused"
+        else -> SEAL_OFFLINE_LINE to "unsent"
+    }
     SealFaultFoot(
-        line = if (refused) SEAL_NOT_THROUGH_LINE else SEAL_OFFLINE_LINE,
+        line = line,
         onRetry = onRetry,
-        lineTag = fault.keyed(if (refused) "refused" else "unsent").tag,
-        retryTag = (fault / "retry").tag,
+        lineTag = node.keyed(key).tag,
+        retryTag = (node / "retry").tag,
         retryEnabled = retryEnabled,
     )
 }

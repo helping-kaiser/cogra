@@ -95,6 +95,9 @@ const val BODY_RULE_LINE = "A post's body is words or media, never both."
 /** The header X's accessible name: the edit keeps no draft (EditCompose, EditWords boards). */
 const val EDIT_LEAVE_LABEL = "Leave — the edit is discarded"
 
+/** The X while an approval got no word back: closing discards nothing that went out (EditCompose.md:85). */
+internal const val EDIT_CLOSE_LABEL = "Close"
+
 /**
  * The post edit's route: reads the post, wires the batch, and returns to the
  * post once the edit is signed (it opens with the edit settling).
@@ -164,10 +167,13 @@ fun PostEditRoute(
     // row, which a picker capped at the room left would only hide.
     val addPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(PostEditUiState.MAX_PICTURES),
-    ) { uris -> viewModel.onAddPictures(uris.map { it.toString() }) }
+    ) { uris ->
+        // A picker open since before the edit locked brings nothing into it.
+        if (!viewModel.state.value.noWordBack) viewModel.onAddPictures(uris.map { it.toString() })
+    }
     // A cover is a still by contract, so the picker offers pictures alone.
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { viewModel.onPickCover(it.toString()) }
+        uri?.takeIf { !viewModel.state.value.noWordBack }?.let { viewModel.onPickCover(it.toString()) }
     }
     val actions = viewModel.coreActions(onBack)
         .withSections(viewModel)
@@ -337,6 +343,18 @@ data class PostEditActions(
     val onCoverCropChanged: (CropSpec) -> Unit = {},
 )
 
+/** The edit with no word back: its acts still open, it signs and it closes, and nothing in it changes. */
+private fun PostEditActions.locked() = PostEditActions(
+    onOpenActs = onOpenActs,
+    onCloseSheet = onCloseSheet,
+    onSign = onSign,
+    onLeave = onLeave,
+    onKeepWriting = onKeepWriting,
+    onDiscard = onDiscard,
+    onCancelBackingPad = onCancelBackingPad,
+    onCropBack = onCropBack,
+)
+
 /**
  * `EditCompose` / `EditComposeVideo` / `EditWords` / `EditComposeUnchanged`:
  * the post edit, one screen and one batch (`_shared.jsx` `EditComposeBody`,
@@ -364,7 +382,9 @@ fun PostEditScreen(
         tagPicker = actions.tagPicker,
         referencePicker = actions.referencePicker,
     )
-    if (!picking) PostEditStage(state, actions, modifier, keyCard, deletionBand)
+    // Nothing is free to change while an approval may still land (EditCompose.md:87).
+    val offered = if (state.noWordBack) actions.locked() else actions
+    if (!picking) PostEditStage(state, offered, modifier, keyCard, deletionBand)
 }
 
 /** The edit itself, one screen and one batch (EditCompose). */
@@ -474,7 +494,7 @@ private fun PostEditColumn(
             onBack = leave,
             backContentDescription = "Back to the post",
             onLeave = leave,
-            leaveContentDescription = EDIT_LEAVE_LABEL,
+            leaveContentDescription = if (state.noWordBack) EDIT_CLOSE_LABEL else EDIT_LEAVE_LABEL,
             onHelp = { onHelp(HelpTopic.Editing) },
             helpContentDescription = HelpTopic.Editing.title,
             titleFocus = heading,
@@ -557,12 +577,13 @@ private fun EditFoot(
             onDiscard = actions.onDiscardAsked,
             tags = SealBugTags("post_edit_bug", "post_edit_try_again", "post_edit_report", "post_edit_discard"),
         )
-        // EditCompose.md:77, :79: the acts footer stays above, and the line and Retry take the commit's place.
-        state.fault != null -> EditFaultFoot(
-            refused = state.fault == SealFault.NotThrough,
+        // EditCompose.md:77, :79, :85: the acts footer stays above, and the line and Retry
+        // take the commit's place until the Retry's own label does (:93).
+        state.fault != null && !slowAnswer -> EditFaultFoot(
+            fault = state.fault,
             onRetry = actions.onSign,
-            retryEnabled = state.canSign,
-            fault = POST_EDIT / "fault",
+            retryEnabled = state.canRetry,
+            node = POST_EDIT / "fault",
         )
         // Inert, never hidden, at an empty batch; enabled while uploads run —
         // a press there is held — and disabled at the gate's fault reading;

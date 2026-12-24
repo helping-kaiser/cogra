@@ -181,15 +181,22 @@ data class CommentEditState(
      * signs nothing; ENABLED while an upload runs — a press there is held —
      * and disabled while the gate shows its fault reading (CommentEdit.md).
      */
-    val canSign: Boolean
-        get() = !pressed &&
-            !loading &&
-            !keyAbsent &&
+    val canSign: Boolean get() = !pressed && !keyAbsent && signable
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading &&
             body.isNotBlank() &&
             !bodyTooLong &&
             !sensitiveReasonTooLong &&
             gallery.uploadsFailed == 0 &&
             signedActionCount > 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (NetworkError.md:11, :25). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = if (noWordBack) !pressed else canSign
 
     companion object {
         const val MAX_PICTURES = ContentRepository.MAX_COMMENT_ATTACHMENTS

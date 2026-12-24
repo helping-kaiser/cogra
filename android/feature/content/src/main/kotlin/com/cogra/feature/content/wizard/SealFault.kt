@@ -38,6 +38,12 @@ sealed interface SealFault {
      */
     data object NotThrough : SealFault
 
+    /**
+     * No word back on the approval: it may have gone through, so nothing is said
+     * of it and nothing is free to change (NetworkError.md:11). The edits' alone.
+     */
+    data object NoWordBack : SealFault
+
     /** The citation of [targetId] points at something that never landed. */
     data class Row(val targetId: String) : SealFault
 

@@ -35,10 +35,10 @@ import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentContent
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.editExpectation
+import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
 import com.cogra.domain.signing.refusesWholeAct
@@ -234,8 +234,17 @@ data class PostEditUiState(
      * a press there is held — and disabled only while the gate shows its
      * fault reading (EditCompose.md).
      */
-    val canSign: Boolean
-        get() = !loading && !pressed && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+    val canSign: Boolean get() = !pressed && signable
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (EditCompose.md:85, :87). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = if (noWordBack) !pressed else canSign
 
     val anySheetOpen: Boolean get() = sensitiveOpen || actsOpen || pickedOpen || describingIndex != null
 
@@ -275,7 +284,7 @@ class PostEditViewModel @Inject constructor(
     private val content: ContentRepository,
     private val topics: TopicRepository,
     private val references: ReferenceRepository,
-    private val signer: WriteSigner,
+    signer: WriteSigner,
     private val identity: IdentityStore,
     private val media: MediaRepository,
     processor: MediaProcessor,
@@ -292,6 +301,8 @@ class PostEditViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     private var slowTimer: Job? = null
+
+    private val signing = EditSigning(signer, stagedWrites, identity, tokens)
 
     private val sections = SectionsEditor(
         scope = viewModelScope,
@@ -743,7 +754,11 @@ class PostEditViewModel @Inject constructor(
      * nothing signs until Sign the edit is pressed again.
      */
     fun onSign() {
-        if (!_state.value.canSign) return
+        val at = _state.value
+        // After no word back the question is about the batch as it was pressed,
+        // so no guard of the form's holds it (EditCompose.md:89).
+        if (at.noWordBack && !at.pressed) return askWhatBecameOfIt()
+        if (!at.canSign) return
         beginPress()
         viewModelScope.launch {
             // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
@@ -753,16 +768,70 @@ class PostEditViewModel @Inject constructor(
             // reading, the commit reads itself again, the ways out answer.
             if (settled.gallery.uploadsFailed > 0) return@launch end { it }
             _state.update { it.copy(heldPress = false, submitting = true) }
-            val s = _state.value
-            val postId = s.postId ?: return@launch end { it }
-            val expected = expectation(s, postId) ?: return@launch
-            val writes = prepareBatch(s, postId) ?: return@launch
-            // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
-            // nothing is signed: the held press drops (EditCompose.md).
-            if (writes.size != s.signedActionCount) return@launch end { it.copy(countChanged = true) }
-            sign(writes, expected)
+            signTheBatch(before = at.fault)
         }
     }
+
+    private fun askWhatBecameOfIt() {
+        beginPress()
+        viewModelScope.launch {
+            _state.update { it.copy(heldPress = false, submitting = true) }
+            signTheBatch(before = SealFault.NoWordBack)
+        }
+    }
+
+    /** Signs the batch once, whatever earlier press of it is still out ([EditSigning]); [before] stood at the press. */
+    private suspend fun signTheBatch(before: SealFault?) {
+        val s = _state.value
+        val postId = s.postId ?: return end { it }
+        val answer = try {
+            signing.press(postId, editIntent(s, postId)) { prepared(s, postId) }
+        } catch (_: NoActorKeyException) {
+            return end { it.copy(keyAbsent = true) }
+        }
+        when (answer) {
+            EditAnswer.Taken -> end { it.copy(saved = true, fault = null) }
+            EditAnswer.NoWordBack -> end { it.standing(SealFault.NoWordBack) }
+            EditAnswer.RestUnsigned -> end { it.standing(SealFault.NotThrough) }
+            // A batch that ran out is refused whole: Retry prepares it anew.
+            is EditAnswer.NotSigned -> end {
+                it.standing(
+                    if (answer.results.any { result -> result.expired() }) {
+                        SealFault.NotThrough
+                    } else {
+                        signingFaultOf(answer.results, emptyList())
+                    },
+                )
+            }
+            EditAnswer.NotPrepared -> Unit
+            EditAnswer.Stood -> end { it.copy(fault = before) }
+        }
+    }
+
+    /** The edit staged anew with what this device expects of it; null once what stopped it is said. */
+    private suspend fun prepared(s: PostEditUiState, postId: String): PreparedEdit? {
+        // Nothing of an earlier press can land any more: its line is answered.
+        _state.update { if (it.noWordBack) it.copy(fault = null) else it }
+        if (!s.signable) return null.also { end { it.standing(SealFault.NotThrough) } }
+        val expected = expectation(s, postId) ?: return null
+        val writes = prepareBatch(s, postId) ?: return null
+        // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
+        // nothing is signed: the held press drops (EditCompose.md).
+        if (writes.size != s.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
+        return PreparedEdit(writes, expected)
+    }
+
+    /** The whole batch as its attempt's key (`intentOf`): every act the prepares are asked for. */
+    private fun editIntent(s: PostEditUiState, postId: String): String = intentOf(
+        postId,
+        s.recordStaged,
+        sentContent(s),
+        s.pick,
+        s.tagSection.adds.map { it.toClaim() },
+        s.tagSection.removes.map { it.name },
+        s.referenceSection.adds.map { it.toClaim() },
+        s.referenceSection.removes.map { it.toWithdrawn() },
+    )
 
     /**
      * The acts card as the intent check reads it (Intent.kt): the L1 ids of
@@ -814,7 +883,8 @@ class PostEditViewModel @Inject constructor(
                 countChanged = false,
                 refusal = null,
                 bugNotice = false,
-                fault = null,
+                // No word back stands until the server answers for the attempt.
+                fault = it.fault.takeIf { _ -> it.noWordBack },
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
                 referenceSection = it.referenceSection.withoutErrors(),
@@ -924,20 +994,6 @@ class PostEditViewModel @Inject constructor(
         is Outcome.Failed -> null.also { failTransport() }
     }
 
-    private suspend fun sign(writes: List<PreparedWriteView>, expected: Expectation) {
-        val results = try {
-            signer.sign(writes, expected)
-        } catch (_: NoActorKeyException) {
-            return end { it.copy(keyAbsent = true) }
-        }
-        when {
-            results.all { it is WriteResult.Done } -> end { it.copy(saved = true) }
-            // A batch that ran out is refused whole: Retry prepares it anew.
-            results.any { it.expired() } -> end { it.standing(SealFault.NotThrough) }
-            else -> end { it.standing(signingFaultOf(results, emptyList())) }
-        }
-    }
-
     /** The press answered, or dropped: it is released, and the slow line goes. */
     private fun end(block: (PostEditUiState) -> PostEditUiState) {
         slowTimer?.cancel()
@@ -961,9 +1017,9 @@ class PostEditViewModel @Inject constructor(
 
     /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
     private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
-        SealFault.WriteRule -> copy(writeRuleRefused = true)
-        SealFault.Offline, SealFault.NotThrough -> copy(fault = fault)
-        SealFault.Bug, is SealFault.Row -> copy(bugNotice = true)
+        SealFault.WriteRule -> copy(fault = null, writeRuleRefused = true)
+        SealFault.Offline, SealFault.NotThrough, SealFault.NoWordBack -> copy(fault = fault)
+        SealFault.Bug, is SealFault.Row -> copy(fault = null, bugNotice = true)
     }
 
     /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */
