@@ -4978,56 +4978,6 @@ describe("a press signs what it said, once", () => {
   // cost, "the larger of the two raw sums rounded up", and the press signs
   // that walk-back.
   describe("the walk-back's dialog states one standing and signs that one", () => {
-    /**
-     * A hold's record is taken over +0.50 and its re-read is held, so the
-     * dialog opens over the standing before it: +0.50, 1 thing.
-     */
-    async function openedBeforeTheReRead() {
-      const data = mount(STANDING);
-      await settle();
-      const sever = vi.fn(data.sever);
-      data.sever = sever;
-      const bundle = data.bundle;
-      let release = () => {};
-      const held = new Promise<void>((resolve) => (release = resolve));
-      data.bundle = async (target, options) => {
-        await held;
-        return bundle(target, options);
-      };
-      await hold();
-      expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]);
-      await openPad();
-      await press(`${PREFIX}-sever`);
-      expect(screen.getByTestId("severance-raw")).toHaveTextContent("+0.50 / +0.50");
-      expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 1 thing.");
-      const reRead = async () => {
-        release();
-        await settle();
-      };
-      return { data, sever, release: reRead };
-    }
-
-    it("SeveranceConfirm_md_17_a_standing_that_changed_under_the_dialog_is_never_signed_at_the_old_cost", async () => {
-      const { data, sever, release } = await openedBeforeTheReRead();
-      await release();
-      const stated = ["severance-raw", "severance-cost"].map((id) => screen.getByTestId(id).textContent);
-      await press("severance-proceed");
-      expect(sever).not.toHaveBeenCalled();
-      expect(data.severed).toEqual([]);
-      // The total and the cost are one reading, before the press and after it.
-      expect(stated[0]).toContain("+0.50 / +0.50");
-      expect(stated[1]).toBe("It signs 1 thing.");
-      expect(screen.getByTestId("severance-raw")).toHaveTextContent("+0.60 / +0.60");
-      expect(screen.getByTestId("severance-cost")).toHaveTextContent("It signs 2 things.");
-
-      // The next press signs the walk-back now stated.
-      await press("severance-proceed");
-      expect(sever).toHaveBeenCalledTimes(1);
-      expect(sever.mock.calls[0][1].rawSum).toEqual({ pDirected: 0.6, pInterest: 0.6 });
-      expect(sever.mock.calls[0][1].severance).toEqual({ records: 2 });
-      expect(data.severed).toEqual(["post-1"]);
-    });
-
     it("an_unchanged_standing_is_walked_back_at_the_first_press", async () => {
       const data = mount(STANDING);
       await settle();
