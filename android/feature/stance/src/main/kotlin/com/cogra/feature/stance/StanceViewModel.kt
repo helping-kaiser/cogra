@@ -106,6 +106,12 @@ data class TargetStance(
     val refused: Boolean = false,
     /** The failure is a husk device, not a fault: the key has to come back. */
     val needsKey: Boolean = false,
+    /**
+     * What failed is the walk-back's own quote, read before its dialog can open
+     * (SeveranceConfirm.md:5): nothing was signed, and Retry asks the walk-back
+     * again, never the pick beside it. Only ever true with [failed].
+     */
+    val walkBackUnread: Boolean = false,
     val severance: SeveranceState? = null,
     /** The empty sign's ask, open over the parked pad (`EmptySignConfirm`). */
     val emptySign: EmptySignState? = null,
@@ -133,8 +139,9 @@ data class TargetStance(
      */
     val writeRule: Boolean = false,
     /**
-     * The last pick sent to be signed, so the row's Retry asks that act again
-     * (the master's `sent`; round 21, ask 16).
+     * The last pick asked to be signed, whether or not its reads let the signing
+     * start, so the row's Retry asks that act again (the master's `sent`; round
+     * 21, ask 16).
      */
     val sent: StancePair? = null,
     /**
@@ -291,6 +298,9 @@ class StanceViewModel @Inject constructor(
      * (VouchBackPad.md:15).
      */
     private var taught: Boolean? = null
+
+    /** Targets whose unread walk-back a Retry is asking again: a second press asks nothing (PadFailed.md:17). */
+    private val reasking = mutableSetOf<StanceTarget>()
 
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
@@ -468,10 +478,15 @@ class StanceViewModel @Inject constructor(
      * THE ROW'S RETRY ASKS THE ACT THAT WAS SENT (round 21, seam 245 ask 16;
      * PadFailed.md): the hold's default after a hold, the pick after a Set
      * whose pad was cancelled while it signed — never the hold's +0.10 /
-     * +0.10 in a cancelled pick's place.
+     * +0.10 in a cancelled pick's place. A walk-back whose quote was never read
+     * is asked again as the walk-back, and signs nothing.
      */
-    fun onRetrySigning(target: StanceTarget) =
-        signFromRow(target, _state.value.targets[target]?.sent ?: StancePair.TapDefault)
+    fun onRetrySigning(target: StanceTarget) {
+        val entry = _state.value.targets[target]
+        val waits = opensReview(target) || _state.value.keyAbsent
+        if (entry?.walkBackUnread == true && !waits) return askWalkBackAgain(target)
+        signFromRow(target, entry?.sent ?: StancePair.TapDefault)
+    }
 
     /** A signing the target's row sends — the hold, or its Retry — checked like Set. */
     private fun signFromRow(target: StanceTarget, pick: StancePair) {
@@ -605,9 +620,13 @@ class StanceViewModel @Inject constructor(
      * rather than refused (design.md §8.2, §8.5): over anything standing
      * through the walk-back's own confirmation, over nothing through the
      * empty sign's ask.
+     *
+     * It is the pad's Retry too, which repeats the act that failed: over a
+     * walk-back whose quote was never read it asks the walk-back again.
      */
     fun onCommit(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
+        if (entry.walkBackUnread) return askWalkBackAgain(target)
         // A Set pressed before the standing has loaded has no landing to
         // check yet; it waits for the read rather than skipping the (0, 0)
         // ask, and a read that fails signs nothing (StanceControl.jsx `commitChecked`
@@ -619,7 +638,7 @@ class StanceViewModel @Inject constructor(
 
     private fun commitOnceRead(target: StanceTarget) {
         if (_state.value.targets[target]?.busy == true) return
-        update(target) { it.copy(busy = true, failed = false, refused = false) }
+        update(target) { it.copy(busy = true, failed = false, refused = false, sent = it.pick) }
         viewModelScope.launch {
             val answer = readStanding(target)
             val read = _state.value.targets[target] ?: return@launch
@@ -811,15 +830,38 @@ class StanceViewModel @Inject constructor(
         viewModelScope.launch { identity.markStancePadTaught() }
     }
 
+    /**
+     * The Retry of a walk-back whose quote was never read: the quote again, and
+     * nothing else. On an open pad the fault stands until it answers, so a second
+     * press can never find Set in Retry's place; on a closed pad's row the line
+     * goes with the press (RowSigning.md:39).
+     */
+    private fun askWalkBackAgain(target: StanceTarget) {
+        if (!reasking.add(target)) return
+        update(target) { if (it.pad == PadMode.CLOSED) it.copy(failed = false) else it }
+        openSeverance(target, fromPick = false)
+    }
+
     private fun openSeverance(target: StanceTarget, fromPick: Boolean) {
+        // The pick this quote is asked for; a drag may move the pad's before it answers.
+        val asked = _state.value.targets[target]?.pick.takeIf { fromPick }
         viewModelScope.launch {
-            when (val outcome = stances.severanceQuote(target)) {
+            val outcome = stances.severanceQuote(target)
+            reasking.remove(target)
+            when (outcome) {
                 is Outcome.Success -> update(target) {
-                    it.copy(severance = SeveranceState(outcome.value, fromPick = fromPick))
+                    // The unread quote's fault is answered; a pick's own stands under
+                    // the dialog, untouched (PadFailed.md:27).
+                    it.copy(
+                        severance = SeveranceState(outcome.value, fromPick = fromPick),
+                        failed = it.failed && !it.walkBackUnread,
+                    )
                 }
                 // The quote only opens the dialog (SeveranceConfirm.md:5): a read, whose
                 // two answers read alike (ResetNew.md:11), never an act the server refused.
-                else -> update(target) { it.copy(failed = true, refused = false) }
+                else -> update(target) {
+                    it.copy(failed = true, refused = false, walkBackUnread = !fromPick, sent = asked ?: it.sent)
+                }
             }
         }
     }
@@ -833,8 +875,9 @@ class StanceViewModel @Inject constructor(
     private fun commit(target: StanceTarget, pick: StancePair) {
         val entry = _state.value.targets[target]
         if (entry?.busy == true) return
-        // A press while the fault stands is its Retry (PadFailed.md:3, RowSigning.md:23).
-        val retrying = entry?.failed == true
+        // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41);
+        // over an unread walk-back's it is a new act.
+        val retrying = entry?.failed == true && !entry.walkBackUnread
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
@@ -849,7 +892,12 @@ class StanceViewModel @Inject constructor(
                 Signed.WriteRule -> update(target) { it.copy(busy = false, writeRule = true) }
                 // Another account is active: nothing ran, the control stands as it was.
                 Signed.Stood -> update(target) {
-                    it.copy(busy = false, failed = retrying, refused = retrying && entry?.refused == true)
+                    it.copy(
+                        busy = false,
+                        failed = entry?.failed == true,
+                        refused = entry?.refused == true,
+                        walkBackUnread = entry?.walkBackUnread == true,
+                    )
                 }
             }
         }
@@ -1035,7 +1083,9 @@ class StanceViewModel @Inject constructor(
 
     private fun update(target: StanceTarget, block: (TargetStance) -> TargetStance) {
         _state.update { state ->
+            // An unread walk-back is a fault's own word: it goes wherever the fault goes.
             val entry = block(state.targets[target] ?: TargetStance())
+                .let { it.copy(walkBackUnread = it.walkBackUnread && it.failed) }
             // The first open's line closes with the pad that carried it, and
             // never shows again (stance-control.md "Teaching it").
             val closed = state.coachingTarget == target && entry.pad == PadMode.CLOSED
