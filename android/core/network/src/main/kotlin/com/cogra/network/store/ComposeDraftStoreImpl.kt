@@ -63,7 +63,8 @@ class ComposeDraftStoreImpl @Inject constructor(
         val bytes = store.get(name) ?: return null
         val stored = try {
             json.decodeFromString(StoredDraft.serializer(), bytes.decodeToString())
-        } catch (_: SerializationException) {
+        } catch (e: SerializationException) {
+            logUndecodable("compose_draft", e)
             // A draft that will not decode is no draft. It is dropped
             // rather than marked as storage loss: losing an unpublished
             // post is worth a quiet clear, not the shell's data-loss
@@ -159,7 +160,8 @@ class SealedDraftStoreImpl @Inject constructor(
                 val bytes = store.get(name) ?: return@mapNotNull null
                 try {
                     name to json.decodeFromString(StoredSeal.serializer(), bytes.decodeToString())
-                } catch (_: SerializationException) {
+                } catch (e: SerializationException) {
+                    logUndecodable("compose_sealed", e)
                     null
                 }
             }

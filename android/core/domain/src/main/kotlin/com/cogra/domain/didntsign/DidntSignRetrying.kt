@@ -27,10 +27,12 @@
 
 package com.cogra.domain.didntsign
 
+import com.cogra.domain.CograLog
 import com.cogra.domain.Outcome
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.WriteState
 import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.faultClasses
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
@@ -278,7 +280,8 @@ private suspend fun <T> answerOrNull(body: suspend () -> T): T? = try {
     body()
 } catch (e: CancellationException) {
     throw e
-} catch (_: Exception) {
+} catch (e: Exception) {
+    CograLog.w("DidntSignRetry") { "a row's Retry threw and reads as no answer: ${e.faultClasses()}" }
     null
 }
 

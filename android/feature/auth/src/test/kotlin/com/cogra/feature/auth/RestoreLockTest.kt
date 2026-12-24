@@ -11,6 +11,7 @@ import com.cogra.crypto.ActorKey
 import com.cogra.crypto.RecoveryCode
 import com.cogra.crypto.sealKeyBackup
 import com.cogra.domain.AuthTokens
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.identity.ActorRestorer
@@ -25,6 +26,7 @@ import com.cogra.domain.testing.FakeDeviceLockRepository
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
+import com.cogra.domain.testing.SECRET_FAULT_WORDS
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -157,6 +159,23 @@ class RestoreLockTest {
         press()
         assertLine("That didn't go through. Try again.")
         assertNothingRestored(vm)
+    }
+
+    @Test
+    fun aStoreThatCannotTakeTheLockIsWrittenDownByItsClassAlone() {
+        val broken = object : LockCustodyStore by custody {
+            override suspend fun holdLock(account: String, lock: HeldLock): LockHold =
+                throw IOException(SECRET_FAULT_WORDS)
+        }
+        val lines = mutableListOf<String>()
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+        try {
+            show(viewModel(store = broken))
+            press()
+        } finally {
+            CograLog.uninstall()
+        }
+        assertThat(lines).containsExactly("the device's store did not take the lock: IOException")
     }
 
     @Test

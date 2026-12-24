@@ -75,4 +75,18 @@ class AndroidVideoProcessorTest {
         assertThat(failure).isInstanceOf(CancellationException::class.java)
         assertThat(lines).isEmpty()
     }
+
+    @Test
+    fun aClipThatCannotBeReadIsWrittenDownByItsClassAndNeverItsAddress() = runBlocking<Unit> {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val uri = Uri.parse("file:///topsecret.mp4")
+        ShadowMediaMetadataRetriever.addException(
+            DataSource.toDataSource(context, uri),
+            IllegalArgumentException("cannot open $uri"),
+        )
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+
+        assertThat(AndroidVideoProcessor(context).info(uri.toString())).isNull()
+        assertThat(lines).containsExactly("a picked clip could not be read: IllegalArgumentException")
+    }
 }

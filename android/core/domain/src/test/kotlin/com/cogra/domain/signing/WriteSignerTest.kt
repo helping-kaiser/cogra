@@ -7,6 +7,7 @@ import com.cogra.crypto.Proposal
 import com.cogra.crypto.StructuralBody
 import com.cogra.crypto.decodeProposal
 import com.cogra.crypto.encodeProposal
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
@@ -514,6 +515,73 @@ class WriteSignerTest {
         assertThat(result).isInstanceOf(WriteResult.RejectedByDevice::class.java)
         assertThat(repo.staged).isEmpty()
     }
+
+    // ---- the device's own refusals leave a trace, and no value in it -------
+
+    /** Every line the refusals of [block] write; a Throwable would print its message, so it is added. */
+    private suspend fun linesOf(block: suspend () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+        try {
+            block()
+        } finally {
+            CograLog.uninstall()
+        }
+        return lines
+    }
+
+    @Test
+    fun aRefusalByTheDeviceIsLoggedByFamilyAndCauseWithoutAValueOfTheWrite() = runTest {
+        val stranger = ActorKey.generate().address()
+        val byAnother = served("w-secret", { it.copy(author = stranger) })
+        val lines = linesOf {
+            val refused = WriteSigner(FakeWriteRepository(actor), identity).sign(listOf(byAnother), ordered).single()
+            // The reason itself names the stranger; the line must not.
+            assertThat((refused as WriteResult.RejectedByDevice).reason).contains(stranger)
+        }
+        assertThat(lines).containsExactly(
+            "this device refused a write of family OPINION: " +
+                "the batch is not the gesture ordered (IntentMismatchException)",
+        )
+    }
+
+    @Test
+    fun aMalformedProposalIsLoggedByItsClassesAndNeverQuoted() = runTest {
+        // The served text stands in the decoder's own message (`unparseable identifier ...`).
+        val quoted = replaced(testProposalBytes(actor), "prof:bob", "evil:bob")
+        val lines = linesOf {
+            val refused = WriteSigner(FakeWriteRepository(actor), identity)
+                .sign(listOf(prepared("w1").copy(canonicalProposal = quoted)), ordered).single()
+            assertThat((refused as WriteResult.RejectedByDevice).reason).contains("evil:bob")
+        }
+        assertThat(lines).containsExactly(
+            "this device refused a write of family OPINION: malformed proposal (WireException by IdentifierException)",
+        )
+    }
+
+    @Test
+    fun aFailedVerificationAndAMissingPrepareCheckReadApartInTheLog() = runTest {
+        val tampering = FakeWriteRepository(actor).apply {
+            tamperSeal = { sealed ->
+                sealed.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
+            }
+        }
+        val verification = linesOf { WriteSigner(tampering, identity).sign(listOf(prepared("w1")), ordered) }
+        assertThat(verification.single()).contains("family OPINION: verification failed (")
+
+        val unprepared = linesOf {
+            WriteSigner(FakeWriteRepository(actor), identity)
+                .signCarriedAtLanding(listOf(released(family = Family.TAG)))
+        }
+        assertThat(unprepared).containsExactly(
+            "this device refused a write of family TAG: " +
+                "this device holds no prepare-time check for the released carried write",
+        )
+    }
+
+    /** [bytes] with one ASCII run replaced by another of its length. */
+    private fun replaced(bytes: ByteArray, from: String, to: String): ByteArray =
+        String(bytes, Charsets.ISO_8859_1).replace(from, to).toByteArray(Charsets.ISO_8859_1)
 
     // ---- the carried branch (PR-88: CI-G5 ruled (a)+(a1)) -----------------
 

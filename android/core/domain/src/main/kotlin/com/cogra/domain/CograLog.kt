@@ -50,3 +50,14 @@ object CograLog {
         sink?.write(tag, message(), cause)
     }
 }
+
+/** How deep [faultClasses] follows a fault's causes. */
+private const val CAUSES_NAMED = 4
+
+/**
+ * The classes of this fault and its causes, outermost first, and none of
+ * their words. For a fault whose message can quote a stored or a served value
+ * (a parser's quotes its input), so the [Throwable] itself is never written.
+ */
+fun Throwable.faultClasses(): String =
+    generateSequence(this) { it.cause }.take(CAUSES_NAMED).joinToString(" by ") { it.javaClass.simpleName }

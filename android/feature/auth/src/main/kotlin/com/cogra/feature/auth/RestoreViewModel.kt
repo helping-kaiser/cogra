@@ -2,6 +2,8 @@ package com.cogra.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.cogra.domain.identity.ActorRestorer
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.identity.HoldAnswer
@@ -101,7 +103,8 @@ class RestoreViewModel @Inject constructor(
         val account = tokens.current()?.accountId ?: return RestoreLockFault.DEVICE
         val answer = try {
             deviceLock.hold(account)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            CograLog.w("Restore") { "the device's store did not take the lock: ${e.faultClasses()}" }
             return RestoreLockFault.DEVICE
         }
         return when (answer) {

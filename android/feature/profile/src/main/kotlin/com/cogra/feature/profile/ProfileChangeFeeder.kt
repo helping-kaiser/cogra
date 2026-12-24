@@ -271,8 +271,9 @@ class ProfileChangeKindHooks @Inject constructor(
         // The rows of changes pressed before this one leave with its landing (jakob 2026-12-15).
         try {
             rows.supersede(account, DidntSignKind.PROFILE_CHANGE, row.pressedAt)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // The device's own store did not answer: the older rows stay for the next press.
+            logUnanswered("the older changes' rows stay beside a landed one", e)
         }
         val kept = keptOf(row) ?: return
         val profileId = kept.profileId ?: return

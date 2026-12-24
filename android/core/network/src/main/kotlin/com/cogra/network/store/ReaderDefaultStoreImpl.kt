@@ -105,9 +105,11 @@ private fun decodeFeedFilter(bytes: ByteArray?): FeedFilter? {
     if (bytes == null) return null
     val stored = try {
         storedJson.decodeFromString<StoredFeedFilter>(bytes.decodeToString())
-    } catch (_: SerializationException) {
+    } catch (e: SerializationException) {
+        logUndecodable("feed_filter", e)
         return null
-    } catch (_: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) {
+        logUndecodable("feed_filter", e)
         return null
     }
     return FeedFilter(

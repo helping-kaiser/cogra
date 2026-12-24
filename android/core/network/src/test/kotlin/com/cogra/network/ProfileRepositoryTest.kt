@@ -5,9 +5,9 @@
 package com.cogra.network
 
 import com.apollographql.apollo.ApolloClient
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountRemoval
 import com.cogra.domain.AccountRemovalAgent
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.RecordAbout
@@ -113,7 +113,7 @@ class ProfileRepositoryTest {
         assertThat(walkedBack.targetHandle).isEqualTo("ada")
         // A citation is about its terminal leg — the person it mentions — not
         // the citing post, whose title is not the row's words.
-        assertThat(mention.family).isEqualTo(Family.REFERENCE)
+        assertThat(mention.family).isEqualTo(ActFamily.REFERENCE)
         assertThat(mention.about).isEqualTo(RecordAbout.PERSON)
         assertThat(mention.targetHandle).isEqualTo("ada")
         assertThat(mention.snippet).isNull()

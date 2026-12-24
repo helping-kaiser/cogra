@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.hundredth
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
@@ -15,6 +16,7 @@ import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.compose.fateOf
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.faultClasses
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -57,6 +59,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
+
+private const val TAG = "ComposeWizard"
 
 /**
  * The compose wizard (design/readme.md §13; canonical `Compose*`
@@ -246,8 +250,9 @@ class ComposeWizardViewModel @Inject constructor(
     private suspend fun settleSealed() {
         try {
             seals.settle { id -> fateOf(stagedWrites.stagedWrite(id)) }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // Nothing is decided on a read that failed; the copies wait.
+            CograLog.w(TAG) { "the sealed drafts were not settled: ${e.faultClasses()}" }
         }
     }
 
@@ -1031,7 +1036,8 @@ class ComposeWizardViewModel @Inject constructor(
         if (relaying) {
             try {
                 seals.seal(draft, node, writes)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                CograLog.w(TAG) { "a signed post's draft was not sealed: ${e.faultClasses()}" }
                 // The seal did not take, so neither did the clear (one
                 // edit). The draft is written current and LEFT: offered
                 // while its post settles is the lesser fault next to gone
@@ -1058,8 +1064,9 @@ class ComposeWizardViewModel @Inject constructor(
     private suspend fun raisePostCard(owner: String, label: String) {
         try {
             didntSign.raiseCard(owner, DidntSignKind.POST, label)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // nothing more to keep; the draft was kept above
+            CograLog.w(TAG) { "an expired post raised no card: ${e.faultClasses()}" }
         }
     }
 

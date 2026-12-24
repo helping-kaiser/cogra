@@ -3,6 +3,7 @@ package com.cogra.domain.content
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.store.onAccountLeft
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -10,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * The sensitive state of one node's body, as a reader's choice was made
@@ -69,17 +69,10 @@ class SensitiveReveals() {
         tokens: TokenStore,
         @ApplicationScope scope: CoroutineScope,
     ) : this() {
-        // Signing IN clears nothing, as in `RegistrationFlow`: a guest unveils
-        // nothing, and a late first look at the store must not take back what
-        // the account it finds has just unveiled.
-        scope.launch {
-            var current: String? = null
-            tokens.tokens.collect { pair ->
-                val previous = current
-                current = pair?.accountId
-                if (previous != null && current != previous) _revealed.value = emptyMap()
-            }
-        }
+        // Nothing goes at a sign-in: a guest unveils nothing, and a late first
+        // look at the store must not take back what the account it finds has
+        // just unveiled.
+        scope.onAccountLeft(tokens) { _revealed.value = emptyMap() }
     }
 
     private val _revealed = MutableStateFlow<Map<String, SensitiveMark>>(emptyMap())

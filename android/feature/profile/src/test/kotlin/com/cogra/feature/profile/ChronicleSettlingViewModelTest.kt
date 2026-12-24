@@ -8,8 +8,8 @@
 package com.cogra.feature.profile
 
 import androidx.lifecycle.SavedStateHandle
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -84,7 +84,7 @@ class ChronicleSettlingViewModelTest {
     /** A post still settling, keyed by the record it lands as. */
     private fun settling(record: String) = RecordRow(
         id = record,
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Salt maps",
         link = RecordLink.ToPost("p-$record"),
@@ -96,7 +96,7 @@ class ChronicleSettlingViewModelTest {
     /** The landed genesis record of the same post. */
     private fun landed(record: String) = RecordRow(
         id = record,
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Salt maps",
         link = RecordLink.ToPost("p-$record"),

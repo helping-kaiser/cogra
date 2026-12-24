@@ -24,7 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.cogra.core.designsystem.dataNode
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.Landing
 import com.cogra.domain.ProfileComment
 import com.cogra.domain.ProfileFigures
@@ -88,7 +88,7 @@ class ProfileTabsScreenTest {
         applicant = applicant,
     )
 
-    private fun act() = RecordRow("r", Family.PUBLISH, true, "x", null)
+    private fun act() = RecordRow("r", ActFamily.PUBLISH, true, "x", null)
 
     private fun posts(vararg ids: String) = ids.map { testPost(it) }
 

@@ -34,8 +34,8 @@ import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.FieldStatus
@@ -133,9 +133,9 @@ class ReelListsNavigationTest {
     @Test
     fun anEverythingCardOpensTheTabsStream() {
         profiles.records = listOf(
-            RecordRow("r1", Family.PUBLISH, true, "One", RecordLink.ToPost("q1")),
-            RecordRow("r2", Family.PUBLISH, false, "One again", RecordLink.ToPost("q1")),
-            RecordRow("r3", Family.PUBLISH, true, "Two", RecordLink.ToPost("q2")),
+            RecordRow("r1", ActFamily.PUBLISH, true, "One", RecordLink.ToPost("q1")),
+            RecordRow("r2", ActFamily.PUBLISH, false, "One again", RecordLink.ToPost("q1")),
+            RecordRow("r3", ActFamily.PUBLISH, true, "Two", RecordLink.ToPost("q2")),
         )
         member()
         openEverything()
@@ -155,7 +155,7 @@ class ReelListsNavigationTest {
     /** Reel.md:19 (lane G) — an Everything card opening a comment opens the tab's stream, the thread up on it. */
     @Test
     fun anEverythingCommentCardOpensTheTabsStreamWithTheThreadUp() {
-        profiles.records = listOf(RecordRow("r1", Family.TAG, false, "Words", RecordLink.ToComment("q1", "c1")))
+        profiles.records = listOf(RecordRow("r1", ActFamily.TAG, false, "Words", RecordLink.ToComment("q1", "c1")))
         member()
         openEverything()
 
