@@ -71,6 +71,16 @@ export function viewerStagedWrites(writes: readonly ReturnType<typeof stagedEdit
   );
 }
 
+/** What the server says of each staged write asked about, by its own id. */
+export function fateById(states: Readonly<Record<string, StagedWriteState>>) {
+  return gqlLink.query("StagedWrite", ({ variables }) => {
+    const id = variables.id as string;
+    const state = states[id];
+    if (state === undefined) return HttpResponse.error();
+    return HttpResponse.json({ data: { stagedWrite: stagedEdit({ id, state, seq: 4 }) } });
+  });
+}
+
 /** What the server says of every staged write asked about by id. */
 export function stagedWriteState(state: StagedWriteState) {
   return gqlLink.query("StagedWrite", ({ variables }) =>

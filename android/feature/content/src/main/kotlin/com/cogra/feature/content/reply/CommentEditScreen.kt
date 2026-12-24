@@ -171,10 +171,10 @@ fun CommentEditRoute(
         ActivityResultContracts.PickMultipleVisualMedia(CommentEditState.MAX_PICTURES),
     ) { uris ->
         // A picker open since before the edit locked brings nothing into it.
-        if (!viewModel.state.value.noWordBack) viewModel.onPicked(uris.map { it.toString() })
+        if (!viewModel.state.value.locked) viewModel.onPicked(uris.map { it.toString() })
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.takeIf { !viewModel.state.value.noWordBack }?.let { viewModel.onPickCover(it.toString()) }
+        uri?.takeIf { !viewModel.state.value.locked }?.let { viewModel.onPickCover(it.toString()) }
     }
 
     val actions = viewModel.coreActions(onLeave)
@@ -323,7 +323,7 @@ data class CommentEditActions(
     val onUndoReferenceWithdrawal: (String) -> Unit = {},
 )
 
-/** The edit with no word back: its acts and help still open, it signs and it closes, and nothing in it changes. */
+/** The edit while its signing runs or got no word back: its acts and help still open, and nothing in it changes. */
 private fun CommentEditActions.locked() = CommentEditActions(
     onOpenActs = onOpenActs,
     onCloseSheet = onCloseSheet,
@@ -364,10 +364,12 @@ internal fun CommentEditScreen(
     BackHandler(onBack = leave)
     // Over the cover's crop, Back is the crop's own back arrow.
     BackHandler(enabled = state.cropping != null, onBack = actions.onCropBack)
+    // Nothing is free to change while the signing runs or its approval may still land (NetworkError.md:11).
+    val offered = if (state.locked) actions.locked() else actions
     // `+ Add a tag` and `+ Cite something` open their pickers in the edit's
     // place (web #341), each pick staged straight into the edit's batch; the
     // arrow names the comment's edit.
-    val picking = PickerInPlace(
+    val picking = !state.locked && PickerInPlace(
         tags = state.tagSection,
         references = state.referenceSection,
         origin = PickerOrigin.Comment,
@@ -390,18 +392,17 @@ internal fun CommentEditScreen(
         EditCropStage(
             crop = cropping,
             actions = EditCropActions(
-                onBack = actions.onCropBack,
+                onBack = offered.onCropBack,
                 onLeave = leave,
-                onNext = actions.onCoverCropNext,
-                onCoverCropChanged = actions.onCoverCropChanged,
+                onNext = offered.onCoverCropNext,
+                onCoverCropChanged = offered.onCoverCropChanged,
             ),
+            leaveLabel = state.leaveLabel(),
             testTagPrefix = "comment_edit",
         )
         return
     }
 
-    // Nothing is free to change while an approval may still land (NetworkError.md:11).
-    val offered = if (state.noWordBack) actions.locked() else actions
     CommentEditColumn(state, offered, slowAnswer, leave, modifier)
 
     CommentEditSheets(state, offered)
@@ -415,6 +416,10 @@ internal fun CommentEditScreen(
         )
     }
 }
+
+/** The X's name: `Close` from the press on, else the leave it is at rest (CommentEdit.md:191, :101). */
+private fun CommentEditState.leaveLabel(): String =
+    if (leaveReadsClose) EDIT_CLOSE_LABEL else COMMENT_EDIT_LEAVE_LABEL
 
 /** The edit itself: the header, the fields, and the foot. */
 @Composable
@@ -445,7 +450,7 @@ private fun CommentEditColumn(
             // Leaving discards: comments keep no drafts (jakob
             // 2026-09-01), so the master's "your draft is kept" would be
             // a promise nothing here makes.
-            leaveContentDescription = if (state.noWordBack) EDIT_CLOSE_LABEL else COMMENT_EDIT_LEAVE_LABEL,
+            leaveContentDescription = state.leaveLabel(),
             onHelp = { actions.onOpenHelp(HelpTopic.Editing) },
             helpContentDescription = HelpTopic.Editing.title,
             titleFocus = heading,
@@ -708,8 +713,10 @@ private fun FactRows(state: CommentEditState, actions: CommentEditActions, facts
 }
 
 /** The faults said as a line over Retry; the others are a notice or a citation's own row. */
-private fun SealFault?.isFootLine(): Boolean =
-    this == SealFault.Offline || this == SealFault.NotThrough || this == SealFault.NoWordBack
+private fun SealFault?.isFootLine(): Boolean = when (this) {
+    SealFault.Offline, SealFault.NotThrough, SealFault.UnverifiedEmail, SealFault.NoWordBack -> true
+    else -> false
+}
 
 /**
  * The foot: the gate over the count over the commit — or, in the commit's

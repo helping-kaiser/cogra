@@ -97,6 +97,10 @@ data class CommentEditState(
      * (CommentEdit.md).
      */
     val heldPress: Boolean = false,
+    /** Picked batches still being read off the device: the first part of their upload. */
+    val screening: Int = 0,
+    /** A picture picked for the press now held was refused as it was read: it drops the press, its line standing. */
+    val pickRefused: Boolean = false,
     val submitting: Boolean = false,
     /** The signing has gone 5s unanswered — the slow line stands under the count. */
     val slow: Boolean = false,
@@ -183,6 +187,13 @@ data class CommentEditState(
      */
     val canSign: Boolean get() = !pressed && !keyAbsent && signable
 
+    /** A picture the edit took has no answer yet, read or uploaded: a press is held for it (CommentEdit.md:81). */
+    val mediaUnsettled: Boolean
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || gallery.claims == null)
+
+    /** A picture that cannot go up, or has not, drops the held press (CommentEdit.md:101). */
+    val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
+
     /** The batch holds an act, and every field and upload of it can be signed as it stands. */
     val signable: Boolean
         get() = !loading &&
@@ -194,6 +205,15 @@ data class CommentEditState(
 
     /** The approval got no word back: its line stands and nothing here is free to change (NetworkError.md:11, :25). */
     val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /**
+     * Nothing here is free to change: the signing itself runs, or its approval got
+     * no word back (NetworkError.md:11). A press held for the uploads locks nothing.
+     */
+    val locked: Boolean get() = submitting || noWordBack
+
+    /** The header's X reads `Close` from the press itself (CommentEdit.md:191) and while no word came back. */
+    val leaveReadsClose: Boolean get() = pressed || noWordBack
 
     /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
     val canRetry: Boolean get() = !pressed && (noWordBack || canSign)

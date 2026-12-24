@@ -411,7 +411,7 @@
     <string name="content_tag_act">Tag a new post with it</string>
     <string name="content_tag_nothing">Nothing carries this tag right now.</string>
     <!-- Every thing carrying the tag was removed (FeedTagShapes.md:29): the tag
-         page's own words (TagPage.md:61), in the glimpse's place. -->
+         page's own words (TagPage.md:63), in the glimpse's place. -->
     <plurals name="content_tag_left_out">
         <item quantity="one">%d removed thing isn\'t shown.</item>
         <item quantity="other">%d removed things aren\'t shown.</item>

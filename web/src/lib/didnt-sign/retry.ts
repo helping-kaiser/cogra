@@ -38,7 +38,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { reportFault } from "@/lib/report-fault";
 import type { Expectation } from "@/lib/signing/intent";
-import type { WriteSigner } from "@/lib/signing/write-signer";
+import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 
 import { closedOfflineVerdict, readFates, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
 
@@ -228,6 +228,14 @@ async function unansweredRetry(
 }
 
 /**
+ * The server's own word that an approval of this signing left and got no
+ * answer it could settle: whatever stands beside it, the act may have gone
+ * through (DidntSign.md:41).
+ */
+const approvalUnknown = (result: WriteResult) =>
+  result.kind === "refused" && result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN");
+
+/**
  * The same signing asked again: taken only when every write is done. A
  * transport fault with no refusal beside it ended with no answer, so the
  * writes' fates say whether the approval left (`unansweredRetry`).
@@ -247,6 +255,7 @@ async function askAgain(
     return "failedAgain";
   }
   if (results.length === writeIds.length && results.every((result) => result.kind === "done")) return "taken";
+  if (results.some(approvalUnknown)) return "noWordBack";
   const unanswered =
     results.some((result) => result.kind === "failed") &&
     results.every((result) => result.kind === "done" || result.kind === "failed");

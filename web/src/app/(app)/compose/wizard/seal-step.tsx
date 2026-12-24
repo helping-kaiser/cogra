@@ -53,7 +53,7 @@ import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
 import { UnreachableConfirm } from "@/lib/ui2/compose/unreachable-confirm";
 import { AttachmentReadout, AttachmentStanding } from "@/lib/ui/attachment-readout";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { LIMIT_LINE, NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -447,6 +447,9 @@ export function SealStep({
               testId="wizard-seal-blocked"
             />
           ) : null}
+          {/* The limit's line over the commit, which stays, no Retry beside it
+              (copy-voice, *Faults by code*, `RATE_LIMITED`). */}
+          {fault?.kind === "limited" && <TransportError testId="wizard-limited" message={LIMIT_LINE} />}
           {/* SealFooter: the commit names what it signs; inert from the press,
               its participle past 200ms, never dimmed and no spinner. */}
           <PillButton

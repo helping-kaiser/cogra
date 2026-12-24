@@ -60,7 +60,7 @@ import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { StagedStance } from "@/lib/ui2/compose/staged-stance";
 import { StancePad } from "@/lib/ui2/compose/stance-pad";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { LIMIT_LINE, NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -504,6 +504,9 @@ export function ReplySealStep({
               {blocked}
             </p>
           ) : null}
+          {/* The limit's line over the commit, which stays, no Retry beside it
+              (copy-voice, *Faults by code*, `RATE_LIMITED`). */}
+          {fault?.kind === "limited" && <TransportError testId="reply-limited" message={LIMIT_LINE} />}
           {/* SealFooter: the commit names what it signs; inert from the press,
               its participle past 200ms, never dimmed and no spinner. */}
           <PillButton

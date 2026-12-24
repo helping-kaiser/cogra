@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.AttachmentReadout
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.bundleReadout
 import com.cogra.core.designsystem.pair
@@ -56,6 +57,7 @@ import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
@@ -89,6 +91,7 @@ import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.stagedName
 import com.cogra.feature.content.tagsCountWords
+import com.cogra.core.designsystem.R as DesignR
 
 /**
  * `ComposeSeal` — every act with its cost, before a single signature
@@ -182,6 +185,8 @@ private fun SealFoot(state: ComposeWizardState, participle: Boolean, actions: Se
         fault == SealFault.Bug -> BugFoot(actions)
         fault == SealFault.Offline -> UnsentFoot(SEAL_OFFLINE_LINE, "wizard_seal_offline", actions)
         fault == SealFault.NotThrough -> UnsentFoot(SEAL_NOT_THROUGH_LINE, "wizard_seal_not_through", actions)
+        fault == SealFault.UnverifiedEmail ->
+            UnsentFoot(SEAL_VERIFY_EMAIL_LINE, "wizard_seal_unverified_email", actions)
         else -> RestingFoot(state, participle, actions)
     }
 }
@@ -249,6 +254,11 @@ private fun UnsentFoot(line: String, lineTag: String, actions: SealActions) {
 private fun RestingFoot(state: ComposeWizardState, participle: Boolean, actions: SealActions) {
     UploadGate(state, actions.onRetryUploads)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
+        // Nothing was signed, and trying again now cannot help: the line stands and
+        // the commit keeps its word (copy-voice, *Faults by code*, RATE_LIMITED).
+        if (state.fault == SealFault.Limited) {
+            ErrorLine(DesignR.string.limit_reached_for_now, testTag = "wizard_seal_limited")
+        }
         CograButton(
             text = if (participle) "Signing and publishing…" else "Sign and publish",
             // Inert from the press and never dimmed: it refuses a second

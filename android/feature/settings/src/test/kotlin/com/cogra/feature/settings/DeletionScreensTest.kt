@@ -212,7 +212,7 @@ class DeletionScreensTest {
         button("deleteAccount.add").assertTextEquals("Add it to the deletion")
         button("deleteAccount.onward").performScrollTo().assertTextEquals("Go to the feed").performClick()
         assertThat(onward).isEqualTo(1)
-        node("delete_confirmed_signed_out").assertDoesNotExist()
+        node("deleteAccount.proof").assertDoesNotExist()
     }
 
     @Test
@@ -226,7 +226,7 @@ class DeletionScreensTest {
     @Test
     fun `signed_out_one_quiet_line_says_the_link_was_enough_and_the_way_on_is_sign_in`() {
         landing(AccountDeletion(NOW.plusSeconds(7 * 86_400), includesContent = false), signedIn = false)
-        node("delete_confirmed_signed_out").performScrollTo()
+        node("deleteAccount.proof").performScrollTo()
             .assertTextEquals("You're not signed in here, and you don't need to be — the link was the proof.")
         button("deleteAccount.onward").assertTextEquals("Sign in")
     }
@@ -260,7 +260,7 @@ class DeletionScreensTest {
         button("deleteAccount.onward").assertTextEquals("Back to settings").performClick()
         assertThat(back).isEqualTo(1)
         // No mark, no Resend, no signed-out line (DeleteLinkExpired.md:11).
-        node("delete_confirmed_signed_out").assertDoesNotExist()
+        node("deleteAccount.proof").assertDoesNotExist()
         button("deleteAccount.add").assertDoesNotExist()
     }
 

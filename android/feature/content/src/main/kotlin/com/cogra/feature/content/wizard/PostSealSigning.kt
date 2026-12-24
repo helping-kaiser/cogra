@@ -110,7 +110,13 @@ internal class PostSealSigning(
         val current = press.seal
         val prepared = when (val outcome = press.prepare().faultAsAnswer()) {
             is Outcome.Success -> outcome.value
-            is Outcome.Refused -> return moves.fail(sealFaultOf(outcome.errors, current.referenceSection.references))
+            is Outcome.Refused -> return moves.fail(
+                if (stoppedByTheRateLimit(outcome.errors)) {
+                    SealFault.Limited
+                } else {
+                    sealFaultOf(outcome.errors, current.referenceSection.references)
+                },
+            )
             is Outcome.Failed -> return moves.fail(SealFault.Offline)
         }
         val expected = press.expectedFor(prepared.node) ?: return

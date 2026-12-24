@@ -185,6 +185,31 @@ describe("a Retry that ends with no answer (DidntSign.md:61, seam 671)", () => {
     expect(f.asked).toEqual([]);
   });
 
+  // DidntSign.md:41: the server's own word that the approval got no answer.
+  const unknownOutcome = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+  });
+  const refusedFor = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }],
+  });
+
+  it.each([
+    ["alone", [unknownOutcome("w-1"), unknownOutcome("w-2")]],
+    ["beside a write taken", [done("w-1"), unknownOutcome("w-2")]],
+    ["beside a write with no answer", [lost("w-1"), unknownOutcome("w-2")]],
+    ["beside a write refused", [refusedFor("w-1"), unknownOutcome("w-2")]],
+  ] as const)("its approval answered as unknown, %s: no word back, from any row", async (_beside, results) => {
+    for (const state of ["failed", "failedAgain", "noWordBack"] as const) {
+      const d = deps();
+      d.signAgain.mockResolvedValueOnce([...results]);
+      expect(await retryDidntSignRow({ ...rowWith(staged), state }, d.value)).toBe("noWordBack");
+    }
+  });
+
   it("a feeder's fresh signing with no answer is asked after by the writes it staged", async () => {
     const f = fates({ "fresh-1": "unconfirmed" });
     const { feeder, signAfresh } = fakeFeeder();

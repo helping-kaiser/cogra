@@ -12,6 +12,7 @@ import {
   postEditInput,
   postEditReducer,
   postEditProblem,
+  recordName,
   uploadRatio,
   type PostEditAction,
   type PostEditState,
@@ -183,6 +184,16 @@ describe("the post edit", () => {
       expect(Object.is(run(base(), { type: "pick", pick: -0 }).pick, 0)).toBe(true);
       expect(run(base(), { type: "pick", pick: 3 }).pick).toBe(1);
     });
+  });
+
+  // The row on `Didn't sign` cuts the name itself (DidntSign.jsx), so the name
+  // keeps more than one line holds; past that it says it was cut, for the feed's
+  // card, which wraps.
+  it("names an untitled post by its words, whole until they pass any one line", () => {
+    expect(recordName(base())).toBe("Salt maps");
+    expect(recordName(base({ title: " ", words: "" }))).toBe("The post");
+    expect(recordName(base({ title: "", words: `  ${"tide ".repeat(40)}` }))).toBe("tide ".repeat(40).trim());
+    expect(recordName(base({ title: "", words: "x".repeat(1000) }))).toBe(`${"x".repeat(240)}…`);
   });
 
   it("holds the sign on a words body past its cap", () => {

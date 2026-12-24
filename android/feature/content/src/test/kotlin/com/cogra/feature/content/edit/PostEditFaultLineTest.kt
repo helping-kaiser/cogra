@@ -147,6 +147,14 @@ class PostEditFaultLineTest {
         compose.onNodeWithText("nope").assertDoesNotExist()
     }
 
+    // NetworkError.md:43.
+    @Test
+    fun anUnverifiedMailStandsItsLineAndNeverTheServersWords() {
+        signedOnce(Outcome.Refused(listOf(UserError(ErrorCode.EMAIL_NOT_VERIFIED, "nope"))))
+        theLineStands("refused", "Verify your email first — the link is in your inbox.")
+        compose.onNodeWithText("nope").assertDoesNotExist()
+    }
+
     @Test
     fun retryAsksAgainAndItsOwnAnswerWordsTheLine() {
         signedOnce(Outcome.Failed(IOException("offline")))

@@ -485,7 +485,7 @@ class DeletionViewModelsTest {
 
     @Test
     fun `another_refusal_is_refused_not_dead`() = runTest(dispatcher) {
-        deletions.confirm = rateLimited
+        deletions.confirm = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "no")))
         val vm = landing()
         vm.start("t", signedIn = false)
         idle()

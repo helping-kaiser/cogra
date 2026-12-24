@@ -32,6 +32,7 @@ import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/c
 import {
   firstRefusalMessage,
   NO_ANSWER_LINE,
+  NOT_THROUGH_LINE,
   NO_WORD_BACK_LINE,
   outcomeFaultLine,
   wholeActLine,
@@ -46,7 +47,7 @@ import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   approvalReading,
   editedElsewhere,
@@ -77,6 +78,8 @@ import {
   editActRows,
   undoReferenceWithdrawal,
   undoTagWithdrawal,
+  wordsCardName,
+  wordsName,
 } from "@/lib/compose/edit-batch";
 import {
   addTo,
@@ -379,6 +382,9 @@ function LoadedCommentEditor({
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState(false);
   const signing = busy || held;
+  // From the press itself, over the key's own read, until the press is held,
+  // signing or dropped: the header's X is named by it (CommentEdit.md:191).
+  const [asking, setAsking] = useState(false);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [fault, setFault] = useState<SealFault | null>(null);
@@ -542,7 +548,7 @@ function LoadedCommentEditor({
   // own act, a citation's withdrawal at its counter-records (`withdrawalCost`).
   const changes = tagChanges(editing.loadedTags, editing.tags);
   const referenceChangeList = referenceChanges(editing.loadedReferences, editing.references);
-  const recordName = editing.draft.trim().slice(0, 60) || "Your comment";
+  const recordName = wordsName(editing.draft) ?? "Your comment";
   const rows = editActRows({
     recordStaged: editing.recordStaged,
     recordName,
@@ -997,6 +1003,11 @@ function LoadedCommentEditor({
       setFailedLine(answered.line);
       return;
     }
+    // So is the server's word that the signing expired (NetworkError.md:5, :63).
+    if (answered.kind === "bug" && expiredWhole(results)) {
+      setFailedLine(NOT_THROUGH_LINE);
+      return;
+    }
     const refused = results.find((result) => result.kind === "refused");
     if (refused !== undefined && refused.kind === "refused") {
       // A refused act whose target landed is a bug the picking stage should
@@ -1036,6 +1047,7 @@ function LoadedCommentEditor({
     // this browser nothing is staged or signed: the key-absent seal stands,
     // the changes as they were (CommentEdit.md:147).
     pressing.current = true;
+    setAsking(true);
     void (async () => {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
@@ -1045,6 +1057,7 @@ function LoadedCommentEditor({
       else await submit();
     })().finally(() => {
       pressing.current = false;
+      setAsking(false);
     });
   };
 
@@ -1052,7 +1065,7 @@ function LoadedCommentEditor({
   // count the sign guard reads: an empty batch leaves at once, and a batch
   // holding an act is asked before anything is discarded (DiscardConfirm.md).
   const leave = () => {
-    if (signing) return;
+    if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
       return;
@@ -1077,6 +1090,7 @@ function LoadedCommentEditor({
         addDidntSignRow(owner, {
           kind: "edit",
           name: recordName,
+          cardName: wordsCardName(editing.draft),
           mark: { kind: "comment" },
           pressedAt,
           state: "noWordBack",
@@ -1173,6 +1187,7 @@ function LoadedCommentEditor({
         busy={busy}
         locked={unheard}
         held={held}
+        asking={asking}
         settling={settling.held}
         elsewhere={elsewhere}
         slow={slow}

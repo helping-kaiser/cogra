@@ -169,11 +169,11 @@ fun PostEditRoute(
         ActivityResultContracts.PickMultipleVisualMedia(PostEditUiState.MAX_PICTURES),
     ) { uris ->
         // A picker open since before the edit locked brings nothing into it.
-        if (!viewModel.state.value.noWordBack) viewModel.onAddPictures(uris.map { it.toString() })
+        if (!viewModel.state.value.locked) viewModel.onAddPictures(uris.map { it.toString() })
     }
     // A cover is a still by contract, so the picker offers pictures alone.
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.takeIf { !viewModel.state.value.noWordBack }?.let { viewModel.onPickCover(it.toString()) }
+        uri?.takeIf { !viewModel.state.value.locked }?.let { viewModel.onPickCover(it.toString()) }
     }
     val actions = viewModel.coreActions(onBack)
         .withSections(viewModel)
@@ -343,7 +343,7 @@ data class PostEditActions(
     val onCoverCropChanged: (CropSpec) -> Unit = {},
 )
 
-/** The edit with no word back: its acts still open, it signs and it closes, and nothing in it changes. */
+/** The edit while its signing runs or got no word back: its acts still open, it closes, and nothing in it changes. */
 private fun PostEditActions.locked() = PostEditActions(
     onOpenActs = onOpenActs,
     onCloseSheet = onCloseSheet,
@@ -375,15 +375,15 @@ fun PostEditScreen(
     // `+ Add a tag` and `+ Cite something` open their pickers in the edit's
     // place (web #341), each pick staged straight into the edit's batch; the
     // edit underneath keeps every word.
-    val picking = PickerInPlace(
+    val picking = !state.locked && PickerInPlace(
         tags = state.tagSection,
         references = state.referenceSection,
         origin = PickerOrigin.Post,
         tagPicker = actions.tagPicker,
         referencePicker = actions.referencePicker,
     )
-    // Nothing is free to change while an approval may still land (EditCompose.md:87).
-    val offered = if (state.noWordBack) actions.locked() else actions
+    // Nothing is free to change while the signing runs or its approval may still land (NetworkError.md:11).
+    val offered = if (state.locked) actions.locked() else actions
     if (!picking) PostEditStage(state, offered, modifier, keyCard, deletionBand)
 }
 
@@ -420,7 +420,7 @@ private fun PostEditStage(
 
     val cropping = state.cropping
     if (cropping != null) {
-        PostEditCrop(cropping, actions, leave)
+        PostEditCrop(cropping, actions, leave, leaveLabel = state.leaveLabel())
         return
     }
 
@@ -494,7 +494,7 @@ private fun PostEditColumn(
             onBack = leave,
             backContentDescription = "Back to the post",
             onLeave = leave,
-            leaveContentDescription = if (state.noWordBack) EDIT_CLOSE_LABEL else EDIT_LEAVE_LABEL,
+            leaveContentDescription = state.leaveLabel(),
             onHelp = { onHelp(HelpTopic.Editing) },
             helpContentDescription = HelpTopic.Editing.title,
             titleFocus = heading,
@@ -971,9 +971,12 @@ private fun PostEditUiState.signKey(): String = when {
 /** The edit's fields stand 14 apart (`EditComposeBody`, `CommentEditBody`: `gap: 14`). */
 internal val FIELD_GAP = 14.dp
 
+/** The X's name: `Close` from the press on, else the leave it is at rest (EditCompose.md:189, :107). */
+private fun PostEditUiState.leaveLabel(): String = if (leaveReadsClose) EDIT_CLOSE_LABEL else EDIT_LEAVE_LABEL
+
 /** A crop raised over the post edit — ComposeCrop for pictures on their way in, CoverCrop for the clip's face. */
 @Composable
-private fun PostEditCrop(cropping: EditCrop, actions: PostEditActions, leave: () -> Unit) {
+private fun PostEditCrop(cropping: EditCrop, actions: PostEditActions, leave: () -> Unit, leaveLabel: String) {
     EditCropStage(
         crop = cropping,
         actions = EditCropActions(
@@ -985,6 +988,7 @@ private fun PostEditCrop(cropping: EditCrop, actions: PostEditActions, leave: ()
             onCropsChanged = actions.onCropsChanged,
             onCoverCropChanged = actions.onCoverCropChanged,
         ),
+        leaveLabel = leaveLabel,
         testTagPrefix = "post_edit",
     )
 }

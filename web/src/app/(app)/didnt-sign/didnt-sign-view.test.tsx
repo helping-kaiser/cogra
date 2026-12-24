@@ -470,6 +470,27 @@ describe("Retry on a staged act (DidntSign.md:33-39, :63)", () => {
     expect(screen.queryByTestId("carried-snackbar")?.textContent ?? "").toBe("");
   });
 
+  // DidntSign.md:41: the row stays and never reads That didn't sign.
+  it("its approval answered as unknown: Can't reach the server …, never That didn't sign.", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) =>
+          ids.map((id): WriteResult => ({
+            kind: "refused",
+            id,
+            errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+          })),
+        ),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    expect(await screen.findByText(NO_WORD_BACK_ROW)).toHaveAttribute("role", "alert");
+    expect(screen.queryByText("That didn't sign.")).toBeNull();
+    expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("noWordBack");
+  });
+
   // Seam 673: a row already reading no word back whose Retry and lookup both
   // meet no server keeps :57's sentence; a failed lookup changes nothing known.
   it("a no-word-back row whose Retry and lookup both meet no server keeps Can't reach the server …", async () => {
