@@ -4256,6 +4256,59 @@ impl HashtagType {
         Ok(out)
     }
 
+    /// How many things carry this topic: the number of rows
+    /// `taggedContent` would serve under the same `includePending` for the
+    /// same viewer if it took no limit. A thing whose payload was removed
+    /// counts, since its claim stands. Priced as one field.
+    async fn tagged_content_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<i32> {
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let count = topics_store::tagged_count(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?;
+        Ok(i32::try_from(count).unwrap_or(i32::MAX))
+    }
+
+    /// The newest thing carrying this topic that was not removed, as
+    /// `taggedContent` orders and serves it under the same
+    /// `includePending` for the same viewer. Null when nothing carries the
+    /// topic, and when everything carrying it was removed;
+    /// `taggedContentCount` tells the two apart.
+    async fn newest_unremoved_content(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<Option<TaggedContent>> {
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let Some(row) = topics_store::newest_unremoved(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        Ok(resolve_node_id(ctx, &row.node)
+            .await?
+            .map(|node| TaggedContent {
+                node,
+                relevance: Dimension(row.relevance),
+                confidence: Dimension(row.confidence),
+                pending: row.pending,
+            }))
+    }
+
     /// The viewer's own Affinity bundle toward this topic — the follow
     /// control's read — and, with `pick`, where a candidate would land
     /// it. Null for a viewer with no bundle to read.

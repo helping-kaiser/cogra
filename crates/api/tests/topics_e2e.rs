@@ -2395,3 +2395,298 @@ async fn a_retag_over_an_in_flight_withdrawal_stands(pool: PgPool) {
     assert_eq!(topics.as_array().expect("topics").len(), 1, "{topics}");
     assert_eq!(topics[0]["relevance"], json!(0.6), "{topics}");
 }
+
+/// The two facts a tag's card reads beside its first rows, and the longest
+/// list the contract serves, which holds every row these tests make.
+const TAG_FACTS: &str = r#"query($n: String!, $p: Boolean!) {
+  hashtag(name: $n) {
+    taggedContent(limit: 100, includePending: $p) {
+      node {
+        id
+        ... on Post { removal { at } }
+        ... on Comment { removal { at } }
+        ... on User { handle }
+      }
+    }
+    taggedContentCount(includePending: $p)
+    newestUnremovedContent(includePending: $p) { pending node { id } }
+  }
+}"#;
+
+/// Whether a row `taggedContent` served is a removed thing, as the thing
+/// says it itself: a post's or a comment's mark, a deleted account's handle.
+fn is_removed(node: &Value) -> bool {
+    !node["removal"].is_null()
+        || node["handle"]
+            .as_str()
+            .is_some_and(|handle| handle.starts_with("redacted-user-"))
+}
+
+/// Moves a seeded record past every landed epoch, so its claim is the
+/// newest.
+async fn make_newest(pool: &PgPool, record: &str) {
+    for statement in [
+        "UPDATE mirror_records SET epoch = 1000 WHERE record_id = $1",
+        "UPDATE mirror_record_legs SET epoch = 1000 WHERE record_id = $1",
+    ] {
+        sqlx::query(statement)
+            .bind(record)
+            .execute(pool)
+            .await
+            .expect("moves the record");
+    }
+}
+
+impl Rig {
+    /// `(taggedContentCount, newestUnremovedContent's node id)` for one
+    /// viewer and one `includePending`. Every read is held against the list
+    /// it stands beside: the count is the list's length, and the newest
+    /// unremoved thing is the list's first row that is not removed.
+    async fn tag_facts(
+        &self,
+        token: Option<&str>,
+        name: &str,
+        include_pending: bool,
+    ) -> (i64, Option<String>) {
+        let data = self
+            .gql(token, TAG_FACTS, json!({ "n": name, "p": include_pending }))
+            .await;
+        let hashtag = &data["hashtag"];
+        let rows = hashtag["taggedContent"].as_array().expect("rows");
+        let first_unremoved = rows
+            .iter()
+            .map(|row| &row["node"])
+            .find(|node| !is_removed(node))
+            .map(|node| node["id"].as_str().expect("id").to_string());
+        let facts = (
+            hashtag["taggedContentCount"].as_i64().expect("count"),
+            hashtag["newestUnremovedContent"]["node"]["id"]
+                .as_str()
+                .map(str::to_string),
+        );
+        assert_eq!(
+            facts,
+            (rows.len() as i64, first_unremoved),
+            "the count and the newest unremoved thing disagree with the list: {hashtag}"
+        );
+        facts
+    }
+
+    /// Removes a post or a comment its author owns, every revision with it.
+    async fn remove(&self, token: &str, kind: &str, id: &str) {
+        let data = self
+            .gql(
+                Some(token),
+                &format!("query($id: UUID!) {{ {kind}(id: $id) {{ genesisRecordId }} }}"),
+                json!({ "id": id }),
+            )
+            .await;
+        let removed = self
+            .gql(
+                Some(token),
+                r#"mutation($input: RemoveContentInput!) {
+                     removeContent(input: $input) { userErrors { code message field } }
+                   }"#,
+                json!({ "input": {
+                    "record": data[kind]["genesisRecordId"],
+                    "includeRevisions": true,
+                }}),
+            )
+            .await;
+        assert_eq!(
+            removed["removeContent"]["userErrors"],
+            json!([]),
+            "removal refused: {removed}"
+        );
+    }
+}
+
+/// Five things carry the tag and the newest three were removed. The count
+/// still says five, "removed things included, their content redacted but
+/// the things still there" (FeedTagShapes.md:19), and the newest that was
+/// not removed is the fourth, which a card reading three rows never meets
+/// (FeedTagShapes.md:21).
+///
+/// A topic's count is exactly the number of rows its tagged-content list would serve without a limit, for the same viewer and view.
+/// ´claim:topics:the-tag-count-is-the-unlimited-lists-length´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tags_facts_step_past_the_three_newest_removed(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let tags = || json!([tag("rust")]);
+
+    let oldest = rig.landed_post(&token, &key, "oldest", tags()).await;
+    let fourth = rig.landed_comment(&token, &key, &oldest, tags()).await;
+    let third = rig.landed_post(&token, &key, "third", tags()).await;
+    let second = rig.landed_comment(&token, &key, &oldest, tags()).await;
+    let newest = rig.landed_post(&token, &key, "newest", tags()).await;
+    assert_eq!(
+        rig.tag_facts(None, "rust", true).await,
+        (5, Some(newest.clone())),
+        "nothing removed yet"
+    );
+
+    rig.remove(&token, "post", &newest).await;
+    rig.remove(&token, "comment", &second).await;
+    rig.remove(&token, "post", &third).await;
+
+    for viewer in [Some(token.as_str()), None] {
+        for include_pending in [true, false] {
+            assert_eq!(
+                rig.tag_facts(viewer, "rust", include_pending).await,
+                (5, Some(fourth.clone())),
+                "pending {include_pending}"
+            );
+        }
+    }
+}
+
+/// Everything carrying the tag was removed: the count stays, it is the
+/// card's `{n} removed things aren't shown.` (FeedTagShapes.md:29), and
+/// there is no thing to name.
+///
+/// The newest unremoved thing carrying a topic is the first row of the list that was not removed, and nothing when every one was.
+/// ´claim:topics:the-newest-unremoved-thing-is-the-lists-first-one´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tag_whose_every_thing_was_removed_names_none(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let tags = || json!([tag("rust")]);
+    let post = rig.landed_post(&token, &key, "a post", tags()).await;
+    let comment = rig.landed_comment(&token, &key, &post, tags()).await;
+
+    rig.remove(&token, "comment", &comment).await;
+    rig.remove(&token, "post", &post).await;
+
+    assert_eq!(rig.tag_facts(Some(&token), "rust", true).await, (2, None));
+    assert_eq!(rig.tag_facts(None, "rust", false).await, (2, None));
+}
+
+/// Nothing carries the tag: zero and nothing, for a name no record ever
+/// used and for one whose only claim was withdrawn.
+///
+/// (´claim:topics:the-tag-count-is-the-unlimited-lists-length´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tag_nothing_carries_counts_zero(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig
+        .landed_post(&token, &key, "a post", json!([tag("rust")]))
+        .await;
+    rig.land_tag(&token, &key, &post, withdrawal("rust")).await;
+
+    assert_eq!(rig.tag_facts(None, "never-used", true).await, (0, None));
+    assert_eq!(rig.tag_facts(Some(&token), "rust", true).await, (0, None));
+}
+
+/// A claim still in flight counts for its own author asking for pending
+/// ones, and for nobody else; both fields default to asking, as the list
+/// does.
+///
+/// (´claim:topics:the-tag-count-is-the-unlimited-lists-length´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_tags_facts_take_the_lists_pending_view(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, key) = rig.seed_member("author", "author@example.com").await;
+    rig.seed_member("other", "other@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let other = rig.log_in("other@example.com").await;
+    let landed = rig
+        .landed_post(&token, &key, "landed claim", json!([tag("rust")]))
+        .await;
+    let in_flight = rig
+        .landed_post(&token, &key, "claim in flight", json!([]))
+        .await;
+    rig.sealed_tag(&token, &key, &in_flight, tag("rust")).await;
+
+    assert_eq!(
+        rig.tag_facts(Some(&token), "rust", true).await,
+        (2, Some(in_flight)),
+        "its author's own pending view"
+    );
+    for (viewer, include_pending) in [
+        (Some(token.as_str()), false),
+        (Some(other.as_str()), true),
+        (Some(other.as_str()), false),
+        (None, true),
+        (None, false),
+    ] {
+        assert_eq!(
+            rig.tag_facts(viewer, "rust", include_pending).await,
+            (1, Some(landed.clone())),
+            "pending {include_pending}"
+        );
+    }
+
+    let defaulted = rig
+        .gql(
+            Some(&token),
+            r#"query { hashtag(name: "rust") {
+                 taggedContentCount newestUnremovedContent { pending }
+               } }"#,
+            json!({}),
+        )
+        .await;
+    assert_eq!(
+        defaulted["hashtag"],
+        json!({ "taggedContentCount": 2, "newestUnremovedContent": { "pending": true } }),
+        "includePending defaults to true, as on the list"
+    );
+}
+
+/// The mirror reaches further than the display store: a claim on a node
+/// CoGra carries no row for is dropped by the list, so it is not counted,
+/// and the newest thing is the one behind it.
+///
+/// (´claim:topics:the-tag-count-is-the-unlimited-lists-length´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_claim_with_no_display_row_is_not_counted(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (author, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig
+        .landed_post(&token, &key, "a post", json!([tag("rust")]))
+        .await;
+    let (address, _) = fold_key(&rig.pool, author, &post).await;
+    let record = format!("act:{address}:9000:tag");
+    let rowless = format!("mint:act:{address}:8999:publish");
+    seed_tag(&rig.pool, &record, &address, &rowless, "rust", (0.1, 1.0)).await;
+    make_newest(&rig.pool, &record).await;
+
+    assert_eq!(rig.tag_facts(None, "rust", true).await, (1, Some(post)));
+}
+
+/// A record made elsewhere can put a tag on its author's own profile, and
+/// the list serves it. A deleted account's profile is a removed thing like
+/// any other: counted, never named.
+///
+/// (´claim:topics:the-newest-unremoved-thing-is-the-lists-first-one´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_deleted_accounts_tagged_profile_is_counted_and_never_named(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (author, key) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let post = rig
+        .landed_post(&token, &key, "a post", json!([tag("rust")]))
+        .await;
+    let (address, _) = fold_key(&rig.pool, author, &post).await;
+    let record = format!("act:{address}:9000:tag");
+    let profile = format!("prof:{address}");
+    seed_tag(&rig.pool, &record, &address, &profile, "rust", (0.1, 1.0)).await;
+    make_newest(&rig.pool, &record).await;
+    assert_eq!(
+        rig.tag_facts(None, "rust", true).await,
+        (2, Some(author.to_string()))
+    );
+
+    sqlx::query("UPDATE actors SET handle = $2 WHERE id = $1")
+        .bind(author)
+        .bind(postgres_store::deletion::redacted_handle(author))
+        .execute(&rig.pool)
+        .await
+        .expect("marks the account deleted");
+    assert_eq!(rig.tag_facts(None, "rust", true).await, (2, Some(post)));
+}
