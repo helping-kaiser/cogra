@@ -758,21 +758,28 @@ class StanceViewModel @Inject constructor(
      * [pick], pressed on the pad or the row before its standing was read: read, then
      * checked and signed. THE PRESS IS THE ACT: a pad closed meanwhile leaves it to
      * the row (PadFailed.md:41, :45), a dialog over (0, 0) included.
+     *
+     * AN ANSWER ANOTHER SCREEN'S SIGNING OVERTOOK IS ASKED AGAIN, never signed on;
+     * each further round needs one more such signing, so the reads end.
      */
     private fun commitOnceRead(target: StanceTarget, pick: StancePair) {
         val before = _state.value.targets[target] ?: TargetStance()
         update(target) { it.copy(busy = true, failed = false, refused = false, sent = pick) }
         pressed {
             val press = signing.press()
-            val answer = readStanding(target)
-            val held = press?.holds?.invoke() == true
-            val read = _state.value.targets[target] ?: return@pressed
+            var answer: Outcome<*>
+            var held: Boolean
+            do {
+                answer = readStanding(target)
+                held = press?.holds?.invoke() == true
+                // Another read of it may have answered beside this one.
+                val current = _state.value.targets[target]?.standingRead == true
+            } while (held && !current && answer is Outcome.Success)
             update(target) { it.copy(busy = false) }
             when {
                 // Another account is active: nothing ran, the control stands as it was.
                 !held -> update(target) { it.faultOf(before) }
-                // Another read of it may have answered beside this one.
-                answer !is Outcome.Success && !read.standingRead ->
+                _state.value.targets[target]?.standingRead != true ->
                     fail(target, Signed.Failed(refused = answer.saidNo()))
                 else -> signChecked(target, pick, before)
             }
