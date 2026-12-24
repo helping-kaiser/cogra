@@ -2889,6 +2889,49 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
   });
 
+  // The signer answers FORBIDDEN for every write where the key here is not the
+  // account's, whatever became of the approval; that ends a batch for
+  // `askAgain`, and is no word of the approval.
+  it("a_re_ask_refused_whole_keeps_the_lock_while_the_approval_is_unconfirmed", async () => {
+    const asked = prepared();
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "FORBIDDEN")));
+    draw({ signer: fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }) });
+    await press();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalled());
+    await screen.findByText("Retry");
+    stands();
+    expect(asked.edits).toBe(1);
+  });
+
+  // Untaken, and nothing left to sign: the edit stands free and nothing is prepared.
+  it("an_expired_signing_whose_change_was_undone_frees_the_edit_and_prepares_nothing", async () => {
+    preparedTwo();
+    let answer: (() => void) | null = null;
+    const signStaged = vi.fn(
+      (staged: { id: string }) =>
+        new Promise<Awaited<ReturnType<typeof outcomeUnknown>>>((resolve) => {
+          answer = () => void outcomeUnknown(staged).then(resolve);
+        }),
+    );
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "STAGED_WRITE_EXPIRED")));
+    draw({ signer: fakeWriteSigner({ signStaged, signAgain }) });
+    await citeAlone();
+    fireEvent.click(sign());
+    await waitFor(() => expect(answer).not.toBeNull());
+    fireEvent.click(screen.getByTestId("postEdit.references.stagedReference.remove"));
+    answer!();
+    await screen.findByText(NO_WORD_BACK);
+    server.use(stagedWriteState("EXPIRED"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(screen.getByTestId("post-edit-fields")).not.toHaveAttribute("inert"));
+    expect(sign()).toBeDisabled();
+    expect(screen.queryByText(NO_WORD_BACK)).toBeNull();
+    expect(signStaged).toHaveBeenCalledTimes(1);
+  });
+
   it("a_mixed_answer_frees_the_edit_once_the_server_holds_no_approval_out", async () => {
     preparedTwo();
     const signAgain = vi.fn(async () => [refusedAs("w0", "STAGED_WRITE_EXPIRED"), refusedAs("w-cite", "INTERNAL")]);
@@ -3005,7 +3048,13 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
     });
     await press();
     await screen.findByText(NO_WORD_BACK);
-    server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+    server.use(
+      gqlLink.query("StagedWrite", ({ variables }) =>
+        signings === 1
+          ? HttpResponse.json({ data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "EXPIRED", seq: 4 }) } })
+          : HttpResponse.error(),
+      ),
+    );
     fireEvent.click(screen.getByText("Retry"));
     await screen.findByText("That didn't send. Try again.");
     expect(asked.edits).toBe(2);
