@@ -37,6 +37,7 @@ import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.store.IdentityStore
@@ -69,6 +70,7 @@ class ProfileChangeFeeder @Inject constructor(
     private val tokens: TokenStore,
     private val rows: DidntSignRows,
     private val changes: ProfileChanges,
+    private val stagedWrites: WriteRepository,
 ) : DidntSignFeeder {
     override val feeder: String = PROFILE_CHANGE_FEEDER
     override val version: Int = PROFILE_CHANGE_KEPT_VERSION
@@ -147,7 +149,8 @@ class ProfileChangeFeeder @Inject constructor(
             picture != null -> { -> sentUp(picture, media) }
             else -> return ProfileChangeOutcome.UploadFailed
         }
-        val act = AvatarChangeSigning(upload, { picture }, AvatarSigningDeps(repository, signer, head, identity))
+        val deps = AvatarSigningDeps(repository, signer, stagedWrites, head, identity)
+        val act = AvatarChangeSigning(upload, { picture }, deps)
         return act.sign(pressing, progress)
     }
 
@@ -195,7 +198,9 @@ class ProfileChangeFeeder @Inject constructor(
             preparedFor = account,
             asset = withAsset.asset,
         )
-        val deps = ProfileChangeDeps(repository, signer, head, identity) { tokens.current()?.accountId }
+        val deps = ProfileChangeDeps(repository, signer, stagedWrites, head, identity) {
+            tokens.current()?.accountId
+        }
         return change.sign(pressing, deps, progress)
     }
 

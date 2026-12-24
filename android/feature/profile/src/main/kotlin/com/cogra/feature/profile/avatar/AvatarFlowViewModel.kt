@@ -58,7 +58,7 @@ class AvatarFlowViewModel @Inject constructor(
     private val identity: IdentityStore,
     private val changes: ProfileChanges,
     /** The staged writes' states, read when a Retry asks the same signing again. */
-    stagedWrites: WriteRepository,
+    private val stagedWrites: WriteRepository,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -194,12 +194,17 @@ class AvatarFlowViewModel @Inject constructor(
             val act = AvatarChangeSigning(
                 upload = { pending.await() },
                 framed = { framed },
-                deps = AvatarSigningDeps(profiles, signer, signedProfile, identity),
+                deps = AvatarSigningDeps(profiles, signer, stagedWrites, signedProfile, identity),
                 again = again,
             )
             val profiles = profiles
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             viewModelScope.launch {
+                if (!changes.mayAskAgain()) {
+                    // Another account is active: nothing is asked under it, and the line stands.
+                    _state.update { it.copy(signing = false) }
+                    return@launch
+                }
                 val outcome = changes.sign(seed, act::sign)
                 _state.update { it.answered(outcome) }
             }

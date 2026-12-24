@@ -19,6 +19,7 @@ import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.KnownMedia
 import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
@@ -309,6 +310,8 @@ class ProfileEditViewModel @Inject constructor(
     private val signedProfile: SignedProfile,
     private val changes: ProfileChanges,
     private val identity: IdentityStore,
+    /** The staged writes, read where an approval got no word back. */
+    private val stagedWrites: WriteRepository,
     /**
      * Where the new picture's upload runs. A press on the gated seal waits on it
      * as part of the signing, which outlives the seal (ProfileEditSeal.md:81), so
@@ -622,13 +625,18 @@ class ProfileEditViewModel @Inject constructor(
             if (ready == null && !s.gated) return
             // A Retry over no word back keeps its line, and the lock, until the answer.
             _state.update { it.copy(signing = true, fault = it.fault.takeIf { _ -> it.locked }) }
-            val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
+            val deps = ProfileChangeDeps(profiles, signer, stagedWrites, signedProfile, identity, changes::active)
             val standing = s.standing
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             val picture = pictureAttempt
             val framed = { pictureFramed }
             val form = s
             viewModelScope.launch {
+                if (!changes.mayAskAgain()) {
+                    // Another account is active: nothing is asked under it, and the line stands.
+                    _state.update { it.copy(signing = false) }
+                    return@launch
+                }
                 val preparedFor = changes.active()
                 val outcome = changes.sign(seed) { pressing, progress ->
                     val change = ready ?: run {

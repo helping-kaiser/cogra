@@ -161,6 +161,7 @@ abstract class ProfileEditHarness {
         signedProfile,
         changes,
         identity,
+        writes,
         TestScope(dispatcher),
     )
 

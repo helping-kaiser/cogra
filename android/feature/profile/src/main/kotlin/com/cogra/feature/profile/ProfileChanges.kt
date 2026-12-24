@@ -288,6 +288,16 @@ class ProfileChanges @Inject constructor(
     ): ProfileChangeOutcome = start(tokens.current()?.accountId, seed, act).await()
 
     /**
+     * Whether a press may be asked under the account active now: a change whose
+     * approval got no word back is asked after only by the account that pressed it
+     * (auth.md "Multi-account device custody"). With none standing any press may.
+     */
+    suspend fun mayAskAgain(): Boolean {
+        val standing = synchronized(lock) { unheard } ?: return true
+        return standing.owner == active()
+    }
+
+    /**
      * The account active now: the one a Save's preparation is made for, so its
      * signing can refuse to run under any other.
      */

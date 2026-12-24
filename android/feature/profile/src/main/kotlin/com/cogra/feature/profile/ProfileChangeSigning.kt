@@ -1,3 +1,7 @@
+        if (!pressing.holds() || active() != preparedFor) {
+            // Over no word back nothing is asked under another account, and the line stands.
+            return if (unheard) ProfileChangeOutcome.NoWordBack else ProfileChangeOutcome.Foreign
+        }
 // ONE PROFILE CHANGE, FROM SAVE'S PREPARATION TO ITS SIGNING: what the edit's
 // Save asks the server to prepare (ProfileEdit.md:53) and what the seal's commit
 // then signs (ProfileEditSeal.md:33-61). Split from the ViewModel, which holds
@@ -13,11 +17,11 @@ import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.KnownMedia
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentProfile
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.profileExpectation
 import com.cogra.domain.signing.profileUpdate
@@ -43,7 +47,9 @@ internal fun changeOf(s: ProfileEditUiState, preparedFor: String?): ProfileChang
 /** What a profile change signs with: the repositories, the device's key store and the active account. */
 internal class ProfileChangeDeps(
     val repository: ProfileRepository,
-    val writes: WriteSigner,
+    val signer: WriteSigner,
+    /** The staged writes, read where an approval got no word back. */
+    val stagedWrites: WriteRepository,
     val head: SignedProfile,
     val identity: IdentityStore,
     val active: suspend () -> String?,
@@ -83,6 +89,9 @@ internal class ProfileChangeSigning(
     /** The batch went to [WriteSigner.sign] once: from then on it is asked again, never signed anew. */
     @Volatile private var signedOnce = false
 
+    /** Its approval got no word back and may still land: the next press asks the server first (NetworkError.md:15). */
+    @Volatile private var unheard = false
+
     /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
     suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
         val outcome = repository.prepareProfileUpdate(
@@ -107,7 +116,10 @@ internal class ProfileChangeSigning(
     ): ProfileChangeOutcome = with(deps) {
         // Prepared for one account, signed only by it (auth.md "Multi-account
         // device custody"; the device would refuse it anyway, IntentCheck.kt).
-        if (!pressing.holds() || active() != preparedFor) return ProfileChangeOutcome.Foreign
+        if (!pressing.holds() || active() != preparedFor) {
+            // Over no word back nothing is asked under another account, and the line stands.
+            return if (unheard) ProfileChangeOutcome.NoWordBack else ProfileChangeOutcome.Foreign
+        }
         progress.kept(kept)
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // signed (ProfileEditSeal.md:65; the post edit's twin check).
@@ -128,15 +140,17 @@ internal class ProfileChangeSigning(
         val signing = head.begin()
         val results = try {
             if (signedOnce) {
-                writes.signAgain(prepared.map { it.id }, expected)
+                signer.signAgain(prepared.map { it.id }, expected)
             } else {
-                writes.sign(prepared, expected).also { signedOnce = true }
+                signer.sign(prepared, expected).also { signedOnce = true }
             }
         } catch (_: NoActorKeyException) {
             // The key went between the press and the signing: nothing was signed.
             return ProfileChangeOutcome.KeyAbsent
         }
-        if (!results.all { it is WriteResult.Done }) return outcomeOfUntaken(results)
+        val outcome = stagedWrites.whatBecameOf(prepared.map { it.id }, results, unheard)
+        unheard = outcome == ProfileChangeOutcome.NoWordBack
+        if (outcome != ProfileChangeOutcome.Taken) return outcome
         // Taken: the profile shows the change from the return's first frame
         // (ProfileEditSeal.md:45) — exactly the fields it set.
         head.lay(signing, profileId, fields)
