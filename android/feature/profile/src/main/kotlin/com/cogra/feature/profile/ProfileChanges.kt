@@ -106,6 +106,9 @@ enum class ProfileChangeOutcome {
      */
     NotThrough,
 
+    /** `Verify your email first — the link is in your inbox.`: the address is not verified yet (NetworkError.md:43). */
+    UnverifiedEmail,
+
     /** `You've reached the signing limit` — the write rule's refusal. */
     WriteRule,
 

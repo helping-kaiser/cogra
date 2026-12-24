@@ -1018,8 +1018,8 @@ class PostEditViewModel @Inject constructor(
     /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
     private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
         SealFault.WriteRule -> copy(fault = null, writeRuleRefused = true)
-        SealFault.Offline, SealFault.NotThrough, SealFault.NoWordBack -> copy(fault = fault)
-        SealFault.Bug, is SealFault.Row -> copy(fault = null, bugNotice = true)
+        SealFault.Offline, SealFault.NotThrough, SealFault.UnverifiedEmail, SealFault.NoWordBack -> copy(fault = fault)
+        SealFault.Bug, SealFault.Limited, is SealFault.Row -> copy(fault = null, bugNotice = true)
     }
 
     /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */

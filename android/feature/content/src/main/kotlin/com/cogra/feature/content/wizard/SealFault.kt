@@ -38,6 +38,16 @@ sealed interface SealFault {
      */
     data object NotThrough : SealFault
 
+    /** The account's mail address is not verified yet: its own line and Retry (NetworkError.md:43). */
+    data object UnverifiedEmail : SealFault
+
+    /**
+     * The rate limit stopped the prepare: its line stands above the commit, which
+     * keeps its word, and no Retry beside it (copy-voice, *Faults by code*). The
+     * seals' alone, and never the write rule's notice.
+     */
+    data object Limited : SealFault
+
     /**
      * No word back on the approval: it may have gone through, so nothing is said
      * of it and nothing is free to change (NetworkError.md:11). The edits' alone.

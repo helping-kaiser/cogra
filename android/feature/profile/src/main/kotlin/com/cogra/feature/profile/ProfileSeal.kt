@@ -293,7 +293,8 @@ private fun SealFoot(
         ProfileSealFault.Offline -> FaultLineFoot(SEAL_OFFLINE_LINE, "${tag}_offline", tag, actions)
         // The device refused its own signing: an answered refusal's words in the
         // same shape — the line in the commit's place, an outlined Retry under it.
-        ProfileSealFault.NotThrough -> FaultLineFoot(SEAL_NOT_THROUGH_LINE, "${tag}_not_through", tag, actions)
+        ProfileSealFault.NotThrough, ProfileSealFault.UnverifiedEmail ->
+            FaultLineFoot(SEAL_NOT_THROUGH_LINE, "${tag}_not_through", tag, actions)
         ProfileSealFault.KeyAbsent -> KeyAbsentFoot(tag, actions, onHelp = { onHelp(SealHelp.Key) })
         null -> RestingFoot(reading, status, participle, actions)
     }

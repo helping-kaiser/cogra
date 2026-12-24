@@ -216,6 +216,10 @@ data class ReplyWizardState(
     val transportFailed: Boolean = false,
     /** The server, or the signer on this device, refused the whole reply (NetworkError.md:7, :37-41). */
     val notThrough: Boolean = false,
+    /** The account's mail address is not verified yet (NetworkError.md:43). */
+    val unverifiedEmail: Boolean = false,
+    /** The rate limit stopped the prepare: its line above Sign comment, which stays (copy-voice, *Faults by code*). */
+    val limited: Boolean = false,
     val outcome: ReplyOutcome? = null,
 ) {
     /**

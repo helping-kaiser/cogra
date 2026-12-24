@@ -134,9 +134,10 @@ enum class ProfileEditStage { Form, Seal }
  * What took the commit's place on the seal when a press did not land
  * (ProfileEditSeal.md:49-:63): the fault line and Retry — no answer
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
- * refusal) — the write rule's notice, the bug's, or the key-absent notice.
+ * refusal), or the mail address not verified yet ([UnverifiedEmail],
+ * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
  */
-enum class ProfileSealFault { Offline, NotThrough, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -811,6 +812,7 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
         copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
+    ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
     // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
