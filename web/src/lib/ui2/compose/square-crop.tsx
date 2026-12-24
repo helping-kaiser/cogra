@@ -18,7 +18,7 @@ import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-nod
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
-import type { Crop } from "@/lib/ui2/media/crop";
+import { CENTERED, sameCrop, type Crop } from "@/lib/ui2/media/crop";
 import { CropFrame } from "@/lib/ui2/media/crop-frame";
 
 /** The registered ReplyCrop screen (nodes.json), whichever flow opened it. */
@@ -26,6 +26,21 @@ const NODE: DataNode = { path: "replyCrop" };
 
 /** A comment's one shape. */
 const SQUARE = { ratio: 1 } as const;
+
+/**
+ * AN UNTOUCHED PICTURE OPENS AT ITS FILL. `CENTERED` stands at zoom 1, the whole
+ * picture in the stage, and the square is narrower than the stage: an upright or
+ * a square picture fills it below 1, so left at 1 it would open already cut
+ * tighter, and a published square would be re-framed by being looked at
+ * (ReplyCrop.md:43-47). A zoom under every fill is what the frame raises to the
+ * fill once the picture is measured: the picture lies inside the stage, so its
+ * fill is never under the frame's share of the stage's width, 342 of 390.
+ */
+const UNDER_EVERY_FILL = 0.5;
+
+function opening(crop: Crop): Crop {
+  return sameCrop(crop, CENTERED) ? { ...CENTERED, zoom: UNDER_EVERY_FILL } : crop;
+}
 
 /** One picture the crop takes. */
 export type SquareCropPicture = {
@@ -102,7 +117,7 @@ export function SquareCrop({
           key={staged.id}
           src={staged.src}
           shape={SQUARE}
-          crop={cropOf(staged)}
+          crop={opening(cropOf(staged))}
           onChange={(next) => setFramed((now) => ({ ...now, [staged.id]: next }))}
           zoomSlider
           testId="reply-crop-frame"
