@@ -10,23 +10,13 @@ use common::l1::handshake::{
 };
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{CONTENT_EDITION, DEPENDENCY_EDITION, SealedAct, VerifiedAct};
+use postgres_store::mirror;
 use postgres_store::staged::{self, PreSignedParts, StagedError, StagedState};
-use postgres_store::{genesis, mirror};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// Seeds one user actor. The key is derived from the handle so that every
-/// actor gets a distinct one, as the schema requires (data-model.md
-/// "Actors").
-async fn actor(pool: &PgPool, handle: &str, address: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let pubkey = format!("pk-{handle}");
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(&mut conn, id, "user", handle, pubkey.as_bytes(), address)
-        .await
-        .expect("actor row");
-    id
-}
+mod support;
+use support::{actor_at, apply_migrations};
 
 fn proposal(author: &str, seq: u64) -> Proposal {
     Proposal {
@@ -214,7 +204,7 @@ async fn seq_catch_up_agrees_with_the_rust_parser_and_survives_a_stray_row(pool:
 /// ´claim:staged:a-staged-write-round-trips´
 #[sqlx::test(migrations = "../../migrations")]
 async fn insert_and_load_round_trip_the_proposal(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 3);
     let id = stage(&pool, actor_id, &p, 4).await;
 
@@ -245,7 +235,7 @@ async fn load_of_unknown_id_is_not_found(pool: PgPool) {
 /// ´claim:staged:a-row-changed-behind-the-store-is-refused-at-load´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_row_edited_out_of_band_loads_as_corrupt(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let id = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     sqlx::query("UPDATE staged_writes SET family = 'bogus' WHERE id = $1")
         .bind(id)
@@ -266,7 +256,7 @@ async fn a_row_edited_out_of_band_loads_as_corrupt(pool: PgPool) {
 /// ´claim:staged:the-handshake-walks-its-states-and-retries-idempotently´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_handshake_lifecycle_advances_through_its_states(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
 
@@ -316,7 +306,7 @@ async fn the_handshake_lifecycle_advances_through_its_states(pool: PgPool) {
 /// ´claim:staged:an-out-of-turn-transition-is-refused-with-the-actual-state´
 #[sqlx::test(migrations = "../../migrations")]
 async fn out_of_order_transitions_are_refused_with_the_actual_state(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
 
@@ -355,7 +345,7 @@ async fn out_of_order_transitions_are_refused_with_the_actual_state(pool: PgPool
 /// ´claim:staged:promotion-lands-what-arrived-and-nothing-twice´
 #[sqlx::test(migrations = "../../migrations")]
 async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let landed = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let waiting = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
 
@@ -404,7 +394,7 @@ async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: Pg
 /// ´claim:staged:expiry-and-the-reap-are-two-phases´
 #[sqlx::test(migrations = "../../migrations")]
 async fn gc_expires_then_reaps_and_spares_landed_writes(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let stale = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let fresh = stage(&pool, actor_id, &proposal("alice", 1), 5).await;
     let done = stage(&pool, actor_id, &proposal("alice", 2), 0).await;
@@ -456,7 +446,7 @@ async fn state_of(pool: &PgPool, id: Uuid) -> StagedState {
 /// ´claim:staged:a-write-behind-a-dead-dependency-expires-with-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_write_whose_dependency_died_unsent_expires_with_it(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let dead = proposal("alice", 0);
     let dead_id = stage(&pool, actor_id, &dead, 0).await;
     let behind = depending_on("alice", 1, dead.body.act_id());
@@ -480,7 +470,7 @@ async fn a_write_whose_dependency_died_unsent_expires_with_it(pool: PgPool) {
 /// ´claim:staged:a-dependency-whose-approval-left-cascades-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let sent = proposal("alice", 0);
     let sent_id = stage(&pool, actor_id, &sent, 0).await;
     seal(&pool, sent_id, &sent, 32, false).await;
@@ -510,7 +500,7 @@ async fn a_dependency_whose_approval_left_cascades_nothing(pool: PgPool) {
 /// ´claim:staged:a-landed-dependency-cascades-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_landed_dependency_cascades_nothing(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let landed = proposal("alice", 0);
     let landed_id = stage(&pool, actor_id, &landed, 0).await;
     sqlx::query("UPDATE staged_writes SET state = 'landed' WHERE id = $1")
@@ -576,7 +566,7 @@ async fn expire_regardless_of_sends(pool: &PgPool, id: Uuid, epoch: i64) {
 /// ´claim:staged:the-reap-keeps-custody-of-an-approved-act´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reap_keeps_custody_of_an_approved_write_and_deletes_the_rest(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let kept_p = proposal("alice", 0);
     let kept = stage(&pool, actor_id, &kept_p, 0).await;
     seal(&pool, kept, &kept_p, 21, true).await;
@@ -649,7 +639,7 @@ async fn the_reap_keeps_custody_of_an_approved_write_and_deletes_the_rest(pool: 
 /// ´claim:staged:a-landing-past-the-reap-reads-marked-and-whole´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_record_landing_after_the_reap_promotes_from_custody(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, true).await;
@@ -757,7 +747,7 @@ async fn land_late(pool: &PgPool, seq: u64) -> Vec<staged::PromotedWrite> {
 /// ´claim:staged:a-kept-row-keeps-the-dependency-opening´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_custodied_row_keeps_the_dependency_opening(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, true).await;
@@ -790,7 +780,7 @@ async fn a_custodied_row_keeps_the_dependency_opening(pool: PgPool) {
 /// ´claim:staged:a-sent-approval-keeps-custody´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_sent_with_no_answer_keeps_custody(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -830,7 +820,7 @@ async fn an_approval_sent_with_no_answer_keeps_custody(pool: PgPool) {
 /// ´claim:staged:a-refused-approval-is-deleted-at-the-reap´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refused_approval_send_is_deleted_at_the_reap(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let refused_p = proposal("alice", 0);
     let refused = stage(&pool, actor_id, &refused_p, 0).await;
     seal(&pool, refused, &refused_p, 21, false).await;
@@ -880,7 +870,7 @@ async fn a_refused_approval_send_is_deleted_at_the_reap(pool: PgPool) {
 /// ´claim:staged:an-open-send-reads-as-an-approval-that-left´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -922,7 +912,7 @@ async fn an_open_send_reads_as_an_approval_that_left(pool: PgPool) {
 /// ´claim:staged:an-accepted-approval-commits-with-its-state´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_accepted_approval_commits_with_its_relaying_state(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -1002,7 +992,7 @@ async fn approval_marks(pool: &PgPool, id: Uuid) -> (String, bool, i32) {
 /// ´claim:staged:an-approval-that-left-is-never-expired´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_that_left_is_never_expired(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let open_p = proposal("alice", 0);
     let open = stage(&pool, actor_id, &open_p, 0).await;
     seal(&pool, open, &open_p, 21, false).await;
@@ -1041,7 +1031,7 @@ async fn an_approval_that_left_is_never_expired(pool: PgPool) {
 /// ´claim:staged:a-refused-send-lets-the-collection-expire-the-write´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refused_send_lets_the_collection_expire_the_write(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -1067,7 +1057,7 @@ async fn a_refused_send_lets_the_collection_expire_the_write(pool: PgPool) {
 /// ´claim:staged:an-expired-write-is-never-marked-sent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_expired_write_is_never_marked_sent(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -1092,7 +1082,7 @@ async fn an_expired_write_is_never_marked_sent(pool: PgPool) {
 /// ´claim:staged:a-write-before-its-seal-is-never-marked-sent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_write_before_its_seal_is_never_marked_sent(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let unsigned = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let sealing = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
     staged::record_pre_signed(&pool, sealing, &pre_parts_with(vec![24; 32]))
@@ -1119,7 +1109,7 @@ async fn a_write_before_its_seal_is_never_marked_sent(pool: PgPool) {
 /// ´claim:staged:a-refused-hold-is-released-for-its-signature-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refused_hold_is_released_for_its_signature_only(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -1160,7 +1150,7 @@ async fn a_refused_hold_is_released_for_its_signature_only(pool: PgPool) {
 /// ´claim:staged:a-write-never-sent-is-deleted-at-the-reap´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_write_whose_approval_was_never_sent_is_deleted_at_the_reap(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let sealed_p = proposal("alice", 0);
     let sealed = stage(&pool, actor_id, &sealed_p, 0).await;
     seal(&pool, sealed, &sealed_p, 21, false).await;
@@ -1204,7 +1194,7 @@ async fn a_write_whose_approval_was_never_sent_is_deleted_at_the_reap(pool: PgPo
 /// ´claim:staged:an-approved-redacted-write-keeps-its-row´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approved_write_a_redaction_reaped_keeps_its_row_at_the_reap(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let approved_p = proposal("alice", 0);
     let approved = stage(&pool, actor_id, &approved_p, 0).await;
     seal(&pool, approved, &approved_p, 21, true).await;
@@ -1255,7 +1245,7 @@ async fn an_approved_write_a_redaction_reaped_keeps_its_row_at_the_reap(pool: Pg
 /// ´claim:staged:expiring-one-write-reaches-only-that-write´
 #[sqlx::test(migrations = "../../migrations")]
 async fn expire_one_is_targeted_and_terminal(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let doomed = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let spared = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
 
@@ -1282,7 +1272,7 @@ async fn expire_one_is_targeted_and_terminal(pool: PgPool) {
 /// ´claim:staged:a-late-landing-outranks-expiry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let id = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     staged::expire_one(&pool, id, 0).await.expect("expires");
     assert!(
@@ -1323,8 +1313,8 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
 /// ´claim:staged:a-signed-write-answers-only-for-its-author-at-its-target´
 #[sqlx::test(migrations = "../../migrations")]
 async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
-    let other_id = actor(&pool, "carol", "carol").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let other_id = actor_at(&pool, "carol", "carol").await;
     let signed = |who: Uuid, target: &'static str| {
         let pool = pool.clone();
         async move {
@@ -1370,8 +1360,8 @@ async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool
 /// ´claim:staged:superseding-expires-only-unsigned-chained-writes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn superseding_expires_only_unsigned_chained_writes(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
-    let other_id = actor(&pool, "carol", "carol").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let other_id = actor_at(&pool, "carol", "carol").await;
     let pending = |pool: PgPool, who: Uuid| async move {
         staged::has_pending_targeting(&pool, who, Family::Opinion, "prof:bob")
             .await
@@ -1469,7 +1459,7 @@ async fn wait_for_lock_waiters(pool: &PgPool, n: i64) {
 /// ´claim:staged:the-staging-guard-answers-as-the-pool-steps´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_staging_guard_answers_as_the_pool_steps_do(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let guard = |pool: PgPool| async move {
         let mut tx = pool.begin().await.expect("tx");
         staged::allocate_seq(&mut tx, "alice").await.expect("seq");
@@ -1512,7 +1502,7 @@ async fn the_staging_guard_answers_as_the_pool_steps_do(pool: PgPool) {
 /// ´claim:staged:concurrent-staging-guards-serialize´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_second_staging_guard_waits_for_the_first_write(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let mut first = pool.begin().await.expect("tx");
     let seq = staged::allocate_seq(&mut first, "alice")
         .await
@@ -1570,8 +1560,8 @@ async fn a_second_staging_guard_waits_for_the_first_write(pool: PgPool) {
 /// ´claim:staged:a-content-nonce-is-its-authors-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_content_nonce_is_refused_for_a_second_act_by_its_author(pool: PgPool) {
-    let alice = actor(&pool, "alice", "alice").await;
-    let carol = actor(&pool, "carol", "carol").await;
+    let alice = actor_at(&pool, "alice", "alice").await;
+    let carol = actor_at(&pool, "carol", "carol").await;
     let first = stage(&pool, alice, &proposal("alice", 0), 0).await;
     let second = stage(&pool, alice, &proposal("alice", 1), 0).await;
     let theirs = stage(&pool, carol, &proposal("carol", 0), 0).await;
@@ -1634,7 +1624,7 @@ async fn a_content_nonce_is_refused_for_a_second_act_by_its_author(pool: PgPool)
 /// ´claim:staged:a-sealing-write-takes-only-its-recorded-leg´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_sealing_write_refuses_a_different_pre_commitment_leg(pool: PgPool) {
-    let alice = actor(&pool, "alice", "alice").await;
+    let alice = actor_at(&pool, "alice", "alice").await;
     let id = stage(&pool, alice, &proposal("alice", 0), 0).await;
     let first = pre_parts();
     let other = PreSignedParts {
@@ -1674,7 +1664,7 @@ async fn a_sealing_write_refuses_a_different_pre_commitment_leg(pool: PgPool) {
 /// ´claim:staged:a-reaped-write-takes-no-leg´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_write_reaped_after_its_load_takes_no_pre_commitment_leg(pool: PgPool) {
-    let alice = actor(&pool, "alice", "alice").await;
+    let alice = actor_at(&pool, "alice", "alice").await;
     let id = stage(&pool, alice, &proposal("alice", 0), 0).await;
     let loaded = staged::load(&pool, id).await.expect("the relay loads it");
     assert_eq!(loaded.state, StagedState::AwaitingPreSign);
@@ -1712,7 +1702,7 @@ async fn a_write_reaped_after_its_load_takes_no_pre_commitment_leg(pool: PgPool)
 /// ´claim:staged:the-payload-mark-follows-carriage´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_payload_mark_follows_carriage(pool: PgPool) {
-    let alice = actor(&pool, "alice", "alice").await;
+    let alice = actor_at(&pool, "alice", "alice").await;
     let full = proposal("alice", 0);
     let empty = Proposal {
         payload: vec![],
@@ -1800,7 +1790,7 @@ async fn the_payload_mark_follows_carriage(pool: PgPool) {
 /// ´claim:staged:the-reap-takes-the-content-nonce-and-leaves-the-dependency-nonce´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_reap_takes_the_content_nonce_and_leaves_the_dependency_nonce(pool: PgPool) {
-    let alice = actor(&pool, "alice", "alice").await;
+    let alice = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, alice, &p, 0).await;
     staged::record_pre_signed(&pool, id, &pre_parts())
@@ -1837,32 +1827,6 @@ async fn the_reap_takes_the_content_nonce_and_leaves_the_dependency_nonce(pool: 
 
 const SWITCH: &str = "20261127120002_staged_sealed_before_switch.sql";
 
-/// Applies every workspace migration whose file name `wanted` selects, in
-/// order, one file to a transaction as sqlx applies them.
-async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
-        .expect("the migrations directory")
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| path.extension().is_some_and(|e| e == "sql"))
-        .filter(|path| {
-            path.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(&wanted)
-        })
-        .collect();
-    files.sort();
-    for path in files {
-        let text = std::fs::read_to_string(&path).expect("a readable migration");
-        let mut tx = pool.begin().await.expect("begin");
-        sqlx::raw_sql(&text)
-            .execute(&mut *tx)
-            .await
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        tx.commit().await.expect("commit");
-    }
-}
-
 /// The switch migration marks a staged write sealed before the switch
 /// exactly when its seal is recorded: a write awaiting its pre-signature,
 /// one sealing, and one that expired before its seal stay unmarked; one
@@ -1874,7 +1838,7 @@ async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
 #[sqlx::test(migrations = false)]
 async fn the_switch_migration_marks_the_writes_whose_seal_is_recorded(pool: PgPool) {
     apply_migrations(&pool, |name| name < SWITCH).await;
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let mut marked = Vec::new();
     for (seq, prepared_epoch, sealed, relaying) in [
         (0, 100, None, false),
@@ -1953,7 +1917,7 @@ async fn resend_parts(pool: &PgPool, id: Uuid) -> (Option<Vec<u8>>, Option<i32>,
 /// ´claim:staged:a-send-s-bytes-ride-its-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_sends_bytes_ride_its_mark(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -1998,7 +1962,7 @@ async fn a_sends_bytes_ride_its_mark(pool: PgPool) {
 /// ´claim:staged:a-held-approval-leaves-its-hold-at-its-send´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_held_approval_leaves_its_hold_at_its_send(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;
@@ -2034,7 +1998,7 @@ async fn a_held_approval_leaves_its_hold_at_its_send(pool: PgPool) {
 /// ´claim:staged:a-re-send-is-claimed-once-per-row-version´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_resend_is_claimed_once_per_row_version(pool: PgPool) {
-    let actor_id = actor(&pool, "alice", "alice").await;
+    let actor_id = actor_at(&pool, "alice", "alice").await;
     let p = proposal("alice", 0);
     let id = stage(&pool, actor_id, &p, 0).await;
     seal(&pool, id, &p, 21, false).await;

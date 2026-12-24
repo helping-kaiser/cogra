@@ -9,11 +9,10 @@ use postgres_store::{genesis, hashtag};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-type Timestamp = chrono::DateTime<chrono::Utc>;
+mod support;
+use support::at;
 
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
+type Timestamp = chrono::DateTime<chrono::Utc>;
 
 async fn person(pool: &PgPool, handle: &str) -> Uuid {
     let id = Uuid::new_v4();
