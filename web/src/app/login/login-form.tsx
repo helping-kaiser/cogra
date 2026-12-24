@@ -35,7 +35,7 @@ import { useApolloClient } from "@apollo/client/react";
 import type { ErrorCode } from "@/__generated__/graphql";
 import { APK_HREF, APK_LINE } from "@/lib/ui/apk-download";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { logIn, type LoginGrant } from "@/lib/api/auth-api";
 import type { DeviceLockEngine, SignInLeg } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -57,9 +57,6 @@ import { SystemBack, useOpenedOverPlace } from "./system-back";
 
 /** The sign-in family's registered prefix — SignIn, SignInError, SignInExpired, SignInLimited (nodes.json `signIn`, round 28). */
 const SIGN_IN: DataNode = { path: "signIn" };
-
-/** SignIn.md:75 — the drawn line when no answer reaches the device. */
-const NO_ANSWER = "That didn't send. Try again.";
 
 /** What the form holds while its reader is on a legal page it opened (SignIn.md:105). */
 type LeftForm = {
@@ -94,7 +91,7 @@ function loginMessage(code: ErrorCode): string {
  */
 function legLine(leg: Extract<SignInLeg, { ready: false }> | null): string {
   if (leg === null) return NOT_THROUGH_LINE;
-  return leg.fault === "limited" || leg.fault === "refused" ? NOT_A_RETRY_LIMIT_LINE : NO_ANSWER;
+  return leg.fault === "limited" || leg.fault === "refused" ? NOT_A_RETRY_LIMIT_LINE : NO_ANSWER_LINE;
 }
 
 export function LoginForm({
@@ -188,7 +185,7 @@ export function LoginForm({
         if (outcome.kind === "refused") setError(outcome.errors[0].code);
         // An INTERNAL rides the errors array, so it arrives as `failed`: it
         // was answered (SignIn.md:77), only a lost request is SignIn.md:75.
-        else setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+        else setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER_LINE);
         return;
       }
       grant = outcome.value;

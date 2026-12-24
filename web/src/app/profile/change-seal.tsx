@@ -55,6 +55,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { KEY_ABSENT_TITLE, NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
@@ -78,7 +79,7 @@ export const SIGNING_THE_CHANGE = "Signing the change…";
 export const PUBLIC_RECORD_LINE =
   "Every change to your profile is signed in your name and stays in your public record.";
 /** The failure pack's words (copy-voice, *Faults by code*), the profile seals' clause. */
-export const OFFLINE_LINE = "That didn't send. Try again.";
+export const OFFLINE_LINE = NO_ANSWER_LINE;
 export const WRITE_RULE_TITLE = "You've reached the signing limit";
 export const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed.";

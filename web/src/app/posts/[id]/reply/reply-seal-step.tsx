@@ -59,6 +59,7 @@ import { ParkedPad } from "@/lib/ui2/compose/parked-pad";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { StancePad } from "@/lib/ui2/compose/stance-pad";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -90,9 +91,6 @@ export const REPLYING_SIGNS_AN_OPINION = "Replying also signs an opinion on what
 
 /** The reply-scale key notice's line (ReplySealKeyAbsent.md:3). */
 export const REPLY_KEY_ABSENT_LINE = "A reply can't wait as pending — restore the key to sign this one.";
-
-/** No answer reached the seal (copy-voice, *No answer at all*: "Seal, pad or dialog"). */
-export const REPLY_OFFLINE_LINE = "That didn't send. Try again.";
 
 /**
  * `WRITE_RULE_FAILED` on a reply's seal (copy-voice, *Faults by code*;
@@ -413,7 +411,7 @@ export function ReplySealStep({
         <div className="flex flex-col gap-2">
           <TransportError
             testId="reply-transport-error"
-            message={fault.kind === "offline" ? REPLY_OFFLINE_LINE : fault.line}
+            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
           />
           <PillButton testId="reply-retry" variant="outlined" full onClick={onRetry}>
             Retry

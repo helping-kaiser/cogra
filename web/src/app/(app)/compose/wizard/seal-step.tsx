@@ -52,6 +52,7 @@ import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
 import { UnreachableConfirm } from "@/lib/ui2/compose/unreachable-confirm";
 import { AttachmentReadout, AttachmentStanding } from "@/lib/ui/attachment-readout";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -77,7 +78,6 @@ const SEAL_BUG_FACT =
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
-const OFFLINE_LINE = "That didn't send. Try again.";
 export const DISCARD_POST_TITLE = "Discard this post?";
 export const DISCARD_POST_BODY =
   "The draft goes, with its pictures, tags and citations. Nothing was signed, so nothing else changes.";
@@ -370,7 +370,7 @@ export function SealStep({
         <div className="flex flex-col gap-2">
           <TransportError
             testId="wizard-transport-error"
-            message={fault.kind === "offline" ? OFFLINE_LINE : fault.line}
+            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
           />
           <PillButton testId="wizard-retry" variant="outlined" full onClick={onRetry}>
             Retry
