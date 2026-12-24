@@ -3728,7 +3728,7 @@ describe("PostView", () => {
     // to unfold — the place alone is the whole return.
     it("takes the reader's place back when the composer is dismissed", async () => {
       server.use(...thread("author-1", [{ id: "c1", body: "First!" }]));
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
