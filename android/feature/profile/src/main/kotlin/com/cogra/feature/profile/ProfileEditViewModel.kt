@@ -211,6 +211,14 @@ data class ProfileEditUiState(
      */
     val settling: Boolean = false,
 ) {
+    /**
+     * The change is out and may land: while it signs, and while its approval has no
+     * word back. Nothing may be edited, dropped or prepared beside it, and the way
+     * out only closes the seal (NetworkError.md:13, :19).
+     */
+    val locked: Boolean
+        get() = signing || fault == ProfileSealFault.NoWordBack
+
     /** A picture is still on its way: a Save opens the seal over its gate (ProfileEditSeal.md:23). */
     val imagesPending: Boolean
         get() = avatar is ProfileImageState.Picked
@@ -508,7 +516,7 @@ class ProfileEditViewModel @Inject constructor(
      * (ProfileEditSeal.md:41).
      */
     private fun dropPictureUpload() {
-        if (_state.value.signing) return
+        if (_state.value.locked) return
         pictureUpload?.cancel()
         pictureAttempt = noAttempt()
         pictureFramed = null
@@ -612,7 +620,8 @@ class ProfileEditViewModel @Inject constructor(
             if (s.sealGate == SealGate.Failed || s.sealGate == SealGate.Refused) return
             val ready = prepared
             if (ready == null && !s.gated) return
-            _state.update { it.copy(signing = true, fault = null) }
+            // A Retry over no word back keeps its line, and the lock, until the answer.
+            _state.update { it.copy(signing = true, fault = it.fault.takeIf { _ -> it.locked }) }
             val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
             val standing = s.standing
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
@@ -659,7 +668,7 @@ class ProfileEditViewModel @Inject constructor(
         fun onBack(): Boolean {
             val s = _state.value
             return when {
-                s.signing -> {
+                s.locked -> {
                     changes.close()
                     false
                 }
@@ -673,7 +682,7 @@ class ProfileEditViewModel @Inject constructor(
 
         /** The header X: the flow is left (:77), or, from the press, the seal closes and the change goes on (:81). */
         fun onLeave() {
-            if (_state.value.signing) changes.close()
+            if (_state.value.locked) changes.close()
         }
 
         /**
@@ -682,10 +691,11 @@ class ProfileEditViewModel @Inject constructor(
          * left (:65).
          */
         fun onNotNow() = _state.update {
-            if (it.fault == ProfileSealFault.Bug) {
-                it.copy(stage = ProfileEditStage.Form, fault = null)
-            } else {
-                it.copy(fault = null)
+            when (it.fault) {
+                ProfileSealFault.Bug -> it.copy(stage = ProfileEditStage.Form, fault = null)
+                // No notice stands, and nothing here frees a change that may land.
+                ProfileSealFault.NoWordBack -> it
+                else -> it.copy(fault = null)
             }
         }
     }
@@ -697,7 +707,7 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        if (_state.value.signing) {
+        if (_state.value.locked) {
             // A held press goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
             changes.close()
         } else {
@@ -807,11 +817,11 @@ private fun ProfileEditUiState.sameForm(then: ProfileEditUiState): Boolean =
 
 /** The seal as the signing's answer leaves it. */
 private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileEditUiState = when (outcome) {
-    ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
+    ProfileChangeOutcome.Taken -> copy(signing = false, fault = null, saved = true)
     // The name's own line stands under its field, on the form, and Save dims
     // until the name changes (ProfileEdit.md:87).
     ProfileChangeOutcome.NameReserved ->
-        copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
+        copy(signing = false, fault = null, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
@@ -819,18 +829,19 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
     // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
-    ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
+    ProfileChangeOutcome.Expired -> copy(signing = false, fault = null, expired = true)
     ProfileChangeOutcome.Bug -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // One change in flight, read at the press: back to the edit under the settling line,
     // never the bug notice (ProfileEditSeal.md:93, ProfileEdit.md:103).
-    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, stage = ProfileEditStage.Form, settling = true)
+    ProfileChangeOutcome.RefusedAtInput ->
+        copy(signing = false, fault = null, stage = ProfileEditStage.Form, settling = true)
     // The key-absent notice takes the commit's place (ProfileEditSeal.md:67).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
-        copy(signing = false)
+        copy(signing = false, fault = null)
 }
 
 /**
