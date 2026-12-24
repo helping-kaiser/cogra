@@ -5311,7 +5311,7 @@ describe("a press signs what it said, once", () => {
       expect(data.sent).toEqual([]);
     });
 
-    it("SeveranceConfirm_md_53_a_switch_while_the_dialogs_check_is_read_signs_nothing_and_the_pressers_retry_signs_it", async () => {
+    it("SeveranceConfirm_md_63_a_switch_while_the_dialogs_check_is_read_signs_nothing_and_the_pressers_retry_signs_it", async () => {
       const store = signedInStore();
       const data = createStubStanceData(STANDING);
       renderWithProviders(<StanceControl target={TARGET} testIdPrefix={PREFIX} />, { store, stanceData: data });
