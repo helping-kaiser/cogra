@@ -14,11 +14,13 @@ import com.cogra.domain.Page
 import com.cogra.domain.PostDetail
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.SelfMarkView
+import com.cogra.domain.WriteState
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.postEdit
+import com.cogra.domain.testing.AnswerLosingWriteRepository
 import com.cogra.domain.testing.FakeIdentityStore
 import com.cogra.domain.testing.ScriptedSearchRepository
 import com.cogra.domain.testing.SealingWriteRepository
@@ -32,6 +34,7 @@ import com.cogra.domain.testing.removedMeanwhile
 import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testPost
+import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -56,6 +59,8 @@ class PostEditPictureOnItsWayTest {
     private val actor = ActorKey.generate()
     private val identity = FakeIdentityStore().apply { seed = actor.seed() }
     private val sealer = SealingWriteRepository(actor)
+    private val answers = AnswerLosingWriteRepository(sealer)
+    private val host = UnheardApprovalHost(answers)
     private val media = GatedMedia()
     private val pictures = GatedPictures()
 
@@ -125,14 +130,14 @@ class PostEditPictureOnItsWayTest {
             content,
             ThrowingTopicRepository(),
             ThrowingReferenceRepository(),
-            WriteSigner(sealer, identity),
+            WriteSigner(host, identity),
             identity,
             media,
             pictures,
             ScriptedClips(),
             ScriptedSearchRepository(),
             removedMeanwhile(),
-            sealer,
+            host,
             signedInSession(),
         )
         vm.start(TEST_POST_ID)
@@ -450,5 +455,54 @@ class PostEditPictureOnItsWayTest {
         assertThat(vm.state.value.gallery.pictures.map { it.key }).containsExactly("m1", "a.jpg", "b.jpg").inOrder()
         assertThat(vm.state.value.refused).isEmpty()
         assertThat(media.sent).isEqualTo(2)
+    }
+
+    // -- Retry after no word back, a new face on its way since: EditCompose.md:81, :89 --
+
+    /** Signed with no word back, a new face going up since, the first attempt read as [state] at the Retry. */
+    private fun retriedOverARunningCover(state: WriteState, beforehand: () -> Unit = {}): PostEditViewModel {
+        host.unheardApproves = 1
+        val vm = retitled(clip)
+        vm.press()
+        assertThat(vm.state.value.noWordBack).isTrue()
+        vm.onPickCover("one.jpg")
+        vm.coverNext()
+        beforehand()
+        answers.hostSays(host.sent.single(), state)
+        vm.press()
+        return vm
+    }
+
+    private fun coversSent() = content.sent.map { it.single().coverMediaId }
+
+    @Test
+    fun aFreshPrepareWaitsForTheClipsNewFace() = runTest(dispatcher) {
+        val vm = retriedOverARunningCover(WriteState.EXPIRED)
+        assertThat(coversSent()).containsExactly("p9")
+        assertThat(vm.state.value.heldPress).isTrue()
+
+        land(0)
+        assertThat(coversSent()).containsExactly("p9", "m-1").inOrder()
+        assertThat(vm.state.value.saved).isTrue()
+    }
+
+    // A face that failed is an answer: nothing is prepared short of it, and the line says so.
+    @Test
+    fun aFreshPrepareIsNeverSentOverAFailedFace() = runTest(dispatcher) {
+        val vm = retriedOverARunningCover(WriteState.EXPIRED) {
+            media.fail(0)
+            settle()
+        }
+        assertThat(coversSent()).containsExactly("p9")
+        assertThat(vm.state.value.fault).isEqualTo(SealFault.NotThrough)
+        assertThat(vm.state.value.pressed).isFalse()
+    }
+
+    // The gallery cannot be claimed yet, and the first attempt was taken: it is the edit, never a second one.
+    @Test
+    fun anAttemptTakenClosesTheEditWhileAFaceStillGoesUp() = runTest(dispatcher) {
+        val vm = retriedOverARunningCover(WriteState.RELAYING)
+        assertThat(coversSent()).containsExactly("p9")
+        assertThat(vm.state.value.saved).isTrue()
     }
 }
