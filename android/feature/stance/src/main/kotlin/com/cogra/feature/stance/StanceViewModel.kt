@@ -167,6 +167,12 @@ private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? =
 private val TargetStance.signing: Boolean
     get() = busy || severance?.working == true || emptySign?.working == true
 
+/** What a press is still reading for before its dialog can open or its signing can start. */
+private enum class AskKind { WALK_BACK, PICK_AT_ZERO, STANDING }
+
+/** One press's read, by identity: only the target's latest one may still be answered. */
+private class Ask(val kind: AskKind)
+
 /** An open severance confirmation and how it was reached. */
 data class SeveranceState(
     val quote: SeveranceQuote,
@@ -303,8 +309,12 @@ class StanceViewModel @Inject constructor(
      */
     private var taught: Boolean? = null
 
-    /** Targets whose unread walk-back a Retry is asking again: a second press asks nothing (PadFailed.md:17). */
-    private val reasking = mutableSetOf<StanceTarget>()
+    /**
+     * AN ANSWER BELONGS TO THE ASK THAT MADE IT: the one read each target still
+     * waits on. A newer ask, a signing, a pad opened or closed, or a moved pick
+     * takes it away, and its answer is then dropped whole: no dialog, no fault.
+     */
+    private val asks = mutableMapOf<StanceTarget, Ask>()
 
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
@@ -392,6 +402,7 @@ class StanceViewModel @Inject constructor(
     fun onKeepPending(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
         val pick = entry.pick
+        dropQuote(target)
         update(target) { it.copy(pad = PadMode.CLOSED, pick = StancePair.Origin, landing = null) }
         viewModelScope.launch { keptPicks.keep(target, pick, entry.family, stances.kindOf(target)) }
     }
@@ -491,7 +502,7 @@ class StanceViewModel @Inject constructor(
      */
     fun onRetrySigning(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
-        if (!entry.failed || entry.signing || target in reasking) return
+        if (!entry.failed || entry.signing || target in asks) return
         val waits = opensReview(target) || _state.value.keyAbsent
         if (entry.walkBackUnread && !waits) return askWalkBackAgain(target)
         signFromRow(target, entry.sent ?: StancePair.TapDefault)
@@ -556,6 +567,8 @@ class StanceViewModel @Inject constructor(
      * (design.md §8.3).
      */
     fun onPick(target: StanceTarget, pick: StancePair) {
+        val moved = _state.value.targets[target]?.pick != pick
+        if (moved && asks[target]?.kind != AskKind.WALK_BACK) asks.remove(target)
         update(target) { it.copy(pick = pick, landing = it.landingFor(pick)) }
     }
 
@@ -567,6 +580,7 @@ class StanceViewModel @Inject constructor(
      */
     fun onDismissPad(target: StanceTarget) {
         val entry = _state.value.targets[target] ?: return
+        dropQuote(target)
         if (entry.pad == PadMode.CLOSED && entry.emptySign == null && entry.severance == null) return
         update(target) {
             // The asks sit over the parked pad and leave with it; one whose
@@ -607,6 +621,7 @@ class StanceViewModel @Inject constructor(
      */
     private fun open(target: StanceTarget, mode: PadMode) {
         val at = keptFor(target)?.pick ?: StancePair.TapDefault
+        asks.remove(target)
         update(target) {
             it.copy(
                 pad = mode,
@@ -646,17 +661,42 @@ class StanceViewModel @Inject constructor(
     }
 
     private fun commitOnceRead(target: StanceTarget) {
-        if (_state.value.targets[target]?.busy == true) return
+        val before = _state.value.targets[target] ?: return
+        if (before.busy) return
+        val ask = ask(target, AskKind.STANDING)
         update(target) { it.copy(busy = true, failed = false, refused = false, sent = it.pick) }
-        viewModelScope.launch {
+        pressed {
+            val press = signing.press()
             val answer = readStanding(target)
-            val read = _state.value.targets[target] ?: return@launch
+            val read = _state.value.targets[target] ?: return@pressed
             update(target) { it.copy(busy = false) }
             when {
+                !stillAsked(target, ask) -> Unit
+                // Another account is active: nothing ran, the control stands as it was.
+                press?.holds?.invoke() != true -> update(target) {
+                    it.copy(
+                        failed = before.failed,
+                        refused = before.refused,
+                        walkBackUnread = before.walkBackUnread,
+                        sent = before.sent,
+                    )
+                }
                 read.standingRaw == null -> fail(target, Signed.Failed(refused = answer.saidNo()))
                 read.pad != PadMode.CLOSED -> onCommit(target)
             }
         }
+    }
+
+    /** A press's read begins: whatever the target was still waiting on is superseded. */
+    private fun ask(target: StanceTarget, kind: AskKind): Ask = Ask(kind).also { asks[target] = it }
+
+    /** [ask]'s answer is in: whether it is still the one waited on. Taken once. */
+    private fun stillAsked(target: StanceTarget, ask: Ask): Boolean =
+        (asks[target] === ask).also { if (it) asks.remove(target) }
+
+    /** The pad closed: a dialog still on its way has nothing left to open over. */
+    private fun dropQuote(target: StanceTarget) {
+        if (asks[target]?.kind != AskKind.STANDING) asks.remove(target)
     }
 
     /**
@@ -691,6 +731,7 @@ class StanceViewModel @Inject constructor(
     fun onConfirmEmptySign(target: StanceTarget) {
         val open = _state.value.targets[target]?.emptySign ?: return
         if (open.working || open.writeRule) return
+        asks.remove(target)
         update(target) { it.copy(emptySign = EmptySignState(working = true)) }
         val pick = _state.value.targets[target]?.pick ?: return
         // The empty sign is a pick: its Retry asks the pick slot's attempt
@@ -735,6 +776,7 @@ class StanceViewModel @Inject constructor(
     fun onConfirmSeverance(target: StanceTarget) {
         val open = _state.value.targets[target]?.severance ?: return
         if (open.working || open.writeRule) return
+        asks.remove(target)
         update(target) { it.copy(severance = open.copy(working = true, failed = false, refused = false)) }
         // THE PICK ROUTE SIGNS EXACTLY ONE RECORD — the pick itself (jakob
         // 2026-10-05, P5; StanceControl.jsx `commitChecked`): it nets the
@@ -846,17 +888,16 @@ class StanceViewModel @Inject constructor(
      * goes with the press (RowSigning.md:39).
      */
     private fun askWalkBackAgain(target: StanceTarget) {
-        if (!reasking.add(target)) return
+        if (target in asks) return
         update(target) { if (it.pad == PadMode.CLOSED) it.copy(failed = false) else it }
         openSeverance(target, fromPick = false)
     }
 
     private fun openSeverance(target: StanceTarget, fromPick: Boolean) {
-        // The pick this quote is asked for; a drag may move the pad's before it answers.
-        val asked = _state.value.targets[target]?.pick.takeIf { fromPick }
+        val ask = ask(target, if (fromPick) AskKind.PICK_AT_ZERO else AskKind.WALK_BACK)
         viewModelScope.launch {
             val outcome = stances.severanceQuote(target)
-            reasking.remove(target)
+            if (!stillAsked(target, ask)) return@launch
             when (outcome) {
                 is Outcome.Success -> update(target) {
                     // The unread quote's fault is answered; a pick's own stands under
@@ -869,7 +910,12 @@ class StanceViewModel @Inject constructor(
                 // The quote only opens the dialog (SeveranceConfirm.md:5): a read, whose
                 // two answers read alike (ResetNew.md:11), never an act the server refused.
                 else -> update(target) {
-                    it.copy(failed = true, refused = false, walkBackUnread = !fromPick, sent = asked ?: it.sent)
+                    when {
+                        fromPick -> it.copy(failed = true, refused = false, walkBackUnread = false, sent = it.pick)
+                        // A failed pick keeps its own fault and its own Retry (PadFailed.md:27).
+                        it.failed && !it.walkBackUnread -> it
+                        else -> it.copy(failed = true, refused = false, walkBackUnread = true)
+                    }
                 }
             }
         }
@@ -887,6 +933,7 @@ class StanceViewModel @Inject constructor(
         // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41);
         // over an unread walk-back's it is a new act.
         val retrying = entry?.failed == true && !entry.walkBackUnread
+        asks.remove(target)
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
@@ -983,6 +1030,8 @@ class StanceViewModel @Inject constructor(
         // A kept vouch-back signed through its own pad is kept no longer
         // (VouchBackPad.md:49): what waited has been said.
         keptFor(target)?.let { keptPicks.drop(listOf(target), it.family) }
+        // A walk-back asked while this signed was quoted before it landed.
+        dropQuote(target)
         showPendingStanding(target, pick)
         update(target) {
             it.copy(
@@ -1080,7 +1129,14 @@ class StanceViewModel @Inject constructor(
     private fun fail(target: StanceTarget, signed: Signed.Failed) {
         val pending = _state.value.targets[target]?.standingPending == true
         update(target) {
-            it.copy(busy = false, failed = true, refused = signed.refused, needsKey = signed.needsKey)
+            // The pick's own fault, whatever a walk-back's quote answered while it signed.
+            it.copy(
+                busy = false,
+                failed = true,
+                refused = signed.refused,
+                needsKey = signed.needsKey,
+                walkBackUnread = false,
+            )
         }
         if (signed.needsKey) _state.update { it.copy(keyAbsent = true) }
         if (pending) viewModelScope.launch { readStanding(target) }
