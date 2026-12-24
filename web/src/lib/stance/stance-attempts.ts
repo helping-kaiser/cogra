@@ -51,8 +51,8 @@ export type Slot =
 
 /**
  * A target's attempt, and what its batch was checked against when it was
- * staged. The kept batch's attempt also keeps the picks it staged, so a
- * changed batch that finds it landing lands exactly those.
+ * staged. A pick's and the kept batch's attempts also keep the picks they staged,
+ * so a changed gesture that finds one landing lands exactly those.
  */
 export type StanceAttempt = SigningAttempt & {
   readonly expected: Expectation;

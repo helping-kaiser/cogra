@@ -203,7 +203,8 @@ describe("a stance pick's Retry asks the same signing again", () => {
     expect(signedAgain.map((call) => call.ids)).toEqual([["w-1"]]);
     expect(prepares).toEqual([PICK]);
     expect(retired).toEqual([]);
-    expect(retried).toEqual({ kind: "success", value: { records: 1 } });
+    // PadFailed.md:59: what landed is named, so the surface shows it.
+    expect(retried).toEqual({ kind: "success", value: { records: 1, landed: [{ target: POST, pick: PICK }] } });
   });
 
   it("a changed pick over a first attempt the server already took signs nothing new: it is landing", async () => {
@@ -217,7 +218,8 @@ describe("a stance pick's Retry asks the same signing again", () => {
     expect(prepares).toEqual([PICK]);
     expect(signedAgain).toEqual([]);
     expect(retired).toEqual([]);
-    expect(retried).toEqual({ kind: "success", value: { records: 1 } });
+    // PadFailed.md:57, :59: "the new opinion" is the first pick's, never the one not signed.
+    expect(retried).toEqual({ kind: "success", value: { records: 1, landed: [{ target: POST, pick: PICK }] } });
   });
 
   it("a changed pick over an unapproved first attempt retires it first, then signs the new pick alone", async () => {

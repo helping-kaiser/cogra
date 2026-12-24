@@ -38,11 +38,14 @@ function DirectEntry({
   label,
   value,
   onChange,
+  busy,
   testId,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
+  /** The commit's signing is in flight: the field keeps the value it signs. */
+  busy: boolean;
   testId: string;
 }) {
   const id = useId();
@@ -62,7 +65,9 @@ function DirectEntry({
         min={-1}
         max={1}
         step={0.01}
-        value={draft ?? value}
+        // Never `disabled`, which would drop the focus and dim it mid-signing.
+        readOnly={busy}
+        value={busy ? value : (draft ?? value)}
         // A TYPED VALUE CLAMPS AS THE PAD CLAMPS (StanceAlternates.jsx, round
         // 21; PadStanding.md): the pick takes the nearest value the bound
         // allows, on the hundredths grid as a released drag lands, and the
@@ -71,6 +76,7 @@ function DirectEntry({
         // NOTHING: reading it as 0 would land a pick on the one number that
         // means something of its own.
         onChange={(event) => {
+          if (busy) return;
           const raw = event.target.value;
           setDraft(raw);
           const parsed = raw.trim() === "" ? Number.NaN : Number(raw);
@@ -116,7 +122,10 @@ export function StanceAlternates({
   onSever?: () => void;
   /** The record family's words — its tracks, poles and way out. */
   axes?: StanceAxes;
-  /** The commit's signing is in flight: it refuses a second press. */
+  /**
+   * The commit's signing is in flight: it refuses a second press, and nothing
+   * of the target is free to change meanwhile (NetworkError.md:11).
+   */
   busy?: boolean;
   /** …and has waited past 200ms: the commit reads `Signing…`. */
   slow?: boolean;
@@ -229,12 +238,14 @@ export function StanceAlternates({
                   label={axes.directed}
                   value={pick.pDirected}
                   onChange={(pDirected) => onPick({ ...pick, pDirected })}
+                  busy={busy}
                   testId="stance-entry-directed"
                 />
                 <DirectEntry
                   label={axes.interest}
                   value={pick.pInterest}
                   onChange={(pInterest) => onPick({ ...pick, pInterest })}
+                  busy={busy}
                   testId="stance-entry-interest"
                 />
               </>
@@ -301,6 +312,7 @@ export function StanceAlternates({
           <button
             type="button"
             data-testid="stance-alt-sever"
+            aria-disabled={busy || undefined}
             onClick={onSever}
             className={`mr-auto ${buttonClassName({ variant: "text", size: "sm" })}`}
           >
