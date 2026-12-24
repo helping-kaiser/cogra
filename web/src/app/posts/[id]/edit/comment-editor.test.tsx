@@ -2145,3 +2145,185 @@ describe("CommentEditor — nothing stands open over an edit that signs", () => 
     await screen.findByText("That didn't send. Try again.");
   });
 });
+
+// CommentEdit.md:81, NetworkError.md:11: a held press goes on once nothing it
+// waits for is left, and what the author is choosing stays theirs to choose.
+describe("CommentEditor — a held press waits for the crop that stands open", () => {
+  const covers = (sent: Record<string, unknown>[]) =>
+    sent.map((input) => (input.attachments as { mediaId: string; coverMediaId: string | null }[]).map((entry) => [entry.mediaId, entry.coverMediaId]));
+
+  /** Sign held for the first face's upload, a second face in the crop, the first face landed. */
+  async function aSecondFaceInTheCrop() {
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    const bytes = uploads();
+    const drawn = draw(comment([CLIP]));
+    await pickInto("comment-edit-cover-input", [picture("first.jpg")]);
+    fireEvent.click(await screen.findByTestId("coverCrop.next"));
+    await screen.findByTestId("commentEdit.gate");
+    await pressSave();
+    await pickInto("comment-edit-cover-input", [picture("second.jpg")]);
+    await screen.findByTestId("comment-edit-cover-crop");
+    await bytes.answer("land");
+    await settled();
+    expect(sent).toEqual([]);
+    expect(drawn.signer.signStaged).not.toHaveBeenCalled();
+    expect(screen.getByTestId("comment-edit-cover-crop")).toBeInTheDocument();
+    return { ...drawn, sent, bytes };
+  }
+
+  it("next_sends_the_framed_face_up_and_the_held_press_signs_it", async () => {
+    const { sent, bytes, signer, onSigned } = await aSecondFaceInTheCrop();
+    fireEvent.click(screen.getByTestId("coverCrop.next"));
+    await settled();
+    expect(sent).toEqual([]);
+    await bytes.answer("land");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(covers(sent)).toEqual([[["clip-1", "up-1"]]]);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+
+  it("the_back_arrow_lets_the_held_press_sign_the_edit_as_it_stands", async () => {
+    const { sent, signer, onSigned } = await aSecondFaceInTheCrop();
+    fireEvent.click(screen.getByLabelText("Back to the edit"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(covers(sent)).toEqual([[["clip-1", "up-0"]]]);
+    expect(signer.signStaged).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CommentEditor — a pair's sheet open over an edit that signs changes nothing", () => {
+  const claim = { relevance: 0.1, pending: false };
+  const holding = () =>
+    ({
+      ...comment([media("m1")]),
+      topics: [
+        {
+          __typename: "TopicClaim",
+          hashtag: {
+            __typename: "Hashtag",
+            id: "ht-coast",
+            name: { __typename: "ModeratedText", value: "coast", status: "NORMAL" },
+          },
+          confidence: 1,
+          ...claim,
+        },
+      ],
+      referenceCount: 1,
+    }) as unknown as CommentView;
+
+  it.each([
+    ["tag", "comment-edit-tag-0-select", "comment-edit-tag-pair-untag"],
+    ["reference", "comment-edit-reference-0-select", "comment-edit-reference-pair-remove"],
+  ])("a_%s_let_go_of_in_its_sheet_while_the_edit_signs_stays", async (_kind, chip, letGo) => {
+    servedCitations([
+      {
+        __typename: "ReferenceClaim",
+        targetId: "l1-ada",
+        support: 0.1,
+        withdrawalCost: 1,
+        rawRelevance: 0.1,
+        rawSupport: 0.1,
+        target: {
+          __typename: "User",
+          id: "ada",
+          handle: "ada",
+          displayName: { __typename: "ModeratedText", value: "ada" },
+        },
+        ...claim,
+      },
+    ]);
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const bytes = uploads();
+    let answer: (() => void) | null = null;
+    draw(
+      holding(),
+      fakeWriteSigner({
+        signStaged: vi.fn(
+          (staged) =>
+            new Promise<WriteResult>((resolve) => {
+              answer = () => resolve({ kind: "failed", id: staged.id, cause: new Error("offline") });
+            }),
+        ),
+      }),
+    );
+    await pickInto("comment-edit-media-input", [picture("a.jpg")]);
+    await pressSave();
+    fireEvent.click(await screen.findByTestId(chip));
+    await bytes.answer("land");
+    await waitFor(() => expect(answer).not.toBeNull());
+    fireEvent.click(screen.getByTestId(letGo));
+    expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
+    expect(sent.map(mediaIds)).toEqual([["m1", "up-0"]]);
+    answer!();
+    await screen.findByText("That didn't send. Try again.");
+    // The edit is what was signed: the record alone, the chip still on it.
+    expect(screen.getByTestId(chip)).toBeInTheDocument();
+    expect(screen.queryByText(/Withdrawn:/)).not.toBeInTheDocument();
+  });
+});
+
+describe("CommentEditor — the reason is what the mark's sheet showed at Done", () => {
+  /** The mark's sheet opened before the read answers; the read brings a stored reason. */
+  async function openedBeforeTheRead() {
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    let answer!: () => void;
+    const out = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      gqlLink.query("CommentSelfMark", async () => {
+        await out;
+        return HttpResponse.json(markRead(true, "A dead seabird."));
+      }),
+    );
+    const { onSigned } = draw(comment());
+    fireEvent.click(await screen.findByTestId("commentEdit.facts.sensitive.action"));
+    return {
+      async read() {
+        answer();
+        await settled();
+      },
+      async signedInput() {
+        await pressSave();
+        await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+        expect(sent).toHaveLength(1);
+        return sent[0]!;
+      },
+    };
+  }
+  const type = (value: string) =>
+    fireEvent.change(screen.getByTestId("comment-edit-sensitive-reason"), { target: { value } });
+  const done = () => fireEvent.click(screen.getByTestId("comment-edit-sensitive-done"));
+
+  it("a_reason_typed_and_cleared_over_a_read_that_brought_one_signs_none", async () => {
+    const { read, signedInput } = await openedBeforeTheRead();
+    await read();
+    type("A wound.");
+    type("");
+    done();
+    expect(await signedInput()).toMatchObject({ sensitive: true, sensitiveReason: null });
+  });
+
+  it("a_reason_typed_and_cleared_before_the_read_answers_signs_none", async () => {
+    const { read, signedInput } = await openedBeforeTheRead();
+    type("A wound.");
+    type("");
+    done();
+    await read();
+    expect(await signedInput()).toMatchObject({ sensitive: true, sensitiveReason: null });
+  });
+
+  it("a_reason_typed_in_a_sheet_dismissed_is_no_reason_of_the_next_opening", async () => {
+    const { read, signedInput } = await openedBeforeTheRead();
+    type("A wound.");
+    fireEvent(screen.getByTestId("comment-edit-sensitive-sheet"), new Event("cancel", { cancelable: true }));
+    await waitFor(() => expect(screen.getByTestId("comment-edit-sensitive-sheet")).not.toHaveAttribute("open"));
+    fireEvent.click(screen.getByTestId("commentEdit.facts.sensitive.action"));
+    await read();
+    // The field stands as it opened, never touched: the stored reason stays.
+    done();
+    expect(await signedInput()).toMatchObject({ sensitive: true, sensitiveReason: "A dead seabird." });
+  });
+});

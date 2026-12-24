@@ -690,6 +690,7 @@ describe("the seal's Retry asks the same signing again", () => {
     const named = prepares();
     const signed: string[] = [];
     const signAgain = vi.fn(async (ids: readonly string[]) => again(ids));
+    const store = fakeIdentityStore({ keyOnDevice: true, handshakeIds });
     draw(
       fakeWriteSigner({
         signStaged: vi.fn(async (staged) => {
@@ -698,14 +699,14 @@ describe("the seal's Retry asks the same signing again", () => {
         }),
         signAgain,
       }),
-      fakeIdentityStore({ keyOnDevice: true, handshakeIds }),
+      store,
     );
     fireEvent.click(await screen.findByTestId("avatarCrop.next"));
     fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
     await screen.findByTestId("avatar-seal-retry");
     expect(named).toEqual(["m-9"]);
     expect(signed).toEqual(["w1"]);
-    return { named, signed, signAgain };
+    return { named, signed, signAgain, store };
   }
   const retry = () => fireEvent.click(screen.getByTestId("avatar-seal-retry"));
   const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
@@ -919,6 +920,107 @@ describe("the seal's Retry asks the same signing again", () => {
     await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
     const [row] = await listDidntSignRows("u1");
     expect(row!.retry).toMatchObject({ kind: "staged", writeIds: ["w1"] });
+  });
+
+  // THE STAGED WRITES ARE READ AS THE ACTIVE ACCOUNT'S (query.rs, `stagedWrite`),
+  // so after a switch another account's answers say nothing of this change.
+  describe("the account changes while the first signing is asked about", () => {
+    /** What a switch in another tab leaves behind: the shared store names `accountId`. */
+    const becomes = (accountId: string) =>
+      createTokenStore().save({ accessToken: "access-2", refreshToken: "refresh-2", accountId });
+    /** Every staged write unknown, as the server answers an account it is not of. */
+    const notTheirs = (before: () => void = () => {}) =>
+      gqlLink.query("StagedWrite", () => {
+        before();
+        return HttpResponse.json({ data: { stagedWrite: null } });
+      });
+    /** The seal still offers its Retry, and nothing went out or was said of the change. */
+    async function nothingWasDecided(named: unknown[]) {
+      await settled();
+      expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+      expect(push).not.toHaveBeenCalled();
+      expect(named).toEqual(["m-9"]);
+    }
+
+    it("a_switch_while_it_is_signed_again_clears_and_forgets_nothing", async () => {
+      server.use(notTheirs());
+      const { named, signed, signAgain, store } = await atTheFault((ids) => {
+        becomes("u2");
+        return refusedAs("FORBIDDEN")(ids);
+      });
+      const cleared = vi.spyOn(store, "clearHandshake");
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      expect(cleared).not.toHaveBeenCalled();
+      // The owner back, the same signing is asked again: it was remembered.
+      act(() => becomes("u1"));
+      signAgain.mockImplementation(async (ids) => done(ids));
+      retry();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"], ["w1"]]);
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_while_its_fate_is_read_never_reads_as_expired", async () => {
+      server.use(notTheirs(() => becomes("u2")));
+      const { named, signed, signAgain } = await atTheFault(refusedAs("FORBIDDEN"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      // The owner back, its fate is still asked after before anything else.
+      act(() => becomes("u1"));
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      retry();
+      await nothingWasDecided(named);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_while_a_refused_ask_reads_the_state_says_nothing_of_the_change", async () => {
+      server.use(notTheirs(() => becomes("u2")));
+      const { named, signed, signAgain } = await atTheFault(refusedAs("RATE_LIMITED"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_while_the_kept_material_is_listed_never_forgets_the_signing", async () => {
+      server.use(stagedWriteState("AWAITING_APPROVAL"));
+      const { named, signed, signAgain, store } = await atTheFault(refusedAs("INTERNAL"), ["w1"]);
+      vi.spyOn(store, "handshakeIds").mockImplementationOnce(async () => {
+        becomes("u2");
+        return [];
+      });
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      act(() => becomes("u1"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(2));
+      await nothingWasDecided(named);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_while_a_picture_framed_anew_asks_after_the_first_clears_and_forgets_nothing", async () => {
+      server.use(notTheirs(() => becomes("u2")));
+      const { named, signed, signAgain, store } = await atTheFault(done);
+      const cleared = vi.spyOn(store, "clearHandshake");
+      await framedAnew();
+      fireEvent.click(screen.getByTestId("avatar-seal-sign"));
+      await nothingWasDecided(named);
+      expect(cleared).not.toHaveBeenCalled();
+      // The owner back, the first change still stands before the second.
+      act(() => becomes("u1"));
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      retry();
+      expect(await screen.findByTestId("avatarCrop.settling.line")).toBeInTheDocument();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+      expect(signAgain).not.toHaveBeenCalled();
+    });
   });
 });
 
