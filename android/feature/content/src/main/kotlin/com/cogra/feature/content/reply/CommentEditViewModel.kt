@@ -7,6 +7,7 @@ import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.UserError
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.map
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
@@ -18,18 +19,21 @@ import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.ExpectedContent
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentContent
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.commentEdit
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.editExpectation
+import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
+import com.cogra.domain.store.IdentityStore
+import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
 import com.cogra.feature.content.ReferenceCandidateRow
 import com.cogra.feature.content.ReferencePickerEditor
@@ -40,17 +44,22 @@ import com.cogra.feature.content.TagPickerEditor
 import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TagRow
 import com.cogra.feature.content.TagSectionState
+import com.cogra.feature.content.edit.EditAnswer
 import com.cogra.feature.content.edit.EditCrop
 import com.cogra.feature.content.edit.EditGallery
 import com.cogra.feature.content.edit.EditMediaEditor
 import com.cogra.feature.content.edit.EditPicture
+import com.cogra.feature.content.edit.EditSigning
+import com.cogra.feature.content.edit.PreparedEdit
 import com.cogra.feature.content.edit.undoWithdrawal
 import com.cogra.feature.content.editableRow
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.signingFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,18 +90,24 @@ class CommentEditViewModel @Inject constructor(
     private val references: ReferenceRepository,
     private val media: MediaRepository,
     processor: MediaProcessor,
-    private val signer: WriteSigner,
+    signer: WriteSigner,
     private val topics: TopicRepository,
     video: VideoProcessor,
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
     private val removedMeanwhile: RemovedMeanwhile,
+    /** What a Retry asks what became of its attempt, and whose attempt it is. */
+    stagedWrites: WriteRepository,
+    identity: IdentityStore,
+    tokens: TokenStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CommentEditState())
     val state: StateFlow<CommentEditState> = _state.asStateFlow()
 
     private var slowTimer: Job? = null
+
+    private val signing = EditSigning(signer, stagedWrites, identity, tokens)
 
     private val sections = SectionsEditor(
         scope = viewModelScope,
@@ -426,7 +441,11 @@ class CommentEditViewModel @Inject constructor(
      * the uploads run is held, and signs when the last lands (CommentEdit.md).
      */
     fun onSign() {
-        if (!_state.value.canSign) return
+        val at = _state.value
+        // After no word back the question is about the batch as it was pressed,
+        // so no guard of the form's holds it (NetworkError.md:19).
+        if (at.noWordBack && !at.pressed) return askWhatBecameOfIt()
+        if (!at.canSign) return
         beginPress()
         viewModelScope.launch {
             val settled = _state.first { it.gallery.uploadsFailed > 0 || it.gallery.claims != null }
@@ -434,25 +453,68 @@ class CommentEditViewModel @Inject constructor(
             // reading and nothing signs until Sign the edit is pressed again.
             if (settled.gallery.uploadsFailed > 0) return@launch end { it }
             _state.update { it.copy(heldPress = false, submitting = true) }
-            val current = _state.value
-            val expected = expectation(current) ?: return@launch
-            val writes = prepareBatch(current) ?: return@launch
-            // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
-            // nothing is signed: the held press drops (CommentEdit.md).
-            if (writes.size != current.signedActionCount) return@launch end { it.copy(countChanged = true) }
-
-            val results = try {
-                signer.sign(writes, expected)
-            } catch (_: NoActorKeyException) {
-                return@launch end { it.copy(keyAbsent = true) }
-            }
-            if (results.all { it is WriteResult.Done }) {
-                end { it.copy(saved = true) }
-            } else {
-                end { it.copy(signingFailed = true) }
-            }
+            signTheBatch(before = at.fault)
         }
     }
+
+    private fun askWhatBecameOfIt() {
+        beginPress()
+        viewModelScope.launch {
+            _state.update { it.copy(heldPress = false, submitting = true) }
+            signTheBatch(before = SealFault.NoWordBack)
+        }
+    }
+
+    /** Signs the batch once, whatever earlier press of it is still out ([EditSigning]); [before] stood at the press. */
+    private suspend fun signTheBatch(before: SealFault?) {
+        val current = _state.value
+        val answer = try {
+            signing.press(current.commentId, editIntent(current)) { prepared(current) }
+        } catch (_: NoActorKeyException) {
+            return end { it.copy(keyAbsent = true) }
+        }
+        when (answer) {
+            EditAnswer.Taken -> end { it.copy(saved = true, fault = null) }
+            EditAnswer.NoWordBack -> end { it.copy(fault = SealFault.NoWordBack) }
+            EditAnswer.RestUnsigned -> end { it.copy(fault = SealFault.NotThrough) }
+            // A batch that ran out is refused whole: Retry prepares it anew.
+            is EditAnswer.NotSigned -> end {
+                it.copy(
+                    fault = if (answer.results.any { result -> result.expired() }) {
+                        SealFault.NotThrough
+                    } else {
+                        signingFaultOf(answer.results, it.referenceSection.references)
+                    },
+                )
+            }
+            EditAnswer.NotPrepared -> Unit
+            EditAnswer.Stood -> end { it.copy(fault = before) }
+        }
+    }
+
+    /** The edit staged anew with what this device expects of it; null once what stopped it is said. */
+    private suspend fun prepared(current: CommentEditState): PreparedEdit? {
+        // Nothing of an earlier press can land any more: its line is answered.
+        _state.update { if (it.noWordBack) it.copy(fault = null) else it }
+        if (!current.signable) return null.also { end { it.copy(fault = SealFault.NotThrough) } }
+        val expected = expectation(current) ?: return null
+        val writes = prepareBatch(current) ?: return null
+        // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
+        // nothing is signed: the held press drops (CommentEdit.md).
+        if (writes.size != current.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
+        return PreparedEdit(writes, expected)
+    }
+
+    /** The whole batch as its attempt's key (`intentOf`): every act the prepares are asked for. */
+    private fun editIntent(current: CommentEditState): String = intentOf(
+        current.commentId,
+        current.contentChanged,
+        sentContent(current),
+        current.tagSection.adds.map { it.toClaim() },
+        current.tagSection.removes.map { it.name },
+        current.referenceSection.adds.map { it.toClaim() },
+        current.referenceSection.removes.map { it.toWithdrawn() },
+    )
 
     /** The press: what the last one left clears, the press holds, and past 5s the slow line stands. */
     private fun beginPress() {
@@ -461,9 +523,9 @@ class CommentEditViewModel @Inject constructor(
                 heldPress = true,
                 slow = false,
                 countChanged = false,
-                fault = null,
+                // No word back stands until the server answers for the attempt.
+                fault = it.fault.takeIf { _ -> it.noWordBack },
                 refusal = null,
-                signingFailed = false,
                 keyAbsent = false,
                 transportFailed = false,
             )
@@ -524,11 +586,12 @@ class CommentEditViewModel @Inject constructor(
         return writes
     }
 
-    private fun staged(outcome: Outcome<List<PreparedWriteView>>): List<PreparedWriteView>? = when (outcome) {
-        is Outcome.Success -> outcome.value
-        is Outcome.Refused -> null.also { refuse(outcome.errors) }
-        is Outcome.Failed -> null.also { failTransport() }
-    }
+    private fun staged(outcome: Outcome<List<PreparedWriteView>>): List<PreparedWriteView>? =
+        when (val told = outcome.faultAsAnswer()) {
+            is Outcome.Success -> told.value
+            is Outcome.Refused -> null.also { refuse(told.errors) }
+            is Outcome.Failed -> null.also { failTransport() }
+        }
 
     /**
      * The acts card as the intent check reads it (Intent.kt): the L1 ids of
@@ -540,7 +603,7 @@ class CommentEditViewModel @Inject constructor(
         val parent = parentOf(current.commentId) ?: return null
         val refs = current.referenceSection
         val ids = listOf(current.commentId, parent) + (refs.adds + refs.removes).map { it.targetId }
-        val graphIds = when (val read = content.graphIds(ids)) {
+        val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -564,11 +627,12 @@ class CommentEditViewModel @Inject constructor(
     }
 
     /** The node the comment answers. Null once the read failed — already reported. */
-    private suspend fun parentOf(commentId: String): String? = when (val read = content.commentAnswers(commentId)) {
-        is Outcome.Success -> read.value ?: null.also { failTransport() }
-        is Outcome.Refused -> null.also { refuse(read.errors) }
-        is Outcome.Failed -> null.also { failTransport() }
-    }
+    private suspend fun parentOf(commentId: String): String? =
+        when (val read = content.commentAnswers(commentId).faultAsAnswer()) {
+            is Outcome.Success -> read.value ?: null.also { failTransport() }
+            is Outcome.Refused -> null.also { refuse(read.errors) }
+            is Outcome.Failed -> null.also { failTransport() }
+        }
 
     /**
      * The record's payload as complete state: the bytes uploaded here are
@@ -578,7 +642,7 @@ class CommentEditViewModel @Inject constructor(
      */
     private suspend fun contentExpected(current: CommentEditState): ExpectedContent? {
         val sent = sentContent(current)
-        val ledger = when (val read = media.ledgerFor(sent.attachments, current.gallery.ownKnown)) {
+        val ledger = when (val read = media.ledgerFor(sent.attachments, current.gallery.ownKnown).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -613,13 +677,15 @@ class CommentEditViewModel @Inject constructor(
     /**
      * A refusal, read the way the edit draws it (`SealFault`): the write
      * rule's notice, the one citation whose target never landed — said on its
-     * row — or the bug notice for any other refused act (CommentEdit.md).
+     * row —, the refusal of the whole act (CommentEdit.md:137), or the bug notice
+     * for any other refused act (CommentEdit.md).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
         st.copy(fault = sealFaultOf(errors, st.referenceSection.references))
     }
 
-    private fun failTransport() = end { it.copy(transportFailed = true) }
+    /** No answer reached the edit: its line and Retry (CommentEdit.md:135). */
+    private fun failTransport() = end { it.copy(fault = SealFault.Offline) }
 
     companion object {
         /** A Tag at (0,0) — both parameters at this value — is how a topic is taken off (hashtag.md §4). */

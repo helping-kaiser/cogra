@@ -98,7 +98,7 @@ fun SeveranceConfirm(
                 // the commitment's own slot reads `Retry`.
                 if (prompt.failed) {
                     Text(
-                        text = stringResource(R.string.stance_pad_failed),
+                        text = stringResource(stanceFaultLine(prompt.refused)),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .semantics { liveRegion = LiveRegionMode.Assertive }

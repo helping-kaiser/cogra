@@ -241,6 +241,14 @@ class KeptPicksScreenTest {
         compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_RETRY)
     }
 
+    // NetworkError.md:37-41.
+    @Test
+    fun anAnsweredRefusalPutsItsOwnLineAboveAnOutlinedRetry() {
+        render(seal.copy(fault = KeptSealFault.NOT_THROUGH))
+        compose.onNodeWithTag("kept_picks_seal_fault").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_RETRY)
+    }
+
     @Test
     fun seal43_theApprovalLineStandsUnderTheActsCard() {
         render(seal.copy(approvalKept = true))

@@ -346,14 +346,14 @@ class InvitesViewModelTest {
 
     @Test
     fun aRevokeThatDidNotGoThroughKeepsTheCardWithTheFault() = runTest(dispatcher) {
-        // Invites.md:59.
+        // Invites.md:109.
         invites.links += link("one")
         invites.revokeAnswers += Outcome.Failed(Exception("offline"))
         val vm = viewModel()
         advanceUntilIdle()
         vm.onRevoke(vm.state.value.links.single())
         advanceUntilIdle()
-        assertThat(vm.state.value.revokeFailed).isTrue()
+        assertThat(vm.state.value.revokeFailed("one")).isTrue()
         assertThat(vm.state.value.links).hasSize(1)
         assertThat(vm.state.value.snack).isNull()
     }

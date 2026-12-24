@@ -151,7 +151,6 @@ class ProfileTabFirstPageTest {
         compose.onNodeWithTag("$view.moreFault").performScrollTo().assertTextEquals(faultLine(tab))
         compose.onAllNodesWithText("Couldn't load more").assertCountEquals(0)
         compose.onAllNodesWithTag("$view.empty").assertCountEquals(0)
-        compose.onAllNodesWithTag("profile_rows_failed").assertCountEquals(0)
 
         compose.onNodeWithTag("$view.moreFault.retry").assertTextEquals("Retry").performClick()
         assertThat(retried).isEqualTo(1)
@@ -244,8 +243,8 @@ class ProfileTabFirstPageTest {
     // already on screen, never the first-page line.
     private fun aFailedLaterPageStillReadsCouldntLoadMore(tab: ProfileTab) {
         render(withCards(loaded(tab)).copy(pageFailed = true))
-        compose.onNodeWithTag("profile_rows_failed").performScrollTo().assertTextEquals("Couldn't load more")
-        compose.onAllNodesWithTag("profile.${tab.id}.moreFault").assertCountEquals(0)
+        compose.onNodeWithTag("profile.${tab.id}.moreFault").performScrollTo()
+        compose.assertQuietMoreLine("profile.${tab.id}.moreFault")
         compose.onAllNodesWithText(faultLine(tab)).assertCountEquals(0)
         compose.onNodeWithTag(card(tab)).performScrollTo()
     }
@@ -274,7 +273,7 @@ class ProfileTabFirstPageTest {
         compose.onNodeWithTag("profile.chronicle.moreFault").performScrollTo()
         compose.onAllNodesWithText("Can't reach the server — this activity can't load right now.")
             .assertCountEquals(1)
-        compose.onAllNodesWithTag("profile_rows_failed").assertCountEquals(0)
+        compose.onAllNodesWithText("Couldn't load more").assertCountEquals(0)
         compose.onNodeWithTag("profile.chronicle.moreFault.retry").performClick()
         assertThat(retried).isEqualTo(1)
     }
@@ -313,7 +312,7 @@ class ProfileTabFirstPageTest {
         val fault = "${viewOf(tab)}.refreshFault"
         compose.onNodeWithTag(fault).performScrollTo()
         compose.onAllNodesWithText("Can't reach the server — this profile can't load right now.").assertCountEquals(1)
-        compose.onAllNodesWithTag("profile_rows_failed").assertCountEquals(0)
+        compose.onAllNodesWithText("Couldn't load more").assertCountEquals(0)
         val first = when (tab) {
             ProfileTab.EVERYTHING -> "profile.chronicle.act:1"
             else -> card(tab)

@@ -28,6 +28,7 @@ import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.faithfulContent
 import com.cogra.domain.testing.fakeUpload
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testPost
 import com.cogra.feature.content.wizard.UploadFailure
@@ -118,6 +119,8 @@ class PostEditAddPathsViewModelTest {
             ScriptedClips(),
             com.cogra.domain.testing.ScriptedSearchRepository(),
             com.cogra.domain.testing.removedMeanwhile(),
+            sealer,
+            signedInSession(),
         )
         vm.start(TEST_POST_ID)
         dispatcher.scheduler.advanceUntilIdle()

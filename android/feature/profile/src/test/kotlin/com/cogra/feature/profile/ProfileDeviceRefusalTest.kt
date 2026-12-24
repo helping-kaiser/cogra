@@ -57,18 +57,15 @@ class ProfileDeviceRefusalTest : ProfileEditHarness() {
     }
 
     /**
-     * Only the device's own refusal moves: a refusal the server answered keeps the
-     * sidecars' reading, the bug notice (ProfileEditSeal.md:57, AvatarSeal.md:49),
-     * and a server's answer outranks the device's in one batch.
+     * A refusal naming a field keeps the bug notice (ProfileEditSeal.md:63,
+     * AvatarSeal.md:53), and a server's answer outranks the device's in one batch.
      */
     @Test
     fun aServerAnsweredRefusalKeepsTheBugReading() {
-        listOf(ErrorCode.INTERNAL, ErrorCode.FORBIDDEN, ErrorCode.SIGNATURE_INVALID, ErrorCode.BAD_INPUT).forEach {
-            val refused = WriteResult.Refused("w0", listOf(UserError(it, "refused")))
-            assertThat(outcomeOfUntaken(listOf(refused))).isEqualTo(ProfileChangeOutcome.Bug)
-            assertThat(outcomeOfUntaken(listOf(WriteResult.RejectedByDevice("w1", "bad seal"), refused)))
-                .isEqualTo(ProfileChangeOutcome.Bug)
-        }
+        val refused = WriteResult.Refused("w0", listOf(UserError(ErrorCode.BAD_INPUT, "refused", listOf("bio"))))
+        assertThat(outcomeOfUntaken(listOf(refused))).isEqualTo(ProfileChangeOutcome.Bug)
+        assertThat(outcomeOfUntaken(listOf(WriteResult.RejectedByDevice("w1", "bad seal"), refused)))
+            .isEqualTo(ProfileChangeOutcome.Bug)
         assertThat(outcomeOfUntaken(listOf(WriteResult.RejectedByDevice("w0", "bad seal"))))
             .isEqualTo(ProfileChangeOutcome.NotThrough)
     }

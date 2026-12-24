@@ -104,12 +104,13 @@ data class CommentEditState(
     val countChanged: Boolean = false,
     /**
      * What became of a refused press (`SealFault`): the write rule's notice,
-     * one citation that never landed, or the bug notice. Null at rest.
+     * one citation that never landed, the bug notice, or the fault line with
+     * Retry (CommentEdit.md:135, :137). Null at rest.
      */
     val fault: SealFault? = null,
     val keyAbsent: Boolean = false,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     val saved: Boolean = false,
     /**
@@ -180,15 +181,22 @@ data class CommentEditState(
      * signs nothing; ENABLED while an upload runs — a press there is held —
      * and disabled while the gate shows its fault reading (CommentEdit.md).
      */
-    val canSign: Boolean
-        get() = !pressed &&
-            !loading &&
-            !keyAbsent &&
+    val canSign: Boolean get() = !pressed && !keyAbsent && signable
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading &&
             body.isNotBlank() &&
             !bodyTooLong &&
             !sensitiveReasonTooLong &&
             gallery.uploadsFailed == 0 &&
             signedActionCount > 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (NetworkError.md:11, :25). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     companion object {
         const val MAX_PICTURES = ContentRepository.MAX_COMMENT_ATTACHMENTS

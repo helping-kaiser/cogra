@@ -11,6 +11,7 @@ import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
@@ -1364,6 +1365,32 @@ class ComposeWizardViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(vm.state.value.fault).isEqualTo(SealFault.Offline)
+    }
+
+    // NetworkError.md:37-41: the whole act's answers are `That didn't go through.
+    // Try again.`, the fault the network layer hands over among them.
+    @Test
+    fun anAnswerThatRefusesTheWholePostReadsAsNotThrough() = runTest(dispatcher) {
+        val answers = listOf(
+            Outcome.Failed(ServerFaultException(listOf("boom"))),
+            Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no"))),
+            Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "no"))),
+            Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "no"))),
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no"))),
+        )
+        val vm = viewModel()
+        vm.start()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onModeChange(BodyMode.Words)
+        vm.onBodyChange("Salt maps")
+        vm.onNext()
+        vm.onNext()
+        for (answer in answers) {
+            content.outcome = answer
+            vm.onSign()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(vm.state.value.fault).isEqualTo(SealFault.NotThrough)
+        }
     }
 
     @Test

@@ -49,6 +49,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MAX_PASSWORD_LENGTH
 import com.cogra.domain.MIN_PASSWORD_LENGTH
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.has
 import com.cogra.domain.repo.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -196,7 +197,7 @@ class ResetNewViewModel @Inject constructor(
         if (length != null || differ != null) return
         _state.update { it.copy(inFlight = true) }
         viewModelScope.launch {
-            val outcome = account.confirmPasswordReset(token, current.password)
+            val outcome = account.confirmPasswordReset(token, current.password).faultAsAnswer()
             _state.update { state ->
                 val settled = state.copy(inFlight = false)
                 when (outcome) {

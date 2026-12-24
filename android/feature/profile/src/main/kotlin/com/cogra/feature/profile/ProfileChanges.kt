@@ -99,9 +99,10 @@ enum class ProfileChangeOutcome {
     Offline,
 
     /**
-     * `That didn't go through. Try again.` — a refusal the signer on this device
-     * made itself, no server answer at all, which reads as an answered refusal
-     * (copy-voice, *One rule for a refused or failed act*).
+     * `That didn't go through. Try again.` — the server refused the whole act or
+     * faulted (ProfileEditSeal.md:59, AvatarSeal.md:49), or the signer on this
+     * device refused it, which reads the same (copy-voice, *One rule for a refused
+     * or failed act*).
      */
     NotThrough,
 
@@ -296,11 +297,13 @@ class ProfileChanges @Inject constructor(
      * ([closedOfflineVerdict]). Every write taken is the change landing; any
      * expired, its card; an approval with no word back, the row reading so;
      * anything else, a read that did not answer included, the plain row. With
-     * nothing staged no approval left, so it stays a plain failure unasked.
-     * Nothing is signed or sent here.
+     * nothing staged no approval left, so it stays a plain failure unasked. An
+     * approval answered by a fault decides nothing either, so
+     * [ProfileChangeOutcome.NotThrough] asks the same. Nothing is signed or sent
+     * here.
      */
     private suspend fun afterNoAnswer(signing: Signing, outcome: ProfileChangeOutcome): ProfileChangeOutcome {
-        if (outcome != ProfileChangeOutcome.Offline || !signing.closed) return outcome
+        if (outcome !in UNDECIDED || !signing.closed) return outcome
         val ids = signing.stagedIds()
         if (ids.isEmpty()) return outcome
         val fates = try {
@@ -484,6 +487,9 @@ class ProfileChanges @Inject constructor(
         }
     }
 }
+
+/** What leaves staged writes unsettled: the server may still have taken them. */
+private val UNDECIDED = setOf(ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough)
 
 /** What a swallowed fault left undone: its classes only, never its words. */
 internal fun logUnanswered(undone: String, fault: IOException) =

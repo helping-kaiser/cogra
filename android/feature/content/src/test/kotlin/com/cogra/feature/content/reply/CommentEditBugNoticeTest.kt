@@ -35,6 +35,7 @@ import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingMediaProcessor
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testComment
 import com.cogra.feature.content.REPORT_PAGE
 import com.cogra.feature.content.ReportDoorHost
@@ -87,6 +88,9 @@ class CommentEditBugNoticeTest {
         ScriptedClips(),
         ScriptedSearchRepository(),
         com.cogra.domain.testing.removedMeanwhile(),
+        SealingWriteRepository(actor),
+        identity,
+        signedInSession(),
     )
 
     // CommentEdit.md:149 — the notice in the commit's place; SealFaultBug.md:29,

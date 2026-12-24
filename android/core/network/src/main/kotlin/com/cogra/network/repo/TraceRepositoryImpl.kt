@@ -6,6 +6,7 @@ package com.cogra.network.repo
 
 import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.score.TraceAct
 import com.cogra.domain.score.TraceAnswer
 import com.cogra.domain.score.TraceFamily
@@ -20,7 +21,6 @@ import com.cogra.domain.score.TracePath
 import com.cogra.domain.score.TracePerson
 import com.cogra.domain.score.TraceRecord
 import com.cogra.domain.score.TraceRepository
-import com.cogra.network.GraphQlFaultException
 import com.cogra.network.auth.AuthGuard
 import com.cogra.network.fetch
 import com.cogra.network.graphql.FeedTraceQuery
@@ -51,7 +51,7 @@ class TraceRepositoryImpl @Inject constructor(
             // AN ANSWER THAT IS AN ERROR — the relay's INTERNAL, the ranker
             // down — is the house's "didn't go through"; no answer at all is
             // the connection line (copy-voice; score-readout §5.6).
-            is Outcome.Failed -> if (read.cause is GraphQlFaultException) TraceFetch.Fault else TraceFetch.Offline
+            is Outcome.Failed -> if (read.cause is ServerFaultException) TraceFetch.Fault else TraceFetch.Offline
         }
 
     override suspend fun names(ids: List<String>): Map<String, TraceNamed> {

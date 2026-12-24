@@ -51,6 +51,7 @@ import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.dateLine
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.identity.BackupManager
 import com.cogra.domain.identity.UnconfirmedBackup
 import com.cogra.domain.identity.recoveryCodePrefixDiverged
@@ -145,7 +146,7 @@ class BackupViewModel @Inject constructor(
         if (_state.value.confirming) return
         _state.update { it.copy(confirming = true, notSent = false, notThrough = false, limited = false) }
         viewModelScope.launch {
-            when (val outcome = backup.upload(code)) {
+            when (val outcome = backup.upload(code).faultAsAnswer()) {
                 is Outcome.Success -> {
                     unconfirmed = null
                     _state.update { it.copy(confirming = false, backedUp = true) }

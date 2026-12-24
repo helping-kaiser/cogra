@@ -32,6 +32,7 @@ import com.cogra.core.designsystem.v2.atom.TaskPage
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.sanitizedEmail
 import com.cogra.domain.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -108,7 +109,7 @@ class ChangeEmailViewModel @Inject constructor(
         }
         _state.update { it.copy(malformed = false, wrongPassword = false, fault = null, inFlight = true) }
         viewModelScope.launch {
-            val outcome = settings.requestEmailChange(sanitizedEmail(s.newEmail), s.password)
+            val outcome = settings.requestEmailChange(sanitizedEmail(s.newEmail), s.password).faultAsAnswer()
             _state.update {
                 when {
                     outcome is Outcome.Success -> it.copy(inFlight = false, sentTo = outcome.value.newEmail)
@@ -118,7 +119,7 @@ class ChangeEmailViewModel @Inject constructor(
                     outcome.refusedWith(ErrorCode.BAD_INPUT) -> it.copy(inFlight = false, malformed = true)
                     outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
                         it.copy(inFlight = false, fault = DesignR.string.limit_reached_for_now)
-                    else -> it.copy(inFlight = false, fault = R.string.settings_save_failed)
+                    else -> it.copy(inFlight = false, fault = R.string.settings_not_through)
                 }
             }
         }

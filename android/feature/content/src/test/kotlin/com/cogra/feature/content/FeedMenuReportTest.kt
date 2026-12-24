@@ -16,6 +16,7 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.testing.RecordingReportRepository
 import com.cogra.domain.testing.testPost
@@ -157,6 +158,14 @@ class FeedMenuReportTest {
     fun a_report_with_no_answer_keeps_the_sheet_with_its_line_and_retry() {
         pressReportAnswered(Outcome.Failed(java.io.IOException("offline")))
         compose.onNodeWithTag("feed_report_sheet_line").assertTextEquals("That didn't send. Try again.")
+        compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Retry")
+    }
+
+    /** FeedReportConfirm.md:13, NetworkError.md:5 — a server fault is an answer, never `That didn't send.` */
+    @Test
+    fun a_report_answered_by_a_fault_reads_as_refused() {
+        pressReportAnswered(Outcome.Failed(ServerFaultException(listOf("boom"))))
+        compose.onNodeWithTag("feed_report_sheet_line").assertTextEquals("That didn't go through. Try again.")
         compose.onNodeWithTag("feed.reportSheet.report").assertTextEquals("Retry")
     }
 

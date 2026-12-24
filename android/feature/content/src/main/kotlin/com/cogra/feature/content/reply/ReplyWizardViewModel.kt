@@ -8,6 +8,7 @@ import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
 import com.cogra.domain.UserError
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -30,10 +31,12 @@ import com.cogra.domain.signing.SentContent
 import com.cogra.domain.signing.SigningAttempt
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.answeredNo
 import com.cogra.domain.signing.commentExpectation
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
+import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
 import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
@@ -530,9 +533,9 @@ class ReplyWizardViewModel @Inject constructor(
         return true
     }
 
-    // A stage back, or a changed fact, returns the plain commit: the bug's
+    // A stage back returns the plain commit, as a changed fact does: the bug's
     // notice never stands again before the next press (SealFaultBug.md:17).
-    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose, bugNotice = false, writeRuleRefused = false) }
+    fun onSealBack() = _state.update { it.copy(step = ReplyStep.Compose).plainCommit() }
 
     /** The notice's `Not now`: it goes, and the seal stands again with the words kept (WriteRuleFailed.md). */
     fun onWriteRuleNotNow() = _state.update { it.copy(writeRuleRefused = false) }
@@ -543,10 +546,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     fun onCloseSheet() = _state.update { it.closedSheets() }
 
-    fun onLicenseChange(license: LicenseChoice) = _state.update { it.copy(license = license, bugNotice = false) }
+    fun onLicenseChange(license: LicenseChoice) = _state.update { it.copy(license = license).plainCommit() }
 
     fun onStanceChange(directed: Double, interest: Double) =
-        _state.update { it.copy(pDirected = directed, pInterest = interest, bugNotice = false) }
+        _state.update { it.copy(pDirected = directed, pInterest = interest).plainCommit() }
 
     /**
      * Unmarking clears the reason with it: a reason without the mark is
@@ -554,7 +557,7 @@ class ReplyWizardViewModel @Inject constructor(
      * come back with the switch as words the author never re-read.
      */
     fun onSensitiveChange(marked: Boolean) = _state.update {
-        it.copy(sensitive = marked, sensitiveReason = if (marked) it.sensitiveReason else "", bugNotice = false)
+        it.copy(sensitive = marked, sensitiveReason = if (marked) it.sensitiveReason else "").plainCommit()
     }
 
     /** `Discard the reply` under the bug's notice: it asks first, always (ReplySeal.md:27). */
@@ -573,7 +576,7 @@ class ReplyWizardViewModel @Inject constructor(
         sections.onRemoveTag(name)
         _state.update { state ->
             val emptied = state.sheet == ReplySealSheet.Tags && state.tagSection.tags.isEmpty()
-            if (emptied) state.copy(sheet = ReplySealSheet.None) else state
+            (if (emptied) state.copy(sheet = ReplySealSheet.None) else state).plainCommit()
         }
     }
 
@@ -587,7 +590,10 @@ class ReplyWizardViewModel @Inject constructor(
 
     private fun updateTags(block: (TagSectionState) -> TagSectionState) = sections.updateTags(block)
 
-    fun onRemoveReference(targetId: String) = sections.onRemoveReference(targetId)
+    fun onRemoveReference(targetId: String) {
+        sections.onRemoveReference(targetId)
+        _state.update { it.plainCommit() }
+    }
 
     fun onTuneReference(targetId: String) = sections.onTuneReference(targetId)
 
@@ -613,7 +619,7 @@ class ReplyWizardViewModel @Inject constructor(
         parentId: String,
         references: List<ReferenceClaim>,
     ): Map<String, String>? =
-        when (val read = content.graphIds(listOf(parentId) + references.map { it.targetId })) {
+        when (val read = content.graphIds(listOf(parentId) + references.map { it.targetId }).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> null.also { refuse(read.errors) }
             is Outcome.Failed -> null.also { failTransport() }
@@ -664,7 +670,7 @@ class ReplyWizardViewModel @Inject constructor(
         val own = current.picked.mapNotNull { asset ->
             (asset.upload as? AssetUpload.Done)?.let { done -> done.known?.let { done.mediaId to it } }
         }.toMap()
-        val ledger = when (val read = media.ledgerFor(sent.attachments, own)) {
+        val ledger = when (val read = media.ledgerFor(sent.attachments, own).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -699,6 +705,7 @@ class ReplyWizardViewModel @Inject constructor(
                 signingFailed = false,
                 keyAbsent = false,
                 transportFailed = false,
+                notThrough = false,
             )
         }
         // UNDISPATCHED (kotlinx.coroutines `CoroutineStart`), as the profile
@@ -793,7 +800,7 @@ class ReplyWizardViewModel @Inject constructor(
         when (asked) {
             AskedAgain.Foreign -> stand()
             AskedAgain.Unchecked -> Unit
-            is AskedAgain.Unread -> when (val read = asked.outcome) {
+            is AskedAgain.Unread -> when (val read = asked.outcome.faultAsAnswer()) {
                 is Outcome.Refused -> refuse(read.errors)
                 else -> failTransport()
             }
@@ -809,7 +816,7 @@ class ReplyWizardViewModel @Inject constructor(
     /** Stages the reply anew and signs it, remembering the attempt before anything is signed. */
     private suspend fun signFresh(press: Press) {
         if (!press.holds()) return stand()
-        val prepared = when (val outcome = press.prepare()) {
+        val prepared = when (val outcome = press.prepare().faultAsAnswer()) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> return refuse(outcome.errors)
             is Outcome.Failed -> return failTransport()
@@ -832,16 +839,18 @@ class ReplyWizardViewModel @Inject constructor(
             // again — asks THIS signing again. A refused act reads by its codes
             // as the post seal's does (`sealFaultOf`): any refusal but the write
             // rule's, an unlanded citation's or the whole act's is the bug
-            // (ReplySeal.md:25).
+            // (ReplySeal.md:25). What is left was answered no or never answered.
             val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
             val bug = refused != null &&
                 !refusesTheWholeAct(refused.errors) &&
                 sealFaultOf(refused.errors, _state.value.referenceSection.references) == SealFault.Bug
             val writeRule = refused != null && isWriteRule(refused.errors)
+            val answered = refused != null || results.answeredNo()
             _state.update {
                 it.copy(
                     submitting = false,
-                    signingFailed = !bug && !writeRule,
+                    signingFailed = !answered,
+                    notThrough = answered && !bug && !writeRule,
                     bugNotice = bug,
                     writeRuleRefused = writeRule,
                 )
@@ -906,6 +915,8 @@ class ReplyWizardViewModel @Inject constructor(
     private fun refuse(errors: List<UserError>) = _state.update { st ->
         // The write rule is a notice, never the server's words (ReplySeal.md:29).
         if (isWriteRule(errors)) return@update st.copy(submitting = false, writeRuleRefused = true)
+        // Nor is the whole act's: its line and Retry (NetworkError.md:37-41).
+        if (refusesWholeAct(errors)) return@update st.copy(submitting = false, notThrough = true)
         var tags = st.tagSection
         var refs = st.referenceSection
         var picks = st.picked
@@ -937,13 +948,11 @@ class ReplyWizardViewModel @Inject constructor(
                 else -> unplaced += error.message
             }
         }
-        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is neither the write
-        // rule nor a refusal of the whole act: a staged act refused whose
+        // NOTHING LANDED ON A PIECE OF ITS OWN, and it is not a refusal of the
+        // whole act: a staged act refused whose
         // target landed — the bug's notice, never the server's words
         // (ReplySeal.md:25, SealFaultBug.md:13).
-        val bug = unplaced.size == errors.size &&
-            !isWriteRule(errors) &&
-            !refusesTheWholeAct(errors)
+        val bug = unplaced.size == errors.size && !refusesTheWholeAct(errors)
         st.copy(
             submitting = false,
             tagSection = tags,
@@ -969,6 +978,19 @@ class ReplyWizardViewModel @Inject constructor(
         const val COVER_FRAME_COUNT = 4
     }
 }
+
+/**
+ * The seal's plain commit again: a stage back or a changed fact takes every
+ * refusal reading with it until the next press (SealSigning.md:33). The attempt
+ * stays kept, so that press still asks the signing already out.
+ */
+private fun ReplyWizardState.plainCommit(): ReplyWizardState = copy(
+    bugNotice = false,
+    writeRuleRefused = false,
+    signingFailed = false,
+    transportFailed = false,
+    notThrough = false,
+)
 
 /**
  * The reply's prepare request as its attempt's key (`intentOf`): every field

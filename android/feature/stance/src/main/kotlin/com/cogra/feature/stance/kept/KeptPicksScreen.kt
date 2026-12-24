@@ -80,6 +80,7 @@ import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.RemoveCross
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
 import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
@@ -510,7 +511,8 @@ private fun SealPair(point: StancePoint, axes: StanceAxes) {
  * The seal's foot in its states: the write rule's notice with `Not now`, the
  * bug notice with `Try again`, `Report a problem` and `Not now`, or the commit
  * — `Sign the picks` over `Back`, with the fault line and `Retry` where no
- * answer reached the seal (KeptPicksSeal.md:27-:41).
+ * answer reached the seal or the whole batch was refused (KeptPicksSeal.md:27-:41,
+ * NetworkError.md:37).
  */
 @Composable
 private fun SealFoot(
@@ -527,17 +529,21 @@ private fun SealFoot(
             verticalArrangement = Arrangement.spacedBy(Space.x2),
             modifier = Modifier.fillMaxWidth().dataNode(SEAL / "foot"),
         ) {
-            val offline = state.fault == KeptSealFault.OFFLINE && !state.signing
-            if (offline) ErrorLine(SEAL_OFFLINE_LINE, testTag = "kept_picks_seal_fault")
+            val line = when (state.fault.takeUnless { state.signing }) {
+                KeptSealFault.OFFLINE -> SEAL_OFFLINE_LINE
+                KeptSealFault.NOT_THROUGH -> SEAL_NOT_THROUGH_LINE
+                else -> null
+            }
+            if (line != null) ErrorLine(line, testTag = "kept_picks_seal_fault")
             CograButton(
                 text = when {
                     swapped -> KEPT_SIGNING
-                    offline -> KEPT_RETRY
+                    line != null -> KEPT_RETRY
                     else -> KEPT_SIGN
                 },
                 // Inert from the press, never dimmed (:21).
                 onClick = { if (!state.signing) actions.onSign() },
-                kind = if (offline) ButtonKind.Outlined else ButtonKind.Filled,
+                kind = if (line != null) ButtonKind.Outlined else ButtonKind.Filled,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = (SEAL / "foot" / "sign").tag,
             )

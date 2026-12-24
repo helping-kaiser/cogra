@@ -60,6 +60,7 @@ import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_FACT
 import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
 import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
 import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
@@ -89,11 +90,6 @@ internal const val PUBLIC_RECORD_LINE =
 // The failure pack's words (copy-voice, *Faults by code*), the profile seals'
 // clause: they keep no draft (ProfileEditSeal.md:49, :53; AvatarSeal.md:41, :45).
 
-/**
- * An answered refusal, and the device's own refusal read as one (copy-voice,
- * *One rule for a refused or failed act*).
- */
-internal const val SEAL_NOT_THROUGH_LINE = "That didn't go through. Try again."
 internal const val WRITE_RULE_FACT =
     "Only so much can be signed in a short time. Nothing was signed."
 internal const val KEY_ABSENT_TITLE = "Your key isn't in this app"

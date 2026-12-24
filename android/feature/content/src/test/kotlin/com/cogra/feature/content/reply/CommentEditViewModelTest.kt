@@ -34,6 +34,7 @@ import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.faithfulContent
 import com.cogra.domain.testing.fakeUpload
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testHashtag
@@ -191,6 +192,9 @@ class CommentEditViewModelTest {
             ScriptedClips(),
             com.cogra.domain.testing.ScriptedSearchRepository(),
             com.cogra.domain.testing.removedMeanwhile(removals, marks),
+            sealer,
+            identity,
+            signedInSession(),
         )
         vm.start(TEST_COMMENT_ID, "A post")
         dispatcher.scheduler.advanceUntilIdle()
@@ -583,7 +587,7 @@ class CommentEditViewModelTest {
         vm.onSign()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(vm.state.value.fault).isEqualTo(SealFault.Offline)
         assertThat(vm.state.value.submitting).isFalse()
         assertThat(vm.state.value.saved).isFalse()
     }

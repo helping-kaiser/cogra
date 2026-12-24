@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignMark
@@ -132,6 +133,20 @@ class ProfileChangeRowsTest : ProfileEditHarness() {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(line()).isNull()
+        assertThat(rowsOf().single().state).isEqualTo(DidntSignState.NO_WORD_BACK)
+    }
+
+    // An approval answered by a server fault decides nothing: the write is asked after all the same.
+    @Test
+    fun aClosedChangeWhoseApprovalMetAServerFaultIsAskedAfterToo() = runTest(dispatcher) {
+        writes.approvalLost = true
+        writes.approvalFault = ServerFaultException(listOf("boom"))
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.closedWhileItSigns()
+        writes.submitGate?.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+
         assertThat(rowsOf().single().state).isEqualTo(DidntSignState.NO_WORD_BACK)
     }
 

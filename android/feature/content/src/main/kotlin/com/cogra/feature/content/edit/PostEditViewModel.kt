@@ -18,6 +18,7 @@ import com.cogra.domain.content.isDescriptionTooLong
 import com.cogra.domain.content.isPostBodyTooLong
 import com.cogra.domain.content.isSensitiveReasonTooLong
 import com.cogra.domain.content.isTitleTooLong
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -28,20 +29,23 @@ import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentContent
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.editExpectation
+import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
+import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.wireReason
 import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
+import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
 import com.cogra.feature.content.ReferenceCandidateRow
 import com.cogra.feature.content.ReferencePickerEditor
@@ -57,9 +61,13 @@ import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.ComposeWizardState
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
+import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.ratio
 import com.cogra.feature.content.wizard.refusesTheWholeAct
+import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.signingFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -162,8 +170,10 @@ data class PostEditUiState(
     val bugNotice: Boolean = false,
     /** The key is not on this device: the key-absent seal stands, nothing staged. */
     val keyAbsent: Boolean = false,
+    /** What became of a press that did not go through, the edit standing open (EditCompose.md:77, :79). */
+    val fault: SealFault? = null,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     /** One-shot: the edit signed; the caller returns to the post. */
     val saved: Boolean = false,
@@ -224,8 +234,17 @@ data class PostEditUiState(
      * a press there is held — and disabled only while the gate shows its
      * fault reading (EditCompose.md).
      */
-    val canSign: Boolean
-        get() = !loading && !pressed && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+    val canSign: Boolean get() = !pressed && signable
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (EditCompose.md:85, :87). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     val anySheetOpen: Boolean get() = sensitiveOpen || actsOpen || pickedOpen || describingIndex != null
 
@@ -265,7 +284,7 @@ class PostEditViewModel @Inject constructor(
     private val content: ContentRepository,
     private val topics: TopicRepository,
     private val references: ReferenceRepository,
-    private val signer: WriteSigner,
+    signer: WriteSigner,
     private val identity: IdentityStore,
     private val media: MediaRepository,
     processor: MediaProcessor,
@@ -273,12 +292,17 @@ class PostEditViewModel @Inject constructor(
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
     private val removedMeanwhile: RemovedMeanwhile,
+    /** What a Retry asks what became of its attempt, and whose attempt it is. */
+    stagedWrites: WriteRepository,
+    tokens: TokenStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PostEditUiState())
     val state = _state.asStateFlow()
 
     private var slowTimer: Job? = null
+
+    private val signing = EditSigning(signer, stagedWrites, identity, tokens)
 
     private val sections = SectionsEditor(
         scope = viewModelScope,
@@ -730,7 +754,11 @@ class PostEditViewModel @Inject constructor(
      * nothing signs until Sign the edit is pressed again.
      */
     fun onSign() {
-        if (!_state.value.canSign) return
+        val at = _state.value
+        // After no word back the question is about the batch as it was pressed,
+        // so no guard of the form's holds it (EditCompose.md:89).
+        if (at.noWordBack && !at.pressed) return askWhatBecameOfIt()
+        if (!at.canSign) return
         beginPress()
         viewModelScope.launch {
             // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
@@ -740,16 +768,70 @@ class PostEditViewModel @Inject constructor(
             // reading, the commit reads itself again, the ways out answer.
             if (settled.gallery.uploadsFailed > 0) return@launch end { it }
             _state.update { it.copy(heldPress = false, submitting = true) }
-            val s = _state.value
-            val postId = s.postId ?: return@launch end { it }
-            val expected = expectation(s, postId) ?: return@launch
-            val writes = prepareBatch(s, postId) ?: return@launch
-            // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
-            // nothing is signed: the held press drops (EditCompose.md).
-            if (writes.size != s.signedActionCount) return@launch end { it.copy(countChanged = true) }
-            sign(writes, expected)
+            signTheBatch(before = at.fault)
         }
     }
+
+    private fun askWhatBecameOfIt() {
+        beginPress()
+        viewModelScope.launch {
+            _state.update { it.copy(heldPress = false, submitting = true) }
+            signTheBatch(before = SealFault.NoWordBack)
+        }
+    }
+
+    /** Signs the batch once, whatever earlier press of it is still out ([EditSigning]); [before] stood at the press. */
+    private suspend fun signTheBatch(before: SealFault?) {
+        val s = _state.value
+        val postId = s.postId ?: return end { it }
+        val answer = try {
+            signing.press(postId, editIntent(s, postId)) { prepared(s, postId) }
+        } catch (_: NoActorKeyException) {
+            return end { it.copy(keyAbsent = true) }
+        }
+        when (answer) {
+            EditAnswer.Taken -> end { it.copy(saved = true, fault = null) }
+            EditAnswer.NoWordBack -> end { it.standing(SealFault.NoWordBack) }
+            EditAnswer.RestUnsigned -> end { it.standing(SealFault.NotThrough) }
+            // A batch that ran out is refused whole: Retry prepares it anew.
+            is EditAnswer.NotSigned -> end {
+                it.standing(
+                    if (answer.results.any { result -> result.expired() }) {
+                        SealFault.NotThrough
+                    } else {
+                        signingFaultOf(answer.results, emptyList())
+                    },
+                )
+            }
+            EditAnswer.NotPrepared -> Unit
+            EditAnswer.Stood -> end { it.copy(fault = before) }
+        }
+    }
+
+    /** The edit staged anew with what this device expects of it; null once what stopped it is said. */
+    private suspend fun prepared(s: PostEditUiState, postId: String): PreparedEdit? {
+        // Nothing of an earlier press can land any more: its line is answered.
+        _state.update { if (it.noWordBack) it.copy(fault = null) else it }
+        if (!s.signable) return null.also { end { it.standing(SealFault.NotThrough) } }
+        val expected = expectation(s, postId) ?: return null
+        val writes = prepareBatch(s, postId) ?: return null
+        // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
+        // nothing is signed: the held press drops (EditCompose.md).
+        if (writes.size != s.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
+        return PreparedEdit(writes, expected)
+    }
+
+    /** The whole batch as its attempt's key (`intentOf`): every act the prepares are asked for. */
+    private fun editIntent(s: PostEditUiState, postId: String): String = intentOf(
+        postId,
+        s.recordStaged,
+        sentContent(s),
+        s.pick,
+        s.tagSection.adds.map { it.toClaim() },
+        s.tagSection.removes.map { it.name },
+        s.referenceSection.adds.map { it.toClaim() },
+        s.referenceSection.removes.map { it.toWithdrawn() },
+    )
 
     /**
      * The acts card as the intent check reads it (Intent.kt): the L1 ids of
@@ -760,7 +842,7 @@ class PostEditViewModel @Inject constructor(
     private suspend fun expectation(s: PostEditUiState, postId: String): Expectation? {
         val refs = s.referenceSection
         val ids = listOf(postId) + (refs.adds + refs.removes).map { it.targetId }
-        val graphIds = when (val read = content.graphIds(ids)) {
+        val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -772,7 +854,7 @@ class PostEditViewModel @Inject constructor(
         // are held to the digests this device computed (PayloadExpectation.kt).
         val record = if (s.recordStaged) {
             val sent = sentContent(s)
-            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown)) {
+            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown).faultAsAnswer()) {
                 is Outcome.Success -> read.value
                 is Outcome.Refused -> return null.also { refuse(read.errors) }
                 is Outcome.Failed -> return null.also { failTransport() }
@@ -801,7 +883,8 @@ class PostEditViewModel @Inject constructor(
                 countChanged = false,
                 refusal = null,
                 bugNotice = false,
-                signingFailed = false,
+                // No word back stands until the server answers for the attempt.
+                fault = it.fault.takeIf { _ -> it.noWordBack },
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
                 referenceSection = it.referenceSection.withoutErrors(),
@@ -881,7 +964,7 @@ class PostEditViewModel @Inject constructor(
             sensitive = sent.sensitive,
             sensitiveReason = sent.sensitiveReason,
             pDirected = s.pick,
-        )
+        ).faultAsAnswer()
         return when (outcome) {
             is Outcome.Success -> outcome.value.writes
             is Outcome.Refused -> null.also { refuseRecord(postId, outcome.errors) }
@@ -905,23 +988,10 @@ class PostEditViewModel @Inject constructor(
     private fun staged(
         outcome: Outcome<List<PreparedWriteView>>,
         onRefused: (List<UserError>) -> Unit,
-    ): List<PreparedWriteView>? = when (outcome) {
-        is Outcome.Success -> outcome.value
-        is Outcome.Refused -> null.also { onRefused(outcome.errors) }
+    ): List<PreparedWriteView>? = when (val told = outcome.faultAsAnswer()) {
+        is Outcome.Success -> told.value
+        is Outcome.Refused -> null.also { onRefused(told.errors) }
         is Outcome.Failed -> null.also { failTransport() }
-    }
-
-    private suspend fun sign(writes: List<PreparedWriteView>, expected: Expectation) {
-        val results = try {
-            signer.sign(writes, expected)
-        } catch (_: NoActorKeyException) {
-            return end { it.copy(keyAbsent = true) }
-        }
-        if (results.all { it is WriteResult.Done }) {
-            end { it.copy(saved = true) }
-        } else {
-            end { it.copy(signingFailed = true) }
-        }
     }
 
     /** The press answered, or dropped: it is released, and the slow line goes. */
@@ -932,33 +1002,44 @@ class PostEditViewModel @Inject constructor(
 
     /**
      * A refusal from the edit record: the write rule's notice; a refusal of
-     * the whole act says its piece once (F2); any other — an act refused
+     * the whole act, its line and Retry (EditCompose.md:79); any other — an act refused
      * whose target landed — is the bug's notice in the commit's place, never
      * the server's words (EditCompose.md:119, :129).
      */
     private fun refuse(errors: List<UserError>) = end { st ->
-        when {
-            isWriteRule(errors) -> st.copy(writeRuleRefused = true)
-            refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
-            else -> st.copy(bugNotice = true)
+        val fault = sealFaultOf(errors, emptyList())
+        if (fault == SealFault.Bug && refusesTheWholeAct(errors)) {
+            st.copy(refusal = errors.firstOrNull()?.message)
+        } else {
+            st.standing(fault)
         }
     }
 
-    /** A standalone Tag's refusal lands on its chip; a withdrawal's, on its own. */
+    /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
+    private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
+        SealFault.WriteRule -> copy(fault = null, writeRuleRefused = true)
+        SealFault.Offline, SealFault.NotThrough, SealFault.NoWordBack -> copy(fault = fault)
+        SealFault.Bug, is SealFault.Row -> copy(fault = null, bugNotice = true)
+    }
+
+    /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */
     private fun refuseTag(name: String, errors: List<UserError>) = end { st ->
         if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
+        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
         val (section, unplaced) = st.tagSection.withError(name, errors.firstOrNull()?.message)
         st.copy(tagSection = section, refusal = unplaced)
     }
 
-    /** A standalone Reference's refusal lands on its chip; a withdrawal's, on its own. */
+    /** A standalone Reference's refusal, read as [refuseTag] reads a tag's. */
     private fun refuseReference(targetId: String, errors: List<UserError>) = end { st ->
         if (isWriteRule(errors)) return@end st.copy(writeRuleRefused = true)
+        if (refusesWholeAct(errors)) return@end st.standing(SealFault.NotThrough)
         val (section, unplaced) = st.referenceSection.withError(targetId, errors.firstOrNull()?.message)
         st.copy(referenceSection = section, refusal = unplaced)
     }
 
-    private fun failTransport() = end { it.copy(transportFailed = true) }
+    /** No answer reached the edit: its line and Retry (EditCompose.md:77). */
+    private fun failTransport() = end { it.standing(SealFault.Offline) }
 
     companion object {
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */

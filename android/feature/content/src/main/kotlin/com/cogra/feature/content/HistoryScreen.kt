@@ -96,6 +96,7 @@ import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
@@ -682,7 +683,13 @@ private fun HistoryColumn(
             }
         }
         if (state.moreFailed) {
-            item(key = "history_more_failed") { HistoryMoreFailed(callbacks.onRetryMore) }
+            item(key = "history_more_failed") {
+                MoreFault(
+                    callbacks.onRetryMore,
+                    DataNode("history_more_failed"),
+                    Modifier.padding(horizontal = Space.x4),
+                )
+            }
         }
     }
 }
@@ -838,20 +845,5 @@ private fun HistoryNone(cause: NoneCause, onShowEverything: () -> Unit) {
                 )
             },
         )
-    }
-}
-
-@Composable
-private fun HistoryMoreFailed(onRetry: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Space.x4)) {
-        Text(
-            stringResource(SavedR.string.saved_more_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag("history_more_failed"),
-        )
-        TextButton(onClick = onRetry, modifier = Modifier.testTag("history_more_retry")) {
-            Text(stringResource(SavedR.string.saved_retry))
-        }
     }
 }

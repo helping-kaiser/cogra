@@ -253,6 +253,57 @@ class InvitesScreenTest {
         compose.onNodeWithTag("invites.dialog.close").assertTextEquals("Retry")
     }
 
+    // RejectConfirm.md:25.
+    @Test
+    fun aRefusedClosingSaysItDidNotGoThroughAndItsCommitReadsRetry() {
+        val imke = row("imke")
+        val closing = ClosingState(CloseTarget.One(imke), failed = true, refused = true)
+        render(read(listOf(imke)).copy(closing = closing))
+        compose.onNodeWithTag("invites_dialog_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("invites.dialog.close").assertTextEquals("Retry")
+    }
+
+    // InviteNew.md:23, :25.
+    @Test
+    fun aCreateThatFailedSaysWhichAndItsCommitReadsRetry() {
+        var state by mutableStateOf(read().copy(sheet = InviteSheetState(failed = true)))
+        var creates = 0
+        compose.setContent {
+            InvitesScreen(
+                state = state,
+                door = InvitesDoor.PROFILE,
+                actions = InvitesActions(sheet = InvitesActions().sheet.copy(onCreate = { creates++ })),
+                now = now,
+                joinUrl = { "" },
+            )
+        }
+        compose.onNodeWithTag("invites_sheet_failed").assertTextEquals("That didn't send. Try again.")
+        compose.onNodeWithTag("invites.createSheet.create").assertTextEquals("Retry").performClick()
+        assertThat(creates).isEqualTo(1)
+        state = read().copy(sheet = InviteSheetState(failed = true, refused = true))
+        compose.onNodeWithTag("invites_sheet_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("invites.createSheet.create").assertTextEquals("Retry")
+    }
+
+    // Invites.md:109: last on that link's own card, with Retry at its end.
+    @Test
+    fun aFailedRevokeStandsLastOnItsOwnCardWithRetry() {
+        val other = liveLink.copy(id = "other-link")
+        val revoked = mutableListOf<String>()
+        render(
+            read(links = listOf(liveLink, other)).copy(revokeFailedOn = setOf(liveLink.id)),
+            actions = InvitesActions(onRevoke = { revoked += it.id }),
+        )
+        compose.onAllNodesWithText("That didn't go through.", useUnmergedTree = true).assertCountEquals(1)
+        val line = compose.onNodeWithTag("invites_revoke_failed", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val second = compose.onNodeWithText("https://cogra.social/join/other-link")
+            .fetchSemanticsNode().boundsInRoot
+        assertThat(line.bottom).isLessThan(second.top)
+        compose.onNodeWithTag("invites_revoke_failed_retry", useUnmergedTree = true).performClick()
+        assertThat(revoked).containsExactly(liveLink.id)
+    }
+
     @Test
     fun aClosingInFlightReadsClosingItPastTheDelay() {
         // RejectConfirm.md:17.

@@ -24,6 +24,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedContentView
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.references.ReferenceClaim
 import com.cogra.domain.signing.WriteSigner
@@ -167,6 +168,80 @@ class ReplySealBugNoticeTest {
 
         compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
         compose.onNodeWithTag("reply_seal_report").assertDoesNotExist()
+    }
+
+    /** The seal's foot after a signing that did not go through: [words] and Retry in Sign comment's place. */
+    private fun theFaultStandsInTheCommitsPlace(words: String) {
+        compose.onNodeWithText(words).assertIsDisplayed()
+        compose.onNodeWithTag("reply_retry").assert(hasTextExactly("Retry"))
+        compose.onNodeWithTag("reply_sign").assertDoesNotExist()
+        compose.onNodeWithTag("reply_problem").assertDoesNotExist()
+        // Everything above the foot stays as it was, the words kept for the Retry.
+        compose.onNodeWithTag("reply_seal_stance").assertExists()
+        compose.onNodeWithTag("reply_seal_back").assertExists()
+        assertThat(viewModel.state.value.body).isEqualTo("Well answered")
+    }
+
+    // SealSigning.md:33: a changed fact returns the plain commit, the fault gone until the next press.
+    @Test
+    fun aChangedFactReturnsSignCommentAfterNoAnswer() {
+        content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+        everyChangedFactReturnsTheCommit()
+    }
+
+    @Test
+    fun aChangedFactReturnsSignCommentAfterAnAnsweredRefusal() {
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        signedAtTheSeal()
+        everyChangedFactReturnsTheCommit()
+    }
+
+    private fun everyChangedFactReturnsTheCommit() {
+        returnsTheCommit("stance") { viewModel.onStanceChange(0.4, -0.2) }
+        returnsTheCommit("license") { viewModel.onLicenseChange(LicenseChoice(1.0, 0.0)) }
+        returnsTheCommit("mark") { viewModel.onSensitiveChange(true) }
+        compose.runOnIdle { viewModel.tagPicker.onStageTag("rust") }
+        returnsTheCommit("tag") { viewModel.onRemoveTag("rust") }
+    }
+
+    /** The fault stands, [change] is made, and the seal reads its commit again; then it is pressed once more. */
+    private fun returnsTheCommit(fact: String, change: () -> Unit) {
+        compose.onNodeWithTag("reply_retry").assertExists("no fault before the $fact changed")
+        compose.runOnIdle(change)
+        compose.waitForIdle()
+        compose.onNodeWithTag("reply_retry").assertDoesNotExist()
+        compose.onNodeWithTag("reply_sign").performClick()
+        compose.waitForIdle()
+    }
+
+    // ReplySeal.md:19, NetworkError.md:5.
+    @Test
+    fun noAnswerStandsTheNoSendLineAndRetryInSignCommentsPlace() {
+        content.outcome = Outcome.Failed(IOException("down"))
+        signedAtTheSeal()
+
+        theFaultStandsInTheCommitsPlace("That didn't send. Try again.")
+    }
+
+    // NetworkError.md:37-41: INTERNAL and the other whole-act answers; the
+    // fault the network layer hands over is one of them. Retry's own answer
+    // words the next line.
+    @Test
+    fun anAnsweredRefusalStandsTheNotThroughLineAndRetryInSignCommentsPlace() {
+        content.outcome = Outcome.Failed(ServerFaultException(listOf("boom")))
+        signedAtTheSeal()
+        theFaultStandsInTheCommitsPlace("That didn't go through. Try again.")
+
+        content.outcome = Outcome.Failed(IOException("down"))
+        compose.onNodeWithTag("reply_retry").performClick()
+        compose.waitForIdle()
+        theFaultStandsInTheCommitsPlace("That didn't send. Try again.")
+
+        content.outcome = Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        compose.onNodeWithTag("reply_retry").performClick()
+        compose.waitForIdle()
+        theFaultStandsInTheCommitsPlace("That didn't go through. Try again.")
     }
 
     // ReplySeal.md:23 — a tag the server named by its place is said on its row, never the bug.

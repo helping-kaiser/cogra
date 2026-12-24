@@ -249,9 +249,49 @@ class ProfileTabsScreenTest {
             onRetryPage = { retried++ },
         )
         compose.onNodeWithTag("profile.posts.card:p1").performScrollTo().assertExists()
-        compose.onNodeWithTag("profile_rows_failed").performScrollTo().assertTextEquals("Couldn't load more")
-        compose.onNodeWithTag("profile_rows_retry").performClick()
+        compose.onNodeWithTag("profile.posts.moreFault").performScrollTo()
+        compose.assertQuietMoreLine("profile.posts.moreFault")
+        compose.onNodeWithTag("profile.posts.moreFault.retry").performClick()
         assertThat(retried).isEqualTo(1)
+    }
+
+    // ProfileMoreFailed.md:3-9; ProfilePosts.md:33, ProfileComments.md:37 and
+    // Profile.md:55: the next page's row is the one every list draws, on the
+    // view's own `moreFault`.
+    @Test
+    fun everyTabsFailedNextPageIsTheOneQuietRowOnItsViewsNode() {
+        var state by mutableStateOf(loaded().copy(tab = ProfileTab.POSTS, posts = posts("p1"), pageFailed = true))
+        var retried = 0
+        compose.setContent {
+            ProfileScreen(
+                state = state,
+                profileSavedResult = false,
+                onProfileSavedResultConsumed = {},
+                onTabChange = {},
+                onLoadMore = {},
+                onRetryPage = { retried++ },
+                onRetry = {},
+                onEdit = {},
+                onOpenSettings = {},
+                onOpenInvites = {},
+                onOpenPost = {},
+                onBack = null,
+                cardsHost = cardsDrawn,
+                now = now,
+            )
+        }
+        val tabs = listOf(
+            "profile.posts" to state,
+            "profile.comments" to state.copy(tab = ProfileTab.COMMENTS, comments = comments("c1")),
+            "profile.chronicle" to state.copy(tab = ProfileTab.EVERYTHING, rows = listOf(act())),
+        )
+        for ((view, shown) in tabs) {
+            state = shown
+            compose.onNodeWithTag("$view.moreFault").performScrollTo()
+            compose.assertQuietMoreLine("$view.moreFault")
+            compose.onNodeWithTag("$view.moreFault.retry", useUnmergedTree = true).performClick()
+        }
+        assertThat(retried).isEqualTo(3)
     }
 
     // ProfileComments.md:29 — an applicant's Reply answers in the snackbar,

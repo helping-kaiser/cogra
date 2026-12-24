@@ -99,6 +99,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
 import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.atom.Seam
@@ -599,9 +600,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
     if (state.failed && !state.pending) {
         item(key = "failed") {
             if (rowCount > 0) {
-                FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_refine_failed") {
-                    actions.onRetry()
-                }
+                MoreFault(actions.onRetry, DataNode("explore_refine_failed"), MORE_FAULT_INSET)
             } else {
                 HouseFault(actions.onRetry)
             }
@@ -613,9 +612,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
 private fun LazyListScope.resultsTail(state: ExploreUiState, actions: ExploreActions) {
     if (state.moreFailed) {
         item(key = "moreFailed") {
-            FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_more_failed") {
-                actions.onRetryMore()
-            }
+            MoreFault(actions.onRetryMore, DataNode("explore_more_failed"), MORE_FAULT_INSET)
         }
     }
     if (state.loadingMore) {
@@ -718,31 +715,8 @@ private fun ResultsLine(text: String) {
     )
 }
 
-/** `Couldn't load more` with Retry: a failed refine at the rows' head, a failed page at their tail. */
-@Composable
-private fun FaultLine(text: String, testTag: String, onRetry: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.x3),
-        modifier = Modifier
-            .padding(horizontal = Space.x6, vertical = Space.x1)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(testTag),
-        )
-        CograButton(
-            text = stringResource(R.string.explore_retry),
-            onClick = onRetry,
-            kind = ButtonKind.Text,
-            size = ButtonSize.Compact,
-            testTag = "${testTag}_retry",
-        )
-    }
-}
+/** Where `Couldn't load more` stands: a failed refine at the rows' head, a failed page at their tail. */
+private val MORE_FAULT_INSET = Modifier.padding(horizontal = Space.x6, vertical = Space.x1)
 
 /** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:87). */
 @Composable
