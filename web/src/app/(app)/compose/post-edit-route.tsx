@@ -43,6 +43,7 @@ import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/com
 import {
   approvalReading,
   editedElsewhere,
+  letGoOf,
   recordExpired,
   refusedCitations,
   unheardOf,
@@ -405,8 +406,29 @@ export function PostEditRoute({
       void closeUnheard();
       return;
     }
-    if (count === 0) back();
+    if (count === 0) discard();
     else setConfirmingDiscard(true);
+  };
+
+  /**
+   * THE WAY OUT THAT KEEPS NOTHING (DiscardConfirm.md): what is left of the
+   * edit's own signing goes first, as a retire lets it go, so nothing on this
+   * browser can sign an edit its author discarded. No press starts meanwhile.
+   */
+  const discard = () => {
+    const kept = attempt.current;
+    if (kept === null) {
+      setConfirmingDiscard(false);
+      back();
+      return;
+    }
+    if (pressing.current) return;
+    pressing.current = true;
+    void letGoOf(kept, (id) => store.clearHandshake(id)).then(() => {
+      attempt.current = null;
+      setConfirmingDiscard(false);
+      back();
+    });
   };
 
   /**
@@ -1185,10 +1207,7 @@ export function PostEditRoute({
         open={confirmingDiscard}
         subject="edit"
         onKeepWriting={() => setConfirmingDiscard(false)}
-        onDiscard={() => {
-          setConfirmingDiscard(false);
-          back();
-        }}
+        onDiscard={discard}
         testId="post-edit-discard-confirm"
       />
       <ActsSheet
