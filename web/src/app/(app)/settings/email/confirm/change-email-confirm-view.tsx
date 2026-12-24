@@ -39,7 +39,7 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
@@ -171,16 +171,15 @@ export function ChangeEmailConfirmView() {
       return;
     }
     // ChangeEmailConfirm.md:48, :50 — the mail limit and the offline answer
-    // each stand as the line above Confirm the code, never a snackbar.
+    // each stand as the line above Confirm the code, never a snackbar; a refusal
+    // with no line of its own stands there too (NetworkError.md:5, :79).
     if (hasCode(outcome, "RATE_LIMITED")) {
       setFault(NOT_A_RETRY_LIMIT_LINE);
     } else if (hasCode(outcome, "NOT_FOUND")) {
       // The change ended elsewhere; the settings row says how.
       router.replace("/settings");
-    } else if (outcome.kind === "failed") {
-      setFault(NO_ANSWER);
     } else {
-      setSnackbar(NO_ANSWER);
+      setFault(formFaultLine(outcome));
     }
   };
 
