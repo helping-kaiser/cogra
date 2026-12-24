@@ -10,6 +10,7 @@ import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.ProfileChangeOutcome
@@ -56,6 +57,8 @@ class AvatarFlowViewModel @Inject constructor(
     private val signedProfile: SignedProfile,
     private val identity: IdentityStore,
     private val changes: ProfileChanges,
+    /** The staged writes' states, read when a Retry asks the same signing again. */
+    stagedWrites: WriteRepository,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -76,6 +79,9 @@ class AvatarFlowViewModel @Inject constructor(
     /** The profile as it stood when the seal opened: what a closed change's row is named by. */
     @Volatile
     private var standing: ProfileChangeSeed? = null
+
+    /** The signing this seal started, which its Retry asks again (SealSigning.md:31). */
+    private val again = AvatarSameSigning(signer, stagedWrites, identity, changes::active)
 
     /**
      * A new pick starts the flow afresh. The route hands its pick in again
@@ -185,6 +191,7 @@ class AvatarFlowViewModel @Inject constructor(
                 upload = { pending.await() },
                 framed = { framed },
                 deps = AvatarSigningDeps(profiles, signer, signedProfile, identity),
+                again = again,
             )
             val profiles = profiles
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }

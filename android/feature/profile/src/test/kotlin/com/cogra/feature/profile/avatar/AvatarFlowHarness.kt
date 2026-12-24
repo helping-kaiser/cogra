@@ -91,6 +91,7 @@ abstract class AvatarFlowHarness {
         signedProfile,
         identity,
         changes,
+        writes,
         TestScope(dispatcher),
     )
 
