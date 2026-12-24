@@ -47,6 +47,7 @@ import { CitedSheet } from "@/lib/ui2/compose/cited-sheet";
 import { TagsSheet } from "@/lib/ui2/compose/tags-sheet";
 import { manageTagsLabel, useSealTagsFold } from "@/lib/ui2/compose/seal-tags";
 import { ParkedPad } from "@/lib/ui2/compose/parked-pad";
+import { StagedStance } from "@/lib/ui2/compose/staged-stance";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
@@ -57,9 +58,6 @@ import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
-import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
-import type { StancePair } from "@/lib/stance/model";
-import { formatStancePair, formatStanceWords } from "@/lib/ui/stance-format";
 import { licenseName, type License } from "@/lib/license";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
@@ -258,7 +256,7 @@ export function SealStep({
       value: (
         <span className="flex min-w-0 flex-col py-1.5">
           <span className="truncate">{only.target.label}</span>
-          <StanceReadout pair={{ pDirected: only.relevance, pInterest: only.support }} />
+          <StagedStance pair={{ pDirected: only.relevance, pInterest: only.support }} />
         </span>
       ),
       count: 1,
@@ -641,28 +639,5 @@ function LicenseSheet({
         <LicenseRows value={staged} onChange={setStaged} testIdPrefix="wizard" flat />
       </div>
     </BottomSheet>
-  );
-}
-
-/**
- * The face and the exact pair (design.md §8.3), the reading a staged citation
- * wears on the acts card: the digits are the geek reading, drawn in a
- * `cg-exact` span, painted only in exact mode, and spoken in both.
- */
-function StanceReadout({ pair }: { pair: StancePair }) {
-  // A pick being staged: its face follows its value (seam 243).
-  const anchor = bundleReadout(pair, EMPTY_PICK_LABEL);
-  return (
-    <span className="inline-flex items-baseline gap-1">
-      <span aria-hidden="true" className="text-body-medium">
-        {anchor.emoji}
-      </span>
-      <span aria-hidden="true" className="cg-exact text-body-small text-on-surface-variant">
-        {formatStancePair(pair)}
-      </span>
-      <span className="sr-only">
-        {anchor.label}, {formatStanceWords(pair)}
-      </span>
-    </span>
   );
 }
