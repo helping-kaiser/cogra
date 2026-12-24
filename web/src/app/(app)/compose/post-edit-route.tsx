@@ -486,18 +486,23 @@ export function PostEditRoute({
     }
     // A batch refused whole is retired unread, and a refusal of the re-ask (a
     // key that is not the account's, say) is no word of an approval already
-    // out: the lock goes only on the server's own.
-    if (noWord.current) {
-      const fates = await readFates(fateOf, remembered.writes);
-      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
-        end();
-        return false;
-      }
-      if (fates.every((fate) => fate === "taken")) {
-        attempt.current = null;
-        await openWithTheEdit();
-        return false;
-      }
+    // out: nothing new is prepared before the server says none of it is,
+    // whatever line the edit read until now (EditCompose.md:89).
+    const fates = await readFates(fateOf, remembered.writes);
+    if (fates.includes("unconfirmed")) {
+      setUnheard(true);
+      end();
+      return false;
+    }
+    if (fates.includes("unknown")) {
+      if (!noWord.current) setFault(NO_ANSWER_LINE);
+      end();
+      return false;
+    }
+    if (fates.includes("taken")) {
+      attempt.current = null;
+      await openWithTheEdit();
+      return false;
     }
     // Nothing of it can land. Where that is because the same post's edit was
     // prepared somewhere else, a fresh prepare would drop that one in turn
