@@ -259,7 +259,10 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     expect(save()).not.toBeDisabled();
     fireEvent.click(save());
     fireEvent.click(save());
+    // CommentEdit.md:191: the X is named Close from the press itself.
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Close");
     await waitFor(() => expect(save()).toHaveTextContent("Signing the edit…"), { timeout: 1000 });
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Close");
     expect(signer.signStaged).not.toHaveBeenCalled();
     await bytes.answer("land");
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
@@ -285,6 +288,8 @@ describe("CommentEditor — + Add pictures and the gate (CommentEdit)", () => {
     expect(save()).toBeDisabled();
     expect(save()).toHaveTextContent("Sign the edit");
     expect(signer.signStaged).not.toHaveBeenCalled();
+    // CommentEdit.md:101: the X is named as at rest again.
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Leave — the edit is discarded");
     fireEvent.click(screen.getByTestId("commentEdit.header.leave"));
     // A batch holding an act asks first.
     await waitFor(() => expect(screen.getByTestId("comment-edit-discard-confirm")).toHaveAttribute("open"));
@@ -1472,6 +1477,33 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     expect(asked.edits).toBe(1);
   });
 
+  // The header's X, named from the press itself (CommentEdit.md:191, :139).
+  it("the_x_is_named_close_from_the_press_and_from_a_plain_faults_retry", async () => {
+    let answer: () => void = () => {};
+    const waits = () => new Promise<void>((resolve) => (answer = resolve));
+    counted();
+    server.use(stagedWriteState("AWAITING_APPROVAL"));
+    const signStaged = vi.fn(async (staged: { id: string }) => (await waits(), lost(staged.id)));
+    const signAgain = vi.fn(async (ids: readonly string[]) => (await waits(), ids.map(lost)));
+    draw(comment(), fakeWriteSigner({ signStaged, signAgain }));
+    await screen.findByTestId("commentEdit.words.input");
+    expect(wayOut()).toHaveAttribute("aria-label", LEAVE);
+    await press();
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    await waitFor(() => expect(signStaged).toHaveBeenCalledTimes(1));
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    answer();
+    await screen.findByText(PLAIN);
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", LEAVE));
+    fireEvent.click(screen.getByText("Retry"));
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    expect(wayOut()).toHaveAttribute("aria-label", "Close");
+    answer();
+    await screen.findByText(PLAIN);
+    await waitFor(() => expect(wayOut()).toHaveAttribute("aria-label", LEAVE));
+  });
+
   it("a_changed_edit_whose_first_approval_is_unconfirmed_never_closes_as_signed", async () => {
     const asked = counted();
     server.use(stagedWriteState("AWAITING_APPROVAL"));
@@ -1653,6 +1685,20 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
       });
     },
   );
+
+  // DidntSign.jsx draws the name on one line under its own ellipsis, so the
+  // row keeps more of the comment than a line can show.
+  it("a_long_comments_row_keeps_its_words_for_the_rows_own_ellipsis", async () => {
+    const words = "The tide tables were wrong again this morning, so we waited on the slipway for an hour.";
+    counted();
+    const { onLeave } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown) }));
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: words } });
+    fireEvent.click(save());
+    await screen.findByText(NO_WORD_BACK);
+    fireEvent.click(wayOut());
+    await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+    expect((await listDidntSignRows("acct-1"))[0]!.name).toBe(words);
+  });
 });
 
 // CommentEdit.md:183, the same comment's edit prepared somewhere else.

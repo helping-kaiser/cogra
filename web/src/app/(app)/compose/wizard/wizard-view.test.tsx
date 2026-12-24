@@ -573,7 +573,7 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
       "Limit reached for now.",
     );
-    expect(screen.queryByText(/Too many attempts/)).toBeNull();
+    expect(screen.queryByText(/Try again in a little while/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     expect(await screen.findByTestId("wizard-seal-blocked")).toHaveTextContent(
       "Limit reached for now. Signing waits for it.",
