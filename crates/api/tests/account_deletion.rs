@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, payload_codes, transport_code};
 
 const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
     requestAccountDeletion(input: $input) {
@@ -65,20 +65,6 @@ const PREPARE_POST: &str = "mutation($input: PreparePostInput!) {
 /// The 7-day grace (erasure.md §5) and the unopened link's lifetime
 /// (auth.md), as the tests measure them.
 const SEVEN_DAYS_SECS: i64 = 7 * 86_400;
-
-/// The transport-tier code of a refused request.
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
-
-fn codes<'a>(data: &'a Value, operation: &str) -> Vec<&'a str> {
-    data[operation]["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
-}
 
 fn deadline(payload: &Value) -> DateTime<Utc> {
     payload["accountDeletion"]["scheduledFor"]
@@ -378,7 +364,7 @@ async fn deletion_requests_trip_the_account_rate_limit(pool: PgPool) {
     );
     let confirmed = confirm(&rig, &standing, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -450,7 +436,7 @@ async fn the_deletion_mail_carries_the_link_url(pool: PgPool) {
     assert!(!body.contains("paste"), "no paste offer: {body}");
     let confirmed = confirm(&rig, &token, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -470,7 +456,7 @@ async fn a_second_request_supersedes_the_first_with_its_own_choice(pool: PgPool)
 
     let dead = confirm(&rig, &first, None).await;
     assert_eq!(
-        codes(&dead, "confirmAccountDeletion"),
+        payload_codes(&dead["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     let live = confirm(&rig, &second, None).await;
@@ -510,7 +496,7 @@ async fn racing_requests_leave_one_standing(pool: PgPool) {
     assert_eq!(tokens.len(), 2);
     let mut live = 0;
     for token in &tokens {
-        if codes(&confirm(&rig, token, None).await, "confirmAccountDeletion").is_empty() {
+        if payload_codes(&confirm(&rig, token, None).await["confirmAccountDeletion"]).is_empty() {
             live += 1;
         }
     }
@@ -545,7 +531,7 @@ async fn a_request_during_the_grace_changes_nothing(pool: PgPool) {
     assert_eq!(rig.mailer.subjects_for(&alice.email).len(), 1);
     let reopened = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&reopened, "confirmAccountDeletion"),
+        payload_codes(&reopened["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
     assert_eq!(deadline(&reopened["confirmAccountDeletion"]), fixed);
@@ -633,7 +619,7 @@ async fn a_confirmed_deletion_link_stays_valid_through_the_grace(pool: PgPool) {
 
     let reopened = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&reopened, "confirmAccountDeletion"),
+        payload_codes(&reopened["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -736,7 +722,7 @@ async fn a_superseded_deletion_link_is_token_invalid(pool: PgPool) {
 
     let answer = confirm(&rig, &first, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
@@ -755,7 +741,7 @@ async fn a_cancelled_deletion_link_is_token_invalid(pool: PgPool) {
 
     let answer = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
@@ -796,7 +782,7 @@ async fn an_unopened_deletion_link_dies_after_its_ttl(pool: PgPool) {
 
     let answer = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&answer, "confirmAccountDeletion"),
+        payload_codes(&answer["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     let scheduled: Option<DateTime<Utc>> =
@@ -838,14 +824,14 @@ async fn cancel_ends_a_confirmed_deletion_and_kills_its_link(pool: PgPool) {
     assert!(me(&rig, &alice.token).await["accountDeletion"].is_null());
     let dead = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&dead, "confirmAccountDeletion"),
+        payload_codes(&dead["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
 
     let fresh = requested_link(&rig, &alice, None).await;
     let reconfirmed = confirm(&rig, &fresh, None).await;
     assert_eq!(
-        codes(&reconfirmed, "confirmAccountDeletion"),
+        payload_codes(&reconfirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -1024,7 +1010,7 @@ async fn a_registered_unvouched_applicant_takes_the_member_path(pool: PgPool) {
     let link = rig.mailer.latest_token_for(&noa.email);
     let confirmed = confirm(&rig, &link, None).await;
     assert_eq!(
-        codes(&confirmed, "confirmAccountDeletion"),
+        payload_codes(&confirmed["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }
@@ -1140,7 +1126,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         )
         .await;
     assert_eq!(
-        codes(&refreshed, "refreshSession"),
+        payload_codes(&refreshed["refreshSession"]),
         vec!["REFRESH_TOKEN_INVALID"]
     );
     assert!(
@@ -1443,17 +1429,11 @@ async fn the_secret_sweep_takes_ended_deletions_and_keeps_the_standing_one(pool:
         1
     );
     assert_eq!(
-        codes(
-            &confirm(&rig, &superseded, None).await,
-            "confirmAccountDeletion"
-        ),
+        payload_codes(&confirm(&rig, &superseded, None).await["confirmAccountDeletion"]),
         vec!["DELETION_TOKEN_INVALID"]
     );
     assert_eq!(
-        codes(
-            &confirm(&rig, &standing, None).await,
-            "confirmAccountDeletion"
-        ),
+        payload_codes(&confirm(&rig, &standing, None).await["confirmAccountDeletion"]),
         Vec::<&str>::new()
     );
 }

@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, no_errors, transport_code};
 
 const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
     requestAccountDeletion(input: $input) {
@@ -82,14 +82,6 @@ async fn tick(rig: &WireRig) -> Tick {
     )
     .await
     .expect("ticks")
-}
-
-fn no_errors(payload: &Value) {
-    assert_eq!(payload["userErrors"], json!([]), "refused: {payload}");
-}
-
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
 }
 
 /// A member with a session.

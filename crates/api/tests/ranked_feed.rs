@@ -30,8 +30,8 @@ use common::l1::handshake::{
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{self, LandingOrder};
 use postgres_store::{genesis, hashtag, mirror};
-use rig::WireRig;
 use rig::pod::{Mode, StubPod, ranking, search_ranking};
+use rig::{WireRig, error_codes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::BTreeSet;
@@ -352,18 +352,6 @@ fn shipped<'a>(slice: &'a Value, record_id: &str) -> &'a Value {
         .iter()
         .find(|e| e["node"]["id"] == record_id)
         .unwrap_or_else(|| panic!("{record_id} is shipped"))["node"]
-}
-
-fn codes(response: &Value) -> Vec<String> {
-    response["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_string())
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 fn genesis_input() -> GenesisInput {
@@ -890,7 +878,7 @@ async fn slice_gamma_out_of_range_is_bad_input(pool: PgPool) {
         let response = rig
             .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "gamma": gamma }))
             .await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {gamma}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {gamma}");
     }
 }
 
@@ -905,7 +893,7 @@ async fn slice_dust_floor_coarser_than_the_network_is_bad_input(pool: PgPool) {
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "dust": 0.1 }))
         .await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     let at_the_floor = slice(&rig, json!({ "viewer": f.viewer, "dust": 0.0 })).await;
     assert!(at_the_floor["asOfEpoch"].is_i64());
 }
@@ -921,7 +909,7 @@ async fn slice_negative_dust_floor_is_bad_input(pool: PgPool) {
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "dust": -0.1 }))
         .await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
 }
 
 /// A pin names an ingested epoch; one past the cursor or below 0 names
@@ -940,7 +928,7 @@ async fn slice_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
         let response = rig
             .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "asOf": pin }))
             .await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {pin}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {pin}");
     }
 }
 
@@ -958,7 +946,7 @@ async fn slice_records_over_the_page_cap_is_bad_input(pool: PgPool) {
     ] {
         let response = rig.gql_raw(None, SLICE, variables).await;
         assert!(
-            codes(&response).contains(&"BAD_INPUT".to_string()),
+            error_codes(&response).contains(&"BAD_INPUT".to_string()),
             "{response}"
         );
     }
@@ -973,7 +961,7 @@ async fn feed_over_the_window_cap_is_bad_input(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let ids: Vec<Uuid> = (0..101).map(|_| Uuid::new_v4()).collect();
     let response = rig.gql_raw(None, FEED, json!({ "ids": ids })).await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     let ids: Vec<Uuid> = (0..100).map(|_| Uuid::new_v4()).collect();
     let at_the_cap = rig.gql(None, FEED, json!({ "ids": ids })).await;
     assert_eq!(at_the_cap["feed"]["edges"], json!([]));
@@ -996,7 +984,7 @@ async fn a_positive_network_dust_floor_is_refused_loudly(pool: PgPool) {
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer }))
         .await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
 }
 
 /// An unknown id, a keyless account, and an empty mirror all leave
@@ -1562,7 +1550,7 @@ async fn network_parameters_before_the_charter_lands_is_internal(pool: PgPool) {
     drop(conn);
     let (_guard, logs) = Logs::capture();
     let response = rig.gql_raw(None, PARAMETERS, json!({ "keys": null })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"].is_null(), "no row is served: {response}");
     assert!(
         logs.text()
@@ -1740,7 +1728,7 @@ async fn a_malformed_pod_permutation_surfaces_as_internal_and_is_logged(pool: Pg
         pod.set(Mode::Answer(answer.clone()));
         let (_guard, logs) = Logs::capture();
         let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "for {answer}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "for {answer}");
         assert!(response["data"]["feedRanking"].is_null(), "for {answer}");
         assert!(
             logs.text().contains("pod answer malformed"),
@@ -2364,7 +2352,7 @@ async fn ranking_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
         .expect("cursor");
     for pin in [cursor + 1, -1] {
         let response = rank_raw(&rig, None, json!({ "viewer": f.viewer, "asOf": pin })).await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {pin}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {pin}");
     }
     assert!(pod.requests().is_empty());
 }
@@ -2410,7 +2398,7 @@ async fn a_pod_bad_input_surfaces_as_internal_and_is_logged(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(logs.text().contains("a relay bug"), "{}", logs.text());
 }
 
@@ -2438,7 +2426,7 @@ async fn ranking_with_the_ranker_down_is_internal_never_newest(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"]["feedRanking"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -2458,7 +2446,7 @@ async fn ranking_past_the_timeout_is_internal(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(
         logs.text().contains("did not answer within"),
         "{}",
@@ -2499,7 +2487,7 @@ async fn ranking_over_the_in_flight_cap_is_internal(pool: PgPool) {
         )
     });
     for response in [&first, &second, &third] {
-        assert_eq!(codes(response), vec!["INTERNAL"]);
+        assert_eq!(error_codes(response), vec!["INTERNAL"]);
     }
     assert_eq!(
         pod.requests().len(),
@@ -2908,7 +2896,7 @@ async fn ranked_search_without_a_viewer_is_bad_input(pool: PgPool) {
     let (rig, pod) = pod_rig(pool, Mode::Answer(search_ranking(&[]))).await;
     search_fixture(&rig.pool).await;
     let response = search_raw(&rig, json!({ "q": "salt", "order": "RANKED" })).await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     assert!(pod.requests().is_empty());
 }
 
@@ -2941,7 +2929,7 @@ async fn ranked_search_with_the_ranker_down_is_internal(pool: PgPool) {
         json!({ "q": "salt", "order": "RANKED", "viewer": f.viewer }),
     )
     .await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -3525,7 +3513,7 @@ async fn a_malformed_pod_search_answer_is_internal_and_logged(pool: PgPool) {
             json!({ "q": "salt", "order": "RANKED", "viewer": f.viewer }),
         )
         .await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "{response}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "{response}");
         assert!(logs.text().contains("malformed"), "{}", logs.text());
     }
 }
@@ -3786,7 +3774,7 @@ async fn a_trace_read_with_the_ranker_down_is_internal(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = trace_raw(&rig, json!({ "viewer": f.viewer, "target": f.post })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"]["feedTrace"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -4054,7 +4042,7 @@ async fn a_malformed_pod_trace_answer_is_internal_and_logged(pool: PgPool) {
         pod.set(Mode::Answer(answer));
         let (_guard, logs) = Logs::capture();
         let response = trace_raw(&rig, json!({ "viewer": f.viewer, "target": f.post })).await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "{response}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "{response}");
         assert!(logs.text().contains("malformed"), "{}", logs.text());
     }
 }

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, no_errors};
 
 const QUEUE: &str = "query { me { approvalQueue(first: 50) { edges { node { id } } } } }";
 
@@ -41,10 +41,6 @@ const APPROVE: &str = "mutation($input: ApproveApplicantsInput!) {
         userErrors { code field message }
     }
 }";
-
-fn no_errors(payload: &Value) {
-    assert_eq!(payload["userErrors"], json!([]), "refused: {payload}");
-}
 
 struct Member {
     id: Uuid,

@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, TestMailer, WireRig};
+use rig::{MEMBER_PASSWORD, TestMailer, WireRig, payload_codes, transport_code};
 
 /// A corpus that knows exactly one password.
 struct OneBreachedPassword;
@@ -114,19 +114,6 @@ const USER_BY_HANDLE: &str = "query($handle: String!) {
     }
 }";
 
-fn codes<'a>(data: &'a Value, operation: &str) -> Vec<&'a str> {
-    data[operation]["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
-}
-
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
-
 /// One full session — both tokens and the session id.
 struct Login {
     access: String,
@@ -204,7 +191,7 @@ async fn change_password_with_a_wrong_current_password_is_invalid_credentials(po
 
     let refused = change_password(&rig, &token, "not the password", NEW_PASSWORD).await;
     assert_eq!(
-        codes(&refused["data"], "changePassword"),
+        payload_codes(&refused["data"]["changePassword"]),
         vec!["INVALID_CREDENTIALS"]
     );
     assert_eq!(
@@ -228,7 +215,7 @@ async fn change_password_to_a_short_password_is_weak_password(pool: PgPool) {
 
     let refused = change_password(&rig, &token, MEMBER_PASSWORD, "too short").await;
     assert_eq!(
-        codes(&refused["data"], "changePassword"),
+        payload_codes(&refused["data"]["changePassword"]),
         vec!["WEAK_PASSWORD"]
     );
     assert_eq!(
@@ -251,7 +238,7 @@ async fn change_password_to_a_breached_password_is_weak_password(pool: PgPool) {
 
     let refused = change_password(&rig, &token, MEMBER_PASSWORD, BREACHED).await;
     assert_eq!(
-        codes(&refused["data"], "changePassword"),
+        payload_codes(&refused["data"]["changePassword"]),
         vec!["WEAK_PASSWORD"]
     );
     assert_eq!(
@@ -296,7 +283,7 @@ async fn repeated_wrong_current_passwords_trip_the_reauth_rate_limit(pool: PgPoo
     for _ in 0..3 {
         let refused = change_password(&rig, &token, "not the password", NEW_PASSWORD).await;
         assert_eq!(
-            codes(&refused["data"], "changePassword"),
+            payload_codes(&refused["data"]["changePassword"]),
             vec!["INVALID_CREDENTIALS"]
         );
     }
@@ -325,7 +312,7 @@ async fn a_right_current_password_ends_the_reauth_run(pool: PgPool) {
     for _ in 0..2 {
         let refused = change_password(&rig, &token, "not the password", MEMBER_PASSWORD).await;
         assert_eq!(
-            codes(&refused["data"], "changePassword"),
+            payload_codes(&refused["data"]["changePassword"]),
             vec!["INVALID_CREDENTIALS"]
         );
     }
@@ -353,7 +340,7 @@ async fn the_reauth_rate_limit_is_shared_by_change_password_and_request_email_ch
 
     let first = request("not the password").await;
     assert_eq!(
-        codes(&first["data"], "requestEmailChange"),
+        payload_codes(&first["data"]["requestEmailChange"]),
         vec!["INVALID_CREDENTIALS"]
     );
     change_password(&rig, &token, "not the password", NEW_PASSWORD).await;
@@ -409,7 +396,10 @@ async fn change_handle_to_a_held_handle_is_handle_taken(pool: PgPool) {
             json!({ "input": { "handle": "Bob" } }),
         )
         .await;
-    assert_eq!(codes(&refused, "changeHandle"), vec!["HANDLE_TAKEN"]);
+    assert_eq!(
+        payload_codes(&refused["changeHandle"]),
+        vec!["HANDLE_TAKEN"]
+    );
     assert_eq!(
         refused["changeHandle"]["userErrors"][0]["field"],
         json!(["handle"])
@@ -436,7 +426,7 @@ async fn change_handle_with_a_malformed_handle_is_bad_input(pool: PgPool) {
             )
             .await;
         assert_eq!(
-            codes(&refused, "changeHandle"),
+            payload_codes(&refused["changeHandle"]),
             vec!["BAD_INPUT"],
             "{handle}"
         );
@@ -475,7 +465,7 @@ async fn revoke_session_ends_that_session_only(pool: PgPool) {
             json!({ "input": { "session": gone.session } }),
         )
         .await;
-    assert_eq!(codes(&revoked, "revokeSession"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&revoked["revokeSession"]), Vec::<&str>::new());
     assert!(!refreshes(&rig, &gone.refresh).await);
     assert!(refreshes(&rig, &kept.refresh).await);
 
@@ -496,7 +486,7 @@ async fn revoke_session_ends_that_session_only(pool: PgPool) {
             json!({ "input": { "session": Uuid::new_v4() } }),
         )
         .await;
-    assert_eq!(codes(&unknown, "revokeSession"), vec!["NOT_FOUND"]);
+    assert_eq!(payload_codes(&unknown["revokeSession"]), vec!["NOT_FOUND"]);
 }
 
 /// Signing out everywhere else keeps the caller's session and ends every
@@ -636,7 +626,7 @@ async fn set_preferences_saves_the_default_license_and_me_reads_it(pool: PgPool)
         json!({ "defaultLicense": { "attribution": 1.0, "provenance": 0.5 } }),
     )
     .await;
-    assert_eq!(codes(&json!({ "p": saved }), "p"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&saved), Vec::<&str>::new());
     assert_eq!(
         saved["preferences"]["defaultLicense"],
         json!({ "attribution": 1.0, "provenance": 0.5 })
@@ -736,7 +726,7 @@ async fn set_preferences_off_ladder_axis_is_bad_input(pool: PgPool) {
         json!({ "defaultLicense": { "attribution": 0.25, "provenance": 0.0 } }),
     )
     .await;
-    assert_eq!(codes(&json!({ "p": off }), "p"), vec!["BAD_INPUT"]);
+    assert_eq!(payload_codes(&off), vec!["BAD_INPUT"]);
     assert_eq!(
         off["userErrors"][0]["field"],
         json!(["defaultLicense", "attribution"])
@@ -813,7 +803,7 @@ async fn set_preferences_filter_level_zero_unveils_and_null_restores(pool: PgPoo
         json!({ "contentFilteringSeverityLevel": 0 }),
     )
     .await;
-    assert_eq!(codes(&json!({ "p": on }), "p"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&on), Vec::<&str>::new());
     assert_eq!(on["preferences"]["contentFilteringSeverityLevel"], json!(0));
     assert_eq!(
         preferences(&rig, &phone).await["contentFilteringSeverityLevel"],
@@ -826,7 +816,7 @@ async fn set_preferences_filter_level_zero_unveils_and_null_restores(pool: PgPoo
         json!({ "contentFilteringSeverityLevel": null }),
     )
     .await;
-    assert_eq!(codes(&json!({ "p": off }), "p"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&off), Vec::<&str>::new());
     assert!(off["preferences"]["contentFilteringSeverityLevel"].is_null());
     assert!(preferences(&rig, &browser).await["contentFilteringSeverityLevel"].is_null());
 }

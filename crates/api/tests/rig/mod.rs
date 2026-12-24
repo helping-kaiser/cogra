@@ -251,6 +251,44 @@ pub async fn body_json(response: axum::response::Response) -> serde_json::Value 
     serde_json::from_slice(&bytes).expect("json body")
 }
 
+/// The transport-tier code of a refused request.
+pub fn transport_code(response: &serde_json::Value) -> Option<&str> {
+    response["errors"][0]["extensions"]["code"].as_str()
+}
+
+/// Every transport-tier code of a response, empty when it carries no
+/// errors.
+pub fn error_codes(response: &serde_json::Value) -> Vec<String> {
+    response["errors"]
+        .as_array()
+        .map(|errors| {
+            errors
+                .iter()
+                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The user-error codes one mutation's payload answers with.
+pub fn payload_codes(payload: &serde_json::Value) -> Vec<&str> {
+    payload["userErrors"]
+        .as_array()
+        .expect("userErrors")
+        .iter()
+        .map(|e| e["code"].as_str().expect("code"))
+        .collect()
+}
+
+/// Asserts a mutation's payload refused nothing.
+pub fn no_errors(payload: &serde_json::Value) {
+    assert_eq!(
+        payload["userErrors"],
+        serde_json::json!([]),
+        "refused: {payload}"
+    );
+}
+
 /// A device's-eye client of the whole HTTP surface: the router over a
 /// throwaway database, the stand-in behind it for epoch control, and the
 /// inbox the mailer writes to. Every request goes through the real

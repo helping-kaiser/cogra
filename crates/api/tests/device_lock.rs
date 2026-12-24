@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, payload_codes, transport_code};
 
 const NEW_PASSWORD: &str = "another strong password";
 
@@ -47,15 +47,6 @@ fn reauth_rig(pool: PgPool) -> WireRig {
     WireRig::new(pool, limits)
 }
 
-fn codes<'a>(data: &'a Value, operation: &str) -> Vec<&'a str> {
-    data[operation]["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code"))
-        .collect()
-}
-
 fn fields(data: &Value, operation: &str) -> Vec<Value> {
     data[operation]["userErrors"]
         .as_array()
@@ -63,10 +54,6 @@ fn fields(data: &Value, operation: &str) -> Vec<Value> {
         .iter()
         .map(|e| e["field"].clone())
         .collect()
-}
-
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
 }
 
 /// A lock the device now holds: its id and secret, as the wire carries
@@ -78,7 +65,7 @@ struct Held {
 
 async fn issue(rig: &WireRig, token: &str) -> Held {
     let data = rig.gql(Some(token), ISSUE, json!({})).await;
-    assert_eq!(codes(&data, "issueDeviceLock"), Vec::<&str>::new());
+    assert_eq!(payload_codes(&data["issueDeviceLock"]), Vec::<&str>::new());
     let lock = &data["issueDeviceLock"]["lock"];
     Held {
         id: lock["id"].as_str().expect("id").to_string(),
@@ -324,7 +311,7 @@ async fn a_wrong_password_never_releases_and_is_invalid_credentials(pool: PgPool
     let refused = release(&rig, &token, &held.id, "not the password").await;
     let data = &refused["data"];
     assert_eq!(
-        codes(data, "releaseDeviceLock"),
+        payload_codes(&data["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     assert_eq!(fields(data, "releaseDeviceLock"), vec![json!(["password"])]);
@@ -365,7 +352,7 @@ async fn the_old_password_cannot_release_after_a_reset(pool: PgPool) {
     let (fresh, _) = log_in_whole(&rig, "alice@example.com", NEW_PASSWORD).await;
     let old = release(&rig, &fresh, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&old["data"], "releaseDeviceLock"),
+        payload_codes(&old["data"]["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let new = release(&rig, &fresh, &held.id, NEW_PASSWORD).await;
@@ -397,7 +384,7 @@ async fn the_old_password_cannot_release_after_a_change_elsewhere(pool: PgPool) 
     let (fresh, _) = log_in_whole(&rig, "alice@example.com", NEW_PASSWORD).await;
     let old = release(&rig, &fresh, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&old["data"], "releaseDeviceLock"),
+        payload_codes(&old["data"]["releaseDeviceLock"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let new = release(&rig, &fresh, &held.id, NEW_PASSWORD).await;
@@ -420,7 +407,7 @@ async fn another_accounts_lock_is_not_found(pool: PgPool) {
 
     let refused = release(&rig, &bob, &held.id, MEMBER_PASSWORD).await;
     let data = &refused["data"];
-    assert_eq!(codes(data, "releaseDeviceLock"), vec!["NOT_FOUND"]);
+    assert_eq!(payload_codes(&data["releaseDeviceLock"]), vec!["NOT_FOUND"]);
     assert_eq!(fields(data, "releaseDeviceLock"), vec![json!(["lock"])]);
     assert!(data["releaseDeviceLock"]["secret"].is_null());
 }
@@ -439,7 +426,7 @@ async fn a_discarded_lock_is_not_found(pool: PgPool) {
     discard(&rig, &token, &held.id).await;
     let refused = release(&rig, &token, &held.id, MEMBER_PASSWORD).await;
     assert_eq!(
-        codes(&refused["data"], "releaseDeviceLock"),
+        payload_codes(&refused["data"]["releaseDeviceLock"]),
         vec!["NOT_FOUND"]
     );
 }
@@ -463,7 +450,7 @@ async fn an_unknown_lock_with_a_wrong_password_is_invalid_credentials_not_not_fo
     for lock in [alices.id, bobs.id, Uuid::new_v4().to_string()] {
         let refused = release(&rig, &alice, &lock, "not the password").await;
         assert_eq!(
-            codes(&refused["data"], "releaseDeviceLock"),
+            payload_codes(&refused["data"]["releaseDeviceLock"]),
             vec!["INVALID_CREDENTIALS"],
             "{lock}"
         );
@@ -510,7 +497,7 @@ async fn wrong_release_passwords_spend_the_reauth_rate_limit(pool: PgPool) {
     for _ in 0..3 {
         let refused = release(&rig, &token, &held.id, "not the password").await;
         assert_eq!(
-            codes(&refused["data"], "releaseDeviceLock"),
+            payload_codes(&refused["data"]["releaseDeviceLock"]),
             vec!["INVALID_CREDENTIALS"]
         );
     }
@@ -543,7 +530,7 @@ async fn the_reauth_rate_limit_is_shared_by_release_and_change_password(pool: Pg
         )
         .await;
     assert_eq!(
-        codes(&wrong_change, "changePassword"),
+        payload_codes(&wrong_change["changePassword"]),
         vec!["INVALID_CREDENTIALS"]
     );
     let blocked = release(&rig, &alice, &held.id, MEMBER_PASSWORD).await;
@@ -580,7 +567,10 @@ async fn discarding_a_lock_is_idempotent_and_silent_for_unknown_ids(pool: PgPool
     for lock in [&held.id, &held.id, &unknown] {
         let answer = discard(&rig, &token, lock).await;
         assert_eq!(answer["discardDeviceLock"]["ok"], json!(true));
-        assert_eq!(codes(&answer, "discardDeviceLock"), Vec::<&str>::new());
+        assert_eq!(
+            payload_codes(&answer["discardDeviceLock"]),
+            Vec::<&str>::new()
+        );
     }
     assert_eq!(lock_rows(&rig.pool, alice).await, 0);
 }
@@ -690,7 +680,7 @@ async fn session_revocations_never_touch_device_locks(pool: PgPool) {
         )
         .await;
     assert_eq!(
-        codes(&replay, "refreshSession"),
+        payload_codes(&replay["refreshSession"]),
         vec!["REFRESH_TOKEN_INVALID"]
     );
     let reused: bool = sqlx::query_scalar(

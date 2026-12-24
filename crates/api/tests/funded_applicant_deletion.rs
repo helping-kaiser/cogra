@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, transport_code};
 
 const DELETE_APPLICANT: &str = "mutation {
     deleteApplicantAccount { ok userErrors { code field } }
@@ -29,10 +29,6 @@ const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
     requestAccountDeletion(input: $input) { userErrors { code field } }
 }";
 const PATH: &str = "query { me { deletionPath } }";
-
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
 
 struct Member {
     id: Uuid,

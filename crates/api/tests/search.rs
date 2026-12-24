@@ -22,7 +22,7 @@ use common::l1::handshake::{
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{self, LandingOrder};
 use postgres_store::{genesis, hashtag, mirror};
-use rig::WireRig;
+use rig::{WireRig, error_codes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -153,18 +153,6 @@ fn names(connection: &Value) -> Vec<String> {
             format!("{kind}:{name}")
         })
         .collect()
-}
-
-fn codes(response: &Value) -> Vec<String> {
-    response["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_string())
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 /// A person is found by their handle and by their display name by word —
@@ -1185,7 +1173,7 @@ async fn search_with_a_malformed_cursor_is_bad_input(pool: PgPool) {
                     json!({ "query": "salt", arg: 5, direction: cursor }),
                 )
                 .await;
-            assert_eq!(codes(&refused), vec!["BAD_INPUT"], "{refused}");
+            assert_eq!(error_codes(&refused), vec!["BAD_INPUT"], "{refused}");
         }
     }
 }
@@ -1204,7 +1192,11 @@ async fn search_with_conflicting_page_args_is_bad_input(pool: PgPool) {
         json!({ "query": "salt", "last": -1 }),
     ] {
         let refused = rig.gql_raw(None, SEARCH, variables.clone()).await;
-        assert_eq!(codes(&refused), vec!["BAD_INPUT"], "{variables}: {refused}");
+        assert_eq!(
+            error_codes(&refused),
+            vec!["BAD_INPUT"],
+            "{variables}: {refused}"
+        );
     }
 }
 
@@ -1223,7 +1215,7 @@ async fn search_with_an_over_long_query_is_bad_input(pool: PgPool) {
     let refused = rig
         .gql_raw(None, SEARCH, json!({ "query": format!("{at_cap}s") }))
         .await;
-    assert_eq!(codes(&refused), vec!["BAD_INPUT"], "{refused}");
+    assert_eq!(error_codes(&refused), vec!["BAD_INPUT"], "{refused}");
 }
 
 /// The finder rides the matcher: a person comes up by a prefix of their
