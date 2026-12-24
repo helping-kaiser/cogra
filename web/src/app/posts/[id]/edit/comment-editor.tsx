@@ -412,6 +412,8 @@ function LoadedCommentEditor({
   // stands only once React has drawn it, after the key's read, and a second press
   // before that would sign a second edit.
   const pressing = useRef(false);
+  // The count the footer read at the press, which a held press signs or drops (CommentEdit.md:91).
+  const pressedCount = useRef(0);
   // The same comment's edit was prepared somewhere else (CommentEdit.md:183).
   const [elsewhere, setElsewhere] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -1078,18 +1080,29 @@ function LoadedCommentEditor({
   // face in it is the author's until Next sends it up or the arrow lets it go.
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(() => {
+      if (count === pressedCount.current) {
+        void submit();
+        return;
+      }
+      // The author changed the batch inside the hold: what the footer reads now
+      // was never pressed, so nothing is prepared and nothing open closes.
+      setHeld(false);
+      setCountChanged(true);
+    }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts and the crop are what release it.
+    // trigger, the upload counts and the crop are what release it, and the
+    // count is what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads, count]);
 
   const press = () => {
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && !signable()) return;
+    pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
     setFailedLine(null);

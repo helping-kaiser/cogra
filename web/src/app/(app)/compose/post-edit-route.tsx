@@ -275,6 +275,8 @@ export function PostEditRoute({
   // stands only once React has drawn it, after the key's read, and a second press
   // before that would sign a second edit.
   const pressing = useRef(false);
+  // The count the footer read at the press, which a held press signs or drops (EditCompose.md:97).
+  const pressedCount = useRef(0);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [sheet, setSheet] = useState<"acts" | "pictures" | "sensitive" | "backing" | null>(null);
@@ -924,12 +926,22 @@ export function PostEditRoute({
   // them up or the arrow lets them go.
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(() => {
+      if (count === pressedCount.current) {
+        void submit();
+        return;
+      }
+      // The author changed the batch inside the hold: what the footer reads now
+      // was never pressed, so nothing is prepared and nothing open closes.
+      setHeld(false);
+      setCountChanged(true);
+    }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts and the crop are what release it.
+    // trigger, the upload counts and the crop are what release it, and the
+    // count is what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads, count]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
@@ -960,6 +972,7 @@ export function PostEditRoute({
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
+    pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
