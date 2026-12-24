@@ -3214,20 +3214,18 @@ describe("PostEditRoute — the approval got no word back (EditCompose.md:85)", 
   // Untaken, and nothing left to sign: the edit stands free and nothing is prepared.
   it("an_expired_signing_whose_change_was_undone_frees_the_edit_and_prepares_nothing", async () => {
     preparedTwo();
-    let answer: (() => void) | null = null;
-    const signStaged = vi.fn(
-      (staged: { id: string }) =>
-        new Promise<Awaited<ReturnType<typeof outcomeUnknown>>>((resolve) => {
-          answer = () => void outcomeUnknown(staged).then(resolve);
-        }),
-    );
+    const signStaged = vi.fn(outcomeUnknown);
     const signAgain = vi.fn(async (ids: readonly string[]) => ids.map((id) => refusedAs(id, "STAGED_WRITE_EXPIRED")));
-    draw({ signer: fakeWriteSigner({ signStaged, signAgain }) });
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    draw({ store, signer: fakeWriteSigner({ signStaged, signAgain }) });
     await citeAlone();
+    // Undone while the press still reads the key, the form not yet locked: the
+    // press signs what stood as it was made.
+    const key = holdKeyRead(store);
     fireEvent.click(sign());
-    await waitFor(() => expect(answer).not.toBeNull());
+    await waitFor(() => expect(key.asked()).toBeGreaterThan(0));
     fireEvent.click(screen.getByTestId("postEdit.references.stagedReference.remove"));
-    answer!();
+    await act(() => key.answer());
     await screen.findByText(NO_WORD_BACK);
     server.use(stagedWriteState("EXPIRED"));
     fireEvent.click(screen.getByText("Retry"));
