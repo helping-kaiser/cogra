@@ -120,8 +120,8 @@ data class InvitesUiState(
     /** The reader is not a member: Invites never stands for them (ProfileApplicant.md:18). */
     val notMember: Boolean = false,
     val revoking: String? = null,
-    /** The link whose Revoke did not go through: the line stands last on its card (Invites.md:109). */
-    val revokeFailedOn: String? = null,
+    /** The links whose Revoke did not go through: each its own line, last on its card (Invites.md:109, :111). */
+    val revokeFailedOn: Set<String> = emptySet(),
     val sheet: InviteSheetState? = null,
     val closing: ClosingState? = null,
     /** The application whose approval pad is up. */
@@ -141,7 +141,7 @@ data class InvitesUiState(
     val links: List<InviteLinkInfo> get() = liveLinks(read?.links.orEmpty())
 
     /** Whether the Revoke of link [id] did not go through: its line stands on that card (Invites.md:109). */
-    fun revokeFailed(id: String): Boolean = revokeFailedOn == id
+    fun revokeFailed(id: String): Boolean = id in revokeFailedOn
 
     /** Everyone the reader vouched in, newest first (Invites.md:11). */
     val people: List<LetInPerson> get() = read?.people.orEmpty()
@@ -395,13 +395,13 @@ class InvitesViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             revoking = null,
-                            revokeFailedOn = it.revokeFailedOn.takeIf { failed -> failed != link.id },
+                            revokeFailedOn = it.revokeFailedOn - link.id,
                             snack = InvitesSnack.Revoked,
                             focusAfter = FocusAfter(FocusAfter.Section.LINK, index),
                         )
                     }
                 }
-                else -> _state.update { it.copy(revoking = null, revokeFailedOn = link.id) }
+                else -> _state.update { it.copy(revoking = null, revokeFailedOn = it.revokeFailedOn + link.id) }
             }
         }
     }

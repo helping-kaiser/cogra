@@ -291,7 +291,7 @@ class InvitesScreenTest {
         val other = liveLink.copy(id = "other-link")
         val revoked = mutableListOf<String>()
         render(
-            read(links = listOf(liveLink, other)).copy(revokeFailedOn = liveLink.id),
+            read(links = listOf(liveLink, other)).copy(revokeFailedOn = setOf(liveLink.id)),
             actions = InvitesActions(onRevoke = { revoked += it.id }),
         )
         compose.onAllNodesWithText("That didn't go through.", useUnmergedTree = true).assertCountEquals(1)
