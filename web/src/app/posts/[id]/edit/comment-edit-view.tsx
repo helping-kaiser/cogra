@@ -113,6 +113,7 @@ import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import { unlandedCitationLine } from "@/app/(app)/compose/wizard/seal-step";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { EmptyState } from "@/lib/ui/empty-state";
 import { SCREEN_LAYER, SCREEN_LAYER_STILL } from "@/lib/ui2/screen-layer";
 
 /** The registered comment edit (`commentEdit`), and the parts its blocks hang off. */
@@ -143,6 +144,8 @@ export function CommentEditWaiting({
   onRetry: () => void;
   onLeave: () => void;
 }) {
+  // The edit's own hold on the surface beneath (`CommentEditView`), from the start.
+  useCoversSurface(true, "suspend");
   return (
     <div
       data-testid="comment-edit"
@@ -172,6 +175,29 @@ export function CommentEditWaiting({
             </Button>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * THE COMMENT IS NOT THERE (CommentNotFound.md): the server answered, and the
+ * answer was no. The back arrow alone over the one calm line, never the
+ * failure voice, with nothing that retries.
+ */
+export function CommentEditNotFound({ onLeave }: { onLeave: () => void }) {
+  useCoversSurface(true, "suspend");
+  return (
+    <div
+      data-testid="comment-edit"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit comment"
+      className={`${SCREEN_LAYER_STILL} z-40 flex flex-col bg-surface text-on-surface`}
+    >
+      <HeaderBar backLabel="Back to the thread" onBack={onLeave} />
+      <div className="flex flex-col px-6 py-2">
+        <EmptyState title="This comment doesn't exist." testId="comment-edit-not-found" />
       </div>
     </div>
   );
@@ -826,6 +852,7 @@ export function CommentEditView({
                 fieldErrors={tagErrors}
                 testIdPrefix="comment-edit"
                 edit="comment"
+                locked={busy || locked}
                 onOpenPicker={onOpenTagPicker}
                 node={part(NODE, "tags")}
                 after={withdrawnTags(loadedTags, tags).map((tag) => (
@@ -847,6 +874,7 @@ export function CommentEditView({
                 cap={null}
                 testIdPrefix="comment-edit"
                 edit="comment"
+                locked={busy || locked}
                 pairs="sheet"
                 onOpenPicker={onOpenReferencePicker}
                 node={part(NODE, "references")}

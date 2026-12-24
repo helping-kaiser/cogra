@@ -105,6 +105,13 @@ data class TargetStance(
     val standingPending: Boolean = false,
     /** Where [pick] leaves the bundle; null while the fold is in flight. */
     val landing: StanceProjection? = null,
+    /**
+     * What [landing] read as, an empty sign or not, when its pick was taken; null
+     * before. The sums move with the signature and the pad closes only once the kept
+     * pick's landing is stored: the line stays the one that was signed meanwhile,
+     * never read against sums that already count it.
+     */
+    val landedEmpty: Boolean? = null,
     val busy: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -170,17 +177,65 @@ data class TargetStance(
 private fun TargetStance.landingFor(pick: StancePair): StanceProjection? =
     standingRaw?.let { localLanding(it, pick) }
 
-/** The same fold against freshly read sums, for a pad that is open. */
-private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? =
-    if (pad == PadMode.CLOSED) null else localLanding(raw, pick)
+/** The same fold against freshly read sums, for a pad that is open; a pick already taken keeps its own. */
+private fun TargetStance.landingForRaw(raw: StancePair): StanceProjection? = when {
+    pad == PadMode.CLOSED -> null
+    landedEmpty != null -> landing
+    else -> localLanding(raw, pick)
+}
+
+/** The sums with [pick] on top, as its taken signature leaves them. */
+private fun TargetStance.withPending(pick: StancePair): TargetStance {
+    val raw = standingRaw ?: return this
+    // Added as the decimals they denote, as the server adds them (Exact.kt): in
+    // doubles 0.10 + 0.20 - 0.30 is not nothing, and would sign with no dialog.
+    val sum = StancePair(
+        exactSum(listOf(raw.pDirected, pick.pDirected)),
+        exactSum(listOf(raw.pInterest, pick.pInterest)),
+    )
+    val landed = localLanding(sum, StancePair.Origin)
+    return copy(
+        standing = landed.net,
+        standingRaw = sum,
+        standingRecords = standingRecords + 1,
+        // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
+        // record — this pick — said something. An empty sign never severs.
+        standingSevered = landed.severance && !(pick.pDirected == 0.0 && pick.pInterest == 0.0),
+        standingPending = true,
+    )
+}
 
 /** A signing on this target is waiting for its answer, by the pad, the row or a dialog over it. */
 private val TargetStance.signing: Boolean
     get() = busy || severance?.working == true || emptySign?.working == true
 
+/** The pick that signs right now, on the pad, the row or in a dialog; null for none, or a walk-back's batch. */
+private val TargetStance.signingPick: StancePair?
+    get() = sent.takeIf { busy }
+        ?: emptySign?.takeIf { it.working }?.pick
+        ?: severance?.takeIf { it.working }?.pick
+
 /** A dialog of this target stands open, working or not. */
 private val TargetStance.asking: Boolean
     get() = severance != null || emptySign != null
+
+/** A pick's fault stands: a press of it is its Retry; over an unread walk-back's it is a new act. */
+private val TargetStance.pickFailed: Boolean
+    get() = failed && !walkBackUnread
+
+/**
+ * Whether a press of [pick] is that fault's Retry, on the pad with whatever pick it shows
+ * or on the row with the pick that was sent (RowSigning.md:41 "the same hold"). A hold
+ * over another pick's fault is an act of its own.
+ */
+private fun TargetStance.retries(pick: StancePair): Boolean =
+    pickFailed && (pad != PadMode.CLOSED || pick == (sent ?: StancePair.TapDefault))
+
+private fun Outcome<*>.saidNo(): Boolean = faultAsAnswer() is Outcome.Refused
+
+/** The write rule refused this result (`WRITE_RULE_CODES`): a notice, not a fault. */
+private fun WriteResult.rateLimited(): Boolean =
+    this is WriteResult.Refused && errors.any { it.code in WRITE_RULE_CODES }
 
 /** What a press is still reading for before its dialog can open. */
 private enum class AskKind { WALK_BACK, PICK_AT_ZERO }
@@ -278,6 +333,11 @@ data class SeveranceState(
      * Retry, whatever the pad's pick became since; null on the route.
      */
     val pick: StancePair? = null,
+    /**
+     * The press that asked was the Retry of a pick's fault, and so is this dialog's
+     * confirm: the attempt that fault stands for is asked first (PadFailed.md:57).
+     */
+    val retries: Boolean = false,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -290,6 +350,8 @@ data class SeveranceState(
 data class EmptySignState(
     /** The empty pick that asked: what `Set it anyway` and its Retry sign, as [SeveranceState.pick]. */
     val pick: StancePair = StancePair.Origin,
+    /** Asked by the Retry of a pick's fault, as [SeveranceState.retries]. */
+    val retries: Boolean = false,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -425,6 +487,13 @@ class StanceViewModel @Inject constructor(
 
     /** Which answer about a target's sums is the newest; asked by every read and told of every signing. */
     private val sums = SumsClock()
+
+    /**
+     * How many acts of each target were taken here. ONLY THE NEWEST ACT'S LINE IS
+     * SAID: the snackbar's words are where the reader stands, or that nothing does,
+     * and an older act whose read answers late no longer knows (SeveranceConfirm.md:31).
+     */
+    private val acts = mutableMapOf<StanceTarget, Long>()
 
     /** The settling targets this holder has already re-read. */
     private val settled = mutableSetOf<StanceTarget>()
@@ -716,7 +785,7 @@ class StanceViewModel @Inject constructor(
      *
      * While an act of the target signs, its wait for the standing included,
      * nothing of it is free to change (NetworkError.md:11): the pick stays the
-     * pressed one, though the alternates' inputs stay live.
+     * pressed one, and the alternates' inputs take nothing.
      */
     fun onPick(target: StanceTarget, pick: StancePair) {
         val entry = _state.value.targets[target] ?: return
@@ -773,16 +842,21 @@ class StanceViewModel @Inject constructor(
     /**
      * Opens [target]'s considered route at the default — or HOLDING THE KEPT
      * PICK where one waits (PadKeyAbsent.md:29, VouchBack.md:40) — and asks
-     * whether the reader still borrows a view.
+     * whether the reader still borrows a view. Over an act of the target that is
+     * signing it holds that act's pick: it is the one that signs, and the one the
+     * Retry signs if it does not go through (PadFailed.md:15).
      */
     private fun open(target: StanceTarget, mode: PadMode) {
-        val at = keptFor(target)?.pick ?: StancePair.TapDefault
+        val at = _state.value.targets[target]?.signingPick
+            ?: keptFor(target)?.pick
+            ?: StancePair.TapDefault
         dropAsk(target)
         update(target) {
             it.copy(
                 pad = mode,
                 pick = at,
                 landing = it.landingFor(at),
+                landedEmpty = null,
                 failed = false,
                 refused = false,
                 writeRule = false,
@@ -848,8 +922,10 @@ class StanceViewModel @Inject constructor(
             when {
                 // Another account is active: nothing ran, the control stands as it was.
                 !held -> update(target) { it.faultOf(before) }
-                _state.value.targets[target]?.standingRead != true ->
+                _state.value.targets[target]?.standingRead != true -> {
+                    if (!before.retries(pick)) signing.forget(StanceSlot.Pick(target))
                     fail(target, Signed.Failed(refused = answer.saidNo()))
+                }
                 else -> signChecked(target, pick, before)
             }
         }
@@ -888,7 +964,7 @@ class StanceViewModel @Inject constructor(
     ) {
         val entry = _state.value.targets[target] ?: return
         if (isEmptySign(landing, entry.standingRecords, entry.standingSevered)) {
-            update(target) { it.copy(emptySign = EmptySignState(pick = pick)) }
+            update(target) { it.copy(emptySign = EmptySignState(pick, retries = (before ?: entry).retries(pick))) }
         } else {
             openSeverance(target, pick, before)
         }
@@ -913,7 +989,7 @@ class StanceViewModel @Inject constructor(
         // The empty sign is a pick: its Retry asks the pick slot's attempt
         // (EmptySignConfirm.md:35 "Set it anyway reads Retry").
         pressed {
-            when (val signed = sign(target, open.pick, retrying = open.failed)) {
+            when (val signed = sign(target, open.pick, retrying = open.failed || open.retries)) {
                 Signed.Done -> taken(target, open.pick)
                 is Signed.Landed -> taken(target, signed.first)
                 // The write rule's no is a notice (EmptySignConfirm.md, round 21):
@@ -990,7 +1066,7 @@ class StanceViewModel @Inject constructor(
 
     /** The walk-back dialog reached by a pick signs that one pick, through the pick's slot. */
     private fun confirmPickAtZero(target: StanceTarget, pick: StancePair, open: SeveranceState) = pressed {
-        when (val signed = sign(target, pick, retrying = open.failed)) {
+        when (val signed = sign(target, pick, retrying = open.failed || open.retries)) {
             Signed.Done -> taken(target, pick)
             is Signed.Landed -> taken(target, signed.first)
             Signed.WriteRule -> severanceWriteRule(target)
@@ -1007,6 +1083,7 @@ class StanceViewModel @Inject constructor(
     /** The explicit walk-back taken: the pad closes, and the snackbar counts what it signed. */
     private suspend fun walkedBackAll(target: StanceTarget, quote: SeveranceQuote) {
         announce()
+        newestAct(target)
         showPendingWalkBack(target, quote)
         update(target) {
             it.copy(
@@ -1017,6 +1094,8 @@ class StanceViewModel @Inject constructor(
                 // `Signed 3 things, still settling. You've walked …
                 // back to nothing.` (SeveranceConfirm.md).
                 walkedBack = quote.records,
+                // A pick's line still waiting to be said was true before this act only.
+                confirmation = null,
             )
         }
         readStanding(target)
@@ -1025,13 +1104,13 @@ class StanceViewModel @Inject constructor(
     /**
      * The raw sums go to nothing with the walk-back's signature, as a pick's move
      * with its own ([showPendingStanding]): the next pick is checked against them,
-     * and the read after it may never answer.
+     * and the read after it may never answer. A standing never read goes there too:
+     * the walk-back netted whatever stood (SeveranceConfirm.md:31).
      */
     private fun showPendingWalkBack(target: StanceTarget, quote: SeveranceQuote) {
         sums.moved(target)
         val records = quote.bundleRecords + quote.records
         update(target) {
-            if (it.standingRaw == null) return@update it
             it.copy(
                 standing = StancePair.Origin.takeIf { _ -> records > 0 },
                 standingRaw = StancePair.Origin,
@@ -1116,12 +1195,14 @@ class StanceViewModel @Inject constructor(
         viewModelScope.launch {
             val outcome = stances.severanceQuote(target)
             if (!stillAsked(target, ask)) return@launch
+            val retries = pick != null && ask.before.retries(pick)
+            if (pick != null && !retries && outcome !is Outcome.Success) signing.forget(StanceSlot.Pick(target))
             when (outcome) {
                 is Outcome.Success -> update(target) {
                     // The unread quote's fault is answered; a pick's own stands under
                     // the dialog, untouched (PadFailed.md:27).
                     it.copy(
-                        severance = SeveranceState(outcome.value, fromPick = pick != null, pick = pick),
+                        severance = SeveranceState(outcome.value, pick != null, pick, retries),
                         failed = it.failed && !it.walkBackUnread,
                     )
                 }
@@ -1150,9 +1231,9 @@ class StanceViewModel @Inject constructor(
         val entry = _state.value.targets[target] ?: TargetStance()
         if (entry.busy) return
         val found = before ?: entry
-        // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41);
-        // over an unread walk-back's it is a new act.
-        val retrying = found.failed && !found.walkBackUnread
+        // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41).
+        val retrying = found.pickFailed
+        if (!found.retries(pick)) signing.forget(StanceSlot.Pick(target))
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
@@ -1234,10 +1315,6 @@ class StanceViewModel @Inject constructor(
         return Staging.Staged(graphId, stances.prepareStance(target, pick).orStop { return it }, expected)
     }
 
-    /** The write rule refused this result (`WRITE_RULE_CODES`): a notice, not a fault. */
-    private fun WriteResult.rateLimited(): Boolean =
-        this is WriteResult.Refused && errors.any { it.code in WRITE_RULE_CODES }
-
     /**
      * THE SIGNATURE IS TAKEN — and only now does the opinion move (the
      * failure pack: signed acts are pessimistic; StanceControl.jsx "The
@@ -1249,6 +1326,7 @@ class StanceViewModel @Inject constructor(
      */
     private suspend fun taken(target: StanceTarget, pick: StancePair) {
         announce()
+        val act = newestAct(target)
         // Before anything suspends: a read asked from here on counts the pick itself.
         showPendingStanding(target, pick)
         // A kept vouch-back signed through its own pad is kept no longer
@@ -1261,10 +1339,14 @@ class StanceViewModel @Inject constructor(
                 failed = false,
                 refused = false,
                 needsKey = false,
+                // An older act's line that is still waiting to be said was true before this one only.
+                confirmation = null,
+                walkedBack = null,
                 taken = true,
                 pad = PadMode.CLOSED,
                 pick = StancePair.Origin,
                 landing = null,
+                landedEmpty = null,
                 severance = null,
                 emptySign = null,
             )
@@ -1272,15 +1354,20 @@ class StanceViewModel @Inject constructor(
         readStanding(target)
         // A pick that walked the bundle back confirms as the walk-back it was,
         // one thing signed; everything else — an empty sign's (0, 0) included
-        // — is the ordinary `Current opinion` line.
+        // — is the ordinary `Current opinion` line. A later act taken while the read
+        // was out has said, or will say, its own.
+        if (acts[target] != act) return
         update(target) {
             if (it.standingSevered) {
-                it.copy(walkedBack = 1)
+                it.copy(walkedBack = 1, confirmation = null)
             } else {
-                it.copy(confirmation = it.standing ?: pick)
+                it.copy(confirmation = it.standing ?: pick, walkedBack = null)
             }
         }
     }
+
+    /** One more act of [target] was taken: its number, the newest until the next ([acts]). */
+    private fun newestAct(target: StanceTarget): Long = ((acts[target] ?: 0L) + 1).also { acts[target] = it }
 
     /**
      * Shows where [pick] leaves the bundle as the standing, the moment its
@@ -1298,27 +1385,12 @@ class StanceViewModel @Inject constructor(
     private fun showPendingStanding(target: StanceTarget, pick: StancePair) {
         sums.moved(target)
         val counted = sums.maybeCounted(target)
-        update(target) { it.withPending(pick).copy(standingRead = it.standingRead && !counted) }
-    }
-
-    private fun TargetStance.withPending(pick: StancePair): TargetStance {
-        val raw = standingRaw ?: return this
-        // Added as the decimals they denote, as the server adds them (Exact.kt): in
-        // doubles 0.10 + 0.20 - 0.30 is not nothing, and would sign with no dialog.
-        val sum = StancePair(
-            exactSum(listOf(raw.pDirected, pick.pDirected)),
-            exactSum(listOf(raw.pInterest, pick.pInterest)),
-        )
-        val landed = localLanding(sum, StancePair.Origin)
-        return copy(
-            standing = landed.net,
-            standingRaw = sum,
-            standingRecords = standingRecords + 1,
-            // `StanceBundle.severed`'s own rule: at (0, 0), and the newest
-            // record — this pick — said something. An empty sign never severs.
-            standingSevered = landed.severance && !(pick.pDirected == 0.0 && pick.pInterest == 0.0),
-            standingPending = true,
-        )
+        update(target) {
+            it.withPending(pick).copy(
+                standingRead = it.standingRead && !counted,
+                landedEmpty = it.landing?.let { line -> isEmptySign(line, it.standingRecords, it.standingSevered) },
+            )
+        }
     }
 
     /**
@@ -1356,8 +1428,6 @@ class StanceViewModel @Inject constructor(
         }
         return outcome
     }
-
-    private fun Outcome<*>.saidNo(): Boolean = faultAsAnswer() is Outcome.Refused
 
     // The pad is left where it was: a hold that failed must not conjure a
     // pad the reader never asked for, and an open pad keeps its place.
