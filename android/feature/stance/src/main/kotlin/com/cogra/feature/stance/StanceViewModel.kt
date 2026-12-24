@@ -219,6 +219,10 @@ private val TargetStance.signingPick: StancePair?
 private val TargetStance.asking: Boolean
     get() = severance != null || emptySign != null
 
+/** A pick's fault stands: a press of it is its Retry; over an unread walk-back's it is a new act. */
+private val TargetStance.pickFailed: Boolean
+    get() = failed && !walkBackUnread
+
 /** What a press is still reading for before its dialog can open. */
 private enum class AskKind { WALK_BACK, PICK_AT_ZERO }
 
@@ -315,6 +319,11 @@ data class SeveranceState(
      * Retry, whatever the pad's pick became since; null on the route.
      */
     val pick: StancePair? = null,
+    /**
+     * The press that asked was the Retry of a pick's fault, and so is this dialog's
+     * confirm: the attempt that fault stands for is asked first (PadFailed.md:57).
+     */
+    val retries: Boolean = false,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -327,6 +336,8 @@ data class SeveranceState(
 data class EmptySignState(
     /** The empty pick that asked: what `Set it anyway` and its Retry sign, as [SeveranceState.pick]. */
     val pick: StancePair = StancePair.Origin,
+    /** Asked by the Retry of a pick's fault, as [SeveranceState.retries]. */
+    val retries: Boolean = false,
     val working: Boolean = false,
     val failed: Boolean = false,
     /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
@@ -937,7 +948,7 @@ class StanceViewModel @Inject constructor(
     ) {
         val entry = _state.value.targets[target] ?: return
         if (isEmptySign(landing, entry.standingRecords, entry.standingSevered)) {
-            update(target) { it.copy(emptySign = EmptySignState(pick = pick)) }
+            update(target) { it.copy(emptySign = EmptySignState(pick, retries = (before ?: entry).pickFailed)) }
         } else {
             openSeverance(target, pick, before)
         }
@@ -962,7 +973,7 @@ class StanceViewModel @Inject constructor(
         // The empty sign is a pick: its Retry asks the pick slot's attempt
         // (EmptySignConfirm.md:35 "Set it anyway reads Retry").
         pressed {
-            when (val signed = sign(target, open.pick, retrying = open.failed)) {
+            when (val signed = sign(target, open.pick, retrying = open.failed || open.retries)) {
                 Signed.Done -> taken(target, open.pick)
                 is Signed.Landed -> taken(target, signed.first)
                 // The write rule's no is a notice (EmptySignConfirm.md, round 21):
@@ -1039,7 +1050,7 @@ class StanceViewModel @Inject constructor(
 
     /** The walk-back dialog reached by a pick signs that one pick, through the pick's slot. */
     private fun confirmPickAtZero(target: StanceTarget, pick: StancePair, open: SeveranceState) = pressed {
-        when (val signed = sign(target, pick, retrying = open.failed)) {
+        when (val signed = sign(target, pick, retrying = open.failed || open.retries)) {
             Signed.Done -> taken(target, pick)
             is Signed.Landed -> taken(target, signed.first)
             Signed.WriteRule -> severanceWriteRule(target)
@@ -1173,7 +1184,7 @@ class StanceViewModel @Inject constructor(
                     // The unread quote's fault is answered; a pick's own stands under
                     // the dialog, untouched (PadFailed.md:27).
                     it.copy(
-                        severance = SeveranceState(outcome.value, fromPick = pick != null, pick = pick),
+                        severance = SeveranceState(outcome.value, pick != null, pick, ask.before.pickFailed),
                         failed = it.failed && !it.walkBackUnread,
                     )
                 }
@@ -1202,9 +1213,8 @@ class StanceViewModel @Inject constructor(
         val entry = _state.value.targets[target] ?: TargetStance()
         if (entry.busy) return
         val found = before ?: entry
-        // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41);
-        // over an unread walk-back's it is a new act.
-        val retrying = found.failed && !found.walkBackUnread
+        // A press while the pick's fault stands is its Retry (PadFailed.md:3, RowSigning.md:41).
+        val retrying = found.pickFailed
         // The act sent, kept for the row's Retry once its pad is gone.
         update(target) { it.copy(busy = true, failed = false, refused = false, needsKey = false, sent = pick) }
         pressed {
