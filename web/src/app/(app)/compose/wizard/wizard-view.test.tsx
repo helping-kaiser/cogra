@@ -21,6 +21,7 @@ import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
+import { citable, graphIdsWithout } from "@/test/staged-edits";
 import { settleFetches } from "@/test/fetch";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -2623,5 +2624,83 @@ describe("a press before the key read answers", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     expect(prepares.n).toBe(1);
+  });
+});
+
+// ComposeSeal.md:19, SealFaultRow.md, NetworkError.md:57: a cited post that
+// never landed says so on its row at the seal, with Remove it and no Retry. The
+// server refuses it BAD_INPUT at `references.<index>.target` (mutation.rs),
+// never NOT_FOUND, so the row is told by the target: nothing answers for it.
+describe("the compose seal — a cited post that never landed", () => {
+  const WORDS = "This post didn't land, so it can't be cited.";
+
+  async function toSealCiting() {
+    searchParams = new URLSearchParams("reference=p-dead");
+    render();
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await waitFor(() =>
+      expect(screen.getByTestId(byNode("composeDetails.references.stagedReference", "1"))).toHaveTextContent(
+        "@carol: On folding",
+      ),
+    );
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+  }
+
+  it("says_so_before_anything_is_staged_and_remove_it_readies_the_seal", async () => {
+    let prepares = 0;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => ["p-dead"]),
+      gqlLink.mutation("PreparePost", () => {
+        prepares += 1;
+        return HttpResponse.error();
+      }),
+    );
+    await toSealCiting();
+    const line = await screen.findByTestId("wizard-seal-references-fault");
+    expect(line).toHaveTextContent(WORDS);
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(prepares).toBe(0);
+    fireEvent.click(within(line).getByRole("button", { name: /Remove/ }));
+    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(screen.getByTestId("wizard-sign")).not.toBeDisabled();
+  });
+
+  const refuses = gqlLink.mutation("PreparePost", () =>
+    HttpResponse.json({
+      data: {
+        preparePost: {
+          __typename: "PrepareContentPayload",
+          node: null,
+          writes: null,
+          userErrors: [
+            {
+              __typename: "UserError",
+              code: "BAD_INPUT",
+              message: "no such reference target",
+              field: ["references", "0", "target"],
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  it("says_so_when_the_target_dies_before_the_prepare", async () => {
+    let reads = 0;
+    server.use(citable("p-dead"), ...graphIdsWithout(() => (++reads > 1 ? ["p-dead"] : [])), refuses);
+    await toSealCiting();
+    expect(await screen.findByTestId("wizard-seal-references-fault")).toHaveTextContent(WORDS);
+  });
+
+  // SealFaultBug.md's side of the same code: the target still answers.
+  it("keeps_the_bugs_notice_when_the_refused_target_still_answers", async () => {
+    server.use(citable("p-dead"), refuses);
+    await toSealCiting();
+    expect(await screen.findByText("This shouldn't have happened")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS)).toBeNull();
   });
 });
