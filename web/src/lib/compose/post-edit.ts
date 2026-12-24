@@ -260,6 +260,9 @@ export function postEditProblem(state: PostEditState): string | null {
  * What `preparePostEdit` is sent: the whole content state, the words path
  * without a description, and the edit's own pick — always stated, 0 when
  * unmoved (the required-stance wire: the server never fills a stance in).
+ *
+ * NULL WHILE A PICTURE IS NOT SETTLED (`editClaims`): the edit replaces the
+ * gallery whole, so one built short of a picture would take it away.
  */
 export function postEditInput(state: PostEditState): {
   id: string;
@@ -270,14 +273,16 @@ export function postEditInput(state: PostEditState): {
   sensitive: boolean;
   sensitiveReason: string;
   pDirected: number;
-} {
+} | null {
+  const attachments = editClaims(state.gallery);
+  if (attachments === null) return null;
   const media = isMediaBody(state);
   return {
     id: state.id,
     title: state.title.trim() === "" ? null : state.title,
     description: media && state.description.trim() !== "" ? state.description : null,
     content: media ? "" : state.words,
-    attachments: editClaims(state.gallery) ?? [],
+    attachments,
     sensitive: state.sensitive,
     sensitiveReason: state.sensitiveReason,
     pDirected: state.pick,

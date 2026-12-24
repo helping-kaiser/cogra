@@ -3,6 +3,7 @@ package com.cogra.feature.stance
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
+import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
@@ -23,6 +24,7 @@ import com.cogra.domain.stance.StanceTarget
 import com.cogra.domain.stance.localLanding
 import com.cogra.domain.testing.FakeBorrowedStanceRepository
 import com.cogra.domain.testing.FakeIdentityStore
+import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.InMemoryKeptPickStore
 import com.cogra.domain.testing.SealingWriteRepository
 import com.cogra.domain.testing.ThrowingAccountRepository
@@ -91,11 +93,19 @@ class StanceViewModelTest {
 
         var standingCalls = 0
         var standingFails = false
+
+        /** Holds the standing's read open. */
+        var standingGate: CompletableDeferred<Unit>? = null
         val standingPending = mutableListOf<Boolean>()
+
+        /** The next standing reads, each held until its own answer; after them, what stands. */
+        val standings = ArrayDeque<CompletableDeferred<Outcome<StanceStanding>>>()
 
         override suspend fun standing(target: StanceTarget, includePending: Boolean): Outcome<StanceStanding> {
             standingCalls += 1
             standingPending += includePending
+            standings.removeFirstOrNull()?.let { return it.await() }
+            standingGate?.await()
             if (standingFails) return Outcome.Failed(IllegalStateException("no route to host"))
             return Outcome.Success(
                 StanceStanding(target, net, raw ?: net, records, includePending, severed),
@@ -120,9 +130,15 @@ class StanceViewModelTest {
         /** The sums the last quote was read at — what the server's batch walks back. */
         var quoted: StancePair? = null
         var quoteOutcome: Outcome<SeveranceQuote>? = null
+        var quoteCalls = 0
 
-        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> =
-            quoteOutcome ?: Outcome.Success(
+        /** The next quotes, each held until its own answer; null answers what stands. */
+        val quotes = ArrayDeque<CompletableDeferred<Outcome<SeveranceQuote>?>>()
+
+        override suspend fun severanceQuote(target: StanceTarget, includePending: Boolean): Outcome<SeveranceQuote> {
+            quoteCalls += 1
+            val slow = quotes.removeFirstOrNull()
+            return (if (slow != null) slow.await() else quoteOutcome) ?: Outcome.Success(
                 SeveranceQuote(
                     target = target,
                     standing = net,
@@ -132,9 +148,14 @@ class StanceViewModelTest {
                     bundleRecords = records,
                 ),
             )
+        }
+
+        /** Holds the walk-back's batch open. */
+        var severanceGate: CompletableDeferred<Unit>? = null
 
         override suspend fun prepareSeverance(target: StanceTarget): Outcome<List<PreparedWriteView>> {
             severanceCalls += 1
+            severanceGate?.await()
             // A faithful walk-back: the quoted raw sums, netted in the
             // quoted number of records, toward the node the read named.
             val node = when (target) {
@@ -166,7 +187,7 @@ class StanceViewModelTest {
     private val kept = InMemoryKeptPickStore()
     private val standing = ReaderStanding()
 
-    private fun viewModel() = StanceViewModel(
+    private fun viewModel(tokens: FakeTokenStore = signedInSession()) = StanceViewModel(
         stances,
         WriteSigner(writes, identity),
         identity,
@@ -175,7 +196,7 @@ class StanceViewModelTest {
         kept,
         standing,
         FakeBorrowedStanceRepository(),
-        signedInSession(),
+        tokens,
         writes,
         StanceAttempts(),
     )
@@ -826,6 +847,7 @@ class StanceViewModelTest {
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -846,6 +868,7 @@ class StanceViewModelTest {
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -862,6 +885,7 @@ class StanceViewModelTest {
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -884,6 +908,7 @@ class StanceViewModelTest {
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -933,6 +958,7 @@ class StanceViewModelTest {
             val vm = viewModel()
             vm.observe(TARGET)
             dispatcher.scheduler.advanceUntilIdle()
+            vm.onOpenPad(TARGET)
             vm.onOpenSeverance(TARGET)
             dispatcher.scheduler.advanceUntilIdle()
             vm.onConfirmSeverance(TARGET)
@@ -954,6 +980,7 @@ class StanceViewModelTest {
             val tapped = viewModel()
             tapped.observe(TARGET)
             dispatcher.scheduler.advanceUntilIdle()
+            tapped.onOpenPad(TARGET)
             tapped.onOpenSeverance(TARGET)
             dispatcher.scheduler.advanceUntilIdle()
             val atZero = viewModel()
@@ -986,6 +1013,7 @@ class StanceViewModelTest {
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -1174,6 +1202,7 @@ class StanceViewModelTest {
         val vm = viewModel()
         vm.observe(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -1580,16 +1609,16 @@ class StanceViewModelTest {
         assertThat(entry(vm).pad).isEqualTo(PadMode.CLOSED)
     }
 
+    // A dialog with no pad under it is the row's: here the Retry of an unread walk-back.
     @Test
     fun leavingTheScreenDismissesTheRoutesWalkBackAskThoughNoPadIsOpen() = runTest(dispatcher) {
-        stances.net = StancePair(0.5, 0.5)
-        stances.records = 2
-        val vm = viewModel()
-        vm.observe(TARGET)
-        dispatcher.scheduler.advanceUntilIdle()
-        vm.onOpenSeverance(TARGET)
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+        vm.onRetrySigning(TARGET)
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(entry(vm).severance).isNotNull()
+        assertThat(entry(vm).pad).isEqualTo(PadMode.CLOSED)
 
         vm.onDismissPad(TARGET)
 
@@ -1676,5 +1705,1444 @@ class StanceViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+    }
+
+    // -- A Retry asks the act that failed, never another (PadFailed.md:27 "opens as its own act") --
+
+    /** `Walk it back` pressed on the open pad while its quote's read gets no answer. */
+    private fun walkBackUnread(tokens: FakeTokenStore = signedInSession()): StanceViewModel {
+        stances.net = StancePair(0.8, 0.8)
+        stances.records = 2
+        stances.quoteOutcome = Outcome.Failed(IllegalStateException("offline"))
+        val vm = viewModel(tokens)
+        vm.observe(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onOpenPad(TARGET)
+        vm.onOpenSeverance(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).failed).isTrue()
+        return vm
+    }
+
+    @Test
+    fun thePadsRetryAfterAnUnreadWalkBackAsksTheWalkBackAndSignsNoPick() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        stances.quoteOutcome = null
+
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+        // Asked and answered: the fault is gone, and Keep it finds the pick with Set.
+        vm.onDismissSeverance(TARGET)
+        assertThat(entry(vm).failed).isFalse()
+        assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(stances.staged).containsExactly(StancePair.TapDefault)
+    }
+
+    // PadFailed.md:17 "Retry refuses a second press until the signing answers".
+    @Test
+    fun aSecondPressOfAnUnreadWalkBacksRetryAsksNothingMore() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+
+        vm.onCommit(TARGET)
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(stances.quoteCalls).isEqualTo(2)
+        assertThat(entry(vm).failed).isTrue()
+    }
+
+    // The pad closed over the fault: the row's Retry asks the same act.
+    @Test
+    fun theRowsRetryAfterAnUnreadWalkBackAsksTheWalkBackAndSignsNoPick() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    // A hold landing at zero whose dialog could not open: its Retry is that hold's,
+    // never an earlier Set's pick.
+    @Test
+    fun theRowsRetryAfterAnUnreadZeroHoldAsksThatHoldNotAnEarlierPick() = runTest(dispatcher) {
+        stances.net = StancePair(-0.6, -0.6)
+        stances.records = 1
+        val vm = viewModel()
+        vm.observe(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        stances.net = StancePair(-0.1, -0.1)
+        stances.records = 2
+        pressSetAt(vm, StancePair(0.5, 0.5))
+        stances.quoteOutcome = Outcome.Failed(IllegalStateException("offline"))
+        vm.onHoldDefault(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).failed).isTrue()
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+        assertThat(entry(vm).severance?.fromPick).isTrue()
+    }
+
+    // A Set whose standing never arrived: the row asks that pick, never the hold's default,
+    // and checks where it lands as Set does (SeveranceConfirm.md:3).
+    @Test
+    fun theRowsRetryAfterASetWithNoStandingAsksThatPick() = runTest(dispatcher) {
+        stances.standingFails = true
+        stances.net = StancePair(-0.5, -0.5)
+        stances.records = 1
+        val vm = viewModel()
+        pressSetAt(vm, StancePair(0.5, 0.5))
+        assertThat(entry(vm).failed).isTrue()
+        vm.onDismissPad(TARGET)
+        stances.standingFails = false
+
+        vm.onRetrySigning(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isTrue()
+        vm.onConfirmSeverance(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+    }
+
+    // "untouched by the failed one": a pick's own fault stands beneath the dialog.
+    @Test
+    fun aWalkBackOpenedOverAFailedPickLeavesThatPicksFault() = runTest(dispatcher) {
+        stances.net = StancePair(0.8, 0.8)
+        stances.records = 2
+        stances.prepareOutcome = Outcome.Failed(IllegalStateException("offline"))
+        val vm = viewModel()
+        pressSetAt(vm, StancePair(0.2, 0.2))
+        vm.onOpenSeverance(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+
+        vm.onDismissSeverance(TARGET)
+        assertThat(entry(vm).failed).isTrue()
+        stances.prepareOutcome = null
+        vm.onCommit(TARGET)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // -- A quote's answer belongs to the ask that made it, a Retry to a standing fault --
+
+    private val offline = Outcome.Failed(IllegalStateException("offline"))
+
+    private fun settle() = dispatcher.scheduler.advanceUntilIdle()
+
+    /** The open pad over a standing of [net], ready for a pick. */
+    private fun padOver(net: StancePair): StanceViewModel {
+        stances.net = net
+        stances.records = 1
+        val vm = viewModel()
+        vm.observe(TARGET)
+        settle()
+        vm.onOpenPad(TARGET)
+        return vm
+    }
+
+    /** Set at [pick], or the pad's Retry on it. */
+    private fun setAt(vm: StanceViewModel, pick: StancePair) {
+        vm.onPick(TARGET, pick)
+        vm.onCommit(TARGET)
+        settle()
+    }
+
+    /** The next quote waits here: null answers what stands, anything else is the answer. */
+    private fun slowQuote() = CompletableDeferred<Outcome<SeveranceQuote>?>().also { stances.quotes += it }
+
+    private fun CompletableDeferred<Outcome<SeveranceQuote>?>.answer(with: Outcome<SeveranceQuote>?) {
+        complete(with)
+        settle()
+    }
+
+    /** Presses the dialog's `Walk it back`, if one is open. */
+    private fun confirmWalkBack(vm: StanceViewModel) {
+        vm.onConfirmSeverance(TARGET)
+        settle()
+    }
+
+    /** The one batch signed walks [net] back in [things] records, and no pick was staged. */
+    private fun onlyTheWalkBackSigned(net: StancePair, things: Int) {
+        assertThat(stances.severanceCalls).isEqualTo(1)
+        assertThat(stances.quoted).isEqualTo(net)
+        assertThat(writes.staged).hasSize(things)
+        assertThat(stances.staged).isEmpty()
+    }
+
+    @Test
+    fun aSecondPressOfTheRowsRetryWhileTheWalkBackIsReadSignsNothing() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+        val quote = slowQuote()
+
+        vm.onRetrySigning(TARGET)
+        settle()
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(stances.quoteCalls).isEqualTo(2)
+
+        quote.answer(null)
+        confirmWalkBack(vm)
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    // The stream keeps its error snackbar while the pad opens and closes under it.
+    @Test
+    fun aRetryLeftOverFromAFaultThatNoLongerStandsSignsAndAsksNothing() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        vm.onOpenPad(TARGET)
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(stances.quoteCalls).isEqualTo(1)
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    // The pick whose dialog could not open, asked again and signed: its fault is answered.
+    @Test
+    fun aPicksFaultIsGoneOnceItsDialogSignsIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.quoteOutcome = offline
+        setAt(vm, StancePair(-0.5, -0.5))
+        stances.quoteOutcome = null
+        vm.onCommit(TARGET)
+        settle()
+        stances.net = StancePair.Origin
+        stances.severed = true
+        confirmWalkBack(vm)
+        assertThat(stances.staged).containsExactly(StancePair(-0.5, -0.5))
+
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.5, -0.5))
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    @Test
+    fun aQuoteThatFailsAfterAnotherPickSignedLeavesNoFaultAndNoRetry() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val quote = slowQuote()
+        setAt(vm, StancePair(-0.5, -0.5))
+        stances.net = StancePair(0.7, 0.7)
+        setAt(vm, StancePair(0.2, 0.2))
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+
+        quote.answer(offline)
+        assertThat(entry(vm).failed).isFalse()
+        vm.onRetrySigning(TARGET)
+        settle()
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // SeveranceConfirm.md:5 "WHEN tap Walk it back on the pad -> the same dialog opens": a Set
+    // pressed before it can open neither signs beside it nor takes it away.
+    @Test
+    fun aSetWhileTheWalkBackIsBeingReadSignsNothingAndTheWalkBackStillOpens() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val quote = slowQuote()
+        vm.onOpenSeverance(TARGET)
+        settle()
+        setAt(vm, StancePair(0.2, 0.2))
+        assertThat(stances.staged).isEmpty()
+
+        quote.answer(null)
+        confirmWalkBack(vm)
+
+        onlyTheWalkBackSigned(StancePair(0.5, 0.5), things = 1)
+    }
+
+    @Test
+    fun aFailedPicksRetryIsThePicksWhenAWalkBackWasAskedWhileItSigned() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        stances.quoteOutcome = offline
+        vm.onOpenSeverance(TARGET)
+        settle()
+        gate.complete(Unit)
+        settle()
+
+        stances.prepareOutcome = null
+        stances.quoteOutcome = null
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    // PadFailed.md:27 "untouched by the failed one", when the walk-back's quote fails too.
+    @Test
+    fun aWalkBackThatCannotOpenLeavesTheFailedPicksOwnRetry() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        stances.quoteOutcome = offline
+        vm.onOpenSeverance(TARGET)
+        settle()
+
+        stances.prepareOutcome = null
+        stances.quoteOutcome = null
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    @Test
+    fun anOlderPicksQuoteNeverSpeaksOverTheWalkBackAskedAfterIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val picks = slowQuote()
+        setAt(vm, StancePair(-0.5, -0.5))
+        vm.onPick(TARGET, StancePair(0.2, 0.2))
+        val walkBacks = slowQuote()
+        vm.onOpenSeverance(TARGET)
+        settle()
+        walkBacks.answer(offline)
+        picks.answer(offline)
+
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        confirmWalkBack(vm)
+
+        onlyTheWalkBackSigned(StancePair(0.5, 0.5), things = 1)
+    }
+
+    @Test
+    fun aQuoteAnsweredAfterCancelOpensNothingAndSignsNothing() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val quote = slowQuote()
+        setAt(vm, StancePair(-0.5, -0.5))
+        vm.onDismissPad(TARGET)
+
+        quote.answer(null)
+        val opened = entry(vm).severance
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(opened).isNull()
+    }
+
+    @Test
+    fun aQuoteAnsweredAfterADragOpensNothingAndTheDraggedPickIsSetsAlone() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val quote = slowQuote()
+        setAt(vm, StancePair(-0.5, -0.5))
+        vm.onPick(TARGET, StancePair(0.2, 0.2))
+
+        quote.answer(null)
+        confirmWalkBack(vm)
+        assertThat(stances.staged).isEmpty()
+
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    // The pad opened between two answers: the pick on it is not the one that was asked.
+    @Test
+    fun aHoldsQuoteAnsweredOverAPadOpenedMeanwhileOpensNothing() = runTest(dispatcher) {
+        val vm = padOver(StancePair(-0.1, -0.1))
+        vm.onDismissPad(TARGET)
+        val quote = slowQuote()
+        vm.onHoldDefault(TARGET)
+        settle()
+        vm.onOpenPad(TARGET)
+
+        quote.answer(offline)
+        assertThat(entry(vm).failed).isFalse()
+        setAt(vm, StancePair(0.4, 0.4))
+
+        assertThat(stances.staged).containsExactly(StancePair(0.4, 0.4))
+    }
+
+    // Set landed and closed the pad: a walk-back asked while it signed was quoted before it.
+    @Test
+    fun aWalkBackQuotedBeforeSetLandedOpensNothingAfterIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        setAt(vm, StancePair(0.2, 0.2))
+        val quote = slowQuote()
+        vm.onOpenSeverance(TARGET)
+        settle()
+        gate.complete(Unit)
+        settle()
+
+        quote.answer(null)
+        confirmWalkBack(vm)
+
+        assertThat(stances.severanceCalls).isEqualTo(0)
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    // PadFailed.md:35 "ALWAYS nothing cancels the act GIVEN Set was pressed": the pick pressed is
+    // the one signed, never the pick of a pad opened since.
+    @Test
+    fun aSetStillReadingItsStandingSignsItsOwnPickThoughAPadOpenedSince() = runTest(dispatcher) {
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+        val vm = viewModel()
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair(0.5, 0.5))
+        vm.onDismissPad(TARGET)
+        vm.onOpenPad(TARGET)
+
+        read.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    // -- The row's signing waits for the standing as Set does --
+
+    /** A control whose standing was asked once and never came. */
+    private fun standingUnread(net: StancePair, tokens: FakeTokenStore = signedInSession()): StanceViewModel {
+        stances.net = net
+        stances.records = 1
+        stances.standingFails = true
+        val vm = viewModel(tokens)
+        vm.observe(TARGET)
+        settle()
+        stances.standingFails = false
+        return vm
+    }
+
+    // SeveranceConfirm.md:3 "NEVER the pick is refused", and never unasked.
+    @Test
+    fun aHoldOverAnUnreadStandingItNetsToZeroAsksFirst() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(-0.1, -0.1))
+
+        vm.onHoldDefault(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).severance?.fromPick).isTrue()
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair.TapDefault)
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // EmptySignConfirm.md:3, reached from the row.
+    @Test
+    fun aRowsRetryOfAnEmptyPickOverAnUnreadNothingAsksTheEmptySign() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair.Origin)
+        stances.records = 0
+        stances.standingFails = true
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair.Origin)
+        vm.onDismissPad(TARGET)
+        stances.standingFails = false
+
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).emptySign).isNotNull()
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.Origin)
+    }
+
+    @Test
+    fun aHoldWhoseStandingStaysUnreadSignsNothingAndKeepsItsRetry() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.4, 0.4))
+        stances.standingFails = true
+
+        vm.onHoldDefault(TARGET)
+        settle()
+        assertThat(entry(vm).failed).isTrue()
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).failed).isTrue()
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    @Test
+    fun anOrdinaryHoldOverAnUnreadStandingSignsOnceTheStandingIsRead() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.4, 0.4))
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+
+        vm.onHoldDefault(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isTrue()
+        vm.onHoldDefault(TARGET)
+        read.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.TapDefault)
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    /** A signing runs only for the account that pressed, the read before it included. */
+    @Test
+    fun aSetWhoseStandingIsReadUnderAnotherAccountSignsNothing() = runTest(dispatcher) {
+        val session = signedInSession()
+        val vm = standingUnread(StancePair(0.4, 0.4), session)
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair(0.2, 0.2))
+        session.tokens.value = AuthTokens("access-b", "refresh-b", "acct-b")
+
+        read.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    // -- A pad already closed takes no act (its buttons are still drawn for the closing fade) --
+
+    // PadFailed.md:29: Cancel "-> the pad closes AND nothing is signed".
+    @Test
+    fun aSetThatReachesAPadAlreadyClosedSignsNothing() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        vm.onDismissPad(TARGET)
+
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    @Test
+    fun aSetThatReachesAClosedPadBeforeTheStandingIsReadSignsNothing() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.5, 0.5))
+        vm.onOpenPad(TARGET)
+        vm.onDismissPad(TARGET)
+
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).emptySign).isNull()
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    @Test
+    fun aSecondSetAfterTheFirstLandedSignsNothingMore() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        setAt(vm, StancePair(0.2, 0.2))
+
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    @Test
+    fun aWalkBackPressedOnAClosedPadAsksAndSignsNothing() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        vm.onDismissPad(TARGET)
+
+        vm.onOpenSeverance(TARGET)
+        settle()
+        confirmWalkBack(vm)
+
+        assertThat(stances.quoteCalls).isEqualTo(0)
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // PadKeyAbsent.md:33 "the pad closes AND the pick waits on this device": the pick, not (0, 0).
+    @Test
+    fun aSecondPressOfKeepItPendingLeavesTheKeptPickAsItWas() = runTest(dispatcher) {
+        identity.seed = null
+        val vm = padOver(StancePair(0.5, 0.5))
+        settle()
+        vm.onPick(TARGET, StancePair(0.55, 0.2))
+
+        vm.onKeepPending(TARGET)
+        vm.onKeepPending(TARGET)
+        settle()
+
+        assertThat(kept.picks.value.map { it.pick }).containsExactly(StancePair(0.55, 0.2))
+        assertThat(stances.staged).isEmpty()
+    }
+
+    // -- A dialog signs the pick it was asked for (SeveranceConfirm.md:3 "Your pick") --
+
+    /** The pick the walk-back dialog shows the reader. */
+    private fun shownInTheDialog(vm: StanceViewModel) =
+        entry(vm).toControlState(coaching = false, inputMode = StanceInputMode.PAD).severance?.pick?.toPair()
+
+    /** A pick at [pick] whose walk-back dialog is signing, held open; its answer will not arrive. */
+    private fun dialogSigning(pick: StancePair): Pair<StanceViewModel, CompletableDeferred<Unit>> {
+        val vm = padOver(StancePair(-pick.pDirected, -pick.pInterest))
+        setAt(vm, pick)
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        stances.prepareOutcome = offline
+        confirmWalkBack(vm)
+        assertThat(entry(vm).severance?.working).isTrue()
+        return vm to gate
+    }
+
+    @Test
+    fun theDialogsRetrySignsItsPickThoughTheScreenStoppedWhileItSigned() = runTest(dispatcher) {
+        val (vm, gate) = dialogSigning(StancePair(-0.8, -0.8))
+        vm.onDismissPad(TARGET)
+        gate.complete(Unit)
+        settle()
+        assertThat(entry(vm).severance?.failed).isTrue()
+        assertThat(shownInTheDialog(vm)).isEqualTo(StancePair(-0.8, -0.8))
+
+        stances.prepareOutcome = null
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8), StancePair(-0.8, -0.8))
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    @Test
+    fun theDialogsRetrySignsItsPickThoughThePadOpenedAgainUnderIt() = runTest(dispatcher) {
+        val (vm, gate) = dialogSigning(StancePair(-0.8, -0.8))
+        vm.onDismissPad(TARGET)
+        vm.onOpenPad(TARGET)
+        gate.complete(Unit)
+        settle()
+        assertThat(shownInTheDialog(vm)).isEqualTo(StancePair(-0.8, -0.8))
+
+        stances.prepareOutcome = null
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8), StancePair(-0.8, -0.8))
+    }
+
+    @Test
+    fun aPickMovedUnderTheOpenDialogIsNotWhatItsWalkItBackSigns() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.8, 0.8))
+        setAt(vm, StancePair(-0.8, -0.8))
+
+        vm.onPick(TARGET, StancePair(0.4, 0.4))
+        assertThat(shownInTheDialog(vm)).isEqualTo(StancePair(-0.8, -0.8))
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8))
+    }
+
+    // EmptySignConfirm.md:35 "Set it anyway reads Retry": of the empty sign, never the pad's default.
+    @Test
+    fun theEmptySignsRetrySignsTheEmptyPickThoughThePadOpenedAgainUnderIt() = runTest(dispatcher) {
+        val vm = viewModel()
+        pressSetAt(vm, StancePair.Origin)
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        stances.prepareOutcome = offline
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+        vm.onDismissPad(TARGET)
+        vm.onOpenPad(TARGET)
+        gate.complete(Unit)
+        settle()
+        assertThat(entry(vm).emptySign?.failed).isTrue()
+
+        stances.prepareOutcome = null
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.Origin, StancePair.Origin)
+    }
+
+    // -- Set signs nothing beside a dialog of its target (SeveranceConfirm.md:3, :5) --
+
+    // The gap before the dialog is drawn: the pad's button still reads Retry.
+    @Test
+    fun aSecondRetryOnceTheWalkBacksDialogOpenedSignsNoPickBesideIt() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        stances.quoteOutcome = null
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(entry(vm).severance?.fromPick).isFalse()
+
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        confirmWalkBack(vm)
+
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    @Test
+    fun aSecondSetWhileItsDialogIsAskedForOrOpenAsksOnceAndSignsOnce() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.8, 0.8))
+        val quote = slowQuote()
+        setAt(vm, StancePair(-0.8, -0.8))
+        vm.onCommit(TARGET)
+        settle()
+        quote.answer(null)
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.quoteCalls).isEqualTo(1)
+        assertThat(stances.staged).isEmpty()
+
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8))
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    @Test
+    fun aSetOverTheOpenEmptySignsAskSignsNoMovedPickBesideIt() = runTest(dispatcher) {
+        val vm = viewModel()
+        pressSetAt(vm, StancePair.Origin)
+        setAt(vm, StancePair(0.4, 0.4))
+        assertThat(stances.staged).isEmpty()
+
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.Origin)
+    }
+
+    // -- Nothing of a target is free to change while it signs (NetworkError.md:11) --
+
+    // The alternates' sliders stay live while `Sign it` waits for the standing.
+    @Test
+    fun aPickMovedWhileSignItWaitsForTheStandingLeavesThePressedPickToSign() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.4, 0.4))
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+        vm.onOpenAlternates(TARGET)
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onPick(TARGET, StancePair(0.7, 0.7))
+        assertThat(entry(vm).pick).isEqualTo(StancePair(0.2, 0.2))
+
+        read.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    // PadFailed.md:21 "the pad stays open at the pick".
+    @Test
+    fun aPickMovedWhileSetSignsIsNotWhatItsRetrySigns() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.4, 0.4))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onPick(TARGET, StancePair(0.7, 0.7))
+        gate.complete(Unit)
+        settle()
+
+        stances.prepareOutcome = null
+        vm.onCommit(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+    }
+
+    // RowSigning.md:39 "one act never shows a failure line and a wait at once".
+    @Test
+    fun aWalkBackPressedWhileSetSignsLeavesNoFaultOnceThePickLanded() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        setAt(vm, StancePair(0.2, 0.2))
+        stances.quoteOutcome = offline
+        vm.onOpenSeverance(TARGET)
+        settle()
+        gate.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(stances.quoteCalls).isEqualTo(0)
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    @Test
+    fun aWalkBackPressedWhileSetSignsCannotBeConfirmedBesideIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onOpenSeverance(TARGET)
+        settle()
+        confirmWalkBack(vm)
+        gate.complete(Unit)
+        settle()
+
+        assertThat(stances.severanceCalls).isEqualTo(0)
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    // RowSigning.md:3 "the anchor refuses a second hold until the signing answers".
+    @Test
+    fun aHoldWhileTheDialogsActSignsSignsNothingBesideIt() = runTest(dispatcher) {
+        val (vm, gate) = dialogSigning(StancePair(-0.8, -0.8))
+        stances.prepareOutcome = null
+        vm.onDismissPad(TARGET)
+
+        vm.onHoldDefault(TARGET)
+        settle()
+        gate.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8))
+    }
+
+    // -- A drag after an unread walk-back gives Retry back to the pick (PadFailed.md:15) --
+
+    // "the pick moves AND the landing line follows it AND Retry will sign the pick the pad shows".
+    @Test
+    fun aPickMovedAfterAnUnreadWalkBackIsWhatThePadsRetrySigns() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+
+        setAt(vm, StancePair(0.15, 0.05))
+
+        assertThat(stances.staged).containsExactly(StancePair(0.15, 0.05))
+        assertThat(stances.quoteCalls).isEqualTo(1)
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    // The moved pick was never pressed: with its pad cancelled, the row's Retry is the walk-back's.
+    @Test
+    fun aMovedPickNeverPressedIsNotWhatTheRowsRetrySigns() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onPick(TARGET, StancePair(0.15, 0.05))
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+
+        vm.onRetrySigning(TARGET)
+        settle()
+        confirmWalkBack(vm)
+
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    // PadFailed.md:27: `Walk it back` pressed again after the drag is its own act again.
+    @Test
+    fun aWalkBackPressedAgainAfterTheDragTakesRetryBack() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onPick(TARGET, StancePair(0.15, 0.05))
+        vm.onOpenSeverance(TARGET)
+        settle()
+        stances.quoteOutcome = null
+
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        confirmWalkBack(vm)
+
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    // -- A press whose read is dropped leaves the control as it was (RowSigning.md:31) --
+
+    // "ALWAYS a row line stands until its own Retry is pressed": pressed, and dropped with the screen.
+    @Test
+    fun aRowsWalkBackRetryDroppedWithTheScreenPutsItsLineBack() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        stances.quoteOutcome = null
+        val quote = slowQuote()
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(entry(vm).failed).isFalse()
+
+        vm.onDismissPad(TARGET)
+        quote.answer(null)
+        assertThat(entry(vm).severance).isNull()
+        assertThat(entry(vm).failed).isTrue()
+
+        // The line's Retry is still the walk-back's.
+        vm.onRetrySigning(TARGET)
+        settle()
+        confirmWalkBack(vm)
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    @Test
+    fun aRowsPickRetryDroppedBeforeItsDialogOpensPutsItsLineAndItsPickBack() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(-0.5, -0.5))
+        stances.standingFails = true
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair(0.5, 0.5))
+        vm.onDismissPad(TARGET)
+        stances.standingFails = false
+        val quote = slowQuote()
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        vm.onDismissPad(TARGET)
+        quote.answer(null)
+        assertThat(entry(vm).severance).isNull()
+        assertThat(entry(vm).failed).isTrue()
+
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        confirmWalkBack(vm)
+        assertThat(stances.staged).containsExactly(StancePair(0.5, 0.5))
+    }
+
+    // -- A Set waiting on its standing goes on after Close (PadFailed.md:41, :45) --
+
+    /** Set at [pick] on a pad whose standing is still being read, then Close. */
+    private fun setThenClose(net: StancePair, pick: StancePair): Pair<StanceViewModel, CompletableDeferred<Unit>> {
+        val vm = standingUnread(net)
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+        vm.onOpenPad(TARGET)
+        setAt(vm, pick)
+        vm.onDismissPad(TARGET)
+        assertThat(entry(vm).busy).isTrue()
+        return vm to read
+    }
+
+    // "tap Close GIVEN Set is waiting on its signing -> the pad closes AND the act goes on".
+    @Test
+    fun aSetClosedWhileItsStandingIsReadStillSignsThePressedPick() = runTest(dispatcher) {
+        val (vm, read) = setThenClose(StancePair(0.4, 0.4), StancePair(0.2, 0.2))
+        // A press on the closed pad is a new one, and nothing.
+        vm.onCommit(TARGET)
+
+        read.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(entry(vm).pad).isEqualTo(PadMode.CLOSED)
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    // SeveranceConfirm.md:3: it asks over the row, as a hold that nets to zero does.
+    @Test
+    fun aSetClosedWhileItsStandingIsReadAsksFirstWhereItNetsToZero() = runTest(dispatcher) {
+        val (vm, read) = setThenClose(StancePair(0.5, 0.5), StancePair(-0.5, -0.5))
+
+        read.complete(Unit)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(shownInTheDialog(vm)).isEqualTo(StancePair(-0.5, -0.5))
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.5, -0.5))
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // PadFailed.md:51 "the same pick is signed again".
+    @Test
+    fun aSetClosedWhoseStandingStaysUnreadLeavesItsOwnRetryOnTheRow() = runTest(dispatcher) {
+        val (vm, read) = setThenClose(StancePair(0.4, 0.4), StancePair(0.2, 0.2))
+        stances.standingFails = true
+        read.complete(Unit)
+        settle()
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).failed).isTrue()
+
+        stances.standingFails = false
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    // -- The standing a pick is checked against is current --
+
+    // SeveranceConfirm.md:31 "the bundle goes to nothing": known before any read says so, so an
+    // empty pick after it asks (EmptySignConfirm.md:3).
+    @Test
+    fun anEmptyPickAfterAWalkBackWhoseReReadFailedAsksTheEmptySign() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        vm.onOpenSeverance(TARGET)
+        settle()
+        stances.standingFails = true
+        confirmWalkBack(vm)
+        assertThat(entry(vm).walkedBack).isEqualTo(1)
+        assertThat(entry(vm).standing).isEqualTo(StancePair.Origin)
+
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair.Origin)
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).emptySign).isNotNull()
+        vm.onConfirmEmptySign(TARGET)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair.Origin)
+    }
+
+    // SeveranceConfirm.md:3, over a standing another screen's signing moved.
+    @Test
+    fun aPickThatNetsToZeroOnlySinceAnotherScreensSigningAsksFirst() = runTest(dispatcher) {
+        val feed = padOver(StancePair(0.5, 0.5))
+        feed.onDismissPad(TARGET)
+        val post = viewModel()
+        pressSetAt(post, StancePair(-0.25, -0.25))
+        assertThat(stances.staged).containsExactly(StancePair(-0.25, -0.25))
+        stances.net = StancePair(0.25, 0.25)
+        stances.records = 2
+
+        feed.onOpenPad(TARGET)
+        setAt(feed, StancePair(-0.25, -0.25))
+        assertThat(stances.staged).hasSize(1)
+        confirmWalkBack(feed)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.25, -0.25), StancePair(-0.25, -0.25))
+        assertThat(stances.severanceCalls).isEqualTo(0)
+    }
+
+    // A signing taken on this very screen is folded here: its other controls stay read.
+    @Test
+    fun aSigningTakenHereAsksForNoOtherStandingAgain() = runTest(dispatcher) {
+        val other = StanceTarget.Node("post-2")
+        val vm = viewModel()
+        vm.observe(TARGET)
+        vm.observe(other)
+        settle()
+        vm.onHoldDefault(TARGET)
+        settle()
+        val reads = stances.standingCalls
+
+        vm.observe(other)
+        vm.onHoldDefault(other)
+        val read = CompletableDeferred<Unit>().also { stances.standingGate = it }
+        settle()
+
+        // Staged with no read before it; the one read held here is the one after it.
+        assertThat(stances.staged).containsExactly(StancePair.TapDefault, StancePair.TapDefault)
+        assertThat(stances.standingCalls).isEqualTo(reads + 1)
+        read.complete(Unit)
+        settle()
+    }
+
+    // -- What each guard keeps from being signed --
+
+    // SeveranceConfirm.md:5: one press opens one dialog, whose one confirm is its whole act.
+    @Test
+    fun noSecondQuoteIsAskedOverAnOpenOrAWorkingDialog() = runTest(dispatcher) {
+        val (vm, gate) = dialogSigning(StancePair(-0.8, -0.8))
+        vm.onOpenSeverance(TARGET)
+        gate.complete(Unit)
+        settle()
+        assertThat(entry(vm).severance?.failed).isTrue()
+        vm.onOpenSeverance(TARGET)
+        settle()
+        assertThat(stances.quoteCalls).isEqualTo(1)
+
+        stances.prepareOutcome = null
+        confirmWalkBack(vm)
+
+        // The pick's own act each time, and no dialog of a second press left over it.
+        assertThat(stances.staged).containsExactly(StancePair(-0.8, -0.8), StancePair(-0.8, -0.8))
+        assertThat(stances.severanceCalls).isEqualTo(0)
+        assertThat(entry(vm).severance).isNull()
+    }
+
+    // PadKeyAbsent.md:33 "the pad closes AND the pick waits on this device": no dialog follows it.
+    @Test
+    fun aPickKeptWhileItsDialogIsOnItsWayOpensNone() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val quote = slowQuote()
+        setAt(vm, StancePair(-0.5, -0.5))
+        identity.seed = null
+        vm.onResume()
+        settle()
+
+        vm.onKeepPending(TARGET)
+        quote.answer(null)
+
+        assertThat(entry(vm).severance).isNull()
+        assertThat(kept.picks.value.map { it.pick }).containsExactly(StancePair(-0.5, -0.5))
+        assertThat(stances.staged).isEmpty()
+    }
+
+    // PadKeyAbsent.md:5: with the key elsewhere the row's Retry opens the pad with its notice.
+    @Test
+    fun theRowsWalkBackRetryWithTheKeyElsewhereAsksNothing() = runTest(dispatcher) {
+        val vm = walkBackUnread()
+        vm.onDismissPad(TARGET)
+        identity.seed = null
+        vm.onResume()
+        settle()
+
+        vm.onRetrySigning(TARGET)
+        settle()
+
+        assertThat(entry(vm).pad).isEqualTo(PadMode.STICKY)
+        assertThat(entry(vm).severance).isNull()
+        assertThat(stances.quoteCalls).isEqualTo(1)
+        assertThat(stances.staged).isEmpty()
+    }
+
+    // The failed pick's line under a dialog that signs (PadFailed.md:27): one act at a time.
+    @Test
+    fun theRowsRetryWhileTheWalkBackSignsSignsNoPickBesideIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        stances.prepareOutcome = null
+        vm.onOpenSeverance(TARGET)
+        settle()
+        val batch = CompletableDeferred<Unit>().also { stances.severanceGate = it }
+        confirmWalkBack(vm)
+        assertThat(entry(vm).severance?.working).isTrue()
+
+        vm.onRetrySigning(TARGET)
+        vm.onHoldDefault(TARGET)
+        settle()
+        batch.complete(Unit)
+        settle()
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(stances.severanceCalls).isEqualTo(1)
+    }
+
+    /** No session: a press runs for nobody (`SlottedSigning.press`). */
+    private fun FakeTokenStore.signedOut(run: () -> Unit) {
+        val session = tokens.value
+        tokens.value = null
+        run()
+        tokens.value = session
+    }
+
+    @Test
+    fun aPressWithNoSessionBeforeTheStandingIsReadSignsNothingAndPutsTheFaultBack() = runTest(dispatcher) {
+        val session = signedInSession()
+        val vm = standingUnread(StancePair(0.4, 0.4), session)
+        stances.standingFails = true
+        vm.onOpenPad(TARGET)
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onDismissPad(TARGET)
+        assertThat(entry(vm).failed).isTrue()
+        stances.standingFails = false
+
+        session.signedOut {
+            vm.onHoldDefault(TARGET)
+            settle()
+        }
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isFalse()
+        assertThat(entry(vm).failed).isTrue()
+
+        // The line's Retry is still the pick's, never the hold's that ran for nobody.
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+    }
+
+    @Test
+    fun aHoldWithNoSessionLeavesAnUnreadWalkBacksRetryTheWalkBacks() = runTest(dispatcher) {
+        val session = signedInSession()
+        stances.standingFails = true
+        val vm = walkBackUnread(session)
+        vm.onDismissPad(TARGET)
+        stances.standingFails = false
+        stances.quoteOutcome = null
+
+        session.signedOut {
+            // The first reads the standing before it can sign, the second already has it.
+            vm.onHoldDefault(TARGET)
+            settle()
+            vm.onHoldDefault(TARGET)
+            settle()
+        }
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).failed).isTrue()
+
+        vm.onRetrySigning(TARGET)
+        settle()
+        confirmWalkBack(vm)
+        onlyTheWalkBackSigned(StancePair(0.8, 0.8), things = 2)
+    }
+
+    // PadFailed.md:19: a signing that went through leaves no fault, by its dialog too.
+    @Test
+    fun aPickSignedThroughItsDialogAnswersTheFaultUnderIt() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        stances.prepareOutcome = null
+
+        setAt(vm, StancePair(-0.5, -0.5))
+        assertThat(entry(vm).failed).isTrue()
+        confirmWalkBack(vm)
+
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(-0.5, -0.5))
+        assertThat(entry(vm).failed).isFalse()
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).hasSize(2)
+    }
+
+    // The fault's Retry is its account's (`SlottedSigning`), a standing read again first or not.
+    @Test
+    fun aRetryUnderAnotherAccountOverAStandingReadAgainSignsNothing() = runTest(dispatcher) {
+        val session = signedInSession()
+        val vm = standingUnread(StancePair(0.4, 0.4), session)
+        vm.onOpenPad(TARGET)
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(0.2, 0.2))
+        vm.onDismissPad(TARGET)
+        stances.prepareOutcome = null
+        signals.announceSigned()
+        settle()
+
+        val own = session.tokens.value
+        session.tokens.value = signedInSession("acct-other").tokens.value
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2))
+        assertThat(entry(vm).failed).isTrue()
+
+        session.tokens.value = own
+        vm.onRetrySigning(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(0.2, 0.2), StancePair(0.2, 0.2))
+        assertThat(entry(vm).failed).isFalse()
+    }
+
+    // -- The sums a pick is checked against are the newest this device knows --
+
+    /** The next standing read waits here for its own answer. */
+    private fun slowRead() = CompletableDeferred<Outcome<StanceStanding>>().also { stances.standings += it }
+
+    /** This read answers that [net] stands. */
+    private fun CompletableDeferred<Outcome<StanceStanding>>.stands(net: StancePair) {
+        complete(Outcome.Success(StanceStanding(TARGET, net, net, 1, true, false)))
+        settle()
+    }
+
+    private fun CompletableDeferred<Outcome<StanceStanding>>.fails() {
+        complete(offline)
+        settle()
+    }
+
+    /** Set at [pick] on a pad opened for it. */
+    private fun openAndSetAt(vm: StanceViewModel, pick: StancePair) {
+        vm.onOpenPad(TARGET)
+        setAt(vm, pick)
+    }
+
+    /** `Walk it all back?` stands open for [pick], and nothing was staged past [before]. */
+    private fun asksFirst(vm: StanceViewModel, pick: StancePair, before: List<StancePair> = emptyList()) {
+        assertThat(stances.staged).containsExactlyElementsIn(before).inOrder()
+        assertThat(shownInTheDialog(vm)).isEqualTo(pick)
+    }
+
+    // SeveranceConfirm.md:3: the answer was already on its way when another screen signed.
+    @Test
+    fun aSetWhoseReadMissedAnotherScreensSigningReadsAgainAndAsksFirst() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.5, 0.5))
+        val behind = slowRead()
+        val current = slowRead()
+        openAndSetAt(vm, StancePair(-0.25, -0.25))
+        vm.onDismissPad(TARGET)
+        signals.announceSigned()
+        settle()
+
+        behind.stands(StancePair(0.5, 0.5))
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).busy).isTrue()
+        current.stands(StancePair(0.25, 0.25))
+
+        asksFirst(vm, StancePair(-0.25, -0.25))
+        confirmWalkBack(vm)
+        assertThat(stances.staged).containsExactly(StancePair(-0.25, -0.25))
+    }
+
+    @Test
+    fun aSecondSigningElsewhereDuringTheSecondReadIsReadForToo() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.5, 0.5))
+        val reads = List(3) { slowRead() }
+        openAndSetAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        reads[0].stands(StancePair(0.5, 0.5))
+        signals.announceSigned()
+        settle()
+        reads[1].stands(StancePair(0.4, 0.4))
+        assertThat(stances.staged).isEmpty()
+
+        reads[2].stands(StancePair(0.3, 0.3))
+
+        // PadFailed.md:35: the act goes on, with the pressed pick, once.
+        assertThat(stances.staged).containsExactly(StancePair(-0.25, -0.25))
+        assertThat(entry(vm).busy).isFalse()
+    }
+
+    @Test
+    fun aReadAgainThatFailsIsThePressesFault() = runTest(dispatcher) {
+        val vm = standingUnread(StancePair(0.5, 0.5))
+        val behind = slowRead()
+        val current = slowRead()
+        openAndSetAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        behind.stands(StancePair(0.5, 0.5))
+
+        current.fails()
+
+        assertThat(stances.staged).isEmpty()
+        assertThat(entry(vm).failed).isTrue()
+        vm.onCommit(TARGET)
+        settle()
+        assertThat(stances.staged).containsExactly(StancePair(-0.25, -0.25))
+    }
+
+    /** Two picks taken over 0.50, down to 0.30; the read after each is still on its way. */
+    private fun twoPicksTaken(): Triple<
+        StanceViewModel,
+        CompletableDeferred<Outcome<StanceStanding>>,
+        CompletableDeferred<Outcome<StanceStanding>>,
+        > {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val first = slowRead()
+        val second = slowRead()
+        setAt(vm, StancePair(-0.1, -0.1))
+        openAndSetAt(vm, StancePair(-0.1, -0.1))
+        return Triple(vm, first, second)
+    }
+
+    @Test
+    fun anOlderReadAnsweringLastLeavesTheNewerSums() = runTest(dispatcher) {
+        val (vm, first, second) = twoPicksTaken()
+        second.stands(StancePair(0.3, 0.3))
+        first.stands(StancePair(0.4, 0.4))
+
+        openAndSetAt(vm, StancePair(-0.3, -0.3))
+
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
+    }
+
+    @Test
+    fun aReadAskedBeforeThePickThatLandedLeavesTheSumsThatCountIt() = runTest(dispatcher) {
+        val (vm, first, second) = twoPicksTaken()
+        first.stands(StancePair(0.4, 0.4))
+        second.fails()
+
+        openAndSetAt(vm, StancePair(-0.3, -0.3))
+
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
+    }
+
+    @Test
+    fun aReadAskedBeforeAWalkBackLeavesTheSumsItLeft() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val first = slowRead()
+        val second = slowRead()
+        setAt(vm, StancePair(-0.1, -0.1))
+        stances.net = StancePair(0.4, 0.4)
+        vm.onOpenPad(TARGET)
+        vm.onOpenSeverance(TARGET)
+        settle()
+        confirmWalkBack(vm)
+        assertThat(entry(vm).walkedBack).isEqualTo(1)
+        second.fails()
+        first.stands(StancePair(0.4, 0.4))
+
+        openAndSetAt(vm, StancePair.Origin)
+
+        assertThat(stances.staged).containsExactly(StancePair(-0.1, -0.1))
+        assertThat(entry(vm).emptySign).isNotNull()
+    }
+
+    // The server counts the pick before this device hears that it landed.
+    @Test
+    fun aReadThatAnswersWhileAPickSignsNeverCountsItTwice() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        setAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        val during = slowRead()
+        val after = slowRead()
+        vm.observe(TARGET)
+        settle()
+        during.stands(StancePair(0.25, 0.25))
+        gate.complete(Unit)
+        settle()
+        after.fails()
+        stances.net = StancePair(0.25, 0.25)
+
+        openAndSetAt(vm, StancePair(-0.25, -0.25))
+
+        asksFirst(vm, StancePair(-0.25, -0.25), listOf(StancePair(-0.25, -0.25)))
+    }
+
+    // The same, where the first signing failed and a read since may count it.
+    @Test
+    fun aRetryThatLandsAfterAReadCountedItIsNotCountedTwice() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(-0.1, -0.1))
+        vm.onDismissPad(TARGET)
+        stances.prepareOutcome = null
+        signals.announceSigned()
+        settle()
+        stances.net = StancePair(0.4, 0.4)
+        vm.observe(TARGET)
+        settle()
+        val after = slowRead()
+        vm.onRetrySigning(TARGET)
+        settle()
+        after.fails()
+
+        openAndSetAt(vm, StancePair(-0.4, -0.4))
+
+        asksFirst(vm, StancePair(-0.4, -0.4), listOf(StancePair(-0.1, -0.1), StancePair(-0.1, -0.1)))
+    }
+
+    // A read dropped because the target was signing is asked again where nothing landed.
+    @Test
+    fun aReadThatAnswersWhileAFailingPickSignsStillReachesTheFace() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.5, 0.5))
+        val gate = CompletableDeferred<Unit>().also { stances.gate = it }
+        stances.prepareOutcome = offline
+        setAt(vm, StancePair(-0.25, -0.25))
+        signals.announceSigned()
+        settle()
+        val during = slowRead()
+        vm.observe(TARGET)
+        settle()
+        stances.net = StancePair(0.4, 0.4)
+        during.stands(StancePair(0.4, 0.4))
+        gate.complete(Unit)
+        settle()
+
+        assertThat(entry(vm).failed).isTrue()
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.4, 0.4))
+        assertThat(entry(vm).standingRead).isTrue()
+    }
+
+    // The server adds decimals: 0.10 + 0.20 - 0.30 is nothing there, and must be here.
+    @Test
+    fun aPickThatCancelsSumsAddedUpHereAsksFirst() = runTest(dispatcher) {
+        val vm = padOver(StancePair(0.1, 0.1))
+        stances.standingFails = true
+        setAt(vm, StancePair(0.2, 0.2))
+        assertThat(entry(vm).standing).isEqualTo(StancePair(0.3, 0.3))
+
+        openAndSetAt(vm, StancePair(-0.3, -0.3))
+
+        asksFirst(vm, StancePair(-0.3, -0.3), listOf(StancePair(0.2, 0.2)))
     }
 }

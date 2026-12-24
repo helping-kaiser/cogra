@@ -557,8 +557,8 @@ export function createApolloStanceData(deps: {
             return unreadOutcome(asked);
           case "landing":
             // The first gesture is relaying: it is what lands, and nothing
-            // else is signed (SigningAfterClose.md:27). A kept batch names
-            // the picks it held, so only those land.
+            // else is signed (SigningAfterClose.md:27). What it held
+            // is named, so the surface shows and drops only that.
             mine.forget(target);
             return success(
               remembered.entries === undefined
@@ -599,6 +599,7 @@ export function createApolloStanceData(deps: {
       node: node.value,
       writes: prepared.value,
       expected: expectation([stanceRecord(node.value, pick.pDirected, pick.pInterest)]),
+      entries: [{ target, pick }],
     });
   };
 

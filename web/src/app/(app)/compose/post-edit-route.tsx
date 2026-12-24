@@ -43,6 +43,7 @@ import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/com
 import {
   approvalReading,
   editedElsewhere,
+  letGoOf,
   recordExpired,
   refusedCitations,
   unheardOf,
@@ -263,6 +264,7 @@ export function PostEditRoute({
   const setUnheard = (next: boolean) => {
     noWord.current = next;
     showUnheard(next);
+    if (next) closeWhatIsOpen();
   };
   // The same post's edit was prepared somewhere else (EditCompose.md:173).
   const [elsewhere, setElsewhere] = useState(false);
@@ -292,6 +294,21 @@ export function PostEditRoute({
   // chips): a task page in the edit's place, every pick applied to the batch
   // the moment it is made, so Done and the arrow have nothing left to apply.
   const [picking, setPicking] = useState<"tags" | "references" | null>(null);
+  /**
+   * NOTHING OUTSIDE THE FORM CHANGES AN EDIT THAT SIGNS (NetworkError.md:11):
+   * what stands open over it closes as its signing starts, and again as its
+   * approval gets no word back. The form itself is inert under both.
+   */
+  const closeWhatIsOpen = () => {
+    setSheet(null);
+    setPicking(null);
+    setCropping(null);
+    setDescribing(null);
+    setConfirmingDiscard(false);
+  };
+  // What a sheet or a crop still says on its way out, or one raised by a
+  // picture screened meanwhile, reaches the edit only while it is free.
+  const signingOut = busy || unheard;
   // Which uploads have been started, so a re-render never starts one twice
   // and React's double mount in development never sends the bytes twice.
   const started = useRef(new Set<string>());
@@ -405,8 +422,29 @@ export function PostEditRoute({
       void closeUnheard();
       return;
     }
-    if (count === 0) back();
+    if (count === 0) discard();
     else setConfirmingDiscard(true);
+  };
+
+  /**
+   * THE WAY OUT THAT KEEPS NOTHING (DiscardConfirm.md): what is left of the
+   * edit's own signing goes first, as a retire lets it go, so nothing on this
+   * browser can sign an edit its author discarded. No press starts meanwhile.
+   */
+  const discard = () => {
+    const kept = attempt.current;
+    if (kept === null) {
+      setConfirmingDiscard(false);
+      back();
+      return;
+    }
+    if (pressing.current) return;
+    pressing.current = true;
+    void letGoOf(kept, (id) => store.clearHandshake(id)).then(() => {
+      attempt.current = null;
+      setConfirmingDiscard(false);
+      back();
+    });
   };
 
   /**
@@ -536,6 +574,7 @@ export function PostEditRoute({
     if (state === null) return;
     setBusy(true);
     setHeld(false);
+    closeWhatIsOpen();
 
     // AFTER NO WORD BACK the question is the signed batch's alone
     // (EditCompose.md:89), asked as it was pressed: nothing is read or rebuilt
@@ -547,6 +586,15 @@ export function PostEditRoute({
         end();
         return;
       }
+    }
+
+    // NOT READY IS NO EDIT, NEVER ONE WITHOUT ITS PICTURES (EditCompose.md:67):
+    // the record re-states the whole gallery, so a prepare short of a picture
+    // takes that picture away for good. Whatever route came here, none is sent.
+    const sent = postEditInput(state);
+    if (sent === null) {
+      end();
+      return;
     }
 
     // The L1 ids of the post and of every cited node the edit touches,
@@ -579,7 +627,6 @@ export function PostEditRoute({
     // is held to the digests of the asset it names, read back by id, since
     // no gallery read selects them; the bytes the edit uploaded are held to
     // the digests this device computed (payload-expectation.ts).
-    const sent = postEditInput(state);
     let record: ExpectedWrite | null = null;
     if (state.recordStaged) {
       const known = await guard.run(() => fetchKnownMedia(client, keptMediaIds(state.gallery)));
@@ -872,15 +919,17 @@ export function PostEditRoute({
 
   // Signing is the side effect: the last upload landing releases the held
   // press into `submit`, which takes it over as `busy` (it clears `held`). It
-  // starts as a task of its own, as the network answer it waits on is.
+  // starts as a task of its own, as the network answer it waits on is. A crop
+  // standing open holds it too: its pictures are the author's until Next sends
+  // them up or the arrow lets them go.
   useEffect(() => {
-    if (!held || pendingUploads > 0 || failedUploads > 0) return;
+    if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => void submit(), 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts are what release it.
+    // trigger, and the upload counts and the crop are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
@@ -1033,6 +1082,7 @@ export function PostEditRoute({
               })
             }
             onNext={() => {
+              if (signingOut) return;
               // The edit comes back with the pictures on its row, and their
               // cropped exports start uploading (ComposeCrop.md).
               dispatch({ type: "addPictures", assets: cropping.assets, shape: cropping.shape });
@@ -1048,6 +1098,7 @@ export function PostEditRoute({
             crop={cropping.asset.crop}
             onCrop={(crop) => setCropping({ kind: "cover", asset: { ...cropping.asset, crop } })}
             onNext={() => {
+              if (signingOut) return;
               // The cover is set, and the cover row that asked for it is back
               // (CoverCrop.md): its cropped export starts uploading.
               dispatch({ type: "cover", cover: cropping.asset });
@@ -1068,14 +1119,18 @@ export function PostEditRoute({
         {picking === "tags" ? (
           <TagPicker
             tags={state.tags}
-            onTags={(tags) => dispatch({ type: "tags", tags })}
+            onTags={(tags) => {
+              if (!signingOut) dispatch({ type: "tags", tags });
+            }}
             onDone={() => setPicking(null)}
             origin="post"
           />
         ) : (
           <ReferencePicker
             references={state.references}
-            onReferences={(references) => dispatch({ type: "references", references })}
+            onReferences={(references) => {
+              if (!signingOut) dispatch({ type: "references", references });
+            }}
             onDone={() => setPicking(null)}
             origin="post"
           />
@@ -1120,8 +1175,13 @@ export function PostEditRoute({
           onTitle={(title) => dispatch({ type: "title", title })}
           onDescription={(description) => dispatch({ type: "description", description })}
           onWords={(words) => dispatch({ type: "words", words })}
-          onTags={(tags) => dispatch({ type: "tags", tags })}
-          onReferences={(references) => dispatch({ type: "references", references })}
+          // A pair's sheet can stand open over the signing, past the form's own lock.
+          onTags={(tags) => {
+            if (!signingOut) dispatch({ type: "tags", tags });
+          }}
+          onReferences={(references) => {
+            if (!signingOut) dispatch({ type: "references", references });
+          }}
           onOpenTagPicker={() => setPicking("tags")}
           onOpenReferencePicker={() => setPicking("references")}
           onUndoTag={(name) =>
@@ -1177,10 +1237,7 @@ export function PostEditRoute({
         open={confirmingDiscard}
         subject="edit"
         onKeepWriting={() => setConfirmingDiscard(false)}
-        onDiscard={() => {
-          setConfirmingDiscard(false);
-          back();
-        }}
+        onDiscard={discard}
         testId="post-edit-discard-confirm"
       />
       <ActsSheet
@@ -1199,7 +1256,7 @@ export function PostEditRoute({
           pick={state.pick}
           rawSum={backingRawSum}
           onSet={(pick) => {
-            dispatch({ type: "pick", pick });
+            if (!signingOut) dispatch({ type: "pick", pick });
             setSheet(null);
           }}
           onClose={() => setSheet(null)}
@@ -1218,11 +1275,14 @@ export function PostEditRoute({
         }))}
         onDescribe={(id) => setDescribing(id)}
         onRemove={(id) => {
+          if (signingOut) return;
           // The last picture leaving closes the sheet onto the words edit.
           if (state.gallery.length === 1) setSheet(null);
           dispatch({ type: "removePicture", id });
         }}
-        onMove={(from, to) => dispatch({ type: "movePicture", from, to })}
+        onMove={(from, to) => {
+          if (!signingOut) dispatch({ type: "movePicture", from, to });
+        }}
         testId="post-edit-picked-sheet"
         node={{ path: "postEdit.pickedSheet" }}
       />
@@ -1238,7 +1298,7 @@ export function PostEditRoute({
         }
         value={describingPicture === undefined ? "" : pictureAltText(describingPicture)}
         onChange={(altText) => {
-          if (describing !== null) dispatch({ type: "describe", id: describing, altText });
+          if (describing !== null && !signingOut) dispatch({ type: "describe", id: describing, altText });
         }}
         video={describingPicture?.kind === "kept" && describingPicture.video}
         testId="post-edit-describe"
@@ -1247,6 +1307,7 @@ export function PostEditRoute({
         open={sheet === "sensitive"}
         reason={state.sensitiveReason}
         onDone={(next) => {
+          if (signingOut) return;
           dispatch({ type: "sensitive", sensitive: next.sensitive });
           dispatch({ type: "sensitiveReason", reason: next.sensitiveReason });
           setSheet(null);

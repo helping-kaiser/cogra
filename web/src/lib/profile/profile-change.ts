@@ -245,6 +245,8 @@ export type SigningProgress = {
   uploaded(asset: KeptAsset): void;
   /** The prepare answered: called BEFORE the first signature, with the batch's expectation. */
   staged(writeIds: readonly string[], expectation: Expectation): void;
+  /** What was staged is let go of, nothing of it able to land: the row asks those writes no more. */
+  retired(): void;
 };
 
 /** One signing of a change, and what is known of it for its row. */
@@ -446,6 +448,10 @@ export async function signProfileChange(
     },
     staged(writeIds, expectation) {
       signing.staged = { writeIds: [...writeIds], expectation };
+      void onEntry(signing, async (entry) => entry.update(await retryOf(signing)));
+    },
+    retired() {
+      signing.staged = null;
       void onEntry(signing, async (entry) => entry.update(await retryOf(signing)));
     },
   };

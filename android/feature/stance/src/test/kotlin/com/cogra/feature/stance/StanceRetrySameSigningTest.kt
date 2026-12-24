@@ -372,6 +372,7 @@ class StanceRetrySameSigningTest {
             observe(TARGET)
             settle()
         }
+        vm.onOpenPad(TARGET)
         vm.onOpenSeverance(TARGET)
         settle()
         vm.onConfirmSeverance(TARGET)

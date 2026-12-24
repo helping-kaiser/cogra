@@ -373,6 +373,12 @@ async function editFromMenu(id: string): Promise<void> {
   fireEvent.click(within(openMenuSheet()).getByTestId("postDetail.menuSheet.edit"));
 }
 
+/** Sign the edit, once the author's own mark is read and the commit answers. */
+async function signCommentEdit(): Promise<void> {
+  await waitFor(() => expect(screen.getByTestId("commentEdit.sign")).toBeEnabled());
+  fireEvent.click(screen.getByTestId("commentEdit.sign"));
+}
+
 /**
  * THE COMMENT EDIT ADDS A TAG THROUGH THE PICKER (CommentEdit's `+ Add a tag`):
  * the door, the name typed, its row, Done — and the edit is back with the pick
@@ -2721,7 +2727,7 @@ describe("PostView", () => {
     const input = screen.getByTestId("commentEdit.words.input");
     expect(input).toHaveValue("old words");
     fireEvent.change(input, { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
     expect(variables).toEqual({
       // The mark is re-stated on the edit: a complete-state write that omitted
@@ -2780,7 +2786,7 @@ describe("PostView", () => {
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument());
     expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
     expect(screen.queryByText("old words")).not.toBeInTheDocument();
@@ -3709,7 +3715,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "better words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // The refetch re-collapsed every branch; this one comes back open,
       // because that is where the words the author just wrote are.
@@ -3919,7 +3925,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "new words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitive).toBe(false);
@@ -3955,7 +3961,7 @@ describe("PostView", () => {
       fireEvent.click(screen.getByTestId("comment-edit-sensitive-done"));
 
       expect(screen.getByTestId("commentEdit.facts.sensitive.value")).toHaveTextContent("Marked");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitive).toBe(true);
@@ -3998,7 +4004,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "new words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitiveReason).toBe("One rubbing includes a dead seabird.");
@@ -4051,7 +4057,7 @@ describe("PostView", () => {
         target: { value: "new words" },
       });
 
-      expect(screen.getByTestId("commentEdit.sign")).not.toBeDisabled();
+      await waitFor(() => expect(screen.getByTestId("commentEdit.sign")).toBeEnabled());
     });
 
     it("stages the edit record and one Tag act per change, in one signing pass", async () => {
@@ -4081,7 +4087,7 @@ describe("PostView", () => {
       await addTagThroughPicker("rust");
       // Drop the tag the comment came with.
       fireEvent.click(screen.getByTestId(byNode("commentEdit.tags.tag.remove", "wasm")));
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(3));
       expect(editCalled).toBe(true);
@@ -4112,7 +4118,7 @@ describe("PostView", () => {
       await openComments();
       await editFromMenu("c1");
       await addTagThroughPicker("rust");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
       expect(editCalled).toBe(false);
@@ -4140,7 +4146,7 @@ describe("PostView", () => {
         target: { value: "0.75" },
       });
       fireEvent.click(screen.getByTestId("comment-edit-tag-pair-done"));
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() =>
         expect(tagInputs).toEqual([
@@ -4183,7 +4189,7 @@ describe("PostView", () => {
       await editFromMenu("c1");
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "moved" } });
       await addTagThroughPicker("a-b");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // A refused NAME reads as the picker's own line, never the server's
       // text (jakob 2026-11-13; TagPickerRefused).
@@ -4248,7 +4254,7 @@ describe("PostView", () => {
       expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent(
         "You're signing 2 things",
       );
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // Sign is the confirmation: the count was said on the foot.
       expect(screen.queryByTestId("comment-edit-multi-action-count")).not.toBeInTheDocument();
@@ -4732,7 +4738,7 @@ describe("PostView — references", () => {
     expect(withdrawalInput).toBeUndefined();
     expect(signer.signStaged).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(2));
     // The withdrawal names the L2 id, never the claim's L1 identifier.
     expect((withdrawalInput as { input: { target: string } }).input.target).toBe("u-ada");
@@ -6499,7 +6505,7 @@ describe("a comment edit back from the restore begun at its seal", () => {
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     const restore = await screen.findByTestId("comment-edit-restore");
     const back = decodeURIComponent(restore.getAttribute("href")!.split("from=")[1]!);
     expect(back).toBe("/posts/p1?comment=c1&editing=c1");
@@ -6678,7 +6684,7 @@ it("a comment edit closed by a removal opens the post's page, whose way back rai
   // A closed dialog holds no offset: the place is the one the thread was left at.
   screen.getByTestId("comments-sheet-body").scrollTop = 0;
   fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
-  fireEvent.click(screen.getByTestId("commentEdit.sign"));
+  await signCommentEdit();
   const origin = commentsOrigin("p1", "c1", "saved");
   await waitFor(() => expect(routerPush).toHaveBeenLastCalledWith(`/posts/p1?from=${encodeURIComponent(origin)}`));
   first.unmount();

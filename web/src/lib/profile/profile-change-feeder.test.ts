@@ -213,6 +213,14 @@ describe("a fresh signing from the row", () => {
     expect(calls).toEqual(["prepare", "sign"]);
   });
 
+  it("with no profile to bind the change to, prepares and signs nothing", async () => {
+    const { deps: d, calls } = deps();
+    const row = rowOf({ ...kept(ASSET), profileNode: null });
+    expect(keptExpectation({ ...kept(ASSET), profileNode: null })).toBeNull();
+    expect(await signAfresh(profileChangeFeeder(d), row)).toBe("failedAgain");
+    expect(calls).toEqual([]);
+  });
+
   it("a picture the server refuses: the row reads One picture didn't upload. with no Retry, nothing prepared or signed", async () => {
     const { deps: d } = deps({
       upload: vi.fn(async (): Promise<PictureUpload> => ({ kind: "problem", message: "no", refused: true })),

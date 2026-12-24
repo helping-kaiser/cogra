@@ -79,6 +79,16 @@ class EditGalleryTest {
         assertThat(gallery.uploads).isEmpty()
     }
 
+    // EditCompose.md:39: what finds no place is named for its refusal; a file held already is neither.
+    @Test
+    fun whatFindsNoPlaceIsNamedAndAHeldFileIsNot() {
+        val gallery = EditGallery.of(listOf(still)).adding(listOf(added("a")), cap = 3)
+        val picked = listOf(added("a"), added("b"), added("b"), added("c"))
+
+        assertThat(gallery.joining(picked, cap = 3).map { it.uri }).containsExactly("b")
+        assertThat(gallery.pastCap(picked, cap = 3).map { it.uri }).containsExactly("c")
+    }
+
     // -- The gate's counts --
 
     @Test

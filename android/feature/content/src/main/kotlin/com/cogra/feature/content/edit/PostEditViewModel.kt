@@ -112,6 +112,10 @@ data class PostEditUiState(
     val shape: DraftShape? = null,
     /** Files the add control turned away, standing on the media row until dismissed (EditCompose.md). */
     val refused: List<RefusedPick> = emptyList(),
+    /** Batches picked whose files are still being read: nothing picked is left out of the signing. */
+    val screening: Int = 0,
+    /** A picture was refused as it was read, after the press: that press is dropped (EditCompose.md:107). */
+    val pickRefused: Boolean = false,
     /** A crop raised over the edit — pictures on their way in, or a face for the clip. */
     val cropping: EditCrop? = null,
     val tagSection: TagSectionState = TagSectionState(),
@@ -151,9 +155,9 @@ data class PostEditUiState(
     /** The picture whose describe sheet is up, by its place in the gallery. */
     val describingIndex: Int? = null,
     /**
-     * Sign the edit was pressed while the edit's uploads ran: the press is
+     * Sign the edit was pressed while a picture was on its way: the press is
      * HELD, and signs the moment the last lands with no second press; a
-     * failed upload drops it (EditCompose.md; ComposeSealUploading.md).
+     * refused picture or a failed upload drops it (EditCompose.md; ComposeSealUploading.md).
      */
     val heldPress: Boolean = false,
     val submitting: Boolean = false,
@@ -235,6 +239,16 @@ data class PostEditUiState(
      * fault reading (EditCompose.md).
      */
     val canSign: Boolean get() = !pressed && signable
+
+    /**
+     * A picture the reader picked has no answer yet: still read, standing in its
+     * crop, or on its way up. A press is held for it (EditCompose.md:67, :105).
+     */
+    val mediaUnsettled: Boolean
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || cropping != null || gallery.claims == null)
+
+    /** A picture that cannot go up, or has not, drops the held press (EditCompose.md:107). */
+    val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
 
     /** The batch holds an act, and every field and upload of it can be signed as it stands. */
     val signable: Boolean
@@ -573,9 +587,11 @@ class PostEditViewModel @Inject constructor(
      * the edit cannot take yet — and what is refused says why on the media
      * row. What is taken passes the crop: locked to the post's one shape, or,
      * on a words post, with the chips, the first framing setting the shape.
+     * A batch read beside another joins the crop that one raised.
      */
     fun onAddPictures(uris: List<String>) {
         if (uris.isEmpty()) return
+        _state.update { it.copy(screening = it.screening + 1) }
         viewModelScope.launch {
             val screened = uploads.screen(
                 uris = uris,
@@ -584,18 +600,7 @@ class PostEditViewModel @Inject constructor(
                 // Only the words edit's `+ Add pictures or a video` can bring a clip back.
                 mayHoldVideo = !_state.value.mediaBody,
             )
-            _state.update { st ->
-                st.copy(
-                    refused = st.refused + screened.refused,
-                    cropping = screened.accepted.takeIf { it.isNotEmpty() }?.let { picked ->
-                        EditCrop.Pictures(
-                            picked = picked,
-                            shape = st.shape ?: DraftShape.Tall,
-                            locked = st.shape != null,
-                        )
-                    } ?: st.cropping,
-                )
-            }
+            _state.update { st -> st.withScreened(screened) }
         }
     }
 
@@ -758,9 +763,10 @@ class PostEditViewModel @Inject constructor(
      * while the signing is out — or held — is refused.
      *
      * NOTHING SIGNS BEFORE THE LAST BYTE LANDS (EditCompose.md): a press
-     * while the edit's uploads run is HELD, and signs the moment the last
-     * one lands with no second press; an upload that fails drops it, and
-     * nothing signs until Sign the edit is pressed again.
+     * while a picture is still read, stands in its crop or goes up is HELD, and
+     * signs the moment the last one lands with no second press; one that is
+     * refused or fails drops it, and nothing signs until Sign the edit is
+     * pressed again. A crop backed out of leaves the edit as it stands.
      */
     fun onSign() {
         val at = _state.value
@@ -783,10 +789,10 @@ class PostEditViewModel @Inject constructor(
      */
     private suspend fun signOnceSettled(before: SealFault?) {
         _state.update { it.copy(heldPress = true, submitting = false) }
-        val settled = _state.first { it.gallery.uploadsFailed > 0 || !it.gallery.unsettled }
-        // A failure drops the held press: the gate takes its fault
+        val settled = _state.first { it.pressDropped || !it.mediaUnsettled }
+        // A refusal or a failure drops the held press: the gate takes its fault
         // reading, the commit reads itself again, the ways out answer.
-        if (settled.gallery.uploadsFailed > 0) return end { it }
+        if (settled.pressDropped) return end { it }
         _state.update { it.signing() }
         signTheBatch(before)
     }
@@ -823,7 +829,7 @@ class PostEditViewModel @Inject constructor(
                 )
             }
             // Its pictures were not ready, or what stopped it is said.
-            EditAnswer.NotPrepared -> if (s.gallery.unsettled) signOnceSettled(before = null)
+            EditAnswer.NotPrepared -> if (s.mediaUnsettled) signOnceSettled(before = null)
             EditAnswer.Stood -> end { it.copy(fault = before) }
         }
     }
@@ -833,7 +839,7 @@ class PostEditViewModel @Inject constructor(
         // Nothing of an earlier press can land any more: its line is answered.
         _state.update { if (it.noWordBack) it.copy(fault = null) else it }
         // Not ready is no edit without pictures: [signTheBatch] holds the press for them.
-        if (s.gallery.unsettled) return null
+        if (s.mediaUnsettled) return null
         val claims = s.gallery.claims
         if (!s.signable || claims == null) return null.also { end { it.standing(SealFault.NotThrough) } }
         val sent = sentContent(s, claims)
@@ -902,6 +908,7 @@ class PostEditViewModel @Inject constructor(
         _state.update {
             it.copy(
                 heldPress = true,
+                pickRefused = false,
                 // No discard is asked over a signing (EditCompose.md:189).
                 confirmingDiscard = false,
                 slow = false,
@@ -1059,6 +1066,30 @@ class PostEditViewModel @Inject constructor(
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */
         const val WITHDRAWN = 0.0
     }
+}
+
+/**
+ * A batch read off the device takes its place: what it brought passes the crop, a
+ * crop already up growing by it (EditCompose.md:33), and what another batch left
+ * no room for is refused in the cap's words (EditCompose.md:39).
+ */
+private fun PostEditUiState.withScreened(screened: ScreenedPick): PostEditUiState {
+    val raised = cropping as? EditCrop.Pictures
+    val spoken = gallery.adding(raised?.picked.orEmpty(), PostEditUiState.MAX_PICTURES)
+    val late = spoken.pastCap(screened.accepted, PostEditUiState.MAX_PICTURES)
+        .map { RefusedPick(it.uri, UploadFailure.POST_PICTURE_COUNT) }
+    val fresh = spoken.joining(screened.accepted, PostEditUiState.MAX_PICTURES)
+    val turnedAway = screened.refused + late
+    return copy(
+        refused = refused + turnedAway,
+        screening = screening - 1,
+        pickRefused = pickRefused || (pressed && turnedAway.isNotEmpty()),
+        cropping = when {
+            fresh.isEmpty() -> cropping
+            raised != null -> raised.copy(picked = raised.picked + fresh)
+            else -> EditCrop.Pictures(picked = fresh, shape = shape ?: DraftShape.Tall, locked = shape != null)
+        },
+    )
 }
 
 /** The signing itself starts: the hold ends, and a picker still open closes, since nothing can be picked into it. */

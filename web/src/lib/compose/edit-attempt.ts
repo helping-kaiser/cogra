@@ -8,6 +8,8 @@ import { fromBase64 } from "@/lib/crypto/bytes";
 import { decodeProposal } from "@/lib/crypto/wire";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { readFates, type WriteFate } from "@/lib/didnt-sign/rows";
+import type { SigningAttempt } from "@/lib/compose/same-signing";
+import { bestEffort } from "@/lib/report-fault";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 
@@ -18,6 +20,18 @@ export type EditActs = {
   /** The citation each citation act names, by its staged write's id. */
   readonly cited: ReadonlyMap<string, ReferenceDraft>;
 };
+
+/**
+ * Lets go of a signing whose edit is discarded, as a retire does: this device
+ * drops what it kept to finish each write with, so the feed's Resume, which
+ * signs whatever is still kept, never signs a discarded edit. A write whose
+ * approval already went out is beyond this; the server holds that one.
+ */
+export async function letGoOf(attempt: SigningAttempt, clear: (id: string) => Promise<void>): Promise<void> {
+  for (const id of attempt.writes) {
+    await bestEffort("edit: letting go of a discarded edit", () => clear(id));
+  }
+}
 
 /** The node an edit is of, or null for a write that is no edit: a first version asserts no parent. */
 function editOf(write: StagedWriteView): string | null {

@@ -187,9 +187,13 @@ data class CommentEditState(
      */
     val canSign: Boolean get() = !pressed && !keyAbsent && signable
 
-    /** A picture the edit took has no answer yet, read or uploaded: a press is held for it (CommentEdit.md:81). */
+    /**
+     * A picture the reader picked has no answer yet: still read, the clip's new
+     * face standing in its crop, or on its way up. A press is held for it
+     * (CommentEdit.md:81; CoverCrop.md:27).
+     */
     val mediaUnsettled: Boolean
-        get() = gallery.uploadsFailed == 0 && (screening > 0 || gallery.claims == null)
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || cropping != null || gallery.claims == null)
 
     /** A picture that cannot go up, or has not, drops the held press (CommentEdit.md:101). */
     val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
