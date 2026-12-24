@@ -23,7 +23,7 @@ import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
 import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
 import type { Crop } from "@/lib/ui2/media/crop";
-import { encodeForUpload } from "@/lib/ui2/media/encode-image";
+import { encodeForUpload } from "@/lib/media/encode-image";
 
 export const UNREADABLE_PICTURE = "This browser couldn't read that picture.";
 export const REFUSED_PICTURE = "The server refused that picture.";

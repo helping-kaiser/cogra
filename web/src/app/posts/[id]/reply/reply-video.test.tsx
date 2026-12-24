@@ -42,7 +42,7 @@ vi.mock("next/navigation", () => ({
 // The remux is covered on its own in `strip-video.test.ts`, and Node cannot run
 // a real one — left unmocked it fails the upload, and a FAILED tile correctly
 // hides its duration and its remove button, which is not what these assert.
-vi.mock("@/lib/ui2/media/strip-video", () => ({
+vi.mock("@/lib/media/strip-video", () => ({
   stripVideoMetadata: vi.fn(async () => ({
     blob: new Blob([new Uint8Array(new ArrayBuffer(8)) as BlobPart], { type: "video/mp4" }),
     tookMs: 3,
@@ -52,7 +52,7 @@ vi.mock("@/lib/ui2/media/strip-video", () => ({
 // The compression likewise, answering as a browser without WebCodecs does: the
 // picked bytes, unchanged, and weighed at the pick as they are.
 // `compress-video.test.ts` covers its decisions.
-vi.mock("@/lib/ui2/media/compress-video", () => ({
+vi.mock("@/lib/media/compress-video", () => ({
   compressVideo: vi.fn(async (blob: Blob) => ({
     blob,
     path: "unsupported",

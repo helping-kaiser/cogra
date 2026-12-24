@@ -30,14 +30,14 @@ const STRIPPED = new Blob([new Uint8Array(new ArrayBuffer(12)) as BlobPart], {
   type: "video/mp4",
 });
 const stripVideoMetadata = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ui2/media/strip-video", () => ({ stripVideoMetadata }));
+vi.mock("@/lib/media/strip-video", () => ({ stripVideoMetadata }));
 
 // The compression is mocked for the same reason, and by default declines — the
 // picked bytes come back — which is what every browser without WebCodecs does.
 // Its own decisions are `compress-video.test.ts`'s subject; what matters here
 // is that its output, whatever it is, is what goes on to the strip.
 const compressVideo = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ui2/media/compress-video", () => ({ compressVideo }));
+vi.mock("@/lib/media/compress-video", () => ({ compressVideo }));
 
 // The video's own upload passes through to the real one, unless a test hands
 // it one answer: a parts run's failure, which no single-call clip reaches.

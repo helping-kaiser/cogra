@@ -32,14 +32,14 @@ vi.mock("@/lib/ui2/media/video", async (importOriginal) => ({
   captureFrameZero: vi.fn(async () => FRAME_ZERO),
 }));
 
-vi.mock("@/lib/ui2/media/strip-video", () => ({
+vi.mock("@/lib/media/strip-video", () => ({
   stripVideoMetadata: vi.fn(async () => ({
     blob: new Blob([new Uint8Array(new ArrayBuffer(8)) as BlobPart], { type: "video/mp4" }),
     tookMs: 3,
   })),
 }));
 
-vi.mock("@/lib/ui2/media/compress-video", () => ({
+vi.mock("@/lib/media/compress-video", () => ({
   compressVideo: vi.fn(async (blob: Blob) => ({ blob, path: "unsupported", tookMs: 0, videoCodec: null })),
   clipOutlook: vi.fn(async () => "as-picked"),
 }));

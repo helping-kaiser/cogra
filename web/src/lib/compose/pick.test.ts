@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // WebCodecs is `compress-video.test.ts`'s subject. By default it answers as a
 // browser with no encoder does — the picked bytes are what will be weighed.
 const clipOutlook = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ui2/media/compress-video", () => ({ clipOutlook }));
+vi.mock("@/lib/media/compress-video", () => ({ clipOutlook }));
 
 beforeEach(() => {
   clipOutlook.mockReset();
