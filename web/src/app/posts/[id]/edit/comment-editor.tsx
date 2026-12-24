@@ -1058,7 +1058,7 @@ function LoadedCommentEditor({
   // count the sign guard reads: an empty batch leaves at once, and a batch
   // holding an act is asked before anything is discarded (DiscardConfirm.md).
   const leave = () => {
-    if (signing) return;
+    if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
       return;

@@ -398,7 +398,7 @@ export function PostEditRoute({
   // at once, and a batch holding an act is asked before anything is discarded
   // (EditCompose.md, DiscardConfirm.md). A crop's X is this same X.
   const leave = () => {
-    if (signing) return;
+    if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
       return;
