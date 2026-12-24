@@ -32,6 +32,7 @@ import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/c
 import {
   firstRefusalMessage,
   NO_ANSWER_LINE,
+  NOT_THROUGH_LINE,
   NO_WORD_BACK_LINE,
   outcomeFaultLine,
   wholeActLine,
@@ -46,7 +47,7 @@ import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   approvalReading,
   editedElsewhere,
@@ -1000,6 +1001,11 @@ function LoadedCommentEditor({
     const answered = sealFaultOfResults(results, []);
     if (answered.kind === "notThrough") {
       setFailedLine(answered.line);
+      return;
+    }
+    // So is the server's word that the signing expired (NetworkError.md:5, :63).
+    if (answered.kind === "bug" && expiredWhole(results)) {
+      setFailedLine(NOT_THROUGH_LINE);
       return;
     }
     const refused = results.find((result) => result.kind === "refused");

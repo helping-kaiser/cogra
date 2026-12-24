@@ -39,7 +39,7 @@ import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/c
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   approvalReading,
   editedElsewhere,
@@ -60,6 +60,7 @@ import { postEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/in
 import {
   firstRefusalMessage,
   NO_ANSWER_LINE,
+  NOT_THROUGH_LINE,
   NO_WORD_BACK_LINE,
   outcomeFaultLine,
   wholeActLine,
@@ -863,7 +864,9 @@ export function PostEditRoute({
       // (EditCompose.md:77, :79).
       else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
       else setBug(true);
-    } else setFault(answered.kind === "notThrough" ? answered.line : NO_ANSWER_LINE);
+    } else if (answered.kind === "notThrough") setFault(answered.line);
+    // The server's word that the signing expired is an answer (NetworkError.md:5, :63).
+    else setFault(expiredWhole(results) ? NOT_THROUGH_LINE : NO_ANSWER_LINE);
     setBusy(false);
   };
 
