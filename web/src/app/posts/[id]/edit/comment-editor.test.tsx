@@ -2035,6 +2035,28 @@ describe("CommentEditor — the author's own mark is read before anything is pre
     expect(sent[0]).toMatchObject({ sensitive: true, sensitiveReason: "A wound." });
   });
 
+  it("a_reason_read_while_the_mark_sheet_stands_open_is_not_lost_unseen", async () => {
+    const sent: Record<string, unknown>[] = [];
+    prepared((input) => sent.push(input));
+    let answer!: () => void;
+    const out = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      gqlLink.query("CommentSelfMark", async () => {
+        await out;
+        return markRead(true, "A dead seabird.");
+      }),
+    );
+    const { onSigned } = draw(comment());
+    fireEvent.click(await screen.findByTestId("commentEdit.facts.sensitive.action"));
+    answer();
+    await settled();
+    // Done, the reason never touched: the switch alone is the reader's.
+    fireEvent.click(screen.getByTestId("comment-edit-sensitive-done"));
+    await signOnceEnabled();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    expect(sent[0]).toMatchObject({ sensitive: true, sensitiveReason: "A dead seabird." });
+  });
+
   it("the_mark_set_before_a_restore_stands_when_the_edit_comes_back", async () => {
     const sent: Record<string, unknown>[] = [];
     prepared((input) => sent.push(input));
