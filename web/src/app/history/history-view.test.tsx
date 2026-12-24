@@ -636,6 +636,45 @@ describe("History — the seen-list as a feed (History.md)", () => {
     expect(screen.getByTestId(byNode("history.tagCard.timestamp", "t7"))).toHaveTextContent(/^5h$/);
   });
 
+  it("a_tag_cards_newest_picture_post_leads_with_its_cover_and_is_named_by_its_kind", async () => {
+    // FeedTagShapes.md:23, the cover; copy-voice.md, "An untitled post", the
+    // name. One post is read twice, for its mark and for its name, each with a
+    // selection of its own, and neither read may take the other's fields away.
+    const picture = {
+      __typename: "TaggedContent",
+      node: {
+        __typename: "Post",
+        id: "p31",
+        title: moderated(null),
+        content: moderated(null),
+        attachments: [
+          { __typename: "MediaAttachment", url: "/media/flats.jpg", status: "NORMAL", mimeType: "image/jpeg", coverMedia: null },
+        ],
+        author: { __typename: "User", id: "u2", handle: "tobias" },
+        createdAt: hoursAgo(2),
+      },
+    };
+    serveHistory(() =>
+      page([
+        {
+          node: {
+            ...tagNode("t8", "mudflats", false),
+            taggedContent: [picture],
+            taggedContentCount: 1,
+            newestUnremovedContent: picture,
+          },
+          firstSeenAt: hoursAgo(1),
+        },
+      ]),
+    );
+    render();
+    await screen.findByTestId("history-list");
+    const glimpse = screen.getByTestId(byNode("history.tagCard.glimpse", "t8"));
+    expect(glimpse.querySelector("img")).toHaveAttribute("src", "/media/flats.jpg");
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.newest", "t8"))).toHaveTextContent(/^Pictures by @tobias$/);
+    expect(screen.getByTestId(byNode("history.tagCard.glimpse.by", "t8"))).toHaveTextContent(/^@tobias$/);
+  });
+
   it("history_md_169_a_tag_whose_every_thing_was_removed_reads_left_out_on_historys_own_list", async () => {
     // History.md:169: on History's OWN list, not only its search, the card
     // stands and history.tagCard.leftOut reads the count in the glimpse's
