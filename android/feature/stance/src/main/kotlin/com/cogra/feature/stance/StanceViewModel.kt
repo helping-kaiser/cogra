@@ -1025,13 +1025,13 @@ class StanceViewModel @Inject constructor(
     /**
      * The raw sums go to nothing with the walk-back's signature, as a pick's move
      * with its own ([showPendingStanding]): the next pick is checked against them,
-     * and the read after it may never answer.
+     * and the read after it may never answer. A standing never read goes there too:
+     * the walk-back netted whatever stood (SeveranceConfirm.md:31).
      */
     private fun showPendingWalkBack(target: StanceTarget, quote: SeveranceQuote) {
         sums.moved(target)
         val records = quote.bundleRecords + quote.records
         update(target) {
-            if (it.standingRaw == null) return@update it
             it.copy(
                 standing = StancePair.Origin.takeIf { _ -> records > 0 },
                 standingRaw = StancePair.Origin,
