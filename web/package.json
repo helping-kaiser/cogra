@@ -51,7 +51,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.2.0",
     "jsqr": "1.4.0",
-    "msw": "^3.0.11",
+    "msw": "^3.0.13",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vite-tsconfig-paths": "^6.1.1",
