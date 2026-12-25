@@ -131,7 +131,7 @@ zoomable = "2.9.0"
 #
 # 0.38.1 rather than the newest, for the reason the Coil pin gives: it is built
 # on Compose 1.9.4 / AGP 8.13, and 0.39.0 moves to Compose 1.10.
-markdownRenderer = "0.38.1"
+markdownRenderer = "0.46.0"
 
 # Crypto — Tink backs the encrypted token store (EncryptedSharedPreferences
 # is deprecated in current androidx.security-crypto). BouncyCastle's
