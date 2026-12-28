@@ -134,7 +134,7 @@ else
   refuse_replace "$name"
   lock_instance
   if [ "$name" = session-signing-seed ]; then
-    log "a new session signing seed signs every account of $COGRA_INSTANCE out (auth.md \"Tokens\")"
+    log "a new session signing seed signs nobody of $COGRA_INSTANCE out: the access tokens already issued stop verifying (they live 15 minutes) and each client refreshes its session. It restarts the rate limits counted by a mail or network address (auth.md \"Tokens\", \"Per-endpoint rate limits\")"
     read -rp "type the instance's name ($COGRA_INSTANCE) to go on: " answer || answer=
     [ "$answer" = "$COGRA_INSTANCE" ] || die "not confirmed; $P-$name is unchanged"
   fi
