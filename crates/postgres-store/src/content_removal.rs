@@ -13,7 +13,8 @@
 //! **One rule says when nothing of a piece is left**, for the refusal and
 //! for the end of a run alike: no version shows its words, no act of its
 //! chain holds bytes, and no picture of it is still public that nothing
-//! else shows. A piece can wear a mark and have parts standing: its author
+//! else shows. Which pictures are the piece's is one rule too
+//! ([`media_of`]). A piece can wear a mark and have parts standing: its author
 //! can remove the newest version alone. [`removable`] lets such a piece be
 //! ordered, and [`finish`] ends no run before the rule holds, whatever the
 //! engine reported. An edit whose display row was staged as the removal ran
@@ -22,8 +23,9 @@
 //! **The end holds the pictures itself.** The engine offers the hold what
 //! the bytes it archived name, so a picture a late row still showed at that
 //! moment is offered once and never again. [`finish`] offers every picture
-//! of the piece.
+//! of the piece, and gives CoGra's mark to a piece the engine left without.
 
+use common::envelope::CograContent;
 use common::l1::census::Family;
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -223,9 +225,9 @@ pub enum Refusal {
     Ordered(Order),
     /// It was removed before, and nothing of it is left.
     Removed(Mark),
-    /// It was removed while the operator read, and parts of it stand. What
-    /// they confirmed is not what an order would do now.
-    RemovedMeanwhile(Mark),
+    /// Its mark is no longer the one the operator was told of: this one, or
+    /// none. What they confirmed is not what an order would do now.
+    MarkChanged(Option<Mark>),
 }
 
 /// What an operator is told before they confirm.
@@ -370,9 +372,11 @@ pub async fn removable(
     };
     if let Some(mark) = &standing.mark {
         let chain = Chain::of_piece(&piece);
-        let left = still_reads(&mut *conn, id).await?
-            || holds_bytes(&mut *conn, chain).await?
-            || leaves_media_public(&mut *conn, chain).await?;
+        let mut left = still_reads(&mut *conn, id).await? || holds_bytes(&mut *conn, chain).await?;
+        if !left {
+            let media = media_of(&mut *conn, chain).await?;
+            left = any_public_unshown(&mut *conn, &media).await?;
+        }
         if !left {
             return Ok(Err(Refusal::Removed(mark.clone())));
         }
@@ -452,13 +456,12 @@ async fn holds_bytes(db: impl sqlx::PgExecutor<'_>, chain: Chain<'_>) -> Result<
     .await
 }
 
-/// Every asset of the piece, posters included: what stands on any of its
-/// versions, removed ones too, and what the archive units of its acts name.
-async fn media_of(
-    db: impl sqlx::PgExecutor<'_>,
-    chain: Chain<'_>,
-) -> Result<Vec<Uuid>, sqlx::Error> {
-    sqlx::query_scalar!(
+/// Every asset of the piece, posters included, and no other piece's: what
+/// stands on any of its versions, removed ones too, and what its archive
+/// units name, whoever archived them. An edit can be archived and then
+/// expire, and then its unit alone still knows its pictures.
+async fn media_of(conn: &mut PgConnection, chain: Chain<'_>) -> Result<Vec<Uuid>, sqlx::Error> {
+    let mut media = sqlx::query_scalar!(
         r#"WITH placed AS (
                SELECT a.attachment_id, a.cover_media_id
                FROM post_attachments a
@@ -491,51 +494,64 @@ async fn media_of(
         chain.kind.family().as_str(),
         chain.node_id,
     )
-    .fetch_all(db)
-    .await
+    .fetch_all(&mut *conn)
+    .await?;
+    media.extend(media_of_units(conn, chain).await?);
+    Ok(media)
 }
 
-/// Whether an asset of the piece is still public though nothing shows it.
-/// One that another piece shows belongs there and is none.
-async fn leaves_media_public(
+/// The assets of the author's archive units whose envelope names the piece.
+/// A unit is filed under its act, so once the act's rows are gone the
+/// envelope alone ties it to its piece. The query keeps the units whose
+/// bytes hold the piece's id anywhere; the envelope's own field decides.
+async fn media_of_units(
     conn: &mut PgConnection,
     chain: Chain<'_>,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let units = sqlx::query!(
+        r#"SELECT decode(u.original_data->>'envelope', 'hex') AS "envelope!",
+                  ARRAY(SELECT m.media_id FROM retention_archive_media m
+                        WHERE m.archive_id = u.id) AS "media!"
+           FROM actors a
+           JOIN retention_archive u
+             ON starts_with(u.original_id, 'act:' || a.realization_address || ':')
+           WHERE a.id = $1
+             AND position(replace($2::uuid::text, '-', '') IN u.original_data->>'envelope') > 0
+             AND EXISTS (SELECT 1 FROM retention_archive_media m WHERE m.archive_id = u.id)"#,
+        chain.author_id,
+        chain.id,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(units
+        .into_iter()
+        .filter(|unit| {
+            CograContent::read_payload(&unit.envelope).is_ok_and(|e| e.fields.node == chain.id)
+        })
+        .flat_map(|unit| unit.media)
+        .collect())
+}
+
+/// Whether one of these assets is still public though nothing shows it.
+/// One that another piece shows belongs there and is none.
+async fn any_public_unshown(
+    db: impl sqlx::PgExecutor<'_>,
+    media: &[Uuid],
 ) -> Result<bool, sqlx::Error> {
-    let media = media_of(&mut *conn, chain).await?;
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM media_attachments
                           WHERE id = ANY($1) AND held_at IS NULL
                             AND NOT media_live_placed(id)) AS "public!""#,
-        &media,
+        media,
     )
-    .fetch_one(conn)
-    .await
-}
-
-/// The assets named by any unit CoGra archived of this author. An edit can
-/// be archived and then expire: its rows go, and only its unit, which names
-/// the act and not the piece, still knows its pictures.
-async fn media_archived_by_platform(
-    db: impl sqlx::PgExecutor<'_>,
-    author_id: Uuid,
-) -> Result<Vec<Uuid>, sqlx::Error> {
-    sqlx::query_scalar!(
-        "SELECT DISTINCT m.media_id
-         FROM actors a
-         JOIN retention_archive u
-           ON starts_with(u.original_id, 'act:' || a.realization_address || ':')
-         JOIN retention_archive_media m ON m.archive_id = u.id
-         WHERE a.id = $1 AND u.redacted_by = $2",
-        author_id,
-        removal::PLATFORM_REMOVER,
-    )
-    .fetch_all(db)
+    .fetch_one(db)
     .await
 }
 
 /// Writes the order for one piece, or refuses it. The refusals are read
 /// under the piece's lock, which a removal and an edit take too. `seen` is
-/// the mark the operator was told of: another one now refuses.
+/// the mark the operator was told of: another one now refuses, and so does
+/// none in its place.
 pub async fn order(
     pool: &PgPool,
     seen: &Removable,
@@ -550,10 +566,8 @@ pub async fn order(
         Ok(removable) => removable,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    if let Some(mark) = mark
-        && seen.mark.as_ref() != Some(&mark)
-    {
-        return Ok(Err(Refusal::RemovedMeanwhile(mark)));
+    if mark != seen.mark {
+        return Ok(Err(Refusal::MarkChanged(mark)));
     }
     let row = sqlx::query!(
         "INSERT INTO content_removals
@@ -621,20 +635,24 @@ pub struct Run {
 
 /// Holds every asset of the piece that nothing live shows
 /// ([`retention::hold_unplaced`]), and ends the order's run if nothing of
-/// the piece is left, both under the piece's lock. After the hold each
-/// asset is held or stands in something live, and that is another piece
-/// once no version of this one reads. A piece whose row is gone shows
-/// nothing.
+/// the piece is left, both under the piece's lock. A piece whose row is
+/// gone shows nothing.
+///
+/// The lock keeps a new version out and lets one expire, here or on a piece
+/// that shares a picture. So what reads is asked first and the pictures
+/// last: a version that goes in between keeps the run open, and the next
+/// one holds what it showed.
 pub async fn finish(pool: &PgPool, order: &Order) -> Result<Run, sqlx::Error> {
     let mut tx = pool.begin().await?;
     removal::lock_node(&mut tx, order.kind.node(order.content_id)).await?;
     let chain = Chain::of_order(order);
-    let mut media = media_of(&mut *tx, chain).await?;
-    media.extend(media_archived_by_platform(&mut *tx, order.author_id).await?);
+    let left =
+        still_reads(&mut *tx, order.content_id).await? || holds_bytes(&mut *tx, chain).await?;
+    let media = media_of(&mut tx, chain).await?;
     let held = retention::hold_unplaced(&mut tx, &media).await?;
-    let ended =
-        !still_reads(&mut *tx, order.content_id).await? && !holds_bytes(&mut *tx, chain).await?;
+    let ended = !left && !any_public_unshown(&mut *tx, &media).await?;
     if ended {
+        mark_if_unmarked(&mut tx, order).await?;
         sqlx::query!(
             "UPDATE content_removals SET finished_at = NOW()
              WHERE id = $1 AND finished_at IS NULL",
@@ -647,12 +665,55 @@ pub async fn finish(pool: &PgPool, order: &Order) -> Result<Run, sqlx::Error> {
     Ok(Run { ended, held })
 }
 
+/// Gives a piece whose current version CoGra removed the mark of that
+/// removal, dated now, if it has none. The engine marks a piece as it takes
+/// the current version; one that was an older version then, behind an edit
+/// that expired since, was taken without.
+///
+/// A mark is a version of its own: written at the removal, never pending,
+/// with the landing of the version it covers or with none. A piece that
+/// wears someone else's has theirs as its current version and keeps it.
+async fn mark_if_unmarked(conn: &mut PgConnection, order: &Order) -> Result<(), sqlx::Error> {
+    let node = order.kind.node(order.content_id);
+    let Some(head) = removal::current_version(&mut *conn, node).await? else {
+        return Ok(());
+    };
+    let row = sqlx::query!(
+        r#"WITH v AS (
+               SELECT version_id, redaction_reason, pending, landed_epoch, position, created_at
+               FROM post_versions WHERE post_id = $1
+               UNION ALL
+               SELECT version_id, redaction_reason, pending, landed_epoch, position, created_at
+               FROM comment_versions WHERE comment_id = $1
+           )
+           SELECT (SELECT redaction_reason FROM v WHERE version_id = $2) AS current,
+                  ARRAY(SELECT mark.redaction_reason FROM v mark
+                        WHERE mark.redaction_reason IS NOT NULL AND NOT mark.pending
+                          AND (mark.landed_epoch IS NULL
+                               OR EXISTS (SELECT 1 FROM v covered
+                                          WHERE covered.landed_epoch = mark.landed_epoch
+                                            AND covered.position = mark.position
+                                            AND covered.created_at < mark.created_at)))
+                      AS "marks!: Vec<String>""#,
+        order.content_id,
+        head.version_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    let by_cogra = |reason: &str| PlatformCause::of_removal_reason(reason).is_some();
+    let removed = row.current.as_deref().is_some_and(by_cogra);
+    if removed && !row.marks.iter().any(|reason| by_cogra(reason)) {
+        removal::append_tombstone(conn, node, &head, order.cause.removal_reason()).await?;
+    }
+    Ok(())
+}
+
 /// What removing a piece takes, and what of it stays: a picture another
 /// post, comment or profile shows keeps its place there
 /// (`media_live_placed`).
 pub async fn extent(pool: &PgPool, piece: &Piece) -> Result<Extent, sqlx::Error> {
     let mut conn = pool.acquire().await?;
-    let media = media_of(&mut *conn, Chain::of_piece(piece)).await?;
+    let media = media_of(&mut conn, Chain::of_piece(piece)).await?;
     let counts = sqlx::query!(
         r#"WITH own AS (
                SELECT m.id AS media_id

@@ -132,8 +132,8 @@ fn order_line(order: &Order, overdue: Duration) -> String {
     let state = match order.finished_at {
         Some(at) => format!("finished {}", at.to_rfc3339()),
         None if open > overdue => format!(
-            "open for {} and NOT finishing: no server is running, or its run fails each time. \
-             The server's log names the class",
+            "open for {} and NOT finishing: no server is running, its run fails each time, or a \
+             part of the piece still stands after each run. The server's log names the class",
             age(open)
         ),
         None => format!("open for {}, waiting for the server", age(open)),
@@ -173,7 +173,12 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
             Ok(())
         }
         Refusal::Removed(mark) => bail!("nothing changed: already {}", mark_line(mark)),
-        Refusal::RemovedMeanwhile(mark) => bail!(
+        Refusal::MarkChanged(None) => bail!(
+            "nothing changed: the mark it had when you asked is gone, and readers see the {} \
+             again: run the command again to see what stands",
+            kind.as_str()
+        ),
+        Refusal::MarkChanged(Some(mark)) => bail!(
             "nothing changed: already {}, while you read. Parts of it still stand: run the \
              command again to see which",
             mark_line(mark)

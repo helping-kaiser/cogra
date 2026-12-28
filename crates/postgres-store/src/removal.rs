@@ -402,7 +402,7 @@ fn coordinates(order: Option<LandingOrder>) -> (Option<i64>, Option<i64>) {
 /// The head tombstone: content emptied, never pending, the head's landing
 /// coordinates copied off the head row, and `NOW()`, the removing
 /// transaction's own instant, the same one its carriage reduction stamps.
-async fn append_tombstone(
+pub(crate) async fn append_tombstone(
     conn: &mut PgConnection,
     node: ContentNode,
     head: &CurrentVersion,
