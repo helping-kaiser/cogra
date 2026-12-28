@@ -342,7 +342,11 @@ export function useSignOut({
       if (press.still()) setLockFault(outcome.fault);
       return;
     }
-    if (waiting) setConfirmOpen(false);
+    if (waiting) {
+      setConfirmOpen(false);
+      // Another account is signed in, unheard yet: its Sign out row is free.
+      if (!press.still()) release();
+    }
     forgetRecents(accountId);
     // A cache of the server's view log; the sealing is what must not fail.
     await bestEffort("sign-out: dropping the seen record", () => forgetSeenRecord(accountId));
