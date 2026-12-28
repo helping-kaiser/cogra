@@ -737,9 +737,12 @@ function CommentMediaCopies({ score }) {
   ));
 }
 
-function FeedList({ children }) {
+/* `end` is a host's `justifyContent` hole: a list taller than the screen drawn
+   scrolled to its end, for the row a next page that did not come leaves there
+   (`Saved`'s and `History`'s `load` = `more`). */
+function FeedList({ children, end }) {
   return (
-    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 8, padding: "8px 0 0 0" }}>
+    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: end, gap: 8, padding: "8px 0 0 0" }}>
       {children}
     </div>
   );
@@ -7343,7 +7346,8 @@ function ProfileTabFirstPage({ top = 8, kind = "posts" }) {
    and inset as the first page's above, never `--error`. Named `moreFault`
    and its `retry` under the `load` chip's value `more`, as `Notifications`
    keys it; the first page's copy of the path stays unkeyed. Shown by the
-   board's `moreShown`. */
+   board's `moreShown`. `Saved`, `History`, `YourTopics` and `ExploreSearch`
+   draw the same row (jakob 2026-12-28, answers 142, X7). */
 function ProfileTabNextPage() {
   return (
     <div style={{ display: "{{moreShown}}", padding: "0 12px" }} data-node-chip="load" data-node-key="more">

@@ -70,11 +70,16 @@
 
    THE "?" (jakob 2026-12-16, point 6): `header.help` at the header's
    trailing edge opens `Searching`, how the search reads. The `help` chip's
-   `open` draws it open over the page (`SavedHelp`, `HELP_OPEN_CHIP`). */
+   `open` draws it open over the page (`SavedHelp`, `HELP_OPEN_CHIP`).
+
+   THE `load` CHIP'S `more` IS THE NEXT PAGE, NOT COMING (jakob 2026-12-28,
+   answers 142, X7): the cards stay and the feed's quiet row, `Couldn't load
+   more — Retry`, ends the list, never `--error`. The list is drawn scrolled
+   to its end. Named `moreFault` and its `retry` under the chip's value. */
 export const NODE = "saved";
 export const FRAME = { width: 390, height: 1370 };
-export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP };
-export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}`;
+export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP, load: { editor: "enum", options: ["loaded", "more"], default: "loaded" } };
+export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}, moreShown: this.props.load === "more" ? "block" : "none", listEnd: this.props.load === "more" ? "flex-end" : "flex-start"`;
 
 export function Screen() {
   return (
@@ -83,7 +88,7 @@ export function Screen() {
       <div style={{ flex: "none" }}>
         <SearchBar placeholder="Search what you saved" ariaLabel="Search what you saved" node="searchField" />
       </div>
-      <FeedList>
+      <FeedList end="{{listEnd}}">
         <PickCopies draw={(pick) => <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} {...pick} node="card" />} />
         <PickCopies
           hole="commentPick"
@@ -111,6 +116,7 @@ export function Screen() {
           node="profileCard"
         />
         <PostCard {...TOBIAS_POST} bundle={mkBundle(0.1, 0.1)} node="card" />
+        <ProfileTabNextPage />
       </FeedList>
       <BottomNav active="profile" slots={ALL_SLOTS} inline node="bottomBar" />
       <HelpOpen title={SAVED_HELP_TITLE} body={SAVED_HELP} />

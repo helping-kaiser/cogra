@@ -84,7 +84,7 @@ WHEN the refine has not answered 200ms after the keystroke -> Loading… shows, 
 
 WHEN the reader scrolls to the end of the content's loaded rows GIVEN more content matches -> the next rows join the content section in place, one continuous list AND NEVER a second explore.contentLabel, a door or a page control stands (jakob 2026-12-16)
 
-WHEN a refine fails GIVEN rows are on screen -> the rows stay AND Couldn't load more with Retry stands at the head of the results
+WHEN a refine fails GIVEN rows are on screen -> the rows stay AND explore.moreFault, Couldn't load more with explore.moreFault.retry, Retry, stands at the head of the results in the quiet register AND NEVER the line takes the error colour (jakob 2026-12-28, answers 142, X7)
 
 WHEN a read fails GIVEN nothing is loaded -> Can't reach the server — results can't load right now. over an outlined Retry stands in the results' place AND NEVER the line says try again
 
@@ -103,3 +103,5 @@ ALWAYS explore.seam is absent and no row carries a rank GIVEN the order is Newes
 ALWAYS every result but a tag or a person carries its age on its right edge, in the one ladder of ages GIVEN the order is Newest
 
 ALWAYS a tag or a person result carries nothing on its right edge, never an age, a rank or a use count GIVEN the order is Newest
+
+WHEN the next rows of the results do not arrive -> the rows on screen stay AND explore.moreFault, Couldn't load more with explore.moreFault.retry, Retry, ends the results in the quiet register AND NEVER the line takes the error colour (jakob 2026-12-28, answers 142, X7)

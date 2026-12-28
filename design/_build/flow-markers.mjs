@@ -316,6 +316,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">#fieldnotes<", tag: "button" },
     { n: 2, find: ">#tidetables<", tag: "button" },
     { n: 2, find: ">#wellness<", tag: "button" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 3, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* V1.0's rows only (readme §13, the V1.0 scope cut): posts, a comment, a
      tag. The rows number in reading order, the bar follows them, and the tag
@@ -330,6 +332,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 5, find: "The wax-stick ones read like weather charts", tag: "button", all: true },
     // The field's clear × (seam 248), the next free number.
     { n: 12, find: 'aria-label="Clear search"', tag: "button" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 13, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* The Profiles row (ruling 23): `ExploreSearch`'s numbering, the person's
      row taking the comment row's 5 — the one row each board has that the
@@ -2310,6 +2314,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 25, find: 'aria-label="How searching works"', tag: "button" },
     { n: 26, find: ">Close</button>", tag: "button" },
     { n: 27, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 28, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* Saved a moment after an unsave: the top viewport of the same page with
      the post that went gone — the field, the comment, the person and the
@@ -2431,6 +2437,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 29, find: 'aria-label="History"', tag: "button" },
     { n: 30, find: ">Close</button>", tag: "button" },
     { n: 31, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 32, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* History a moment after a hide (item 83): the top viewport of the same
      page — the header trio, the day divider, the comment card and the post

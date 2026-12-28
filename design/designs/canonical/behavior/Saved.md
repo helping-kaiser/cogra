@@ -128,7 +128,7 @@ WHEN the reader types a query nothing in Saved carries -> Saved stands narrowed 
 
 WHEN pull down GIVEN Saved stands all the way at its top -> Saved re-reads AND the platform's own refresh indicator shows
 
-WHEN the next page of Saved does not arrive -> the cards on screen stay AND Couldn't load more with Retry ends the list
+WHEN the next page of Saved does not arrive -> the cards on screen stay AND saved.moreFault, Couldn't load more with saved.moreFault.retry, Retry, ends the list in the quiet register AND NEVER the line takes the error colour (jakob 2026-12-28, answers 142, X7)
 
 WHEN the reader scrolls back up far enough to summon the collapsing top GIVEN Saved is 3 viewport-heights deep or more -> the Back to top pill rides in with the top, centred under it
 
@@ -153,3 +153,5 @@ WHEN the edit of a comment of the reader's own, opened from its menu on Saved, i
 ALWAYS saved.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
 
 WHEN the reader types in saved.searchField GIVEN Saved stands narrowed to the people by saved.profilesDoor -> Saved stays narrowed to the people the query matches until saved.searchField is emptied, as SavedSearch has it, AND NEVER the matches stand in sections (jakob 2026-12-17)
+
+WHEN tap saved.moreFault.retry -> the next page is asked for again

@@ -1757,6 +1757,10 @@ that was no, and no answer at all:
   arrive, on `ProfileMoreFailed`: the fact at body-medium
   `text-secondary` (rows are already on screen, so the missing page
   means stale, not gone), the way out an `InlineAction` ending the line.
+  Every list says it so, never in the error colour: Saved, History, Your
+  tags and Explore's results too (jakob 2026-12-28, answers 142, X7;
+  **drawn** as their `load` = `more`, and a refine that did not come at the
+  head of the results as `ExploreSearch`'s `load` = `refine-failed`).
   The stream says the same two words when its next clips do not come, at
   its caption's head on the stream's plate, the clip on screen playing on
   (`Reel`'s `fault`; RL-G13).
