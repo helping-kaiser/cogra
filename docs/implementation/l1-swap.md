@@ -309,6 +309,7 @@ legs:
 | One signature | The witnessed act holds act-document hash, public key and the signature's two halves (``def:actepoch:witnessed-act``); the message is BLAKE3 of the complete canonical act, signed BIP-340 (`adr/006-identity-adjudication.md` ``rule:identity:common-act-approval``). "The successor host produces no seal or blinding values" (`adr/023-cryptographic-base.md` ``rule:crypto:retry-private-exit``). |
 | One hand-in | "There is no separate request document: an act is submitted as its completed documents"; each submission "supplies the entire required set every time, including retries" — act, witnessed act, type-specification document, typed, parents and referenced public documents, the dependency document; the content document is "Not required for act admission" (``def:actepoch:act-submission``). "The host does not complete a proposal or ask for a second approval" (`adr/018-public-api.md` ``rule:api:submission``). A mutation request selects one top-level field, "so a transport batch never implies an atomic domain transaction" (``model:api:request``). |
 | The receipt | Four members: "host Actor name, receipt-type name, typed-receipt name and marker transaction identifier"; outcome 0 Considered, 1 Refusal, 2 Inability; "An act receipt never states that an act is accepted" (``def:actepoch:host-receipt``). Eighteen outcome and detail pairs, among them Refusal 1 slot occupied, Refusal 2 key not accepted for this author at the named marker, Refusal 3 "The applicable charge is not covered", and seven Inability details (`adr/006-identity-adjudication.md` ``tab:identity:act-receipt-cases``). |
+| No receipt | Checks before a request reaches its resolver "may refuse at request level without a receipt"; an admitted invocation "yields a complete receipt or a server-class error and no intermediate success". "A server error or lost response proves no absence of effect" (`adr/018-public-api.md` ``rule:api:execution-receipt-boundary``). |
 | Inclusion and retries | "Only the epoch's acts list records inclusion"; "A lost response is unknown delivery/outcome: the client resends the complete same request" (``def:actepoch:act-submission``). |
 | The slot | The deployment refuses a repeated (author, sequence) slot, stricter than the paper's uniqueness (``def:actepoch:act``). "Pending receipt alone does not reserve or spend the slot" (``def:actepoch:act-submission``). A changed act at the same slot "is a competing realization"; "The epoch chooses its single act entry and witness"; an act already included answers a new judgement with Refusal 1 (``rule:actepoch:act-resubmission``). |
 | The omitted act | "An act is spent only when it is included in the epoch set." Before inclusion it may be considered again with its complete documents, "without changing the act nonce or adding a request document"; after an omission and a moved marker the same request is reconsidered with "No new act nonce or signed request needed"; on a moved marker the act is judged afresh (``rule:actepoch:act-resubmission``), its key included (Refusal 2). |
@@ -329,8 +330,10 @@ legs:
   rule (`relay::resend_stop`) changes: a receipt ends nothing, and the
   re-send runs until an epoch's acts list holds the act or a refusal
   that cannot change answers it. The relay's error map follows the
-  three outcomes and eighteen details. The golden vectors
-  (`make vectors`, `intent-vectors.json`) are made again.
+  three outcomes and eighteen details. A request-level refusal, an
+  HTTP error, a server error and a lost answer carry no receipt and no
+  judgement of the act. The golden vectors (`make vectors`,
+  `intent-vectors.json`) are made again.
 - *Web and Android.* The device forms the act, the witnessed act and
   the content and dependency documents with its two random values,
   and signs once (`handshake.ts`, `hashing.ts`, `cbor.ts` and
@@ -395,14 +398,16 @@ parent.
 | The entering state | Carried state supplies "the accumulated facts needed to validate the subjects this epoch touches", "without a predecessor identity or an epoch number" (``def:actepoch:carried-state``), in separate subjects: ledger, standing basis, title, schedule, spent slots (``def:actepoch:state-subjects``). |
 | What is not in it | Closing values are computed outputs; a published copy is "an optional public-interface answer under a vendor-namespaced name and as a courtesy" (``rule:actepoch:computed-publication``), and no name is assigned (``open:actepoch:accountability-occurrences``). "No asserted closure cause is an epoch record input" (``def:actepoch:schedule``). Marker, burn history and authority are "Oracle only"; host construction and seal have "no successor floor branch" (``tab:actepoch:evidence-reasons``). |
 | Fetching | Documents enter and leave the API as exact bytes; "a noncanonical inner document is refused" (`adr/018-public-api.md` ``inv:api:document-bytes``). Reads answer Found, Unknown or Unavailable, the last "never proof of absence" (``rule:api:read-scope``). |
+| Limits | "Each served edition declares finite ceilings and units", for response bytes, list and page sizes, concurrency and elapsed time among others (`adr/018-public-api.md` ``rule:api:limits``). Of the values, "this design selects none" (paragraph under ``amend:api:listener-bounds``). |
 | Checking | "A holder can check one epoch without fetching its past or relying on a host service" (``formul:actepoch:purpose``); signatures are not closure inputs (``rule:actepoch:checking``). A declared run of epochs is compared seam by seam (``rule:actepoch:parent-connection``). The oracle compares Order, Frame, Authority and Naming at a marker (`docs/design/oracle.md` ``inv:oracle:order``, ``inv:oracle:frame``, ``inv:oracle:authority``, ``inv:oracle:naming``). |
 
 **What changes in CoGra.**
 
 - *Server.* Ingestion becomes a reader of documents: from a root it
   fetches the epoch, acts, acts and witnessed acts with their typed,
-  legs and parents documents, the frame and the entering state, and
-  decodes them under the transport's rules. `PublishedRecord`,
+  legs and parents documents, the frame and the entering state, in
+  requests that stay under the edition's ceilings, and decodes them
+  under the transport's rules. `PublishedRecord`,
   `EpochPackage` and `EpochClosure` become the mapping of those
   documents. The replay floor's members, the closure cause, the
   ledger lines and θ charged have no source: the mirror's floor
@@ -721,6 +726,22 @@ consumer supplies its commitment intent (`elements-oracle`
 target, the policy-floor schedule and the led threshold schedule are
 supplied values each epoch commits (``def:actepoch:schedule``).
 
+The public interface is GraphQL in CBOR, one request and one response
+by HTTP POST: "Do not negotiate JSON as a fallback"; subscriptions are
+"unsupported until separately decided" (`peer-network-rs`
+`adr/018-public-api.md` ``proto:api:http``). The node serves it
+"directly over plain HTTP, without TLS in the process or a required
+terminator"; a response can be altered or suppressed on the path, and
+"a client that does not independently check the selected run and public
+evidence is exposed" (``amend:api:direct-listener``). While their
+carriage question is open, "startup refuses every non-loopback
+address, including wildcard binds, whose operation set includes
+submission", and a path the operator secures "is not admitted for this
+interim"; the hand-in of completed documents (§3.2) is admitted "when
+its mutations-enabled configuration and middleware permit it"
+(``amend:api:listener-bootstrap``). "No client library is a
+first-delivery obligation" (``open:api:epoch-view-admission``).
+
 **What changes in CoGra.** `host_public_key` and
 `Query.hostPublicKey` leave: there is no seal to verify, and a client
 that checks a receipt checks it as an act of the host's Actor. The
@@ -728,10 +749,16 @@ that checks a receipt checks it as an act of the host's Actor. The
 read of the network's chain and the admission fund's chain keys
 arrive, under the secrets rules of [deployment.md](deployment.md). The
 in-process epoch clock leaves the API, which simplifies the scaling
-seam deployment.md names.
+seam deployment.md names. CoGra's server brings its own client for the
+network's interface, and an answer is evidence only through what CoGra
+checks of it: document hashes, signatures, markers (which of them:
+*open*, Q71).
 
 **Open.** Who the deployment is and which breach response it
 publishes: [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
+Their design leaves open whether the host takes a hand-in from another
+machine: exposure beyond loopback "requires a separate deployment
+decision" (``amend:api:listener-bootstrap``).
 
 ### 3.11 Batches
 
@@ -849,7 +876,7 @@ Nothing here builds Layer 1 into the stand-in.
 | W2a on the surface | §3.5, §3.7 | [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface) |
 | What the seam exposes and what CoGra computes of money; a surface for burns beyond the admission burn | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
 | Community pools | §3.6 | [Q55](../open-questions.md#q55--community-pool-splitting) |
-| Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle | §3.6 | their design leaves this open |
+| Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle; whether the host takes a hand-in from another machine | §3.6, §3.10 | their design leaves this open |
 | Who the deployment is; which claims CoGra ingests; when a carried epoch is final for CoGra; the breach response | §3.6, §3.8, §3.10 | [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response) |
 | Epoch numbers; the landing time; where a mirror rebuild starts | §3.8, §3.9 | [Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild) |
 | What of a stand-in world moves to the network; epoch-counted values; what the tests run against | §2.2, §3.8, §3.9 | [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network) |
