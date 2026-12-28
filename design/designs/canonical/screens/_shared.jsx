@@ -2448,6 +2448,8 @@ const REPLY_CITATION = "Tide tables and the third headland";
    - `offline` — no answer at all: the fault takes the commit's place,
      `TransportError`'s line over an outlined Retry and the same way back
      (`NetworkError`).
+   - `noNetwork` — `offline`'s foot in the words a device that knows it has
+     no network says (jakob 2026-12-28, O; `NetworkError`'s `answer` chip).
    - `refused` — a cited post that never landed: its row says so with Remove
      it, and the commit stays, because nothing was staged (`SealFaultRow`).
    - `bug` — any other refusal of one staged act, which the picking stage
@@ -2565,9 +2567,9 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
 
         <div style={{ flex: 1 }} />
 
-        {state === "offline" ? (
+        {state === "offline" || state === "noNetwork" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <TransportError message="That didn't send. Try again." />
+            <TransportError message={state === "noNetwork" ? "You're offline. Check your connection and try again." : "That didn't send. Try again."} />
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Back</Button>
           </div>
