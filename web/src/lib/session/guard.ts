@@ -9,8 +9,21 @@ import { accessExpired } from "./access-expiry";
 import type { Refresher } from "./refresher";
 import type { TokenStore } from "./token-store";
 
+export type RunOptions = {
+  /** The block only reads, and what it reads is served to a visitor too. */
+  readonly publicRead?: boolean;
+};
+
+/**
+ * What a public read hands `run`: should the refusal turn out to be the end
+ * of the session, the read is asked once more as the visitor the tab then is.
+ * The caller says so because `run` sees a block and cannot tell a read from a
+ * write, and a write is never sent again as nobody. Never on a mutation.
+ */
+export const PUBLIC_READ: RunOptions = { publicRead: true };
+
 export type AuthGuard = {
-  run<T>(block: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
+  run<T>(block: () => Promise<Outcome<T>>, options?: RunOptions): Promise<Outcome<T>>;
   /**
    * Settle this tab's session: a token in hand that its own claim does not
    * call expired, or the knowledge that there is none to have. Resolving is
@@ -73,11 +86,15 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
   };
 
   return {
-    async run(block) {
+    async run(block, { publicRead = false } = {}) {
       const before = store.accessToken();
+      const signedIn = store.hasSession();
       const first = await block();
       if (!hasCode(first, "UNAUTHENTICATED")) return first;
-      return (await refresher.refresh(before)) ? block() : first;
+      if (await refresher.refresh(before)) return block();
+      // No session, not merely no token: a tab whose account was switched
+      // elsewhere holds none either, and it is no visitor.
+      return publicRead && signedIn && !store.hasSession() ? block() : first;
     },
 
     prime,
