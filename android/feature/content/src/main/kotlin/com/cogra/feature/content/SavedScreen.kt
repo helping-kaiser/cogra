@@ -540,7 +540,11 @@ private fun SavedContent(
                 }
                 if (state.moreFailed) {
                     item(key = "saved_more_failed") {
-                        MoreFault(onRetryMore, DataNode("saved_more_failed"), Modifier.padding(horizontal = Space.x4))
+                        MoreFault(
+                            onRetryMore,
+                            (SAVED / "moreFault").keyed("more"),
+                            Modifier.padding(horizontal = Space.x4),
+                        )
                     }
                 }
             }
