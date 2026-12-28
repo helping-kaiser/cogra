@@ -1924,14 +1924,15 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   two answers alike, as a card's do (jakob 2026-12-03, question 64 (a)).
 - The device is offline: where the device itself knows it has no network and
   nothing left it (no network at the press, or a signing's first step failed
-  before its approval left), every place above says so in its no-answer line's
-  stead. `You're offline. Check your connection and try again.` stands where
-  the retry is a button under the line or the form's own submit, `You're
-  offline.` where an inline `Retry` ends the line. Under it stands what
-  stands under the no-answer line, the content free to change. It is never
-  said over an approval that may have left (*No word back on the approval*),
-  and where the device cannot tell that it is offline the no-answer line
-  stands (jakob 2026-12-28, answers 142, O). *Copy-only.*
+  before its approval left), two families of places say so. Every place that
+  reads `That didn't send. Try again.` takes `You're offline. Check your
+  connection and try again.`, and every place that reads `That didn't sign.`
+  with an inline `Retry` takes `You're offline.` Reads and cards keep their
+  own lines. Under it stands what stands under the no-answer line, the
+  content free to change. It is never said over an approval that may have
+  left (*No word back on the approval*), and where the device cannot tell
+  that it is offline the no-answer line stands (jakob 2026-12-28, answers
+  142, O). *Copy-only.*
 
 **No word back on the approval** (not a code; the act may or may not be
 taken):
