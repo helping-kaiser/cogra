@@ -1,3 +1,4 @@
+import { failed, type Outcome } from "@/lib/api/outcome";
 import { onAccountChange } from "@/lib/session/account-change";
 import { tokenStore } from "@/lib/session/token-store";
 
@@ -38,4 +39,13 @@ export function holdAccount(): AccountHold {
       window.removeEventListener("storage", elsewhere);
     },
   };
+}
+
+/**
+ * One sending inside `guard.run`, asked for as `theirs` says. The guard runs
+ * its block again after a refresh, and the session it refreshed may be
+ * another account's by then: it answers `failed`, nothing sent.
+ */
+export async function sentAsTheirs<T>(theirs: () => boolean, send: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+  return theirs() ? send() : failed(new Error("the act is another account's"));
 }

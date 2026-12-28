@@ -45,7 +45,7 @@ import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
-import { holdAccount, type AccountHold } from "@/lib/profile/account-hold";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
@@ -435,7 +435,7 @@ export function ProfileEditScreen({
       ...bound.fields,
       avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
-    const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
+    const prepared = await guard.run(() => sentAsTheirs(openedStill, () => prepareProfileUpdate(client, sent)));
     // Answered to another account, whatever it says: no seal opens over it.
     if (!openedStill()) {
       setSubmitting(false);
@@ -668,7 +668,7 @@ export function ProfileEditScreen({
       gatedBound.current = bound;
       setSealing((was) => (was?.kind === "gated" ? { ...was, fields: bound.fields } : was));
       const sent = { ...bound.fields, avatar: answer.selection };
-      const answered = await guard.run(() => prepareProfileUpdate(client, sent));
+      const answered = await guard.run(() => sentAsTheirs(ownersStill, () => prepareProfileUpdate(client, sent)));
       // Answered to another account, whatever it says: none of it is this change's.
       if (!ownersStill()) return { kind: "offline" };
       if (answered.kind === "refused") {

@@ -74,7 +74,7 @@ import {
   type PictureUpload,
   type UploadHold,
 } from "@/lib/profile/avatar-upload";
-import { holdAccount, type AccountHold } from "@/lib/profile/account-hold";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import { heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import {
   approvalOf,
@@ -526,7 +526,9 @@ export function AvatarFlowScreen({
         if (settled !== null) return settled;
         if (!ownersStill()) return { kind: "offline" };
       }
-      const prepared = await guard.run(() => prepareAvatarChange(client, answer.selection));
+      const prepared = await guard.run(() =>
+        sentAsTheirs(ownersStill, () => prepareAvatarChange(client, answer.selection)),
+      );
       // Answered to another account, whatever it says: none of it is this change's.
       if (!ownersStill()) return { kind: "offline" };
       if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {

@@ -14,8 +14,7 @@
 
 import type { ApolloClient } from "@apollo/client";
 
-import { echoes, uploadDigestOf, uploadMedia, type MediaAsset } from "@/lib/api/media-api";
-import type { Outcome } from "@/lib/api/outcome";
+import { echoes, uploadDigestOf, uploadMedia } from "@/lib/api/media-api";
 import type { MediaSelection } from "@/lib/api/profile-api";
 import type { MediaLedger } from "@/lib/compose/payload-expectation";
 import { ECHO_MISMATCH } from "@/lib/compose/uploads";
@@ -124,11 +123,7 @@ export async function uploadEncodedPicture(
   signal?: AbortSignal,
   theirs: () => boolean = () => true,
 ): Promise<PictureUpload> {
-  const result = await guard.run(async (): Promise<Outcome<MediaAsset>> =>
-    theirs()
-      ? uploadMedia(client, { blob: encoded.blob }, signal)
-      : { kind: "failed", cause: new Error("the picture is another account's") },
-  );
+  const result = await guard.run(() => sentAsTheirs(theirs, () => uploadMedia(client, { blob: encoded.blob }, signal)));
   if (result.kind === "success") {
     // The echo first: an avatar whose recorded bytes are not the ones sent is
     // never named (uploads.ts). Sending them again may land them whole, so it
