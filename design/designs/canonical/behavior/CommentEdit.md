@@ -211,3 +211,15 @@ WHEN the signing is found expired GIVEN the edit stands open -> commentEdit.faul
 ALWAYS two lines One picture didn't upload. stand under the pictures, one under the other, each with its own Retry and its own way out, Remove it for the added picture and Undo for the re-framed one, GIVEN an added picture and a re-framed picture fail together (jakob 2026-12-28, answers 142, X26)
 
 ALWAYS the line under the pictures reads N pictures didn't upload., as 2 pictures didn't upload., with Retry and Remove them GIVEN more than one picture added in this edit fails to upload (jakob 2026-12-28, answers 142, X26)
+
+WHEN the edit's approval gets no word back GIVEN the edit stands open -> commentEdit.fault reads Can't reach the server — this may or may not have gone through. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND the header's X is named Close
+
+ALWAYS the edit stays locked exactly as it is while it signs, no field, picture, tag, citation or fact row opening, GIVEN its approval got no word back
+
+WHEN press commentEdit.fault.retry GIVEN the edit's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second edit is signed
+
+WHEN the server answers that the attempt was taken GIVEN commentEdit.fault.retry asked it after no word back -> the edit closes as a signed edit closes
+
+WHEN the server answers that the attempt was not taken GIVEN commentEdit.fault.retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit…
+
+WHEN press the header's arrow or X GIVEN the edit's approval got no word back -> the edit closes AND the edited card stands as it was AND the edit stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the edit is cancelled
