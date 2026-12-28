@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE staged_writes s\n         SET state = 'landed', updated_at = NOW()\n         WHERE s.state <> 'landed'\n           AND EXISTS (SELECT 1 FROM mirror_records r WHERE r.record_id = s.act_id)\n         RETURNING s.id, s.actor_id, s.act_id, s.family",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "actor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "act_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "family",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "912535fa0efe95aa231598a635361ce44ce063c20e9d4fe891f3745683de3937"
+}

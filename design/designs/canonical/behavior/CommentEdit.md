@@ -146,7 +146,7 @@ WHEN press Not now on the write rule's notice -> the notice goes AND the comment
 
 WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-absent seal stands, its way out reading Not now, back to the edit with the changes as they were AND nothing is staged or signed AND NEVER Keep the draft, restore later stands
 
-WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND NEVER Retry appears
+WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND Sign the edit stays AND NEVER Retry appears
 
 WHEN the signing is refused for one staged tag GIVEN the tag never landed -> the line This tag didn't land. stands under the tags in the failure voice followed by Remove it AND Sign the edit stays AND NEVER Retry appears AND NEVER a reason is given AND NEVER the tag picker's name lines stand on the edit
 
@@ -197,3 +197,29 @@ ALWAYS the key notice says the standing card's own title and sentences, This acc
 ALWAYS the line under the pictures reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it, or Retry and Undo for a re-framed square, staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, the changes as they were AND NEVER the edit is lost (jakob 2026-12-16, point e)
+
+ALWAYS Sign the edit takes no press from the picker's return until the crop has opened, and never dims for it (jakob 2026-12-28, answers 142, K)
+
+WHEN the crop is backed out of GIVEN Sign the edit was pressed and is held for uploads -> the held press drops AND NEVER anything is signed (jakob 2026-12-24, the implementation session's question 104)
+
+ALWAYS the edit is locked from the press of Sign the edit, held at the upload gate or not, every field, picture, tag, citation and fact row refusing and never dimming, until the held press drops or the signing did not work (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing starts GIVEN a sheet stands open over the edit -> the sheet closes (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing is found expired GIVEN the edit stands open -> commentEdit.fault reads That didn't go through. Try again. with commentEdit.fault.retry, which signs afresh, as NetworkError.md has it (jakob 2026-12-28, answers 142, X18)
+
+ALWAYS two lines One picture didn't upload. stand under the pictures, one under the other, each with its own Retry and its own way out, Remove it for the added picture and Undo for the re-framed one, GIVEN an added picture and a re-framed picture fail together (jakob 2026-12-28, answers 142, X26)
+
+ALWAYS the line under the pictures reads N pictures didn't upload., as 2 pictures didn't upload., with Retry and Remove them GIVEN more than one picture added in this edit fails to upload (jakob 2026-12-28, answers 142, X26)
+
+WHEN the edit's approval gets no word back GIVEN the edit stands open -> commentEdit.fault reads Can't reach the server — this may or may not have gone through. in commentEdit.sign's place AND commentEdit.fault.retry stands under it, outlined, AND commentEdit.acts stays above the line AND the header's X is named Close
+
+ALWAYS the edit stays locked exactly as it is while it signs, no field, picture, tag, citation or fact row opening, GIVEN its approval got no word back
+
+WHEN press commentEdit.fault.retry GIVEN the edit's approval got no word back -> the server is asked what became of the attempt before anything is signed AND NEVER a second edit is signed
+
+WHEN the server answers that the attempt was taken GIVEN commentEdit.fault.retry asked it after no word back -> the edit closes as a signed edit closes
+
+WHEN the server answers that the attempt was not taken GIVEN commentEdit.fault.retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit…
+
+WHEN press the header's arrow or X GIVEN the edit's approval got no word back -> the edit closes AND the edited card stands as it was AND the edit stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the edit is cancelled

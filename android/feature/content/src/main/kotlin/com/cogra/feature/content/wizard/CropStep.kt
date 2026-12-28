@@ -126,8 +126,10 @@ internal fun ColumnScope.CropFrames(
         item = MediaItem(framed.uri, framed.sourceRatio ?: 0f, framed.altText.ifBlank { null }),
         shape = mediaShape,
         state = framings.getValue(framed.uri),
+        modifier = Modifier.weight(1f, fill = false),
         testTag = "${testTagPrefix}_crop",
         node = node,
+        fitsWindow = true,
     )
 
     // No description field here: **never from the crop step** — a geometry
@@ -212,7 +214,7 @@ private fun reshapeAll(framings: Map<String, CropState>, next: MediaShape, onSha
 }
 
 /** The framing as the pipeline takes it, plus the post's own shape. */
-private fun CropState.toSpec(targetRatio: Float): CropSpec = CropSpec(
+internal fun CropState.toSpec(targetRatio: Float): CropSpec = CropSpec(
     targetRatio = targetRatio,
     window = CropWindow(framing.left, framing.top, framing.right, framing.bottom),
 )

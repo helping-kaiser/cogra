@@ -21,3 +21,7 @@ ALWAYS the did-not-land cards stand newest first, as the rows on DidntSign stand
 WHEN a staged post and a tag staged in its batch both expire unlanded -> only the notice Your post didn't land stands AND NEVER the notice Your tag didn't land stands for that tag (jakob 2026-12-04, question 15)
 
 ALWAYS a did-not-land card stands under the account whose act it was, sealed with the rows on DidntSign under Sign out, keep them locked and standing on the feed again from that account's next sign-in on this device, erased or cleared with them, and never shown under another account (jakob 2026-12-17)
+
+WHEN a staged edit of a comment expires unlanded -> feed.didntLand.body names the post the comment stands on, reading Your edit of your comment on "The long way home" couldn't finish settling. Nothing was signed. (jakob 2026-12-28, answers 142, J)
+
+ALWAYS an untitled post's first line inside feed.didntLand.body's sentence is cut at a word, with … closing it, at about 60 characters (jakob 2026-12-28, answers 142, J)

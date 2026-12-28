@@ -19,21 +19,21 @@ ALWAYS feed.vouchCard.stance.anchor.face is the empty face, the account holding 
 ALWAYS feed.vouchCard.stance.anchor.face is the line face drawn in the card's own ink, never the 🫥 emoji and never the muted resting treatment, the empty face alone saying no opinion yet GIVEN the account holds no opinion of the member who vouched it in
 ALWAYS feed.vouchCard and its band claim no order between the vouch-back and any other opinion
 
-ALWAYS the band reads Browsing from @mira's view — your first opinion starts your own. GIVEN the member has signed no live opinion yet, one with neither number at zero
+ALWAYS the band reads Browsing from @mira's view — your first opinion starts your own. GIVEN no signing of a live opinion of the member's is taken yet, one with neither number at zero (jakob 2026-12-28, the implementation session's question 107)
 
-ALWAYS the band reads Browsing from a deleted account's view — your first opinion starts your own. GIVEN the member has signed no live opinion yet and the issuer's account was deleted
+ALWAYS the band reads Browsing from a deleted account's view — your first opinion starts your own. GIVEN no signing of a live opinion of the member's is taken yet and the issuer's account was deleted (jakob 2026-12-28, the implementation session's question 107)
 
 ALWAYS the band carries no Vouch back and asks for nothing
 
 ALWAYS the band stands on the Feed root only, and never on Explore or the reader's own profile
 
-WHEN the member's first live opinion is signed, toward any target -> the borrowed view ends AND the band leaves at once AND the feed reads the member's own view from its next refresh AND NEVER the feed reloads at the signing
+WHEN the signing of the member's first live opinion is taken, toward any target -> the borrowed view ends AND the band leaves at once AND the feed reads the member's own view from its next refresh AND NEVER the feed reloads at the signing (jakob 2026-12-28, the implementation session's question 107)
 
 WHEN the member's first live opinion, toward any target, expires instead of landing GIVEN no other live opinion of theirs has landed -> the borrowed view returns AND the ordinary did-not-land notice answers alongside it
 
-WHEN the member signs an Affinity GIVEN no live opinion of theirs is signed -> NEVER the borrowed view ends
+WHEN the member signs an Affinity GIVEN no signing of a live opinion of theirs is taken -> NEVER the borrowed view ends (jakob 2026-12-28, the implementation session's question 107)
 
-WHEN the member signs an opinion with a number at zero GIVEN no live opinion of theirs is signed -> NEVER the borrowed view ends
+WHEN the member signs an opinion with a number at zero GIVEN no signing of a live opinion of theirs is taken -> NEVER the borrowed view ends (jakob 2026-12-28, the implementation session's question 107)
 
 WHEN tap feed.vouchCard.stance.anchor GIVEN no vouch-back is kept -> the vouch-back pad blooms at the gentle default +0.10 / +0.10
 

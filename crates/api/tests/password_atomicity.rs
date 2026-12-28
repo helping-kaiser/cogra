@@ -8,6 +8,7 @@
 use api::ratelimit::RateLimitConfig;
 use chrono::{DateTime, Utc};
 use postgres_store::PgPool;
+use postgres_store::freeze::{self, Act};
 use serde_json::{Value, json};
 
 mod rig;
@@ -15,6 +16,7 @@ use rig::{MEMBER_PASSWORD, WireRig};
 
 const EMAIL: &str = "alice@example.com";
 const NEW_PASSWORD: &str = "a fresh strong password";
+const OTHER_PASSWORD: &str = "another strong password";
 
 const LOG_IN: &str = "mutation($input: LogInInput!) {
     logIn(input: $input) { auth { accessToken } userErrors { code } }
@@ -120,10 +122,14 @@ async fn confirm_reset(rig: &WireRig, token: &str) -> Value {
 }
 
 async fn change_password(rig: &WireRig, access: &str) -> Value {
+    change_password_to(rig, access, NEW_PASSWORD).await
+}
+
+async fn change_password_to(rig: &WireRig, access: &str, new: &str) -> Value {
     rig.gql_raw(
         Some(access),
         CHANGE_PASSWORD,
-        json!({ "input": { "currentPassword": MEMBER_PASSWORD, "newPassword": NEW_PASSWORD } }),
+        json!({ "input": { "currentPassword": MEMBER_PASSWORD, "newPassword": new } }),
     )
     .await
 }
@@ -224,18 +230,18 @@ async fn a_change_whose_session_step_fails_keeps_the_old_password(pool: PgPool) 
     assert!(log_in(&rig, NEW_PASSWORD).await.is_some());
 }
 
-/// Returns once some connection to the test's database waits for a lock,
-/// or after ten seconds; the assertions then judge what happened.
-async fn until_a_lock_is_waited_for(pool: &PgPool) {
-    for _ in 0..200 {
-        let waiting: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+/// Returns once `count` connections to the test's database wait for a lock,
+/// or after twenty seconds; the assertions then judge what happened.
+async fn until_locks_are_waited_for(pool: &PgPool, count: i64) {
+    for _ in 0..400 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
         )
         .fetch_one(pool)
         .await
         .expect("activity");
-        if waiting {
+        if waiting >= count {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -264,7 +270,7 @@ async fn a_reset_meeting_a_deletion_is_refused_without_a_fault(pool: PgPool) {
             .expect("holds the credentials row")
     );
     let deleting = async {
-        until_a_lock_is_waited_for(&pool).await;
+        until_locks_are_waited_for(&pool, 1).await;
         sqlx::query("DELETE FROM auth_password_resets WHERE user_id = $1")
             .bind(user)
             .execute(&mut *deletion)
@@ -282,4 +288,258 @@ async fn a_reset_meeting_a_deletion_is_refused_without_a_fault(pool: PgPool) {
     );
     assert!(log_in(&rig, NEW_PASSWORD).await.is_none());
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_some());
+}
+
+/// The account's deletion executes while its password changes. The
+/// interleaving is forced: the test holds the deletion's own row, so the
+/// real claim takes the account and stops there; the change then arrives,
+/// queues behind the claim, and goes on once the claim has emptied the
+/// credentials.
+///
+/// A password change that finds its account deleted writes nothing and answers as a signed-out session.
+/// ´claim:auth:a-change-meeting-a-deletion-writes-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_change_meeting_a_deletion_leaves_the_credentials_empty(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+    let set_at = password_set_at(&pool, user).await;
+    sqlx::query(
+        "INSERT INTO auth_account_deletions
+             (user_id, deletion_token_hash, token_expires_at, confirmed_at, scheduled_for)
+         VALUES ($1, '\\x01', NOW(), NOW() - INTERVAL '7 days', NOW() - INTERVAL '1 second')",
+    )
+    .bind(user)
+    .execute(&pool)
+    .await
+    .expect("a deletion is due");
+
+    let mut held = pool.begin().await.expect("tx");
+    sqlx::query("SELECT 1 FROM auth_account_deletions WHERE user_id = $1 FOR UPDATE")
+        .bind(user)
+        .execute(&mut *held)
+        .await
+        .expect("holds the deletion's row");
+    let changing = async {
+        until_locks_are_waited_for(&pool, 1).await;
+        change_password(&rig, &access).await
+    };
+    let releasing = async {
+        until_locks_are_waited_for(&pool, 2).await;
+        held.commit().await.expect("lets the deletion go on");
+    };
+    let (claimed, answer, ()) = tokio::join!(
+        postgres_store::deletion::claim(&pool, user),
+        changing,
+        releasing
+    );
+    assert!(claimed.expect("claim").is_some(), "the deletion executed");
+
+    let empty: bool = sqlx::query_scalar(
+        "SELECT password_hash IS NULL FROM user_credentials WHERE actor_id = $1",
+    )
+    .bind(user)
+    .fetch_one(&pool)
+    .await
+    .expect("the credentials row stays");
+    assert!(empty, "the emptied credentials got a password again");
+    assert_eq!(password_set_at(&pool, user).await, set_at);
+    assert_eq!(
+        rig::transport_code(&answer),
+        Some("UNAUTHENTICATED"),
+        "{answer}"
+    );
+}
+
+/// An applicant's own deletion removes the credentials row, where a
+/// member's empties it. The interleaving is forced: the test holds the
+/// session-chain lock, so the real deletion takes the account and stops
+/// there, and the change queues behind it.
+///
+/// A password change that finds its account's row removed answers as a signed-out session.
+/// ´claim:auth:a-change-meeting-a-removed-account-is-signed-out´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_change_meeting_a_removed_account_is_signed_out(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    sqlx::query("UPDATE user_credentials SET account_state = 'applicant' WHERE actor_id = $1")
+        .bind(user)
+        .execute(&pool)
+        .await
+        .expect("an applicant");
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+
+    let mut held = pool.begin().await.expect("tx");
+    postgres_store::auth::lock_session_chains(&mut held, user)
+        .await
+        .expect("holds the session chains");
+    let changing = async {
+        until_locks_are_waited_for(&pool, 1).await;
+        change_password(&rig, &access).await
+    };
+    let releasing = async {
+        until_locks_are_waited_for(&pool, 2).await;
+        held.commit().await.expect("lets the deletion go on");
+    };
+    let (deleted, answer, ()) = tokio::join!(
+        postgres_store::auth::delete_applicant_account(&pool, user),
+        changing,
+        releasing
+    );
+    assert_eq!(
+        deleted.expect("the deletion ran"),
+        postgres_store::auth::ApplicantDeletion::Deleted
+    );
+    assert_eq!(
+        rig::transport_code(&answer),
+        Some("UNAUTHENTICATED"),
+        "{answer}"
+    );
+}
+
+/// The owner resets the password while a change from an older session is
+/// under way, its old password already verified. The interleaving is
+/// forced: the test holds the session-chain lock, so the real reset takes
+/// the account, sets its hash and stops there; the change queues behind
+/// it.
+///
+/// A password change overtaken by a reset leaves the reset's password standing and answers as a signed-out session.
+/// ´claim:auth:a-change-never-overwrites-a-reset´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_change_overtaken_by_a_reset_writes_nothing(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+    let token = mailed_reset_token(&rig).await;
+
+    let mut held = pool.begin().await.expect("tx");
+    postgres_store::auth::lock_session_chains(&mut held, user)
+        .await
+        .expect("holds the session chains");
+    let changing = async {
+        until_locks_are_waited_for(&pool, 1).await;
+        change_password_to(&rig, &access, OTHER_PASSWORD).await
+    };
+    let releasing = async {
+        until_locks_are_waited_for(&pool, 2).await;
+        held.commit().await.expect("lets the reset go on");
+    };
+    let (reset, answer, ()) = tokio::join!(confirm_reset(&rig, &token), changing, releasing);
+
+    assert_eq!(
+        reset["data"]["confirmPasswordReset"]["ok"],
+        json!(true),
+        "{reset}"
+    );
+    assert!(
+        log_in(&rig, NEW_PASSWORD).await.is_some(),
+        "the change overwrote the reset's password"
+    );
+    assert!(log_in(&rig, OTHER_PASSWORD).await.is_none());
+    assert_eq!(
+        rig::transport_code(&answer),
+        Some("UNAUTHENTICATED"),
+        "{answer}"
+    );
+}
+
+/// Two changes from one session, both verified against the old password
+/// before either writes: the test holds the account until both queue. The
+/// first keeps the session it came from, so only the password itself
+/// tells the second that it is late.
+///
+/// Of two password changes racing from one session, the later is told its current password did not match and writes nothing.
+/// ´claim:auth:a-change-never-overwrites-a-change´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_later_of_two_racing_changes_writes_nothing(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+
+    let mut held = pool.begin().await.expect("tx");
+    assert!(
+        postgres_store::auth::lock_account(&mut held, user)
+            .await
+            .expect("holds the credentials row")
+    );
+    let releasing = async {
+        until_locks_are_waited_for(&pool, 2).await;
+        held.commit().await.expect("lets both go on");
+    };
+    let (one, other, ()) = tokio::join!(
+        change_password_to(&rig, &access, NEW_PASSWORD),
+        change_password_to(&rig, &access, OTHER_PASSWORD),
+        releasing
+    );
+
+    let landed = |answer: &Value| answer["data"]["changePassword"]["ok"] == json!(true);
+    assert!(
+        landed(&one) != landed(&other),
+        "not exactly one change landed: {one} {other}"
+    );
+    let (late, standing, refused) = if landed(&one) {
+        (&other, NEW_PASSWORD, OTHER_PASSWORD)
+    } else {
+        (&one, OTHER_PASSWORD, NEW_PASSWORD)
+    };
+    assert_eq!(
+        late["data"]["changePassword"]["userErrors"][0]["code"],
+        json!("INVALID_CREDENTIALS"),
+        "{late}"
+    );
+    assert!(signed_in(&rig, &access).await, "the session ended");
+    assert!(log_in(&rig, standing).await.is_some());
+    assert!(log_in(&rig, refused).await.is_none());
+}
+
+/// A freeze lands after the gate let the change pass. The interleaving is
+/// forced: the test holds the account until the real freeze queues, and
+/// behind it the change. The answer is compared with the gate's own, which
+/// the next change gets.
+///
+/// A password change that meets a freeze under the account lock writes nothing and answers what the write gate answers.
+/// ´claim:freeze:a-password-change-asks-under-the-lock´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_change_meeting_a_freeze_answers_as_the_gate(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+    let set_at = password_set_at(&pool, user).await;
+
+    for (act, kind) in [(Act::Freeze, "ORDINARY"), (Act::Hold, "HOLD")] {
+        let mut held = pool.begin().await.expect("tx");
+        assert!(
+            postgres_store::auth::lock_account(&mut held, user)
+                .await
+                .expect("holds the credentials row")
+        );
+        let changing = async {
+            until_locks_are_waited_for(&pool, 1).await;
+            change_password(&rig, &access).await
+        };
+        let releasing = async {
+            until_locks_are_waited_for(&pool, 2).await;
+            held.commit().await.expect("lets the freeze go on");
+        };
+        let (frozen, answer, ()) =
+            tokio::join!(freeze::apply(&pool, user, act), changing, releasing);
+        frozen.expect("the freeze lands");
+
+        assert_eq!(
+            rig::transport_code(&answer),
+            Some("ACCOUNT_FROZEN"),
+            "{answer}"
+        );
+        assert_eq!(password_set_at(&pool, user).await, set_at);
+        let gate = change_password(&rig, &access).await;
+        let (met, refused) = (&answer["errors"][0], &gate["errors"][0]);
+        assert_eq!(met["extensions"]["accountFreeze"], json!(kind));
+        assert_eq!(met["extensions"], refused["extensions"]);
+        assert_eq!(met["message"], refused["message"]);
+        assert_eq!(met["path"], refused["path"]);
+
+        freeze::apply(&pool, user, Act::Unfreeze)
+            .await
+            .expect("the freeze ends");
+    }
 }

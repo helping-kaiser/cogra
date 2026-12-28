@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, failures, blocked_until)\n        VALUES (\n            $1, $2, now(), 1,\n            CASE WHEN 1 >= $3\n                THEN now() + make_interval(secs => least($5, $4 * power(2, (1 - $3)::float8)))\n            END\n        )\n        ON CONFLICT (scope, opaque_key) DO UPDATE SET\n            failures = r.failures + 1,\n            window_start = now(),\n            blocked_until = CASE WHEN r.failures + 1 >= $3\n                THEN now() + make_interval(secs => least($5, $4 * power(2, (r.failures + 1 - $3)::float8)))\n            END\n        RETURNING failures\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failures",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "85197804530a42e9c3cbe2c8e551fc9d37afc020ab8ae74676b7d3ce0c6d69e1"
+}

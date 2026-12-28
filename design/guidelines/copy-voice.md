@@ -945,7 +945,11 @@ recorded so the registry is whole.
   was signed.` (the vouch's body the family's own words; the walk-back's
   and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
-  (`ComposeExpired`'s `kind` chip draws each).
+  (`ComposeExpired`'s `kind` chip draws each). For an edit of a comment the
+  card names the post the comment stands on: `Your edit of your comment on
+  "{post title}" couldn't finish settling. Nothing was signed.` Inside any of
+  these sentences an untitled post's first line is cut at a word, with `…`,
+  at about 60 characters (jakob 2026-12-28, answers 142, J).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
@@ -1032,8 +1036,9 @@ Added by the post detail's and the profile's tables, each blessed (jakob 2026-10
   (`@ada · Opinions`), the list named by what it holds.
 - `Back to your draft` — from the composer's already-published marker: the
   post it names opens over the composer, and the arrow returns to the draft
-  as it was left. The draft is the reader's own, so the name says so, as
-  `Back to your profile` does (blessed, jakob 2026-12-23).
+  as it was left. A clip it names opens the stream, and the stream's back
+  disc reads the same. The draft is the reader's own, so the name says so,
+  as `Back to your profile` does (blessed, jakob 2026-12-23).
 - `Share this post` — the share control everywhere it appears. The
   completed name, never a bare "Share": a glyph with one word beside it
   in the accessibility tree tells a listener the verb but not the
@@ -1917,6 +1922,17 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   screen is written per surface (*Missing and unreachable*). A read the
   server answers with a fault (`INTERNAL`) reads its no-answer line, the
   two answers alike, as a card's do (jakob 2026-12-03, question 64 (a)).
+- The device is offline: where the device itself knows it has no network and
+  nothing left it (no network at the press, or a signing's first step failed
+  before its approval left), two families of places say so. Every place that
+  reads `That didn't send. Try again.` takes `You're offline. Check your
+  connection and try again.`, and every place that reads `That didn't sign.`
+  with an inline `Retry` takes `You're offline.` Reads and cards keep their
+  own lines. Under it stands what stands under the no-answer line, the
+  content free to change. It is never said over an approval that may have
+  left (*No word back on the approval*), and where the device cannot tell
+  that it is offline the no-answer line stands (jakob 2026-12-28, answers
+  142, O). *Copy-only.*
 
 **No word back on the approval** (not a code; the act may or may not be
 taken):

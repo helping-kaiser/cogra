@@ -75,3 +75,7 @@ ALWAYS the door to this page is the feed head's card, standing as long as a row 
 WHEN tap a kept pick's anchor GIVEN the kept picks' batch stands as a didntSign.unsigned row -> the kept picks' review opens, the review and the row standing side by side, AND whichever of the review's seal and the row's didntSign.unsigned.retry lands first takes the other with it, the row leaving this page or the review emptying AND NEVER the anchor leads to this page (jakob 2026-12-16, point 26)
 
 ALWAYS a row reads Limit reached for now. in didntSign.unsigned.state and carries didntSign.unsigned.retry, in the place where a refused upload's row reads One picture didn't upload. with no didntSign.unsigned.retry, GIVEN the server stopped an upload of its act with RATE_LIMITED past the client's bounded re-sends after its seal was closed, a post's or any other act's (jakob 2026-12-17)
+
+ALWAYS a comment edit's row reads the edit's first words in didntSign.unsigned.name beside the comment glyph, and its kind and age in didntSign.unsigned.kind, as Edit · 5m (jakob 2026-12-28, answers 142, X13)
+
+WHEN the signing of the next edit of the same thing is pressed -> the older edit's didntSign.unsigned row leaves, whatever it reads AND NEVER it turns into a did-not-land card (jakob 2026-12-28, answers 142, X23)

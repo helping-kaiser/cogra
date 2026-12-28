@@ -45,3 +45,5 @@ WHEN press the header's back arrow GIVEN the screen stands in the app and no sig
 WHEN press the header's back arrow GIVEN the screen opened over the signed-in state -> the layer closes onto the signed-in state, untouched, as Join's does (jakob 2026-12-22)
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
+
+WHEN an invite link opens the app GIVEN its check gets no answer or is answered with a fault -> InviteEntry stands with the line That didn't send. Try again. above Continue AND Continue is live, both answers alike (jakob 2026-12-28, answers 142, X15)

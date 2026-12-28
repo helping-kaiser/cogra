@@ -27,7 +27,9 @@ import com.cogra.domain.faultClasses
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.store.IdentityStore
 import kotlinx.coroutines.delay
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Where one write's handshake ended up after a signing pass. */
 sealed interface WriteResult {
@@ -55,8 +57,21 @@ sealed interface WriteResult {
     /** The device refused to sign — the sealed act failed verification. */
     data class RejectedByDevice(override val stagedWriteId: String, val reason: String) : WriteResult
 
-    /** Transport failed mid-handshake; material is kept and `resume` retries. */
-    data class Failed(override val stagedWriteId: String, val cause: Exception) : WriteResult
+    /**
+     * Transport failed mid-handshake; material is kept and `resume` retries.
+     *
+     * [approvalNeverLeft] is true only when this device knows that no attempt
+     * at this write ever started handing its approval to the server, so
+     * nothing of it can land yet. False means the approval may have left:
+     * whenever the signer cannot know, it stays false. It says nothing about
+     * why the write failed ([cause] does; a server that answered with a fault
+     * is a `Failed` too), and a later `resume` may still approve the write.
+     */
+    data class Failed(
+        override val stagedWriteId: String,
+        val cause: Exception,
+        val approvalNeverLeft: Boolean = false,
+    ) : WriteResult
 
     companion object {
         /**
@@ -92,7 +107,10 @@ internal val TERMINAL_REFUSALS = setOf(
 // One class per signing seam: the batch, the landing and the resume legs share
 // the handshake steps and the custody they keep, and splitting them would
 // split the one place every write crosses.
+// One instance for the whole app: what a pass knows of an approval
+// ([approvalStarted]) must hold for every surface that signs.
 @Suppress("TooManyFunctions")
+@Singleton
 class WriteSigner @Inject constructor(
     private val writes: WriteRepository,
     private val identity: IdentityStore,
@@ -103,6 +121,20 @@ class WriteSigner @Inject constructor(
      *  short bounded poll only covers the asynchronous contract. */
     internal val sealPollAttempts = 5
     internal val sealPollDelayMs = 1_000L
+
+    /**
+     * What this process knows of each write's approval, by staged-write id:
+     * false once the write was pre-signed here for the first time, true from
+     * the moment its approval call starts, and never back to false. A write
+     * with no entry carries material an earlier process stored, whose approval
+     * this one cannot know. Shared by every pass, because two may run over one
+     * write at once ([resume] beside a surface still signing).
+     */
+    private val approvalStarted = ConcurrentHashMap<String, Boolean>()
+
+    /** A write that failed, and whether this process knows its approval never left. */
+    private fun failed(id: String, cause: Exception): WriteResult =
+        WriteResult.Failed(id, cause, approvalNeverLeft = approvalStarted[id] == false)
 
     /**
      * Runs the two-signature handshake for every prepared write. Each
@@ -161,7 +193,7 @@ class WriteSigner @Inject constructor(
             return reads.mapIndexed { i, read ->
                 when (read) {
                     is Current.Ended -> read.result
-                    is Current.Served -> WriteResult.Failed(ids[i], NotReadWholeException())
+                    is Current.Served -> failed(ids[i], NotReadWholeException())
                 }
             }
         }
@@ -208,7 +240,7 @@ class WriteSigner @Inject constructor(
         val readiness = carriedGate.readiness(batch)
         if (readiness is CarriedLandingReadiness.NotReady) {
             return batch.map { staged ->
-                WriteResult.Failed(staged.id, CarriedLandingNotReadyException(readiness.reason))
+                failed(staged.id, CarriedLandingNotReadyException(readiness.reason))
             }
         }
         return batch.map { staged ->
@@ -294,17 +326,18 @@ class WriteSigner @Inject constructor(
                         return deviceRefusal(staged.id, staged.family, DeviceRefusal(e, "malformed proposal"))
                     }
                     identity.saveHandshake(staged.id, step.pre)
+                    approvalStarted.putIfAbsent(staged.id, false)
                     when (val submitted = writes.submitProposal(staged.id, step.signatureBase64)) {
                         is Outcome.Success -> approveFrom(key, step.pre, submitted.value)
                         is Outcome.Refused -> refused(staged.id, submitted.errors)
-                        is Outcome.Failed -> WriteResult.Failed(staged.id, submitted.cause)
+                        is Outcome.Failed -> failed(staged.id, submitted.cause)
                     }
                 }
                 // The submit response was lost; re-send THIS device's material.
                 else -> when (val submitted = writes.submitProposal(staged.id, preCommitmentSignature(pre))) {
                     is Outcome.Success -> approveFrom(key, pre, submitted.value)
                     is Outcome.Refused -> refused(staged.id, submitted.errors)
-                    is Outcome.Failed -> WriteResult.Failed(staged.id, submitted.cause)
+                    is Outcome.Failed -> failed(staged.id, submitted.cause)
                 }
             }
             // An unconfirmed approval is sent again: the host's approve is
@@ -362,10 +395,11 @@ class WriteSigner @Inject constructor(
             return deviceRefusal(write.id, write.family, DeviceRefusal(e, "malformed proposal"))
         }
         identity.saveHandshake(write.id, step.pre)
+        approvalStarted.putIfAbsent(write.id, false)
         return when (val submitted = writes.submitProposal(write.id, step.signatureBase64)) {
             is Outcome.Success -> approveFrom(key, step.pre, submitted.value)
             is Outcome.Refused -> refused(write.id, submitted.errors)
-            is Outcome.Failed -> WriteResult.Failed(write.id, submitted.cause)
+            is Outcome.Failed -> failed(write.id, submitted.cause)
         }
     }
 
@@ -381,7 +415,7 @@ class WriteSigner @Inject constructor(
      * that is gone spends it.
      */
     private suspend fun current(id: String): Current = when (val read = writes.stagedWrite(id)) {
-        is Outcome.Failed -> Current.Ended(WriteResult.Failed(id, read.cause))
+        is Outcome.Failed -> Current.Ended(failed(id, read.cause))
         is Outcome.Refused -> Current.Ended(refusedKeeping(id, read.errors))
         is Outcome.Success -> when (val staged = read.value) {
             // Gone entirely — collected long ago; nothing to continue.
@@ -394,7 +428,7 @@ class WriteSigner @Inject constructor(
     }
 
     private suspend fun resumeOne(key: ActorKey, id: String): WriteResult {
-        val pre = identity.handshake(id) ?: return WriteResult.Failed(id, IllegalStateException("no material"))
+        val pre = identity.handshake(id) ?: return failed(id, IllegalStateException("no material"))
         return when (val read = current(id)) {
             is Current.Ended -> read.result
             is Current.Served -> {
@@ -409,7 +443,7 @@ class WriteSigner @Inject constructor(
                             when (val submitted = writes.submitProposal(id, sig)) {
                                 is Outcome.Success -> approveFrom(key, pre, submitted.value)
                                 is Outcome.Refused -> refused(id, submitted.errors)
-                                is Outcome.Failed -> WriteResult.Failed(id, submitted.cause)
+                                is Outcome.Failed -> failed(id, submitted.cause)
                             }
                         }
                         WriteState.SEALING, WriteState.AWAITING_APPROVAL, WriteState.APPROVAL_UNCONFIRMED ->
@@ -448,18 +482,18 @@ class WriteSigner @Inject constructor(
             if (attempts++ >= sealPollAttempts) return WriteResult.AwaitingSeal(current.id)
             delay(sealPollDelayMs)
             current = when (val read = writes.stagedWrite(current.id)) {
-                is Outcome.Success -> read.value ?: return WriteResult.Failed(
+                is Outcome.Success -> read.value ?: return failed(
                     current.id,
                     IllegalStateException("staged write vanished mid-seal"),
                 )
                 is Outcome.Refused -> return refusedKeeping(current.id, read.errors)
-                is Outcome.Failed -> return WriteResult.Failed(current.id, read.cause)
+                is Outcome.Failed -> return failed(current.id, read.cause)
             }
         }
         val host = when (val read = writes.hostPublicKey()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return refused(current.id, read.errors)
-            is Outcome.Failed -> return WriteResult.Failed(current.id, read.cause)
+            is Outcome.Failed -> return failed(current.id, read.cause)
         }
         val witnessSignature = try {
             approveStep(key, pre, checkNotNull(current.verifiedAct), host)
@@ -472,6 +506,8 @@ class WriteSigner @Inject constructor(
             identity.clearHandshake(current.id)
             return deviceRefusal(current.id, current.family, DeviceRefusal(e, "malformed verified act"))
         }
+        // Before the call, not after it: a call that never returns has left too.
+        approvalStarted[current.id] = true
         return when (val approved = writes.approveAct(current.id, witnessSignature)) {
             is Outcome.Success -> {
                 // The server holds the witness; the device's part is done.
@@ -479,7 +515,7 @@ class WriteSigner @Inject constructor(
                 WriteResult.Done(current.id, approved.value.state)
             }
             is Outcome.Refused -> refused(current.id, approved.errors)
-            is Outcome.Failed -> WriteResult.Failed(current.id, approved.cause)
+            is Outcome.Failed -> failed(current.id, approved.cause)
         }
     }
 
