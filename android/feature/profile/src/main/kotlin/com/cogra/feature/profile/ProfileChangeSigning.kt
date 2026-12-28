@@ -169,8 +169,10 @@ internal class ProfileChangeSigning(
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
         underWay = true
-        claim.press()
         return try {
+            // Let go before or not, the same batch is asked: where its material went, it is pre-signed
+            // afresh, and the claim answers only once every removal of the old one is over.
+            claim.press()
             pressed(pressing, deps, progress)
         } finally {
             underWay = false

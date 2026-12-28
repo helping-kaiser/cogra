@@ -405,8 +405,9 @@ internal class AvatarSameSigning(
     /** One press of the seal, from its start to its answer. */
     suspend fun <T> during(press: suspend () -> T): T {
         underWay = true
-        held?.claim?.press()
         return try {
+            // A clearing under way is over before the press reads [Held.letGo].
+            held?.claim?.press()
             press()
         } finally {
             underWay = false

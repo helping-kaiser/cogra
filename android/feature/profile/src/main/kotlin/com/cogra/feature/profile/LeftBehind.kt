@@ -15,50 +15,58 @@ import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.store.IdentityStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 /**
  * The staged [writes] a free seal leaves behind, prepared for [owner] and read through
- * [reads]. [takes] claims their material for the clearing, false where a press has it.
+ * [reads]. [clears] runs the removal of their material, unless a press has it.
  */
 internal class LeftBehind(
     val owner: String?,
     val writes: List<String>,
     val reads: WriteRepository,
-    val takes: () -> Boolean,
+    val clears: suspend (removal: suspend () -> Unit) -> Unit,
 )
 
 /**
  * WHO HAS AN ATTEMPT'S MATERIAL: its presses, or the clearing of the seal left over it.
  * The clearing comes late, after its reads, so it is refused once any press began since
  * the seal was left; and a press that begins after it finds the attempt [cleared].
+ *
+ * A CLEARING HAS FINISHED OR NEVER STARTS BEFORE A PRESS GOES ON: [lock] is held over its
+ * claim and its removals, never over a read, and a press takes it only to count itself. So
+ * no late removal takes what that press just stored. Nothing else is locked under it.
  */
 internal class MaterialClaim {
+    private val lock = Mutex()
+
+    /** Changed under [lock] alone. */
+    @Volatile
     private var presses = 0
 
-    @get:Synchronized
+    @Volatile
     var cleared = false
         private set
 
-    /** A press takes it; false where it was let go before. */
-    @Synchronized
-    fun press(): Boolean {
+    /** A press takes it, once a clearing under way is over; false where it was let go before. */
+    suspend fun press(): Boolean = lock.withLock {
         presses += 1
-        return !cleared
+        !cleared
     }
 
-    /** The seal is left now: the claim its clearing makes once its reads answered. */
-    @Synchronized
-    fun left(): () -> Boolean {
+    /** The seal is left now: the clearing its reads may lead to, which runs the removal it is handed. */
+    fun left(): suspend (suspend () -> Unit) -> Unit {
         val before = presses
-        return { clear(before) }
-    }
-
-    @Synchronized
-    private fun clear(before: Int): Boolean {
-        if (presses != before) return false
-        cleared = true
-        return true
+        return { removal ->
+            lock.withLock {
+                if (presses == before) {
+                    cleared = true
+                    removal()
+                }
+            }
+        }
     }
 }
 
@@ -75,8 +83,8 @@ internal fun CoroutineScope.letGo(left: LeftBehind?, identity: IdentityStore, ac
             // Nothing signed yet, spent by the signer, or another account's custody: nothing to ask after.
             val held = identity.handshakeIds()
             if (left.writes.none { it in held }) return@launch
-            if (left.reads.holdsUnsigned(left.writes, owners) && left.takes()) {
-                left.writes.forEach { identity.clearHandshake(it) }
+            if (left.reads.holdsUnsigned(left.writes, owners)) {
+                left.clears { left.writes.forEach { identity.clearHandshake(it) } }
             }
         } catch (e: IOException) {
             // The device's own store did not answer: the material stays, as before the seal was left.
