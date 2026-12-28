@@ -155,8 +155,8 @@ describe("priming a token before a body goes up", () => {
 
   // The chain primes for EVERY request now, the replay inside `run` included.
   // A prime that rotated behind a refresh already under way would spend a
-  // second refresh token on the same expiry — so it stands down for as long
-  // as this tab holds any token at all, and lets `run` own the expiry.
+  // second refresh token on the same refusal — so it stands down for a token
+  // that does not itself say it has expired, and lets `run` own the refusal.
   it("stands down while a run is already handling the expiry", async () => {
     const store = createTokenStore();
     store.save({ accessToken: "stale", refreshToken: "r", accountId: "acct-1" });
@@ -318,11 +318,12 @@ describe("an account switched elsewhere while the dead token's refresh is out", 
     return { store, refresh, dead, guard: createGuard(store, { refresh }) };
   }
 
-  it("settles the request as the account that stands, never as nobody", async () => {
-    const { store, refresh, dead, guard } = switching();
-    await guard.prime();
-    expect(store.accessToken()).toBe("second");
-    expect(refresh.mock.calls).toEqual([[dead], [null]]);
+  it("refuses the request the old account made, and settles for whoever only asks to", async () => {
+    const { refresh, dead, guard } = switching();
+    const settling = guard.prime();
+    await expect(guard.ready()).rejects.toThrow("was replaced");
+    await expect(settling).resolves.toBeUndefined();
+    expect(refresh.mock.calls).toEqual([[dead]]);
   });
 
   it("asks for the new session's refresh rather than joining the old one's", async () => {

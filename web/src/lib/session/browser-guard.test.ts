@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   BorrowedViewDocument,
+  MarkNotificationReadDocument,
   MeDocument,
   SettingsAccountDocument,
 } from "@/__generated__/graphql";
@@ -296,18 +297,26 @@ describe("the session gate on an old tab's next requests", () => {
     expect(store.refreshToken()).toBe("stored-refresh");
   });
 
-  it("holds a read behind a sign-in over the old session, and sends it as the account that then stands", async () => {
+  // What was asked as one account is never sent as another: the refresh this
+  // gate starts is the wait in which the account can change.
+  it.each([
+    ["a write", (client: ApolloClient) => client.mutate({ mutation: MarkNotificationReadDocument, variables: { notification: "n-1" } })],
+    ["a read", (client: ApolloClient) => client.query({ query: MeDocument, fetchPolicy: "network-only" })],
+  ])("never sends %s of the old account as the one that signed in over it", async (_, ask) => {
     const store = oldTab(DEAD());
     // While the old account's refresh is out, another account signs in here.
     const sent = serverAnswering(() => {
       store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
       return json({ data: answerTo("RefreshSession") });
     });
+    const client = clientOver(store);
 
-    await clientOver(store).query({ query: MeDocument, fetchPolicy: "network-only" });
+    await expect(ask(client)).rejects.toThrow();
 
-    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "Me"]);
-    expect(sent[1]!.authorization).toBe("Bearer second-access");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+    // The account that stands is untouched, and its own next call goes out.
     expect(store.activeAccountId()).toBe("acct-2");
+    await client.query({ query: MeDocument, fetchPolicy: "network-only" });
+    expect(sent.at(-1)).toEqual({ operation: "Me", authorization: "Bearer second-access" });
   });
 });
