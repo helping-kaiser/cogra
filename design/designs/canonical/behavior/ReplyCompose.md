@@ -19,3 +19,7 @@ WHEN a pick is over its cap or in a format nothing here reads -> the composer sa
 WHEN the reply composer opens -> the body takes focus AND the keyboard rises
 
 WHEN the keyboard is up -> the composer's pinned button rides directly above the keyboard AND the field scrolls in what is left AND NEVER the button rides where it would leave the focused field fewer than three of its lines
+
+ALWAYS the way on to the seal waits, and never dims for it, GIVEN a picked batch is still being read (jakob 2026-12-28, answers 142, K)
+
+ALWAYS the comment's square crop opens over the composer and never over the seal (jakob 2026-12-28, answers 142, K)
