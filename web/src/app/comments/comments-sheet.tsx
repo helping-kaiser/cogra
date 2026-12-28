@@ -817,12 +817,12 @@ export function CommentsSheet({
     void (async () => {
       const [thread, ...branches] = await Promise.all([
         readThrough(async (after) => {
-          const outcome = await fetchPostComments(client, post.id, after);
+          const outcome = await guard.run(() => fetchPostComments(client, post.id, after), PUBLIC_READ);
           return outcome.kind === "success" ? outcome.value : null;
         }, ...extent(comments)),
         ...Object.entries(replyThreads).map(async ([parent, branch]) => {
           const again = await readThrough(async (after) => {
-            const outcome = await fetchCommentReplies(client, parent, after);
+            const outcome = await guard.run(() => fetchCommentReplies(client, parent, after), PUBLIC_READ);
             return outcome.kind === "success" ? outcome.value : null;
           }, ...extent(branch.items));
           return [
@@ -853,7 +853,7 @@ export function CommentsSheet({
     return () => {
       ended = true;
     };
-  }, [open, resting, readUnder, membership, comments, replyThreads, client, post.id, keeps, measurePlace]);
+  }, [open, resting, readUnder, membership, comments, replyThreads, client, guard, post.id, keeps, measurePlace]);
 
   const onLoadMore = async () => {
     if (loadingMore || !hasMore) return;
