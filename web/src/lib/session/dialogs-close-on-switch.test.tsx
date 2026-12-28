@@ -805,6 +805,27 @@ describe("SignOutConfirm.md:41 a result answered after its account signed out is
     expect(screen.getByTestId("other-veil-reveal")).toBeInTheDocument();
   });
 
+  it("Always show, failed late, keeps its line for the writer alone", async () => {
+    const answer = held("SetPreferences");
+    renderWithProviders(
+      <VeilGate>
+        <VeilPart veiled testId="media" nodeId="post-1" signature={VEIL}>
+          <p>the picture</p>
+        </VeilPart>
+      </VeilGate>,
+      { store: signedIn() },
+    );
+    click("media-veil-reveal");
+    click(byNode("feed.dialog.always"));
+    await waitFor(() => expect(sent).toEqual(["SetPreferences"]));
+    signedOutVeiled();
+    await answer("lost");
+    expect(screen.queryByTestId(byNode("feed.snackbar"))).toBeNull();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId(byNode("feed.snackbar.message"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.snackbar.action"))).toHaveTextContent("Retry");
+  });
+
   it("the settings switch turned on, answered late, leaves the guest veiled", async () => {
     const answer = held("SetPreferences");
     await openSettings("settings.sensitive.unveil");
