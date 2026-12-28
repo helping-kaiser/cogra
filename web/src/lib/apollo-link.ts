@@ -68,8 +68,9 @@ import type { TokenStore } from "@/lib/session/token-store";
 
 /**
  * Settle this tab's session — a token in hand that is not past its own `exp`,
- * or the knowledge that there is none to have. `AuthGuard.prime` is the
- * implementation; the link takes it as a function because the guard refreshes *through* the client whose chain
+ * or the knowledge that there is none to have; a rejection is a request that
+ * must not leave. `SessionGate.ready` is the implementation; the link takes it
+ * as a function because the guard refreshes *through* the client whose chain
  * this is (`session/browser-guard.ts` ties the knot).
  */
 export type SessionReadiness = () => Promise<void>;

@@ -245,7 +245,9 @@ Settled is not signed in: a token in hand, a refresh that produced
 one, and a refresh that could not run are all settlements. After
 the third the request goes out as the tab then stands: anonymous
 where no session is left, with the old token where the refresh got
-no answer. A signed-out visitor pays no round trip for it — the
+no answer. Where another account took the old one's place during the
+refresh an expired token cost, the request is not sent at all.
+A signed-out visitor pays no round trip for it — the
 stored refresh token is read synchronously — and the refresh
 mutation itself is the one operation that does not wait, because
 it is what readiness resolves to. The guard the surfaces hold and

@@ -23,7 +23,7 @@ import { forgetSeen } from "@/lib/history/seen-sync";
 import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore } from "@/lib/identity/store";
 import { forgetAccountFreeze } from "./account-freeze";
-import { createGuard, type AuthGuard } from "./guard";
+import { createGuard, type AuthGuard, type SessionGate } from "./guard";
 import { markSessionEnded } from "./ended-session";
 import { createRefresher } from "./refresher";
 import type { TokenStore } from "./token-store";
@@ -46,8 +46,8 @@ export function createGuardedClient<T extends ApolloClient>(
 ): T {
   // Assigned on the next line. Nothing can send an operation in between, so
   // the null branch answers the type system rather than a race.
-  let guard: AuthGuard | null = null;
-  const client = make(authorizedLink(store, uri, () => guard?.prime() ?? Promise.resolve()));
+  let guard: (AuthGuard & SessionGate) | null = null;
+  const client = make(authorizedLink(store, uri, () => guard?.ready() ?? Promise.resolve()));
   // A call with no token of its own rides the tab's session, refreshed and
   // replayed by the guard like any other; one with a token carries it.
   const guarded = <T,>(accessToken: string | undefined, call: () => Promise<Outcome<T>>) =>

@@ -58,7 +58,18 @@ export type AuthGuard = {
   refresh(staleAccess: string | null): Promise<boolean>;
 };
 
-export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard {
+/** The guard as the request chain holds it (`browser-guard.ts`). */
+export type SessionGate = {
+  /**
+   * `prime`, for one request about to leave. It rejects where another account
+   * took the old one's place during the refresh that an expired token cost:
+   * what was asked as one account is never sent as another. A session that
+   * simply ended lets the request go, as the visitor's.
+   */
+  ready(): Promise<void>;
+};
+
+export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard & SessionGate {
   // One refresh for however many callers arrive at once — the page's whole
   // first wave of reads, or ten pictures starting together. The refresher
   // serializes its callers, but a queue of primes each passing a null stale
@@ -98,6 +109,17 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
     },
 
     prime,
+
+    async ready() {
+      const held = store.accessToken();
+      const expired = held !== null && accessExpired(held);
+      const askedAs = store.activeAccountId();
+      await prime();
+      const now = store.activeAccountId();
+      if (expired && now !== null && now !== askedAs) {
+        throw new Error("the account this was asked as was replaced before it was sent");
+      }
+    },
 
     refresh: (staleAccess) => refresher.refresh(staleAccess),
   };
