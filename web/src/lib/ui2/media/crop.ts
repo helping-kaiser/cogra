@@ -356,9 +356,8 @@ export function placeIn(crop: Crop, picture: Size, here: CountedOn, floor: numbe
  * least it asks: the zoom rises to the new frame's fill where it stood below
  * it (never further, and never down), and the offset shifts just enough that
  * no edge of the picture comes inside the frame. A framing counted on a stage
- * of another width is drawn on this one first (`placeIn`); one that names no
- * stage has not stood on any since it was saved, and its numbers are taken for
- * this one's.
+ * of another width, or on none it names, is drawn on this one first from its
+ * share of the picture (`placeIn`).
  *
  * The old shape's measured rectangle is replaced by the new frame's
  * (`measuredArea`) — the one the library reports once the picture is on the
@@ -380,7 +379,7 @@ export function reshape(crop: Crop, to: number, stageWidth: number | null): Crop
   // The ceiling is the same under every post shape (`zoomBounds`), so holding
   // the zoom can only ever raise it here.
   const on = { stage: stageWidth, frame: frame.width };
-  const place = placeIn({ ...crop, on: crop.on ?? on }, picture, on, bounds.floor);
+  const place = placeIn(crop, picture, on, bounds.floor);
   const zoom = holdZoom(place.zoom, bounds);
   const held = { zoom, ...holdOffset(place, picture, frame, zoom) };
   return { ...held, ...measuredArea(held, picture, frame, source), on };
