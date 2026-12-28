@@ -86,7 +86,10 @@ impl Extension for BearerGate {
             && ctx.data_opt::<DeadBearer>().is_some()
             && !is_open(info.parent_type, info.name)
         {
-            let mut error = refusal::unauthenticated().into_server_error(Default::default());
+            // Placed at the field, as the refusal a resolver raises itself is.
+            let field = info.field;
+            let at = field.alias.as_ref().unwrap_or(&field.name).pos;
+            let mut error = refusal::unauthenticated().into_server_error(at);
             let key = info.alias.unwrap_or(info.name);
             error.path = vec![PathSegment::Field(key.to_owned())];
             return Err(error);
