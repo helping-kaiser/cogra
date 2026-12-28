@@ -227,16 +227,15 @@ internal class AvatarChangeSigning(
             return if (pressing.holds()) ProfileChangeOutcome.KeyAbsent else memory.noWordBack()
         }
         return when (asked) {
-            AskedAgain.Foreign -> when (reading.stand) {
-                Stand.Unread, null -> memory.readLost(held, pressing)
-                else -> stoodAs(reading.stand, held, signing, picture)
-            }
+            AskedAgain.Foreign -> stoodAs(reading.stand, held, signing, picture, pressing)
             AskedAgain.Unchecked -> ProfileChangeOutcome.Foreign
             is AskedAgain.Unread -> memory.readLost(held, pressing)
             is AskedAgain.Signed -> answered(asked.results, pressing, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.
-            AskedAgain.Landing ->
-                stoodAs(deps.stagedWrites.standOf(held.attempt.writes, pressing).ofApproved(), held, signing, picture)
+            AskedAgain.Landing -> {
+                val stand = deps.stagedWrites.standOf(held.attempt.writes, pressing).ofApproved()
+                stoodAs(stand, held, signing, picture, pressing)
+            }
             // A staged change that ran out closes the seal (AvatarSeal.md:95); any
             // other ended one is prepared anew.
             AskedAgain.Fresh -> {
@@ -250,21 +249,22 @@ internal class AvatarChangeSigning(
      * What an attempt that was not let go makes of the press, by where it [stand]s.
      * Taken, it is landing: framed anew since, the new picture is a change of its
      * own, which the server holds back until this one lands (AvatarCrop.md:27-33),
-     * so null, and a fresh prepare may run. With no word back the line stands, and so
-     * it does where the account changed after it was asked and before it was read
-     * (null). Read as the owner's and not taken, the account changed as it was let go.
+     * so null, and a fresh prepare may run. With no word back the line stands. Where no
+     * read said anything, or none was made (null), [readLost] tells. Read as the owner's and not taken, the account changed as it was let go.
      */
     private suspend fun stoodAs(
         stand: Stand?,
         held: AvatarSameSigning.Held,
         signing: SignedProfile.Signing,
         picture: AvatarUpload.Done,
+        pressing: StillPressing,
     ): ProfileChangeOutcome? = when (stand) {
         Stand.Taken -> {
             again?.forget()
             if (held.mediaId == picture.mediaId) taken(signing, picture, held.attempt.node) else null
         }
-        Stand.Unheard, Stand.Unread, null -> again?.noWordBack()
+        Stand.Unheard -> again?.noWordBack()
+        Stand.Unread, null -> again?.readLost(held, pressing)
         Stand.NotTaken, Stand.Gone -> ProfileChangeOutcome.Foreign
     }
 
