@@ -25,9 +25,11 @@ import type { ApolloClient } from "@apollo/client";
 
 import { fetchCommentCount } from "@/lib/api/content-api";
 import { fetchHiddenActors, hideActor, unhideActor } from "@/lib/api/hidden-api";
-import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { pressAs } from "@/lib/session/act-surface";
+import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import type { TokenStore } from "@/lib/session/token-store";
 import { CommentCounts } from "./comment-counts";
 import { HiddenSet, type HiddenIo } from "./hidden-set";
 
@@ -48,18 +50,24 @@ function postsRead(client: ApolloClient): string[] {
     .map((key) => key.slice("Post:".length));
 }
 
-function io(client: ApolloClient, guard: AuthGuard): HiddenIo {
+function io(client: ApolloClient, guard: AuthGuard, store: TokenStore): HiddenIo {
+  // Whose set this is. A hide, an Undo or a queued intent of the last reader's
+  // is never sent as the one another tab has just signed in.
+  let reader = store.activeAccountId();
   return {
+    reset: () => {
+      reader = store.activeAccountId();
+    },
     load: async () => {
       const outcome = await guard.run(() => fetchHiddenActors(client));
       return outcome.kind === "success" ? outcome.value : null;
     },
     hide: async (actor, at) => {
-      const outcome = await guard.run(() => hideActor(client, actor, at));
+      const outcome = await pressAs(store, guard, reader).run(() => hideActor(client, actor, at));
       return outcome.kind === "success" ? outcome.value : null;
     },
     unhide: async (actor) => {
-      const outcome = await guard.run(() => unhideActor(client, actor));
+      const outcome = await pressAs(store, guard, reader).run(() => unhideActor(client, actor));
       return outcome.kind === "success";
     },
   };
@@ -75,9 +83,10 @@ export function HiddenProvider({
 }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const store = useTokenStore();
   const account = useActiveAccountId();
   const phase = useAuthPhase();
-  const value = useMemo(() => set ?? new HiddenSet(io(client, guard)), [set, client, guard]);
+  const value = useMemo(() => set ?? new HiddenSet(io(client, guard, store)), [set, client, guard, store]);
   const counts = useMemo(() => countsOver(client), [client]);
   const seen = useRef(account);
   useEffect(() => {
@@ -161,7 +170,8 @@ export function useHiddenSet(): HiddenSet {
   const shared = useContext(HiddenContext);
   const client = useApolloClient();
   const guard = useAuthGuard();
-  const [local] = useState(() => new HiddenSet(io(client, guard)));
+  const store = useTokenStore();
+  const [local] = useState(() => new HiddenSet(io(client, guard, store)));
   const set = shared ?? local;
   useSyncExternalStore(set.subscribe, set.snapshot, set.snapshot);
   return set;
