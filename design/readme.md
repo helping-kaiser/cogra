@@ -8565,7 +8565,9 @@ newer-version message, which he widened.
 - **The copy-only vehicles have boards.** `SignInExpired` is `SignIn`
   with the signed-out sentence where the welcome line stood.
   `PostNotFound` and `CommentNotFound` are `ProfileNotFound`'s
-  construction, back by the layer law and drawn cold. `RowSigning`'s
+  construction, back by the layer law and drawn cold; `PageNotFound` is the
+  same for an address of the web that names no page, its one way the arrow to
+  the app's root. `RowSigning`'s
   third card draws a failed comfort's revert on the row
   (`StanceControl`'s `comfortFailed`). The dead ask link is the entry
   funnel's `VouchAskUnusable`.
@@ -15221,6 +15223,50 @@ on its card. The fact that an account can never sign again outlives a
 sign-out. Two lines wait on jakob's look: the crop strip's spoken `Picture N
 of M`, and a picture opening in the crop at the fill, centred. Backlog 435 is
 filed. No drawing and no registry path changes.
+
+#### What a row, a seal, an edit and a crop say when something is missing
+
+A row on `DidntSign` that `Retry` cannot help carries `Edit` in its place, and
+`Edit` opens the edit or the reply as it was left (`rows` = `edit`). Offline
+is said by name: on the seal in the foot's line over `Retry`
+(`NetworkError`, `answer` = `offline`) and on a card's row
+(`RowSigning`, `failure` = `offline`). Where part of a press landed, the bug
+notice drops `Nothing was signed` and the way out is `Close` (`SealFaultBug`,
+`landed` = `part`); an edit stays open, counts only what is left and holds a
+further change until the landed part settles (`part` on `EditCompose`,
+`CommentEdit`, `EditActs` and `CommentEditActs`). A picture an edit already
+holds has its wait and its fault on the crop's stage (`held` on `ReplyCrop`
+and `ComposeCrop`). An address of the web that names no page is
+`PageNotFound`. (jakob 2026-12-28, M, O, G, P and F.)
+
+- **Registry:** nothing lost; 276 boards, 11069 board-paths, 2716 distinct
+  paths, 710 rule entries. Added: `didntSign.unsigned.edit`; `loading`,
+  `fault` and `fault.retry` under `replyCrop` and `composeCrop`; and
+  `pageNotFound` with its `header`, `header.back`, `absence` and
+  `absence.title`.
+
+#### What is unread, or without its key
+
+A removed thing's mark reads a neutral `Removed` where
+the app cannot tell who removed it (`LadderStates`, `remover` = `unknown`;
+`ProfileComments`, `comments` = `unknown`). The frozen screen on a device
+without the key says so in one line (`AccountFrozen`, `gate` = `no-key` and
+`no-key-phone`), and the make-a-code screen leads with the key's notice
+(`SettingsBackupNone`, `keyIs`). The no-backup sentence ends early at a
+reply, an edit and the profile's seals, where nothing can wait; no board
+draws it there. A next page that did not come ends `Saved`, `History`,
+`YourTopics` and `ExploreSearch` with the feed's quiet row (`load`), and the
+`CitedBy` and `PostOpinions` sheets say a failed read in their rows' place
+(`load`). `CommentEdit` draws the edit opened somewhere else (`opened`).
+Backlog 445 to 447 are filed. (jakob 2026-12-28, M, B, C, D, E, X7, X10 and
+W.)
+
+- **Registry:** nothing lost; 276 boards, 11090 board-paths, 2733 distinct
+  paths, 720 rule entries. Added:
+  `frozen.keyAbsent`; `moreFault` and its `retry` under `saved`, `history`,
+  `yourTags` and `explore`; `loading`, `fault` and `fault.retry` under
+  `postDetail.citedBySheet` and `postDetail.opinionsSheet`; and
+  `commentEdit.elsewhere` with its `line`.
 
 ## 14. The canvases
 

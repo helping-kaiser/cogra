@@ -66,7 +66,8 @@
     "AccountFrozen": {
       "prefix": "frozen",
       "keys": {
-        "frozen.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "frozen.export": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "frozen.keyAbsent": "the gate chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "frozen.export": [
@@ -118,6 +119,10 @@
           "code",
           "no-backup",
           "cancelled"
+        ],
+        "frozen.keyAbsent": [
+          "no-key",
+          "no-key-phone"
         ],
         "frozen.leave": [],
         "frozen.line": []
@@ -1558,7 +1563,9 @@
         "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.citedBySheet.citation": "the citation's position in the list, newest first, counted from 1 (the cited-by sheet)",
-        "postDetail.citedBySheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+        "postDetail.citedBySheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.citedBySheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.citedBySheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "postDetail.bottomBar": [],
@@ -1674,6 +1681,15 @@
         ],
         "postDetail.citedBySheet.empty.title": [
           "empty"
+        ],
+        "postDetail.citedBySheet.fault": [
+          "failed"
+        ],
+        "postDetail.citedBySheet.fault.retry": [
+          "failed"
+        ],
+        "postDetail.citedBySheet.loading": [
+          "loading"
         ],
         "postDetail.citedBySheet.title": [],
         "postDetail.header": [],
@@ -1867,6 +1883,8 @@
       "nodes": {
         "commentEdit.acts": [],
         "commentEdit.acts.line": [],
+        "commentEdit.elsewhere": [],
+        "commentEdit.elsewhere.line": [],
         "commentEdit.facts": [],
         "commentEdit.facts.license": [],
         "commentEdit.facts.license.label": [],
@@ -2087,11 +2105,16 @@
         "commentEdit.tags": [],
         "commentEdit.tags.add": [],
         "commentEdit.tags.label": [],
+        "commentEdit.tags.refused": [],
+        "commentEdit.tags.refused.message": [],
+        "commentEdit.tags.refused.remove": [],
         "commentEdit.tags.tag": [
-          "glovebox"
+          "glovebox",
+          "saltmaps"
         ],
         "commentEdit.tags.tag.remove": [
-          "glovebox"
+          "glovebox",
+          "saltmaps"
         ],
         "commentEdit.tags.withdrawn": [],
         "commentEdit.tags.withdrawn.undo": [],
@@ -4080,11 +4103,14 @@
         "composeCrop.pictures.thumb": "the picture's position in the draft's media, counted from 1 (PickedRow)"
       },
       "nodes": {
+        "composeCrop.fault": [],
+        "composeCrop.fault.retry": [],
         "composeCrop.header": [],
         "composeCrop.header.back": [],
         "composeCrop.header.leave": [],
         "composeCrop.header.title": [],
         "composeCrop.howTo": [],
+        "composeCrop.loading": [],
         "composeCrop.next": [],
         "composeCrop.pictures": [],
         "composeCrop.pictures.thumb": [
@@ -4883,6 +4909,11 @@
           "5",
           "6"
         ],
+        "didntSign.unsigned.edit": [
+          "1",
+          "2",
+          "3"
+        ],
         "didntSign.unsigned.kind": [
           "1",
           "2",
@@ -4916,7 +4947,9 @@
           "6"
         ],
         "didntSign.unsigned.state": [
-          "1"
+          "1",
+          "2",
+          "3"
         ]
       }
     },
@@ -5027,6 +5060,9 @@
         "postEdit.tags": [],
         "postEdit.tags.add": [],
         "postEdit.tags.label": [],
+        "postEdit.tags.refused": [],
+        "postEdit.tags.refused.message": [],
+        "postEdit.tags.refused.remove": [],
         "postEdit.tags.tag": [
           "fieldnotes",
           "saltmaps"
@@ -5906,6 +5942,7 @@
       "prefix": "explore",
       "keys": {
         "explore.contentLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "explore.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "explore.result": "the result's position in the results, counted from 1, the rows past the seam counting on (Explore's search)",
         "explore.seam": "the section the seam splits — people, tags or content — each section standing its own ranked head, then its own rest (Explore's search)",
         "explore.tagsLabel": "the order chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
@@ -5923,6 +5960,14 @@
         ],
         "explore.filterTrigger": [],
         "explore.help": [],
+        "explore.moreFault": [
+          "refine-failed",
+          "more"
+        ],
+        "explore.moreFault.retry": [
+          "refine-failed",
+          "more"
+        ],
         "explore.result": [
           "1",
           "2",
@@ -9943,6 +9988,7 @@
         "history.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "history.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "history.day": "the divider's words, lowercased, each run of other characters one - (History's day dividers)",
+        "history.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "history.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)",
         "history.tagCard": "the tag's id, the lowercase UUID the wire carries (the tag feed card)"
       },
@@ -10154,6 +10200,12 @@
         "history.header.back": [],
         "history.header.help": [],
         "history.header.title": [],
+        "history.moreFault": [
+          "more"
+        ],
+        "history.moreFault.retry": [
+          "more"
+        ],
         "history.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989"
         ],
@@ -14278,6 +14330,16 @@
         ]
       }
     },
+    "PageNotFound": {
+      "prefix": "pageNotFound",
+      "keys": {},
+      "nodes": {
+        "pageNotFound.absence": [],
+        "pageNotFound.absence.title": [],
+        "pageNotFound.header": [],
+        "pageNotFound.header.back": []
+      }
+    },
     "PostDetail": {
       "prefix": "postDetail",
       "keys": {
@@ -14593,6 +14655,8 @@
         "postDetail.card.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "postDetail.card.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
         "postDetail.opinionsSheet.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.opinionsSheet.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "postDetail.opinionsSheet.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "postDetail.opinionsSheet.opinion": "the opinion holder's id, the lowercase UUID the wire carries (the opinions sheet)",
         "postDetail.opinionsSheet.redactedOpinion": "the deleted holder's id, the lowercase UUID the wire carries (the opinions sheet)"
       },
@@ -14686,6 +14750,15 @@
         ],
         "postDetail.opinionsSheet.empty.title": [
           "empty"
+        ],
+        "postDetail.opinionsSheet.fault": [
+          "failed"
+        ],
+        "postDetail.opinionsSheet.fault.retry": [
+          "failed"
+        ],
+        "postDetail.opinionsSheet.loading": [
+          "loading"
         ],
         "postDetail.opinionsSheet.opinion": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989",
@@ -19943,10 +20016,13 @@
         "replyCrop.pictures.thumb": "the picture's position in the draft's media, counted from 1 (PickedRow)"
       },
       "nodes": {
+        "replyCrop.fault": [],
+        "replyCrop.fault.retry": [],
         "replyCrop.header": [],
         "replyCrop.header.back": [],
         "replyCrop.header.leave": [],
         "replyCrop.header.title": [],
+        "replyCrop.loading": [],
         "replyCrop.next": [],
         "replyCrop.pictures": [],
         "replyCrop.pictures.thumb": [
@@ -21026,6 +21102,7 @@
         "saved.commentCard": "the comment's id, the lowercase UUID the wire carries (CommentCard)",
         "saved.commentCard.media.frame": "the picture's position in its post's or its comment's media, counted from 1 (MediaGallery)",
         "saved.commentCard.tagsLine.tag": "the tag's name, without # (TopicsLine, TopicRemovable)",
+        "saved.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "saved.profileCard": "the person's id, the lowercase UUID the wire carries (the profile feed card)"
       },
       "nodes": {
@@ -21230,6 +21307,12 @@
         "saved.header.back": [],
         "saved.header.help": [],
         "saved.header.title": [],
+        "saved.moreFault": [
+          "more"
+        ],
+        "saved.moreFault.retry": [
+          "more"
+        ],
         "saved.profileCard": [
           "cdbd41fc-faec-4c16-9813-7f718b8a0989"
         ],
@@ -22771,13 +22854,30 @@
     },
     "SettingsBackupNone": {
       "prefix": "settingsBackup",
-      "keys": {},
+      "keys": {
+        "settingsBackup.notice": "the keyIs chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
+      },
       "nodes": {
         "settingsBackup.body": [],
         "settingsBackup.create": [],
         "settingsBackup.header": [],
         "settingsBackup.header.back": [],
         "settingsBackup.note": [],
+        "settingsBackup.notice": [
+          "elsewhere",
+          "gone"
+        ],
+        "settingsBackup.notice.body": [
+          "elsewhere",
+          "gone"
+        ],
+        "settingsBackup.notice.help": [
+          "elsewhere"
+        ],
+        "settingsBackup.notice.title": [
+          "elsewhere",
+          "gone"
+        ],
         "settingsBackup.title": []
       }
     },
@@ -26137,6 +26237,7 @@
       "keys": {
         "yourTags.empty": "the list chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "yourTags.heldTag": "the held tag's name, without # (Your tags)",
+        "yourTags.moreFault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "yourTags.redactedTag": "the held tag's id, as the wire carries it (Your tags, where a name moderation took away leaves no name to key by)"
       },
       "nodes": {
@@ -26176,6 +26277,12 @@
           "fieldnotes",
           "tidetables",
           "wellness"
+        ],
+        "yourTags.moreFault": [
+          "more"
+        ],
+        "yourTags.moreFault.retry": [
+          "more"
         ],
         "yourTags.redactedTag": [
           "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41"

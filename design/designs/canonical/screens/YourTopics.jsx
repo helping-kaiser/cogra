@@ -59,10 +59,15 @@
    the system's voice (`ReferenceRow`'s `removed`, the kept-picks rows'
    grammar); it opens nothing, because the name was the page's address. It
    counts toward the door like any held topic (six here). It is
-   `redactedTag`, keyed by the tag's id, the name being gone. */
+   `redactedTag`, keyed by the tag's id, the name being gone.
+
+   THE `load` CHIP'S `more` IS THE NEXT PAGE, NOT COMING (jakob 2026-12-28,
+   answers 142, X7): the rows stay and the feed's quiet row, `Couldn't load
+   more — Retry`, ends the list, never `--error`. Named `moreFault` and its
+   `retry` under the chip's value. */
 export const NODE = "yourTags";
-export const PROPS = { list: { editor: "enum", options: ["held", "redacted", "empty"], default: "held" } };
-export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", redactedShown: this.props.list === "redacted" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none"`;
+export const PROPS = { list: { editor: "enum", options: ["held", "redacted", "empty"], default: "held" }, load: { editor: "enum", options: ["loaded", "more"], default: "loaded" } };
+export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", redactedShown: this.props.list === "redacted" ? "flex" : "none", emptyShown: this.props.list === "empty" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
 const REDACTED_TOPIC_ID = "b51c7e20-8d94-4f3a-9e06-2a7d13c58f41";
 const heldRow = (topic) => (
   <ReferenceRow
@@ -97,6 +102,7 @@ export function Screen() {
             />
           </div>
           {HELD_TOPICS.slice(4).map(heldRow)}
+          <ProfileTabNextPage />
         </div>
         <div style={{ display: "{{emptyShown}}", padding: "8px 24px" }} data-node-chip="list" data-node-key="empty">
           <EmptyState title="No tags yet" node="empty" />

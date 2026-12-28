@@ -31,3 +31,7 @@ ALWAYS postDetail.citedBySheet.empty alone reads Nothing cites this yet GIVEN th
 ALWAYS postDetail.citedBySheet holds no postDetail.citedBySheet.citation whose citing post or comment is a hidden person's GIVEN the post or comment it lists for is the reader's own (jakob 2026-12-04, H6; jakob 2026-12-21, point 29, corrected)
 
 ALWAYS postDetail.card.citedBy counts every post and comment that cites the post, whatever its author's distance on the graph, leaving out those of a person the reader hides GIVEN the post is the reader's own (jakob 2026-12-21, point 29, corrected)
+
+WHEN the rows do not arrive -> postDetail.citedBySheet.fault stands in the rows' place under the title, reading Can't reach the server — citations can't load right now. over postDetail.citedBySheet.fault.retry, outlined, from every door that opens the sheet, a comment's too, AND NEVER the sheet changes height (jakob 2026-12-28, answers 142, X10)
+
+WHEN tap postDetail.citedBySheet.fault.retry -> the rows are read again AND postDetail.citedBySheet.loading, Loading…, stands in the fault's place once the read is 200ms late

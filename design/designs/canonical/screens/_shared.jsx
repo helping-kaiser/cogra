@@ -2448,18 +2448,27 @@ const REPLY_CITATION = "Tide tables and the third headland";
    - `offline` — no answer at all: the fault takes the commit's place,
      `TransportError`'s line over an outlined Retry and the same way back
      (`NetworkError`).
+   - `noNetwork` — `offline`'s foot in the words a device that knows it has
+     no network says (jakob 2026-12-28, O; `NetworkError`'s `answer` chip).
    - `refused` — a cited post that never landed: its row says so with Remove
      it, and the commit stays, because nothing was staged (`SealFaultRow`).
    - `bug` — any other refusal of one staged act, which the picking stage
      should have blocked: the commit's place takes `NoticePanel` in the bug's
      words, with Try again, and Report a problem and Discard the post under
      it (`SealFaultBug`).
+   - `bugPartLanded` — `bug` where part of the press landed (jakob
+     2026-12-28, G): `partLanded`'s card over the same notice, its fact
+     without `Nothing was signed`, and `Close` in the discard's place, the
+     post being out (`SealFaultBug`'s `landed` chip).
    - `writeRule` — the write rule's refusal: nothing failed and nothing was
      spent, so the commit's place takes `NoticePanel`, and the way out keeps
      the draft (`WriteRuleFailed`). */
 const SEAL_UNLANDED_CITATION = "This post didn't land, so it can't be cited.";
 const SEAL_BUG_TITLE = "This shouldn't have happened";
 const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
+/* The same fact where part of the press landed (jakob 2026-12-28, G): its
+   claim that nothing was signed would be false, so it goes. */
+const SEAL_BUG_PART_FACT = "That's a fault on our side, not yours. Telling us helps us fix it.";
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
@@ -2487,7 +2496,7 @@ const SEAL_SLOW_LINE = "Still signing — the network is slow right now.";
    `Close`. `NetworkError`'s `answer` chip, `part-landed`. */
 const LANDED = { count: "Landed", countNoun: undefined };
 function composeSealCard({ cited, tags, state, node }) {
-  if (state === "partLanded") {
+  if (state === "partLanded" || state === "bugPartLanded") {
     return (
       <ActsCard
         node={node}
@@ -2523,7 +2532,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded" || state === "bugPartLanded";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2565,9 +2574,9 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
 
         <div style={{ flex: 1 }} />
 
-        {state === "offline" ? (
+        {state === "offline" || state === "noNetwork" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <TransportError message="That didn't send. Try again." />
+            <TransportError message={state === "noNetwork" ? "You're offline. Check your connection and try again." : "That didn't send. Try again."} />
             <Button variant="outline" style={{ width: "100%" }}>Retry</Button>
             <Button variant="text" style={{ width: "100%" }}>Back</Button>
           </div>
@@ -2590,18 +2599,18 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             </NoticePanel>
             <Button variant="text" style={{ width: "100%" }}>Keep the draft, sign later</Button>
           </>
-        ) : state === "bug" ? (
+        ) : state === "bug" || state === "bugPartLanded" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
                 reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
-              <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
+              <NoticeLine>{state === "bugPartLanded" ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
               <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
             </NoticePanel>
             <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
               <Button variant="text" style={{ width: "100%" }}>Report a problem</Button>
-              <Button variant="text" style={{ width: "100%" }}>Discard the post</Button>
+              <Button variant="text" style={{ width: "100%" }}>{state === "bugPartLanded" ? "Close" : "Discard the post"}</Button>
             </div>
           </>
         ) : chipped ? (
@@ -3233,7 +3242,8 @@ const EDIT_WITHDRAWN_CITATION = `${REPLY_CITATION} — @juno`;
      `{{signRestShown}}`, `{{signBusyShown}}`): `ActsFooter`'s slow subline
      under the count, and `Sign the edit` reading `Signing the edit…`.
    `RefPairEdit` passes `targetHoles` alone: the standing citation's two
-   faces, the sheet over it naming the same one. */
+   faces, the sheet over it naming the same one. The acts sheets pass
+   `tagHoles` alone: the edit under them after part of it landed. */
 /* THE EDITS' NAMES (seam 248): `postEdit` and `commentEdit` register these
    bodies, and every other board they stand on renders them stripped. Where a
    board's chip draws an element once per value, each copy is marked with its
@@ -3345,6 +3355,7 @@ function editFootCount({ unchanged, faultHoles }) {
       <div style={{ display: "{{footSlowShown}}", flexDirection: "column" }} {...chipCopy("signing", "slow")}>
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
+      {editFootPart()}
       <EditSettlingLine />
       <EditElsewhereLine />
     </>
@@ -3356,7 +3367,8 @@ function editFootCount({ unchanged, faultHoles }) {
    another tab or on another device. The settling line's shape, in the
    footer's place and its quiet voice, announced as a status; `Sign the edit`
    stands inert beside it (the settling copy), and the fields keep what was
-   typed for copying. `EditCompose`'s `opened` chip draws it; named
+   typed for copying. The `opened` chip of `EditCompose` and `CommentEdit`
+   draws it; named
    `elsewhere` and its `line`. */
 function EditElsewhereLine() {
   return (
@@ -3387,9 +3399,21 @@ function EditSettlingLine() {
 
 /* The withdrawn line's wrapper on the boards that draw the `last` chip,
    shown at every value: the lines stay while the edit is held (jakob
-   2026-12-04, question 24). */
+   2026-12-04, question 24). A withdrawal that landed while the rest of its
+   edit did not has nothing left to undo, so its line is gone (`part`). */
 function editWithdrawn(holes, line) {
   return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
+}
+
+/* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
+   what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it, a
+   drawn copy carrying no name. */
+function editFootPart() {
+  return (
+    <div style={{ display: "{{footPartShown}}", flexDirection: "column" }}>
+      <ActsFooter count={1} />
+    </div>
+  );
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -3516,7 +3540,7 @@ function LockedLicenseRow() {
   );
 }
 
-function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes } = {}) {
+function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes } = {}) {
   return (
     <>
       {/* From the press on Sign the edit the X and the arrow only close the
@@ -3550,7 +3574,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <TopicRemovable topic="fieldnotes" onEdit={() => {}} node="tag" />
-              {holes ? (
+              {tagHoles ? (
                 <span style={EDIT_TAG_RING}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
@@ -3558,9 +3582,9 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
                 <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
               )}
             </div>
-            {holes && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {!unchanged && editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
+            {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3581,7 +3605,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {!unchanged && editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
+            {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3626,7 +3650,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
    pictures or one video (jakob 2026-11-10). The block's label, thumbnail and
    describe row stand only while a picture does; the add row stays the one
    `pictures.add`, its words a hole. */
-function CommentEditBody({ holes = false, bodyChip = false } = {}) {
+function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } = {}) {
   const shown = (hole) => (bodyChip ? `{{${hole}}}` : "flex");
   return (
     <>
@@ -3719,15 +3743,15 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
-              {holes && (
+              {tagHoles && (
                 <span style={{ ...EDIT_TAG_RING, display: "{{tagSecondShown}}" }}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
               )}
             </div>
-            {holes && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
+            {editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3743,7 +3767,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
+            {editWithdrawn(tagHoles, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3767,7 +3791,9 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{footShown}}", flexDirection: "column" }}>
               <ActsFooter count={5} node="acts" />
             </div>
+            {editFootPart()}
             <EditSettlingLine />
+            <EditElsewhereLine />
           </>
         ) : (
           <ActsFooter count={5} node="acts" />
@@ -3781,6 +3807,8 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
                 named `sign` under the `last` chip's value (round 83, part c;
                 seam 566, #798) — the path carried no key rule here, so the
                 copy joins it without moving a registered name. */}
+            {/* The one inert copy: `opened` = `elsewhere` shows it too, so the
+                registered `sign` keeps its key, the `last` chip's value. */}
             <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
               <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
             </div>
@@ -7319,7 +7347,8 @@ function ProfileTabFirstPage({ top = 8, kind = "posts" }) {
    and inset as the first page's above, never `--error`. Named `moreFault`
    and its `retry` under the `load` chip's value `more`, as `Notifications`
    keys it; the first page's copy of the path stays unkeyed. Shown by the
-   board's `moreShown`. */
+   board's `moreShown`. `Saved`, `History`, `YourTopics` and `ExploreSearch`
+   draw the same row (jakob 2026-12-28, answers 142, X7). */
 function ProfileTabNextPage() {
   return (
     <div style={{ display: "{{moreShown}}", padding: "0 12px" }} data-node-chip="load" data-node-key="more">
@@ -7365,10 +7394,12 @@ function ProfileTabRefreshFault({ pad = "0 16px" }) {
      references can't load right now.` over an outlined `Retry`, in the
      rows' place, the sheet's title standing over it.
    Drawn on `RefsSheet` and `CommentRefsSheet` by the `load` chip; named
-   under the sheet, `loading`, `fault` and its `retry`. */
+   under the sheet, `loading`, `fault` and its `retry`. `CitedBy` and
+   `PostOpinions` draw the same place with their own `noun` (jakob
+   2026-12-28, answers 142, X10). */
 const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
 const REFS_LOAD_VALS = `refsRowsVisible: this.props.load === "loaded" ? "visible" : "hidden", refsLoadingShown: this.props.load === "loading" ? "block" : "none", refsFailedShown: this.props.load === "failed" ? "block" : "none"`;
-function RefsSheetRows({ children }) {
+function RefsSheetRows({ children, noun = "references" }) {
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <div style={{ visibility: "{{refsRowsVisible}}", display: "flex", flexDirection: "column" }}>{children}</div>
@@ -7379,7 +7410,7 @@ function RefsSheetRows({ children }) {
       </div>
       <div style={{ display: "{{refsFailedShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "12px 24px 0" }} data-node-chip="load" data-node-key="failed">
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
-          <TransportError message="Can't reach the server — references can't load right now." />
+          <TransportError message={`Can't reach the server — ${noun} can't load right now.`} />
           <Button variant="outline" size="sm" selfStart node="retry">
             Retry
           </Button>
@@ -8945,7 +8976,42 @@ const COMPOSE_CROP_PICTURES = ["post-photo.jpg", "inviter.jpg"];
    third thumb is HIDDEN at `post`, never left out, so its path stands in
    every state (round 49's rule). */
 const COMPOSE_CROP_EDIT_PICTURES = ["post-photo.jpg", "inviter.jpg", "gallery-market.jpg"];
-const COMPOSE_CROP_OPENER_VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — your draft is kept", stagePostShown: this.props.opener === "edit" ? "none" : "block", stageEditShown: this.props.opener === "edit" ? "block" : "none", thumb1Outline: this.props.opener === "edit" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" ? "0.65" : "1", thumb3Shown: this.props.opener === "edit" ? "inline-flex" : "none"`;
+const COMPOSE_CROP_OPENER_VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — your draft is kept", stagePostShown: this.props.opener === "edit" ? "none" : "block", stageEditShown: this.props.opener === "edit" ? "block" : "none", thumb1Outline: this.props.opener === "edit" && this.props.held === "loaded" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" && this.props.held === "loaded" ? "0.65" : "1", thumb3Shown: this.props.opener === "edit" ? "inline-flex" : "none", thumb3Outline: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "2px solid var(--primary)", thumb3Opacity: (this.props.opener === "edit" && this.props.held !== "loaded") ? "0.65" : "1", stageShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "block", zoomShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "contents", zoomHeldShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "block" : "none", heldLoadingShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "loading" ? "flex" : "none", heldFailedShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "failed" ? "flex" : "none"`;
+
+/* A PICTURE THE EDIT HOLDS, NOT HERE YET (jakob 2026-12-28, P), drawn once for
+   `ComposeCrop` and `ReplyCrop` at a 390 column. The stage keeps its 390 × 488
+   on the page's own ground, so nothing moves when the picture arrives. */
+function cropHeldStage() {
+  const stage = { width: 390, height: 488, margin: "0 -24px", padding: "0 24px", boxSizing: "border-box", flex: "none", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "var(--space-3)" };
+  return (
+    <>
+      <div style={{ ...stage, display: "{{heldLoadingShown}}" }} data-node="loading">
+        <LoadingState />
+      </div>
+      <div style={{ ...stage, display: "{{heldFailedShown}}" }} data-node="fault">
+        <TransportError message="Can't reach the server — this picture can't load right now." />
+        <Button variant="outline" size="sm" node="retry">
+          Retry
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/* The zoom beside it: the crop's own, and the one that takes nothing while the
+   held picture is not here, resting at the published framing. */
+function cropHeldZoom(scale) {
+  return (
+    <>
+      <div style={{ display: "{{zoomShown}}" }}>
+        <CropZoom scale={scale} node="zoom" />
+      </div>
+      <div style={{ display: "{{zoomHeldShown}}", flex: "none", opacity: "var(--state-disabled)", pointerEvents: "none" }}>
+        <CropZoom />
+      </div>
+    </>
+  );
+}
 
 /* The strip at the `opener` chip: the first thumb selected at `post`, the
    third (the picture just added) at `edit`, the second never. */
@@ -8958,7 +9024,7 @@ function ComposeCropOpenerStrip() {
       <span style={{ display: "inline-flex", flex: "none", opacity: 0.65 }}>
         <MediaThumb src={COMPOSE_CROP_EDIT_PICTURES[1]} node="thumb" nodeKey="2" />
       </span>
-      <span style={{ display: "{{thumb3Shown}}", flex: "none", borderRadius: "var(--radius-small)", outline: "2px solid var(--primary)", outlineOffset: 1 }}>
+      <span style={{ display: "{{thumb3Shown}}", flex: "none", borderRadius: "var(--radius-small)", outline: "{{thumb3Outline}}", outlineOffset: 1, opacity: "{{thumb3Opacity}}" }}>
         <MediaThumb src={COMPOSE_CROP_EDIT_PICTURES[2]} node="thumb" nodeKey="3" />
       </span>
     </div>
@@ -8998,7 +9064,7 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
           className="cg-focus"
           style={capped
             ? { position: "relative", width: stage.width, height: stage.height, alignSelf: "center", overflow: "hidden", flex: "none" }
-            : { position: "relative", width: 390, height: 488, margin: "0 -24px", overflow: "hidden", flex: "none" }}
+            : { position: "relative", width: 390, height: 488, margin: "0 -24px", overflow: "hidden", flex: "none", ...(openerHoles && { display: "{{stageShown}}" }) }}
           data-node="viewport"
         >
           <img
@@ -9020,7 +9086,8 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
           ))}
         </div>
 
-        <CropZoom scale={1.15} node="zoom" />
+        {openerHoles && cropHeldStage()}
+        {openerHoles ? cropHeldZoom(1.15) : <CropZoom scale={1.15} node="zoom" />}
 
         <QuietNote node="howTo">One shape for the whole post.</QuietNote>
 

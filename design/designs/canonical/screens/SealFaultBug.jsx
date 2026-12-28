@@ -36,7 +36,26 @@
    THE HEADER'S "?" STAYS THE ONLY ONE. The stopper exception lets a stopper's
    notice carry its own; this panel has nothing a dialog would add, because
    the report is the explanation that matters, and it is a door on the
-   surface already. */
+   surface already.
+
+   PART OF THE PRESS LANDED (jakob 2026-12-28, G): the `landed` chip's `part`.
+   The post and its tags are out and the two citations were refused, so
+   `Nothing was signed` would be false: the notice's fact drops it. The acts
+   card is `NetworkError`'s `part-landed`, each landed row reading `Landed`
+   and the total counting the rest; `Try again` signs only the rest. A post
+   that is out has no draft to discard, so `Close` stands in `Discard the
+   post`'s place, the X is named so, and the rest is one row on `DidntSign`. */
+export const PROPS = { landed: { editor: "enum", options: ["none", "part"], default: "none" } };
+export const VALS = `noneLandedShown: this.props.landed === "none" ? "contents" : "none", partLandedShown: this.props.landed === "part" ? "contents" : "none"`;
 export function Screen() {
-  return <ComposeSealBody state="bug" />;
+  return (
+    <>
+      <div style={{ display: "{{noneLandedShown}}" }}>
+        <ComposeSealBody state="bug" />
+      </div>
+      <div style={{ display: "{{partLandedShown}}" }}>
+        <ComposeSealBody state="bugPartLanded" cited={2} />
+      </div>
+    </>
+  );
 }

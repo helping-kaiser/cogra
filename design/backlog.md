@@ -8556,3 +8556,26 @@ Open, a question for jakob: whether a read's `Can't reach the server — …` li
 through.` of a card, a row or a band (`ApplicantFeed.md:63`, `FeedDeleting.md:21`, `Settings.md:113`,
 `SettingsDeleting.md:17`) say offline too. They keep their words until he answers.
 Waits for: a lane.
+
+### 445 · A tag or a citation landed, the post itself did not · *design* · **filed 2026-12-28**
+
+A post's press can land in part: a tag or a citation is taken and the post's own act is not. `SealFaultBug`
+(`landed` = `part`) drops `Nothing was signed` where part of a press landed; no line says what a tag or a
+citation that landed without its post reads, or where the reader meets it.
+Open, a question for jakob: what the seal says then, and what its way out does.
+Waits for: his answer.
+
+### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28**
+
+An edit whose press landed in part stays open and counts what is left (`part` on `EditCompose` and
+`CommentEdit`). A reply's seal has no such state: no line says what it reads, counts or keeps where part of the
+reply landed and the rest met a fault.
+Open, a question for jakob: what the reply's seal shows there, and what `Retry` signs.
+Waits for: his answer.
+
+### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28**
+
+Leaving an edit with changes asks `Discard the changes?` and says `Nothing is kept.` Where part of the edit
+landed, both are untrue: that part stands and cannot be discarded.
+Open, a question for jakob: what the question and its line read then.
+Waits for: his answer.

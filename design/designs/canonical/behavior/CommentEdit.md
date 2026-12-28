@@ -223,3 +223,25 @@ WHEN the server answers that the attempt was taken GIVEN commentEdit.fault.retry
 WHEN the server answers that the attempt was not taken GIVEN commentEdit.fault.retry asked it after no word back -> the same signing is asked again AND past 200ms the commit's slot reads Signing the edit…
 
 WHEN press the header's arrow or X GIVEN the edit's approval got no word back -> the edit closes AND the edited card stands as it was AND the edit stands as a row on DidntSign in the same words, its Retry asking the server first AND NEVER the edit is cancelled
+
+WHEN the signing answers that part of the edit landed and the rest was refused GIVEN the edit stands open -> the edit stays open AND commentEdit.acts counts only what is left, as You're signing 1 thing AND what did not land keeps its own line, commentEdit.tags.refused under the tags, the refused citation's under its row, or commentEdit.fault for the edit's own record AND NEVER the edit closes as a signed edit closes (jakob 2026-12-28, G)
+
+ALWAYS the commit stays Sign the edit GIVEN the edit's own record landed and a tag or a citation did not (jakob 2026-12-28, G)
+
+ALWAYS commentEdit.fault reads That didn't go through. Try again. over Retry in the commit's place GIVEN part of the edit landed and the edit's own record was refused (jakob 2026-12-28, G)
+
+WHEN press Sign the edit, or Retry under commentEdit.fault, GIVEN part of the edit landed and nothing was changed since -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
+
+ALWAYS each landed row of the acts sheet reads Landed in its count's slot, in the quiet register, and the sheet's title counts only what is left, as 1 thing, signed, GIVEN part of the edit landed (CommentEditActs) (jakob 2026-12-28, G)
+
+ALWAYS a withdrawal that landed has no Withdrawn: line and no Undo GIVEN the rest of its edit did not land
+
+WHEN the edit is changed GIVEN part of it landed and has not settled -> the edit holds, commentEdit.settling.line reading Your last change is still settling. in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND the line of what did not land stays AND NEVER anything is signed (jakob 2026-12-28, G)
+
+WHEN the landed part settles GIVEN a changed edit held for it -> commentEdit.settling goes AND the edit stands on the comment as it landed, with the reader's changes on it AND the footer counts only what is left AND Sign the edit signs it as an ordinary new edit AND NEVER it overwrites what landed (jakob 2026-12-28, G)
+
+ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the edit landed (jakob 2026-12-28, G)
+
+ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)
+
+ALWAYS commentEdit.elsewhere.line stands in the footer's place, and no count and no fault line beside it, GIVEN the edit was opened somewhere else

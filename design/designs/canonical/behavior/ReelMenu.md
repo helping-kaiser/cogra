@@ -77,3 +77,5 @@ WHEN a guest taps Save, Cite in a new post, Hide or Report on reel.menuSheet -> 
 WHEN an applicant taps Cite in a new post on reel.menuSheet -> the menu closes AND the snackbar reads You can post once you're in. AND NEVER the wizard opens
 
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the stream stands as it was
+
+ALWAYS reel.menuSheet.opinions reads Opinions on this and reel.menuSheet.citedBy its word alone, neither with a number, GIVEN its count cannot be read (jakob 2026-12-28, answers 142, X10)

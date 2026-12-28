@@ -56,6 +56,12 @@
    then finishes as taken or signs the same act again; `Close` leaves, and the
    act stands as a row on `DidntSign` in the same words.
 
+   THE DEVICE KNOWS IT HAS NO NETWORK (jakob 2026-12-28, O): the `answer`
+   chip's `offline`. Nothing left the device, so it is the state that did not
+   work, in words that say why: `You're offline. Check your connection and try
+   again.` where `That didn't send. Try again.` stands, everything else as
+   `unsent` draws it.
+
    A BATCH THAT LANDED IN PART (jakob 2026-11-30, 25; a PROPOSAL drawn) is
    the `answer` chip's `part-landed`: the attempt read back after a fault
    finds the post and its tags out and the two citations not. The acts card
@@ -64,13 +70,16 @@
    `Sign 2 things`; the way out reads `Close`, and after it the rest is one
    row on `DidntSign`. The seal's promise in its "?", that the parts land
    together or none does, stays as written: the L1 author has been asked. */
-export const PROPS = { answer: { editor: "enum", options: ["unsent", "no-word-back", "part-landed"], default: "unsent" } };
-export const VALS = `unsentShown: this.props.answer === "unsent" ? "contents" : "none", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none", partLandedShown: this.props.answer === "part-landed" ? "contents" : "none"`;
+export const PROPS = { answer: { editor: "enum", options: ["unsent", "offline", "no-word-back", "part-landed"], default: "unsent" } };
+export const VALS = `offlineShown: this.props.answer === "offline" ? "contents" : "none", unsentShown: this.props.answer === "unsent" ? "contents" : "none", noWordBackShown: this.props.answer === "no-word-back" ? "contents" : "none", partLandedShown: this.props.answer === "part-landed" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
       <div style={{ display: "{{unsentShown}}" }}>
         <ComposeSealBody state="offline" />
+      </div>
+      <div style={{ display: "{{offlineShown}}" }}>
+        <ComposeSealBody state="noNetwork" />
       </div>
       <div style={{ display: "{{noWordBackShown}}" }}>
         <ComposeSealBody state="noWordBack" />

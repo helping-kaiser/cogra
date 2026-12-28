@@ -33,3 +33,7 @@ WHEN tap yourTags.redactedTag -> NEVER anything opens
 ALWAYS yourTags.redactedTag counts toward the held count on Explore's door, as every yourTags.heldTag does
 
 ALWAYS Your tags lists the topics the reader holds, never the ones the borrowed view's account holds, GIVEN the feed borrows a view
+
+WHEN the next page of Your tags does not arrive -> the rows on screen stay AND yourTags.moreFault, Couldn't load more with yourTags.moreFault.retry, Retry, ends the list in the quiet register AND NEVER the line takes the error colour (jakob 2026-12-28, answers 142, X7)
+
+WHEN tap yourTags.moreFault.retry -> the next page is asked for again
