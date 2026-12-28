@@ -198,7 +198,7 @@ private fun AlternatesBody(
                 zeroWords = zeroWords,
                 targetLabel = targetLabel,
             )
-            AlternateInputs(typed, onSwap, state.pick, onPick, axes, testTagPrefix)
+            AlternateInputs(typed, onSwap, state.pick, onPick.takeUnless { state.signing }, axes, testTagPrefix)
             // The write rule's notice stands where the landing line was (PadWriteRule.md),
             // and so does the key's (PadKeyAbsent.md:17).
             if (!state.writeRule && !state.keyAbsent) {
@@ -374,13 +374,21 @@ private fun AlternatesHelpButton(label: String, onClick: () -> Unit, testTag: St
     }
 }
 
-/** The two tracks or the two typed fields, and the quiet swap to the other — never both. */
+/** An act of the target signs, from the dialog itself, the row or a dialog over it. */
+private val StanceControlState.signing: Boolean
+    get() = busy || severance?.working == true || emptySign?.working == true
+
+/**
+ * The two tracks or the two typed fields, and the quiet swap to the other — never both.
+ * While a pick signs [onPick] is null: they show it, look the same and take no input
+ * (NetworkError.md:11 "nothing free to change").
+ */
 @Composable
 private fun AlternateInputs(
     typed: Boolean,
     onSwap: () -> Unit,
     pick: StancePoint,
-    onPick: (StancePoint) -> Unit,
+    onPick: ((StancePoint) -> Unit)?,
     axes: StanceAxes,
     testTagPrefix: String,
 ) {
@@ -392,20 +400,20 @@ private fun AlternateInputs(
             StanceEntry(
                 label = stringResource(axes.directed),
                 value = pick.directed,
-                onChange = { onPick(pick.copy(directed = it)) },
+                onChange = onPick?.let { take -> { take(pick.copy(directed = it)) } },
                 testTag = "${testTagPrefix}_stance_entry_directed",
             )
             StanceEntry(
                 label = stringResource(axes.interest),
                 value = pick.interest,
-                onChange = { onPick(pick.copy(interest = it)) },
+                onChange = onPick?.let { take -> { take(pick.copy(interest = it)) } },
                 testTag = "${testTagPrefix}_stance_entry_interest",
             )
         } else {
             StanceSlider(
                 label = stringResource(axes.directed),
                 value = pick.directed,
-                onChange = { onPick(pick.copy(directed = it)) },
+                onChange = { onPick?.invoke(pick.copy(directed = it)) },
                 testTag = "${testTagPrefix}_stance_slider_directed",
                 minLabel = stringResource(axes.left),
                 maxLabel = stringResource(axes.right),
@@ -413,7 +421,7 @@ private fun AlternateInputs(
             StanceSlider(
                 label = stringResource(axes.interest),
                 value = pick.interest,
-                onChange = { onPick(pick.copy(interest = it)) },
+                onChange = { onPick?.invoke(pick.copy(interest = it)) },
                 testTag = "${testTagPrefix}_stance_slider_interest",
                 minLabel = stringResource(axes.bottom),
                 maxLabel = stringResource(axes.top),
@@ -448,16 +456,18 @@ private fun entryText(value: Double): String = String.format(Locale.ROOT, "%.2f"
  * drawn. What does not parse — an emptied field, a lone minus sign — MOVES
  * NOTHING: the pick keeps its last value, because reading it as 0 would land
  * a pick on the one number that means something of its own. Leaving the
- * field rewrites it to the value the pick holds.
+ * field rewrites it to the value the pick holds, and so does a signing: with
+ * no [onChange] the field is read-only at the value that signs.
  */
 @Composable
-private fun StanceEntry(label: String, value: Double, onChange: (Double) -> Unit, testTag: String) {
+private fun StanceEntry(label: String, value: Double, onChange: ((Double) -> Unit)?, testTag: String) {
+    val locked = onChange == null
     var typed by rememberSaveable { mutableStateOf(entryText(value)) }
     var focused by remember { mutableStateOf(false) }
     // A pick moved from elsewhere (the swap back from the sliders) rewrites a
     // field the reader is not typing in; one they are typing in keeps its text.
-    LaunchedEffect(value, focused) {
-        if (!focused) typed = entryText(value)
+    LaunchedEffect(value, focused, locked) {
+        if (!focused || locked) typed = entryText(value)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -468,9 +478,13 @@ private fun StanceEntry(label: String, value: Double, onChange: (Double) -> Unit
         OutlinedTextField(
             value = typed,
             onValueChange = { text ->
-                typed = text
-                typedPick(text)?.let(onChange)
+                if (onChange != null) {
+                    typed = text
+                    typedPick(text)?.let(onChange)
+                }
             },
+            // Never `enabled = false`: that dims it, and the drawn field stays as it is.
+            readOnly = locked,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier

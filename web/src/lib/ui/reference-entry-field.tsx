@@ -50,7 +50,10 @@ export function ReferenceEntryField({
   onOpenPicker,
   after,
   edit,
+  locked = false,
 }: {
+  /** Nothing here is free to change: the pair's sheet closes, no change taken. */
+  locked?: boolean;
   /**
    * Which edit the section stands on, named over its sheet's foot
    * (RefPairEdit.md:5-7); absent on a composer.
@@ -98,6 +101,9 @@ export function ReferenceEntryField({
   // Which chip has its pair open — its inline sliders, or its sheet; a chip
   // is tapped to adjust it.
   const [adjusting, setAdjusting] = useState<number | null>(null);
+  // Closed during render (React, "adjusting some state when a prop changes"),
+  // so the sheet leaves by its own way out and stays down once it is free.
+  if (locked && adjusting !== null) setAdjusting(null);
   // The citation the sheet last showed, kept past its close so the title
   // holds through the sheet's exit.
   const [sheetIndex, setSheetIndex] = useState(0);
