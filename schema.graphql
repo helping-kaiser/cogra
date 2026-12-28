@@ -4494,8 +4494,9 @@ type Removal {
 
 """
 Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-author's account deletion with the content sweep. PLATFORM: CoGra, which
-deleted the author's account. MODERATION: a passed moderation verdict.
+author's account deletion with the content sweep. PLATFORM: CoGra
+itself, with this piece alone or with the author's whole account.
+MODERATION: a passed moderation verdict.
 AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
 them distinct.
 """
