@@ -3405,14 +3405,14 @@ function editWithdrawn(holes, line) {
 }
 
 /* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
-   what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it,
-   one copy per value. */
+   what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it, a
+   drawn copy carrying no name. */
 function editFootPart() {
-  return ["content-landed", "content-refused"].map((value) => (
-    <div key={value} style={{ display: value === "content-landed" ? "{{footContentLandedShown}}" : "{{footContentRefusedShown}}", flexDirection: "column" }} {...chipCopy("part", value)}>
-      <ActsFooter count={1} node="acts" />
+  return (
+    <div style={{ display: "{{footPartShown}}", flexDirection: "column" }}>
+      <ActsFooter count={1} />
     </div>
-  ));
+  );
 }
 
 function editFootSign({ unchanged, faultHoles }) {
