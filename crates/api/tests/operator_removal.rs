@@ -350,6 +350,16 @@ async fn an_unsealed_edit_goes_with_its_piece_at_once(pool: PgPool) {
             .expect("kinds");
     assert_eq!(kinds, ["act_payload", "unsealed_act_payload"]);
     assert_eq!(readable_versions(&rig, id).await, 0);
+    let marks: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM post_versions
+         WHERE post_id = $1 AND redaction_reason IS NOT NULL AND NOT pending
+           AND created_at >= (SELECT ordered_at FROM content_removals WHERE content_id = $1)",
+    )
+    .bind(id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("marks");
+    assert_eq!(marks, 1, "the mark over an edit that never landed counts");
 }
 
 /// The trigger lets one version slip past the engine without an error, as
@@ -961,6 +971,46 @@ async fn the_mark_carries_the_moment_of_the_removal(pool: PgPool) {
     }
 }
 
+/// The author removed an edit before it landed, and their mark stands over
+/// the first version. The run takes that version and stops before its end;
+/// the edit expires; the next run ends. The piece had the author's mark all
+/// along and keeps it.
+///
+/// A mark the author's removal left is never covered by CoGra's, also when the edit under it expires during the run.
+/// ´claim:removal:by-cogra-an-expiry-during-the-run-keeps-the-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_expiry_during_the_run_keeps_the_authors_mark(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let edit = drafted(&rig, &sol, edit_input(&p, &[])).await;
+    on_screen(&rig, &sol, edit).await;
+    let write = staged::load(&rig.pool, edit).await.expect("loads");
+    let act = json!(write.proposal.body.act_id().to_string());
+    removed_by_author(&rig, &sol, &act, false).await;
+    let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+    assert_eq!(mark["by"], "AUTHOR", "{mark}");
+
+    let id = ordered(&rig, "post", &p, "legal").await;
+    sql(
+        &rig,
+        "CREATE FUNCTION fails() RETURNS trigger LANGUAGE plpgsql AS
+             $$ BEGIN RAISE EXCEPTION 'injected'; END $$;
+         CREATE TRIGGER fails BEFORE UPDATE ON content_removals FOR EACH ROW
+             EXECUTE FUNCTION fails();",
+    )
+    .await;
+    assert_eq!(tick(&rig).await.failed, [id]);
+    assert_eq!(readable_versions(&rig, id).await, 0);
+    staged::expire_one(&rig.pool, edit, 0)
+        .await
+        .expect("expires");
+    sql(&rig, "DROP TRIGGER fails ON content_removals").await;
+
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"], mark);
+}
+
 /// An edit's input, with pictures or without.
 fn edit_input(post: &str, pictures: &[Uuid]) -> Value {
     let field = if pictures.is_empty() {
@@ -1117,6 +1167,60 @@ async fn a_run_holds_no_picture_of_another_piece(pool: PgPool) {
     let id = ordered(&rig, "post", &p, "legal").await;
     assert_eq!(tick(&rig).await, finished(&[id]));
     assert_eq!(held(&rig, &[own, picture]).await, [true, false]);
+}
+
+/// The other post's picture has the first post's id inside its digest, so
+/// the other post's archive unit holds that id without naming the post. The
+/// picture is public and shown by nothing, and is still not the first
+/// post's.
+///
+/// An archive unit counts for the piece its envelope names, not for one whose id it merely holds.
+/// ´claim:removal:by-cogra-a-unit-counts-for-the-piece-it-names´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_unit_that_only_holds_the_id_is_not_the_pieces(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let id: Uuid = p.parse().expect("uuid");
+    let picture = Uuid::new_v4();
+    postgres_store::media::insert(
+        &rig.pool,
+        picture,
+        sol.id,
+        &[*id.as_bytes(), *id.as_bytes()].concat(),
+        "sha256",
+        &format!("{picture}.webp"),
+        "image/webp",
+        1024,
+        &json!({ "v": 1, "aspect_ratio": "4:5" }),
+        postgres_store::media::MediaScale::Post,
+    )
+    .await
+    .expect("asset row");
+    let other = post(&rig, &sol, "Two.", &[picture]).await;
+    let pending = pending_post(&rig, &sol, picture).await;
+    let first = ordered(&rig, "post", &other, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[first]));
+    staged::expire_one(&rig.pool, pending, 0)
+        .await
+        .expect("expires");
+    let holds_the_id: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM retention_archive u
+                        JOIN retention_archive_media m ON m.archive_id = u.id
+                        WHERE m.media_id = $1
+                          AND position(replace($2::text, '-', '')
+                                       IN u.original_data->>'envelope') > 0)",
+    )
+    .bind(picture)
+    .bind(id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("reads");
+    assert!(holds_the_id, "the fixture's unit holds the first post's id");
+
+    ordered(&rig, "post", &p, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(held(&rig, &[picture]).await, [false]);
 }
 
 /// Two servers reach the end of one order at the same moment, for a post

@@ -2882,6 +2882,50 @@ async fn the_cleanup_waits_for_an_unfinished_deletion_by_cogra(pool: PgPool) {
     assert_eq!(count(&rig, left, sol.id).await, 0);
 }
 
+/// The holder's own deletion archives no act that was never sealed, so
+/// there is nothing the cleanup should wait for.
+///
+/// An unfinished deletion the holder asked for does not hold the cleanup back.
+/// ´claim:deletion:the-cleanup-waits-for-no-holders-deletion´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cleanup_waits_for_no_holders_deletion(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let edit = unsealed_edit(&rig, &sol, &node, "Words that never seal.").await;
+    staged::expire_one(&rig.pool, edit.staged_id, 0)
+        .await
+        .expect("expires");
+    let token = sol.id.as_bytes().to_vec();
+    auth_store::open_account_deletion(
+        &rig.pool,
+        Uuid::new_v4(),
+        sol.id,
+        &token,
+        true,
+        Utc::now() + chrono::Duration::hours(1),
+    )
+    .await
+    .expect("opens");
+    auth_store::confirm_account_deletion(&rig.pool, &token, true, 0.0)
+        .await
+        .expect("confirms")
+        .expect("the link confirms");
+    let claimed = store::claim(&rig.pool, sol.id)
+        .await
+        .expect("claims")
+        .expect("is due");
+    assert_eq!(claimed.cause, None);
+    let unfinished = store::incomplete(&rig.pool).await.expect("reads");
+    assert_eq!(unfinished.len(), 1);
+
+    staged::reap_expired(&rig.pool, 1_000, 8)
+        .await
+        .expect("cleans up");
+    let left = "SELECT COUNT(*) FROM staged_writes WHERE actor_id = $1 AND state = 'expired'";
+    assert_eq!(count(&rig, left, sol.id).await, 0);
+}
+
 /// The words are on screen before the host checks the signature, so the
 /// one on the row can be wrong. The unit says so: `invalid` for one that
 /// does not verify, `uncheckable` for one under a key that is not the

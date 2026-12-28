@@ -8,7 +8,6 @@ use std::process::Stdio;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::operator_removal;
-use chrono::{DateTime, Utc};
 use common::l1::client::ActorKey;
 use common::l1::proposal::PreSigned;
 use postgres_store::removal::PlatformCause;
@@ -596,22 +595,84 @@ async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
     removing.commit().await.expect("commits");
 
     let said = refusal_of(child).await;
-    let marked: DateTime<Utc> = sqlx::query_scalar(
-        "SELECT created_at FROM post_versions
-         WHERE post_id = $1 AND redaction_reason IS NOT NULL",
-    )
-    .bind(id)
-    .fetch_one(&rig.pool)
-    .await
-    .expect("the mark");
-    assert!(
-        said.contains(&format!(
-            "nothing changed: already removed by its author at {}, while you read. Parts of it \
-             still stand: run the command again to see which\n",
-            marked.to_rfc3339()
-        )),
-        "{said}"
-    );
+    assert!(said.contains(MARK_CHANGED), "{said}");
+    assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// The whole answer when the piece wears a mark the operator was not told
+/// of. It names no moment: how the mark came to show decides what its time
+/// means, and it can be older than the question.
+const MARK_CHANGED: &str = "nothing changed: while you read, its mark changed. Readers now see it \
+                            as removed by its author. Parts of it still stand: run the command \
+                            again to see which\n";
+
+/// The author removed the first version alone, behind an edit that readers
+/// see. That edit expires while the operator reads, so the post reads as
+/// removed although nobody removed anything in that time.
+///
+/// A mark that an expiry brings up while the operator reads refuses, and the answer claims no removal in that time.
+/// ´claim:removal:command-a-mark-an-expiry-brings-up-refuses´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mark_an_expiry_brings_up_refuses(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let edit = json!({ "id": p, "title": TITLE, "content": WORDS });
+    let (staged_id, _) = unsealed_edit(&rig, &sol, edit).await;
+    let read = rig
+        .gql(
+            None,
+            "query($id: UUID!) { post(id: $id) { genesisRecordId } }",
+            json!({ "id": p }),
+        )
+        .await;
+    let input = json!({ "record": read["post"]["genesisRecordId"], "includeRevisions": false });
+    prepared(&rig, &sol, REMOVE, input).await;
+    let (_, said) = operate(&rig.pool, &["show", "post", &p], "").await;
+    assert!(said.contains("mark: none, readers see the post"), "{said}");
+
+    let (child, mut stdin, _out) = until_asked(&rig.pool, &p).await;
+    staged::expire_one(&rig.pool, staged_id, 0)
+        .await
+        .expect("expires");
+    stdin
+        .write_all(format!("{p}\n").as_bytes())
+        .await
+        .expect("types");
+    let said = refusal_of(child).await;
+    assert!(said.contains(MARK_CHANGED), "{said}");
+    assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// The operator is told of the author's mark over one edit. While they
+/// read, that edit expires and the author writes and removes another: the
+/// post wears a mark again, and not the one they were told of.
+///
+/// Another mark in the place of the one the operator was told of refuses.
+/// ´claim:removal:command-another-mark-refuses´
+#[sqlx::test(migrations = "../../migrations")]
+async fn another_mark_than_the_one_told_refuses(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let edit = || json!({ "id": p, "title": TITLE, "content": WORDS });
+    let (first, act) = unsealed_edit(&rig, &sol, edit()).await;
+    let input = json!({ "record": act, "includeRevisions": false });
+    prepared(&rig, &sol, REMOVE, input).await;
+
+    let (child, mut stdin, _out) = until_asked(&rig.pool, &p).await;
+    staged::expire_one(&rig.pool, first, 0)
+        .await
+        .expect("expires");
+    let (_, act) = unsealed_edit(&rig, &sol, edit()).await;
+    let input = json!({ "record": act, "includeRevisions": false });
+    prepared(&rig, &sol, REMOVE, input).await;
+    stdin
+        .write_all(format!("{p}\n").as_bytes())
+        .await
+        .expect("types");
+    let said = refusal_of(child).await;
+    assert!(said.contains(MARK_CHANGED), "{said}");
     assert_eq!(orders(&rig.pool).await, 0);
 }
 
@@ -896,7 +957,8 @@ async fn what_still_stands_behind_a_mark_can_be_removed(pool: PgPool) {
         for line in [
             "still standing: versions: 1, pictures: 1".to_string(),
             format!(
-                "Readers keep seeing the mark it has: {readers}. CoGra takes what still stands. \
+                "Readers keep seeing the mark it has, for as long as it lasts: {readers}. CoGra \
+                 takes what still stands. \
                  This cannot be undone."
             ),
         ] {
