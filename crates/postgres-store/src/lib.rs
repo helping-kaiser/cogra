@@ -8,6 +8,7 @@
 pub mod auth;
 pub mod bookmarks;
 pub mod content;
+pub mod content_removal;
 pub mod deletion;
 pub mod freeze;
 pub mod genesis;

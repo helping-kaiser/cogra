@@ -1468,6 +1468,7 @@ label.
 | `test:unit:a-quarter-turn-swaps-the-probed-dimensions`                                                         | a_quarter_turn_swaps_the_probed_dimensions                                                  |
 | `test:unit:a-ranked-cursor-round-trips-with-its-pin`                                                           | a_ranked_cursor_round_trips_with_its_pin                                                    |
 | `test:unit:a-ranked-read-pins-an-ingested-epoch`                                                               | a_ranked_read_pins_an_ingested_epoch                                                        |
+| `test:unit:a-removal-names-everything`                                                                         | a_removal_names_everything                                                                  |
 | `test:unit:a-renamed-file-is-still-refused`                                                                    | a_renamed_file_is_still_refused                                                             |
 | `test:unit:a-rendition-over-the-cap-is-refused-before-it-is-read`                                              | a_rendition_over_the_cap_is_refused_before_it_is_read                                       |
 | `test:unit:a-repair-that-left-an-epoch-unfilled-does-not-read-for-it-again`                                    | a_repair_that_left_an_epoch_unfilled_does_not_read_for_it_again                             |

@@ -1,27 +1,153 @@
 //! ´mod:module:operator-removal´
 //!
-//! The executor of CoGra's own removal of one post or comment
-//! (erasure.md §5; data-model.md `content_removals`).
+//! The executor of CoGra's own removal of one post or comment (erasure.md
+//! §5): it carries out the orders the operator's command writes
+//! (`postgres_store::content_removal`).
+//!
+//! Each order runs the engine of an author's own removal over the piece's
+//! whole revision chain ([`crate::removal::remove_authored_chain`]) under
+//! CoGra's name and the order's cause: archive unit first, then the
+//! reduction, the reap, the tombstones and the media hold, one transaction
+//! per act. An act its author signed and the host never sealed is archived
+//! as an unsealed unit ([`Unsealed::Archive`]).
+//!
+//! **An open order is run until it is done.** Every step is idempotent, so
+//! a run a crash or an error cut short is run again from the start at the
+//! next tick. The order ends only once no version of the piece still shows
+//! its words ([`store::finish`]). An act removed before keeps the mark it
+//! has.
 
 use postgres_store::PgPool;
+use postgres_store::content_removal::{self as store, Order};
+use postgres_store::removal::PLATFORM_REMOVER;
 use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
+use crate::nodes::{self, AddressError};
+use crate::redaction::{RedactionError, Unsealed};
+use crate::removal::{self, RemovalError, Trigger};
+
+/// Why a run stopped. Its order stays open, and the next tick runs it
+/// again.
+#[derive(Debug, thiserror::Error)]
+pub enum RunError {
+    #[error("address: {0}")]
+    Address(#[from] AddressError),
+    #[error("removal: {0}")]
+    Removal(#[from] RemovalError),
+    #[error("storage: {0}")]
+    Storage(#[from] sqlx::Error),
+}
+
+impl RunError {
+    /// The kind of failure, for the log. The error's own text can carry an
+    /// act or a row by its id, which no log line of a removal names.
+    fn class(&self) -> &'static str {
+        match self {
+            Self::Address(AddressError::Missing) => "the author has no address",
+            Self::Removal(RemovalError::Redaction(RedactionError::Unarchivable)) => {
+                "a payload fits no archive unit"
+            }
+            Self::Removal(RemovalError::Redaction(RedactionError::Boundary(_))) => "substrate",
+            Self::Removal(
+                RemovalError::Carried(_) | RemovalError::Redaction(RedactionError::Carried(_)),
+            ) => "an act is carried",
+            Self::Removal(
+                RemovalError::NotFound | RemovalError::NotAuthor | RemovalError::OutOfScope(_),
+            ) => "the piece is out of scope",
+            Self::Address(AddressError::Storage(_))
+            | Self::Removal(
+                RemovalError::Storage(_) | RemovalError::Redaction(RedactionError::Storage(_)),
+            )
+            | Self::Storage(_) => "storage",
+        }
+    }
+}
 
 /// What one tick did, each piece by its id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tick {
+    /// Pieces gone, their orders ended.
     pub finished: Vec<Uuid>,
+    /// Pieces a version of which still shows its words after the run; run
+    /// again at the next tick.
     pub still_read: Vec<Uuid>,
+    /// Pieces whose run failed part-way; run again at the next tick.
     pub failed: Vec<Uuid>,
 }
 
-/// One executor tick.
+/// One executor tick: runs every open order, oldest first. One order's
+/// failure is logged and never blocks the others.
 pub async fn tick<B: L1Boundary>(
-    _boundary: &B,
-    _pool: &PgPool,
-    _areas: &MediaAreas,
+    boundary: &B,
+    pool: &PgPool,
+    areas: &MediaAreas,
 ) -> Result<Tick, sqlx::Error> {
-    Ok(Tick::default())
+    let mut done = Tick::default();
+    for order in store::open(pool).await? {
+        match run(boundary, pool, areas, &order).await {
+            Ok(true) => done.finished.push(order.content_id),
+            Ok(false) => done.still_read.push(order.content_id),
+            Err(e) => {
+                tracing::error!(
+                    class = e.class(),
+                    "a removal by CoGra stopped part-way; the next tick runs it again"
+                );
+                done.failed.push(order.content_id);
+            }
+        }
+    }
+    Ok(done)
+}
+
+/// Runs one order; whether nothing of the piece reads any more.
+async fn run<B: L1Boundary>(
+    boundary: &B,
+    pool: &PgPool,
+    areas: &MediaAreas,
+    order: &Order,
+) -> Result<bool, RunError> {
+    let address = nodes::required_address(pool, order.author_id).await?;
+    let trigger = Trigger {
+        reason: order.cause.removal_reason(),
+        redacted_by: PLATFORM_REMOVER,
+        unsealed: Unsealed::Archive,
+    };
+    removal::remove_authored_chain(
+        boundary,
+        pool,
+        areas,
+        order.author_id,
+        &address,
+        order.kind.family(),
+        &order.node_id,
+        trigger,
+    )
+    .await?;
+    Ok(store::finish(pool, order).await?)
+}
+
+/// The executor's loop: one [`tick`] every `interval_secs`.
+pub async fn executor_loop<B: L1Boundary>(
+    boundary: B,
+    pool: PgPool,
+    areas: MediaAreas,
+    interval_secs: u64,
+) {
+    let mut ticker = tokio::time::interval(std::time::Duration::from_secs(interval_secs));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        ticker.tick().await;
+        match tick(&boundary, &pool, &areas).await {
+            Ok(t) if t == Tick::default() => {}
+            Ok(t) => tracing::info!(
+                finished = t.finished.len(),
+                still_read = t.still_read.len(),
+                failed = t.failed.len(),
+                "removals by CoGra executed"
+            ),
+            Err(e) => tracing::error!(error = %e, "the executor tick of CoGra's removals failed"),
+        }
+    }
 }

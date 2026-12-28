@@ -246,7 +246,8 @@ async fn an_order_says_what_it_does_and_writes_one_row(pool: PgPool) {
         format!("post {p}"),
         format!("author: sol ({})", sol.id),
         "versions: 1, pictures: 2".to_string(),
-        "1 of its pictures also stands in other posts or comments and stays there".to_string(),
+        "1 of its pictures also stands in other posts, comments or profiles and stays there"
+            .to_string(),
         "the author's account: under a legal hold. The original stays in the archive, so this \
          is allowed"
             .to_string(),

@@ -461,10 +461,7 @@ pub async fn load_promotable(pool: &PgPool, id: Uuid) -> Result<Promotable, Stag
 }
 
 /// The row as its landing reads it, and whether the GC kept it.
-async fn load_row(
-    conn: &mut PgConnection,
-    id: Uuid,
-) -> Result<(Promotable, bool), StagedError> {
+async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool), StagedError> {
     let row = sqlx::query!(
         "SELECT id, actor_id, act_id, author, seq, family, middle,
                 target, p_d, p_i, settlement_ref, license, asserted_parents,

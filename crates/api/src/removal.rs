@@ -210,12 +210,13 @@ pub struct Trigger<'a> {
 
 /// Removes the whole chain `author` wrote on one content node, under
 /// `trigger` — the account deletion's content sweep (erasure.md §2
-/// "Content-level"), which owes no authorship check: the executor read
-/// the node off the author's own records. Every revision goes, landed and
+/// "Content-level") and CoGra's removal of one piece (erasure.md §5).
+/// Neither owes an authorship check: the caller read the node and its
+/// author off the author's own records or the piece's own row. Every revision goes, landed and
 /// in flight, exactly as `removeContent` with `includeRevisions` takes it.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain; the deletion sweep is the only caller"
+    reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain and its removal"
 )]
 pub async fn remove_authored_chain<B: L1Boundary>(
     boundary: &B,

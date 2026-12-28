@@ -396,7 +396,7 @@ async fn an_interrupted_run_is_finished_by_the_next_tick(pool: PgPool) {
     let first = tick(&rig).await;
     assert_eq!(first.failed, [id], "{first:?}");
     let kept = unit("platform-rules", "cogra");
-    assert_eq!(units_of(&rig, sol.id).await, [kept.clone()]);
+    assert_eq!(units_of(&rig, sol.id).await, std::slice::from_ref(&kept));
     assert_eq!(run_of(&rig, id).await.1, None);
 
     sql(&rig, "DROP TRIGGER fails ON post_versions").await;
