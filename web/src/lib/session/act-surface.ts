@@ -73,8 +73,9 @@ export function useActPress(): () => ActPress | null {
 /**
  * Holds a dialog or sheet to its opener. `close` closes it, an act in flight
  * or not; `focus` runs once it is gone, since the page under an open modal
- * dialog is inert. Answers the press: null where the opener is no longer the
- * account, and the press then does nothing.
+ * dialog is inert. Answers the press: null where another account is signed in,
+ * and the press then does nothing. With nobody signed in the act still goes
+ * out, and its refusal is the answer the reader gets.
  */
 export function useActSurface(
   open: boolean,
@@ -110,7 +111,8 @@ export function useActSurface(
 
   return () => {
     const kept = opener.current;
-    if (kept === null || store.activeAccountId() !== kept.by) return null;
-    return pressAs(store, guard, kept.by);
+    if (kept === null) return null;
+    const press = pressAs(store, guard, kept.by);
+    return press.still() ? press : null;
   };
 }
