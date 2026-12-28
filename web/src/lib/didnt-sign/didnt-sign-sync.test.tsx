@@ -29,6 +29,7 @@ import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { refreshOvertaken, refreshUnanswered } from "@/test/no-token-tab";
 import { renderWithProviders } from "@/test/providers";
+import { fakeWriteSigner } from "@/test/registration";
 
 import { DidntSignSync, resetDidntSignSyncForTests } from "./didnt-sign-sync";
 
@@ -196,6 +197,34 @@ describe("DidntSignSync registers the gated edit's feeder", () => {
     }
     expect(tokenStore.activeAccountId()).toBe(stands);
     expect(sent).toEqual([]);
+  });
+
+  // The signer reads the tab's session anew, so what was prepared as one
+  // account would be signed with the other's key.
+  it("signs nothing where another account signs in between the prepare and the signature", async () => {
+    server.use(
+      refreshOvertaken(tokenStore, "acct-b"),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [
+                { __typename: "PreparedWrite", id: "w-1", family: "REGISTRATION", canonicalProposal: "AA==", gcAfterEpochs: 1200 },
+              ],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const writeSigner = fakeWriteSigner();
+    renderWithProviders(<DidntSignSync />, { store: tokenStore, writeSigner });
+    const staged = vi.fn(async () => withoutToken());
+    await feederOf(row)!.signAfresh(row, { account: "acct-a", staged });
+    expect(staged).toHaveBeenCalledTimes(1);
+    expect(tokenStore.activeAccountId()).toBe("acct-b");
+    expect(writeSigner.sign).not.toHaveBeenCalled();
   });
 });
 
