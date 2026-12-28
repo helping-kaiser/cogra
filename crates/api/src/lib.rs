@@ -7,6 +7,7 @@
 pub mod age;
 pub mod attempts;
 pub mod auth;
+pub mod bearer_gate;
 pub mod bookmarks;
 pub mod boot;
 pub mod bootstrap;
@@ -73,6 +74,7 @@ use tower_http::timeout::RequestBodyTimeoutLayer;
 use uuid::Uuid;
 
 use crate::auth::{AuthConfig, Viewer};
+use crate::bearer_gate::DeadBearer;
 use crate::http_limits::HttpLimits;
 use crate::media::resumable::{self, SessionError};
 use crate::media::{BlobStore, MediaConfig};
@@ -205,6 +207,9 @@ struct AppState {
 /// [`refuse_anonymous_upload`], and a viewer who is not a member, or whose
 /// write attempts or uploads are spent, by [`upload_door_refusal`], in
 /// both cases without a byte of its body reaching the parser.
+///
+/// Any other request whose bearer is dead reaches the schema marked so, and
+/// [`bearer_gate`] refuses its operations.
 async fn graphql_handler(
     State(state): State<AppState>,
     client_ip: Result<ClientIp, axum_client_ip::Rejection>,
@@ -226,7 +231,8 @@ async fn graphql_handler(
     {
         return body_too_large();
     }
-    let viewer = live_bearer_viewer(&state, &parts.headers).await;
+    let bearer = live_bearer(&state, &parts.headers).await;
+    let viewer = bearer.viewer();
 
     let mut door = None;
     let parsed = match (multipart_type, viewer) {
@@ -287,6 +293,9 @@ async fn graphql_handler(
 
     let compressible = is_query(&mut request);
     request = request.data(viewer).data(RequestIp(ip));
+    if matches!(bearer, Bearer::Dead) {
+        request = request.data(DeadBearer);
+    }
     if let Some(door) = door {
         request = request.data(door);
     }
@@ -668,29 +677,60 @@ fn anonymous_upload_absorb_bytes(media: &MediaConfig) -> usize {
         .saturating_add(multipart::MULTIPART_ENVELOPE_BYTES)
 }
 
-/// The viewer a request's `Authorization: Bearer <token>` header carries
-/// (auth.md "Access token"), for every route that reads one.
+/// What a request's `Authorization` header says about its caller (auth.md
+/// "Access token").
+#[derive(Clone, Copy)]
+enum Bearer {
+    /// No bearer: a visitor.
+    Absent,
+    /// A bearer that speaks for nobody, for whatever reason.
+    Dead,
+    Live(Viewer),
+}
+
+impl Bearer {
+    fn viewer(self) -> Option<Viewer> {
+        match self {
+            Self::Live(viewer) => Some(viewer),
+            Self::Absent | Self::Dead => None,
+        }
+    }
+}
+
+/// The token of a request's `Authorization: Bearer <token>` header, for
+/// every route that reads one; None when the header is absent or names
+/// another scheme.
 ///
 /// The scheme name is matched case-insensitively — RFC 9110 §11.1 makes
 /// every authentication scheme name case-insensitive, and RFC 6750 §2.1's
-/// `Bearer` is one — and is separated from the token by spaces.
-fn bearer_viewer(auth: &AuthConfig, headers: &HeaderMap) -> Option<Viewer> {
-    let value = headers
-        .get(axum::http::header::AUTHORIZATION)?
-        .to_str()
-        .ok()?;
-    let (scheme, token) = value.split_once(' ')?;
-    if !scheme.eq_ignore_ascii_case("Bearer") {
-        return None;
-    }
-    auth::verify_access_token(auth, token.trim_start_matches(' '))
+/// `Bearer` is one — and is separated from the token by spaces. A header
+/// that names the scheme and carries no readable token presents an empty
+/// one, which never verifies.
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    let value = headers.get(axum::http::header::AUTHORIZATION)?.as_bytes();
+    let (scheme, token) = match value.iter().position(|b| *b == b' ') {
+        Some(at) => value.split_at(at),
+        None => (value, &[][..]),
+    };
+    scheme
+        .eq_ignore_ascii_case(b"Bearer")
+        .then(|| std::str::from_utf8(token).unwrap_or_default())
+        .map(|token| token.trim_start_matches(' '))
 }
 
-/// The bearer's viewer while its session is live ([`auth::live_viewer`]).
-/// A request without a verifying bearer reads nothing from the store.
-async fn live_bearer_viewer(state: &AppState, headers: &HeaderMap) -> Option<Viewer> {
-    let viewer = bearer_viewer(&state.auth, headers)?;
-    auth::live_viewer(&state.uploads.pool, viewer).await
+/// The request's bearer, live while its token verifies and its session
+/// stands ([`auth::live_viewer`]). A request without a verifying bearer
+/// reads nothing from the store.
+async fn live_bearer(state: &AppState, headers: &HeaderMap) -> Bearer {
+    let Some(token) = bearer_token(headers) else {
+        return Bearer::Absent;
+    };
+    let Some(viewer) = auth::verify_access_token(&state.auth, token) else {
+        return Bearer::Dead;
+    };
+    auth::live_viewer(&state.uploads.pool, viewer)
+        .await
+        .map_or(Bearer::Dead, Bearer::Live)
 }
 
 /// A refusal in the same vocabulary a GraphQL `UserError` uses, so a
@@ -785,7 +825,7 @@ async fn part_door(
     next: Next,
 ) -> axum::response::Response {
     let (mut parts, body) = request.into_parts();
-    let refusal = match live_bearer_viewer(&state, &parts.headers).await {
+    let refusal = match live_bearer(&state, &parts.headers).await.viewer() {
         None => upload_error(
             StatusCode::UNAUTHORIZED,
             "UNAUTHENTICATED",

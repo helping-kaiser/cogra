@@ -86,9 +86,8 @@ async fn app_versions_reads_without_a_session(pool: PgPool) {
     assert_eq!(versions(&page), ["0.1.0"]);
 }
 
-/// A bearer that does not verify degrades to anonymous at the handler, so
-/// the registry is served to it as to anyone, never refused as
-/// UNAUTHENTICATED.
+/// The registry is open to a bearer that does not verify (`api::bearer_gate`):
+/// an app too old to hold a live session still learns of a newer one.
 ///
 /// An invalid bearer still reads the registry, never unauthenticated.
 /// ´claim:releases:an-invalid-bearer-still-reads´

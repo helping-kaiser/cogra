@@ -449,7 +449,8 @@ pub(crate) async fn viewer_bookmarked_at(
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum ErrorCode {
-    /// The request needed an authenticated viewer and had none.
+    /// The request needed an authenticated viewer and had none, or it
+    /// presented an access token that does not hold.
     Unauthenticated,
     /// The viewer is not eligible for the field or gesture.
     Forbidden,
