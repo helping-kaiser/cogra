@@ -83,3 +83,9 @@ WHEN the attempt read back after a fault finds part of the batch landed and the 
 WHEN press Close GIVEN part of the batch landed -> the seal closes AND the rest stands as one row on DidntSign
 
 ALWAYS the How signing works dialog keeps its sentence that the parts land together or none does GIVEN part of a batch landed
+
+WHEN a signing surface is left by any way out GIVEN no signing it asked is still under way or without word back -> what was staged for it is let go AND the draft stays as it is AND NEVER the feed's Resume signs what the reader left (jakob 2026-12-24, the implementation session's question 103)
+
+WHEN a signing is found expired GIVEN the post's seal, the reply's seal, the post's edit or the comment's edit stands open over it -> the line That didn't go through. Try again. stands with Retry, as for an answered refusal AND Retry signs afresh (jakob 2026-12-28, answers 142, X18)
+
+WHEN the general attempt limit stops a signing on any of its legs, the read before the prepare, the prepare or the approval, GIVEN it was asked on a seal, the post's edit or the comment's edit -> the line Limit reached for now. Try again in a little while. stands above the commit AND the commit stays under its own label AND the draft or the edit is kept AND NEVER an outlined Retry stands AND NEVER anything is signed (jakob 2026-12-28, answers 142, X19)

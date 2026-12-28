@@ -59,3 +59,9 @@ ALWAYS a reply or an edit keeps no draft, and after its failure the Retry on its
 ALWAYS a failure while its surface still stands open keeps that surface's own line and never becomes a row on DidntSign
 
 WHEN the server stops an upload of the change with RATE_LIMITED past the client's bounded re-sends GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change's row on DidntSign reads Limit reached for now. with Retry, as DidntSign has it AND NEVER anything is signed (jakob 2026-12-17)
+
+WHEN the edit's signing has not answered GIVEN the edit was begun from reel.menuSheet and closed -> Signing… is spoken as a status over the stream AND NEVER a line is drawn for the wait (jakob 2026-12-28, answers 142, X24)
+
+WHEN the edit's signing is taken GIVEN the edit was begun from reel.menuSheet and closed -> reel.rail.score stands in its settling face (jakob 2026-12-28, answers 142, X24)
+
+WHEN the edit's signing does not go through GIVEN the edit was begun from reel.menuSheet and closed -> the edit stands as a row on DidntSign AND the feed's head carries the door card AND NEVER the snackbar carries the failure (jakob 2026-12-28, answers 142, X24)
