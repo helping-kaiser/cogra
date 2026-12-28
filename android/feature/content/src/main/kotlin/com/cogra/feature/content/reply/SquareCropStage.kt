@@ -49,6 +49,10 @@ import kotlin.math.abs
  * and never wider. A new pick is the device's file, whole; a picture the
  * comment already holds is its published square, so its floor is that square's
  * fill (ReplyCrop.md:43, :45).
+ *
+ * A caller holds [id] and [crop] still for the whole visit: the framing is
+ * kept under the one, and [SquareFraming.reframed] is measured against the
+ * other. A framing taken back at Next goes into [crop] only for the next visit.
  */
 @Immutable
 data class SquareCropPicture(
@@ -72,7 +76,13 @@ data class SquareFraming(
      * the largest square itself.
      */
     val crop: CropSpec,
-    /** Whether the framing differs from the one the picture opened at in this visit (ReplyCrop.md:47). */
+    /**
+     * Whether [crop] differs from the [SquareCropPicture.crop] handed in for
+     * this visit or, where none was, from the centred square an unframed
+     * picture opens at. It says nothing about the square the comment already
+     * publishes: a framing kept from an earlier visit and left alone in this
+     * one reads false. False too where the picture's shape was never learned.
+     */
     val reframed: Boolean,
 )
 
