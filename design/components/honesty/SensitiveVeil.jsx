@@ -352,6 +352,12 @@ const REASONS = {
     /* No detail (jakob 2026-11-12): the mark says the content is gone, and
        the thread standing around it shows what remains. */
   },
+  /* Removed, and the app cannot tell by whom (jakob 2026-12-28, answers 142,
+     B): a neutral line with the removal's date and no second line. Naming
+     either hand would be a guess. */
+  unknown: {
+    line: "Removed",
+  },
   /* A WHOLE ACCOUNT, deleted by the person who had it (erasure §2, the
      account-deletion round). The third mark, and it is the same mechanism at a
      different scale: identity-level redaction empties the Registration

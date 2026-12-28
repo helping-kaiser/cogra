@@ -43,3 +43,5 @@ ALWAYS a sensitive mark CoGra set stays whatever the post's author does, the edi
 WHEN tap Show on a card's veil, or its media face, GIVEN the reader is a member and Always unveil sensitive content is off -> the window Show sensitive content? opens over the screen AND NEVER the card unveils before an answer (ShowSensitiveConfirm.md; jakob 2026-12-04, V1)
 
 WHEN a guest taps Show on a card's veil, or its media face -> the ask Join the conversation opens, unchanged, AND NEVER the card unveils (jakob 2026-12-04, V3; 2026-12-21, O-V2 (a))
+
+ALWAYS a removed post's or comment's mark reads Removed with the removal's date under it, no second line, and never Removed by its author nor Removed under the platform's rules, GIVEN the app cannot tell who removed it (jakob 2026-12-28, answers 142, B)

@@ -720,7 +720,10 @@ with its author's account deletion wears `Removed by its author` too
 (jakob 2026-10-07): the author chose the sweep. Content swept with an
 account CoGra ended wears `Removed under the platform's rules` over
 `CoGra removed it.` as well, never `Removed by its author` (jakob
-2026-12-04; 2026-12-23).
+2026-12-04; 2026-12-23). Where the app cannot tell who removed a post or a
+comment, the mark reads a neutral `Removed` with the removal's date and no
+second line (jakob 2026-12-28, answers 142, B; **drawn** on `LadderStates`'
+`remover` and `ProfileComments`' `comments`, each at `unknown`).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
