@@ -1,0 +1,102 @@
+"use client";
+
+// A SURFACE OVER AN ACT BELONGS TO THE ACCOUNT THAT OPENED IT
+// (SignOutConfirm.md:39-43). Another tab can change this device's account while
+// a dialog stands: it then closes as its Close closes it, an act already
+// pressed goes on under its presser, and nothing is sent as the account that
+// came after.
+//
+// THE STORE IS ASKED AT THE PRESS, NOT THE RENDER. The session is storage every
+// tab shares, and the `storage` event reaches this one after the write: in
+// between, the first account's dialog still stands while the store already
+// names the second. So the opener is kept from the opening and compared with
+// the store at the press, and again before each sending: the guard's replay
+// refreshes first (`guard.ts`), by then with whichever session is stored.
+
+import { useEffect, useEffectEvent, useRef } from "react";
+
+import { failed, type Outcome } from "@/lib/api/outcome";
+import type { AuthGuard } from "./guard";
+import { useActiveAccountId, useTokenStore } from "./provider";
+import { useAuthGuard } from "./runtime";
+import type { TokenStore } from "./token-store";
+
+/** One pressed act, held to the account that pressed it. */
+export type ActPress = {
+  readonly by: string | null;
+  /** Whether the presser is still this device's account: what a result asks before it shows. */
+  still(): boolean;
+  /** `guard.run`, sending only while the presser is the account, its replay included. */
+  run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
+};
+
+export function pressAs(
+  store: Pick<TokenStore, "activeAccountId">,
+  guard: Pick<AuthGuard, "run" | "prime">,
+  by: string | null,
+): ActPress {
+  const still = () => store.activeAccountId() === by;
+  return {
+    by,
+    still,
+    run: (send) =>
+      guard.run(async () => {
+        // The session settles first, so no refresh stands between the check
+        // and the request reading its token.
+        await guard.prime();
+        return still() ? send() : failed(new Error("the account changed before the act was sent"));
+      }),
+  };
+}
+
+/** A press on what stands at rest: the account it was drawn for, or null once the store names another. */
+export function useActPress(): () => ActPress | null {
+  const guard = useAuthGuard();
+  const store = useTokenStore();
+  const account = useActiveAccountId();
+  return () => (store.activeAccountId() === account ? pressAs(store, guard, account) : null);
+}
+
+/**
+ * Holds a dialog or sheet to its opener. `close` closes it, an act in flight
+ * or not; `focus` runs once it is gone, since the page under an open modal
+ * dialog is inert. Answers the press: null where the opener is no longer the
+ * account, and the press then does nothing.
+ */
+export function useActSurface(
+  open: boolean,
+  { close, focus }: { close: () => void; focus?: () => void },
+): () => ActPress | null {
+  const guard = useAuthGuard();
+  const store = useTokenStore();
+  const account = useActiveAccountId();
+  const opener = useRef<{ readonly by: string | null } | null>(null);
+  const changed = useRef(false);
+  const onChange = useEffectEvent(close);
+  const onGone = useEffectEvent(() => focus?.());
+
+  useEffect(() => {
+    if (!open) {
+      opener.current = null;
+      if (changed.current) {
+        changed.current = false;
+        onGone();
+      }
+      return;
+    }
+    // No account is a session still resolving: the one it settles on opened it.
+    if (opener.current === null || opener.current.by === null) {
+      opener.current = { by: account };
+      return;
+    }
+    if (opener.current.by === account) return;
+    changed.current = true;
+    onChange();
+  }, [open, account]);
+
+  return () => {
+    const kept = opener.current;
+    if (kept === null || store.activeAccountId() !== kept.by) return null;
+    return pressAs(store, guard, kept.by);
+  };
+}
