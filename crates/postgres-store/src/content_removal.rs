@@ -666,13 +666,14 @@ pub async fn finish(pool: &PgPool, order: &Order) -> Result<Run, sqlx::Error> {
 }
 
 /// Gives a piece whose current version CoGra removed the mark of that
-/// removal, dated now, if it has none. The engine marks a piece as it takes
-/// the current version; one that was an older version then, behind an edit
-/// that expired since, was taken without.
+/// removal, dated now, if it has no mark at all. The engine marks a piece as
+/// it takes the current version; one that was an older version then, behind
+/// an edit that expired since, was taken without.
 ///
 /// A mark is a version of its own: written at the removal, never pending,
-/// with the landing of the version it covers or with none. A piece that
-/// wears someone else's has theirs as its current version and keeps it.
+/// with the landing of the version it covers or with none. Whoever's it is,
+/// it stands, and need not be the current version: the mark over an edit
+/// that never landed outlives the edit.
 async fn mark_if_unmarked(conn: &mut PgConnection, order: &Order) -> Result<(), sqlx::Error> {
     let node = order.kind.node(order.content_id);
     let Some(head) = removal::current_version(&mut *conn, node).await? else {
@@ -687,22 +688,23 @@ async fn mark_if_unmarked(conn: &mut PgConnection, order: &Order) -> Result<(), 
                FROM comment_versions WHERE comment_id = $1
            )
            SELECT (SELECT redaction_reason FROM v WHERE version_id = $2) AS current,
-                  ARRAY(SELECT mark.redaction_reason FROM v mark
-                        WHERE mark.redaction_reason IS NOT NULL AND NOT mark.pending
-                          AND (mark.landed_epoch IS NULL
-                               OR EXISTS (SELECT 1 FROM v covered
-                                          WHERE covered.landed_epoch = mark.landed_epoch
-                                            AND covered.position = mark.position
-                                            AND covered.created_at < mark.created_at)))
-                      AS "marks!: Vec<String>""#,
+                  EXISTS (SELECT 1 FROM v mark
+                          WHERE mark.redaction_reason IS NOT NULL AND NOT mark.pending
+                            AND (mark.landed_epoch IS NULL
+                                 OR EXISTS (SELECT 1 FROM v covered
+                                            WHERE covered.landed_epoch = mark.landed_epoch
+                                              AND covered.position = mark.position
+                                              AND covered.created_at < mark.created_at)))
+                      AS "marked!""#,
         order.content_id,
         head.version_id,
     )
     .fetch_one(&mut *conn)
     .await?;
-    let by_cogra = |reason: &str| PlatformCause::of_removal_reason(reason).is_some();
-    let removed = row.current.as_deref().is_some_and(by_cogra);
-    if removed && !row.marks.iter().any(|reason| by_cogra(reason)) {
+    let by_cogra = row
+        .current
+        .is_some_and(|reason| PlatformCause::of_removal_reason(&reason).is_some());
+    if by_cogra && !row.marked {
         removal::append_tombstone(conn, node, &head, order.cause.removal_reason()).await?;
     }
     Ok(())
