@@ -544,8 +544,9 @@ A piece can wear a mark and have parts standing: an author who removes only
 the newest version leaves the older ones and their pictures. `remove` takes
 such a piece. It says whose removal the mark is and how much still stands.
 The rest is removed and archived under CoGra's name, and readers keep seeing
-the mark the piece has. The mark of an edit that never landed goes when the
-edit expires. If that is before the run, readers see CoGra's mark.
+the mark the piece has. The mark of an edit that never landed stops showing
+when the edit expires while a version under it still reads. If that is
+before the run, readers see CoGra's mark.
 
 `show` says how long an open order has been open. The server runs every open
 order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
