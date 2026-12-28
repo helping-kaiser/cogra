@@ -855,11 +855,11 @@ Lifecycle rules, driven off the ingestion pass:
   that writes the epoch to the mirror and moves the cursor, so no
   act stands as both in flight and landed. A read that takes the
   mirror and the staged rows in two statements can miss an act whose
-  epoch commits between them. Every pass also marks any other staged write whose act the mirror holds,
-  whatever its epoch. The mirror governs: a record landing after its
-  staged write expired still promotes, and one landing after a
-  redaction reaped its payload lands reduced, before the reap or past
-  it.
+  epoch commits between them. Every pass also marks any other staged
+  write whose act the mirror holds, whatever its epoch. The mirror
+  governs: a record landing after its staged write expired still
+  promotes, and one landing after a redaction reaped its payload lands
+  reduced, before the reap or past it.
 - **GC is two-phase and epoch-denominated.** A write that has not
   landed within `STAGED_WRITE_GC_EPOCHS` epochs of its
   preparation ([development.md](development.md)) is **expired** —
