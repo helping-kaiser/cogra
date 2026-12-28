@@ -319,18 +319,25 @@ export function CropFrame({
     [stage, width],
   );
 
-  // A DRAG GOES ON THROUGH A CHANGE OF SIZE. The library counts every offset of
-  // a drag from the one at the press (`dragStartCrop`), in the pixels of the
-  // stage it was pressed on. After a change of size the picture stands
-  // elsewhere, so what the pointer has moved since is added to that place.
+  // A DRAG GOES ON THROUGH A CHANGE OF SIZE, AND THROUGH A WHEEL'S ZOOM. The
+  // library counts every offset of a drag from the one at the press
+  // (`dragStartCrop`), in the pixels of the stage it was pressed on. After
+  // either the picture stands elsewhere, so what the pointer has moved since
+  // is added to that place.
   const grip = useRef<Grip | null>(null);
   const onInteractionStart = useCallback(
     ({ source }: { source: string }) => {
       if (source !== "mouse" && source !== "touch") return;
-      grip.current = { last: handed, shift: { x: 0, y: 0 }, on: geometry?.on ?? null };
+      grip.current = { last: handed, shift: { x: 0, y: 0 }, on: geometry?.on ?? null, wheeled: false };
     },
     [handed, geometry],
   );
+  // The library takes a wheel's turn with a button held too, and asks here
+  // before it reports the turn's offset and then its zoom, in one go.
+  const onWheelRequest = useCallback(() => {
+    if (grip.current !== null) grip.current.wheeled = true;
+    return true;
+  }, []);
   // The last move before the release is answered in the next frame, after the
   // library has said the gesture ended, so the grip is kept until then.
   const letGo = useCallback(() => {
@@ -352,7 +359,8 @@ export function CropFrame({
       // The library answers every recompute with the very offset it was handed.
       if (point === handed || outdated()) return;
       const drag = grip.current;
-      if (drag === null || geometry === null) return move({ x: point.x, y: point.y });
+      // A wheel's offset is no drag's: it is counted from where the picture stands.
+      if (drag === null || drag.wheeled || geometry === null) return move({ x: point.x, y: point.y });
       const from = placeOf(latest.current, geometry);
       if (drag.on?.stage !== geometry.on.stage || drag.on.frame !== geometry.on.frame) {
         const stood = held(from, geometry);
@@ -367,6 +375,11 @@ export function CropFrame({
   );
   const onZoomChange = useCallback(
     (next: number) => {
+      const drag = grip.current;
+      if (drag?.wheeled) {
+        drag.wheeled = false;
+        drag.on = null;
+      }
       if (!outdated()) move({ zoom: next });
     },
     [move, outdated],
@@ -503,6 +516,7 @@ export function CropFrame({
           // them before its offset is counted for the stage in hand, and an
           // edge could then be out of reach.
           restrictPosition={false}
+          onWheelRequest={onWheelRequest}
           onInteractionStart={onInteractionStart}
           onInteractionEnd={onInteractionEnd}
           onCropChange={onCropChange}
@@ -576,10 +590,12 @@ function nearShare(a: CropArea | null, b: CropArea | null): boolean {
 type Grip = {
   /** The offset the library last reported for it, as reported. */
   last: Point;
-  /** What a change of size since the press adds to that. */
+  /** What a change of size or a wheel's zoom since the press adds to that. */
   shift: Point;
-  /** The stage `shift` was counted on. */
+  /** The stage `shift` was counted on; null where the next move counts it anew. */
   on: CountedOn | null;
+  /** A wheel's turn is being reported. */
+  wheeled: boolean;
 };
 
 /** The stage as laid out: its width, and whether the window caps it. */
