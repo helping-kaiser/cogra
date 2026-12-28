@@ -686,7 +686,7 @@ private fun HistoryColumn(
             item(key = "history_more_failed") {
                 MoreFault(
                     callbacks.onRetryMore,
-                    DataNode("history_more_failed"),
+                    (HISTORY / "moreFault").keyed("more"),
                     Modifier.padding(horizontal = Space.x4),
                 )
             }

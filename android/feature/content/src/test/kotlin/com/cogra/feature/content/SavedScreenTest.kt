@@ -66,11 +66,13 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 
@@ -230,9 +232,17 @@ class SavedScreenTest {
     fun aNextPageThatDidNotArriveEndsTheListQuietly() {
         render(listOf(post), hasNextPage = true, moreFailed = true)
         compose.onNodeWithTag(postCard).assertExists()
-        compose.assertQuietMoreLine("saved_more_failed")
-        compose.onNodeWithTag("saved_more_failed.retry", useUnmergedTree = true).performClick()
+        compose.assertQuietMoreLine("saved.moreFault:more")
+        assertRegistered("saved.moreFault", "saved.moreFault.retry")
+        compose.onNodeWithTag("saved.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(searched).containsExactly("retry-more")
+    }
+
+    /** [paths] stand in the registry for Saved. */
+    private fun assertRegistered(vararg paths: String) {
+        val nodes = JSONObject(File("../../../design/designs/canonical/nodes.json").readText())
+            .getJSONObject("screens").getJSONObject("Saved").getJSONObject("nodes").keys().asSequence().toSet()
+        assertThat(nodes).containsAtLeastElementsIn(paths)
     }
 
     private fun shown(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

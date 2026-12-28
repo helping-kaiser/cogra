@@ -37,11 +37,13 @@ import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
 import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
@@ -107,6 +109,13 @@ class HistoryScreenTest {
         onBack = { calls += "back" },
     )
 
+    /** [paths] stand in the registry for History. */
+    private fun assertRegistered(vararg paths: String) {
+        val nodes = JSONObject(File("../../../design/designs/canonical/nodes.json").readText())
+            .getJSONObject("screens").getJSONObject("History").getJSONObject("nodes").keys().asSequence().toSet()
+        assertThat(nodes).containsAtLeastElementsIn(paths)
+    }
+
     private fun render(state: HistoryUiState) {
         compose.setContent {
             HistoryScreen(state = state, writes = null, callbacks = callbacks, doors = doors, now = now)
@@ -164,8 +173,9 @@ class HistoryScreenTest {
             )
         }
         compose.onNodeWithTag("history.card:p1").assertExists()
-        compose.assertQuietMoreLine("history_more_failed")
-        compose.onNodeWithTag("history_more_failed.retry", useUnmergedTree = true).performClick()
+        compose.assertQuietMoreLine("history.moreFault:more")
+        assertRegistered("history.moreFault", "history.moreFault.retry")
+        compose.onNodeWithTag("history.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(retried).isEqualTo(1)
     }
 
