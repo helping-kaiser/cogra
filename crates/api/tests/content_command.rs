@@ -8,13 +8,16 @@ use std::process::Stdio;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::operator_removal;
+use chrono::{DateTime, Utc};
 use common::l1::client::ActorKey;
+use common::l1::proposal::PreSigned;
 use postgres_store::removal::PlatformCause;
+use postgres_store::staged::{self, PreSignedParts};
 use postgres_store::{MIGRATOR, PgPool, auth as auth_store, deletion, freeze};
 use serde_json::{Value, json};
 use sqlx::ConnectOptions;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, Command};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use uuid::Uuid;
 
 mod rig;
@@ -135,6 +138,39 @@ fn started(pool: &PgPool, args: &[&str]) -> Child {
         .stderr(Stdio::piped())
         .spawn()
         .expect("runs")
+}
+
+/// Starts the removal of `id` and returns once it asks for the id. The
+/// output is handed back too: it stays open while the command runs.
+async fn until_asked(
+    pool: &PgPool,
+    id: &str,
+) -> (Child, ChildStdin, Lines<BufReader<ChildStdout>>) {
+    let mut child = started(pool, &removing("post", id));
+    let stdin = child.stdin.take().expect("stdin");
+    let mut out = BufReader::new(child.stdout.take().expect("stdout")).lines();
+    while let Some(line) = out.next_line().await.expect("reads") {
+        if line.starts_with("Type the post's id") {
+            return (child, stdin, out);
+        }
+    }
+    panic!("the command never asked");
+}
+
+/// What the command that was asked prints as its error, and that it ended
+/// in one.
+async fn refusal_of(mut child: Child) -> String {
+    let mut said = String::new();
+    child
+        .stderr
+        .take()
+        .expect("stderr")
+        .read_to_string(&mut said)
+        .await
+        .expect("reads");
+    println!("{said}");
+    assert!(!child.wait().await.expect("ends").success(), "{said}");
+    said
 }
 
 /// Runs the command with `typed` on its standard input: whether it
@@ -530,17 +566,7 @@ async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
     let p = post(&rig, &sol, &[]).await;
     let id: Uuid = p.parse().expect("uuid");
 
-    let mut child = started(&rig.pool, &removing("post", &p));
-    let mut stdin = child.stdin.take().expect("stdin");
-    let mut out = BufReader::new(child.stdout.take().expect("stdout")).lines();
-    let mut asked = false;
-    while let Some(line) = out.next_line().await.expect("reads") {
-        if line.starts_with("Type the post's id") {
-            asked = true;
-            break;
-        }
-    }
-    assert!(asked, "the command asked");
+    let (mut child, mut stdin, _out) = until_asked(&rig.pool, &p).await;
 
     let mut removing = rig.pool.begin().await.expect("begin");
     sqlx::query("SELECT 1 FROM posts WHERE id = $1 FOR UPDATE")
@@ -569,20 +595,142 @@ async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
     .expect("the author's tombstone");
     removing.commit().await.expect("commits");
 
-    let mut said = String::new();
-    child
-        .stderr
-        .take()
-        .expect("stderr")
-        .read_to_string(&mut said)
+    let said = refusal_of(child).await;
+    let marked: DateTime<Utc> = sqlx::query_scalar(
+        "SELECT created_at FROM post_versions
+         WHERE post_id = $1 AND redaction_reason IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("the mark");
+    assert!(
+        said.contains(&format!(
+            "nothing changed: already removed by its author at {}, while you read. Parts of it \
+             still stand: run the command again to see which\n",
+            marked.to_rfc3339()
+        )),
+        "{said}"
+    );
+    assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// An edit of a post, signed by its author and on screen, that the host
+/// has not sealed: its staged row and its act.
+async fn unsealed_edit(rig: &WireRig, m: &Member, edit: Value) -> (Uuid, String) {
+    let payload = prepared(rig, m, PREPARE_POST_EDIT, edit).await;
+    let staged_id: Uuid = payload["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("uuid");
+    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
+    let pre = PreSignedParts::from(&PreSigned::sign(&m.key, write.proposal.clone()));
+    let at = staged::record_pre_signed(&rig.pool, staged_id, &pre)
         .await
-        .expect("reads");
-    assert!(!child.wait().await.expect("ends").success(), "{said}");
+        .expect("the leg is recorded");
+    api::content::stage_pending(&rig.pool, &write, at)
+        .await
+        .expect("the words are on screen");
+    (staged_id, write.proposal.body.act_id().to_string())
+}
+
+/// The author removed an edit that never landed, so the post wears their
+/// mark. The edit expires while the operator reads, and the mark with it:
+/// readers see the post again, which is not what the operator was told.
+///
+/// A mark that goes while the operator reads refuses the order, as a new one does.
+/// ´claim:removal:command-a-mark-that-went-is-asked-again´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mark_that_went_while_the_operator_read_refuses(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let edit = json!({ "id": p, "title": TITLE, "content": WORDS });
+    let (staged_id, act) = unsealed_edit(&rig, &sol, edit).await;
+    let input = json!({ "record": act, "includeRevisions": false });
+    prepared(&rig, &sol, REMOVE, input).await;
+    let (_, said) = operate(&rig.pool, &["show", "post", &p], "").await;
+    assert!(said.contains("mark: removed by its author at "), "{said}");
+
+    let (child, mut stdin, _out) = until_asked(&rig.pool, &p).await;
+    staged::expire_one(&rig.pool, staged_id, 0)
+        .await
+        .expect("expires");
+    stdin
+        .write_all(format!("{p}\n").as_bytes())
+        .await
+        .expect("types");
+    let said = refusal_of(child).await;
+    assert!(
+        said.contains(
+            "nothing changed: the mark it had when you asked is gone, and readers see the post \
+             again: run the command again to see what stands\n"
+        ),
+        "{said}"
+    );
+    assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// The author removed the whole post with an edit that waited for its
+/// landing. The edit is gone since, rows and staged write alike, and its
+/// picture is still public. Only the unit the author's own removal wrote
+/// knows that picture. The refusal, what the command says, and the run go
+/// by the same pictures.
+///
+/// A picture only an archive unit of the piece still names counts as a part of it, whoever archived it.
+/// ´claim:removal:command-a-picture-only-a-unit-names-still-stands´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_picture_only_a_unit_names_still_stands(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let picture = asset(&rig.pool, sol.id, 0x51, "4:5").await;
+    let p = post(&rig, &sol, &[]).await;
+    let mut edit = post_input(&[picture]);
+    let fields = edit.as_object_mut().expect("an input");
+    fields.remove("license");
+    fields.remove("pDirected");
+    fields.insert("id".to_string(), json!(p));
+    let payload = prepared(&rig, &sol, PREPARE_POST_EDIT, edit).await;
+    rig.sign_prepared(&sol.token, &sol.key, &payload["writes"])
+        .await;
+    removed_by_author(&rig, &sol, &p).await;
+    sqlx::raw_sql(&format!(
+        "DELETE FROM post_attachments a USING post_versions v
+         WHERE v.version_id = a.post_version_id AND v.pending;
+         DELETE FROM post_versions WHERE pending;
+         DELETE FROM staged_writes;
+         UPDATE media_attachments SET held_at = NULL WHERE id = '{picture}';"
+    ))
+    .execute(&rig.pool)
+    .await
+    .expect("the edit is gone and its picture public");
+
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+    assert!(succeeded, "{said}");
+    assert!(
+        said.contains("\nstill standing: versions: 0, pictures: 1\n"),
+        "{said}"
+    );
+    assert_eq!(tick(&rig).await, [p.parse::<Uuid>().expect("uuid")]);
+    let held: bool =
+        sqlx::query_scalar("SELECT held_at IS NOT NULL FROM media_attachments WHERE id = $1")
+            .bind(picture)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("reads");
+    assert!(held);
+
+    sqlx::query("DELETE FROM content_removals")
+        .execute(&rig.pool)
+        .await
+        .expect("forgets the order, to ask the same again");
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+    assert!(!succeeded, "{said}");
     assert!(
         said.contains("nothing changed: already removed by its author at "),
         "{said}"
     );
-    assert_eq!(orders(&rig.pool).await, 0);
 }
 
 /// A case number is `C-`, a year and a number, and an operator is `op` and
@@ -785,9 +933,9 @@ async fn what_still_stands_behind_a_mark_can_be_removed(pool: PgPool) {
     }
 }
 
-/// The order is ten minutes old and no server took it, or every run of it
-/// failed: `show` and a second `remove` say that it is not finishing and
-/// where to look.
+/// The order is ten minutes old: no server took it, every run of it
+/// failed, or none left the piece gone. `show` and a second `remove` say
+/// that it is not finishing, for which reasons, and where to look.
 ///
 /// An order open past a few of the executor's intervals reads as not finishing.
 /// ´claim:removal:command-an-order-that-does-not-finish-is-named´
@@ -807,8 +955,9 @@ async fn an_order_that_does_not_finish_is_named(pool: PgPool) {
         assert!(succeeded, "{said}");
         assert!(
             said.contains(
-                "cause legal, open for 10 minutes and NOT finishing: no server is running, or \
-                 its run fails each time. The server's log names the class\n"
+                "cause legal, open for 10 minutes and NOT finishing: no server is running, its \
+                 run fails each time, or a part of the piece still stands after each run. The \
+                 server's log names the class\n"
             ),
             "{said}"
         );
@@ -836,8 +985,8 @@ async fn a_piece_that_went_with_its_account_is_shown_so(pool: PgPool) {
     );
 }
 
-/// An id copied in upper case is the same id, as an argument and as the
-/// answer.
+/// An id copied in upper case is the same id, as an argument of both
+/// commands and as the answer.
 ///
 /// The id is compared as an id, whatever its case.
 /// ´claim:removal:command-an-id-in-upper-case-is-the-same´
@@ -849,4 +998,10 @@ async fn an_id_in_upper_case_is_the_same_id(pool: PgPool) {
     let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &format!("{p}\n")).await;
     assert!(succeeded, "{said}");
     assert_eq!(orders(&rig.pool).await, 1);
+    let (succeeded, said) = operate(&rig.pool, &["show", "post", &p], "").await;
+    assert!(succeeded, "{said}");
+    assert!(
+        said.contains(&format!("post {}\norder: ordered by op1", p.to_lowercase())),
+        "{said}"
+    );
 }

@@ -2842,6 +2842,46 @@ async fn a_signed_act_that_never_sealed_is_archived(pool: PgPool) {
     }
 }
 
+/// Two signed acts expired long ago. CoGra claimed the deletion of the
+/// first one's account and has not finished it; the second one's account
+/// stands. The cleanup takes the second. The first reaches the archive, and
+/// goes at the first cleanup after the deletion.
+///
+/// The cleanup leaves the staged writes of an account alone while its deletion by CoGra is unfinished.
+/// ´claim:deletion:the-cleanup-waits-for-a-deletion-by-cogra´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cleanup_waits_for_an_unfinished_deletion_by_cogra(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let kel = member(&rig, "kel").await;
+    let mut edits = Vec::new();
+    for m in [&sol, &kel] {
+        let node = post(&rig, m, "The tide came in.").await;
+        let edit = unsealed_edit(&rig, m, &node, "Words that never seal.").await;
+        staged::expire_one(&rig.pool, edit.staged_id, 0)
+            .await
+            .expect("expires");
+        edits.push(edit);
+    }
+    claimed_by_cogra(&rig, sol.id, PlatformCause::Legal).await;
+
+    staged::reap_expired(&rig.pool, 1_000, 8)
+        .await
+        .expect("cleans up");
+    assert!(keeps_its_bytes(&rig, &edits[0]).await);
+    let left = "SELECT COUNT(*) FROM staged_writes WHERE actor_id = $1 AND state = 'expired'";
+    assert_eq!(count(&rig, left, sol.id).await, 1);
+    assert_eq!(count(&rig, left, kel.id).await, 0);
+
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    let data = unsealed_unit(&rig, &edits[0], "platform-legal").await;
+    assert_eq!(data["found_in"], "expired");
+    staged::reap_expired(&rig.pool, 1_000, 8)
+        .await
+        .expect("cleans up");
+    assert_eq!(count(&rig, left, sol.id).await, 0);
+}
+
 /// The words are on screen before the host checks the signature, so the
 /// one on the row can be wrong. The unit says so: `invalid` for one that
 /// does not verify, `uncheckable` for one under a key that is not the
