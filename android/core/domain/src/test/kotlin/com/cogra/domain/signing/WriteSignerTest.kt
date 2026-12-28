@@ -826,8 +826,26 @@ class WriteSignerTest {
             }
         }
     }
+}
 
-    // ---- whether the approval left (WriteResult.Failed.approvalNeverLeft) --
+/**
+ * Whether the approval left ([WriteResult.Failed.approvalNeverLeft]), path by
+ * path: true only where this device knows it did not.
+ */
+class WriteSignerApprovalNeverLeftTest {
+
+    private val actor = ActorKey.generate()
+    private val identity = FakeIdentityStore().apply { seed = actor.seed() }
+
+    /** What the gesture behind [testProposalBytes] ordered: that Opinion, exactly. */
+    private val ordered = Expectation(listOf(stanceRecord("prof:bob", 0.5, 0.1)))
+
+    private fun prepared(id: String) = PreparedWriteView(
+        id = id,
+        family = Family.OPINION,
+        canonicalProposal = testProposalBytes(actor),
+        gcAfterEpochs = 8,
+    )
 
     private fun neverLeft(result: WriteResult): Boolean = (result as WriteResult.Failed).approvalNeverLeft
 
@@ -1028,10 +1046,9 @@ class WriteSignerTest {
 
     @Test
     fun aCarriedWriteAtItsLandingKnowsWhetherItsApprovalLeft() = runTest {
-        val release = released()
+        val release = unsealed("c1")
         identity.saveCarriedExpectation("c1", carriedDigest(decodeProposal(release.canonicalProposal)))
         val repo = FakeWriteRepository(actor).apply {
-            sealedProposal = release.canonicalProposal
             failSubmit = true
         }
         val signer = WriteSigner(repo, identity)
@@ -1047,9 +1064,9 @@ class WriteSignerTest {
     @Test
     fun aBatchTheLandingGateHoldsBackMayHaveLeft() = runTest {
         val repo = FakeWriteRepository(actor)
-        identity.saveCarriedExpectation("c1", carriedDigest(decodeProposal(released().canonicalProposal)))
+        identity.saveCarriedExpectation("c1", carriedDigest(decodeProposal(testProposalBytes(actor))))
         val gate = CarriedLandingGate { CarriedLandingReadiness.NotReady("the media move is not confirmed yet") }
-        val held = WriteSigner(repo, identity, gate).signCarriedAtLanding(listOf(released())).single()
+        val held = WriteSigner(repo, identity, gate).signCarriedAtLanding(listOf(unsealed("c1"))).single()
         assertThat(neverLeft(held)).isFalse()
     }
 }
