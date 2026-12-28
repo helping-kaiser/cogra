@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -34,10 +38,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.freeze.AccountFreeze
@@ -85,7 +91,7 @@ private fun OrdinaryFrozenRoute(
         signingOut = state.signingOut,
         onLeave = settings::onSignOut,
         leaveFocus = leaveFocus,
-        keyStep = { KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp)) },
+        keyStep = { FrozenKeyStep(keyHolder) },
     )
     // No other screen may stand here, so the recovery answer opens none.
     SignOutDialogs(
@@ -95,6 +101,35 @@ private fun OrdinaryFrozenRoute(
     ) {
         KeyStepRoute(SignOutDialogExport, dialogKeyHolder)
     }
+}
+
+/** The frozen screen's key step: the holder's key, or in its place the line that this phone holds none. */
+@Composable
+internal fun FrozenKeyStep(holder: KeyExportViewModel, keyGate: KeyGate = rememberKeyGate()) {
+    KeyStepRoute(
+        node = FrozenPage / "export",
+        viewModel = holder,
+        modifier = Modifier.padding(top = 32.dp),
+        keyGate = keyGate,
+        absent = { FrozenKeyAbsent() },
+    )
+}
+
+/**
+ * AccountFrozen.md:49, :53: a resting fact and no failed read, so it is quiet, in
+ * the key step's lead voice, and announced politely when it comes to stand.
+ */
+@Composable
+internal fun FrozenKeyAbsent() {
+    Text(
+        text = stringResource(R.string.frozen_key_absent),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .padding(top = 32.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .dataNode((FrozenPage / "keyAbsent").keyed("no-key-phone")),
+    )
 }
 
 /**
