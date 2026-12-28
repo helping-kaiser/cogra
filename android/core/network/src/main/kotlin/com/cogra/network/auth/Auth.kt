@@ -1,9 +1,12 @@
 // The session-token machinery (android/CLAUDE.md "Auth / tokens"): the
 // access token rides as a Bearer header; an UNAUTHENTICATED refusal
 // triggers a single-flight refresh-and-replay. UNAUTHENTICATED arrives
-// two ways — a null `me` on a viewer read, and an errors-array entry
-// with `extensions.code` on a guarded mutation (api-spec.md "Errors are
-// tiered") — and the outcome mapping synthesizes both into the same
+// two ways — a null `me` on a viewer read that carried no token, and an
+// errors-array entry with `extensions.code` (api-spec.md "Errors are
+// tiered") on an operation that needs a viewer and on any request whose
+// token does not hold, public reads included (auth.md "Access token";
+// the few operations that lead back in stay open to one) — and the
+// outcome mapping synthesizes both into the same
 // refusal shape, so the retry lives at the repository tier, not in an
 // HTTP interceptor.
 
@@ -48,8 +51,8 @@ class SessionUnreadableException : Exception("the session store holds a record i
 /**
  * The session's access token had expired and the refresh that should have
  * replaced it did not land, so the only token on hand is a dead one. The
- * call fails: the API folds an invalid token into a guest view, so sending
- * it would show a signed-in reader somebody else's feed instead of an error.
+ * call fails unsent: the API refuses a token that does not hold, so sending
+ * it would only earn the refusal.
  */
 class SessionRefreshFailedException : Exception("the expired access token could not be refreshed")
 
@@ -96,11 +99,10 @@ private val claimsJson = Json { ignoreUnknownKeys = true }
  *   session;
  * - a session whose access token is still good: it rides as `Bearer`;
  * - a session whose access token has expired: the single-flight refresh
- *   runs FIRST, and the fresh token rides. The API resolves a viewer
- *   from the header with `Option<Viewer>`, so an expired token is not a
- *   refusal the reader would see — the read simply answers as a guest
- *   would, which is how a cold start landed a member on the borrowed
- *   view and kept them there.
+ *   runs FIRST, and the fresh token rides. The API refuses a request
+ *   whose token does not hold, public reads included (auth.md "Access
+ *   token"), so sending the expired one would spend a round trip on the
+ *   refusal that asks for this same refresh.
  */
 @Singleton
 class SessionGate @Inject constructor(
@@ -126,7 +128,7 @@ class SessionGate @Inject constructor(
             is SessionRead.Present -> {
                 // The rotation did not land (transport, a refusal that left
                 // the session standing): what is stored is the very token
-                // that was found dead, and sending it reads as a guest.
+                // that was found dead, and the API would refuse it.
                 if (expired(after.tokens.accessToken)) throw SessionRefreshFailedException()
                 after.tokens.accessToken
             }
