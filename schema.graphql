@@ -984,7 +984,8 @@ the GraphQL errors array; expected outcomes ride `userErrors`.
 """
 enum ErrorCode {
 	"""
-	The request needed an authenticated viewer and had none.
+	The request needed an authenticated viewer and had none, or it
+	presented an access token that does not hold.
 	"""
 	UNAUTHENTICATED
 	"""
@@ -3593,7 +3594,8 @@ type Query {
 	passwordResetLink(token: String!): PasswordResetLinkCheck
 	"""
 	The viewer's own account, resolved from the request's auth token.
-	Null when the request is unauthenticated.
+	Null when the request carries no access token; one that does not hold
+	is refused.
 	"""
 	me: User
 	"""
