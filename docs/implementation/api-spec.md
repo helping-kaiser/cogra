@@ -2906,8 +2906,8 @@ type Query {
    the invite link they registered through — whoever's vouch lands
    them — from the moment the account exists, whatever they stage; a
    landed member keeps that issuer's view until they hold a live
-   **Opinion**, signed toward any target — landed or in flight
-   (VouchBack.md:15): one whose netted bundle toward its target has
+   **Opinion** toward any target, landed or in flight from its
+   approval (VouchBack.md:15): one whose netted bundle toward its target has
    neither parameter at zero. An inert Opinion (either parameter
    zero) never ends it, since a feed rooted in routing-inert edges
    ranks nothing; nor does an Affinity (VouchBack.md:19); a live
@@ -4301,12 +4301,15 @@ not the storage — a bundle summing to `2.4` on valence folds to
 `1.0`, and the `2.4` is what a walk back to zero actually walks.
 Severance is priced off it: `severanceCost` is
 `⌈max(|Σ_d|, |Σ_i|)⌉`, which the folded pair alone cannot yield.
-The raw sums count what a walk-back nets, which can be more than
+The raw sums count what a walk-back nets, which can differ from
 what is shown ("Two counts", below).
-Clients recompute the landing the same way, folding `raw + pick`
-locally under the drag so the pad answers with no round trip
-([stance-control.md "Two numbers, never one"](../../design/guidelines/stance-control.md#two-numbers-never-one)); `projected` gives a caller the same
-fold server-side in the read that already fetched the bundle.
+Clients fold `raw + pick` locally under the drag, so the pad
+answers with no round trip
+([stance-control.md "Two numbers, never one"](../../design/guidelines/stance-control.md#two-numbers-never-one)).
+`projected` folds the pick onto the shown standing, server-side, in
+the read that already fetched the bundle. The two differ only while
+an act of the viewer's own is signed once and not approved: the
+local fold includes that act, `projected` does not.
 
 **Severed is the bundle's history, not its pair.** A bundle at
 `(0, 0)` is one of two standings. **Severed** — walked back to
@@ -4348,17 +4351,20 @@ once and not approved:
   application is from staging.
 - **What a walk-back nets** — `rawPDirected`, `rawPInterest` and
   `severanceCost` — counts an act from its first signature, since
-  an act signed once can still be approved and land.
+  an act signed once can still be approved and land, and a pick
+  carried with an application from staging, signed or not.
 
 `prepareSeverance` computes its batch and its refusal from the
-second count, so the raw sums and the cost are exactly what it
-stages, and a second walk-back of what a first one already nets is
-refused while the first is only signed once. The raw sums are
-therefore never what is shown: `rawPDirected` can differ from
+second count. The L2 view's raw sums and cost are therefore exactly
+what it stages when nothing moves between the read and the prepare,
+and a second walk-back of what a first one already nets is refused
+while the first is only signed once. The raw sums are
+never to be read as what is shown: `rawPDirected` can differ from
 `pDirected` by an act not approved yet, not only by the clip. Once
 a walk-back and everything it nets are approved, refetching reads
 `(0, 0)` at once rather than an epoch later. In the L1 view both
-counts are the landed one.
+counts are the landed one, while `prepareSeverance` still nets the
+acts in flight.
 
 **The borrowed view's stance.** `borrowedStance: BorrowedStance`
 sits beside `viewerStance` on every stance-able node and serves a
