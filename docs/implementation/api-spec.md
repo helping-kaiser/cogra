@@ -180,8 +180,8 @@ generic delete on ordinary writes
 
 Reads need no authentication. A token that a request does present has
 to hold: one that does not verify, has expired, or whose session has
-ended is refused `UNAUTHENTICATED` on every operation outside the
-way back in ([auth.md "Access token"](auth.md#access-token)), never
+ended is refused `UNAUTHENTICATED` on every operation but those
+[auth.md "Access token"](auth.md#access-token) names as open, never
 served as an anonymous request. When a request *does* carry an auth
 token, the resolved viewer lives in the GraphQL execution context
 — never passed as a field argument. Its only two jobs are the
@@ -677,7 +677,7 @@ enum AccountFreeze { ORDINARY HOLD }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
+  UNAUTHENTICATED              # a viewer was needed and the request carried no access token, or it presented one that does not hold
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   ACCOUNT_FROZEN               # a write of an account CoGra froze; `extensions.accountFreeze` names the kind
@@ -2899,9 +2899,9 @@ them but the open ones ([auth.md "Access token"](auth.md#access-token)).
 ```graphql
 type Query {
   "Resolve the request's auth token to the viewer's own User node.
-   Null when the request is unauthenticated — this is the one query
-   a client cannot express generically, since it does not yet know
-   its own id."
+   Null when the request carries no access token; one that does not
+   hold is refused. This is the one query a client cannot express
+   generically, since it does not yet know its own id."
   me: User
 
   "The actor whose view this reader browses from — a feed is rooted

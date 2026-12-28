@@ -1172,13 +1172,12 @@ pattern; rationale for this project below.
   reads that serve visitors, and is never answered as a visitor's
   ([RFC 6750 §3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)):
   a client refreshes on that code. The answer is one for every
-  reason. Only a request with no bearer is a visitor's. The
-  operations that lead back in stay open to such a request, and it
-  reads there as one with no viewer: refreshing, signing in, joining,
-  the steps a mailed or shared link opens, and the public documents.
-  They are listed in one table in code
-  (`crates/api/src/bearer_gate.rs`), and an operation the table does
-  not name is refused.
+  reason. Only a request with no bearer is a visitor's. Refreshing,
+  signing in, joining, the steps a mailed or shared link opens to a
+  visitor, and the public documents stay open to such a request, and
+  it reads there as one with no viewer. They are listed in one table
+  in code (`crates/api/src/bearer_gate.rs`), and an operation the
+  table does not name is refused.
 
 ### Refresh token
 
