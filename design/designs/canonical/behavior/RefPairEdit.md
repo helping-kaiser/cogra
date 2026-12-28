@@ -14,9 +14,9 @@ ALWAYS the non-drag route Set exact values for and the citation's name stands be
 
 WHEN press the non-drag route -> the field gives way in place to the two tracks over both signed slots AND Type exact values stands one tap away AND the readouts and Done stay
 
-ALWAYS the sheet's title reads Post, Removed by its author GIVEN the cited post was removed
+ALWAYS the sheet's title reads Post, Removed by its author GIVEN its author removed the cited post, one swept with an account its own person deleted included
 
-ALWAYS the non-drag route reads Set exact values for Post, Removed by its author GIVEN the cited post was removed
+ALWAYS the non-drag route reads Set exact values for Post, Removed by its author GIVEN its author removed the cited post, one swept with an account its own person deleted included
 
 ALWAYS the sheet never says the removed post's name GIVEN the cited post was removed
 
@@ -29,3 +29,7 @@ WHEN press Done GIVEN the pick never moved off the origin -> the sheet closes AN
 WHEN tap the scrim -> the sheet closes AND NEVER anything is staged
 
 WHEN swipe the sheet down, press system Back or press Escape -> the sheet closes AND NEVER anything is staged
+
+ALWAYS the sheet's title reads Post, Removed under the platform's rules GIVEN a passed proposal or CoGra removed the cited post, one swept with an account CoGra ended included (by EditCompose.md's row for the same removal)
+
+ALWAYS the non-drag route reads Set exact values for Post, Removed under the platform's rules GIVEN a passed proposal or CoGra removed the cited post, one swept with an account CoGra ended included

@@ -2,6 +2,7 @@ package com.cogra.core.designsystem.v2.media
 
 import com.cogra.core.designsystem.v2.token.MediaShape
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 /**
@@ -89,5 +90,81 @@ class CropStateTest {
         assertThat(state.framing.left).isWithin(1e-5f).of(0f)
         assertThat(state.framing.right).isWithin(1e-5f).of(1f)
         assertThat(state.zoomShare).isWithin(1e-5f).of(1f)
+    }
+
+    // -- One framing at every column width (the frame's share of its stage
+    // depends on the width: 342 of 390, but 363 of 411)
+
+    private val crops = listOf(
+        CropKind.Post to MediaShape.Tall.ratio,
+        CropKind.Post to MediaShape.Square.ratio,
+        CropKind.Post to MediaShape.Wide.ratio,
+        CropKind.Cover to 1f,
+        CropKind.Cover to 16f / 9f,
+        CropKind.Avatar to 1f,
+    )
+
+    private val sources = listOf(1f, 0.75f, 16f / 9f)
+
+    private fun forEachCrop(check: (state: CropState, what: String) -> Unit) = crops.forEach { (kind, frame) ->
+        sources.forEach { source ->
+            check(CropState(CropFraming.Whole, source, kind, frame), "$kind $frame over $source")
+        }
+    }
+
+    private fun same(actual: CropFraming, expected: CropFraming, what: String) {
+        assertWithMessage("$what left").that(actual.left).isWithin(1e-5f).of(expected.left)
+        assertWithMessage("$what top").that(actual.top).isWithin(1e-5f).of(expected.top)
+        assertWithMessage("$what right").that(actual.right).isWithin(1e-5f).of(expected.right)
+        assertWithMessage("$what bottom").that(actual.bottom).isWithin(1e-5f).of(expected.bottom)
+    }
+
+    /** Restored and not on the stage, so never measured again: a picture touched and not moved. */
+    @Test
+    fun aTouchedFillComesBackFromARecreationAsTheFill() = forEachCrop { state, what ->
+        val fill = state.framing
+        state.onStage(411f, 24f)
+        state.panBy(0f, 0f)
+        val restored = CropState.restored(state.saved())
+        same(restored.framing, fill, what)
+        restored.onStage(411f, 24f)
+        same(restored.framing, fill, "$what, measured")
+        assertWithMessage(what).that(restored.zoomShare).isWithin(1e-4f).of(1f)
+    }
+
+    /** Twice the fill at the left edge, and the ceiling in a corner. */
+    @Test
+    fun aRealFramingComesBackFromARecreationExactly() = forEachCrop { state, what ->
+        state.onStage(411f, 24f)
+        listOf(2f to 0f, state.zoomShareMax to 1f).forEach { (share, down) ->
+            state.zoomTo(share)
+            state.panBy(1f, down)
+            val framed = state.framing
+            val restored = CropState.restored(state.saved())
+            // Bit for bit, before the stage is measured and after it, twice over.
+            assertWithMessage(what).that(restored.framing).isEqualTo(framed)
+            restored.onStage(411f, 24f)
+            assertWithMessage(what).that(restored.framing).isEqualTo(framed)
+            assertWithMessage(what).that(CropState.restored(restored.saved()).framing).isEqualTo(framed)
+            assertWithMessage(what).that(restored.zoomShare).isWithin(1e-3f).of(state.zoomShare)
+        }
+    }
+
+    @Test
+    fun aWidthChangeMovesNoFraming() = forEachCrop { state, what ->
+        val fill = state.framing
+        state.onStage(800f, 24f)
+        state.panBy(0f, 0f)
+        state.onStage(411f, 24f)
+        same(state.framing, fill, "$what, the fill")
+        state.zoomTo(3f)
+        state.panBy(0.1f, -0.05f)
+        val framed = state.framing
+        listOf(800f, 360f, 1280f, 411f).forEach { width ->
+            state.onStage(width, 24f)
+            same(state.framing, framed, "$what at $width")
+        }
+        // And the author goes on from there: the zoom steps from where it stood.
+        assertWithMessage(what).that(state.zoomShare).isWithin(1e-3f).of(3f)
     }
 }

@@ -312,12 +312,25 @@ async fn prepare_stance(rig: &WireRig, token: &str, target: Value) -> Value {
     data["prepareStance"]["writes"].clone()
 }
 
+/// One write signed once: what the device keeps to approve it with.
+struct SignedOnce {
+    id: Value,
+    pre: common::l1::proposal::PreSigned,
+    act: common::l1::proposal::SealedAct,
+}
+
 /// The device's pre-commitment over each write, and nothing more: the
-/// author's signature exists, the act is in flight, nothing has landed.
-async fn pre_sign_only(rig: &WireRig, token: &str, key: &ActorKey, writes: &Value) {
+/// first of its two signatures is in, the approval is not.
+async fn pre_sign_only(
+    rig: &WireRig,
+    token: &str,
+    key: &ActorKey,
+    writes: &Value,
+) -> Vec<SignedOnce> {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD as B64;
     use common::l1::wire;
+    let mut signed = Vec::new();
     for write in writes.as_array().expect("writes") {
         let proposal = wire::decode_proposal(
             &B64.decode(write["canonicalProposal"].as_str().expect("proposal"))
@@ -329,7 +342,9 @@ async fn pre_sign_only(rig: &WireRig, token: &str, key: &ActorKey, writes: &Valu
             .gql(
                 Some(token),
                 "mutation($input: SubmitProposalsInput!) {
-                   submitProposals(input: $input) { userErrors { code message } }
+                   submitProposals(input: $input) {
+                     stagedWrites { verifiedAct } userErrors { code message }
+                   }
                  }",
                 json!({ "input": { "proposals": [{
                     "stagedWriteId": write["id"],
@@ -341,6 +356,46 @@ async fn pre_sign_only(rig: &WireRig, token: &str, key: &ActorKey, writes: &Valu
             sealed["submitProposals"]["userErrors"],
             json!([]),
             "the seal leg refused: {sealed}"
+        );
+        let act = sealed["submitProposals"]["stagedWrites"][0]["verifiedAct"]
+            .as_str()
+            .expect("sealed");
+        signed.push(SignedOnce {
+            id: write["id"].clone(),
+            pre,
+            act: common::l1::proposal::SealedAct::decode(&B64.decode(act).expect("b64"))
+                .expect("decodes"),
+        });
+    }
+    signed
+}
+
+/// The second signature over writes signed once.
+async fn approve(rig: &WireRig, token: &str, key: &ActorKey, signed: &[SignedOnce]) {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+    let host_key = rig.standin.host_public_key().await.expect("host key");
+    for write in signed {
+        let witness = write
+            .pre
+            .approve(key, &write.act, &host_key)
+            .expect("approves");
+        let approved = rig
+            .gql(
+                Some(token),
+                "mutation($input: ApproveActsInput!) {
+                   approveActs(input: $input) { userErrors { code message } }
+                 }",
+                json!({ "input": { "approvals": [{
+                    "stagedWriteId": write.id,
+                    "signature": B64.encode(witness.approval_signature),
+                }]}}),
+            )
+            .await;
+        assert_eq!(
+            approved["approveActs"]["userErrors"],
+            json!([]),
+            "the approval leg refused: {approved}"
         );
     }
 }
@@ -541,7 +596,7 @@ async fn an_inert_opinion_keeps_the_borrowing(pool: PgPool) {
         json!({ "target": kit, "pDirected": 0.0, "pInterest": 0.0 }),
     )
     .await;
-    pre_sign_only(&rig, &token, &key, &writes).await;
+    rig.sign_prepared(&token, &key, &writes).await;
     assert_eq!(
         wire_borrowed(&rig, &token).await.as_deref(),
         Some("mira"),
@@ -580,10 +635,10 @@ async fn a_live_opinion_among_inert_ones_ends_the_borrowing(pool: PgPool) {
     );
 }
 
-/// The in-flight half follows the same rule: a signed live Opinion ends the
+/// The in-flight half follows the same rule: an approved live Opinion ends the
 /// borrowing without latching, an inert one beside it changes nothing.
 ///
-/// A signed, in-flight live Opinion among inert ones ends the borrowing without latching.
+/// An approved, in-flight live Opinion among inert ones ends the borrowing without latching.
 /// ´claim:borrowed:an-in-flight-live-opinion-among-inert-ones-ends-the-borrowing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_in_flight_live_opinion_among_inert_ones_ends_the_borrowing(pool: PgPool) {
@@ -599,11 +654,17 @@ async fn an_in_flight_live_opinion_among_inert_ones_ends_the_borrowing(pool: PgP
         json!({ "target": sol, "pDirected": 0.4, "pInterest": 0.0 }),
     )
     .await;
-    pre_sign_only(&rig, &token, &key, &inert).await;
+    rig.sign_prepared(&token, &key, &inert).await;
     assert_eq!(wire_borrowed(&rig, &token).await.as_deref(), Some("mira"));
 
     let live = prepare_stance(&rig, &token, json!({ "target": ada })).await;
-    pre_sign_only(&rig, &token, &key, &live).await;
+    let live = pre_sign_only(&rig, &token, &key, &live).await;
+    assert_eq!(
+        wire_borrowed(&rig, &token).await.as_deref(),
+        Some("mira"),
+        "signed once, not approved"
+    );
+    approve(&rig, &token, &key, &live).await;
     assert_eq!(wire_borrowed(&rig, &token).await, None);
     assert!(
         !latched(&rig, account).await,
@@ -721,11 +782,12 @@ async fn an_affinity_never_ends_the_borrowing(pool: PgPool) {
     );
 }
 
-/// "Signed" is the pre-commitment: a prepared write nobody has signed ends
-/// nothing, and the moment the device's signature is in, the borrowing is
-/// over — before anything lands (VouchBack.md:15).
+/// "Signed" is the approval: a prepared write nobody has signed ends
+/// nothing, one the device only pre-signed ends nothing either, and the
+/// moment its approval is in, the borrowing is over, before anything lands
+/// (VouchBack.md:15).
 ///
-/// A signed, in-flight first opinion ends the borrowing; a prepared, unsigned one does not.
+/// An approved, in-flight first opinion ends the borrowing; an unsigned one and one only pre-signed do not.
 /// ´claim:borrowed:an-in-flight-first-opinion-ends-the-borrowing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_in_flight_first_opinion_ends_the_borrowing(pool: PgPool) {
@@ -741,7 +803,14 @@ async fn an_in_flight_first_opinion_ends_the_borrowing(pool: PgPool) {
         "an unsigned prepare ends nothing"
     );
 
-    pre_sign_only(&rig, &token, &key, &writes).await;
+    let signed = pre_sign_only(&rig, &token, &key, &writes).await;
+    assert_eq!(
+        wire_borrowed(&rig, &token).await.as_deref(),
+        Some("mira"),
+        "the first of the two signatures ends nothing"
+    );
+
+    approve(&rig, &token, &key, &signed).await;
     assert_eq!(wire_borrowed(&rig, &token).await, None);
     assert!(
         !store::landed_vouch_state(&rig.pool, account)
@@ -755,7 +824,8 @@ async fn an_in_flight_first_opinion_ends_the_borrowing(pool: PgPool) {
 
 /// The in-flight answer does not latch, which is what lets an expiry hand
 /// the borrowing back: nothing of the member's ever reached the graph
-/// (VouchBack.md:17).
+/// (VouchBack.md:17). An approved opinion expires with what it waits on:
+/// here the member's own post, signed once and never approved.
 ///
 /// A first opinion that expires with none landed returns the borrowing.
 /// ´claim:borrowed:an-expired-first-opinion-returns-the-borrowing´
@@ -763,11 +833,23 @@ async fn an_in_flight_first_opinion_ends_the_borrowing(pool: PgPool) {
 async fn an_expired_first_opinion_returns_the_borrowing(pool: PgPool) {
     let rig = WireRig::new(pool, api::ratelimit::RateLimitConfig::unlimited());
     let (mira, _) = rig.seed_member("mira", "mira@example.com").await;
-    let (stranger, _) = rig.seed_member("sol", "sol@example.com").await;
     let (_, key, token) = wire_member(&rig, mira, "noa").await;
+    let post = rig
+        .gql(
+            Some(&token),
+            PREPARE_POST,
+            json!({ "input": {
+                "content": "a body",
+                "license": { "attribution": 1.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+            }}),
+        )
+        .await;
+    pre_sign_only(&rig, &token, &key, &post["preparePost"]["writes"]).await;
 
-    let writes = prepare_stance(&rig, &token, json!({ "target": stranger })).await;
-    pre_sign_only(&rig, &token, &key, &writes).await;
+    let target = json!({ "target": post["preparePost"]["node"] });
+    let writes = prepare_stance(&rig, &token, target).await;
+    rig.sign_prepared(&token, &key, &writes).await;
     assert_eq!(wire_borrowed(&rig, &token).await, None);
 
     walk_until_expired(&rig, &token, &writes[0]["id"]).await;
@@ -775,8 +857,8 @@ async fn an_expired_first_opinion_returns_the_borrowing(pool: PgPool) {
 }
 
 /// Steps the clock with another member's posts until the GC collects the
-/// member's signed, unapproved write — an epoch closed under one approval
-/// lands nothing of theirs.
+/// member's write: one never approved, or one waiting on such a write. An
+/// epoch closed meanwhile lands nothing of theirs.
 async fn walk_until_expired(rig: &WireRig, token: &str, id: &Value) {
     let (_, walker_key) = rig.seed_member("walker", "walker@example.com").await;
     let walker = rig.log_in("walker@example.com").await;
@@ -803,7 +885,7 @@ async fn walk_until_expired(rig: &WireRig, token: &str, id: &Value) {
     }
     assert!(
         state == "EXPIRED" || state.is_null(),
-        "the GC collected the signed, unapproved opinion: {state}"
+        "the GC collected the opinion: {state}"
     );
 }
 
@@ -928,17 +1010,17 @@ async fn the_vouch_back_ends_the_borrowing(pool: PgPool) {
     );
 }
 
-/// The vouch card leaves at the signature, not at the prepare, and comes
-/// back when a signed vouch-back expires instead of landing
-/// (VouchBack.md:66): `hasReciprocated` counts a staged Opinion toward the
-/// voucher only once the member signed it — in flight as one of their
-/// signed staged writes (auth.md "Reciprocation is the joiner's own act"),
-/// the same moment the borrowing beside it ends (VouchBack.md:30).
+/// The vouch card leaves at the approval, not at the prepare and not at the
+/// first of the two signatures, and comes back when a signed vouch-back
+/// expires instead of landing (VouchBack.md:66): `hasReciprocated` counts a
+/// staged Opinion toward the voucher only once the member approved it (auth.md
+/// "Reciprocation is the joiner's own act"), the same moment the borrowing
+/// beside it ends (VouchBack.md:30).
 ///
-/// An unsigned vouch-back prepare does not read as reciprocated, a signed one does, and an expired signed one no longer does.
-/// ´claim:vouch:a-vouch-back-reads-as-reciprocated-from-its-signature-until-it-expires´
+/// A vouch-back unsigned or only pre-signed does not read as reciprocated, an approved one does, and an expired one no longer does.
+/// ´claim:vouch:a-vouch-back-reads-as-reciprocated-from-its-approval-until-it-expires´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_vouch_back_reads_as_reciprocated_from_its_signature_until_it_expires(pool: PgPool) {
+async fn a_vouch_back_reads_as_reciprocated_from_its_approval_until_it_expires(pool: PgPool) {
     let rig = WireRig::new(pool, api::ratelimit::RateLimitConfig::unlimited());
     let (mira, _) = rig.seed_member("mira", "mira@example.com").await;
     let (account, key, token) = wire_member(&rig, mira, "noa").await;
@@ -970,11 +1052,19 @@ async fn a_vouch_back_reads_as_reciprocated_from_its_signature_until_it_expires(
     );
     assert_eq!(wire_borrowed(&rig, &token).await.as_deref(), Some("mira"));
 
-    pre_sign_only(&rig, &token, &key, &writes).await;
+    let signed = pre_sign_only(&rig, &token, &key, &writes).await;
+    assert_eq!(
+        wire_reciprocated(&rig, &token).await,
+        false,
+        "the first of the two signatures does not answer it either"
+    );
+    assert_eq!(wire_borrowed(&rig, &token).await.as_deref(), Some("mira"));
+
+    approve(&rig, &token, &key, &signed).await;
     assert_eq!(
         wire_reciprocated(&rig, &token).await,
         true,
-        "the signature answers the prompt"
+        "the approval answers the prompt"
     );
     assert_eq!(wire_borrowed(&rig, &token).await, None);
     assert!(
@@ -984,7 +1074,8 @@ async fn a_vouch_back_reads_as_reciprocated_from_its_signature_until_it_expires(
         "the in-flight answer never latches"
     );
 
-    walk_until_expired(&rig, &token, &writes[0]["id"]).await;
+    let id = writes[0]["id"].as_str().expect("id").parse().expect("uuid");
+    staged::expire_one(&rig.pool, id, 0).await.expect("expires");
     assert_eq!(
         wire_reciprocated(&rig, &token).await,
         false,

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { CENTERED } from "@/lib/ui2/media/crop";
+import { CENTERED, frameOf } from "@/lib/ui2/media/crop";
 import { AvatarCrop, AvatarCropRefusal } from "./avatar-crop";
 
 function draw(extra: { opener?: "badge" | "edit"; settling?: boolean } = {}) {
@@ -120,7 +120,16 @@ describe("AvatarCrop", () => {
     expect(stage).toHaveAttribute("aria-hidden", "true");
     expect(stage.className).toMatch(/-mx-6/);
     const circle = stage.firstElementChild as HTMLElement;
-    expect(circle.style.inset).toBe("24px");
+    // The live circle's place at each width (AvatarCrop.md:13, :15): 342 across
+    // at a 390 column, scaled with the stage. The stage is square, so one
+    // share stands for all four sides.
+    const inset = circle.style.inset;
+    expect(inset).toMatch(/^[\d.]+%$/);
+    for (const [width, diameter] of [[360, 315.692], [390, 342], [672, 589.292]] as const) {
+      const across = width * (1 - (2 * parseFloat(inset)) / 100);
+      expect(across, `at ${width}`).toBeCloseTo(diameter, 2);
+      expect(across, `at ${width}`).toBeCloseTo(frameOf("avatar", 1, width).width, 2);
+    }
     expect(circle.className).toMatch(/\brounded-full\b/);
     expect(circle.className).toMatch(/\bbg-surface-container-highest\b/);
   });

@@ -455,7 +455,7 @@ internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, leaveLabel:
             node = node / "header",
         )
         when (crop) {
-            is EditCrop.Pictures -> WizardBody(scrollable = true, bottom = 0.dp) {
+            is EditCrop.Pictures -> WizardBody(fitsWindow = true, bottom = 0.dp) {
                 CropFrames(
                     picked = crop.picked,
                     crops = crop.crops,
@@ -470,7 +470,7 @@ internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, leaveLabel:
                 )
             }
             // `CoverCrop`: the column stands `8px 24px` under the header, 12 apart.
-            is EditCrop.Cover -> WizardBody(scrollable = true, gap = Space.x3, top = Space.x2, bottom = 0.dp) {
+            is EditCrop.Cover -> WizardBody(fitsWindow = true, gap = Space.x3, top = Space.x2, bottom = 0.dp) {
                 CoverCropBody(crop, actions.onCoverCropChanged, testTagPrefix)
             }
         }
@@ -486,7 +486,7 @@ internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, leaveLabel:
 }
 
 @Composable
-private fun CoverCropBody(crop: EditCrop.Cover, onChanged: (CropSpec) -> Unit, testTagPrefix: String) {
+private fun ColumnScope.CoverCropBody(crop: EditCrop.Cover, onChanged: (CropSpec) -> Unit, testTagPrefix: String) {
     val state = rememberCropState(
         initial = crop.crop.toFraming(),
         sourceRatio = crop.asset.sourceRatio,
@@ -502,8 +502,10 @@ private fun CoverCropBody(crop: EditCrop.Cover, onChanged: (CropSpec) -> Unit, t
         item = MediaItem(crop.asset.uri, crop.asset.sourceRatio ?: 0f, null),
         ratio = crop.ratio,
         state = state,
+        modifier = Modifier.weight(1f, fill = false),
         testTag = "${testTagPrefix}_cover_crop_view",
         node = COVER_CROP,
+        fitsWindow = true,
     )
 }
 

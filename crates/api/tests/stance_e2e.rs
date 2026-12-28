@@ -1113,8 +1113,8 @@ async fn a_guest_reads_no_bundle(pool: PgPool) {
 
 /// The L1 view and the L2 view are the reader's choice: a stance still in
 /// flight counts in the pending-inclusive read and not in the landed one.
-/// The write stops at the pre-commitment, where the record is authored
-/// but not landed.
+/// It is in flight from the approval: pre-signed alone it is in neither
+/// view.
 ///
 /// The landed view and the pending-inclusive one are the reader's choice, a stance still in flight counting in the second and not the first.
 /// ´claim:stance:the-two-views-are-the-readers-choice´
@@ -1126,9 +1126,13 @@ async fn the_pending_view_counts_what_is_still_in_flight(pool: PgPool) {
     let post = rig.landed_post(&token, &ak, "A post").await;
 
     let prepared = rig.prepare_stance(&token, &post, 0.6, 0.6).await;
-    rig.pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
+    let signed = rig
+        .pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
         .await;
+    let unapproved = rig.post_bundle(&token, &post, true).await;
+    assert_eq!(unapproved["recordCount"], 0, "not approved: {unapproved}");
 
+    rig.approve(&token, &ak, &signed).await;
     let l2 = rig.post_bundle(&token, &post, true).await;
     assert_eq!(f(&l2["pDirected"]), 0.6, "the L2 view counts it");
     assert_eq!(l2["recordCount"], 1);
@@ -1136,6 +1140,61 @@ async fn the_pending_view_counts_what_is_still_in_flight(pool: PgPool) {
     let l1 = rig.post_bundle(&token, &post, false).await;
     assert_eq!(f(&l1["pDirected"]), 0.0, "the L1 view does not");
     assert_eq!(l1["recordCount"], 0);
+}
+
+/// A signing whose approval is refused leaves the pick out of the shown
+/// standing and of the landing a pick projects. The staged write lives on
+/// and its approval can still be taken, so a walk-back nets it all the
+/// same, and the raw sums and the cost say so.
+///
+/// A pick whose approval was refused is not in the shown standing but in what a walk-back nets, and is shown once its approval is taken.
+/// ´claim:stance:a-refused-pick-is-shown-nowhere-and-still-netted´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_pick_whose_approval_was_refused_is_not_shown_and_still_netted(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, ak) = rig.seed_member("author", "author@example.com").await;
+    let (target_id, _) = rig.seed_member("target", "target@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let target = target_id.to_string();
+    let prepared = rig.prepare_stance(&token, &target, 0.4, 0.4).await;
+    let signed = rig
+        .pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
+        .await;
+    let refused = rig
+        .gql(
+            Some(&token),
+            "mutation($input: ApproveActsInput!) {
+               approveActs(input: $input) { userErrors { code } }
+             }",
+            json!({ "input": { "approvals": [{
+                "stagedWriteId": signed[0].id,
+                "signature": B64.encode([0u8; 64]),
+            }]}}),
+        )
+        .await;
+    assert_eq!(
+        refused["approveActs"]["userErrors"][0]["code"], "SIGNATURE_INVALID",
+        "{refused}"
+    );
+
+    let bundle = rig.user_bundle(&token, &target, Some((-0.4, -0.4))).await;
+    assert_eq!(rig.staged_state(&signed[0].id).await, "awaiting_approval");
+    assert_eq!(bundle["recordCount"], 0, "{bundle}");
+    assert_eq!(f(&bundle["pDirected"]), 0.0);
+    assert_eq!(f(&bundle["projected"]["pDirected"]), -0.4);
+    assert_eq!(bundle["projected"]["severed"], false);
+    assert_eq!(f(&bundle["rawPDirected"]), 0.4, "to net: {bundle}");
+    assert_eq!(bundle["severanceCost"], 1);
+    let severed = rig.prepare_severance(&token, &target).await;
+    let counters = proposals(&severed["prepareSeverance"]["writes"]);
+    assert_eq!(counters.len(), 1, "{severed}");
+    assert_eq!((counters[0].body.p_d, counters[0].body.p_i), (-0.4, -0.4));
+
+    rig.approve(&token, &ak, &signed).await;
+    let bundle = rig.user_bundle(&token, &target, Some((-0.4, -0.4))).await;
+    assert_eq!(bundle["recordCount"], 1, "{bundle}");
+    assert_eq!(f(&bundle["pDirected"]), 0.4);
+    assert_eq!(bundle["projected"]["severed"], true);
 }
 
 /// A landed record is counted once, not twice — the staged row stays
@@ -1273,9 +1332,11 @@ async fn severance_works_toward_content_too(pool: PgPool) {
     assert_eq!(bundle["severed"], true);
 }
 
-/// Severance computes against the pending-inclusive view, so a sever
-/// issued while a stance is still in flight covers it too: the sum
-/// reaches 1.4 on both axes, so the batch is ⌈1.4⌉ = 2 counter-records.
+/// A walk-back nets the author's own acts from their first signature, so
+/// one asked while a stance is signed once covers it too: the sum reaches
+/// 1.4 on both axes, so the batch is ⌈1.4⌉ = 2 counter-records. The raw
+/// sums and the cost it is quoted by are the ones it nets, where the shown
+/// pair, count and projection leave the unapproved stance out.
 ///
 /// Severance computes against the pending-inclusive view, so a sever issued while a stance is in flight covers it too.
 /// ´claim:stance:severance-covers-what-is-in-flight´
@@ -1283,23 +1344,39 @@ async fn severance_works_toward_content_too(pool: PgPool) {
 async fn severance_counts_a_stance_still_in_flight(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (_, ak) = rig.seed_member("author", "author@example.com").await;
+    let (target_id, _) = rig.seed_member("target", "target@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let post = rig.landed_post(&token, &ak, "A post").await;
+    let target = target_id.to_string();
 
-    rig.land_stance(&token, &ak, &post, 0.5, 0.5).await;
-    let inflight = rig.prepare_stance(&token, &post, 0.9, 0.9).await;
-    rig.pre_sign(&token, &ak, &inflight["prepareStance"]["writes"])
+    rig.land_stance(&token, &ak, &target, 0.5, 0.5).await;
+    let inflight = rig.prepare_stance(&token, &target, 0.9, 0.9).await;
+    let signed = rig
+        .pre_sign(&token, &ak, &inflight["prepareStance"]["writes"])
         .await;
 
-    let severed = rig.prepare_severance(&token, &post).await;
+    let quote = rig.user_bundle(&token, &target, Some((0.1, 0.1))).await;
+    assert_eq!(f(&quote["pDirected"]), 0.5, "shown: {quote}");
+    assert_eq!(quote["recordCount"], 1);
+    assert_eq!(f(&quote["projected"]["pDirected"]), 0.6);
+    assert_eq!(f(&quote["rawPDirected"]), 1.4, "to net: {quote}");
+    assert_eq!(f(&quote["rawPInterest"]), 1.4);
+    assert_eq!(quote["severanceCost"], 2);
+    let severed = rig.prepare_severance(&token, &target).await;
+    let counters = proposals(&severed["prepareSeverance"]["writes"]);
     assert_eq!(
-        severed["prepareSeverance"]["writes"]
-            .as_array()
-            .expect("writes")
-            .len(),
-        2,
-        "the in-flight record is part of what severance must cancel: {severed}"
+        counters
+            .iter()
+            .map(|c| (c.body.p_d, c.body.p_i))
+            .collect::<Vec<_>>(),
+        [(-1.0, -1.0), (-0.4, -0.4)],
+        "exactly the quoted sums, in the quoted records: {severed}"
     );
+
+    rig.approve(&token, &ak, &signed).await;
+    let quote = rig.user_bundle(&token, &target, None).await;
+    assert_eq!(f(&quote["rawPDirected"]), 1.4, "the same once approved");
+    assert_eq!(quote["severanceCost"], 2);
+    assert_eq!(quote["recordCount"], 2);
 }
 
 /// The proposals a prepare handed back, decoded as the device decodes
@@ -1320,9 +1397,9 @@ fn proposals(writes: &Value) -> Vec<common::l1::handshake::Proposal> {
 }
 
 impl Rig {
-    /// A pick staged and pre-signed but never approved: in the author's
-    /// pending-inclusive bundle, and able only to expire. Returns its act
-    /// id and its staged write id.
+    /// A pick staged and pre-signed but never approved: one a walk-back
+    /// nets, and able only to expire. Returns its act id and its staged
+    /// write id.
     async fn in_flight_stance(
         &self,
         token: &str,
@@ -1435,8 +1512,98 @@ async fn a_walk_back_of_an_opinion_that_never_lands_never_lands_either(pool: PgP
     );
 }
 
-/// Approved in either order, the walk-back lands behind the pick it nets
-/// in the same close, and the bundle reads severed.
+/// The same for a pick that is itself approved: it targets a post whose own
+/// approval never comes, so no close orders the pick or the walk-back that
+/// nets it, and when the post expires both expire with it, before their own
+/// horizon.
+///
+/// (´claim:stance:a-walk-back-lands-only-behind-what-it-nets´)
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_walk_back_of_an_approved_opinion_that_never_lands_expires_with_it(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, ak) = rig.seed_member("author", "author@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let prepared = rig
+        .gql(
+            Some(&token),
+            PREPARE_POST,
+            json!({ "input": {
+                "title": "A post",
+                "content": "a body",
+                "license": { "attribution": 1.0, "provenance": 0.0 },
+                "pDirected": 0.1,
+            }}),
+        )
+        .await;
+    let post = prepared["preparePost"]["node"]
+        .as_str()
+        .expect("node")
+        .to_string();
+    let minted = rig
+        .pre_sign(&token, &ak, &prepared["preparePost"]["writes"])
+        .await;
+    rig.close_and_ingest().await;
+    let pick = rig.prepare_stance(&token, &post, 0.5, 0.5).await;
+    let pick = rig
+        .pre_sign(&token, &ak, &pick["prepareStance"]["writes"])
+        .await;
+    rig.approve(&token, &ak, &pick).await;
+    let netted = pick[0].id.clone();
+
+    let severed = rig.prepare_severance(&token, &post).await;
+    let writes = &severed["prepareSeverance"]["writes"];
+    assert_eq!(proposals(writes).len(), 1, "⌈0.5⌉ counter-records");
+    let counter = writes[0]["id"].as_str().expect("id").to_string();
+    rig.land(&token, &ak, writes).await;
+
+    assert_ne!(
+        rig.staged_state(&counter).await,
+        "landed",
+        "no close orders the walk-back ahead of the pick it nets"
+    );
+    assert_ne!(rig.staged_state(&netted).await, "landed");
+    let own = rig.post_bundle(&token, &post, true).await;
+    assert_eq!(own["recordCount"], 2, "both are in flight: {own}");
+    assert_eq!(f(&own["pDirected"]), 0.0);
+    let landed = rig.post_bundle(&token, &post, false).await;
+    assert_eq!(landed["recordCount"], 0, "nothing landed: {landed}");
+
+    let horizon = rig.prepared_epoch(&minted[0].id).await + GC;
+    for later in [&netted, &counter] {
+        assert!(
+            rig.prepared_epoch(later).await + GC > horizon,
+            "its own horizon is later, so only the cascade expires it now"
+        );
+    }
+    let target: String = sqlx::query_scalar("SELECT target FROM staged_writes WHERE id = $1::uuid")
+        .bind(&netted)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("reads the target");
+    postgres_store::staged::expire_due(&rig.pool, horizon, GC)
+        .await
+        .expect("expires");
+    assert_eq!(rig.staged_state(&netted).await, "expired");
+    assert_eq!(rig.staged_state(&counter).await, "expired");
+    let own = postgres_store::stance::standing(
+        &rig.pool,
+        &ak.address(),
+        Family::Opinion,
+        &target,
+        postgres_store::stance::BundleView::IncludingPending,
+    )
+    .await
+    .expect("reads the standing");
+    assert_eq!(
+        (own.sum.p_d, own.sum.records),
+        (0.0, 0),
+        "never past (0, 0) into −0.5"
+    );
+}
+
+/// Both are signed once when the walk-back is prepared. Approved in either
+/// order, the walk-back lands behind the pick it nets in the same close,
+/// and the bundle reads severed.
 ///
 /// A walk-back approved before the pick it nets still lands, behind it.
 /// ´claim:stance:a-walk-back-lands-behind-the-picks-it-nets´
@@ -1445,25 +1612,82 @@ async fn a_walk_back_lands_behind_the_opinions_it_nets(pool: PgPool) {
     let rig = Rig::new(pool).await;
     let (_, ak) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let post = rig.landed_post(&token, &ak, "A post").await;
-    let prepared = rig.prepare_stance(&token, &post, 0.6, 0.6).await;
-    let pick = rig
-        .pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
-        .await;
+    for walk_back_first in [true, false] {
+        let post = rig.landed_post(&token, &ak, "A post").await;
+        let prepared = rig.prepare_stance(&token, &post, 0.6, 0.6).await;
+        let pick = rig
+            .pre_sign(&token, &ak, &prepared["prepareStance"]["writes"])
+            .await;
 
-    let severed = rig.prepare_severance(&token, &post).await;
-    let walk_back = rig
-        .pre_sign(&token, &ak, &severed["prepareSeverance"]["writes"])
-        .await;
-    rig.approve(&token, &ak, &walk_back).await;
-    rig.approve(&token, &ak, &pick).await;
-    rig.close_and_ingest().await;
+        let severed = rig.prepare_severance(&token, &post).await;
+        assert_eq!(
+            severed["prepareSeverance"]["userErrors"],
+            json!([]),
+            "a pick signed once is one to take back"
+        );
+        let walk_back = rig
+            .pre_sign(&token, &ak, &severed["prepareSeverance"]["writes"])
+            .await;
+        let (first, second) = if walk_back_first {
+            (&walk_back, &pick)
+        } else {
+            (&pick, &walk_back)
+        };
+        rig.approve(&token, &ak, first).await;
+        rig.approve(&token, &ak, second).await;
+        let own = rig.post_bundle(&token, &post, true).await;
+        assert_eq!(f(&own["pDirected"]), 0.0, "both approved: {own}");
+        rig.close_and_ingest().await;
 
-    for write in pick.iter().chain(&walk_back) {
-        assert_eq!(rig.staged_state(&write.id).await, "landed");
+        for write in pick.iter().chain(&walk_back) {
+            assert_eq!(rig.staged_state(&write.id).await, "landed");
+        }
+        let bundle = rig.post_bundle(&token, &post, false).await;
+        assert_eq!(f(&bundle["pDirected"]), 0.0);
+        assert_eq!(bundle["severed"], true);
     }
-    let bundle = rig.post_bundle(&token, &post, false).await;
+}
+
+/// A walk-back signed once and left there is still one: a second one of the
+/// same opinion is refused, so the two can never both land. What is shown
+/// keeps the opinion until the walk-back is approved, while the figures a
+/// walk-back is quoted and checked by already have nothing left to net.
+///
+/// A walk-back signed once and not yet approved refuses a second one of the same opinion, and approved later it lands the bundle on nothing.
+/// ´claim:stance:a-walk-back-signed-once-refuses-a-second´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_walk_back_signed_once_refuses_a_second(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let (_, ak) = rig.seed_member("author", "author@example.com").await;
+    let (target_id, _) = rig.seed_member("target", "target@example.com").await;
+    let token = rig.log_in("author@example.com").await;
+    let target = target_id.to_string();
+    rig.land_stance(&token, &ak, &target, 0.5, 0.5).await;
+    let first = rig.prepare_severance(&token, &target).await;
+    let first = rig
+        .pre_sign(&token, &ak, &first["prepareSeverance"]["writes"])
+        .await;
+
+    let second = rig.prepare_severance(&token, &target).await;
+    assert_eq!(
+        second["prepareSeverance"]["userErrors"][0]["code"], "BAD_INPUT",
+        "the first already nets it: {second}"
+    );
+    let bundle = rig.user_bundle(&token, &target, None).await;
+    assert_eq!(f(&bundle["pDirected"]), 0.5, "shown: {bundle}");
+    assert_eq!(bundle["recordCount"], 1);
+    assert_eq!(bundle["severed"], false);
+    assert_eq!(f(&bundle["rawPDirected"]), 0.0, "to net: {bundle}");
+    assert_eq!(f(&bundle["rawPInterest"]), 0.0);
+    assert_eq!(bundle["severanceCost"], 0);
+
+    rig.approve(&token, &ak, &first).await;
+    let bundle = rig.user_bundle(&token, &target, None).await;
+    assert_eq!(bundle["severed"], true, "{bundle}");
+    rig.close_and_ingest().await;
+    let bundle = rig.user_bundle(&token, &target, None).await;
     assert_eq!(f(&bundle["pDirected"]), 0.0);
+    assert_eq!(bundle["recordCount"], 2);
     assert_eq!(bundle["severed"], true);
 }
 

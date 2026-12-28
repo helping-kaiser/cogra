@@ -29,7 +29,8 @@ import { SettlingLine } from "@/lib/ui2/compose/edit-acts";
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { CropFrame } from "@/lib/ui2/media/crop-frame";
-import { CROP_GUTTER, CROP_STAGE, type Crop } from "@/lib/ui2/media/crop";
+import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
+import { CROP_STAGE, frameOf, type Crop } from "@/lib/ui2/media/crop";
 import { PINNED_PAGE } from "@/lib/ui2/screen-layer";
 
 /** The screen's title and its X's spoken name (AvatarCrop.jsx `WizardHeader`). */
@@ -65,11 +66,18 @@ export type AvatarCropPicked =
   | { readonly kind: "refused"; readonly line: string };
 
 /**
+ * What the circle leaves free on each side, as a share of the stage: the live
+ * one's own (`frameOf`), the same at every width because the frame scales with
+ * the stage.
+ */
+const EMPTY_INSET = `${(frameOf("avatar", AVATAR_RATIO, CROP_STAGE.avatar.width).left / CROP_STAGE.avatar.width) * 100}%`;
+
+/**
  * The frame with nothing in it (AvatarCrop.jsx, the `picked` chip's empty
  * stage): a refused file never joins, so nothing stands in the circle to move
  * or zoom and the zoom goes with it (AvatarCrop.md:49). The stage is the crop's
  * own — the column's width plus its padding, square — and the circle stands
- * between its 24px gutters, as `frameOf` places the live one.
+ * where the live one would (`EMPTY_INSET`).
  */
 function EmptyCircle() {
   return (
@@ -79,7 +87,7 @@ function EmptyCircle() {
       style={{ aspectRatio: `${CROP_STAGE.avatar.width} / ${CROP_STAGE.avatar.height}` }}
       className="relative -mx-6 flex-none"
     >
-      <div style={{ inset: CROP_GUTTER }} className="absolute rounded-full bg-surface-container-highest" />
+      <div style={{ inset: EMPTY_INSET }} className="absolute rounded-full bg-surface-container-highest" />
     </div>
   );
 }

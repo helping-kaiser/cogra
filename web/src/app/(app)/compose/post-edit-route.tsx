@@ -71,7 +71,7 @@ import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { bestEffort } from "@/lib/report-fault";
+import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -244,7 +244,6 @@ export function PostEditRoute({
   // From the press itself, over the key's own read, until the press is held,
   // signing or dropped: the header's X is named by it (EditCompose.md:189).
   const [asking, setAsking] = useState(false);
-  const slow = useWaitedPast(signing, SLOW_SIGNING_MS);
   const [countChanged, setCountChanged] = useState(false);
   const [writeRuleRefused, setWriteRuleRefused] = useState(false);
   // One staged act was refused as a bug of ours (EditCompose.md:147).
@@ -275,6 +274,8 @@ export function PostEditRoute({
   // stands only once React has drawn it, after the key's read, and a second press
   // before that would sign a second edit.
   const pressing = useRef(false);
+  // The count the footer read at the press, which a held press signs or drops (EditCompose.md:97).
+  const pressedCount = useRef(0);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [sheet, setSheet] = useState<"acts" | "pictures" | "sensitive" | "backing" | null>(null);
@@ -289,6 +290,9 @@ export function PostEditRoute({
   // Files the add control turned away, standing on the media row until dismissed.
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>([]);
   const [cropping, setCropping] = useState<Cropping | null>(null);
+  // The slow line speaks of the network, so a hold counts from the crop's
+  // close: the time spent framing is the author's own (EditCompose.md:73).
+  const slow = useWaitedPast(busy || (held && cropping === null), SLOW_SIGNING_MS);
   // THE EDIT ADDS THROUGH THE PICKERS, as the composer does (EditCompose draws
   // `+ Add a tag` and `+ Cite something`, the quiet doors, under the staged
   // chips): a task page in the edit's place, every pick applied to the batch
@@ -474,6 +478,10 @@ export function PostEditRoute({
     back();
   };
 
+  // WHAT A PRESS TAKES, the one answer read at the press and again as a held one
+  // is released: nothing is signed that `Sign the edit` would refuse.
+  const pressable = state !== null && count > 0 && postEditProblem(state) === null && failedUploads === 0;
+
   /** Whether the edit as it stands could be signed: something staged, nothing over a cap, every byte up. */
   const signable = () =>
     state !== null && count > 0 && postEditProblem(state) === null && editClaims(state.gallery) !== null;
@@ -520,7 +528,6 @@ export function PostEditRoute({
       }
       // The FIRST version was approved and is landing; an edit keeps no
       // draft (SigningAfterClose.md:57), so the edit finishes as taken.
-      attempt.current = null;
       await openWithTheEdit();
       return false;
     }
@@ -544,7 +551,6 @@ export function PostEditRoute({
       return false;
     }
     if (fates.includes("taken")) {
-      attempt.current = null;
       await openWithTheEdit();
       return false;
     }
@@ -570,7 +576,7 @@ export function PostEditRoute({
     return true;
   };
 
-  const submit = async () => {
+  const signTheEdit = async () => {
     if (state === null) return;
     setBusy(true);
     setHeld(false);
@@ -831,18 +837,21 @@ export function PostEditRoute({
    *
    * The landing says it is one (`edited`): the page an edit lands on is no
    * seeing (jakob 2026-12-16; `post-view.tsx`).
+   *
+   * The batch is let go of last, so a landing that throws still knows it.
    */
   const openWithTheEdit = async () => {
-    await fetchPostDetail(client, postId);
+    await bestEffort("post edit: reading the post again", () => fetchPostDetail(client, postId));
     // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
     // left, on that clip, the score settling: no second stream, never a
     // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
     // stream re-enters at the clip (`streamFor`), the clip already seen.
     if (streamClipOf(from) === postId) {
       router.push(streamHref(postId));
-      return;
+    } else {
+      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
     }
-    router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    attempt.current = null;
   };
 
   const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
@@ -850,7 +859,6 @@ export function PostEditRoute({
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      attempt.current = null;
       await openWithTheEdit();
       return;
     }
@@ -860,7 +868,6 @@ export function PostEditRoute({
     // (EditCompose.md:85); an answered fault keeps its own line (:79).
     const approval = await approvalReading(results, fateOf, noWord.current);
     if (approval === "taken") {
-      attempt.current = null;
       await openWithTheEdit();
       return;
     }
@@ -917,19 +924,77 @@ export function PostEditRoute({
     setBusy(false);
   };
 
+  /**
+   * A STEP OF THE SIGNING THREW, on this device and with no answer to read: the
+   * edit ends in its fault with Retry (EditCompose.md:79, NetworkError.md:7), never in a commit
+   * that signs for good. Before a batch is remembered nothing was signed. After,
+   * its approval may be out, so the server is asked first: taken closes the edit
+   * as signed, and one it cannot rule out reads no word back.
+   */
+  const brokeOff = async (cause: unknown) => {
+    reportFault("post edit: signing", cause);
+    // The lock's own line stands, and its Retry asks again.
+    if (noWord.current) {
+      end();
+      return;
+    }
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        setUnheard(true);
+        end();
+        return;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        await openWithTheEdit();
+        return;
+      }
+    }
+    setFault(NOT_THROUGH_LINE);
+    end();
+  };
+
+  const submit = async () => {
+    try {
+      await signTheEdit();
+    } catch (cause) {
+      try {
+        await brokeOff(cause);
+      } catch (again) {
+        // The server took it and the close itself threw: never a free edit.
+        reportFault("post edit: closing a signed edit", again);
+        setUnheard(true);
+        end();
+      }
+    }
+  };
+
   // Signing is the side effect: the last upload landing releases the held
   // press into `submit`, which takes it over as `busy` (it clears `held`). It
   // starts as a task of its own, as the network answer it waits on is. A crop
   // standing open holds it too: its pictures are the author's until Next sends
-  // them up or the arrow lets them go.
+  // them up, and the arrow drops the press (`leaveCrop`).
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(() => {
+      const counted = count === pressedCount.current;
+      if (counted && pressable) {
+        void submit();
+        return;
+      }
+      // The author changed the edit inside the hold, to another count than the
+      // one pressed or into a form the commit rests over: nothing is prepared
+      // and nothing open closes. Only a moved count has a line of its own.
+      setHeld(false);
+      if (!counted) setCountChanged(true);
+    }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts and the crop are what release it.
+    // trigger, the upload counts and the crop are what release it, and the
+    // count and what a press takes are what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads]);
+  }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
@@ -959,7 +1024,8 @@ export function PostEditRoute({
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
-    if (!noWord.current && (count === 0 || postEditProblem(state) !== null || failedUploads > 0)) return;
+    if (!noWord.current && !pressable) return;
+    pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
     setFault(null);
@@ -1036,6 +1102,15 @@ export function PostEditRoute({
   // is back (EditCompose.md:85, :189), else what leaving does.
   const leaveLabel = asking || signing || unheard ? "Close" : EDIT_LEAVE_LABEL;
 
+  /**
+   * THE CROP'S ARROW: its picture is let go of, and with it a press held under
+   * the crop. Nothing is prepared or signed; the author presses again (jakob
+   * 2026-12-24, question 104).
+   */
+  const leaveCrop = () => {
+    setCropping(null);
+    setHeld(false);
+  };
   const cropScreen =
     cropping === null ? null : (
       <main
@@ -1046,7 +1121,7 @@ export function PostEditRoute({
           title={cropping.kind === "pictures" ? "Crop" : "The cover"}
           // One stage back: the edit as it was left, the pictures unused.
           backLabel="Back to the edit"
-          onBack={() => setCropping(null)}
+          onBack={leaveCrop}
           onLeave={leave}
           leaveLabel={leaveLabel}
           testId="post-edit-crop-header"

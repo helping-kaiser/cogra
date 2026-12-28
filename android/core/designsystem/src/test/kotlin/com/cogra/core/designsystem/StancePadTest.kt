@@ -1481,6 +1481,59 @@ class StancePadTest {
         assertThat(typedPick("Infinity")).isNull()
     }
 
+    /** The alternates on typed values over a [state] the test moves, whose holder keeps its own pick. */
+    private fun showEntry(state: () -> StanceControlState) {
+        compose.setContent {
+            StanceControl(
+                state = state(),
+                onHoldDefault = {}, onOpenPad = {}, onPick = { picks += it },
+                onCommit = {}, onDismissPad = {}, onOpenAlternates = {},
+                onOpenSeverance = {}, onConfirmSeverance = {}, onDismissSeverance = {},
+                onConfirmationShown = {},
+                testTagPrefix = TAG,
+            )
+        }
+    }
+
+    // NetworkError.md:11 "nothing free to change"; PadFailed.md:71 "the dialog stays up at the pick".
+    @Test
+    fun aTypedFieldShowsTheSigningPickTakesNothingAndIsFreeAgainAfterAFault() {
+        val signs = alternates.copy(pick = StancePoint(0.2, 0.1), inputMode = StanceInputSurface.ENTRY)
+        var state by mutableStateOf(signs)
+        showEntry { state }
+        val field = compose.onNodeWithTag("${TAG}_stance_entry_directed")
+        // Still focused, and holding a text that is not the pick.
+        field.performClick().performTextReplacement("0.7")
+        field.assertTextContains("0.7")
+
+        state = signs.copy(busy = true)
+        compose.waitForIdle()
+        field.assertTextContains("0.20")
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetText))
+        picks.clear()
+
+        state = signs.copy(failed = true)
+        compose.waitForIdle()
+        field.assertTextContains("0.20")
+        assertThat(picks).isEmpty()
+        field.performTextReplacement("0.4")
+        assertThat(picks).containsExactly(StancePoint(0.4, 0.1))
+    }
+
+    @Test
+    fun theSlidersTakeNothingWhileThePickSignsAndAreFreeAgainAfterAFault() {
+        var state by mutableStateOf(alternates.copy(busy = true))
+        showEntry { state }
+        val slider = compose.onNodeWithTag("${TAG}_stance_slider_directed")
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.7f) }
+        assertThat(picks).isEmpty()
+
+        state = alternates.copy(failed = true)
+        compose.waitForIdle()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.7f) }
+        assertThat(picks).containsExactly(StancePoint(0.7, 0.1))
+    }
+
     // PadFailed.md (round 21): the alternates' commit waits as Set does.
     @Test
     fun theAlternatesCommitReadsSigningPast200msInertNeverDimmed() {

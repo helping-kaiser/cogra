@@ -63,3 +63,5 @@ WHEN press Next GIVEN the picked file was refused at the pick -> NEVER anything 
 ALWAYS a refusal's line and avatarCrop.settling.line both stand GIVEN both are true, the refusal under the circle and the settling line over Next (jakob 2026-12-09)
 
 ALWAYS the refusal holds for both openers, the avatar's change badge and Change picture on the profile edit
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)

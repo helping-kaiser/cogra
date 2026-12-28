@@ -197,7 +197,7 @@ describe("the fixed frame", () => {
   });
 
   // The library scales a kept offset by the cut's growth when its cut changes
-  // (6.2.4 `recomputeCropPosition`, a window resize's rule); on a shape change
+  // (6.2.5 `recomputeCropPosition`, a window resize's rule); on a shape change
   // that would move the picture the host kept in place (`reshape`), so each
   // frame gets a fresh cropper — and anything else keeps the one it has.
   it("hands each shape a fresh cropper, and keeps it through anything else", () => {
@@ -491,7 +491,7 @@ describe("the keyboard route", () => {
     expect(readout()).toBe("10.00 0 0");
   });
 
-  it("recentres on Home at the fill, and drops the area so a fresh one is measured", () => {
+  it("recentres on Home at the fill, measured there", () => {
     withStage();
     const changes: Crop[] = [];
     render(
@@ -514,8 +514,10 @@ describe("the keyboard route", () => {
       x: 0,
       y: 0,
       zoom: 487.5 / 292.5,
-      area: null,
-      areaPercent: null,
+      // The largest 4:5 rectangle of the picture, centred.
+      area: { x: 800, y: 0, width: 2400, height: 3000 },
+      areaPercent: { x: expect.closeTo(20, 9), y: 0, width: expect.closeTo(60, 9), height: 100 },
+      on: { stage: 390, frame: 390 },
     });
   });
 
@@ -569,7 +571,8 @@ describe("coming back to a framing already chosen", () => {
   it("keeps a framing the reader never touched on the way through", () => {
     withStage();
     const changes: Crop[] = [];
-    render(<CropFrame src="blob:x" shape="tall" crop={FRAMED} onChange={(c) => changes.push(c)} />);
+    const counted: Crop = { ...FRAMED, on: { stage: 390, frame: 390 } };
+    render(<CropFrame src="blob:x" shape="tall" crop={counted} onChange={(c) => changes.push(c)} />);
     // 800 × 1000 lays Tall's frame exactly: 1.8 is inside the bounds.
     loads(800, 1000);
     (given().onCropChange as (p: { x: number; y: number }) => void)({ x: -30, y: 44 });

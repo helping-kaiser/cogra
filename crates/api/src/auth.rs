@@ -29,6 +29,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::ratelimit::{AddressKeys, LimitKey};
+
 /// Access-token lifetime (auth.md "Access token").
 const ACCESS_TTL_MINUTES: i64 = 15;
 /// Refresh-token lifetime, sliding (auth.md "Refresh token").
@@ -61,12 +63,15 @@ pub enum AuthError {
     Storage(#[from] sqlx::Error),
 }
 
-/// The session-token machinery: one Ed25519 service key that signs
-/// sessions and nothing else, unrelated to any actor's L1 key.
+/// What the session-signing seed gives the server: one Ed25519 service key
+/// that signs sessions and nothing else, unrelated to any actor's L1 key,
+/// and the separately derived key the throttle table's addresses are hashed
+/// under.
 #[derive(Clone)]
 pub struct AuthConfig {
     encoding_key: EncodingKey,
     decoding_key: DecodingKey,
+    address_keys: AddressKeys,
 }
 
 impl AuthConfig {
@@ -86,6 +91,7 @@ impl AuthConfig {
                 .map_err(|e| AuthError::Key(e.to_string()))?,
             decoding_key: DecodingKey::from_ed_pem(public_pem.as_bytes())
                 .map_err(|e| AuthError::Key(e.to_string()))?,
+            address_keys: AddressKeys::from_session_seed(&seed),
         })
     }
 
@@ -94,6 +100,12 @@ impl AuthConfig {
         let mut seed = [0u8; 32];
         OsRng.fill_bytes(&mut seed);
         Self::from_seed(seed)
+    }
+
+    /// The throttle key of a normalized mail address or a network address
+    /// (auth.md "Per-endpoint rate limits").
+    pub fn limit_key(&self, address: &str) -> LimitKey {
+        self.address_keys.key(address)
     }
 }
 

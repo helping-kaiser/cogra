@@ -314,13 +314,16 @@ async fn graphql_handler(
 /// attacker could exhaust for everyone, and would hide a proxy that
 /// stopped setting the header instead of saying so.
 ///
+/// The log leaves the error out: it quotes the header's value, which can
+/// carry an address. Only the caller is told.
+///
 /// A missing request extension — no source configured, or `ConnectInfo`
 /// absent under the socket-peer source — is the router built wrong, a
 /// server fault that stays `INTERNAL`, logged as an error.
 fn client_ip_refusal(rejection: axum_client_ip::Rejection) -> axum::response::Response {
     let (status, code, message) = match rejection {
         axum_client_ip::Rejection::ClientIp(e) => {
-            tracing::warn!(error = %e, "refused a request with no client address in the configured source");
+            tracing::warn!("refused a request with no client address in the configured source");
             (
                 StatusCode::BAD_REQUEST,
                 "BAD_INPUT",
@@ -632,7 +635,7 @@ async fn upload_door_refusal(
     match ratelimit::within(
         &uploads.pool,
         ratelimit::scope::UPLOAD_ACCOUNT,
-        &viewer.user_id.to_string(),
+        &ratelimit::LimitKey::id(viewer.user_id),
         uploads.upload_rate_limit,
     )
     .await
