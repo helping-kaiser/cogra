@@ -720,8 +720,8 @@ async fn pending_targeting(
 ///
 /// Unsigned means the pre-commitment never reached the server: the write
 /// carries no signature of the author's, so it is no edit in flight — it is
-/// one a device refused to sign, or a prepare whose response was lost. Expiring it is what keeps the
-/// serialization whole: the pre-sign leg moves only a row still in
+/// one a device refused to sign, or a prepare whose response was lost.
+/// Expiring it is what keeps the serialization whole: the pre-sign leg moves only a row still in
 /// `awaiting_pre_sign`, so a superseded staging can never be signed beside
 /// its successor, and the chain never branches. Without it, an abandoned
 /// staging would hold the author's next edit until GC expires it, a

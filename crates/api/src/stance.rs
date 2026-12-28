@@ -405,8 +405,9 @@ pub async fn prepare_stance<B: L1Boundary>(
 /// signed once can still be approved and land. So a second walk-back of
 /// what a first one already nets is refused, even while the first is only
 /// signed once, and a sever approved and refetched reads `(0,0)` at once
-/// rather than after the acts land. Each counter-record is its own priced act, so the batch length is
-/// the gesture's cost — legible before signing (api-spec.md "Conventions").
+/// rather than after the acts land. Each counter-record is its own priced
+/// act, so the batch length is the gesture's cost — legible before signing
+/// (api-spec.md "Conventions").
 ///
 /// Each counter-record declares the target's minting act while it is in
 /// flight and, beside it, every still-in-flight record the batch nets —
