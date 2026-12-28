@@ -66,8 +66,16 @@ abstract class ProfileEditHarness {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             submits += stagedWriteId
             submitGate?.await()
+            if (submitAnswersLost > 0) {
+                submitAnswersLost -= 1
+                inner.submitProposal(stagedWriteId, signatureBase64)
+                return Outcome.Failed(IOException("the answer was lost"))
+            }
             return submitOutcome ?: inner.submitProposal(stagedWriteId, signatureBase64)
         }
+
+        /** How many submits the server takes while their answers are lost. */
+        var submitAnswersLost = 0
 
         /** The approval leaves and its answer is lost: the server holds it unconfirmed, the device hears nothing. */
         var approvalLost = false

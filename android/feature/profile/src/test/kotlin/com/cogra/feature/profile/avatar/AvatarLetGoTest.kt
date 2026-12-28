@@ -61,6 +61,8 @@ class AvatarLetGoTest : AvatarFlowHarness() {
         return pressed().also {
             assertThat(it.state.value.locked).isFalse()
             assertThat(identity.handshakes).containsKey("w1")
+            // The server answers again as the seal is left: it still awaits the pre-signature.
+            readsUnanswered = false
         }
     }
 
@@ -265,7 +267,7 @@ class AvatarLetGoTest : AvatarFlowHarness() {
         vm.onNext()
         settle()
         noNetwork = true
-        profiles.prepareOutcome = Outcome.Failed(IOException("no answer"))
+        profiles.mine = Outcome.Failed(IOException("no answer"))
         vm.press()
         assertThat(vm.faultName).isEqualTo("Offline")
         assertThat(approves).containsExactly("w1")

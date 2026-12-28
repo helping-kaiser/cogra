@@ -50,6 +50,8 @@ class ProfileEditLetGoTest : ProfileEditHarness() {
         return pressed().also {
             assertThat(it.state.value.locked).isFalse()
             assertThat(identity.handshakes).containsKey("w1")
+            // The server answers again as the seal is left: it still awaits the pre-signature.
+            writes.readsUnanswered = false
         }
     }
 
@@ -102,15 +104,16 @@ class ProfileEditLetGoTest : ProfileEditHarness() {
         nothingIsLeftToResume()
     }
 
-    /** The approval's answer was lost and the server then said it was not taken: a word came, so the seal is free. */
+    /** Read as not taken, the seal is free; but its approval left once and may still arrive, so it is kept. */
     @Test
-    fun aChangeReadAsNotTakenIsLetGoToo() = runTest(dispatcher) {
+    fun aChangeReadAsNotTakenIsKept() = runTest(dispatcher) {
         writes.approval = ScriptedApproval.lost(WriteState.AWAITING_APPROVAL)
         val vm = pressed()
         assertThat(vm.state.value.locked).isFalse()
         assertThat(identity.handshakes).containsKey("w1")
         vm.seal.onLeave()
-        nothingIsLeftToResume()
+        settle()
+        assertThat(identity.handshakes).containsKey("w1")
     }
 
     // -- What is never let go --
