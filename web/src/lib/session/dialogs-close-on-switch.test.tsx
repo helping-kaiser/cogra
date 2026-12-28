@@ -622,14 +622,15 @@ describe.each(SURFACES)("$name", ({ open, dialog, commit, sends, focus }) => {
   });
 
   it("SignOutConfirm.md:41 a refused token is never sent again as the account that came after", async () => {
+    await open();
+    await waitFor(() => expect(stands(dialog)).toBe(true));
+    // After the opening, whose own handlers would answer first.
     server.use(
       gqlLink.mutation(sends, () => {
         writeFromAnotherTab(B);
         return HttpResponse.json(REFUSED_TOKEN);
       }),
     );
-    await open();
-    await waitFor(() => expect(stands(dialog)).toBe(true));
     click(commit);
     await waitFor(() => expect(sent).toContain(sends));
     await settle();
