@@ -3275,6 +3275,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 5, find: ">Retry</button>", tag: "button" },
     // The `moment` chip's `no-word-back` (round 71): its Retry asks first.
     { n: 6, find: ">Retry</button>", tag: "button", skip: 1 },
+    // The half-signed act's notice (jakob 2026-12-28, answers 143).
+    { n: 7, find: ">Sign it</button>", tag: "button", all: true },
+    { n: 8, find: ">Drop it</button>", tag: "button", all: true },
   ],
   // The write rule's pad (2026-10-01): `PadFailed`'s first two numbers, then
   // the notice's own "?" and its way out where the commit row stood.
@@ -4068,6 +4071,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 3, find: "border:0;background:none;padding:0", tag: "button", all: true },
     // An edit's or a reply's row that no Retry can help (jakob 2026-12-28).
     { n: 4, find: ">Edit</button>", tag: "button", all: true },
+    // An opinion's, a walk-back's or a vouch's half-signed row (same day).
+    { n: 5, find: ">Drop it</button>", tag: "button", all: true },
   ],
   // Its seal: `ProfileEditSeal`'s five controls, in the same order.
   KeptPicksSeal: [

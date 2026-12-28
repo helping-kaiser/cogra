@@ -142,9 +142,15 @@ export interface StanceControlProps {
    * may or may not have gone through.` above the commit row, an outlined
    * `Retry` in Set's slot that asks the server first, and the way out
    * reading `Close`, the pad locked as while it signs. Pad only.
+   * `"halfOpinion"`, `"halfWalkBack"` and `"halfVouch"` are an act of the
+   * reader toward this target that was signed once on this device and whose
+   * approval was never sent: pad open, the notice `Your last opinion here
+   * didn't finish signing. Sign it or drop it first.` (`walk-back`, `vouch`)
+   * where the landing line and the commit row stood, `Drop it` and `Sign it`
+   * under it. Pad only.
    * Off by default.
    */
-  signing?: "pressed" | "busy" | "held" | "failed" | "noWordBack" | "writeRule" | "keyAbsent" | "comfortFailed";
+  signing?: "pressed" | "busy" | "held" | "failed" | "noWordBack" | "writeRule" | "keyAbsent" | "comfortFailed" | "halfOpinion" | "halfWalkBack" | "halfVouch";
   /** The hold mid-way, for a board: the ring that fills around the face over the 500ms hold, drawn standing at this 0–1 fill. Absent, the ring is the press's own and fills live. */
   holdProgress?: number;
   /** The pad's knob under the finger, for a board: `StancePad`'s pressed layer (a 40px disc at 10 %) drawn around the knob. Absent, the layer is the drag's own. */
@@ -159,7 +165,7 @@ export interface StanceControlProps {
   defaultExplaining?: false | "help" | "zero";
   /** The host draws the row line in its own slot (`PostCard` and `CommentCard`, inside the card under the action row; jakob 2026-12-04, questions 4 and 19 (a), and 2026-12-07, point 5 (a)), with `StanceRowLine`; the control then draws none, so the face never leaves the action row's line. The kept pick's `PendingMarker` stands in the same slot (jakob 2026-12-07, point 2 (a)): the control places it there, out of its column's flow and still named `pending` under it, and the host keeps its height in the slot. Absent, the control draws its row line and the marker itself, under the face. */
   lineBelow?: boolean;
-  /** The data-node name its placer gives this control (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `anchor`, the resting control, with its `face` and `exact`; and the open pad (ruling 40, one anatomy for every pad board): `pad`, the dialog, holding `help`, `standing` (`current` and `pick`, each with `label`, `face`, `exact`), `field` (`StancePad`'s `left`, `right`, `top`, `bottom` and `square` with `zeroAcross`, `zeroDown`, `knob`, `knobLayer`), `landing` (`label`, `face`, `exact`; unreachable, `label`, `zero`, `words`; and `borrowed`), `helpPanel` with its `back`, `zeroPanel` with its `back`, `notNow`, `sever`, `cancel` and `set`. A `padNote` is the placer's, named `note` by it. */
+  /** The data-node name its placer gives this control (design ⇄ impl seam 002; renders as attributes only). Given one, it also names its parts: `anchor`, the resting control, with its `face` and `exact`; and the open pad (ruling 40, one anatomy for every pad board): `pad`, the dialog, holding `help`, `standing` (`current` and `pick`, each with `label`, `face`, `exact`), `field` (`StancePad`'s `left`, `right`, `top`, `bottom` and `square` with `zeroAcross`, `zeroDown`, `knob`, `knobLayer`), `landing` (`label`, `face`, `exact`; unreachable, `label`, `zero`, `words`; and `borrowed`), `helpPanel` with its `back`, `zeroPanel` with its `back`, `notNow`, `halfSigned`, `dropIt`, `signIt`, `sever`, `cancel` and `set`. A `padNote` is the placer's, named `note` by it. */
   node?: string;
 }
 
