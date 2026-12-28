@@ -145,11 +145,11 @@ export function InviteSheet({
     );
     const waiting = flight.current === press;
     if (waiting) release();
-    if (!press.still()) return;
     if (outcome.kind === "success") {
+      if (!press.mine()) return;
       if (waiting) setCreated(outcome.value);
       onCreated(outcome.value);
-    } else if (waiting) {
+    } else if (waiting && press.still()) {
       // The staged choices stay as they were (:23).
       setFault({ line: outcomeFaultLine(outcome) ?? DIDNT_SEND });
     }

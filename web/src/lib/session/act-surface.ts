@@ -25,11 +25,16 @@ import type { TokenStore } from "./token-store";
 export type ActPress = {
   readonly by: string | null;
   /**
-   * Whether no other account has taken the presser's place: what a result asks
-   * before it shows. A session that ended is no other account: the act then
-   * answers as it always did.
+   * Whether no other account has taken the presser's place: what a sending or a
+   * clearing asks, and a failure's line in the presser's own dialog. A session
+   * that ended passes: it is no other account.
    */
   still(): boolean;
+  /**
+   * Whether the presser is the account signed in: what a result asks before it
+   * is said or laid where a guest or another account would read it.
+   */
+  mine(): boolean;
   /** `guard.run`, sending only while no other account is signed in, its replay included. */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
@@ -46,6 +51,7 @@ export function pressAs(
   return {
     by,
     still,
+    mine: () => by !== null && store.activeAccountId() === by,
     run: (send) =>
       guard.run(async () => {
         // The session settles first, so no refresh stands between the check

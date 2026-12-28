@@ -162,7 +162,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     setInProgress(true);
     const next = await ceremony.prepareBackedKey();
     setInProgress(false);
-    if (press.still()) setPrepared(next);
+    if (press.mine()) setPrepared(next);
   };
 
   // `I accept the risk` (KeyDecline.md:13-21): the dialog stays up until the
@@ -184,8 +184,9 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
       answer = { kind: "failed", cause };
     }
     const backed = answer.kind === "attached" && (await backedUpRead(press.by)) === true;
-    if (!press.still()) {
-      // Another account's by now: nothing of this answer is theirs.
+    const ended = answer.kind === "attached" || answer.kind === "approvedMeanwhile";
+    if (ended ? !press.mine() : !press.still()) {
+      // A guest's or another account's by now: nothing of this answer is theirs.
       if (pressing.current === press) {
         pressing.current = null;
         setInProgress(false);

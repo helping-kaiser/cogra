@@ -90,11 +90,11 @@ export function useReportCommit({
       flight.current = null;
       setSending(false);
     }
-    if (!press.still()) return;
     if (outcome.kind === "success") {
-      setFault(null);
-      onReported();
-    } else if (waiting) {
+      if (waiting) setFault(null);
+      if (press.mine()) onReported();
+      else if (waiting) close();
+    } else if (waiting && press.still()) {
       setFault(reportFaultOf(outcome));
     }
   };

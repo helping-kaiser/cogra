@@ -417,19 +417,19 @@ export function SettingsView({
     setUnveilFailure((failed) => (failed?.by === press.by ? null : failed));
     // Saved optimistically (R8; seam 044 K4.1): the switch flips at once and
     // every veil in this tab answers it.
-    setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
+    if (press.mine()) setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
     const save = ++unveilSave.current;
     const outcome = await press.run(() => setAlwaysUnveil(client, on));
     if (save !== unveilSave.current) return;
     if (outcome.kind === "success") {
-      // The level in this tab is by now another account's; this one's is kept
-      // on the server, and read there.
-      if (press.still()) setAccountFilterLevel(outcome.value);
+      // Otherwise the level in this tab is a guest's or another account's;
+      // this one's is kept on the server, and read there.
+      if (press.mine()) setAccountFilterLevel(outcome.value);
       return;
     }
     // No answer and an answered refusal alike: the switch goes back and its
     // row's second line says so with Retry, never the snackbar (Settings.md:57).
-    if (press.still()) setAccountFilterLevel(before);
+    if (press.mine()) setAccountFilterLevel(before);
     setUnveilFailure({ value: on, by: press.by });
   };
 

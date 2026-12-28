@@ -112,16 +112,16 @@ export function ChangeHandleView() {
       flight.current = null;
       setBusy(false);
     }
-    // Another account's by now: the answer is its presser's alone.
-    if (!press.still()) return;
     if (outcome.kind === "success") {
+      // The answer is its presser's alone.
+      if (!press.mine()) return;
       // A changed handle shows on the profile's return (Profile.md:101): the
       // head wears what the server took until a read asked after it answers.
       if (press.by !== null) layChangedHandle(press.by, outcome.value.id, outcome.value.handle);
       router.push("/settings?done=handle");
       return;
     }
-    if (!waiting) return;
+    if (!waiting || !press.still()) return;
     if (hasCode(outcome, "HANDLE_TAKEN")) {
       setAsking(null);
       setError({ kind: "taken", line: TAKEN_LINE });

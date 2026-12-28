@@ -323,11 +323,11 @@ export function InvitesView({
     const done = () => setRevoking((current) => (current?.press === press ? null : current));
     const outcome = await press.run(() => revokeInviteLink(client, link.id));
     clearTimeout(timer);
-    if (outcome.kind === "success" && press.still()) {
+    if (outcome.kind === "success" && press.mine()) {
       focusAfter.current = { section: "link", index };
       await refresh();
       done();
-      if (press.still()) notify(INVITE_REVOKED);
+      if (press.mine()) notify(INVITE_REVOKED);
       return;
     }
     done();

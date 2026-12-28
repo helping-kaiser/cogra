@@ -99,7 +99,7 @@ export function VeilGate({ children }: { children: ReactNode }) {
   }, [open]);
 
   const show = () => {
-    if (pressed() === null) return;
+    if (pressed()?.mine() !== true) return;
     asking?.unveil();
     setAsking(null);
   };
@@ -108,8 +108,9 @@ export function VeilGate({ children }: { children: ReactNode }) {
     if (!press.still()) return;
     setFailure(null);
     const outcome = await press.run(() => setAlwaysUnveil(client, true));
-    // Another account signed in meanwhile: nothing of this answer is theirs.
-    if (!press.still()) return;
+    // The writer signed out meanwhile, or another account in: nothing of this
+    // answer is a guest's or theirs.
+    if (!press.mine()) return;
     // No answer and an answered refusal alike.
     if (outcome.kind === "success") setAccountFilterLevel(outcome.value);
     else setFailure({ account: writer, sheet });
