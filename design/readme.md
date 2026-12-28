@@ -15261,7 +15261,7 @@ draws it there. A next page that did not come ends `Saved`, `History`,
 Backlog 445 to 447 are filed. (jakob 2026-12-28, M, B, C, D, E, X7, X10 and
 W.)
 
-- **Registry:** nothing lost; 276 boards, 11094 board-paths, 2737 distinct
+- **Registry:** nothing lost; 276 boards, 11090 board-paths, 2733 distinct
   paths, 720 rule entries. Added:
   `frozen.keyAbsent`; `moreFault` and its `retry` under `saved`, `history`,
   `yourTags` and `explore`; `loading`, `fault` and `fault.retry` under
