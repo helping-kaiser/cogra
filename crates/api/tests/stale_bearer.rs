@@ -322,11 +322,7 @@ async fn only_the_named_operations_are_open_to_a_dead_token(pool: PgPool) {
             }
         }
     }
-    assert_eq!(
-        met.len(),
-        open.len(),
-        "the schema lacks an open operation"
-    );
+    assert_eq!(met.len(), open.len(), "the schema lacks an open operation");
 }
 
 /// Every operation a client calls while the token it holds may be dead,
