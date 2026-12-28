@@ -34,6 +34,8 @@ export function AvatarSeal(props: {
   /** The new picture in its framing, at the head row's 64. */
   avatar: ReactNode;
   hasKey: () => Promise<boolean>;
+  /** The account the flow was opened as. */
+  owner: () => string | null;
   /** Whether the account the flow was opened as is the active one. */
   stillTheirs: () => boolean;
   /** A press stands, or was refused after all: whose the picture's upload is meanwhile. */

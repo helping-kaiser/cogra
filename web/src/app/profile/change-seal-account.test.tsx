@@ -63,7 +63,14 @@ describe("the account changes while a profile change's seal stands open", () => 
     const sign = vi.fn(async (): Promise<ProfileChangeOutcome> => ({ kind: "taken" }));
     const ways = { onTaken: vi.fn(), onBack: vi.fn(), onLeave: vi.fn(), onClosed: vi.fn() };
     render(
-      <AvatarSeal avatar={<span />} hasKey={async () => true} stillTheirs={() => false} sign={sign} {...ways} />,
+      <AvatarSeal
+        avatar={<span />}
+        hasKey={async () => true}
+        owner={() => "acct-a"}
+        stillTheirs={() => false}
+        sign={sign}
+        {...ways}
+      />,
     );
     await press("sign");
     expect(sign).not.toHaveBeenCalled();

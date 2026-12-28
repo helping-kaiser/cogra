@@ -579,6 +579,7 @@ export function AvatarFlowScreen({
             : { reading: gate, limited: gateLimited, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
         }
         hasKey={keyHere}
+        owner={() => opened.current?.owner ?? null}
         stillTheirs={openersTurn}
         onPress={(stands) => {
           if (upload.current === null) return;

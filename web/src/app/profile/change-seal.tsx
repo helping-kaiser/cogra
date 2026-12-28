@@ -132,6 +132,7 @@ export function ChangeSeal({
   reading,
   avatar,
   hasKey,
+  owner: ownerOf,
   stillTheirs,
   onPress,
   sign,
@@ -154,9 +155,11 @@ export function ChangeSeal({
   /** Whether the signing key is on this browser, asked at the press. */
   hasKey: () => Promise<boolean>;
   /**
-   * Whether what the seal holds is the active account's to sign: the act began
-   * before the seal opened, so only its screen knows whose it is.
+   * The account the change is of: the one its screen was opened as, whichever
+   * is active as the seal opens. Asked at the press.
    */
+  owner: () => string | null;
+  /** Whether what the seal holds is still the active account's to sign, by its screen's own rule. */
   stillTheirs: () => boolean;
   /**
    * A press stands from here on, and what it waits on is the change's; false
@@ -187,9 +190,6 @@ export function ChangeSeal({
   const [help, setHelp] = useState<"change" | "key" | null>(null);
   /** The bug notice's `Report a problem`: the one report page, over this seal (ReportProblem.md:3,31). */
   const { openReport, reportLayer } = useReportProblem();
-  // THE CHANGE IS THE ACCOUNT'S THAT OPENED THE SEAL (auth.md "Multi-account
-  // device custody"), whichever account is active when its signing answers.
-  const [openedBy] = useState(() => tokenStore.activeAccountId());
   const signing = foot.kind === "signing";
   const slowAnswer = useSlowAnswer(signing);
   const slowNetwork = useWaitedPast(signing, SLOW_NETWORK_MS);
@@ -216,7 +216,9 @@ export function ChangeSeal({
     // is marked, dropped or signed: a press supersedes the older changes of
     // the account active at it. The line on the seal stays or is the fault's.
     const refuse = () => setFoot(mayHaveLeft ? foot : { kind: "offline" });
-    if (tokenStore.activeAccountId() !== openedBy || !stillTheirs()) {
+    // Kept from here on: the screen may be gone when the signing answers.
+    const owner = ownerOf();
+    if (tokenStore.activeAccountId() !== owner || !stillTheirs()) {
       refuse();
       return;
     }
@@ -246,7 +248,7 @@ export function ChangeSeal({
     const outcome = await signProfileChange(sign, { signed, row });
     // Taken under another account, the seal goes and says nothing of it: its
     // own account's profile and feed show the change.
-    if (outcome.kind === "taken") (tokenStore.activeAccountId() === openedBy ? onTaken : onClosed)();
+    if (outcome.kind === "taken") (tokenStore.activeAccountId() === owner ? onTaken : onClosed)();
     // EXPIRED BEFORE IT WAS TAKEN: the seal closes and the feed's `Your
     // profile change didn't land` stands, never the bug notice
     // (ProfileEditSeal.md, jakob 2026-12-04 question 14).

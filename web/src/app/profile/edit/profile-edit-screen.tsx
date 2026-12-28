@@ -749,6 +749,7 @@ export function ProfileEditScreen({
         change={sealing.summary}
         gate={gate}
         hasKey={keyHere}
+        owner={() => opened.current?.owner ?? null}
         stillTheirs={openedStill}
         onPress={(stands) => {
           // The press waits on the picture's upload, so it is the change's

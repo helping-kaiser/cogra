@@ -42,6 +42,7 @@ function draw({
         avatar={<span data-testid="disc" />}
         change="A new picture, bio and website"
         hasKey={hasKey}
+        owner={() => null}
         stillTheirs={() => true}
         sign={sign}
         {...handlers}
@@ -301,6 +302,7 @@ it("says the account can't sign anymore at the change's seal, with Not now alone
         avatar={<span />}
         change="A new bio"
         hasKey={async () => false}
+        owner={() => "u1"}
         stillTheirs={() => true}
         sign={vi.fn()}
         onTaken={vi.fn()}
@@ -332,6 +334,7 @@ it("says at the change's seal that there is no backup, with no restore", async (
         avatar={<span />}
         change="A new bio"
         hasKey={async () => false}
+        owner={() => "u1"}
         stillTheirs={() => true}
         sign={vi.fn()}
         onTaken={vi.fn()}

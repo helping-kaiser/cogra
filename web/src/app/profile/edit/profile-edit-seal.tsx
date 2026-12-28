@@ -48,6 +48,8 @@ export function ProfileEditSeal({
   /** What the change holds, the acts row's value. */
   change: string;
   hasKey: () => Promise<boolean>;
+  /** The account the edit was opened as. */
+  owner: () => string | null;
   /** Whether the account the edit was opened as stayed the active one since. */
   stillTheirs: () => boolean;
   /** A press stands, or was refused after all: whose the picture's upload is meanwhile. */
