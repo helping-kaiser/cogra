@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.domain.CommentView
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReferenceContentKind
@@ -12,7 +13,6 @@ import com.cogra.domain.testing.testComment
 import com.cogra.domain.testing.testContentTarget
 import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTopicClaim
-import com.cogra.feature.content.edit.SLOW_ANSWER_MS
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
@@ -146,7 +146,7 @@ class ThreadRefsSheetTest {
         reads.answer = Outcome.Success(listOf(testReferenceClaim(testContentTarget("p7"))))
         thread(counted(1))
         compose.onNodeWithTag("comment_c1_topics_counts", useUnmergedTree = true).performClick()
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS * 2)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS * 2)
         compose.onNodeWithTag("postDetail.refsSheet.loading").assertTextEquals("Loading…")
         compose.onNodeWithTag("postDetail.refsSheet.reference:1").assertDoesNotExist()
         // The tags are on the card already and never wait.

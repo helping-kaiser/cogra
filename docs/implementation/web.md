@@ -587,15 +587,24 @@ the server's ([auth.md "The age check"](auth.md#the-age-check)).
 
 ### The way back to a thread over a list
 
-A door followed in the comments sheet over the feed, Saved, History or a
-profile's posts comes back to that list with the sheet over it, both where the
-reader left them (`src/app/comments/thread-over-list.ts`). The arrow's address
-names the post and the comment, and is the list's own again once the sheet
-stands. Where the list no longer holds the post (a reload, a shared link, its
-pages let go), the same address opens the post's page with its thread up. The
-browser's own Back finds the sheet by its history entry; a browser without the
-Navigation API finds the list without it. A thread over a tag's page comes back
-over the post's page.
+A door followed in the comments sheet over the feed, Saved, History, a
+profile's posts or a tag's page comes back to that list with the sheet over it,
+both where the reader left them (`src/app/comments/thread-over-list.ts`). The
+arrow's address names the post and the comment, and is the list's own again once
+the sheet stands. Where the list no longer holds the post (a reload, a shared
+link, its pages let go), the same address opens the post's page with its thread
+up. The browser's own Back finds the sheet by its history entry; a browser
+without the Navigation API finds the list without it.
+
+Over the post's own page and the stream, a thread the address landed on and the
+reader then closed stays closed on the way back to that history entry
+(`src/app/comments/thread-closed.ts`). The entry's own state says so, not the
+address, which the router may answer from what it rendered before. The page
+heeds it only where the browser already stands at the address it is rendered
+for: the router renders a door's page before that page's entry stands, and the
+entry still on screen speaks for the page the door was pressed on. On the
+post's page a tapped row that names that same comment asks for the thread again:
+it rises, landed at the comment.
 
 ### Hidden people in an open thread
 
@@ -701,6 +710,13 @@ control, message plus retry; a failed submit is a composer error
 beside its button, never a read fault. The fault reflects the
 last *completed* fetch — it clears on success, never eagerly at
 fetch start, so a failed retry never flashes the error surface.
+
+**A render that throws ends on the crash page**, one line and `Reload`
+([AppCrash.md](../../design/designs/canonical/behavior/AppCrash.md)).
+`src/app/global-error.tsx` is the app's one error boundary: it stands
+in the root layout's place, with its own document, styles, font and
+theme. No route has an `error` file, because Next.js draws one inside
+the layout above it, so inside the shell and its bottom bar.
 
 ## Media
 

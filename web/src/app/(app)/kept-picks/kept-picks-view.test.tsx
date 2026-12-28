@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome } from "@/lib/api/outcome";
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import { keptBatchRowsSettledForTests, keptBatchSigning, readKeptBatch, resetKeptBatchForTests } from "@/lib/stance/kept-batch";
-import type { KeptTargetPreview } from "@/lib/stance/kept-preview";
+import { postPreview, type KeptTargetPreview } from "@/lib/stance/kept-preview";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { useSettling } from "@/lib/stance/settling";
@@ -155,6 +155,37 @@ describe("the kept picks' review", () => {
     expect(
       screen.getByRole("button", { name: "Remove this pick: Post, Removed by its author" }),
     ).toBeInTheDocument();
+  });
+
+  // KeptPicksReview.md:13: the removed-mark face "in place of a live preview,
+  // and still signs".
+  it("draws no still of a redacted clip, wearing its mark, and still signs the pick", async () => {
+    await keepPick("u1", JUNO, { pDirected: -0.15, pInterest: 0.15 });
+    const preview = postPreview({
+      title: { value: "Tide tables", status: "NORMAL" },
+      content: { value: null, status: "NORMAL" },
+      attachments: [
+        {
+          url: "https://media.test/clip.mp4",
+          status: "REDACTED",
+          mimeType: "video/mp4",
+          coverMedia: { url: "https://media.test/still.webp", status: "NORMAL" },
+        },
+      ],
+      author: { handle: "juno" },
+      removal: null,
+    });
+    const data = mount({ previews: { "post-juno": preview } });
+    await waitFor(() => expect(screen.getByTestId("keptPicks.pick.name")).not.toHaveTextContent(/^A post$/));
+    expect(screen.getByTestId("keptPicks.pick.mark").querySelector("img")).toBeNull();
+    expect(screen.getByTestId("keptPicks.pick.name")).toHaveTextContent("Removed by its author");
+    await openSeal();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("keptPicksSeal.foot.sign"));
+    });
+    await waitFor(() =>
+      expect(data.batches).toEqual([[{ target: "post-juno", pick: { pDirected: -0.15, pInterest: 0.15 } }]]),
+    );
   });
 
   // KeptPicksReview.md:17, KeptPicksSeal.md:17: a mark wraps, never cut; a name still is.

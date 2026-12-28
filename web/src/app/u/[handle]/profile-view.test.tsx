@@ -19,6 +19,8 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -1805,6 +1807,63 @@ describe("ProfileScreen", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
   });
 
+  // ProfileMoreFailed.md, the chronicle's next page:
+  // :3 ALWAYS the failed page's row stands where the next page would have,
+  // under the rows already on screen
+  // :5 ALWAYS the row reads Couldn't load more, then Retry as an inline action
+  // :7 ALWAYS the row is quiet, at body-medium in the secondary colour, and
+  // never takes the error colour
+  // :9 ALWAYS the rows already on screen stay as they were, readable and live
+  // :15 the retried page's acts join below the rows on screen AND the row goes
+  // :17 WHEN the retried page does not arrive -> the row stands where it stood
+  it("profile_more_failed_md_the_chronicles_next_page_that_did_not_arrive_is_the_quiet_row", async () => {
+    let down = true;
+    let nextAsked = 0;
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("ProfileChronicle", ({ variables }) => {
+        if (variables.after === "k1") {
+          nextAsked += 1;
+          return down
+            ? HttpResponse.error()
+            : HttpResponse.json(chroniclePage([settlingPostEntry({ id: "p1" })], { userId: "u2" }));
+        }
+        return HttpResponse.json(
+          chroniclePage([settlingPostEntry({ id: "p2" })], { userId: "u2", hasNextPage: true, endCursor: "k1" }),
+        );
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    renderWithProviders(
+      <ScrollHostProvider value={{ current: scroller }}>
+        <ProfileScreen handle="ada" />
+      </ScrollHostProvider>,
+    );
+    await openEverything();
+    await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+    const { intersect } = await import("@/test/media-env");
+    act(() => intersect(true));
+
+    const stands = async () => {
+      const line = await screen.findByTestId("profile-rows-failed");
+      const first = screen.getByTestId(byNode("profile.chronicle.act", "1"));
+      expectAfter(first, line);
+      expect(first.querySelector("a")).not.toBeNull();
+      expect(screen.getByTestId(byNode("profile.chronicle"))).toContainElement(line);
+      return expectQuietMoreFault(line, "profile-rows-retry");
+    };
+    fireEvent.click(await stands());
+    await waitFor(() => expect(nextAsked).toBe(2));
+    const retry = await stands();
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByTestId(byNode("profile.chronicle.act", "2"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-rows-failed")).not.toBeInTheDocument();
+    scroller.remove();
+  });
+
   // ProfileOther.md:117 (Profile.md:103) WHEN the pull's refresh does not arrive
   // GIVEN profile.tabRow.everythingTab is lit and acts stand on screen ->
   // profile.chronicle.refreshFault stands above the first act, reading Can't
@@ -2675,5 +2734,36 @@ describe("the held profile's Everything doors", () => {
     expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2", "p3"]);
     expect(streamBack(held.snapshot.origin).label).toBe("Back to the profile");
     expect(held.pendingOpening?.comment).toBe("c1");
+  });
+});
+
+// KeyElsewhereNoBackup.md:5: the standing card takes the key card's place,
+// which the own profile carries too.
+describe("the own profile of an account that can never sign again", () => {
+  it.each([
+    ["none", true],
+    ["one", false],
+  ] as const)("backup %s: the standing card %s", async (backup, gone) => {
+    server.use(
+      meHandler(),
+      backupAnswers(backup),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    loseTheLock("u1");
+    try {
+      renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({})} />, { store: signedInStore() });
+      if (gone) {
+        const card = await screen.findByTestId("home_key_gone_card");
+        expect(card).toHaveTextContent(KEY_GONE_LAW);
+        expect(screen.getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/settings/delete");
+        expect(screen.queryByTestId("home_restore")).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+        expect(screen.queryByTestId("home_key_gone_card")).not.toBeInTheDocument();
+      }
+    } finally {
+      forgetTheLostLock("u1");
+    }
   });
 });

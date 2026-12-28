@@ -34,7 +34,10 @@ export function TagEntryField({
   onOpenPicker,
   after,
   edit,
+  locked = false,
 }: {
+  /** Nothing here is free to change: the pair's sheet closes, no change taken. */
+  locked?: boolean;
   /**
    * Which edit the section stands on; absent on a composer. An edit's sheet is
    * `TagPad`: its foot names the edit, and it offers `Un-tag`. A composer's is
@@ -65,6 +68,9 @@ export function TagEntryField({
 }) {
   // Which chip has its pair sheet open.
   const [adjusting, setAdjusting] = useState<number | null>(null);
+  // Closed during render (React, "adjusting some state when a prop changes"),
+  // so the sheet leaves by its own way out and stays down once it is free.
+  if (locked && adjusting !== null) setAdjusting(null);
   // The tag the sheet was opened on, kept past its close AND past its leaving
   // the row (`Un-tag`), so the title holds through the sheet's exit rather than
   // blanking or taking the next chip's name mid-drop.

@@ -17,10 +17,10 @@ use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::onboarding::{self, Approval, OnboardingConfig};
 use api::prepare::Prepared;
-use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use api::ratelimit::SigningRateLimit;
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, StagedState};
 use postgres_store::{PgPool, auth as store};
 use rig::{MEMBER_PASSWORD, WireRig};
 use serde_json::{Value, json};
@@ -34,10 +34,6 @@ const VOUCHED_IN: &str = r#"query($first: Int, $after: String, $last: Int, $befo
     }
   }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// A member with a device key and a session.
 struct Member {
@@ -158,22 +154,6 @@ async fn vouch(rig: &WireRig, voucher: &Member, path: Uuid) -> Prepared {
     .remove(0)
 }
 
-/// The device's two signing legs over one staged write.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let boundary = StandInBoundary(rig.standin.clone());
-    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
-    let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
-    let sealed =
-        api::relay::submit_pre_signed(&boundary, &rig.pool, staged_id, PreSignedParts::from(&pre))
-            .await
-            .expect("seals");
-    let host_key = rig.standin.host_public_key().await.expect("host key");
-    let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-    api::relay::submit_approval(&boundary, &rig.pool, staged_id, witness.approval_signature)
-        .await
-        .expect("relays");
-}
-
 /// The applicant's device signs its admission Registration, and the epoch
 /// lands it.
 async fn land_registration(rig: &WireRig, person: &Person) {
@@ -187,13 +167,13 @@ async fn land_registration(rig: &WireRig, person: &Person) {
                 && w.state != StagedState::Expired
         })
         .expect("a staged admission Registration");
-    sign(rig, &person.key, registration.id).await;
+    rig.sign_staged(&person.key, registration.id).await;
     rig.close_and_ingest().await;
 }
 
 /// The voucher's device signs the vouch, and the epoch lands it.
 async fn land_vouch(rig: &WireRig, voucher: &Member, vouch: &Prepared) {
-    sign(rig, &voucher.key, vouch.id).await;
+    rig.sign_staged(&voucher.key, vouch.id).await;
     rig.close_and_ingest().await;
 }
 
@@ -255,7 +235,7 @@ fn first_error_code(response: &Value) -> Option<&str> {
 /// ´claim:onboarding:vouched-in-lists-the-people-the-viewer-let-in´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_lists_the_people_the_viewer_let_in_newest_first(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     let ana = applicant(&rig, &mira, "ana").await;
@@ -309,7 +289,7 @@ async fn vouched_in_lists_the_people_the_viewer_let_in_newest_first(pool: PgPool
 /// ´claim:onboarding:vouched-in-pages-on-its-keyset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_pages_forward_and_backward(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     for handle in ["ana", "ben", "cyra"] {
         admit(&rig, &mira, handle).await;
@@ -343,7 +323,7 @@ async fn vouched_in_pages_forward_and_backward(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let kel = member(&rig, "kel").await;
     admit(&rig, &mira, "ana").await;
@@ -372,7 +352,7 @@ async fn vouched_in_is_viewer_only(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-keeps-a-deleted-person´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_keeps_a_person_deleted_since(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let ana = admit(&rig, &mira, "ana").await;
     let requested = rig
@@ -437,7 +417,7 @@ async fn vouched_in_keeps_a_person_deleted_since(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-survives-a-walk-back´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_survives_a_walk_back(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let ana = admit(&rig, &mira, "ana").await;
     let severance = rig
@@ -482,7 +462,7 @@ async fn vouched_in_survives_a_walk_back(pool: PgPool) {
 /// ´claim:onboarding:vouched-in-over-the-cap-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn vouched_in_over_the_page_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     for variables in [json!({ "first": 101 }), json!({ "after": "not a cursor" })] {
         let response = rig

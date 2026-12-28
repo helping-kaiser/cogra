@@ -31,10 +31,7 @@ import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.TraceRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
@@ -48,38 +45,16 @@ private object Unreachable : HttpInterceptor {
 
 class TraceRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = TraceRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = TraceRepositoryImpl(api.client, api.guard())
 
     @Test
     fun theTraceMapsEveryPathHopAndRecord() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"feedTrace":{"__typename":"FeedTrace","score":6.8,"paths":[{"__typename":"RankPath",
                "nodes":[
                  {"__typename":"SliceNode","graphId":"prof:u-sol","id":"u-sol","kind":"USER"},
@@ -132,7 +107,7 @@ class TraceRepositoryTest {
                 ),
             ),
         )
-        val sent = server.takeRequest().body.readUtf8()
+        val sent = api.server.takeRequest().body.readUtf8()
         assertThat(sent).contains("\"viewer\":\"u-sol\"")
         assertThat(sent).contains("\"target\":\"p1\"")
         // Spot-check fields are never asked for: no step carries a number.
@@ -142,18 +117,18 @@ class TraceRepositoryTest {
 
     @Test
     fun aTargetNoPathReachesAnswersTheMovedOnState() = runTest {
-        enqueue("""{"data":{"feedTrace":{"__typename":"FeedTrace","score":null,"paths":[]}}}""")
+        api.enqueue("""{"data":{"feedTrace":{"__typename":"FeedTrace","score":null,"paths":[]}}}""")
         assertThat(repo().trace("u-sol", "p1")).isEqualTo(TraceFetch.Answered(TraceAnswer(null, emptyList())))
     }
 
     @Test
     fun anErrorAnswerIsTheFaultAndNoAnswerIsOffline() = runTest {
-        enqueue("""{"data":null,"errors":[{"message":"ranker unavailable","extensions":{"code":"INTERNAL"}}]}""")
+        api.enqueue("""{"data":null,"errors":[{"message":"ranker unavailable","extensions":{"code":"INTERNAL"}}]}""")
         assertThat(repo().trace("u-sol", "p1")).isEqualTo(TraceFetch.Fault)
         // The connection dies before any answer, as Apollo reports a dropped
         // network (the house's transport double, `MediaUploadTest`).
         val nowhere = ApolloClient.Builder()
-            .serverUrl(server.url("/graphql").toString())
+            .serverUrl(api.server.url("/graphql").toString())
             .addHttpInterceptor(Unreachable)
             .build()
         val offline = TraceRepositoryImpl(
@@ -169,7 +144,7 @@ class TraceRepositoryTest {
 
     @Test
     fun theNamesBatchReadsPostsAndComments() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"nodes":[
                  {"__typename":"Post","id":"p2","title":{"__typename":"ModeratedText","value":"The long way home"},
                   "author":{"__typename":"User","handle":"ada"}},

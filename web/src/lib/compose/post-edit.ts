@@ -30,6 +30,7 @@ import {
   withUpload,
   type EditGallery,
 } from "./comment-edit";
+import { wordsCardName, wordsName } from "./edit-batch";
 import {
   bodyProblem,
   descriptionProblem,
@@ -259,6 +260,9 @@ export function postEditProblem(state: PostEditState): string | null {
  * What `preparePostEdit` is sent: the whole content state, the words path
  * without a description, and the edit's own pick — always stated, 0 when
  * unmoved (the required-stance wire: the server never fills a stance in).
+ *
+ * NULL WHILE A PICTURE IS NOT SETTLED (`editClaims`): the edit replaces the
+ * gallery whole, so one built short of a picture would take it away.
  */
 export function postEditInput(state: PostEditState): {
   id: string;
@@ -269,26 +273,43 @@ export function postEditInput(state: PostEditState): {
   sensitive: boolean;
   sensitiveReason: string;
   pDirected: number;
-} {
+} | null {
+  const attachments = editClaims(state.gallery);
+  if (attachments === null) return null;
   const media = isMediaBody(state);
   return {
     id: state.id,
     title: state.title.trim() === "" ? null : state.title,
     description: media && state.description.trim() !== "" ? state.description : null,
     content: media ? "" : state.words,
-    attachments: editClaims(state.gallery) ?? [],
+    attachments,
     sensitive: state.sensitive,
     sensitiveReason: state.sensitiveReason,
     pDirected: state.pick,
   };
 }
 
-/** What the acts card's Edit row names: the title, else the words' head. */
+/** What the acts card's Edit row and the row on `Didn't sign` name: the title, else the words. */
 export function recordName(state: PostEditState): string {
   const title = state.title.trim();
   if (title !== "") return title;
-  const words = state.words.trim();
-  return words === "" ? "The post" : words.slice(0, 60);
+  return wordsName(state.words) ?? "The post";
+}
+
+/** What the feed's did-not-land card quotes where that is not {@link recordName}: a title is quoted whole. */
+export function recordCardName(state: PostEditState): string | undefined {
+  return state.title.trim() === "" ? wordsCardName(state.words) : undefined;
+}
+
+/**
+ * The face the post's mark wears off the edit: its first picture, or its
+ * clip's cover, as the server serves it. Null for words, and for a picture
+ * this edit took, whose bytes only this page holds.
+ */
+export function firstFaceUrl(state: PostEditState): string | null {
+  const [first] = state.gallery;
+  if (first?.kind !== "kept") return null;
+  return first.video ? first.coverUrl : first.url;
 }
 
 /**

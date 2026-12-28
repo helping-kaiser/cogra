@@ -27,7 +27,7 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { menuHostOf } from "@/lib/ui2/overflow-menu";
 import { ProfileMenu } from "@/lib/ui2/profile-menu";
-import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { Card } from "./card";
 import { part, testAttributes, type DataNode } from "./data-node";
 import { nameInText } from "./names";

@@ -11,22 +11,13 @@
 //! Trace convention: every test's doc comment names the clause it traces to,
 //! and carries the claim the discipline asks of it.
 
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::path::PathBuf;
 
 use cogra_linter::judge::claims::{Defect, Form, Standing, census, standing};
-use cogra_linter::{Adoption, Kind, Language, OwnerId, Run, SourceFile, check_sources};
+use cogra_linter::{Kind, Language, OwnerId, Run, SourceFile, check_sources};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+mod common;
+use common::adoption;
 
 /// The kind `[claims]` fixes, read from the adoption data rather than spelled
 /// here: a fixture carrying its own copy of a declaration is a fixture free to

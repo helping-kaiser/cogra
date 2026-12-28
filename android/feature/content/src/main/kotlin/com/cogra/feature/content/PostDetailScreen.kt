@@ -90,6 +90,7 @@ import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.removal.RemovalKind
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.stance.StanceTarget
@@ -269,6 +270,15 @@ const val POST_FROM_DRAFT = "draft"
 /** The `from` the reader's own profile opens a post with (`Back to your profile`, ProfilePosts.md:49). */
 const val POST_FROM_OWN_PROFILE = "profile"
 
+/** The `from` a card on Saved opens a post with (`Back to Saved`). */
+const val POST_FROM_SAVED = "saved"
+
+/** The `from` a card on History opens a post with (`Back to History`). */
+const val POST_FROM_HISTORY = "history"
+
+/** The `from` a notification opens a post with (`Back to Notifications`). */
+const val POST_FROM_NOTIFICATIONS = "notifications"
+
 /**
  * The `from` a card on a tag's page opens a post or a comment with (`Back to
  * #name`, PostDetail.md:75: "a comment card on a list taking its list's own
@@ -283,9 +293,9 @@ fun postFromProfile(handle: String): String = "u:$handle"
 
 /** The origins with a noun of their own; a profile and a tag carry theirs behind a prefix. */
 private val ORIGIN_NOUNS: Map<String?, Int> = mapOf(
-    "saved" to R.string.content_back_saved,
-    "history" to R.string.content_back_history,
-    "notifications" to R.string.content_back_notifications,
+    POST_FROM_SAVED to R.string.content_back_saved,
+    POST_FROM_HISTORY to R.string.content_back_history,
+    POST_FROM_NOTIFICATIONS to R.string.content_back_notifications,
     // A result opened from a standing search (PostDetail's origin nouns; Explore.md:19).
     POST_FROM_SEARCH to R.string.content_back_search,
     POST_FROM_DRAFT to R.string.content_back_draft,
@@ -832,7 +842,7 @@ private fun DetailMenu(
             rowNode = { row -> menuSheet / row.nodeName },
             saveRow = saved?.menuRow(post.id, post.viewerBookmarkedAt, "detail_menu_save"),
             hideRow = post.author?.let { saved?.hideRow(it.asHiddenPerson(), post.id, "detail_menu_hide") },
-            removed = post.removed,
+            removed = post.payloadRemoved,
         ),
         contentDescription = stringResource(R.string.content_menu_post),
         testTag = node.tag,
@@ -848,7 +858,7 @@ private fun DetailMenu(
  * body. A removed record has no clip to raise.
  */
 private fun PostView.detailClip(): MediaItem? =
-    if (removed) null else attachments.firstOrNull { it.isVideo }?.toItem()
+    if (payloadRemoved) null else attachments.firstOrNull { it.isVideo }?.toItem()
 
 /**
  * THE CARD'S OWN LINE IN ITS SLOT (RowSigning.md:25): a save or unsave of this
@@ -905,7 +915,7 @@ private fun PostDetailBody(
 ) {
     // A removed post keeps its skeleton and loses everything the payload
     // carried: the license, the topics and the citations rode it away.
-    val removed = post.removed
+    val removed = post.payloadRemoved
     val clip = post.detailClip()
     // THE FULLSCREEN VIEWER, over one of this post's attachments (DV-01/H-25).
     // Null is closed; the number is which attachment it opened on. It is held

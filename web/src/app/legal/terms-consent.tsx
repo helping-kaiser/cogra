@@ -25,13 +25,13 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
+import { failedCallLine, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { TransportError } from "@/lib/ui/transport-error";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 function faultOf(outcome: Outcome<unknown>): string {
-  if (outcome.kind === "failed") return answeredFaultLine(outcome.cause) ?? NO_ANSWER_LINE;
+  if (outcome.kind === "failed") return failedCallLine(outcome.cause);
   return hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : NOT_THROUGH_LINE;
 }
 

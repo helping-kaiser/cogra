@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -175,7 +176,7 @@ class StancePadVariantTest {
     fun setReadsSettingAfter200ms() {
         compose.mainClock.autoAdvance = false
         show(open.copy(busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag((PAD / "set").tag).assertTextEquals("Set")
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag((PAD / "set").tag).assertTextEquals("Setting…")

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -232,7 +233,7 @@ class SeveranceConfirmTest {
     fun aWalkBackInFlightReadsWalkingItBackAndLocksTheWaysOutWithoutDimming() {
         compose.mainClock.autoAdvance = false
         show(prompt(working = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS + 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + 50)
         compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Walking it back…").assertIsEnabled()
             .performClick()
         compose.onNodeWithTag("${TAG}_severance_keep").assertIsEnabled().performClick()
@@ -268,6 +269,14 @@ class SeveranceConfirmTest {
         compose.onNodeWithTag("${TAG}_severance_failed").assertTextEquals("That didn't send. Try again.")
         compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Retry").performClick()
         assertThat(confirmed).isEqualTo(1)
+    }
+
+    // SeveranceConfirm.md:35.
+    @Test
+    fun aRefusedWalkBackSaysItDidNotGoThrough() {
+        show(prompt(failed = true).copy(refused = true))
+        compose.onNodeWithTag("${TAG}_severance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_severance_confirm").assertTextEquals("Retry")
     }
 
     @Test

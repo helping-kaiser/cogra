@@ -57,9 +57,9 @@ query FeedWindow($ids: [UUID!]!, $first: Int!) {
 # `web/src/lib/graphql/feed.graphql` `FeedCards`.
 #
 # A READ OF ITS OWN, AT TWENTY. Every edge carries whole card selections — a
-# comment's with its head row's target, a topic's with a glimpse of three —
-# so it is priced on its own, at the same page of twenty as the post window,
-# and the page size is a literal so the client-operation guard
+# comment's with its head row's target, a topic's with the thing it names and
+# three marks — so it is priced on its own, at the same page of twenty as the
+# post window, and the page size is a literal so the client-operation guard
 # (`crates/api/tests/client_operations.rs`) prices the call the device
 # actually makes. The post rows keep riding `FeedWindow`; the device splits a
 # window's ids by the kind the ranking already named.
@@ -91,53 +91,95 @@ query FeedCards($ids: [UUID!]!) {
 }
 
 # A topic as the tag feed card draws it (`TagFeedCard`; FeedTagShapes.md): its
-# name and a glimpse of the newest three things carrying it.
+# name, the server's word on the whole tag (how many things carry it and the
+# newest that was not removed), and the newest three things for their marks.
+# All three take the same `includePending`, or the numbers part.
 fragment TagCardFields on Hashtag {
   id
   name {
     value
     status
   }
+  taggedContentCount(includePending: true)
+  newestUnremovedContent(includePending: true) {
+    ...TagNamedFields
+  }
   taggedContent(limit: 3, includePending: true) {
-    node {
-      __typename
-      ... on Post {
-        id
-        title {
-          value
-          status
-        }
-        content {
-          value
-          status
-        }
-        attachments {
-          url
-          status
-          mimeType
-          coverMedia {
-            url
-            status
-          }
-        }
-        author {
-          id
-          handle
-        }
-        createdAt
+    ...TagMarkFields
+  }
+}
+
+# The thing the glimpse names, with the cover its leading mark shows.
+fragment TagNamedFields on TaggedContent {
+  node {
+    __typename
+    ... on Post {
+      id
+      title {
+        value
+        status
       }
-      ... on Comment {
+      content {
+        value
+        status
+      }
+      attachments {
+        ...TagCoverFields
+      }
+      author {
         id
-        content {
-          value
-          status
-        }
-        author {
-          id
-          handle
-        }
-        createdAt
+        handle
+      }
+      createdAt
+    }
+    ... on Comment {
+      id
+      content {
+        value
+        status
+      }
+      author {
+        id
+        handle
+      }
+      createdAt
+    }
+  }
+}
+
+# A tagged thing as the glimpse marks it: its cover, or the empty tile of a
+# removed one.
+fragment TagMarkFields on TaggedContent {
+  node {
+    __typename
+    ... on Post {
+      id
+      title {
+        status
+      }
+      content {
+        status
+      }
+      attachments {
+        ...TagCoverFields
       }
     }
+    ... on Comment {
+      id
+      content {
+        status
+      }
+    }
+  }
+}
+
+# What a mark draws of a post's media: a picture's own frame, or a clip's still.
+fragment TagCoverFields on MediaAttachment {
+  url
+  status
+  mimeType
+  coverMedia {
+    url
+    status
   }
 }

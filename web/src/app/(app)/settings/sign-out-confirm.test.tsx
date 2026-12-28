@@ -215,20 +215,16 @@ describe("the sign-out dialog's key step", () => {
     expect(body()).toBe(REST);
   });
 
-  // SignOutConfirm.md:69: the gate's refusal wears the same path, and goes with the code it answered.
-  it("claims no copy while the gate's refusal stands, and does again once it is gone", async () => {
-    renderWithKey({
-      sealed: true,
-      backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
-    });
-    const code = await screen.findByTestId("settings.dialog.export.current.input");
-    expect(body()).toBe(WHOLE);
-    fireEvent.change(code, { target: { value: TEST_CODE } });
+  // SignOutConfirm.md:69 speaks of :67's line, the kept key's failed read. The
+  // gate's refusals say nothing of the copy this browser holds: the claim stays.
+  it.each([
+    ["no backup to open", { kind: "noBackup" } as const, "There's no backup on the server to open."],
+    ["no answer", { kind: "failed", cause: new Error("offline") } as const, "That didn't send. Try again."],
+  ])("keeps the claim while the gate's refusal stands: %s", async (_name, refusal, line) => {
+    renderWithKey({ sealed: true, backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve(refusal)) }) });
+    fireEvent.change(await screen.findByTestId("settings.dialog.export.current.input"), { target: { value: TEST_CODE } });
     fireEvent.click(screen.getByTestId("settings.dialog.export.show.action"));
-    await screen.findByTestId("settings.dialog.export.fault");
-    expect(body()).toBe(REST);
-    fireEvent.change(code, { target: { value: "" } });
-    expect(screen.queryByTestId("settings.dialog.export.fault")).not.toBeInTheDocument();
+    expect((await screen.findByTestId("settings.dialog.export.fault")).textContent).toBe(line);
     expect(body()).toBe(WHOLE);
   });
 

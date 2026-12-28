@@ -32,6 +32,7 @@ import { tripByTheAsk } from "@/test/ask-trip";
 import { byNode } from "@/test/data-node";
 import { historyUnknown } from "@/test/history-beneath";
 import { wornStepPaths } from "@/test/key-reveal";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { chroniclePage } from "@/test/chronicle";
 import { commentsPage, profileComment } from "@/test/profile-comment";
@@ -635,6 +636,10 @@ describe("ProfilePosts — the posts view (ProfilePosts.md)", () => {
     await waitFor(() => expect(reads.at(-1)).toEqual({ id: "u-ada", after: "c1" }));
     const line = await screen.findByTestId("profile-rows-failed");
     expect(line).toHaveTextContent("Couldn't load more");
+    // ProfileMoreFailed.md:3, :5, :7 — under the rows on screen, `Couldn't load
+    // more, then Retry as an inline action`, quiet, never the error colour.
+    expectQuietMoreFault(line, "profile-rows-retry");
+    expectAfter(screen.getByTestId(byNode("profile.posts.card", "p2")), line);
     servePosts({ c1: { posts: [adas("p1")], next: null } });
     fireEvent.click(screen.getByTestId("profile-rows-retry"));
     await waitFor(() => expect(cardIds()).toEqual(["p2", "p1"]));

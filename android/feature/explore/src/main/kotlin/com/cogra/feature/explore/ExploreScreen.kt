@@ -99,6 +99,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
 import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.atom.Seam
@@ -112,6 +113,7 @@ import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.search.KindsHead
 import com.cogra.domain.search.ResultDoor
 import com.cogra.domain.search.ResultItem
@@ -598,9 +600,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
     if (state.failed && !state.pending) {
         item(key = "failed") {
             if (rowCount > 0) {
-                FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_refine_failed") {
-                    actions.onRetry()
-                }
+                MoreFault(actions.onRetry, DataNode("explore_refine_failed"), MORE_FAULT_INSET)
             } else {
                 HouseFault(actions.onRetry)
             }
@@ -612,9 +612,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
 private fun LazyListScope.resultsTail(state: ExploreUiState, actions: ExploreActions) {
     if (state.moreFailed) {
         item(key = "moreFailed") {
-            FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_more_failed") {
-                actions.onRetryMore()
-            }
+            MoreFault(actions.onRetryMore, DataNode("explore_more_failed"), MORE_FAULT_INSET)
         }
     }
     if (state.loadingMore) {
@@ -717,31 +715,8 @@ private fun ResultsLine(text: String) {
     )
 }
 
-/** `Couldn't load more` with Retry: a failed refine at the rows' head, a failed page at their tail. */
-@Composable
-private fun FaultLine(text: String, testTag: String, onRetry: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.x3),
-        modifier = Modifier
-            .padding(horizontal = Space.x6, vertical = Space.x1)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(testTag),
-        )
-        CograButton(
-            text = stringResource(R.string.explore_retry),
-            onClick = onRetry,
-            kind = ButtonKind.Text,
-            size = ButtonSize.Compact,
-            testTag = "${testTag}_retry",
-        )
-    }
-}
+/** Where `Couldn't load more` stands: a failed refine at the rows' head, a failed page at their tail. */
+private val MORE_FAULT_INSET = Modifier.padding(horizontal = Space.x6, vertical = Space.x1)
 
 /** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:87). */
 @Composable
@@ -890,11 +865,3 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
         FeedKind.TAG -> R.string.explore_kind_tags
     },
 )
-
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-private fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}

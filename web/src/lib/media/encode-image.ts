@@ -62,7 +62,7 @@
 //   put a third lossy generation between the phone and the feed, and would decode
 //   the same picture twice for no gain.
 
-import { usableArea, type Crop, type CropArea } from "./crop";
+import { usableArea, type Crop, type CropArea } from "@/lib/ui2/media/crop";
 
 export const MAX_WIDTH = 1080;
 export const MAX_LONG_EDGE = 1440;

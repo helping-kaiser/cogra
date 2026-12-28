@@ -17,9 +17,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.cogra.core.designsystem.LocalShowExactValues
 import com.cogra.core.designsystem.dataNode
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountRemoval
 import com.cogra.domain.AccountRemovalAgent
+import com.cogra.domain.ActFamily
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ProfileFigures
@@ -108,10 +108,10 @@ class ProfileBoardsTest {
     )
 
     private val acts = listOf(
-        RecordRow("r1", Family.PUBLISH, true, "Hello", null, landedAt = now.minus(Duration.ofDays(9))),
+        RecordRow("r1", ActFamily.PUBLISH, true, "Hello", null, landedAt = now.minus(Duration.ofDays(9))),
         RecordRow(
             id = "r2",
-            family = Family.OPINION,
+            family = ActFamily.OPINION,
             genesis = true,
             snippet = null,
             link = null,

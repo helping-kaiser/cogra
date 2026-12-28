@@ -69,6 +69,7 @@ import { LINK_COPIED } from "@/lib/ui/share";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError } from "@/lib/ui/transport-error";
 import { StageHost } from "@/lib/ui2/media/stage-host";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { SearchBar } from "@/lib/ui2/search-bar";
@@ -94,9 +95,6 @@ export const SHOW_EVERYTHING = "Show everything";
 
 /** Saved.jsx: the field's placeholder, naming the list it searches. */
 export const SEARCH_WHAT_YOU_SAVED = "Search what you saved";
-
-/** The chronicle's load-more fault (design digest item 57; Saved.md). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** How long the field waits for typing to settle before Saved narrows. */
 export const SAVED_SEARCH_DEBOUNCE_MS = 250;
@@ -544,18 +542,8 @@ export function SavedScreen({
         </StageHost>
       )}
       {moreFailed && (
-        <div className="flex items-center gap-3 px-4 pt-3" role="alert">
-          <span className="text-body-medium text-error" data-testid="saved-more-failed">
-            {COULDNT_LOAD_MORE}
-          </span>
-          <Button
-            testId="saved-more-retry"
-            variant="text"
-            size="sm"
-            onClick={() => void loadMore()}
-          >
-            Retry
-          </Button>
+        <div className="px-3">
+          <MoreFault testId="saved-more-failed" retryTestId="saved-more-retry" onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

@@ -64,3 +64,26 @@ class ScriptedClips : ThrowingVideoProcessor() {
     override suspend fun info(uri: String): VideoInfo? =
         if (uri.startsWith("video")) VideoInfo(durationMs = 12_000, aspectRatio = 9f / 16f) else null
 }
+
+/**
+ * The picture pipeline whose reading of a [held] file waits until a test lets it
+ * be [read]; `bad…` reads as nothing.
+ */
+class GatedPictures : ThrowingMediaProcessor() {
+    private val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    fun held(uri: String) {
+        gates[uri] = CompletableDeferred()
+    }
+
+    fun read(uri: String) {
+        gates.getValue(uri).complete(Unit)
+    }
+
+    override suspend fun aspectRatio(uri: String): Float? {
+        gates[uri]?.await()
+        return if (uri.startsWith("bad")) null else 1f
+    }
+
+    override suspend fun process(uri: String, crop: CropSpec) = ProcessedPicture(ByteArray(4), 100, 100)
+}

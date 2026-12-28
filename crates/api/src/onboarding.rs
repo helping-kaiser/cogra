@@ -25,7 +25,7 @@ use uuid::Uuid;
 use crate::age::{AgeRefusal, DateOfBirth};
 use crate::auth::{self, AuthConfig, IssuedSession};
 use crate::l1::L1Boundary;
-use crate::mailer::{Mail, Mailer};
+use crate::mailer::{Mailer, letters};
 use crate::prepare::{self, Gesture, PrepareError, Target};
 use crate::ratelimit::{SigningClass, SigningRateLimit};
 use crate::relay::RelayError;
@@ -269,7 +269,7 @@ pub async fn register(
     }
 
     mailer
-        .send(signup_verification_mail(
+        .send(letters::signup_verification_mail(
             email,
             web_origin,
             &verification.token,
@@ -381,30 +381,13 @@ pub async fn resend_verification(
         }
     };
     mailer
-        .send(resend_verification_mail(to, web_origin, &fresh.token))
+        .send(letters::resend_verification_mail(
+            to,
+            web_origin,
+            &fresh.token,
+        ))
         .await;
     Ok(())
-}
-
-/// The registration's verification mail: the link (auth.md "Link URLs")
-/// and the unverified account's expiry.
-pub(crate) fn signup_verification_mail(to: String, web_origin: &str, token: &str) -> Mail {
-    Mail {
-        to,
-        subject: "Verify your CoGra email".into(),
-        body: format!(
-            "Verify your email: {web_origin}/verify?token={token}\n\nThe account expires in {UNVERIFIED_TTL_DAYS} days if unverified."
-        ),
-    }
-}
-
-/// The resent verification mail: the rotated link.
-pub(crate) fn resend_verification_mail(to: String, web_origin: &str, token: &str) -> Mail {
-    Mail {
-        to,
-        subject: "Verify your CoGra email".into(),
-        body: format!("Verify your email: {web_origin}/verify?token={token}"),
-    }
 }
 
 /// Attaches the device-minted actor identity to the viewer's account

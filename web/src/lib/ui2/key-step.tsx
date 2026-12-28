@@ -16,9 +16,9 @@
 // component or the account it belongs to. It is handed to no host, written
 // nowhere and logged nowhere; the one way out is the reader's own copy.
 //
-// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that its
-// fault stands (`onFault`), for the words around it (SignOutConfirm.md:69);
-// no answer and no commitment beside it waits on it.
+// THE STEP HOLDS NOTHING BACK. It tells its host one thing at most, that the
+// kept key's failed read stands (`onUnread`), for the words around it
+// (SignOutConfirm.md:69); no answer and no commitment beside it waits on it.
 
 import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -30,12 +30,11 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine, fallbackMessage } from "@/lib/ui/error-messages";
+import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { Snackbar } from "@/lib/ui/snackbar";
 
 import { FormTextField } from "./form-fields";
 import { InlineAction } from "./inline-action";
-import { NO_ANSWER } from "./task-page";
 import { WaitingCommit } from "./waiting-commit";
 
 /** Retained seed, seed behind the blob, or no key on this browser. */
@@ -51,7 +50,6 @@ const UNKEPT = "This device won't keep it.";
 /** YourKeyGate.md:45, Restore.md:59: a code, and no backup for it to open. */
 export const NO_BACKUP_TO_OPEN = "There's no backup on the server to open.";
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 
 /** Where a reveal that showed nothing says so: on the field, or above the commit. */
@@ -62,7 +60,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
     case "malformedCode":
       return { field: CODE_LENGTH };
     case "wrongCode":
-      return { field: WRONG_CODE };
+      return { field: WRONG_CODE_LINE };
     case "noSeed":
       return { fault: "This browser no longer holds your key." };
     case "noBackup":
@@ -71,7 +69,7 @@ function revealLine(result: RevealResult): { field: string } | { fault: string }
       return { fault: fallbackMessage(result.errors[0].code) };
     case "failed":
       // YourKeyGate.md: an INTERNAL is an answer, and only silence is no answer.
-      return { fault: answeredFaultLine(result.cause) ?? NO_ANSWER };
+      return { fault: failedCallLine(result.cause) };
   }
 }
 
@@ -353,8 +351,8 @@ type KeyStepProps = {
   className?: string;
   /** This device drops its copy with the act: the second line under the lead (DeleteAccount.md:63). */
   unkept?: boolean;
-  /** Hears whether the step's `fault` stands; never anything of the key. */
-  onFault?: (standing: boolean) => void;
+  /** Hears whether the line of the kept key's failed read stands, never the gate's refusals and never anything of the key. */
+  onUnread?: (standing: boolean) => void;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -383,7 +381,7 @@ function AccountKeyStep({
   node,
   className = "",
   unkept = false,
-  onFault,
+  onUnread,
   store = identityStore,
   backup,
 }: KeyStepProps) {
@@ -392,13 +390,13 @@ function AccountKeyStep({
   // `useKeyReveal` holds a single fault. The last line alone places the gate's
   // refusal; `{ lead: readFault ?? gate.fault, gate: null }` stands it under the lead.
   const lines = { lead: readFault, gate: gate.fault };
-  const faultStands = lines.lead !== null || (secrets === null && custody === "sealed" && gateFaultStands(gate));
+  const unreadStands = readFault !== null;
   // Before the paint, so the host's words never stand beside a line they contradict.
   useLayoutEffect(() => {
-    if (!faultStands) return;
-    onFault?.(true);
-    return () => onFault?.(false);
-  }, [faultStands, onFault]);
+    if (!unreadStands) return;
+    onUnread?.(true);
+    return () => onUnread?.(false);
+  }, [unreadStands, onUnread]);
   const { copy, answer } = useKeyCopy("key-step-snackbar");
   if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
   return (

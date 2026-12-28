@@ -4,10 +4,9 @@
 // footer, and under the total, past 5s of signing, the slow line in the olive
 // ink, announced once as a status.
 //
-// The generic drawing, for a seal whose rows are plain facts (the kept picks'
-// seal first). The compose seal, the reply seal and the edits keep their own
-// row kinds — doors, refused lines, chips — and are not moved here in this
-// change (backlog: one ActsCard for every seal).
+// The generic drawing, for a seal whose rows are plain facts: the kept picks' and
+// the profile's. The compose seal, the reply seal and the edits draw their own row
+// kinds: doors, refused lines, chips.
 
 package com.cogra.core.designsystem.v2.atom
 
@@ -40,13 +39,15 @@ private val ACT_ROW_MIN = 44.dp
 /** `ActsCard.jsx` LABEL's 76px column. */
 private val ACT_LABEL = 76.dp
 
-/** The slow line past 5s of signing (copy-voice *Commits that wait*). */
-const val ACTS_SLOW_LINE = "Still signing — the network is slow right now."
-
 /** `4 things, signed together`, `1 thing, signed` at one. */
 fun actsTotal(acts: Int): String = if (acts == 1) "1 thing, signed" else "$acts things, signed together"
 
-/** A count as an ear hears it: `1 opinion`, `2 opinions`. */
+/**
+ * THE COUNT IS SEEN BARE AND HEARD WHOLE (jakob's ruling 2026-09-14, design
+ * backlog item 73; `ActsCard.jsx`): the digit is what the board draws, and its
+ * node answers with the whole reading, `1 opinion` or `2 opinions`. The noun
+ * comes from the row, never from its label.
+ */
 fun actsCountReading(count: Int, noun: String): String = if (count == 1) "$count $noun" else "$count ${noun}s"
 
 /**
@@ -94,7 +95,7 @@ fun ActsCard(rows: List<ActsCardRow>, slow: Boolean, modifier: Modifier = Modifi
                 Hairline()
             }
         }
-        ActsFooter(acts = rows.sumOf { it.count }, slow = slow, node = node)
+        ActsCardTotal(acts = rows.sumOf { it.count }, slow = slow, node = node)
     }
 }
 
@@ -104,7 +105,7 @@ fun ActsCard(rows: List<ActsCardRow>, slow: Boolean, modifier: Modifier = Modifi
  * line: the seal's "?" says it (KeptPicksSeal.md:11).
  */
 @Composable
-private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
+private fun ActsCardTotal(acts: Int, slow: Boolean, node: DataNode?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -122,7 +123,7 @@ private fun ActsFooter(acts: Int, slow: Boolean, node: DataNode?) {
         )
         if (slow) {
             Text(
-                text = ACTS_SLOW_LINE,
+                text = SEAL_SLOW_LINE,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier

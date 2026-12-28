@@ -217,7 +217,10 @@ pub struct SweptAsset {
 /// asset. That is the intended answer under the direction recorded in
 /// docs/open-questions.md: redaction marks the usage, not the bytes, so
 /// the row is still a perfectly good asset to attach somewhere else.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the asset row's columns, handed on as a `NewAsset`"
+)]
 pub async fn insert(
     pool: &PgPool,
     id: Uuid,
@@ -257,7 +260,10 @@ pub async fn insert(
 /// reads while the asset is in flight, and in `source_digest`, which
 /// outlives the transcode: once the row is `ready` its `digest` names the
 /// rendition, and a retried upload of the same file still has to find it.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the asset row's columns, handed on as a `NewAsset`"
+)]
 pub async fn insert_processing(
     pool: &PgPool,
     id: Uuid,
@@ -1190,7 +1196,10 @@ pub struct UploadPart {
 
 /// Opens a session. The row is written after the store's multipart
 /// upload exists, so `upload_id` always names something real.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the session row's columns, and a struct would only repeat them"
+)]
 pub async fn open_upload_session(
     pool: &PgPool,
     id: Uuid,

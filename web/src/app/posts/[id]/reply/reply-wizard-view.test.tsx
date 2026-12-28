@@ -14,6 +14,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { byNode } from "@/test/data-node";
@@ -846,6 +847,50 @@ describe("the reply wizard", () => {
       expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
     });
 
+    // copy-voice, *Faults by code*, `RATE_LIMITED`: "What is not a retry reads"
+    // the limit's line, in place, and "The submit stays." The server refuses a
+    // prepare past the account's limit on the errors array (attempts.rs).
+    it.each([
+      ["on the errors array", { data: null, errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }] }],
+      [
+        "in the payload",
+        {
+          data: {
+            prepareComment: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "RATE_LIMITED", message: "slow down", field: null }],
+            },
+          },
+        },
+      ],
+    ])("a_rate_limit_at_the_prepare_reads_the_limit_above_the_commit_that_stays_%s", async (_where, answer) => {
+      let prepares = 0;
+      server.use(gqlLink.mutation("PrepareComment", () => ((prepares += 1), HttpResponse.json(answer))));
+      const { onSigned } = draw();
+      await toSeal("Still here.");
+      fireEvent.click(screen.getByTestId("reply-sign"));
+      await waitFor(() => expect(prepares).toBe(1));
+      await waitFor(() =>
+        expect(document.body).toHaveTextContent(/Limit reached for now|This shouldn't have happened|didn't (send|go through)/),
+      );
+      expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+      const line = screen.getByText("Limit reached for now. Try again in a little while.");
+      expect(line).toHaveAttribute("role", "alert");
+      const commit = screen.getByTestId("reply-sign");
+      expect(commit).toHaveTextContent("Sign comment");
+      expect(commit).not.toBeDisabled();
+      expect(line.nextElementSibling).toBe(commit);
+      expect(screen.queryByText("Retry")).toBeNull();
+      expect(screen.queryByText("You've reached the signing limit")).toBeNull();
+      expect(onSigned).not.toHaveBeenCalled();
+      // The words are kept, and the commit asks again.
+      server.use(prepareOk("comment-9"));
+      fireEvent.click(commit);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    });
+
     it("SealSigning.md: going a stage back and returning shows the plain commit again", async () => {
       server.use(gqlLink.mutation("PrepareComment", () => HttpResponse.error()));
       draw();
@@ -1006,6 +1051,35 @@ describe("the reply wizard", () => {
       expect(screen.queryByTestId("reply-sign")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("reply-restore-key"));
       expect(push).toHaveBeenCalledWith("/restore");
+    });
+
+    // KeyElsewhereNoBackup.md:17: in place of the seal's restore line.
+    it("says at the seal that there is no backup, with no restore", async () => {
+      server.use(backupAnswers("none"));
+      draw({ keyed: false });
+      await toSeal();
+      await waitFor(() => expect(screen.getByTestId("reply-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+      expect(screen.getByTestId("reply-key-absent")).not.toHaveTextContent("restore the key to sign this one");
+      expect(screen.queryByTestId("reply-restore-key")).not.toBeInTheDocument();
+      expect(screen.getByTestId("reply-key-help")).toBeInTheDocument();
+      expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
+    });
+
+    // ReplySealKeyAbsent.md:15; `Discard the reply` stays its way out (:3).
+    it("says the account can't sign anymore, Discard the reply under it", async () => {
+      server.use(backupAnswers("none"));
+      loseTheLock("acct-1");
+      try {
+        draw({ keyed: false });
+        await toSeal();
+        await waitFor(() => expect(screen.getByTestId("reply-key-absent").textContent).toBe(KEY_GONE_LAW));
+        for (const id of ["reply-restore-key", "reply-key-help", "reply-sign"]) {
+          expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+        }
+        expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
+      } finally {
+        forgetTheLostLock("acct-1");
+      }
     });
 
     // Restore.md:39, ReplySealKeyAbsent.md:7 (jakob 2026-12-16, a reply's

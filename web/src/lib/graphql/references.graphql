@@ -69,19 +69,8 @@ query ReferenceCandidates($query: String!, $kinds: [NodeKind!], $limit: Int) {
           handle
         }
         createdAt
-        target {
-          __typename
-          ... on Post {
-            id
-          }
-          ... on Comment {
-            target {
-              __typename
-              ... on Post {
-                id
-              }
-            }
-          }
+        post {
+          id
         }
       }
     }
@@ -221,11 +210,10 @@ query CitingRecords($id: UUID!, $after: String) {
               at
               by
             }
-            target {
-              __typename
-              ... on Post {
-                id
-              }
+            # The post its thread hangs under: the row lands there, on it
+            # (CitedBy.md:21, :25).
+            post {
+              id
             }
           }
         }

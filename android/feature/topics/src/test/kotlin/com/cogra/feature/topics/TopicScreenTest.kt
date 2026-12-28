@@ -315,7 +315,7 @@ class TopicScreenTest {
         assertThat(shown("tagPage.header")).isTrue()
     }
 
-    // :5 — the tag page carries no bottom bar.
+    // :19 — the tag page carries no bottom bar.
     @Test
     fun thePageCarriesNoBottomBar() {
         render(board, stanceControl = row)
@@ -323,7 +323,7 @@ class TopicScreenTest {
         assertThat(tags.filter { "bottomBar" in it }).isEmpty()
     }
 
-    // :7 — the header carries no control but its arrow, and the topic's row
+    // :21 — the header carries no control but its arrow, and the topic's row
     // stands under the title above every post.
     @Test
     fun theHeaderCarriesNoControlAndTheRowStandsUnderTheTitleAboveEveryPost() {
@@ -339,7 +339,7 @@ class TopicScreenTest {
         assertThat(rowBounds.bottom).isAtMost(top("tagPage.claim:$TOBIAS_POST").top)
     }
 
-    // :9 — no order control, no pagination, no load-more: the list ends where its rows do.
+    // :23 — no order control, no pagination, no load-more: the list ends where its rows do.
     @Test
     fun thePageOffersNoOrderControlPaginationOrLoadMore() {
         render(board, stanceControl = row)
@@ -350,7 +350,7 @@ class TopicScreenTest {
         assertThat(drawn).hasSize(3)
     }
 
-    // :11 — the rows stand in the order the read hands them, newest claim
+    // :25 — the rows stand in the order the read hands them, newest claim
     // first, posts and comments interleaved.
     @Test
     fun theRowsKeepTheReadsOrder() {
@@ -358,7 +358,7 @@ class TopicScreenTest {
         assertThat(drawn).containsExactly("comment:c1@p9", "post:p1", "post:p2").inOrder()
     }
 
-    // :15 — a tagged post stands as the feed's post card, wearing `tagPage.card`
+    // :29 — a tagged post stands as the feed's post card, wearing `tagPage.card`
     // keyed by its id, under the claim that put it there.
     @Test
     fun aTaggedPostStandsAsThePostCardUnderItsClaim() {
@@ -369,7 +369,7 @@ class TopicScreenTest {
         assertThat(drawn).containsExactly("post:p1")
     }
 
-    // :15 — a tagged comment stands as `tagPage.commentCard`, handed what it
+    // :29 — a tagged comment stands as `tagPage.commentCard`, handed what it
     // answers and its thread's post, which is where its doors land.
     @Test
     fun aTaggedCommentStandsAsTheCommentCardInReachOfItsThread() {
@@ -379,7 +379,7 @@ class TopicScreenTest {
         assertThat(drawn).containsExactly("comment:c1@p9")
     }
 
-    // :27 — every row carries the claim above it: the glyph, and one spoken
+    // :69 — every row carries the claim above it: the glyph, and one spoken
     // reading with the exact pair, in both modes.
     @Test
     fun everyRowCarriesTheClaimAboveIt() {
@@ -388,7 +388,7 @@ class TopicScreenTest {
         compose.onNodeWithContentDescription("Tagged: had to look, but it's in there, +0.10 / 1.00").assertExists()
     }
 
-    // :27 — the exact pair paints only in geek mode.
+    // :69 — the exact pair paints only in geek mode.
     @Test
     fun theExactPairPaintsOnlyInGeekMode() {
         render(populated(taggedPost("p1", relevance = 0.4, confidence = 0.9)))
@@ -409,14 +409,14 @@ class TopicScreenTest {
         compose.onAllNodesWithTag("tagPage.claim.pending", useUnmergedTree = true).assertCountEquals(1)
     }
 
-    // :29 — no count of people or of uses anywhere on the page.
+    // :71 — no count of people or of uses anywhere on the page.
     @Test
     fun thePageShowsNoCount() {
         render(board, stanceControl = wideAnchor)
         everyText().forEach { assertThat(it).doesNotContainMatch("\\b(people|uses)\\b") }
     }
 
-    // :45 — the word follow appears nowhere on the tag page.
+    // :87 — the word follow appears nowhere on the tag page.
     @Test
     fun theWordFollowAppearsNowhere() {
         render(board, stanceControl = wideAnchor)
@@ -424,7 +424,7 @@ class TopicScreenTest {
         assertThat(shown("topic_follow")).isFalse()
     }
 
-    // :47 — the back arrow returns where the reader came from, its label naming that origin.
+    // :89 — the back arrow returns where the reader came from, its label naming that origin.
     @Test
     fun theBackArrowReturnsAndNamesItsOrigin() {
         var back = 0
@@ -434,7 +434,7 @@ class TopicScreenTest {
         assertThat(back).isEqualTo(1)
     }
 
-    // :49 — each origin's words.
+    // :91 — each origin's words.
     @Test
     fun theBackArrowReadsEachOriginsWords() {
         val labels = mutableMapOf<String?, String?>()
@@ -479,7 +479,7 @@ class TopicScreenTest {
         compose.onNodeWithTag("topic_loading").assertExists()
     }
 
-    // :65 — the first read getting no answer: the header stands, the house
+    // :109 — the first read getting no answer: the header stands, the house
     // line in the page's place over an outlined Retry, and no row or card.
     @Test
     fun aFirstReadWithNoAnswerStandsTheLineOverRetry() {
@@ -503,7 +503,7 @@ class TopicScreenTest {
         assertThat(retry.left.value).isWithin(0.5f).of(line.left.value)
     }
 
-    // :67 — Retry reads the page again.
+    // :111 — Retry reads the page again.
     @Test
     fun retryReadsThePageAgain() {
         var reads = 0
@@ -530,7 +530,7 @@ class TopicScreenTest {
             .forEach { assertThat(shown(it)).isFalse() }
     }
 
-    // :69 — a name that cannot be a tag: the header keeps the name asked for,
+    // :113 — a name that cannot be a tag: the header keeps the name asked for,
     // the page reads `This tag doesn't exist.`, and no row, card or Retry stands.
     @Test
     fun aNameThatCannotBeATagReadsThisTagDoesntExist() {
@@ -542,7 +542,7 @@ class TopicScreenTest {
         assertThat(drawn).isEmpty()
     }
 
-    // :71 — the answer no: never the failure voice or its colour (no alert), and nothing on it retries.
+    // :115 — the answer no: never the failure voice or its colour (no alert), and nothing on it retries.
     @Test
     fun theAnswerNoIsNeverTheFailureVoice() {
         render(TopicUiState(loading = false, notFound = true))
@@ -559,7 +559,7 @@ class TopicScreenTest {
             .filter { it.config.contains(SemanticsActions.OnClick) }
     }
 
-    // :73 — a legal name nothing carries opens empty, never `This tag doesn't exist.`.
+    // :117 — a legal name nothing carries opens empty, never `This tag doesn't exist.`.
     @Test
     fun aLegalNameNothingCarriesOpensEmptyNeverNotFound() {
         render(emptied)

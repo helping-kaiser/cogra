@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { payloadIsRedacted, removalReason, removalWhen } from "./post-media";
+import { payloadIsRedacted, removalReason } from "@/lib/content/body";
+import { removalWhen } from "./post-media";
 
 const NOW = Date.parse("2026-10-28T12:00:00Z");
 const standing = { attachments: [], attachmentsStatus: "NORMAL", moderationStatus: "NORMAL" };

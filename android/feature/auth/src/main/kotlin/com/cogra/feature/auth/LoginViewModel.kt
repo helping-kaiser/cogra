@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.identity.LogIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -67,7 +68,7 @@ class LoginViewModel @Inject constructor(private val logIn: LogIn) : ViewModel()
                 current.password,
                 Build.MODEL,
                 forgetOnSignOut = current.forgetOnSignOut,
-            )
+            ).faultAsAnswer()
             when (outcome) {
                 is Outcome.Success -> _state.update { it.copy(inProgress = false, signedIn = true) }
                 is Outcome.Refused -> _state.update {

@@ -1,4 +1,4 @@
-// ONE ROW OF A TAG'S PAGE (`TaggedRow.jsx`; TagPage.md:15, :19): the claim
+// ONE ROW OF A TAG'S PAGE (`TaggedRow.jsx`; TagPage.md:29, :69): the claim
 // that put this content here, then the content's own card attached under it.
 //
 // THE PAIR BELONGS TO THE ROW, NOT THE CARD: `taggedContent` hands back the

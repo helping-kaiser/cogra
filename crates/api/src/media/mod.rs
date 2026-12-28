@@ -530,14 +530,6 @@ pub struct ProcessedAsset {
 }
 
 impl ProcessedAsset {
-    /// Whether this asset can stand as another's poster. A cover is the
-    /// still a reader sees before playback, so a video cannot be one.
-    pub fn is_still(&self) -> bool {
-        self.mime == webp::MIME
-    }
-}
-
-impl ProcessedAsset {
     /// The container ratio the layout reserves space with, in lowest
     /// terms so `1080 × 1350` and `4 × 5` describe the same shape with
     /// the same string.

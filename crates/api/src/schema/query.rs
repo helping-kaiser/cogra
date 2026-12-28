@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::legal::{LegalDocument, LegalDocumentKind};
 use super::ranked_search::{self, ReadOrder};
+use super::refusal::bad_input;
 use super::types::{
     Actor, AskLinkCheck, CommentType, DEFAULT_PAGE_SIZE, EmailChangeLinkCheck,
     EmailChangeLinkState, HashtagType, InviteLinkCheck, MediaAttachmentType, Node, NodeKind,
@@ -25,7 +26,7 @@ use super::types::{
     RecordId, ReferenceCandidate, ReferenceTarget, SearchConnection, SearchConnectionFields,
     SearchEdgeFields, SearchResult, StagedWriteType, User, borrowed_vantage, connection_cost,
     keyset_page, list_cost, list_limit, posts_connection, record_connection,
-    resolve_reference_target, validate_page_args, viewer_address,
+    resolve_reference_target, trim_extra, validate_page_args, viewer_address,
 };
 use crate::auth::Viewer;
 use crate::l1::{L1Boundary, StandInBoundary};
@@ -747,14 +748,7 @@ impl Query {
         let mut hits = request
             .find_in(pool, window, cursor, backward, limit + 1)
             .await?;
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
+        let has_more = trim_extra(&mut hits, limit, backward);
         let page = hydrate(pool, hits).await?;
         Ok(search_page(
             page,
@@ -977,14 +971,6 @@ async fn lookup_actor(
         },
         _ => Err(bad_input("provide exactly one of id or handle")),
     }
-}
-
-/// The transport-tier refusal for a malformed read argument
-/// (api-spec.md "Errors are tiered"): `BAD_INPUT` in
-/// `errors[].extensions.code`.
-pub(super) fn bad_input(message: impl Into<String>) -> async_graphql::Error {
-    use async_graphql::ErrorExtensions;
-    async_graphql::Error::new(message).extend_with(|_, e| e.set("code", "BAD_INPUT"))
 }
 
 /// The match request a parsed query makes over `kinds` — the one path

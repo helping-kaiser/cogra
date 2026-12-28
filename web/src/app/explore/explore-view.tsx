@@ -92,6 +92,7 @@ import { ContentRow } from "@/lib/ui2/content-row";
 import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
 import { isStreamClip } from "@/lib/reel/stream-clip";
@@ -117,9 +118,6 @@ export const WHAT_THE_SEARCH_SHOWS = "What the search shows";
 /** The results' "?" and the sheet's (copy-voice, *A "?" is named by the dialog it opens*). */
 export const HOW_SEARCHING_WORKS = "How searching works";
 export const HOW_THE_FILTER_WORKS = "How the filter works";
-
-/** The load-more fault (copy-voice; design digest item 27). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** A read with nothing loaded: the house line's noun form (ExploreSearch.md:87; copy-voice, round 25). */
 export const RESULTS_FAULT = "Can't reach the server — results can't load right now.";
@@ -649,13 +647,8 @@ export function ExploreView({
             </p>
           )}
           {failed && !pending && (rowCount > 0 ? (
-            <div className="flex items-center gap-3 px-6 pt-1" role="alert">
-              <span className="text-body-medium text-error" data-testid="explore-refine-failed">
-                {COULDNT_LOAD_MORE}
-              </span>
-              <Button testId="explore-retry" variant="text" size="sm" onClick={() => read(asked, filter)}>
-                Retry
-              </Button>
+            <div className="px-5">
+              <MoreFault testId="explore-refine-failed" retryTestId="explore-retry" onRetry={() => read(asked, filter)} />
             </div>
           ) : (
             // ExploreSearch.md:87 — nothing loaded: the house line's noun form
@@ -692,13 +685,8 @@ export function ExploreView({
             </div>
           )}
           {moreFailed && (
-            <div className="flex items-center gap-3 px-6 pt-3" role="alert">
-              <span className="text-body-medium text-error" data-testid="explore-more-failed">
-                {COULDNT_LOAD_MORE}
-              </span>
-              <Button testId="explore-more-retry" variant="text" size="sm" onClick={() => void loadMore()}>
-                Retry
-              </Button>
+            <div className="px-5">
+              <MoreFault testId="explore-more-failed" retryTestId="explore-more-retry" onRetry={() => void loadMore()} />
             </div>
           )}
           {loadingMore && (

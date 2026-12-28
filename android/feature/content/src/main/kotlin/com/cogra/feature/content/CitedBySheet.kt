@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -151,7 +152,6 @@ internal fun CitedBySheet(
 }
 
 /** The sheet over [rows] as read: null while the read is out, empty when nothing cites the node. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CitedBySheetContent(
     rows: List<CitingArtifact<CitingView>>?,
@@ -160,6 +160,38 @@ internal fun CitedBySheetContent(
     stacked: Boolean = false,
     node: DataNode? = null,
     testTag: String = "cited_by_sheet",
+) {
+    InboundSheetFrame(
+        rows = rows,
+        title = stringResource(R.string.content_cited_by_title),
+        empty = stringResource(R.string.content_cited_by_empty),
+        onDismiss = onDismiss,
+        stacked = stacked,
+        node = node,
+        testTag = testTag,
+    ) { cited ->
+        itemsIndexed(cited, key = { _, row -> row.key }) { index, row ->
+            CitationRow(row, index, onDismiss, onOpenPost, node, testTag)
+        }
+    }
+}
+
+/**
+ * The frame of the two inbound sheets, Cited by and the opinions: [title], then
+ * [rows] as read — nothing while the read is out (null), the [empty] line where
+ * there are none, else the sheet's own [list]. Each sheet draws its own rows.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> InboundSheetFrame(
+    rows: List<T>?,
+    title: String,
+    empty: String,
+    onDismiss: () -> Unit,
+    stacked: Boolean,
+    node: DataNode?,
+    testTag: String,
+    list: LazyListScope.(List<T>) -> Unit,
 ) {
     CograSheetHost(onDismissRequest = onDismiss) {
         CograSheetSurface(
@@ -174,7 +206,7 @@ internal fun CitedBySheetContent(
         ) {
             // `SheetTitle`'s own `0 24 8`.
             SheetTitle(
-                text = stringResource(R.string.content_cited_by_title),
+                text = title,
                 // The node is the heading box, its `0 24 8` inside it (`SheetTitle.jsx`).
                 modifier = Modifier
                     .dataNode(node?.div("title"))
@@ -185,19 +217,16 @@ internal fun CitedBySheetContent(
                 rows.isEmpty() -> Box(
                     Modifier.fillMaxWidth().padding(start = Space.x6, end = Space.x6, bottom = Space.x2),
                 ) {
-                    // CitedBy.md:19, CommentCitedByEmpty.md:7-9: the line alone, calm, never the error colour.
+                    // CitedBy.md:19, CommentCitedByEmpty.md:7-9, PostOpinions.md:25,
+                    // CommentOpinionsEmpty.md:7-9: the line alone, calm, never the error colour.
                     EmptyState(
                         testTag = "${testTag}_empty",
                         modifier = Modifier.fillMaxWidth(),
-                        title = stringResource(R.string.content_cited_by_empty),
+                        title = empty,
                         node = node?.div("empty")?.keyed("empty"),
                     )
                 }
-                else -> LazyColumn(Modifier.fillMaxWidth()) {
-                    itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
-                        CitationRow(row, index, onDismiss, onOpenPost, node, testTag)
-                    }
-                }
+                else -> LazyColumn(Modifier.fillMaxWidth()) { list(rows) }
             }
         }
     }

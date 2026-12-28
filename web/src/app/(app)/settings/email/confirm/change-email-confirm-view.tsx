@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/settings-api";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { formFaultLine, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { usePageVisible } from "@/lib/ui/page-visibility";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { FormTextField } from "@/lib/ui2/form-fields";
@@ -38,12 +39,11 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NOT_A_RETRY_LIMIT_LINE, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changeEmail" };
 const node = (tail: string) => part(NODE, tail);
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_DISABLED =
   "Too many tries — for safety we have disabled your current code. Resend sends a fresh one.";
 const RAN_OUT =
@@ -52,13 +52,6 @@ const TAKEN =
   "That address now belongs to another account. Your email stays as it is — if the address frees up before the change runs out, confirming again applies it.";
 
 /** The Resend snackbar, by which sides were owed before the press. */
-/**
- * `Cancel the change` refused by the server for anything but a limit: the
- * house form, `Try again.` included (ChangeEmailConfirm.md:58; jakob 2026-12-16,
- * points 8 and 22).
- */
-export const CANCEL_REFUSED = NOT_THROUGH;
-
 export function resendMessage(email: string, pending: PendingEmailChange): string {
   const codeOwed = pending.requiresCode && !pending.codeConfirmed;
   const linkOwed = !pending.linkConfirmed;
@@ -151,7 +144,7 @@ export function ChangeEmailConfirmView() {
     if (hasCode(outcome, "EMAIL_CHANGE_CODE_DISABLED")) {
       setFieldError({ kind: "disabled", line: CODE_DISABLED });
     } else if (hasCode(outcome, "VERIFICATION_TOKEN_INVALID")) {
-      setFieldError({ kind: "wrong", line: WRONG_CODE });
+      setFieldError({ kind: "wrong", line: WRONG_CODE_LINE });
     } else if (hasCode(outcome, "EMAIL_CHANGE_EXPIRED")) {
       setFault(RAN_OUT);
     } else if (hasCode(outcome, "EMAIL_IN_USE")) {
@@ -159,7 +152,7 @@ export function ChangeEmailConfirmView() {
     } else if (hasCode(outcome, "RATE_LIMITED")) {
       setFault(RATE_LIMITED_LINE);
     } else {
-      setFault(outcome.kind === "failed" ? NO_ANSWER : NOT_THROUGH);
+      setFault(formFaultLine(outcome));
     }
   };
 
@@ -178,16 +171,15 @@ export function ChangeEmailConfirmView() {
       return;
     }
     // ChangeEmailConfirm.md:48, :50 — the mail limit and the offline answer
-    // each stand as the line above Confirm the code, never a snackbar.
+    // each stand as the line above Confirm the code, never a snackbar; a refusal
+    // with no line of its own stands there too (NetworkError.md:5, :79).
     if (hasCode(outcome, "RATE_LIMITED")) {
       setFault(NOT_A_RETRY_LIMIT_LINE);
     } else if (hasCode(outcome, "NOT_FOUND")) {
       // The change ended elsewhere; the settings row says how.
       router.replace("/settings");
-    } else if (outcome.kind === "failed") {
-      setFault(NO_ANSWER);
     } else {
-      setSnackbar(NO_ANSWER);
+      setFault(formFaultLine(outcome));
     }
   };
 
@@ -207,13 +199,7 @@ export function ChangeEmailConfirmView() {
     // jakob 2026-12-15 and 2026-12-16, point 8): offline, Resend's offline
     // line; the server's RATE_LIMITED, the limit sentence where Resend's limit
     // line stands; any other refusal, `That didn't go through. Try again.`.
-    if (outcome.kind === "failed") {
-      setFault(NO_ANSWER);
-    } else if (hasCode(outcome, "RATE_LIMITED")) {
-      setFault(NOT_A_RETRY_LIMIT_LINE);
-    } else {
-      setFault(CANCEL_REFUSED);
-    }
+    setFault(hasCode(outcome, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : formFaultLine(outcome));
   };
 
   const side = (landed: boolean) => (landed ? "confirmed" : "still waiting");

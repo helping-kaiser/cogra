@@ -11,8 +11,8 @@ import com.cogra.domain.Outcome
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.feed.FeedViewer
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.store.onAccountLeft
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -108,15 +108,7 @@ class TraceSession() {
         tokens: TokenStore,
         @ApplicationScope scope: CoroutineScope,
     ) : this() {
-        // Signing IN clears nothing, as in `RegistrationFlow`.
-        scope.launch {
-            var current: String? = null
-            tokens.tokens.collect { pair ->
-                val previous = current
-                current = pair?.accountId
-                if (previous != null && current != previous) forget()
-            }
-        }
+        scope.onAccountLeft(tokens) { forget() }
     }
 
     private val held = LinkedHashMap<String, TraceHeld>()

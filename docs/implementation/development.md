@@ -466,19 +466,30 @@ cargo run -p api --bin account -- delete <handle|id> --cause <rules|legal>  # a 
 ```
 
 Each act can be repeated. `freeze` on a held account and `release-hold`
-without a hold change nothing and exit with an error. The output names
-the handle, the id, the states with their times, and a confirmed
+on an account that is not frozen change nothing and exit with an error;
+`release-hold` on an ordinary freeze answers `unchanged`. The output
+names the handle, the id, the states with their times, and a confirmed
 deletion's date if one is running.
 
 `delete` prints what it will do, that it cannot be undone, and that
 CoGra loses the holder's mail address with it, so anything they must be
-told is sent first. It then reads the account's full handle from
-standard input, and deletes only if that is what was typed; there is no
-flag that skips it, and a container needs its input attached
-(`exec -i`). Deleting again changes nothing and is no error. **Do not use
-it before the released web and Android clients know the removal agent
-`PLATFORM`**: an older one tells readers that the author removed the
-posts.
+told is sent first. Its question names the account by handle and id. It
+reads the account's full handle from standard input, and deletes only if
+that is what was typed; there is no flag that skips it. An input that
+ends before any answer, and five minutes without one, end the command
+with an error and nothing changed. A container needs its input attached
+(`exec -i`).
+
+Deleting again changes nothing and is no error, as long as the account is
+still found: by its id always, by its handle only until the deletion is
+finished. The handle is redacted then: the command answers
+`no such account` with an error, or finds whoever has taken the freed
+handle since. So copy the id from the first line, and use it for `show`
+and every later act.
+
+**Do not use `delete` before the released web and Android clients know
+the removal agent `PLATFORM`**: an older one tells readers that the
+author removed the posts.
 
 The command never migrates, `show` included. Before it reads or writes
 an account it compares the database's applied migrations with the ones

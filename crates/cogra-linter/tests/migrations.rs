@@ -25,26 +25,7 @@ use std::sync::OnceLock;
 use cogra_linter::{Adoption, Migration, OwnerId, ProfileId, ProfileStatus, migrate};
 
 mod common;
-use common::track;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption_text() -> &'static str {
-    static LOADED: OnceLock<String> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        std::fs::read_to_string(root().join("corpus-adoption.toml"))
-            .expect("the adoption data is readable")
-    })
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+use common::{adoption, adoption_text, root, track};
 
 /// The ruled adoption with the module profile alone put back where it
 /// entered from (´dec:lint:staged-profiles´).

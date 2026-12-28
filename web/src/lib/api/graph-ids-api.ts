@@ -17,10 +17,21 @@ import { failed, fetchOutcome, success, type Outcome } from "./outcome";
 export type GraphIds = ReadonlyMap<string, string>;
 
 /**
+ * Nothing answers for an id: neither content nor a person. Its own class, so a
+ * surface can tell an answered "there is no such node" from no answer at all.
+ */
+export class UnresolvedNode extends Error {
+  constructor(readonly nodeId: string) {
+    super(`no graph identifier for node ${nodeId}`);
+    this.name = "UnresolvedNode";
+  }
+}
+
+/**
  * Reads the L1 identifier of every node in `ids`. Content first, in one
  * batch; whatever that leaves unresolved is read as a person. An id that
- * resolves to neither fails the whole read: an act toward a node the
- * device cannot name is an act it cannot check.
+ * resolves to neither fails the whole read (`UnresolvedNode`): an act
+ * toward a node the device cannot name is an act it cannot check.
  */
 export async function fetchGraphIds(
   client: ApolloClient,
@@ -51,7 +62,7 @@ export async function fetchGraphIds(
     );
     if (person.kind !== "success") return person;
     const graphId = person.value.user?.graphId ?? null;
-    if (graphId === null) return failed(new Error(`no graph identifier for node ${id}`));
+    if (graphId === null) return failed(new UnresolvedNode(id));
     found.set(id, graphId);
   }
   return success(found);

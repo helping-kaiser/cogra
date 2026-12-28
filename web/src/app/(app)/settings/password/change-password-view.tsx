@@ -21,25 +21,21 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { hasCode } from "@/lib/api/outcome";
 import { changePassword, fetchSettingsAccount } from "@/lib/api/settings-api";
+import { BREACHED, LENGTH_LINES, PASSWORD_HINT } from "@/lib/onboarding/password-lines";
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { formFaultLine } from "@/lib/ui/error-messages";
 import { FormPasswordField } from "@/lib/ui2/form-fields";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { WaitingCommit } from "@/lib/ui2/waiting-commit";
 
-import { NO_ANSWER, NOT_THROUGH, RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { RATE_LIMITED_LINE, TaskPage } from "@/lib/ui2/task-page";
 
 const NODE: DataNode = { path: "changePassword" };
 
-const LENGTH_LINES = {
-  short: "A password is at least 12 characters.",
-  long: "A password is at most 128 characters.",
-} as const;
 const WRONG_CURRENT = "That password isn't right.";
-const BREACHED = "That password has turned up in a data breach — pick another one.";
 
 export function ChangePasswordView() {
   const client = useApolloClient();
@@ -98,7 +94,7 @@ export function ChangePasswordView() {
     else if (hasCode(outcome, "WEAK_PASSWORD")) setNextError({ kind: "breach", line: BREACHED });
     else if (hasCode(outcome, "RATE_LIMITED")) setFault(RATE_LIMITED_LINE);
     // ChangePassword.md:37 / :39 — an INTERNAL on the errors array was answered.
-    else setFault(outcome.kind === "failed" ? (answeredFaultLine(outcome.cause) ?? NO_ANSWER) : NOT_THROUGH);
+    else setFault(formFaultLine(outcome));
   };
 
   return (
@@ -129,7 +125,7 @@ export function ChangePasswordView() {
             onChange={onNext}
             autoComplete="new-password"
             enterKeyHint="next"
-            hint="At least 12 characters."
+            hint={PASSWORD_HINT}
             error={nextError?.line ?? null}
             node={part(NODE, "password")}
           />

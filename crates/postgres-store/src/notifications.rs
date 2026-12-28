@@ -610,7 +610,7 @@ pub async fn mark_read(
 }
 
 /// Every row addressed to `viewer`, hidden actors' included, newest
-/// first — the unfiltered read tests and repair tools use.
+/// first. Only tests read it.
 pub async fn all_for(pool: &PgPool, viewer: Uuid) -> Result<Vec<Notification>, sqlx::Error> {
     sqlx::query_as!(
         Notification,

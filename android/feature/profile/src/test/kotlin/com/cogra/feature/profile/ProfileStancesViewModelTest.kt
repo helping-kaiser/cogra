@@ -4,17 +4,15 @@
 
 package com.cogra.feature.profile
 
-import com.cogra.domain.AccountState
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.ProfileView
-import com.cogra.domain.UserProfile
 import com.cogra.domain.stance.HeldOpinion
 import com.cogra.domain.stance.OpinionDirection
 import com.cogra.domain.stance.OpinionHolder
 import com.cogra.domain.stance.StancePair
-import com.cogra.domain.testing.ThrowingAccountRepository
+import com.cogra.domain.testing.ScriptedAccount
 import com.cogra.domain.testing.ThrowingProfileRepository
 import com.cogra.domain.testing.testProfile
 import com.google.common.truth.Truth.assertThat
@@ -50,12 +48,6 @@ class ProfileStancesViewModelTest {
             asked += actorId to direction
             return sets[direction] ?: Outcome.Success(emptyList())
         }
-    }
-
-    private class ScriptedAccount : ThrowingAccountRepository() {
-        var profile: UserProfile? = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, null)
-
-        override suspend fun me(): Outcome<UserProfile?> = Outcome.Success(profile)
     }
 
     private val profiles = ScriptedProfiles()

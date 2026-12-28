@@ -44,6 +44,7 @@ import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.handleValid
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.settings.SettingsRepository
@@ -63,8 +64,10 @@ data class ChangeHandleUiState(
     val pressed: Boolean = false,
     val dialogOpen: Boolean = false,
     val inFlight: Boolean = false,
-    /** No answer reached the device: the line stands in the dialog and `Change it` reads `Retry`. */
+    /** The change did not go through: its line stands in the dialog and `Change it` reads `Retry`. */
     val dialogFault: Boolean = false,
+    /** The fault was an answer: `That didn't go through. Try again.` (ChangeHandleConfirm.md:41). */
+    val dialogRefused: Boolean = false,
     /** The handle the change landed on — the route's cue to return. */
     val changedTo: String? = null,
 ) {
@@ -105,21 +108,23 @@ class ChangeHandleViewModel @Inject constructor(
             _state.update { it.copy(pressed = true, error = R.string.change_handle_malformed) }
             return
         }
-        _state.update { it.copy(pressed = true, error = null, dialogOpen = true, dialogFault = false) }
+        _state.update {
+            it.copy(pressed = true, error = null, dialogOpen = true, dialogFault = false, dialogRefused = false)
+        }
     }
 
     /** Keep it, the scrim, Back: closes onto the form, the handle still typed — never while in flight. */
     fun onKeep() {
         if (_state.value.inFlight) return
-        _state.update { it.copy(dialogOpen = false, dialogFault = false) }
+        _state.update { it.copy(dialogOpen = false, dialogFault = false, dialogRefused = false) }
     }
 
     fun onChangeIt() {
         val s = _state.value
         if (s.inFlight) return
-        _state.update { it.copy(inFlight = true, dialogFault = false) }
+        _state.update { it.copy(inFlight = true, dialogFault = false, dialogRefused = false) }
         viewModelScope.launch {
-            val outcome = account.changeHandle(s.handle)
+            val outcome = account.changeHandle(s.handle).faultAsAnswer()
             _state.update {
                 when {
                     outcome is Outcome.Success -> it.copy(inFlight = false, dialogOpen = false, changedTo = s.handle)
@@ -127,14 +132,19 @@ class ChangeHandleViewModel @Inject constructor(
                     // 053.8: the dialog closes onto the form, the field saying why.
                     outcome.refusedWith(ErrorCode.HANDLE_TAKEN) ->
                         it.copy(inFlight = false, dialogOpen = false, error = R.string.change_handle_taken)
-                    outcome.refusedWith(ErrorCode.BAD_INPUT) ->
+                    outcome.malformedHandle() ->
                         it.copy(inFlight = false, dialogOpen = false, error = R.string.change_handle_malformed)
-                    else -> it.copy(inFlight = false, dialogFault = true)
+                    // ChangeHandleConfirm.md:41: a refusal of the whole change stays in the dialog.
+                    else -> it.copy(inFlight = false, dialogFault = true, dialogRefused = true)
                 }
             }
         }
     }
 }
+
+/** The refusal that names the handle: the field's own format line. One naming no field refuses the change. */
+private fun Outcome<*>.malformedHandle(): Boolean =
+    this is Outcome.Refused && errors.any { it.code == ErrorCode.BAD_INPUT && !it.field.isNullOrEmpty() }
 
 private val Page = DataNode("changeHandle")
 
@@ -252,7 +262,7 @@ private fun ChangeHandleConfirm(
         onScrimPress = { if (!state.inFlight) onKeep() },
         node = dialog,
         titleFocus = titleFocus,
-        extra = { if (state.dialogFault) HandleDialogFault() },
+        extra = { if (state.dialogFault) HandleDialogFault(state.dialogRefused) },
         actions = {
             CograButton(
                 text = stringResource(
@@ -275,11 +285,11 @@ private fun ChangeHandleConfirm(
     )
 }
 
-/** With no answer, the dialog's own fault line, under the cost said unsoftened (it answers in itself, K1). */
+/** The dialog's own fault line, by what answered, under the cost said unsoftened (it answers in itself, K1). */
 @Composable
-private fun HandleDialogFault() {
+private fun HandleDialogFault(refused: Boolean) {
     Text(
-        text = stringResource(R.string.network_error),
+        text = stringResource(if (refused) R.string.settings_not_through else R.string.network_error),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier

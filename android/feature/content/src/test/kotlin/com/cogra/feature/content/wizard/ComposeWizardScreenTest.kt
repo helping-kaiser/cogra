@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.core.designsystem.v2.token.Cogra2PreviewTheme
 import com.cogra.core.designsystem.v2.token.MediaShape
 import com.cogra.crypto.ActorKey
@@ -1188,6 +1189,41 @@ class ComposeWizardScreenTest {
         assertThat(signs).isEqualTo(2)
     }
 
+    // NetworkError.md:43.
+    @Test
+    fun anUnverifiedMailStandsItsLineWithRetryInTheCommitsPlace() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.UnverifiedEmail)) }
+        compose.onNodeWithTag("wizard_seal_unverified_email")
+            .assertTextEquals("Verify your email first — the link is in your inbox.")
+        compose.onNodeWithTag("wizard_sign").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_retry").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
+    // copy-voice, Faults by code, RATE_LIMITED: the line above the commit, "The submit stays."
+    @Test
+    fun aRateLimitStandsItsLineAboveTheCommitWithNoRetry() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.Limited)) }
+        compose.onNodeWithTag("wizard_seal_limited")
+            .assertTextEquals("Limit reached for now. Try again in a little while.")
+        compose.onNodeWithTag("wizard_retry").assertDoesNotExist()
+        val line = compose.onNodeWithTag("wizard_seal_limited").fetchSemanticsNode().boundsInRoot
+        val commit = compose.onNodeWithTag("wizard_sign").fetchSemanticsNode().boundsInRoot
+        assertThat(line.bottom).isAtMost(commit.top)
+        compose.onNodeWithTag("wizard_sign").assertTextEquals("Sign and publish").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
+    // NetworkError.md:37-41.
+    @Test
+    fun anAnsweredRefusalStandsItsOwnLineWithRetryInTheCommitsPlace() {
+        compose.setContent { Wizard(words.copy(body = "x", step = WizardStep.Seal, fault = SealFault.NotThrough)) }
+        compose.onNodeWithTag("wizard_seal_not_through").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("wizard_sign").assertDoesNotExist()
+        compose.onNodeWithTag("wizard_retry").performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
     @Test
     fun aRefusedCitationIsSaidOnItsOwnRowWithRemoveIt() {
         val seal = sealWithTwoCitations().copy(fault = SealFault.Row("u1"))
@@ -1774,10 +1810,10 @@ class ComposeWizardScreenTest {
 
     @Test
     fun theRunningTimeIsWrittenTheWayTheBoardWritesIt() {
-        assertThat(formatDuration(42_000)).isEqualTo("0:42")
-        assertThat(formatDuration(95_000)).isEqualTo("1:35")
+        assertThat(formatRunningTime(42_000)).isEqualTo("0:42")
+        assertThat(formatRunningTime(95_000)).isEqualTo("1:35")
         // No duration cap, so an hour is a case rather than an accident.
-        assertThat(formatDuration(3_725_000)).isEqualTo("1:02:05")
+        assertThat(formatRunningTime(3_725_000)).isEqualTo("1:02:05")
     }
 }
 

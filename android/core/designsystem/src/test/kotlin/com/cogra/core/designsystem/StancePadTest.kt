@@ -47,6 +47,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -483,7 +484,7 @@ class StancePadTest {
     fun aWaitNotStartedByAHoldSaysSigningUnderTheFacePast200ms() {
         compose.mainClock.autoAdvance = false
         show(StanceControlState(standing = heldStanding, busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_row").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_row").assertTextEquals("Signing…")
@@ -1090,7 +1091,7 @@ class StancePadTest {
     fun setWaitsWithoutDimmingAndReadsSettingPast200ms() {
         compose.mainClock.autoAdvance = false
         show(open.copy(busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Set").assertIsEnabled()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Setting…").assertIsEnabled().performClick()
@@ -1107,6 +1108,14 @@ class StancePadTest {
         val fault = compose.onNodeWithTag("${TAG}_stance_failed").fetchSemanticsNode().boundsInRoot
         val set = compose.onNodeWithTag("${TAG}_stance_set").fetchSemanticsNode().boundsInRoot
         assertThat(fault.bottom).isAtMost(set.top)
+    }
+
+    // PadFailed.md:5: an answered refusal has its own words, everything else as it was.
+    @Test
+    fun aSigningTheServerAnsweredSaysItDidNotGoThrough() {
+        show(open.copy(failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_stance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Retry")
     }
 
     /** PadFailed's fault line is the master's `TransportError`: body-medium, never body-small. */
@@ -1472,12 +1481,65 @@ class StancePadTest {
         assertThat(typedPick("Infinity")).isNull()
     }
 
+    /** The alternates on typed values over a [state] the test moves, whose holder keeps its own pick. */
+    private fun showEntry(state: () -> StanceControlState) {
+        compose.setContent {
+            StanceControl(
+                state = state(),
+                onHoldDefault = {}, onOpenPad = {}, onPick = { picks += it },
+                onCommit = {}, onDismissPad = {}, onOpenAlternates = {},
+                onOpenSeverance = {}, onConfirmSeverance = {}, onDismissSeverance = {},
+                onConfirmationShown = {},
+                testTagPrefix = TAG,
+            )
+        }
+    }
+
+    // NetworkError.md:11 "nothing free to change"; PadFailed.md:71 "the dialog stays up at the pick".
+    @Test
+    fun aTypedFieldShowsTheSigningPickTakesNothingAndIsFreeAgainAfterAFault() {
+        val signs = alternates.copy(pick = StancePoint(0.2, 0.1), inputMode = StanceInputSurface.ENTRY)
+        var state by mutableStateOf(signs)
+        showEntry { state }
+        val field = compose.onNodeWithTag("${TAG}_stance_entry_directed")
+        // Still focused, and holding a text that is not the pick.
+        field.performClick().performTextReplacement("0.7")
+        field.assertTextContains("0.7")
+
+        state = signs.copy(busy = true)
+        compose.waitForIdle()
+        field.assertTextContains("0.20")
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetText))
+        picks.clear()
+
+        state = signs.copy(failed = true)
+        compose.waitForIdle()
+        field.assertTextContains("0.20")
+        assertThat(picks).isEmpty()
+        field.performTextReplacement("0.4")
+        assertThat(picks).containsExactly(StancePoint(0.4, 0.1))
+    }
+
+    @Test
+    fun theSlidersTakeNothingWhileThePickSignsAndAreFreeAgainAfterAFault() {
+        var state by mutableStateOf(alternates.copy(busy = true))
+        showEntry { state }
+        val slider = compose.onNodeWithTag("${TAG}_stance_slider_directed")
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.7f) }
+        assertThat(picks).isEmpty()
+
+        state = alternates.copy(failed = true)
+        compose.waitForIdle()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.7f) }
+        assertThat(picks).containsExactly(StancePoint(0.7, 0.1))
+    }
+
     // PadFailed.md (round 21): the alternates' commit waits as Set does.
     @Test
     fun theAlternatesCommitReadsSigningPast200msInertNeverDimmed() {
         compose.mainClock.autoAdvance = false
         show(alternates.copy(standing = heldStanding, busy = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Sign it").assertIsEnabled()
         compose.mainClock.advanceTimeBy(100)
         compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Signing…").assertIsEnabled().performClick()
@@ -1496,6 +1558,14 @@ class StancePadTest {
         assertThat(committed).isEqualTo(1)
         compose.onNodeWithTag("${TAG}_stance_cancel").assertExists()
         compose.onNodeWithTag("${TAG}_stance_sever").assertExists()
+    }
+
+    // PadFailed.md:73.
+    @Test
+    fun anAlternatesSigningTheServerAnsweredSaysItDidNotGoThrough() {
+        show(alternates.copy(standing = heldStanding, failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_stance_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_stance_set").assertTextEquals("Retry")
     }
 
     /** The alternates' fault is the same `TransportError` (StanceAlternates.jsx:425): body-medium. */

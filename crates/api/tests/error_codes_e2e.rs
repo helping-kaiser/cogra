@@ -15,7 +15,6 @@
 //! limiter scope (it is author-bounded, signs and mails nothing) and is
 //! not member-gated (it acts on nothing; api-spec.md "Authentication").
 
-use api::ratelimit::RateLimitConfig;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use chrono::{Duration, Utc};
@@ -38,10 +37,6 @@ const REGISTER: &str = "mutation($input: RegisterInput!) {
 
 fn first_error(data: &Value, operation: &str) -> Value {
     data[operation]["userErrors"][0].clone()
-}
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
 }
 
 /// An invite link from the given member.
@@ -78,7 +73,7 @@ fn registration(link: &str, handle: &str, email: &str) -> Value {
 /// ´claim:auth:a-spent-reset-token-is-refused-at-the-token´
 #[sqlx::test(migrations = "../../migrations")]
 async fn confirm_password_reset_with_a_spent_token_is_reset_token_invalid(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("forgetful", "forgetful@example.com").await;
     rig.gql(
         None,
@@ -113,7 +108,7 @@ async fn confirm_password_reset_with_a_spent_token_is_reset_token_invalid(pool: 
 /// ´claim:auth:an-expired-reset-token-is-refused-at-the-token´
 #[sqlx::test(migrations = "../../migrations")]
 async fn confirm_password_reset_with_an_expired_token_is_reset_token_invalid(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("late", "late@example.com").await;
     let secret = api::auth::new_secret();
     postgres_store::auth::create_password_reset(
@@ -155,7 +150,7 @@ async fn confirm_password_reset_with_an_expired_token_is_reset_token_invalid(poo
 /// ´claim:relay:a-collected-staged-write-refuses-as-expired´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_staged_write_past_gc_is_staged_write_expired(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, key) = rig.seed_member("slow", "slow@example.com").await;
     let token = rig.log_in("slow@example.com").await;
     let prepared = rig
@@ -241,7 +236,7 @@ async fn a_staged_write_past_gc_is_staged_write_expired(pool: PgPool) {
 /// ´claim:relay:an-approval-refusal-names-its-approvals-entry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_refusal_names_its_approvals_entry(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("eager", "eager@example.com").await;
     let token = rig.log_in("eager@example.com").await;
     let prepared = rig
@@ -283,7 +278,7 @@ async fn an_approval_refusal_names_its_approvals_entry(pool: PgPool) {
 /// ´claim:onboarding:a-dead-link-is-refused-at-the-wire´
 #[sqlx::test(migrations = "../../migrations")]
 async fn registering_through_an_unknown_link_is_invite_unusable(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let data = rig
         .gql(
             None,
@@ -310,7 +305,7 @@ async fn registering_through_an_unknown_link_is_invite_unusable(pool: PgPool) {
 /// ´claim:onboarding:a-held-handle-is-refused-at-the-wire´
 #[sqlx::test(migrations = "../../migrations")]
 async fn registering_a_held_handle_is_handle_taken(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("taken", "holder@example.com").await;
     let token = rig.log_in("holder@example.com").await;
     let link = invite_link(&rig, &token).await;
@@ -334,7 +329,7 @@ async fn registering_a_held_handle_is_handle_taken(pool: PgPool) {
 /// ´claim:onboarding:a-bound-key-is-refused-at-the-wire´
 #[sqlx::test(migrations = "../../migrations")]
 async fn attaching_a_bound_key_is_actor_key_in_use(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, member_key): (Uuid, ActorKey) =
         rig.seed_member("keyholder", "keyholder@example.com").await;
     let token = rig.log_in("keyholder@example.com").await;
@@ -377,7 +372,7 @@ async fn attaching_a_bound_key_is_actor_key_in_use(pool: PgPool) {
 /// ´claim:server:a-store-fault-collapses-to-internal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_store_fault_reaches_the_wire_as_internal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.pool.close().await;
     for query in [
         format!("{{ post(id: \"{}\") {{ id }} }}", Uuid::new_v4()),
@@ -402,7 +397,7 @@ async fn a_store_fault_reaches_the_wire_as_internal(pool: PgPool) {
 /// ´claim:server:a-declared-code-passes-the-collapse´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_declared_code_passes_the_internal_collapse(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let answer = rig
         .gql_raw(
             None,
@@ -450,7 +445,7 @@ async fn assert_bad_input(rig: &WireRig, token: Option<&str>, query: &str, messa
 /// ´claim:server:a-malformed-cursor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_malformed_cursor_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for query in [
         r#"{ records(after: "not a cursor") { edges { cursor } } }"#,
         r#"{ posts(before: "not a cursor", last: 1) { edges { cursor } } }"#,
@@ -468,7 +463,7 @@ async fn a_malformed_cursor_is_bad_input(pool: PgPool) {
 /// ´claim:server:out-of-bounds-page-arguments-are-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn out_of_bounds_page_arguments_are_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for (query, message) in [
         (
             "{ records(first: 101) { edges { cursor } } }",
@@ -495,7 +490,7 @@ async fn out_of_bounds_page_arguments_are_bad_input(pool: PgPool) {
 /// ´claim:server:an-out-of-bounds-list-limit-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_out_of_bounds_list_limit_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     assert_bad_input(
         &rig,
         None,
@@ -512,7 +507,7 @@ async fn an_out_of_bounds_list_limit_is_bad_input(pool: PgPool) {
 /// ´claim:server:too-many-ids-per-lookup-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn too_many_ids_per_lookup_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ids: Vec<String> = (0..101)
         .map(|_| format!("\"{}\"", Uuid::new_v4()))
         .collect();
@@ -527,7 +522,7 @@ async fn too_many_ids_per_lookup_is_bad_input(pool: PgPool) {
 /// ´claim:server:an-actor-lookup-takes-exactly-one-key´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_actor_lookup_takes_exactly_one_key(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let id = Uuid::new_v4();
     for query in [
         "{ user { id } }".to_string(),
@@ -546,7 +541,7 @@ async fn an_actor_lookup_takes_exactly_one_key(pool: PgPool) {
 /// ´claim:server:an-unparsable-argument-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unparsable_argument_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     assert_bad_input(&rig, None, r#"{ post(id: "not-a-uuid") { id } }"#, "UUID").await;
 
     rig.seed_member("caller", "caller@example.com").await;
@@ -576,7 +571,7 @@ async fn an_unparsable_argument_is_bad_input(pool: PgPool) {
 /// ´claim:profile:a-diverged-chain-is-collapsed-to-internal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_diverged_mirror_surfaces_as_internal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("unanchored", "unanchored@example.com")
         .await;
     let token = rig.log_in("unanchored@example.com").await;

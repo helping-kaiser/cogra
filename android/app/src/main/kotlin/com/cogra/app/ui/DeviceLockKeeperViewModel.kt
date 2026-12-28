@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.cogra.domain.identity.DeviceLock
 import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,8 +44,9 @@ class DeviceLockKeeperViewModel @Inject constructor(
     private suspend fun quietly(block: suspend () -> Unit) {
         try {
             block()
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // the next start tries again
+            CograLog.w("DeviceLockKeeper") { "a start's lock upkeep did not finish: ${e.faultClasses()}" }
         }
     }
 }

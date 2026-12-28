@@ -13,7 +13,7 @@
 // - SENSITIVE to a post and a comment whose body is veiled. Off, the feed
 //   admits none (FeedSheet.md:35); on, they stand veiled the Settings way.
 // - REMOVED to a post and a comment whose payload went — keyed on the node's
-//   own `removal` first ([PostView.removed]). Off, the feed admits none; on,
+//   own `removal` first ([PostView.payloadRemoved]). Off, the feed admits none; on,
 //   each stands as its mark.
 // A person and a topic carry none of these, so no chip here cuts them.
 //
@@ -30,6 +30,7 @@ import com.cogra.domain.feed.FeedFilter
 import com.cogra.domain.feed.FeedForm
 import com.cogra.domain.removal.admitsRemoved
 import com.cogra.domain.removal.marked
+import com.cogra.domain.removal.payloadRemoved
 
 /** The form a body takes: a clip anywhere is video, pictures photos, none text. */
 internal fun formOf(attachments: List<MediaAssetView>): FeedForm = when {
@@ -41,10 +42,10 @@ internal fun formOf(attachments: List<MediaAssetView>): FeedForm = when {
 /** Whether this filter admits the hydrated [card] (CD-4). */
 internal fun FeedFilter.admits(card: FeedCard): Boolean = when (card) {
     is FeedCard.Post -> admitsRemoved(card.post) && card.post.run {
-        admitsBody(removed, isSensitive(content, description, attachmentsStatus), attachments)
+        admitsBody(payloadRemoved, isSensitive(content, description, attachmentsStatus), attachments)
     }
     is FeedCard.Comment -> admitsRemoved(card.comment) && card.comment.run {
-        admitsBody(removed, isSensitive(content, null, attachmentsStatus), attachments)
+        admitsBody(payloadRemoved, isSensitive(content, null, attachmentsStatus), attachments)
     }
     is FeedCard.Person, is FeedCard.Tag -> true
 }

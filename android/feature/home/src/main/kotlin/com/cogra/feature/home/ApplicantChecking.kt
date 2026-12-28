@@ -1,16 +1,9 @@
 package com.cogra.feature.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import com.cogra.core.designsystem.v2.atom.LoadingState
-import kotlinx.coroutines.delay
-
-/** How long the applicant's check may go unanswered before `Loading…` stands for it. */
-internal const val CHECKING_AFTER_MS = 200L
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
+import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 
 /**
  * The applicant's progress, not yet read: M3's ladder and nothing else
@@ -23,10 +16,5 @@ internal const val CHECKING_AFTER_MS = 200L
  */
 @Composable
 internal fun ApplicantChecking() {
-    var late by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(CHECKING_AFTER_MS)
-        late = true
-    }
-    if (late) LoadingState(testTag = "home_status_loading")
+    if (rememberWaitedPast(active = true, millis = PARTICIPLE_DELAY_MS)) LoadingState(testTag = "home_status_loading")
 }

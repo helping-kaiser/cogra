@@ -15,16 +15,8 @@ use std::sync::OnceLock;
 use cogra_linter::registers::{Freshness, Register, RegisterScope, Scope, compare, regenerate_all};
 use cogra_linter::{Adoption, Asset, OwnerId, ProfileId, Run, migrate};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+mod common;
+use common::{adoption, root};
 
 /// The whole corpus, checked once: the generator's input is a completed run.
 fn run() -> &'static Run {

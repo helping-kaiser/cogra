@@ -59,7 +59,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { useNameFit } from "@/lib/ui/name-fit";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
-import { REDACTED_ACTOR_NAME } from "@/lib/ui2/content-row";
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { nameInText } from "./names";
 import { ladderAge } from "./timestamp";
 import { WRITTEN } from "./written";

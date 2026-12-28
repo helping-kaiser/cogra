@@ -13,15 +13,6 @@ export function formatConfidence(value: number): string {
   return value.toFixed(2);
 }
 
-/**
- * The pair as the eye scans it on a revealed chip: `+0.40 · 0.90`. The
- * separator is a divider, not a word — `formatTagParamWords` is what a
- * screen reader gets instead (the stance readout's own split, §8.3).
- */
-export function formatTagParams(relevance: number, confidence: number): string {
-  return `${formatDimension(relevance)} · ${formatConfidence(confidence)}`;
-}
-
 /** The same two values with their axes named, for a reader without the row. */
 export function formatTagParamWords(relevance: number, confidence: number): string {
   return `relevance ${formatDimension(relevance)}, confidence ${formatConfidence(confidence)}`;
@@ -37,10 +28,6 @@ export function formatTagParamWords(relevance: number, confidence: number): stri
  * not exist. A citation's pair carries a sign on both axes
  * (`formatStancePair`), and a reader who can tell the two apart at a glance
  * is being told the truth about which family they are looking at.
- *
- * The separator is the sheet's own `/`, where the chip's revealed pair uses
- * `·`: the row stacks the pair under a face and the slash is what the master
- * draws there.
  */
 export function formatTagPair(relevance: number, confidence: number): string {
   return `${formatDimension(relevance)} / ${formatConfidence(confidence)}`;

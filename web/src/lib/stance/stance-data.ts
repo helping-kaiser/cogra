@@ -141,9 +141,10 @@ export type BorrowedStance = {
 export type StanceCommit = {
   readonly records: number;
   /**
-   * The kept batch that landed, when it is not the one asked: a changed
-   * batch's Retry found the first batch landing, and only that batch was
-   * signed (KeptPicksSeal.md:31, "the count of the batch" is the one taken).
+   * What landed instead, where nothing was signed for the gesture asked: a
+   * Retry found the first batch landing, and only that batch was signed
+   * (KeptPicksSeal.md:31, "the count of the batch" is the one taken;
+   * PadFailed.md:57, "NEVER a second pick is signed").
    */
   readonly landed?: readonly KeptEntry[];
 };
