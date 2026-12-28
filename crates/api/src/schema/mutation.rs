@@ -2416,7 +2416,6 @@ impl Mutation {
             });
         }
         let hash = auth::hash_password(&input.new_password)?;
-        // The account was deleted while this ran, and its session with it.
         if !store::change_password(pool, v.user_id, v.session_id, &hash).await? {
             return Err(unauthenticated());
         }
