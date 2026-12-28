@@ -18,6 +18,7 @@
 // NOTHING IN HERE TAKES `error` COLOURING. A destructive item is drawn like the
 // rest; the confirmation it opens is where the weight belongs.
 
+import { useActSurface } from "@/lib/session/act-surface";
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon } from "@/lib/ui/icons";
 import { BottomSheet, SheetItem } from "./bottom-sheet";
@@ -109,6 +110,9 @@ export function OverflowTrigger({
  * The sheet a ⋮ opens: the rows and nothing else. Every row drops the sheet as
  * it acts — the sheet is the door, not the destination, so a dialog or sheet
  * the row opens is not opening behind a menu the reader has finished with.
+ *
+ * THE SHEET IS ITS OPENER'S (SignOutConfirm.md:39-43): it closes when another
+ * account signs in, and a row pressed before this tab hears of that does nothing.
  */
 export function MenuSheet({
   open,
@@ -128,6 +132,7 @@ export function MenuSheet({
   node?: DataNode;
   stacked?: boolean;
 }) {
+  const pressed = useActSurface(open, { close: onClose });
   return (
     <BottomSheet
       open={open}
@@ -147,6 +152,7 @@ export function MenuSheet({
             node={item.node}
             edge
             onSelect={() => {
+              if (pressed() === null) return;
               onClose();
               item.onSelect();
             }}
