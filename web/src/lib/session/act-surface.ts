@@ -89,7 +89,8 @@ export function useActSurface(
       opener.current = { by: account };
       return;
     }
-    if (opener.current.by === account) return;
+    // Signed out is no other account either; its screens leave by their own gate.
+    if (account === null || opener.current.by === account) return;
     changed.current = true;
     onChange();
   }, [open, account]);
