@@ -78,6 +78,14 @@ WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that w
 
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
 
+ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)
+
+ALWAYS a picture just added to the comment's edit is framed within the picked original, opened again in the same edit too, its new square taking the earlier export's place as the same added picture and never as a replacement of a published one (jakob 2026-12-28, answers 142, X25)
+
+ALWAYS every thumb of the strip is spoken as Picture N of M, the thumb on the stage by the platform's own selected state and no words of its own (round 90, X28, by the form of FeedGallery.md and ViewerPicture.md)
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)
+
 WHEN a picture the comment already holds is on the stage GIVEN it has not arrived 200ms after it was asked for -> replyCrop.loading reads Loading… centred on the stage AND NEVER a spinner or a skeleton appears (jakob 2026-12-28, P)
 
 WHEN a picture the comment already holds cannot be loaded GIVEN it is on the stage -> replyCrop.fault reads Can't reach the server — this picture can't load right now. in the failure voice, over an outlined replyCrop.fault.retry, centred on the stage (jakob 2026-12-28, P)

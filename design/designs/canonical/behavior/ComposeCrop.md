@@ -86,6 +86,12 @@ WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture 
 
 ALWAYS the line under the zoom slider reads One shape for the whole post.
 
+ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)
+
+ALWAYS every thumb of the strip is spoken as Picture N of M, the thumb on the stage by the platform's own selected state and no words of its own (round 90, X28, by the form of FeedGallery.md and ViewerPicture.md)
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)
+
 WHEN a picture the post already holds is on the stage GIVEN it has not arrived 200ms after it was asked for -> composeCrop.loading reads Loading… centred on the stage AND NEVER a spinner or a skeleton appears (jakob 2026-12-28, P)
 
 WHEN a picture the post already holds cannot be loaded GIVEN it is on the stage -> composeCrop.fault reads Can't reach the server — this picture can't load right now. in the failure voice, over an outlined composeCrop.fault.retry, centred on the stage (jakob 2026-12-28, P)

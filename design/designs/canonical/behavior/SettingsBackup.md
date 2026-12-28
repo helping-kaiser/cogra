@@ -45,3 +45,5 @@ ALWAYS Create a new recovery code stands disabled with no line above it and its 
 WHEN the first character is typed in Current recovery code -> Create a new recovery code wakes AND its spoken description Waiting for your current recovery code goes
 
 WHEN the new code is typed back on the code screen GIVEN the server refuses its backup with RATE_LIMITED -> the code screen reads Limit reached for now. Try again in a little while. above I've written it down, as RecoveryCode has it, AND the old backup stands exactly as it was AND the old code keeps working (jakob 2026-12-16, point 28)
+
+WHEN press Create a new recovery code in a browser GIVEN the attempt limit stops it -> the line Too many tries. Wait a little, then try again. stands above Create a new recovery code (jakob 2026-12-28, answers 142, X16)

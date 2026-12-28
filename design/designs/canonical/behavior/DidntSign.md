@@ -76,6 +76,10 @@ WHEN tap a kept pick's anchor GIVEN the kept picks' batch stands as a didntSign.
 
 ALWAYS a row reads Limit reached for now. in didntSign.unsigned.state and carries didntSign.unsigned.retry, in the place where a refused upload's row reads One picture didn't upload. with no didntSign.unsigned.retry, GIVEN the server stopped an upload of its act with RATE_LIMITED past the client's bounded re-sends after its seal was closed, a post's or any other act's (jakob 2026-12-17)
 
+ALWAYS a comment edit's row reads the edit's first words in didntSign.unsigned.name beside the comment glyph, and its kind and age in didntSign.unsigned.kind, as Edit · 5m (jakob 2026-12-28, answers 142, X13)
+
+WHEN the signing of the next edit of the same thing is pressed -> the older edit's didntSign.unsigned row leaves, whatever it reads AND NEVER it turns into a did-not-land card (jakob 2026-12-28, answers 142, X23)
+
 ALWAYS didntSign.unsigned.edit, Edit, stands in the place and the shape of didntSign.unsigned.retry, and never a Retry beside it, on an edit's or a reply's row GIVEN its surface was closed while it signed and signing it again cannot change the answer: the server refused a picture of it, a tag or a citation of it was refused, or the count the signing prepared differs from the count pressed on (jakob 2026-12-28, M)
 
 ALWAYS didntSign.unsigned.state reads, in the failure voice, the line the open surface would have read GIVEN didntSign.unsigned.edit stands on the row: One picture didn't upload. for a refused picture, That video didn't upload. for a refused clip, This tag didn't land. for a refused tag, This post didn't land, so it can't be cited. for a refused citation, This shouldn't have happened for any other refused act, and The count changed while you were editing — check it, then sign again. for an edit's changed count (jakob 2026-12-28, M)

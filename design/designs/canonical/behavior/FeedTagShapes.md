@@ -35,3 +35,7 @@ WHEN a guest taps feed.tagCard's face or its compose glyph -> the guest gate ope
 ALWAYS feed.tagCard's compose glyph wears the locked look, at the disabled opacity and still tappable GIVEN the reader is an applicant
 
 WHEN an applicant taps feed.tagCard's compose glyph -> the snackbar reads You can post once you're in. AND NEVER the composer opens
+
+ALWAYS no removed thing draws a mark on feed.tagCard, removed things living in the count alone (jakob 2026-12-28, answers 142, X17)
+
+ALWAYS feed.tagCard's row of marks shows three at most (jakob 2026-12-28, answers 142, X17)

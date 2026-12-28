@@ -136,7 +136,7 @@ WHEN press Sign the edit GIVEN the signing key is not on this device -> the key-
 
 WHEN press Sign the edit GIVEN the signing is refused by the write rule -> the notice You've reached the signing limit takes the commit's place AND the notice's fact ends Nothing was signed — your edit is still here. AND the way out under the notice reads Not now AND NEVER the notice says a draft is kept AND NEVER Retry appears
 
-WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND NEVER Retry appears
+WHEN the signing is refused for one staged citation GIVEN the cited post never landed -> that citation's row reads This post didn't land, so it can't be cited. followed by Remove it AND Sign the edit stays AND NEVER Retry appears
 
 WHEN the signing is refused for one staged tag GIVEN the tag never landed -> the line This tag didn't land. stands under the tags in the failure voice followed by Remove it AND Sign the edit stays AND NEVER Retry appears AND NEVER a reason is given AND NEVER the tag picker's name lines stand on the edit
 
@@ -195,6 +195,20 @@ ALWAYS the key notice says the standing card's own title and sentences, This acc
 ALWAYS the line under the picked row reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it, or Retry and Undo for a re-framed cut-out, staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, the batch as it was AND NEVER the edit is lost (jakob 2026-12-16, point e)
+
+ALWAYS Sign the edit takes no press from the picker's return until the crop has opened, and never dims for it (jakob 2026-12-28, answers 142, K)
+
+WHEN the crop is backed out of GIVEN Sign the edit was pressed and is held for uploads -> the held press drops AND NEVER anything is signed (jakob 2026-12-24, the implementation session's question 104)
+
+ALWAYS the edit is locked from the press of Sign the edit, held at the upload gate or not, every field, picture, tag, citation and fact row refusing and never dimming, until the held press drops or the signing did not work (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing starts GIVEN a sheet stands open over the edit -> the sheet closes (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing is found expired GIVEN the edit stands open -> postEdit.fault reads That didn't go through. Try again. with postEdit.fault.retry, which signs afresh, as NetworkError.md has it (jakob 2026-12-28, answers 142, X18)
+
+ALWAYS two lines One picture didn't upload. stand under the picked row, one under the other, each with its own Retry and its own way out, Remove it for the added picture and Undo for the re-framed one, GIVEN an added picture and a re-framed picture fail together (jakob 2026-12-28, answers 142, X26)
+
+ALWAYS the line under the picked row reads N pictures didn't upload., as 2 pictures didn't upload., with Retry and Remove them GIVEN more than one picture added in this edit fails to upload (jakob 2026-12-28, answers 142, X26)
 
 WHEN the signing answers that part of the edit landed and the rest was refused GIVEN the edit stands open -> the edit stays open AND postEdit.acts counts only what is left, as You're signing 1 thing AND what did not land keeps its own line, postEdit.tags.refused under the tags, the refused citation's under its row, or postEdit.fault for the edit's own record AND NEVER the edit closes as a signed edit closes (jakob 2026-12-28, G)
 
