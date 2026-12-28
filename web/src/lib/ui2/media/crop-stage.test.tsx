@@ -664,6 +664,50 @@ describe("a gesture in progress survives a change of the stage's size", () => {
     expect(picture()).toBe(drawn);
   });
 
+  /** Turns the wheel at `point`, in the stage's pixels: `by` is what the library's zoom gains. */
+  const wheel = (point: { clientX: number; clientY: number }, by: number) =>
+    fireEvent.wheel(container(), { ...point, deltaY: -200 * by });
+
+  // The library takes a wheel's turn whether or not a button is held.
+  it("a wheel's zoom with the button held stands about the pointer, and the drag goes on from it", () => {
+    open({ ratio: 1 }, PICTURE);
+    const at = { clientX: 295, clientY: 244 };
+    fireEvent.mouseDown(container(), at);
+    // From the fill, 342 / 390, to 1: 100 right of the stage's centre, the
+    // picture's 792nd pixel stays under the pointer.
+    wheel(at, 1 - 342 / 390);
+    expect(held.zoom).toBeCloseTo(1, 6);
+    expect(held.x).toBeCloseTo(-14.035, 2);
+    expect(held.area).toEqual({ x: 98, y: 62, width: 877, height: 877 });
+    // A twitch of the pointer moves the picture by as much, not back to the press.
+    fireEvent.mouseMove(document, { ...at, clientX: 290 });
+    nextFrame();
+    expect(held.x).toBeCloseTo(-19.035, 2);
+    expect(held.area).toEqual({ x: 110, y: 62, width: 877, height: 877 });
+    fireEvent.mouseUp(document, { ...at, clientX: 290 });
+    nextFrame();
+    expect(held.area).toEqual({ x: 110, y: 62, width: 877, height: 877 });
+  });
+
+  it("a wheel's zoom with the button held, after the stage changed its size", () => {
+    open({ ratio: 1 }, PICTURE);
+    zoomTo(2);
+    fireEvent.mouseDown(container(), { clientX: 295, clientY: 244 });
+    const at = { clientX: 329.2, clientY: 244 };
+    fireEvent.mouseMove(document, at);
+    nextFrame();
+    expect(held.area).toEqual({ x: 200, y: 250, width: 500, height: 500 });
+    relay(672);
+    // On the 672 stage the pointer stands 6.8 left of the centre and 176.4 over it.
+    wheel(at, 0.5);
+    expect(held.x).toBeCloseTo(77.668, 2);
+    expect(held.y).toBeCloseTo(50.298, 2);
+    expect(held.area).toEqual({ x: 254, y: 272, width: 389, height: 389 });
+    fireEvent.mouseMove(document, { ...at, clientX: at.clientX - 0.1 * frameWidth() });
+    nextFrame();
+    expect(held.area).toEqual({ x: 293, y: 272, width: 389, height: 389 });
+  });
+
   // AvatarCrop.md:23-29: the settling line stands until the last change lands.
   it("a drag of the profile picture while the settling line leaves the page", async () => {
     kind = "avatar";
@@ -737,6 +781,27 @@ describe("a framing that names no stage", () => {
       expect(held.area, `at ${width}`).toEqual({ x: 160, y: 250, width: 500, height: 500 });
       unmount();
     }
+  });
+
+  // Looked at and left: the one write names the stage and says the place in
+  // its pixels, and what would be published is the saved draft's to the digit.
+  it.each([672, 390, 360])("is written once at %i, its rectangle and its share untouched", (width) => {
+    const first = open("square", { width: 1000, height: 1000 });
+    zoomTo(2);
+    arrow("ArrowRight", true);
+    const { x, y, zoom, area, areaPercent } = held;
+    const saved: Crop = { x, y, zoom, area, areaPercent };
+    first.unmount();
+    const { unmount } = open("square", { width: 1000, height: 1000 }, width, saved);
+    unmount();
+    expect(writes).toHaveLength(1);
+    const { on, ...written } = writes[0]!;
+    expect(on).toEqual({ stage: width, frame: width });
+    expect(JSON.stringify([written.area, written.areaPercent])).toBe(JSON.stringify([area, areaPercent]));
+    expect(Object.keys(written).sort()).toEqual(["area", "areaPercent", "x", "y", "zoom"]);
+    expect(written.x).toBeCloseTo((x * width) / 390, 6);
+    expect(written.y).toBeCloseTo((y * width) / 390, 6);
+    expect(written.zoom).toBeCloseTo(zoom, 6);
   });
 
   it("keeps its own numbers where it has no share to be drawn from", () => {
