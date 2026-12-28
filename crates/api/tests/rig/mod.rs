@@ -8,6 +8,7 @@
     reason = "compiled per test binary; each suite uses a subset of the rig"
 )]
 
+pub mod operations;
 pub mod pod;
 pub mod rows;
 pub mod service;

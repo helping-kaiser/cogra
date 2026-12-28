@@ -7,18 +7,18 @@
 use api::deletion;
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
-use async_graphql::parser::types::{BaseType, Type, TypeKind, TypeSystemDefinition};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
 use postgres_store::{MIGRATOR, PgPool, auth as store};
 use serde_json::{Value, json};
 use sqlx::migrate::{Migrate, Migration, MigrationType};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use tower::ServiceExt;
 use uuid::Uuid;
 
 mod rig;
+use rig::operations::every_operation;
 use rig::{MEMBER_PASSWORD, WireRig, body_json, photo_with_location};
 
 const ME: &str = "query { me { id accountState accountFreeze } }";
@@ -88,74 +88,6 @@ async fn count(rig: &WireRig, sql: &str, id: Uuid) -> i64 {
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
-/// Every mutation of the exported schema as a request that validates: the
-/// required arguments only, each with a value of its type.
-fn every_mutation() -> Vec<(String, String)> {
-    let sdl = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema.graphql"),
-    )
-    .expect("schema.graphql is committed");
-    let document = async_graphql::parser::parse_schema(&sdl).expect("the SDL parses");
-    let types: HashMap<String, TypeKind> = document
-        .definitions
-        .into_iter()
-        .filter_map(|d| match d {
-            TypeSystemDefinition::Type(ty) => Some((ty.node.name.node.to_string(), ty.node.kind)),
-            _ => None,
-        })
-        .collect();
-    let Some(TypeKind::Object(root)) = types.get("Mutation") else {
-        panic!("the schema has a Mutation type");
-    };
-    root.fields
-        .iter()
-        .map(|field| {
-            let field = &field.node;
-            let arguments: Vec<String> = field
-                .arguments
-                .iter()
-                .filter(|a| !a.node.ty.node.nullable && a.node.default_value.is_none())
-                .map(|a| format!("{}: {}", a.node.name.node, literal(&a.node.ty.node, &types)))
-                .collect();
-            let arguments = if arguments.is_empty() {
-                String::new()
-            } else {
-                format!("({})", arguments.join(", "))
-            };
-            let name = field.name.node.to_string();
-            let request = format!("mutation {{ {name}{arguments} {{ __typename }} }}");
-            (name, request)
-        })
-        .collect()
-}
-
-/// A literal of the type, with a filled input object's optional fields
-/// left out.
-fn literal(ty: &Type, types: &HashMap<String, TypeKind>) -> String {
-    let name = match &ty.base {
-        BaseType::List(inner) => return format!("[{}]", literal(inner, types)),
-        BaseType::Named(name) => name.as_str(),
-    };
-    match (name, types.get(name)) {
-        (_, Some(TypeKind::InputObject(input))) => {
-            let fields: Vec<String> = input
-                .fields
-                .iter()
-                .filter(|f| !f.node.ty.node.nullable && f.node.default_value.is_none())
-                .map(|f| format!("{}: {}", f.node.name.node, literal(&f.node.ty.node, types)))
-                .collect();
-            format!("{{{}}}", fields.join(", "))
-        }
-        (_, Some(TypeKind::Enum(e))) => e.values[0].node.value.node.to_string(),
-        ("Int", _) => "1".into(),
-        ("Float", _) => "0.5".into(),
-        ("Boolean", _) => "false".into(),
-        ("UUID", _) => format!("\"{}\"", Uuid::new_v4()),
-        ("DateTime", _) => "\"2099-01-01T00:00:00Z\"".into(),
-        _ => "\"x\"".into(),
-    }
-}
-
 /// Every mutation of the schema is sent by a frozen member, under each
 /// kind. What stays open is named here in full, so opening one more is a
 /// change to this test. The last five of them decide by the lock, link or
@@ -185,7 +117,7 @@ async fn every_write_of_a_frozen_account_is_refused(pool: PgPool) {
         "resendVerificationEmail",
         "verifyEmail",
     ]);
-    let mutations = every_mutation();
+    let mutations = every_operation("Mutation");
     assert!(mutations.len() > open.len());
     for (kind, name) in KINDS {
         change(&rig, user, kind).await;

@@ -5,6 +5,8 @@
 //! that sign a person in, or that a visitor's link opens, stay answerable
 //! while a dead token rides along. Requires a live Postgres (`make up`).
 
+use std::collections::BTreeSet;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use postgres_store::{PgPool, genesis};
@@ -13,6 +15,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 mod rig;
+use rig::operations::every_operation;
 use rig::{ADULT_BIRTH, MEMBER_PASSWORD, WireRig, no_errors, transport_code};
 
 const EMAIL: &str = "alice@example.com";
@@ -271,6 +274,59 @@ async fn an_open_operation_opens_nothing_beside_it(pool: PgPool) {
             "{query}: {refused}"
         );
     }
+}
+
+/// Every operation of the schema, asked with a dead token. What stays open
+/// is named here in full, so opening one more is a change to this test. An
+/// open operation has to answer, or to fail under its own name: a request
+/// that does not validate fails under none and proves nothing.
+///
+/// Every operation of the api schema refuses a dead token, save the fifteen that sign a person in, open a link or serve a public document.
+/// ´claim:auth:only-the-named-operations-are-open-to-a-dead-token´
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_the_named_operations_are_open_to_a_dead_token(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let open = BTreeSet::from([
+        "appVersions",
+        "confirmAccountDeletion",
+        "confirmPasswordReset",
+        "emailChangeLinkCheck",
+        "hostPublicKey",
+        "inviteLinkCheck",
+        "legalDocument",
+        "logIn",
+        "passwordResetLink",
+        "passwordResetLinkCheck",
+        "refreshSession",
+        "register",
+        "requestPasswordReset",
+        "resendVerificationEmail",
+        "verifyEmail",
+    ]);
+    let mut met = BTreeSet::new();
+    for root in ["Query", "Mutation"] {
+        for (operation, request) in every_operation(root) {
+            let answer = rig.gql_raw(Some("not-a-token"), &request, json!({})).await;
+            let refused = rig::error_codes(&answer) == ["UNAUTHENTICATED"];
+            if open.contains(operation.as_str()) {
+                assert!(!refused, "{operation}: {answer}");
+                assert!(
+                    answer.get("errors").is_none()
+                        || answer["errors"][0]["path"] == json!([operation]),
+                    "{operation} did not run: {answer}"
+                );
+                met.insert(operation);
+            } else {
+                assert!(refused, "{operation} is open to a dead token: {answer}");
+                assert_eq!(answer["errors"][0]["path"], json!([operation]));
+            }
+        }
+    }
+    assert_eq!(
+        met.len(),
+        open.len(),
+        "the schema lacks an open operation"
+    );
 }
 
 /// Every operation a client calls while the token it holds may be dead,

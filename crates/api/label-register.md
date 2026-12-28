@@ -976,6 +976,7 @@ label.
 | `test:integration:only-the-account-itself-accepts`                                                             | only_the_account_itself_accepts                                                             |
 | `test:integration:only-the-creator-reads-the-publish-bundle`                                                   | only_the_creator_reads_the_publish_bundle                                                   |
 | `test:integration:only-the-latest-terms-version-is-accepted`                                                   | only_the_latest_terms_version_is_accepted                                                   |
+| `test:integration:only-the-named-operations-are-open-to-a-dead-token`                                          | only_the_named_operations_are_open_to_a_dead_token                                          |
 | `test:integration:only-the-winning-approver-gets-the-landed-row`                                               | only_the_winning_approver_gets_the_landed_row                                               |
 | `test:integration:opening-clears-the-bell-but-not-the-rows`                                                    | opening_clears_the_bell_but_not_the_rows                                                    |
 | `test:integration:out-of-bounds-page-arguments-are-bad-input`                                                  | out_of_bounds_page_arguments_are_bad_input                                                  |
