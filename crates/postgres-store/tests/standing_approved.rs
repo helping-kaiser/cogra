@@ -128,7 +128,7 @@ async fn stage(
 }
 
 /// Lands one Opinion by ada toward `person`'s Profile as its own epoch,
-/// and promotes the staged row it came from, if there is one.
+/// which marks the staged row it came from landed, if there is one.
 async fn land(pool: &PgPool, epoch: i64, seq: i64, person: &str, (p_d, p_i): (f64, f64)) {
     let act_id = act_id(seq, Family::Opinion);
     let record = PublishedRecord {
@@ -161,7 +161,6 @@ async fn land(pool: &PgPool, epoch: i64, seq: i64, person: &str, (p_d, p_i): (f6
     )
     .await
     .expect("ingests");
-    staged::promote_landed(pool, epoch).await.expect("promotes");
 }
 
 /// The author's shown standing toward `person`, as the single read and the
