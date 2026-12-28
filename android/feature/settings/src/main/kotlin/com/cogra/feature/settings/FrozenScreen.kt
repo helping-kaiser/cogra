@@ -34,10 +34,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cogra.core.designsystem.CograSnackbarHost
 import com.cogra.core.designsystem.DataNode
+import com.cogra.core.designsystem.KeyGate
 import com.cogra.core.designsystem.LocalSnackbarHostState
 import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
+import com.cogra.core.designsystem.rememberKeyGate
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.freeze.AccountFreeze
@@ -85,7 +87,7 @@ private fun OrdinaryFrozenRoute(
         signingOut = state.signingOut,
         onLeave = settings::onSignOut,
         leaveFocus = leaveFocus,
-        keyStep = { KeyStepRoute(FrozenPage / "export", keyHolder, Modifier.padding(top = 32.dp)) },
+        keyStep = { FrozenKeyStep(keyHolder) },
     )
     // No other screen may stand here, so the recovery answer opens none.
     SignOutDialogs(
@@ -96,6 +98,21 @@ private fun OrdinaryFrozenRoute(
         KeyStepRoute(SignOutDialogExport, dialogKeyHolder)
     }
 }
+
+/** The frozen screen's key step: the holder's key, or in its place the line that this phone holds none. */
+@Composable
+internal fun FrozenKeyStep(holder: KeyExportViewModel, keyGate: KeyGate = rememberKeyGate()) {
+    KeyStepRoute(
+        node = FrozenPage / "export",
+        viewModel = holder,
+        modifier = Modifier.padding(top = 32.dp),
+        keyGate = keyGate,
+        absent = { FrozenKeyAbsent() },
+    )
+}
+
+@Composable
+internal fun FrozenKeyAbsent() = Unit
 
 /**
  * The frozen line, [keyStep] under it, `Sign out`. The key step is a place that

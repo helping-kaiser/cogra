@@ -70,6 +70,7 @@ internal fun KeyStepRoute(
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
     keyGate: KeyGate = rememberKeyGate(),
+    absent: (@Composable () -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
@@ -84,6 +85,7 @@ internal fun KeyStepRoute(
         keyGate = keyGate,
         modifier = modifier,
         unkept = unkept,
+        absent = absent,
     )
 }
 
@@ -101,6 +103,7 @@ internal fun KeyStep(
     keyGate: KeyGate,
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
+    @Suppress("UnusedParameter") absent: (@Composable () -> Unit)? = null,
 ) {
     val stand = state.stand
     if (stand == KeyStepStand.NONE) return

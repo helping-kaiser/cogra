@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.domain.AccountDeletionPath
@@ -54,6 +55,7 @@ class KeyFaultBoardsTest {
     )
     private val refused = KeyExportUiState(held = true, refused = true)
     private val notGiven = KeyExportUiState(held = true, revealed = true)
+    private val noKey = KeyExportUiState(revealed = true)
 
     /** Each path [board] registers stands in one of [stands], but for those [notHere] names. */
     private fun everyPathStands(board: String, notHere: Set<String>, vararg stands: @Composable () -> Unit) {
@@ -125,22 +127,40 @@ class KeyFaultBoardsTest {
     )
 
     private fun frozen(key: KeyExportUiState): @Composable () -> Unit = {
-        FrozenScreen(signingOut = false, onLeave = {}, keyStep = { Step(key, DataNode("frozen.export")) })
+        FrozenScreen(
+            signingOut = false,
+            onLeave = {},
+            keyStep = {
+                KeyStep(
+                    state = key,
+                    onReveal = {},
+                    onUnlockRefused = {},
+                    node = DataNode("frozen.export"),
+                    keyGate = gate,
+                    absent = { FrozenKeyAbsent() },
+                )
+            },
+        )
     }
 
     @Test
-    fun theFrozenScreen() = everyPathStands(
-        "AccountFrozen",
-        setOf(
-            "frozen.export.current",
-            "frozen.export.current.input",
-            "frozen.export.current.label",
-            "frozen.export.sealed",
-        ),
-        frozen(shown),
-        frozen(refused),
-        frozen(notGiven),
-    )
+    fun theFrozenScreen() {
+        everyPathStands(
+            "AccountFrozen",
+            setOf(
+                "frozen.export.current",
+                "frozen.export.current.input",
+                "frozen.export.current.label",
+                "frozen.export.sealed",
+            ),
+            frozen(shown),
+            frozen(refused),
+            frozen(notGiven),
+            frozen(noKey),
+        )
+        // The last stand drawn is the phone's without a key, under its registered key.
+        compose.onNodeWithTag("frozen.keyAbsent:no-key-phone", useUnmergedTree = true).assertExists()
+    }
 
     /** One person hidden, so the row that opens their list has its chevron. */
     private val hidden = HiddenSet(
