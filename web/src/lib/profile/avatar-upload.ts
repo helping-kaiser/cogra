@@ -19,6 +19,7 @@ import type { MediaSelection } from "@/lib/api/profile-api";
 import type { MediaLedger } from "@/lib/compose/payload-expectation";
 import { ECHO_MISMATCH } from "@/lib/compose/uploads";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
+import { sentAsTheirs } from "@/lib/profile/account-hold";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
 import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
