@@ -96,13 +96,18 @@ class AvatarFlowViewModel @Inject constructor(
      * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
      * and the change goes on as its row's. Free, what the server holds unsigned of it is
      * let go (NetworkError.md:87), and the framing stays as it is.
+     *
+     * Drawn as signing with nothing to close, the press has not begun yet, or its answer
+     * is not drawn yet: nothing is let go under it. The route leaves, and once the flow is
+     * [gone] the press either began and closes, or never begins or has its answer.
      */
-    private fun leaveSeal() {
+    private fun leaveSeal(gone: Boolean = false) {
         if (handedOver) return
         if (_state.value.locked && changes.close()) {
             handedOver = true
             return
         }
+        if (_state.value.signing && !gone) return
         appScope.letGo(again.leftBehind(), identity, changes::active)
     }
 
@@ -314,7 +319,7 @@ class AvatarFlowViewModel @Inject constructor(
      */
     override fun onCleared() {
         dropUpload()
-        leaveSeal()
+        leaveSeal(gone = true)
     }
 }
 

@@ -576,13 +576,18 @@ class ProfileEditViewModel @Inject constructor(
      * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
      * and the change goes on as its row's. Free, what the server holds unsigned of it is
      * let go (NetworkError.md:87), and the edit stays as it is.
+     *
+     * Drawn as signing with nothing to close, the press has not begun yet, or its answer
+     * is not drawn yet: nothing is let go under it. The route leaves, and once the edit is
+     * [gone] the press either began and closes, or never begins or has its answer.
      */
-    private fun leaveSeal() {
+    private fun leaveSeal(gone: Boolean = false) {
         if (handedOver) return
         if (_state.value.locked && changes.close()) {
             handedOver = true
             return
         }
+        if (_state.value.signing && !gone) return
         appScope.letGo(prepared?.leftBehind(stagedWrites), identity, changes::active)
     }
 
@@ -757,7 +762,7 @@ class ProfileEditViewModel @Inject constructor(
         // Unpressed, the picture's upload has nobody to answer and stops with the edit. A held press
         // goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
         if (!_state.value.locked) dropPictureUpload()
-        leaveSeal()
+        leaveSeal(gone = true)
     }
 
     internal companion object {
