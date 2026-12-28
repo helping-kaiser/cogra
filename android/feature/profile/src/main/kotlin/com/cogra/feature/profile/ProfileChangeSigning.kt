@@ -88,6 +88,9 @@ internal class ProfileChangeSigning(
     /** Its approval got no word back and may still land: the next press asks the server first (NetworkError.md:15). */
     @Volatile private var unheard = false
 
+    /** Some press of it lost an answer: its approval may be out, or arrive late, whatever a later press is told. */
+    @Volatile private var answerLost = false
+
     /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
     suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
         val outcome = repository.prepareProfileUpdate(
@@ -164,7 +167,9 @@ internal class ProfileChangeSigning(
                 ProfileChangeOutcome.KeyAbsent
             }
         }
-        return concluded(deps.stagedWrites.whatBecameOf(ids, results, unheard, pressing), signing, deps)
+        val lostBefore = unheard || answerLost
+        answerLost = answerLost || results.lostAnAnswer()
+        return concluded(deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing), signing, deps)
     }
 
     /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */

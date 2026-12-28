@@ -44,6 +44,7 @@ import com.cogra.feature.profile.ProfileChangeProgress
 import com.cogra.feature.profile.Stand
 import com.cogra.feature.profile.StillPressing
 import com.cogra.feature.profile.askedWithoutTheKey
+import com.cogra.feature.profile.lostAnAnswer
 import com.cogra.feature.profile.ofApproved
 import com.cogra.feature.profile.outcomeOfUntaken
 import com.cogra.feature.profile.refusalOf
@@ -163,7 +164,7 @@ internal class AvatarChangeSigning(
         val outcome = if (results == null) {
             deps.stagedWrites.askedWithoutTheKey(ids, pressing)
         } else {
-            deps.stagedWrites.whatBecameOf(ids, results, unheard = true, pressing)
+            deps.stagedWrites.whatBecameOf(ids, results, lostBefore = true, pressing)
         }
         return concluded(outcome, signing, picture, held.attempt.node)
     }
@@ -291,7 +292,8 @@ internal class AvatarChangeSigning(
         profileId: String,
     ): ProfileChangeOutcome {
         val ids = results.map { it.stagedWriteId }
-        val outcome = deps.stagedWrites.whatBecameOf(ids, results, unheard = false, pressing)
+        val lostBefore = again?.lostBefore(results) ?: false
+        val outcome = deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing)
         return concluded(outcome, signing, picture, profileId)
     }
 
@@ -337,6 +339,10 @@ internal class AvatarSameSigning(
     class Held(val attempt: SigningAttempt, val mediaId: String, val kept: ProfileChangeKept) {
         /** The picture it names, as the head wears it once taken. */
         fun picture(): AvatarUpload.Done? = kept.asset?.let { AvatarUpload.Done(it.mediaId, it.known, it.url) }
+
+        /** Some press of it lost an answer: its approval may be out, or arrive late, whatever a later press is told. */
+        @Volatile
+        var answerLost = false
     }
 
     @Volatile
@@ -369,6 +375,12 @@ internal class AvatarSameSigning(
     /** What the last asking of the attempt came to: whether it still waits for a word. */
     fun heard(outcome: ProfileChangeOutcome) {
         unheard = held.takeIf { outcome == ProfileChangeOutcome.NoWordBack }
+    }
+
+    /** Whether the attempt lost an answer before [results], which are remembered with it. */
+    fun lostBefore(results: List<WriteResult>): Boolean {
+        val asked = held ?: return false
+        return asked.answerLost.also { asked.answerLost = it || results.lostAnAnswer() }
     }
 
     /** Whether [held] is the active account's (auth.md "Multi-account device custody"). */

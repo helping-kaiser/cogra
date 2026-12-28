@@ -90,16 +90,17 @@ internal class AttemptReading(
 /**
  * What a signing of [ids] that ended as [results] came to. A leg that got no answer,
  * or a fault that decides nothing, may have been the approval, so the writes are
- * read once before it is worded (NetworkError.md:11, DidntSign.md:65). One [unheard]
- * before — its approval may still land — is read whatever this asking was answered:
- * the line stands until the server says taken or not (NetworkError.md:15-:17).
+ * read once before it is worded (NetworkError.md:11, DidntSign.md:65). A change that
+ * [lostBefore] an answer may have an approval out, so it is read whatever this asking
+ * was answered, a refusal too: the refusal is of this asking, not of that approval
+ * (NetworkError.md:11, :15-:17).
  * Signed out, or another account active by the time it answered ([pressing]): what
  * was heard may be a guest's answer, so only a taken change is worded.
  */
 internal suspend fun WriteRepository.whatBecameOf(
     ids: List<String>,
     results: List<WriteResult>,
-    unheard: Boolean,
+    lostBefore: Boolean,
     pressing: StillPressing,
 ): ProfileChangeOutcome {
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
@@ -107,7 +108,7 @@ internal suspend fun WriteRepository.whatBecameOf(
     val answered = outcomeOfUntaken(results)
     if (answered == ProfileChangeOutcome.NoWordBack || answered == ProfileChangeOutcome.Expired) return answered
     val silent = results.any { it is WriteResult.Failed }
-    if (!unheard && !silent) return answered
+    if (!lostBefore && !silent) return answered
     return when (standOf(ids, pressing)) {
         Stand.Taken -> ProfileChangeOutcome.Taken
         // The read got no answer either: this device cannot know the approval did not leave.
@@ -116,6 +117,10 @@ internal suspend fun WriteRepository.whatBecameOf(
         Stand.NotTaken -> answered
     }
 }
+
+/** Whether some answer of this signing was lost, so an approval of it may be out, or arrive late. */
+internal fun List<WriteResult>.lostAnAnswer(): Boolean =
+    any { it is WriteResult.Failed } || outcomeOfUntaken(this) == ProfileChangeOutcome.NoWordBack
 
 /**
  * A Retry over no word back with the key gone from this device: asking the server
