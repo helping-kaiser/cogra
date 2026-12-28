@@ -305,6 +305,8 @@ function heldFlagWrite({ store, own }: ReturnType<typeof renderSettings>) {
     });
   });
   return async () => {
+    // The write is under way before it lands.
+    await settle();
     await act(async () => land());
     await settle();
   };
