@@ -600,7 +600,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
     if (state.failed && !state.pending) {
         item(key = "failed") {
             if (rowCount > 0) {
-                MoreFault(actions.onRetry, DataNode("explore_refine_failed"), MORE_FAULT_INSET)
+                MoreFault(actions.onRetry, (EXPLORE / "moreFault").keyed("refine-failed"), MORE_FAULT_INSET)
             } else {
                 HouseFault(actions.onRetry)
             }
@@ -612,7 +612,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
 private fun LazyListScope.resultsTail(state: ExploreUiState, actions: ExploreActions) {
     if (state.moreFailed) {
         item(key = "moreFailed") {
-            MoreFault(actions.onRetryMore, DataNode("explore_more_failed"), MORE_FAULT_INSET)
+            MoreFault(actions.onRetryMore, (EXPLORE / "moreFault").keyed("more"), MORE_FAULT_INSET)
         }
     }
     if (state.loadingMore) {
