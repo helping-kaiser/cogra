@@ -31,6 +31,7 @@ class ProfileEditKeptAttemptTest : ProfileEditHarness() {
 
     private val store = ViewModelStore()
     private val held = HeldSession(session)
+    private val custody = HeldCustody(identity)
     private val heldChanges = ProfileChanges(held, TestScope(dispatcher), rows)
 
     private fun settle() = dispatcher.scheduler.advanceUntilIdle()
@@ -48,7 +49,7 @@ class ProfileEditKeptAttemptTest : ProfileEditHarness() {
                 WriteSigner(writes, identity),
                 signedProfile,
                 heldChanges,
-                identity,
+                custody,
                 writes,
                 { noNetwork },
                 TestScope(dispatcher),
@@ -216,11 +217,29 @@ class ProfileEditKeptAttemptTest : ProfileEditHarness() {
     }
 
     @Test
-    fun aWriteRunOutOrGoneIsLetGo() = runTest(dispatcher) {
+    fun aWriteRunOutIsLetGo() = runTest(dispatcher) {
         val vm = heldSignedByTheServer()
         writes.serverSays(WriteState.EXPIRED)
         vm.back()
         assertThat(identity.handshakes).isEmpty()
+    }
+
+    /** Null is answered to whoever the server does not see as the owner, a session it ended included: doubt. */
+    @Test
+    fun anAnsweredNullKeeps() = runTest(dispatcher) {
+        val vm = heldSignedByTheServer()
+        writes.readAnswers += Outcome.Success(null)
+        vm.back()
+        assertThat(identity.handshakes).containsKey("w1")
+    }
+
+    /** The state is the owner's, but by the time it came another account's custody is the active one. */
+    @Test
+    fun aStateAnsweredAsTheAccountChangesKeeps() = runTest(dispatcher) {
+        val vm = neverSubmitted()
+        writes.onRead = { switchTo("account-b") }
+        vm.back()
+        assertThat(identity.handshakes).containsKey("w1")
     }
 
     /** The server answers another account's read with null, which says nothing of the write. */
@@ -248,6 +267,26 @@ class ProfileEditKeptAttemptTest : ProfileEditHarness() {
         late.complete(Unit)
         settle()
         assertThat(identity.handshakes).containsKey("w1")
+    }
+
+    /** The clearing began and has not ended: a press on the same writes waits it out, and loses nothing to it. */
+    @Test
+    fun aPressDuringTheClearingKeepsWhatItStores() = runTest(dispatcher) {
+        val vm = neverSubmitted()
+        val removal = custody.holdOneRemoval()
+        vm.seal.onLeave()
+        settle()
+        assertThat(identity.handshakes).containsKey("w1")
+        writes.submitOutcome = null
+        writes.submitAnswersLost = 1
+        vm.press()
+        removal.complete(Unit)
+        settle()
+        assertThat(vm.state.value.locked).isFalse()
+        assertThat(identity.handshakes).containsKey("w1")
+        vm.press()
+        assertThat(vm.state.value.saved).isTrue()
+        assertThat(writes.approves).containsExactly("w1")
     }
 
     // -- The answer itself leads back to the form --

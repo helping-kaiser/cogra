@@ -20,6 +20,7 @@ import com.cogra.domain.media.CropWindow
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.fakeUpload
+import com.cogra.feature.profile.HeldCustody
 import com.cogra.feature.profile.HeldSession
 import com.cogra.feature.profile.ProfileChangeFeeder
 import com.cogra.feature.profile.ProfileChanges
@@ -40,6 +41,7 @@ class AvatarKeptAttemptTest : AvatarFlowHarness() {
 
     private val store = ViewModelStore()
     private val held = HeldSession(session)
+    private val custody = HeldCustody(identity)
     private val heldChanges = ProfileChanges(held, TestScope(dispatcher), rows)
 
     @Before
@@ -61,7 +63,7 @@ class AvatarKeptAttemptTest : AvatarFlowHarness() {
                 processor,
                 WriteSigner(writes, identity),
                 signedProfile,
-                identity,
+                custody,
                 heldChanges,
                 writes,
                 { noNetwork },
@@ -184,11 +186,29 @@ class AvatarKeptAttemptTest : AvatarFlowHarness() {
     }
 
     @Test
-    fun aWriteRunOutOrGoneIsLetGo() = runTest(dispatcher) {
+    fun aWriteRunOutIsLetGo() = runTest(dispatcher) {
         val vm = heldSignedByTheServer()
         serverSays(WriteState.EXPIRED)
         vm.back()
         assertThat(identity.handshakes).isEmpty()
+    }
+
+    /** Null is answered to whoever the server does not see as the owner, a session it ended included: doubt. */
+    @Test
+    fun anAnsweredNullKeeps() = runTest(dispatcher) {
+        val vm = heldSignedByTheServer()
+        readAnswers += Outcome.Success(null)
+        vm.back()
+        assertThat(identity.handshakes).containsKey("w1")
+    }
+
+    /** The state is the owner's, but by the time it came another account's custody is the active one. */
+    @Test
+    fun aStateAnsweredAsTheAccountChangesKeeps() = runTest(dispatcher) {
+        val vm = neverSubmitted()
+        onRead = { switchedAccount() }
+        vm.back()
+        assertThat(identity.handshakes).containsKey("w1")
     }
 
     /** The server answers another account's read with null, which says nothing of the write. */
@@ -216,6 +236,26 @@ class AvatarKeptAttemptTest : AvatarFlowHarness() {
         late.complete(Unit)
         settle()
         assertThat(identity.handshakes).containsKey("w1")
+    }
+
+    /** The clearing began and has not ended: the same picture pressed now waits it out, and loses nothing to it. */
+    @Test
+    fun aPressDuringTheClearingKeepsWhatItStores() = runTest(dispatcher) {
+        val vm = neverSubmitted()
+        val removal = custody.holdOneRemoval()
+        vm.back()
+        assertThat(identity.handshakes).containsKey("w1")
+        vm.next()
+        submitOutcome = null
+        submitAnswersLost = 1
+        vm.press()
+        removal.complete(Unit)
+        settle()
+        assertThat(vm.state.value.locked).isFalse()
+        assertThat(identity.handshakes.keys).containsExactly("w2")
+        vm.press()
+        assertThat(vm.state.value.saved).isTrue()
+        assertThat(approves).containsExactly("w2")
     }
 
     // -- The answer itself leads back to the crop --

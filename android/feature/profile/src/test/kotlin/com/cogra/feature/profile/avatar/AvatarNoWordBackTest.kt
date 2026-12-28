@@ -156,7 +156,8 @@ class AvatarNoWordBackTest : AvatarFlowHarness() {
         vm.press()
 
         assertThat(profiles.prepareCalls).isEqualTo(1)
-        assertThat(vm.faultName).isEqualTo("NoWordBack")
+        assertThat(vm.faultName).isEqualTo("Offline")
+        assertThat(vm.state.value.locked).isFalse()
     }
 
     @Test

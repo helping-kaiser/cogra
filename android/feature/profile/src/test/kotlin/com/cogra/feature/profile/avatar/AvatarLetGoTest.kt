@@ -236,7 +236,7 @@ class AvatarLetGoTest : AvatarFlowHarness() {
         assertThat(approves).containsExactly("w2")
     }
 
-    /** Its approval may have left, so the lost read locks the seal; Retry reads and never signs the first picture. */
+    /** Its approval may have left: a lost read prepares nothing beside it, and Retry reads and never signs it. */
     @Test
     fun aPictureThatMayHaveLeftIsAskedAfterAndNeverSignedUnderAnother() = runTest(dispatcher) {
         approval = ScriptedApproval.lost(WriteState.AWAITING_APPROVAL)
@@ -246,11 +246,11 @@ class AvatarLetGoTest : AvatarFlowHarness() {
         vm.framedAnew()
         aReadIsLost()
         vm.press()
-        assertThat(vm.faultName).isEqualTo("NoWordBack")
-        assertThat(vm.state.value.locked).isTrue()
+        assertThat(vm.faultName).isEqualTo("Offline")
+        assertThat(vm.state.value.locked).isFalse()
         aReadIsLost()
         vm.press()
-        assertThat(vm.faultName).isEqualTo("NoWordBack")
+        assertThat(vm.faultName).isEqualTo("Offline")
         assertThat(profiles.prepareCalls).isEqualTo(1)
         vm.press()
         assertThat(vm.state.value.saved).isTrue()
