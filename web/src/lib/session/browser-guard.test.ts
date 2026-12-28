@@ -16,7 +16,7 @@ import {
   SettingsAccountDocument,
 } from "@/__generated__/graphql";
 import { fetchBorrowedView, logIn } from "@/lib/api/auth-api";
-import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fetchStagedWrite, hostPublicKey } from "@/lib/api/writes-api";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
 import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { createGuardedClient, guardOf } from "./browser-guard";
@@ -344,6 +344,18 @@ describe("the session gate on an old tab's next requests", () => {
     expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "Me"]);
     expect(sent[1]!.authorization).toBe(`Bearer ${dead}`);
     expect(store.refreshToken()).toBe("stored-refresh");
+  });
+
+  // The server gives the host key to anyone, but an account signs with it: the
+  // signing stops here, not at an approval sent as the other account.
+  it("does not ask the host key for a signing whose account was replaced", async () => {
+    const store = oldTab();
+    const sent = serverAnswering(() => {
+      store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+      return json({ data: answerTo("RefreshSession") });
+    });
+    expect((await hostPublicKey(clientOver(store))).kind).toBe("failed");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
   });
 
   // What was asked as one account is never sent as another: the refresh this
