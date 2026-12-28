@@ -853,6 +853,21 @@ describe("Retry after a parked signing, then Resume", () => {
     expect(await store.handshakeIds()).toEqual([]);
   });
 
+  // ---- whether a failed write's approval left the device (`approvalNeverLeft`) ----
+
+  /** Per result, the field as it stands: true, or undefined where it is not set. */
+  const neverLeft = (results: readonly WriteResult[]) =>
+    results.map((r) => ("approvalNeverLeft" in r ? r.approvalNeverLeft : undefined));
+
+  it("a fault in the first step answers failed and says the approval never left", async () => {
+    const prepared = preparePost(host);
+    if (prepared.kind !== "staged") throw new Error("must stage");
+    for (const w of prepared.writes) host.submitFault.add(w.id);
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(results)).toEqual([true, true]);
+  });
+
   it("signAgain over a batch not read whole signs nothing and spends nothing", async () => {
     const prepared = preparePost(host);
     if (prepared.kind !== "staged") throw new Error("must stage");
