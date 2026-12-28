@@ -641,6 +641,62 @@ describe("the crop holds while the last change settles", () => {
     expect(screen.queryByTestId("avatarCrop.settling")).toBeNull();
     expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
   });
+
+  // A standing another account was answered says nothing of this one's.
+  describe("the account changes while the standing is read", () => {
+    const becomes = (accountId: string) =>
+      tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+    const standing = (state: () => string, reads: { count: number }) =>
+      gqlLink.query("MyProfileStanding", () => {
+        reads.count += 1;
+        const landing = { __typename: "Landing", state: state() };
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", landing } } });
+      });
+    const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    const open = () => {
+      holdPicture(face());
+      installEncoder();
+      renderWithProviders(<AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={5} />, {
+        store: signedInStore(),
+        writeSigner: fakeWriteSigner(),
+      });
+    };
+
+    it("an_opening_read_over_an_away_and_back_holds_nothing", async () => {
+      const reads = { count: 0 };
+      server.use(
+        myProfileHandler(),
+        standing(() => {
+          becomes("u2");
+          becomes("u1");
+          return "PENDING";
+        }, reads),
+      );
+      open();
+      await screen.findByTestId("avatarCrop.next");
+      await waitFor(() => expect(reads.count).toBeGreaterThan(0));
+      await settled();
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+    });
+
+    it("a_held_crop_is_never_let_go_by_another_accounts_standing", async () => {
+      const reads = { count: 0 };
+      let theirs = "PENDING";
+      server.use(
+        myProfileHandler(),
+        standing(() => (tokenStore.activeAccountId() === "u1" ? theirs : "LANDED"), reads),
+      );
+      open();
+      await screen.findByTestId("avatarCrop.settling.line");
+      act(() => becomes("u2"));
+      await settled();
+      expect(screen.getByTestId("avatarCrop.settling.line")).toBeInTheDocument();
+      // The owner back, its own landing lets the crop go.
+      act(() => becomes("u1"));
+      theirs = "LANDED";
+      await waitFor(() => expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull());
+    });
+  });
 });
 
 // SealSigning.md:31, SigningAfterClose.md:27: Retry asks the same signing

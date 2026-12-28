@@ -460,24 +460,67 @@ describe("the account changes while the picture's flow stands open", () => {
     expect(named).toEqual(["m-9"]);
   });
 
-  it("a_seal_that_opens_as_another_account_marks_and_prepares_nothing_at_its_press", async () => {
+  it("its_own_account_back_after_next_was_pressed_as_another_frames_and_signs_it_again", async () => {
     installEncoder();
     const named: unknown[] = [];
     server.use(activeProfile({ up: true }).handler, preparing(named));
-    // The switch falls after the upload began and before the seal is drawn.
-    setDefaultXhrForTests(() => {
-      becomes("u2");
-      return new FakeXhr() as unknown as XMLHttpRequest;
-    });
     const { signer } = await renderFlow();
+    act(() => becomes("u2"));
+    await next();
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    expect(sent()).toBe(0);
+    act(() => becomes("u1"));
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
     await next();
     (await upload(0)).answer(200, uploaded("m-9"));
-    await waitFor(() => expect(gate()).toBeNull());
     sign();
-    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
-    expect(window.localStorage.getItem("cogra.profileChangePressed.u2")).toBeNull();
-    expect(named).toEqual([]);
-    expect(signer.sign).not.toHaveBeenCalled();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  // NOTHING ASKED WHILE ANOTHER ACCOUNT WAS ACTIVE IS USED once the opener is back.
+  it("an_upload_answered_over_an_away_and_back_is_not_up_and_its_retry_sends_the_picture_again", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    await next();
+    const over = await upload(0);
+    act(awayAndBack);
+    over.answer(200, uploaded("m-over"));
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    (await upload(1)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  it("a_profile_read_answered_over_an_away_and_back_is_read_again_at_the_press", async () => {
+    installEncoder();
+    const reads: string[] = [];
+    const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+    server.use(
+      preparing([]),
+      gqlLink.query("MyProfile", () => {
+        const id = reads.length === 0 ? "u2" : "u1";
+        reads.push(id);
+        if (id === "u2") awayAndBack();
+        const mine = { displayName: text(id), bio: text(null), websiteUrl: text(null), avatar: null };
+        return HttpResponse.json({ data: { me: { __typename: "User", id, handle: id, ...mine } } });
+      }),
+    );
+    const { signer } = await renderFlow();
+    await waitFor(() => expect(reads).toEqual(["u2"]));
+    await settle();
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(reads).toEqual(["u2", "u1"]);
+    const expected = JSON.stringify(vi.mocked(signer.sign).mock.calls[0]![1]);
+    expect(expected).toContain('"u1"');
+    expect(expected).not.toContain('"u2"');
   });
 
   it.each([

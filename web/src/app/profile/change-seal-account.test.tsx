@@ -58,6 +58,18 @@ describe("the account changes while a profile change's seal stands open", () => 
     expect(sign).toHaveBeenCalledTimes(2);
   });
 
+  it("a_change_that_is_not_the_active_accounts_is_neither_marked_nor_signed_though_its_seal_opened_as_it", async () => {
+    const sign = vi.fn(async (): Promise<ProfileChangeOutcome> => ({ kind: "taken" }));
+    const ways = { onTaken: vi.fn(), onBack: vi.fn(), onLeave: vi.fn(), onClosed: vi.fn() };
+    render(
+      <AvatarSeal avatar={<span />} hasKey={async () => true} stillTheirs={() => false} sign={sign} {...ways} />,
+    );
+    await press("sign");
+    expect(sign).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem("cogra.profileChangePressed.acct-a")).toBeNull();
+    expect(screen.getByTestId("avatar-seal-retry")).toBeInTheDocument();
+  });
+
   it("a_change_taken_after_the_switch_is_never_said_to_the_other_account", async () => {
     const handlers = draw(async () => {
       signInAs("acct-b");
