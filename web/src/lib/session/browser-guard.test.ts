@@ -14,6 +14,7 @@ import {
   MeDocument,
   SettingsAccountDocument,
 } from "@/__generated__/graphql";
+import { accessTokenExpiringIn } from "@/test/access-token";
 import { createGuardedClient, guardOf } from "./browser-guard";
 import { takeSessionEnded } from "./ended-session";
 import { createTokenStore, type TokenStore } from "./token-store";
@@ -208,5 +209,105 @@ describe("the session gate on a page's first requests", () => {
   it("refuses a client it did not build", () => {
     const stranger = new ApolloClient({ cache: new InMemoryCache(), link: ApolloLink.empty() });
     expect(() => guardOf(stranger)).toThrow(/carries no guard/);
+  });
+});
+
+// A TAB LEFT OPEN PAST ITS TOKEN'S FIFTEEN MINUTES holds a token it can know
+// is dead. Asserted on the wire: what leaves, in which order, as whom.
+describe("the session gate on an old tab's next requests", () => {
+  const DEAD = () => accessTokenExpiringIn(-60);
+
+  function oldTab(accessToken: string): TokenStore {
+    const store = createTokenStore();
+    store.save({ accessToken, refreshToken: "stored-refresh", accountId: "acct-1" });
+    return store;
+  }
+
+  /** Answers the refresh as `answer` says and every read with nobody. */
+  function serverAnswering(refresh: () => Response): Sent[] {
+    const sent: Sent[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as { operationName: string };
+        const headers = init.headers as Record<string, string>;
+        sent.push({ operation: body.operationName, authorization: headers.authorization });
+        if (body.operationName === "RefreshSession") return refresh();
+        return json({ data: answerTo(body.operationName) });
+      }),
+    );
+    return sent;
+  }
+
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+  it("refreshes once for the whole wave, and the dead token never leaves", async () => {
+    const sent = captureFetch();
+    const client = clientOver(oldTab(DEAD()));
+
+    await Promise.all([
+      client.query({ query: MeDocument, fetchPolicy: "network-only" }),
+      client.query({ query: BorrowedViewDocument, fetchPolicy: "network-only" }),
+      client.query({ query: SettingsAccountDocument, fetchPolicy: "network-only" }),
+      guardOf(client).prime(),
+    ]);
+
+    expect(sent[0]).toEqual({ operation: "RefreshSession", authorization: undefined });
+    expect(sent.filter((call) => call.operation === "RefreshSession")).toHaveLength(1);
+    expect(sent.slice(1).map((call) => call.authorization)).toEqual(Array(3).fill("Bearer minted-access"));
+  });
+
+  it("sends the read as the visitor the tab now is when the refresh ended the session", async () => {
+    const sent = serverAnswering(() =>
+      json({
+        data: {
+          refreshSession: {
+            auth: null,
+            userErrors: [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }],
+          },
+        },
+      }),
+    );
+    const store = oldTab(DEAD());
+    const client = clientOver(store);
+
+    // Answered, not refused as an ended account's late answer: it was sent
+    // after the account ended, so the guest is who it was sent as.
+    await expect(
+      client.query({ query: BorrowedViewDocument, fetchPolicy: "network-only" }),
+    ).resolves.toMatchObject({ data: { borrowedView: null } });
+
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "BorrowedView"]);
+    expect(sent[1]!.authorization).toBeUndefined();
+    expect(store.hasSession()).toBe(false);
+  });
+
+  it("sends the token it has when the refresh was refused with the session standing", async () => {
+    const sent = serverAnswering(() => new Response("", { status: 503 }));
+    const dead = DEAD();
+    const store = oldTab(dead);
+
+    await clientOver(store).query({ query: MeDocument, fetchPolicy: "network-only" });
+
+    // The server decides: never an anonymous request from a signed-in tab.
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "Me"]);
+    expect(sent[1]!.authorization).toBe(`Bearer ${dead}`);
+    expect(store.refreshToken()).toBe("stored-refresh");
+  });
+
+  it("holds a read behind a sign-in over the old session, and sends it as the account that then stands", async () => {
+    const store = oldTab(DEAD());
+    // While the old account's refresh is out, another account signs in here.
+    const sent = serverAnswering(() => {
+      store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+      return json({ data: answerTo("RefreshSession") });
+    });
+
+    await clientOver(store).query({ query: MeDocument, fetchPolicy: "network-only" });
+
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "Me"]);
+    expect(sent[1]!.authorization).toBe("Bearer second-access");
+    expect(store.activeAccountId()).toBe("acct-2");
   });
 });
