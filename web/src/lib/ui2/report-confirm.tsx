@@ -20,9 +20,10 @@
 // day's reports spent keeps `Report`, since asking again at once meets the
 // same answer.
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { hasCode, type Outcome } from "@/lib/api/outcome";
+import { type ActPress, useActSurface } from "@/lib/session/act-surface";
 import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -51,21 +52,49 @@ export function reportFaultOf(outcome: Outcome<unknown>): ReportFault {
  * out, `onReported` closes the sheet and says so; otherwise the fault stays
  * for the sheet to show until it is closed (`clear`) or the next press. A
  * `send` that answers null has nothing to report yet, and the press does nothing.
+ * The sheet (`open`, `close`) is its opener's: another account finds it closed,
+ * with no line and no wait, and the report still out answers its presser alone.
  */
-export function useReportCommit(send: () => Promise<Outcome<unknown>> | null, onReported: () => void) {
+export function useReportCommit({
+  open,
+  close,
+  send,
+  onReported,
+}: {
+  open: boolean;
+  close: () => void;
+  send: (press: ActPress) => Promise<Outcome<unknown>> | null;
+  onReported: () => void;
+}) {
   const [sending, setSending] = useState(false);
   const [fault, setFault] = useState<ReportFault | null>(null);
+  const flight = useRef<ActPress | null>(null);
+  const pressed = useActSurface(open, {
+    close: () => {
+      flight.current = null;
+      setSending(false);
+      setFault(null);
+      close();
+    },
+  });
   const commit = async () => {
     if (sending) return;
-    const sent = send();
-    if (sent === null) return;
+    const press = pressed();
+    const sent = press === null ? null : send(press);
+    if (press === null || sent === null) return;
+    flight.current = press;
     setSending(true);
     const outcome = await sent;
-    setSending(false);
+    const waiting = flight.current === press;
+    if (waiting) {
+      flight.current = null;
+      setSending(false);
+    }
+    if (!press.still()) return;
     if (outcome.kind === "success") {
       setFault(null);
       onReported();
-    } else {
+    } else if (waiting) {
       setFault(reportFaultOf(outcome));
     }
   };

@@ -66,7 +66,6 @@ import { REMOVED_BY_AUTHOR, REMOVED_UNDER_RULES } from "@/lib/content/removal";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
-import { useAuthGuard } from "@/lib/session/runtime";
 import type { Notify } from "@/lib/saved/save-row";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
@@ -344,7 +343,6 @@ export function CommentFeedCard({
   const viewerId = useActiveAccountId();
   const phase = useAuthPhase();
   const applicant = useReaderIsApplicant();
-  const guard = useAuthGuard();
   const openEditDoor = useOpenCommentEdit();
   const [menuOpen, setMenuOpen] = useState(false);
   // THE REPORT CONFIRM over the host (CommentMenu.md:31), mounted from the
@@ -476,13 +474,15 @@ export function CommentFeedCard({
 
   // THE COMMIT SENDS THE MAIL; otherwise the sheet stays with its line and the
   // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
-  const reportCommit = useReportCommit(
-    () => guard.run(() => sendReport(client, comment.id)),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reportOpen,
+    close: () => setReportOpen(false),
+    send: (press) => press.run(() => sendReport(client, comment.id)),
+    onReported: () => {
       setReportOpen(false);
       onNotify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReportOpen(false);
     reportCommit.clear();
