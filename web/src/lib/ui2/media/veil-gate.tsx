@@ -108,12 +108,15 @@ export function VeilGate({ children }: { children: ReactNode }) {
     if (!press.still()) return;
     setFailure(null);
     const outcome = await press.run(() => setAlwaysUnveil(client, true));
-    // The writer signed out meanwhile, or another account in: nothing of this
-    // answer is a guest's or theirs.
-    if (!press.mine()) return;
-    // No answer and an answered refusal alike.
-    if (outcome.kind === "success") setAccountFilterLevel(outcome.value);
-    else setFailure({ account: writer, sheet });
+    if (outcome.kind === "success") {
+      // The writer signed out meanwhile, or another account in: the level in
+      // this tab is not the writer's to set.
+      if (press.mine()) setAccountFilterLevel(outcome.value);
+      return;
+    }
+    // No answer and an answered refusal alike. The line is the writer's: kept
+    // unless another account took the place, and shown under the writer alone.
+    if (press.still()) setFailure({ account: writer, sheet });
   };
 
   const alwaysShow = () => {
