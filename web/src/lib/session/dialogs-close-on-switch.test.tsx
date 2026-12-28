@@ -27,7 +27,7 @@ import { VeilGate } from "@/lib/ui2/media/veil-gate";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { ProfileMenu } from "@/lib/ui2/profile-menu";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { fakeIdentityStore } from "@/test/identity";
@@ -134,6 +134,13 @@ const PAYLOADS: Record<string, Record<string, unknown>> = {
     createInviteLink: {
       __typename: "CreateInviteLinkPayload",
       inviteLink: linkNode(inviteLink({ id: "fresh", singleUse: true })),
+      userErrors: [],
+    },
+  },
+  SetPreferences: {
+    setPreferences: {
+      __typename: "SetPreferencesPayload",
+      preferences: { __typename: "UserPreferences", contentFilteringSeverityLevel: 0, defaultLicense: null },
       userErrors: [],
     },
   },
@@ -766,6 +773,120 @@ describe("an act pressed before the change goes on, and its result is never laid
   });
 });
 
+// ---- the session ended, and nobody signed in ---------------------------------
+
+// `AccountPreferencesSync` forgets the level on a sign-out; it is not mounted here.
+const signedOutVeiled = () => {
+  signOutInAnotherTab();
+  act(() => setAccountFilterLevel(null));
+};
+
+describe("SignOutConfirm.md:41 a result answered after its account signed out is not the guest's", () => {
+  it("Always show, answered late, leaves the guest veiled", async () => {
+    const answer = held("SetPreferences");
+    renderWithProviders(
+      <VeilGate>
+        {["media", "other"].map((id) => (
+          <VeilPart key={id} veiled testId={id} nodeId={id} signature={VEIL}>
+            <p>{id} picture</p>
+          </VeilPart>
+        ))}
+      </VeilGate>,
+      { store: signedIn() },
+    );
+    click("media-veil-reveal");
+    click(byNode("feed.dialog.always"));
+    await waitFor(() => expect(sent).toEqual(["SetPreferences"]));
+    signedOutVeiled();
+    await answer("taken");
+    expect(accountFilterLevel()).toBeNull();
+    expect(screen.queryByText("other picture")).toBeNull();
+  });
+
+  it("the settings switch turned on, answered late, leaves the guest veiled", async () => {
+    const answer = held("SetPreferences");
+    await openSettings("settings.sensitive.unveil");
+    click("settings.dialog.unveil");
+    await waitFor(() => expect(sent).toEqual(["SetPreferences"]));
+    signedOutVeiled();
+    await answer("taken");
+    expect(accountFilterLevel()).toBeNull();
+  });
+
+  it("the settings switch turned off and failed late, leaves the guest veiled", async () => {
+    const answer = held("SetPreferences");
+    await openSettings("settings.theme");
+    act(() => setAccountFilterLevel(0));
+    click("settings.sensitive.unveil");
+    await waitFor(() => expect(sent).toEqual(["SetPreferences"]));
+    signedOutVeiled();
+    await answer("lost");
+    expect(accountFilterLevel()).toBeNull();
+  });
+
+  it("a report taken closes its sheet and says nothing to the guest", async () => {
+    const answer = held("SendReport");
+    openPostMenu("u-else", "Report");
+    click("menu-report-sheet-report");
+    await waitFor(() => expect(sent).toEqual(["SendReport"]));
+    signOutInAnotherTab();
+    expect(stands("menu-report-sheet")).toBe(true);
+    await answer("taken");
+    expect(stands("menu-report-sheet")).toBe(false);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("a changed handle takes nobody anywhere", async () => {
+    const answer = held("ChangeHandle");
+    await openHandle();
+    click("changeHandle.dialog.change");
+    await waitFor(() => expect(sent).toEqual(["ChangeHandle"]));
+    signOutInAnotherTab();
+    await answer("taken");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("a sheet that outlives its account's session", () => {
+  it("answers a press with its line, and none once another account signed in", async () => {
+    server.use(gqlLink.mutation("SendReport", () => HttpResponse.json(REFUSED_TOKEN)));
+    openPostMenu("u-else", "Report");
+    await waitFor(() => expect(stands("menu-report-sheet")).toBe(true));
+    signOutInAnotherTab();
+    expect(stands("menu-report-sheet")).toBe(true);
+    click("menu-report-sheet-report");
+    expect(await screen.findByTestId("menu-report-sheet-line")).toBeInTheDocument();
+    expect(sent).toEqual(["SendReport"]);
+    click("menu-report-sheet-report");
+    await waitFor(() => expect(sent).toEqual(["SendReport", "SendReport"]));
+    await settle();
+    writeFromAnotherTab(B);
+    click("menu-report-sheet-report");
+    await settle();
+    expect(sent).toEqual(["SendReport", "SendReport"]);
+  });
+});
+
+describe("a locked sign-out that ends before this tab hears of the change", () => {
+  it("leaves the next account's Sign out free to press", async () => {
+    await openSignOut(false);
+    let hear: () => void = () => {};
+    server.use(
+      gqlLink.mutation("RevokeSession", () => {
+        hear = writeFromAnotherTab(B);
+        return HttpResponse.json(REFUSED_TOKEN);
+      }),
+    );
+    click("settings.dialog.lock");
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).toBeNull());
+    hear();
+    await settle();
+    expect(screen.getByTestId("leave")).not.toHaveAttribute("aria-disabled");
+    click("leave");
+    expect(await screen.findByTestId("settings.dialog")).toBeInTheDocument();
+  });
+});
+
 // ---- the lines a failed act leaves -----------------------------------------
 
 describe("SignOutConfirm.md:43 another account never presses the first account's Retry", () => {
@@ -781,6 +902,46 @@ describe("SignOutConfirm.md:43 another account never presses the first account's
     await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
     switchInAnotherTab(A);
     expect(await screen.findByTestId(retry)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Default license", "settings.writing.license", "settings.licenseSheet.foot.done", "settings-license-retry"],
+    ["Always show", "settings.sensitive.unveil", "settings.dialog.unveil", "settings-unveil-retry"],
+  ])("SignOutConfirm.md:41 %s: the next account's failure takes no line of the first's", async (_, row, commit, retry) => {
+    server.use(gqlLink.mutation("SetPreferences", () => HttpResponse.error()));
+    await openSettings(row);
+    click(commit);
+    await screen.findByTestId(retry);
+    switchInAnotherTab(B);
+    await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
+    click(row);
+    click(commit);
+    await screen.findByTestId(retry);
+    switchInAnotherTab(A);
+    await settle();
+    expect(screen.getByTestId(retry)).toBeInTheDocument();
+    switchInAnotherTab(B);
+    await settle();
+    expect(screen.getByTestId(retry)).toBeInTheDocument();
+  });
+
+  it("SignOutConfirm.md:41 a switch that failed late keeps its line past the next account's own flip", async () => {
+    const answer = held("SetPreferences");
+    await openSettings("settings.sensitive.unveil");
+    click("settings.dialog.unveil");
+    await waitFor(() => expect(sent).toEqual(["SetPreferences"]));
+    switchInAnotherTab(B);
+    act(() => setAccountFilterLevel(null));
+    server.use(gqlLink.mutation("SetPreferences", () => HttpResponse.json({ data: PAYLOADS.SetPreferences })));
+    click("settings.sensitive.unveil");
+    click("settings.dialog.unveil");
+    await waitFor(() => expect(sent).toEqual(["SetPreferences", "SetPreferences"]));
+    await settle();
+    await answer("lost");
+    expect(accountFilterLevel()).toBe(0);
+    expect(screen.queryByTestId("settings-unveil-retry")).toBeNull();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("settings-unveil-retry")).toBeInTheDocument();
   });
 
   it("a switch that failed late never flips the next account's", async () => {
@@ -842,6 +1003,20 @@ describe("a live link's Revoke", () => {
     await waitFor(() => expect(sent).toContain("RevokeInviteLink"));
     await settle();
     expect(sent).toEqual(["RevokeInviteLink"]);
+  });
+
+  it("SignOutConfirm.md:41 the next account's failed revoke takes no line of the first's", async () => {
+    server.use(gqlLink.mutation("RevokeInviteLink", () => HttpResponse.error()));
+    await openInvites();
+    revoke();
+    await screen.findByTestId("invites-revoke-failed");
+    switchInAnotherTab(B);
+    await waitFor(() => expect(screen.queryByTestId("invites-revoke-failed")).toBeNull());
+    revoke();
+    await screen.findByTestId("invites-revoke-failed");
+    switchInAnotherTab(A);
+    await settle();
+    expect(screen.getByTestId("invites-revoke-failed")).toBeInTheDocument();
   });
 
   it.each(["taken", "lost"] as const)("answered %s, says nothing to the next account", async (reply) => {
