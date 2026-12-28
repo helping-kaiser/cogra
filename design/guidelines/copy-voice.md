@@ -4933,7 +4933,11 @@ master itself recorded as unruled:
 - `You're signing 1 thing` — the singular, taken from `ActsCard`'s own
   blessed total (`1 thing, signed`) rather than decided fresh. The short
   form and the long form are one sentence at two lengths and may not
-  disagree about the plural.
+  disagree about the plural. After part of an edit landed and the rest was
+  refused it counts only what is left, and in the acts sheet each landed row
+  reads `Landed` where its count stood (jakob 2026-12-28, G; **drawn** on
+  `EditCompose`'s, `CommentEdit`'s, `EditActs`' and `CommentEditActs`'
+  `part`).
 - `Your last change is still settling.` — Edit profile's Save, inert,
   while the last profile or picture change has not landed: one change in
   flight at a time, said in the zero's place and its quiet voice, never
@@ -4946,7 +4950,9 @@ master itself recorded as unruled:
   profile or picture change settles, inert (jakob 2026-12-03, question
   14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
-  it is kept (questions 52 and 53).
+  it is kept (questions 52 and 53). An open edit CHANGED after part of it
+  landed holds under the same line until that part settles (jakob
+  2026-12-28, G).
 - `This edit was opened somewhere else. It can't be signed from here, but
   your text stays to copy.` — the open edit of a post or a comment that
   the server dropped, unsigned, because the same edit was prepared in

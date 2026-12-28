@@ -616,6 +616,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: "+ Add a tag", tag: "button" },
     { n: 10, find: "+ Cite something", tag: "button" },
     { n: 11, find: "signing 5 things", tag: "button" },
+    // The `part` chip: what is left of an edit that landed in part.
+    { n: 11, find: "signing 1 thing", tag: "button", all: true },
     // Every copy of the commit — at rest and the `recrop-failed` disabled one
     // (round 53 act 2) — is the same act.
     { n: 12, find: ">Sign the edit</button>", tag: "button", all: true },
@@ -3094,6 +3096,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Remove The long way home', tag: "button" },
     { n: 10, find: "+ Cite something", tag: "button" },
     { n: 11, find: "signing 5 things", tag: "button", all: true },
+    // The `part` chip: what is left of an edit that landed in part.
+    { n: 11, find: "signing 1 thing", tag: "button", all: true },
     { n: 12, find: ">Sign the edit</button>", tag: "button", all: true },
     { n: 12, find: ">Signing the edit…</button>", tag: "button" },
     // A failed upload's two Retries — the row's and the gate's — are one act.

@@ -197,3 +197,19 @@ ALWAYS the key notice says the standing card's own title and sentences, This acc
 ALWAYS the line under the pictures reads Limit reached for now. in the place of One picture didn't upload., its Retry and Remove it, or Retry and Undo for a re-framed square, staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, the changes as they were AND NEVER the edit is lost (jakob 2026-12-16, point e)
+
+WHEN the signing answers that part of the edit landed and the rest was refused GIVEN the edit stands open -> the edit stays open AND commentEdit.acts counts only what is left, as You're signing 1 thing AND what did not land keeps its own line, commentEdit.tags.refused under the tags, the refused citation's under its row, or commentEdit.fault for the edit's own record AND NEVER the edit closes as a signed edit closes (jakob 2026-12-28, G)
+
+ALWAYS the commit stays Sign the edit GIVEN part of the edit landed and a tag or a citation did not, and commentEdit.fault reads That didn't go through. Try again. over Retry in its place GIVEN the edit's own record is what was refused (jakob 2026-12-28, G)
+
+WHEN press Sign the edit, or Retry under commentEdit.fault, GIVEN part of the edit landed and nothing was changed since -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
+
+ALWAYS each landed row of the acts sheet reads Landed in its count's slot, in the quiet register, and the sheet's title counts only what is left, as 1 thing, signed, GIVEN part of the edit landed (CommentEditActs) (jakob 2026-12-28, G)
+
+ALWAYS a withdrawal that landed has no Withdrawn: line and no Undo GIVEN the rest of its edit did not land
+
+WHEN the edit is changed GIVEN part of it landed and has not settled -> the edit holds, commentEdit.settling.line reading Your last change is still settling. in the footer's place AND Sign the edit stays visible and inert AND everything the reader chose stays as it was AND the line of what did not land stays AND NEVER anything is signed (jakob 2026-12-28, G)
+
+WHEN the landed part settles GIVEN a changed edit held for it -> commentEdit.settling goes AND the edit stands on the comment as it landed, with the reader's changes on it AND the footer counts only what is left AND Sign the edit signs it as an ordinary new edit AND NEVER it overwrites what landed (jakob 2026-12-28, G)
+
+ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the edit landed (jakob 2026-12-28, G)

@@ -3242,7 +3242,8 @@ const EDIT_WITHDRAWN_CITATION = `${REPLY_CITATION} — @juno`;
      `{{signRestShown}}`, `{{signBusyShown}}`): `ActsFooter`'s slow subline
      under the count, and `Sign the edit` reading `Signing the edit…`.
    `RefPairEdit` passes `targetHoles` alone: the standing citation's two
-   faces, the sheet over it naming the same one. */
+   faces, the sheet over it naming the same one. The acts sheets pass
+   `tagHoles` alone: the edit under them after part of it landed. */
 /* THE EDITS' NAMES (seam 248): `postEdit` and `commentEdit` register these
    bodies, and every other board they stand on renders them stripped. Where a
    board's chip draws an element once per value, each copy is marked with its
@@ -3354,6 +3355,7 @@ function editFootCount({ unchanged, faultHoles }) {
       <div style={{ display: "{{footSlowShown}}", flexDirection: "column" }} {...chipCopy("signing", "slow")}>
         <ActsFooter count={5} subline={SEAL_SLOW_LINE} node="acts" />
       </div>
+      {editFootPart()}
       <EditSettlingLine />
       <EditElsewhereLine />
     </>
@@ -3396,9 +3398,21 @@ function EditSettlingLine() {
 
 /* The withdrawn line's wrapper on the boards that draw the `last` chip,
    shown at every value: the lines stay while the edit is held (jakob
-   2026-12-04, question 24). */
+   2026-12-04, question 24). A withdrawal that landed while the rest of its
+   edit did not has nothing left to undo, so its line is gone (`part`). */
 function editWithdrawn(holes, line) {
   return holes ? <div style={{ display: "{{withdrawnShown}}" }}>{line}</div> : line;
+}
+
+/* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
+   what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it,
+   one copy per value. */
+function editFootPart() {
+  return ["content-landed", "content-refused"].map((value) => (
+    <div key={value} style={{ display: value === "content-landed" ? "{{footContentLandedShown}}" : "{{footContentRefusedShown}}", flexDirection: "column" }} {...chipCopy("part", value)}>
+      <ActsFooter count={1} node="acts" />
+    </div>
+  ));
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -3525,7 +3539,7 @@ function LockedLicenseRow() {
   );
 }
 
-function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes } = {}) {
+function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes } = {}) {
   return (
     <>
       {/* From the press on Sign the edit the X and the arrow only close the
@@ -3559,7 +3573,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <TopicRemovable topic="fieldnotes" onEdit={() => {}} node="tag" />
-              {holes ? (
+              {tagHoles ? (
                 <span style={EDIT_TAG_RING}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
@@ -3567,9 +3581,9 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
                 <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
               )}
             </div>
-            {holes && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {!unchanged && editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
+            {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3590,7 +3604,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {!unchanged && editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
+            {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3635,7 +3649,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
    pictures or one video (jakob 2026-11-10). The block's label, thumbnail and
    describe row stand only while a picture does; the add row stays the one
    `pictures.add`, its words a hole. */
-function CommentEditBody({ holes = false, bodyChip = false } = {}) {
+function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } = {}) {
   const shown = (hole) => (bodyChip ? `{{${hole}}}` : "flex");
   return (
     <>
@@ -3728,15 +3742,15 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
-              {holes && (
+              {tagHoles && (
                 <span style={{ ...EDIT_TAG_RING, display: "{{tagSecondShown}}" }}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
               )}
             </div>
-            {holes && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine()}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
-            {editWithdrawn(holes, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
+            {editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="references">
@@ -3752,7 +3766,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
               onEdit={() => {}}
             />
             <InlineAction size="sm" selfStart node="add">+ Cite something</InlineAction>
-            {editWithdrawn(holes, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
+            {editWithdrawn(tagHoles, <WithdrawnLine name={EDIT_WITHDRAWN_CITATION} node="withdrawn" />)}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column" }} data-node="facts">
@@ -3776,6 +3790,7 @@ function CommentEditBody({ holes = false, bodyChip = false } = {}) {
             <div style={{ display: "{{footShown}}", flexDirection: "column" }}>
               <ActsFooter count={5} node="acts" />
             </div>
+            {editFootPart()}
             <EditSettlingLine />
           </>
         ) : (
