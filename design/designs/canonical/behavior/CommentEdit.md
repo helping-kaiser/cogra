@@ -198,7 +198,7 @@ ALWAYS the line under the pictures reads Limit reached for now. in the place of 
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, the changes as they were AND NEVER the edit is lost (jakob 2026-12-16, point e)
 
-ALWAYS Sign the edit takes no press from the picker's return until the crop has opened (jakob 2026-12-28, answers 142, K)
+ALWAYS Sign the edit takes no press from the picker's return until the crop has opened, and never dims for it (jakob 2026-12-28, answers 142, K)
 
 WHEN the crop is backed out of GIVEN Sign the edit was pressed and is held for uploads -> the held press drops AND NEVER anything is signed (jakob 2026-12-24, the implementation session's question 104)
 
