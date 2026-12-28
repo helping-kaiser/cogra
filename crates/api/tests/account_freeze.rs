@@ -281,7 +281,7 @@ async fn the_session_lives_on_and_names_the_kind(pool: PgPool) {
             )
             .await;
         assert_eq!(ended["revokeSession"]["userErrors"], json!([]));
-        assert_eq!(rig.gql(Some(token), ME, json!({})).await["me"], Value::Null);
+        assert!(!rig.signed_in(token).await);
     }
     change(&rig, user, Act::Unfreeze).await;
     let me = rig

@@ -512,6 +512,24 @@ impl WireRig {
             .to_string()
     }
 
+    /// Whether the access token speaks for a viewer on its next request:
+    /// `me` answers one while it does. Once it does not, the request is
+    /// refused, never answered as a visitor's.
+    pub async fn signed_in(&self, access: &str) -> bool {
+        let read = self
+            .gql_raw(Some(access), "{ me { id } }", serde_json::json!({}))
+            .await;
+        if read["data"]["me"]["id"].is_string() {
+            return true;
+        }
+        assert_eq!(
+            error_codes(&read),
+            ["UNAUTHENTICATED"],
+            "an ended session is refused: {read}"
+        );
+        false
+    }
+
     /// Closes an epoch and ingests it under the given staged-write GC
     /// bound.
     pub async fn close_and_ingest_under(&self, gc_after_epochs: i64) {

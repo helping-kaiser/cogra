@@ -98,10 +98,6 @@ async fn log_in(rig: &WireRig, password: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-async fn signed_in(rig: &WireRig, access: &str) -> bool {
-    !rig.gql(Some(access), "{ me { id } }", json!({})).await["me"].is_null()
-}
-
 async fn mailed_reset_token(rig: &WireRig) -> String {
     rig.gql(None, REQUEST_RESET, json!({ "input": { "email": EMAIL } }))
         .await;
@@ -162,7 +158,7 @@ async fn a_failed_reset_leaves_nothing_behind(pool: PgPool, step: FailingStep) {
 
     assert!(link_live(&rig, &token).await, "the link was spent");
     assert_eq!(password_set_at(&pool, user).await, set_at);
-    assert!(signed_in(&rig, &access).await, "the session ended");
+    assert!(rig.signed_in(&access).await, "the session ended");
     assert!(log_in(&rig, NEW_PASSWORD).await.is_none());
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_some());
 
@@ -172,7 +168,7 @@ async fn a_failed_reset_leaves_nothing_behind(pool: PgPool, step: FailingStep) {
         "the same link did not reset the password"
     );
     assert!(!link_live(&rig, &token).await);
-    assert!(!signed_in(&rig, &access).await);
+    assert!(!rig.signed_in(&access).await);
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_none());
     assert!(log_in(&rig, NEW_PASSWORD).await.is_some());
 }
@@ -215,7 +211,7 @@ async fn a_change_whose_session_step_fails_keeps_the_old_password(pool: PgPool) 
     allow_step(&pool, FailingStep::EndSessions).await;
 
     assert_eq!(password_set_at(&pool, user).await, set_at);
-    assert!(signed_in(&rig, &elsewhere).await, "the session ended");
+    assert!(rig.signed_in(&elsewhere).await, "the session ended");
     assert!(log_in(&rig, NEW_PASSWORD).await.is_none());
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_some());
 
@@ -224,8 +220,8 @@ async fn a_change_whose_session_step_fails_keeps_the_old_password(pool: PgPool) 
         done["data"]["changePassword"]["ok"] == json!(true),
         "the change did not land"
     );
-    assert!(signed_in(&rig, &here).await);
-    assert!(!signed_in(&rig, &elsewhere).await);
+    assert!(rig.signed_in(&here).await);
+    assert!(!rig.signed_in(&elsewhere).await);
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_none());
     assert!(log_in(&rig, NEW_PASSWORD).await.is_some());
 }
@@ -487,7 +483,7 @@ async fn the_later_of_two_racing_changes_writes_nothing(pool: PgPool) {
         json!("INVALID_CREDENTIALS"),
         "{late}"
     );
-    assert!(signed_in(&rig, &access).await, "the session ended");
+    assert!(rig.signed_in(&access).await, "the session ended");
     assert!(log_in(&rig, standing).await.is_some());
     assert!(log_in(&rig, refused).await.is_none());
 }

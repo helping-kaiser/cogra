@@ -825,7 +825,7 @@ async fn the_executed_account_cannot_sign_in_refresh_or_act(pool: PgPool) {
         "{refreshed}"
     );
     assert!(
-        rig.gql(Some(&sol.token), ME, json!({})).await["me"].is_null(),
+        !rig.signed_in(&sol.token).await,
         "the access token reads no account"
     );
     let write = rig
