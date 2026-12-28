@@ -8544,3 +8544,12 @@ With the key step's failure line drawn (`SignOutConfirm`, `gate` = `fault`), the
 under the step. The two rules are `SignOutConfirm.md:67` (jakob 2026-12-23, M12) and the body's own; no line
 says what the body reads in that state.
 Closed (jakob 2026-12-23, answers 137, 1): the body drops its first sentence in that state.
+
+### 435 · The offline line, surface by surface · *design* · **filed 2026-12-28**
+
+`NetworkError.md` rules that a no-answer line says the device is offline where the device knows it and
+nothing left it (jakob 2026-12-28, answers 142, O). The surfaces' own rules still read their no-answer line
+alone: about sixty lines in the behavior files, `GIVEN no answer reaches the device` or `GIVEN the reader is
+offline`, among them the rows and bands that read `That didn't go through.` offline (`ApplicantFeed.md:63`,
+`FeedDeleting.md:21`, `Settings.md:113`, `SettingsDeleting.md:17`). Each takes its offline words or stays under
+the general rule. Waits for: a lane.
