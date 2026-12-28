@@ -448,6 +448,11 @@ export function ProfileEditScreen({
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
       const read = await readStanding();
+      if (!openedStill()) {
+        setSubmitting(false);
+        setTransportFailed(true);
+        return;
+      }
       const reading = readingOf(read);
       if (reading === "settling") {
         setSubmitting(false);
@@ -674,6 +679,7 @@ export function ProfileEditScreen({
         }
         if (!applicant && refusedAt(answered.errors, "input")) {
           const read = await readStanding();
+          if (!ownersStill()) return { kind: "offline" };
           const reading = readingOf(read);
           if (reading === "settling") {
             setSealing(null);
