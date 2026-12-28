@@ -4363,6 +4363,10 @@ always and meets one screen, with no title, no header and no bar (jakob
   the key itself (**blessed**, jakob 2026-12-21, point 17), on every
   freeze that is not a legal hold, a freeze for being under 18 or under
   the house rules included;
+- on a device that holds no key, one line in the key step's place and
+  nothing else: `This browser no longer holds your key.` in a browser,
+  `This phone doesn't hold your key.` on a phone (jakob 2026-12-28,
+  answers 142, C);
 - `Sign out`, which signs out as Settings' row does.
 
 **A legal hold reads the same line, and says nothing more** (jakob
@@ -4374,7 +4378,8 @@ nothing from the device and asks nothing (Zk7).
 the other way, or ends, the screen simply changes: no snackbar, no dialog
 (jakob 2026-12-21, point 17). Others see no change and no mark on a frozen
 account (jakob 2026-12-04, Z2). **drawn** on `AccountFrozen` (its `gate`
-chip for a browser's sealed key) and `AccountFrozenHold`.
+chip for a browser's sealed key and for a device with no key) and
+`AccountFrozenHold`.
 
 ## The deleted actor's face
 

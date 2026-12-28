@@ -45,3 +45,7 @@ WHEN press frozen.export.show GIVEN the phone's own unlock was cancelled -> the 
 WHEN the frozen screen opens GIVEN a browser whose storage cannot be read -> frozen.export draws nothing AND NEVER Sign out waits on it (jakob 2026-12-23, answers 137, 3)
 
 WHEN frozen.export cannot show the key GIVEN it stands -> a failed read of a key this device keeps puts the line YourKey reads for that failure under frozen.export.lead AND Show my key finding no backup on the server puts There's no backup on the server to open. between frozen.export.current and frozen.export.show, the field keeping what was typed, AND NEVER Sign out waits on either (jakob 2026-12-23, answers 137, 2 and 3)
+
+ALWAYS frozen.noKey stands under frozen.line in frozen.export's place, reading This browser no longer holds your key. in a browser and This phone doesn't hold your key. on a phone, in the quiet register, GIVEN this device holds no key (jakob 2026-12-28, answers 142, C)
+
+ALWAYS frozen.leave is the one control on the frozen screen, with no pointer to another place and no restore, GIVEN this device holds no key (jakob 2026-12-28, answers 142, C)

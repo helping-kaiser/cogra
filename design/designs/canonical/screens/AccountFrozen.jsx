@@ -36,6 +36,12 @@
    `YourKey`'s line under the lead (jakob 2026-12-23, answers 137, 2 and 3).
    `Sign out` waits on neither.
 
+   A DEVICE THAT HOLDS NO KEY HAS NO KEY STEP (jakob 2026-12-28, answers 142,
+   C): one line stands in its place and nothing else, no pointer and no
+   restore, since a frozen holder can reach neither. `no-key` is a browser's
+   line, `YourKey`'s own words; `no-key-phone` is the phone's. A resting fact
+   and no failed read, so it is quiet. `Sign out` stands as ever.
+
    `SIGN OUT` is the screen's one commitment, filled, and it signs out as
    Settings' row does: the dialog for a key without a backup with its key
    step (Zk5), the clearing dialog for a backed key, or no dialog at all.
@@ -48,10 +54,10 @@
    REGISTERED under the `frozen` prefix, a name of the product's word; the
    implementation loop has no schema name for the freeze's kind yet (seam
    612, 614): `line`, the step `export` (its `gate` = `code`,
-   `no-backup`, `cancelled` and `fault` copies keyed by those values), the commitment `leave`. */
+   `no-backup`, `cancelled` and `fault` copies keyed by those values), `noKey` in its place, the commitment `leave`. */
 export const NODE = "frozen";
-export const PROPS = { gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault"], default: "open" } };
-export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
+export const PROPS = { gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault", "no-key", "no-key-phone"], default: "open" } };
+export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none", noKeyShown: this.props.gate === "no-key" ? "block" : "none", noKeyPhoneShown: this.props.gate === "no-key-phone" ? "block" : "none"`;
 export function Screen() {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "32px 24px", overflow: "hidden" }}>
@@ -71,6 +77,13 @@ export function Screen() {
       <div style={{ marginTop: 32, display: "{{faultShown}}" }} data-node-chip="gate" data-node-key="fault">
         <KeyStep gate="fault" id="frozen-fault" />
       </div>
+      {[["no-key", "noKeyShown", "This browser no longer holds your key."], ["no-key-phone", "noKeyPhoneShown", "This phone doesn't hold your key."]].map(([value, hole, line]) => (
+        <div key={value} style={{ marginTop: 32, display: `{{${hole}}}` }} data-node-chip="gate" data-node-key={value}>
+          <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="noKey">
+            {line}
+          </p>
+        </div>
+      ))}
       <div style={{ marginTop: 32 }}>
         <Button style={{ width: "100%" }} node="leave">Sign out</Button>
       </div>
