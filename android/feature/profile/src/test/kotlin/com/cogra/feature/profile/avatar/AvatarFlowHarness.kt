@@ -169,6 +169,7 @@ abstract class AvatarFlowHarness {
         custody,
         changes,
         writes,
+        { noNetwork },
         TestScope(dispatcher),
     )
 

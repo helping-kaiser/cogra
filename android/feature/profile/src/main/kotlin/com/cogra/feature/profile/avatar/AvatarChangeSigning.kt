@@ -43,6 +43,7 @@ import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeProgress
 import com.cogra.feature.profile.Stand
 import com.cogra.feature.profile.StillPressing
+import com.cogra.feature.profile.approvalMayHaveLeft
 import com.cogra.feature.profile.askedWithoutTheKey
 import com.cogra.feature.profile.lostAnAnswer
 import com.cogra.feature.profile.ofApproved
@@ -103,7 +104,7 @@ internal class AvatarChangeSigning(
         val profile = when (val read = profiles.myProfile().faultAsAnswer()) {
             is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
             is Outcome.Refused -> return ProfileChangeOutcome.NotThrough
-            is Outcome.Failed -> return ProfileChangeOutcome.Offline
+            is Outcome.Failed -> return unsent()
         }
         // Read after a switch the profile is another account's: never this row's fields.
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
@@ -127,7 +128,7 @@ internal class AvatarChangeSigning(
         ) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> return refusalOf(outcome.errors)
-            is Outcome.Failed -> return ProfileChangeOutcome.Offline
+            is Outcome.Failed -> return unsent()
         }
         // The account may have changed while the upload or the prepare ran.
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
@@ -171,6 +172,13 @@ internal class AvatarChangeSigning(
         val outcome = answered ?: deps.stagedWrites.askedWithoutTheKey(ids, pressing)
         return concluded(outcome, signing, picture, held.attempt.node)
     }
+
+    /**
+     * A press that got no answer before it sent anything of its own: nothing left the
+     * device, unless an earlier press's approval may have (NetworkError.md:97).
+     */
+    private fun unsent(): ProfileChangeOutcome =
+        if (again?.held?.mayHaveLeft == true) ProfileChangeOutcome.Offline else ProfileChangeOutcome.NotSent
 
     /** What a row keeps of this change so far: the framed bytes, and the asset once up. */
     private fun keptNow(asset: KeptAsset?) =
@@ -346,6 +354,10 @@ internal class AvatarSameSigning(
         /** Some press of it lost an answer: its approval may be out, or arrive late, whatever a later press is told. */
         @Volatile
         var answerLost = false
+
+        /** Some press's approval of it may have left this device with no word back since. */
+        @Volatile
+        var mayHaveLeft = false
     }
 
     @Volatile
@@ -377,12 +389,13 @@ internal class AvatarSameSigning(
 
     /** What the last asking of the attempt came to: whether it still waits for a word. */
     fun heard(outcome: ProfileChangeOutcome) {
-        unheard = held.takeIf { outcome == ProfileChangeOutcome.NoWordBack }
+        unheard = held.takeIf { outcome == ProfileChangeOutcome.NoWordBack }?.also { it.mayHaveLeft = true }
     }
 
     /** Whether the attempt lost an answer before [results], which are remembered with it. */
     fun lostBefore(results: List<WriteResult>): Boolean {
         val asked = held ?: return false
+        asked.mayHaveLeft = asked.mayHaveLeft || results.approvalMayHaveLeft()
         return asked.answerLost.also { asked.answerLost = it || results.lostAnAnswer() }
     }
 

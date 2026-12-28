@@ -130,4 +130,6 @@
 
     <!-- The profile seals, no word back on the approval (NetworkError.md:11). -->
     <string name="profile_seal_no_word_back">Can\'t reach the server — this may or may not have gone through.</string>
+    <!-- The profile seals, no network on the device and nothing left it (NetworkError.md:93). -->
+    <string name="profile_seal_no_network">You\'re offline. Check your connection and try again.</string>
 </resources>

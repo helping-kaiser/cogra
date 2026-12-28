@@ -88,6 +88,7 @@ class ProfileEditReservedNameTest {
         testProfileChanges(session, TestScope(dispatcher)),
         identity,
         sealer,
+        { false },
         TestScope(dispatcher),
     )
 

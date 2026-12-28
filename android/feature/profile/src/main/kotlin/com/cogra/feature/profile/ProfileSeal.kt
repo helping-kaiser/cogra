@@ -17,7 +17,8 @@
 // gate while the new picture is on its way: running (the commit enabled, a
 // press waits), failed (with Retry, the commit disabled) or refused (the fact
 // alone, the commit disabled). In the commit's place: the fault line and Retry
-// where no answer reached the seal, or where this device's own signer refused
+// where no answer reached the seal (`You're offline.` where the device has no
+// network and nothing left it), or where this device's own signer refused
 // the change (copy-voice: an answered refusal's words, `That didn't go through.
 // Try again.`); the may-or-may-not line, Retry and Close where the approval got no
 // word back, the seal locked under it; the write rule's notice with `Not now`;
@@ -300,6 +301,9 @@ private fun SealFoot(
         }
         ProfileSealFault.Bug -> BugFoot(tag, actions)
         ProfileSealFault.Offline -> FaultLineFoot(SEAL_OFFLINE_LINE, "${tag}_offline", tag, actions)
+        // Nothing of the press left a device that has no network: the same shape, its own line.
+        ProfileSealFault.NoNetwork ->
+            FaultLineFoot(stringResource(R.string.profile_seal_no_network), "${tag}_no_network", tag, actions)
         // No word back on the approval: the same shape, `Close` in the place of Back.
         // Its Retry keeps the line until the in-flight label takes its place.
         ProfileSealFault.NoWordBack -> if (participle) {

@@ -97,6 +97,11 @@ internal class AttemptReading(
  * Signed out, or another account active by the time it answered ([pressing]): what
  * was heard may be a guest's answer, so only a taken change is worded.
  *
+ * AN APPROVAL THIS DEVICE KNOWS NEVER LEFT ([approvalNeverLeft]) did not work: where
+ * no read says otherwise it is worded so, and nothing stays locked under it
+ * (NetworkError.md:11). A read that does answer is believed all the same, since another
+ * pass of this app may have approved the write meanwhile.
+ *
  * Over no word back a Retry that lost an answer and then reads that nothing was taken
  * asks the same signing again, in the same press (NetworkError.md:21): [askAgain],
  * null for any other press, and once only.
@@ -109,20 +114,30 @@ internal suspend fun WriteRepository.whatBecameOf(
     askAgain: (suspend () -> List<WriteResult>)? = null,
 ): ProfileChangeOutcome {
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
-    if (!pressing.holds()) return ProfileChangeOutcome.NoWordBack
     val answered = outcomeOfUntaken(results)
+    // What stands where the server says nothing this device may believe.
+    val unread = if (results.approvalNeverLeft()) answered else ProfileChangeOutcome.NoWordBack
+    if (!pressing.holds()) return unread
     if (answered == ProfileChangeOutcome.NoWordBack || answered == ProfileChangeOutcome.Expired) return answered
     val silent = results.any { it is WriteResult.Failed }
     if (!lostBefore && !silent) return answered
     return when (standOf(ids, pressing)) {
         Stand.Taken -> ProfileChangeOutcome.Taken
-        // The read got no answer either: this device cannot know the approval did not leave.
-        Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
+        Stand.Unheard -> ProfileChangeOutcome.NoWordBack
+        Stand.Unread -> unread
         Stand.Gone -> ProfileChangeOutcome.Expired
         Stand.NotTaken ->
             if (askAgain == null || !silent) answered else whatBecameOf(ids, askAgain(), lostBefore = true, pressing)
     }
 }
+
+/** Whether every write of this signing failed with its approval known never to have left this device. */
+internal fun List<WriteResult>.approvalNeverLeft(): Boolean =
+    isNotEmpty() && all { it is WriteResult.Failed && it.approvalNeverLeft }
+
+/** Whether an approval of this signing may have left with no answer. */
+internal fun List<WriteResult>.approvalMayHaveLeft(): Boolean =
+    any { it is WriteResult.Failed && !it.approvalNeverLeft }
 
 /** Whether some answer of this signing was lost, so an approval of it may be out, or arrive late. */
 internal fun List<WriteResult>.lostAnAnswer(): Boolean =

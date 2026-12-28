@@ -100,6 +100,14 @@ enum class ProfileChangeOutcome {
     Offline,
 
     /**
+     * No answer either, and this device knows no approval of the change left it:
+     * nothing was staged, or the signing failed before its approval. It did not
+     * work, so nothing is locked (NetworkError.md:11), and with no network at all
+     * the line says so (:93).
+     */
+    NotSent,
+
+    /**
      * No word back on the approval: it may or may not have been taken, so the
      * seal reads the may-or-may-not line and stays locked (NetworkError.md:11).
      */
@@ -340,13 +348,15 @@ class ProfileChanges @Inject constructor(
      * approval answered by a fault decides nothing either, so
      * [ProfileChangeOutcome.NotThrough] asks the same. Nothing is signed or sent
      * here. The writes are the owner's to ask: signed out, or another account active,
-     * the server answers null, which is not an expiry, and the row reads no word back.
+     * the server answers null, which is not an expiry, and the row reads no word back,
+     * save where this device knows itself that no approval left ([ProfileChangeOutcome.NotSent]).
      */
     private suspend fun afterNoAnswer(signing: Signing, outcome: ProfileChangeOutcome): ProfileChangeOutcome {
         if (outcome !in UNDECIDED || !signing.closed) return outcome
         val ids = signing.stagedIds()
         if (ids.isEmpty()) return outcome
-        if (!signing.pressing.holds()) return ProfileChangeOutcome.NoWordBack
+        val unread = if (outcome == ProfileChangeOutcome.NotSent) outcome else ProfileChangeOutcome.NoWordBack
+        if (!signing.pressing.holds()) return unread
         val fates = try {
             rows.fates(ids)
         } catch (e: IOException) {
@@ -354,7 +364,7 @@ class ProfileChanges @Inject constructor(
             return outcome
         }
         val verdict = closedOfflineVerdict(fates)
-        if (verdict != InFlightVerdict.TAKEN && !signing.pressing.holds()) return ProfileChangeOutcome.NoWordBack
+        if (verdict != InFlightVerdict.TAKEN && !signing.pressing.holds()) return unread
         return when (verdict) {
             InFlightVerdict.TAKEN -> ProfileChangeOutcome.Taken
             InFlightVerdict.EXPIRED -> ProfileChangeOutcome.Expired
@@ -563,7 +573,8 @@ class ProfileChanges @Inject constructor(
 }
 
 /** What leaves staged writes unsettled: the server may still have taken them. */
-private val UNDECIDED = setOf(ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough)
+private val UNDECIDED =
+    setOf(ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent, ProfileChangeOutcome.NotThrough)
 
 /** What a swallowed fault left undone: its classes only, never its words. */
 internal fun logUnanswered(undone: String, fault: IOException) =

@@ -132,7 +132,8 @@ class ProfileChangeFeeder @Inject constructor(
             ProfileChangeOutcome.NoWordBack -> RetryAnswer.NO_WORD_BACK
             // NO ANSWER, or a fault that decides nothing: the writes it staged are
             // asked after (DidntSign.md:41, :65; round 88).
-            ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough -> RetryAnswer.UNANSWERED
+            ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent, ProfileChangeOutcome.NotThrough ->
+                RetryAnswer.UNANSWERED
             else -> RetryAnswer.FAILED_AGAIN
         }
     }

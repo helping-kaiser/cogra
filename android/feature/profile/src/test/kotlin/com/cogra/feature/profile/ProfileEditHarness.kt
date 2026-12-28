@@ -177,6 +177,7 @@ abstract class ProfileEditHarness {
         changes,
         identity,
         writes,
+        { noNetwork },
         TestScope(dispatcher),
     )
 

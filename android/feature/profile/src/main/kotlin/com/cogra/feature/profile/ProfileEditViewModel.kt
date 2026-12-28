@@ -139,8 +139,10 @@ enum class ProfileEditStage { Form, Seal }
  * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
  * [NoWordBack] is the approval that may still land: its line stands with Retry
  * and Close, and the seal stays locked under it (NetworkError.md:11).
+ * [NoNetwork] is [Offline] where the device itself has no network and nothing left
+ * it: its own line, and the same freedom under it (NetworkError.md:93, :95).
  */
-enum class ProfileSealFault { Offline, NoWordBack, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NoNetwork, NoWordBack, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -312,6 +314,8 @@ class ProfileEditViewModel @Inject constructor(
     private val identity: IdentityStore,
     /** The staged writes, read where an approval got no word back. */
     private val stagedWrites: WriteRepository,
+    /** Asked where a press got no answer and nothing of it left the device. */
+    private val network: DeviceNetwork,
     /**
      * Where the new picture's upload runs. A press on the gated seal waits on it
      * as part of the signing, which outlives the seal (ProfileEditSeal.md:81), so
@@ -602,7 +606,7 @@ class ProfileEditViewModel @Inject constructor(
                 return@launch
             }
             if (refused.opensTheSeal()) prepared = change
-            _state.update { it.atSave(refused) }
+            _state.update { it.atSave(refused, network) }
         }
     }
 
@@ -663,7 +667,7 @@ class ProfileEditViewModel @Inject constructor(
                     }
                     change.sign(pressing, deps, progress)
                 }
-                _state.update { it.answered(settledReading(outcome)) }
+                _state.update { it.answered(settledReading(outcome), network) }
             }
         }
 
@@ -809,13 +813,16 @@ private fun ProfileChangeOutcome?.opensTheSeal(): Boolean =
  * fault in the commit's place, as before Save asked the server — the law draws
  * no form shape for it — and its Retry prepares this one change.
  */
-private fun ProfileEditUiState.atSave(refused: ProfileChangeOutcome?): ProfileEditUiState = when (refused) {
+private fun ProfileEditUiState.atSave(
+    refused: ProfileChangeOutcome?,
+    network: DeviceNetwork,
+): ProfileEditUiState = when (refused) {
     null -> copy(preparing = false, stage = ProfileEditStage.Seal, fault = null)
     ProfileChangeOutcome.NameReserved -> copy(preparing = false, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.WriteRule -> copy(preparing = false, writeRuleRefused = true)
     // One change in flight: Save holds under the settling line, the seal never opens (ProfileEdit.md:103).
     ProfileChangeOutcome.RefusedAtInput -> copy(preparing = false, settling = true)
-    else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused)
+    else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused, network)
 }
 
 /** The form still says what [then] said: the same fields, the same picture, the same staged parts. */
@@ -824,13 +831,17 @@ private fun ProfileEditUiState.sameForm(then: ProfileEditUiState): Boolean =
         avatar == then.avatar && staged == then.staged
 
 /** The seal as the signing's answer leaves it. */
-private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileEditUiState = when (outcome) {
+private fun ProfileEditUiState.answered(
+    outcome: ProfileChangeOutcome,
+    network: DeviceNetwork,
+): ProfileEditUiState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, fault = null, saved = true)
     // The name's own line stands under its field, on the form, and Save dims
     // until the name changes (ProfileEdit.md:87).
     ProfileChangeOutcome.NameReserved ->
         copy(signing = false, fault = null, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
-    ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+    ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent ->
+        copy(signing = false, fault = network.unansweredFault(outcome))
     ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
@@ -891,6 +902,7 @@ internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome 
         results.isNotEmpty() && results.all { it.expired() } -> ProfileChangeOutcome.Expired
         refused != null -> refusalOf(refused.errors)
         results.answeredNo() -> ProfileChangeOutcome.NotThrough
+        results.approvalNeverLeft() -> ProfileChangeOutcome.NotSent
         else -> ProfileChangeOutcome.Offline
     }
 }

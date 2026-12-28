@@ -13,12 +13,14 @@ import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.store.IdentityStore
+import com.cogra.feature.profile.DeviceNetwork
 import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeSeed
 import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
 import com.cogra.feature.profile.seed
 import com.cogra.feature.profile.standingSeed
+import com.cogra.feature.profile.unansweredFault
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +61,8 @@ class AvatarFlowViewModel @Inject constructor(
     private val changes: ProfileChanges,
     /** The staged writes' states, read when a Retry asks the same signing again. */
     private val stagedWrites: WriteRepository,
+    /** Asked where a press got no answer and nothing of it left the device. */
+    private val network: DeviceNetwork,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -206,7 +210,7 @@ class AvatarFlowViewModel @Inject constructor(
                     return@launch
                 }
                 val outcome = changes.sign(seed, act::sign)
-                _state.update { it.answered(outcome) }
+                _state.update { it.answered(outcome, network) }
             }
         }
 
@@ -301,12 +305,16 @@ internal const val SETTLING_POLL_MS = 3_000L
 private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 
 /** The seal as the signing's answer leaves it. */
-private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
+private fun AvatarFlowState.answered(
+    outcome: ProfileChangeOutcome,
+    network: DeviceNetwork,
+): AvatarFlowState = when (outcome) {
     ProfileChangeOutcome.Taken -> copy(signing = false, fault = null, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
         copy(signing = false, fault = null)
-    ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+    ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent ->
+        copy(signing = false, fault = network.unansweredFault(outcome))
     ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)

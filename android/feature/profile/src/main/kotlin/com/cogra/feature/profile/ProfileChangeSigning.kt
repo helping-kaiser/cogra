@@ -105,7 +105,7 @@ internal class ProfileChangeSigning(
             null
         }
         is Outcome.Refused -> refusalOf(outcome.errors)
-        is Outcome.Failed -> ProfileChangeOutcome.Offline
+        is Outcome.Failed -> ProfileChangeOutcome.NotSent
     }
 
     suspend fun sign(
