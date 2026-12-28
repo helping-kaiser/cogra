@@ -43,6 +43,11 @@ pub enum RedactionError {
     /// archived or reaped.
     #[error("act {0} is carried with an application; it is deleted, not redacted")]
     Carried(String),
+    /// The act's author signed it and the host has not sealed it yet, and
+    /// the redaction was asked to wait ([`Unsealed::Wait`]). Nothing was
+    /// changed; asked again after the seal, the act is archived.
+    #[error("act {0} is not sealed yet; it is redacted once it is")]
+    Unsealed(String),
     #[error("substrate: {0}")]
     Boundary(#[from] BoundaryError),
     #[error("storage: {0}")]
@@ -83,6 +88,21 @@ pub struct Redaction<'a> {
     pub reason: &'a str,
     /// The initiator: the requesting account, or the authorizing act.
     pub redacted_by: &'a str,
+}
+
+/// What a redaction does with an act its author signed and the host has
+/// not sealed yet. Its words can be on screen already, and it has no
+/// witness, so no unit can be archived for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unsealed {
+    /// Reap it unarchived: it never reached Layer 1 and never lands. What
+    /// an author's own removal does, and a holder's own deletion.
+    Reap,
+    /// Leave it whole and answer [`RedactionError::Unsealed`]. What every
+    /// removal by CoGra does, so that it destroys nothing it did not
+    /// archive: the act is sealed a moment later, or it fails or expires
+    /// and takes its display rows with it.
+    Wait,
 }
 
 /// What one act's redaction did, for the caller's log and its
@@ -161,12 +181,15 @@ pub async fn release<B: L1Boundary>(
 }
 
 /// The Postgres half of one act's redaction, in one transaction — see
-/// [`reduce_in`] for the steps. An engine that writes more in the same
-/// transaction (a removal's display tombstones) calls [`reduce_in`] and
-/// [`Reduced::hold_in`] itself instead.
+/// [`reduce_in`] for the steps. An unsealed act is reaped. An engine that
+/// writes more in the same transaction (a removal's display tombstones)
+/// calls [`reduce_in`] and [`Reduced::hold_in`] itself instead.
 pub async fn redact_act(pool: &PgPool, r: &Redaction<'_>) -> Result<Redacted, RedactionError> {
     let mut tx = pool.begin().await?;
-    let done = reduce_in(&mut tx, r).await?.hold_in(&mut tx).await?;
+    let done = reduce_in(&mut tx, r, Unsealed::Reap)
+        .await?
+        .hold_in(&mut tx)
+        .await?;
     tx.commit().await?;
     Ok(done)
 }
@@ -205,6 +228,8 @@ impl Reduced {
 ///    that has not landed is archived from its staged copy once sealed,
 ///    since it can still land later; a copy never sealed has no witness,
 ///    never reached Layer 1 and can never land, so it is not archived.
+///    Under [`Unsealed::Wait`] a signed act the host has not sealed is
+///    refused whole instead, decided under the staged row's lock.
 ///    An act already reduced, or one that never carried bytes, archives
 ///    nothing.
 /// 3. **Reduce** the carriage row: payload, content nonce and salt to
@@ -230,6 +255,7 @@ impl Reduced {
 pub async fn reduce_in(
     tx: &mut Transaction<'_, Postgres>,
     r: &Redaction<'_>,
+    unsealed: Unsealed,
 ) -> Result<Reduced, RedactionError> {
     let carriage = content_store::lock_act_payload(tx, r.act_id).await?;
     let copy = staged::lock_copy(tx, r.act_id).await?;
@@ -241,6 +267,9 @@ pub async fn reduce_in(
         && copy.state == staged::StagedState::Carried.as_str()
     {
         return Err(RedactionError::Carried(r.act_id.to_string()));
+    }
+    if unsealed == Unsealed::Wait && carriage.is_none() && copy.as_ref().is_some_and(awaits_seal) {
+        return Err(RedactionError::Unsealed(r.act_id.to_string()));
     }
 
     let mut done = Redacted::default();
@@ -336,6 +365,13 @@ pub async fn reduce_in(
         done,
         media: media_ids,
     })
+}
+
+/// Whether a staged copy is signed, not sealed, and carries bytes. An
+/// empty payload shows a reader nothing, so nothing waits for it.
+fn awaits_seal(copy: &staged::StagedCopy) -> bool {
+    copy.state == staged::StagedState::Sealing.as_str()
+        && copy.payload.as_ref().is_some_and(|p| !p.is_empty())
 }
 
 /// The archive unit's format version (data-model.md "The retention

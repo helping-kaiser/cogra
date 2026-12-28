@@ -461,7 +461,15 @@ A redaction of one act (the erasure engines decide which acts;
    anything is reaped, so nothing is erased without an archive unit.
 2. **Archive** the unit (below) — from the carriage while it is full,
    else from a sealed staged copy of an act that has not landed. A
-   copy never sealed has no witness and is not archived.
+   copy never sealed has no witness and is not archived. When the
+   author removes, or the holder deletes the account, it is reaped as
+   it is. When CoGra removes, a copy its author signed and the stand-in
+   has not sealed yet (state `sealing`) is not redacted: a removal by
+   CoGra destroys nothing it has not archived. The removal stays open
+   and is tried again at the executor's next tick. By then the copy is
+   sealed and archived, or it failed or expired and took its display
+   rows with it. Until then the whole post or comment it belongs to
+   stays as it is, and everything else the removal covers goes.
 3. **Reduce** the carriage row: `payload`, `content_nonce` and
    `content_salt` to NULL. An act carried so far only in its sealed
    staged copy gets its carriage row recorded `reduced` here, so a

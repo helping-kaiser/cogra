@@ -2742,6 +2742,7 @@ async fn a_deletion_by_cogra_waits_for_an_unsealed_act(pool: PgPool) {
 
     let first = tick(&rig).await;
     assert_eq!(first.resumed, Vec::<Uuid>::new(), "the run stays open");
+    assert_eq!(first.waiting, vec![sol.id]);
     assert!(
         keeps_its_bytes(&rig, &edit).await,
         "nothing is destroyed unarchived"
@@ -2843,6 +2844,7 @@ async fn a_waiting_deletion_blocks_nothing_else(pool: PgPool) {
     let first = tick(&rig).await;
     assert_eq!(first.resumed, vec![kel.id]);
     assert_eq!(first.failed, Vec::<Uuid>::new(), "waiting is no failure");
+    assert_eq!(first.waiting, vec![sol.id]);
     assert!(keeps_its_bytes(&rig, &update).await);
     assert_eq!(handle_of(&rig, sol.id).await, "sol", "not closed");
     let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();

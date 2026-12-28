@@ -30,6 +30,12 @@
 //! before it claims anything new. Every step is idempotent, so finishing
 //! is re-running from the start.
 //!
+//! **A deletion by CoGra destroys nothing unarchived.** An act its author
+//! signed and the host has not sealed has no witness to archive it by, so
+//! such a deletion leaves it, removes everything else, and stays open: the
+//! next tick finds the act sealed, or failed or expired with its display
+//! rows gone. The holder's own deletion waits for no seal.
+//!
 //! **Nothing is authored, severed or deleted on the graph.** Payloads drop
 //! to their reduced projection, Postgres rows are tombstoned or blanked in
 //! place, and every removal leaves its mark: the reduced payload state,
@@ -44,7 +50,7 @@ use uuid::Uuid;
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
 use crate::media::areas as media_areas;
-use crate::redaction::{self, Redacted, Redaction, RedactionError};
+use crate::redaction::{self, Redacted, Redaction, RedactionError, Unsealed};
 use crate::removal::{self, RemovalError, Trigger};
 
 /// How many due deletions one tick claims. A deletion redacts every act
@@ -76,6 +82,9 @@ pub struct Tick {
     pub resumed: Vec<Uuid>,
     /// Deletions claimed and finished this tick.
     pub executed: Vec<Uuid>,
+    /// Accounts whose execution waits for an act to be sealed; resumed
+    /// next tick.
+    pub waiting: Vec<Uuid>,
     /// Accounts whose execution failed part-way; resumed next tick.
     pub failed: Vec<Uuid>,
 }
@@ -87,6 +96,9 @@ pub struct Finished {
     pub registration_acts: Vec<String>,
     /// The content acts the sweep removed.
     pub content_acts: Vec<String>,
+    /// The acts left whole because the host has not sealed them. With one
+    /// here the execution is not closed, and the next tick resumes it.
+    pub waiting: Vec<String>,
     /// The profile tombstone was appended by this run.
     pub tombstoned: bool,
 }
@@ -102,6 +114,7 @@ pub async fn tick<B: L1Boundary>(
     let mut done = Tick::default();
     for execution in store::incomplete(pool).await? {
         match finish(boundary, pool, areas, &execution).await {
+            Ok(run) if !run.waiting.is_empty() => done.waiting.push(execution.user_id),
             Ok(_) => done.resumed.push(execution.user_id),
             Err(e) => {
                 tracing::error!(account = %execution.user_id, error = %e, "resuming an account deletion failed");
@@ -114,6 +127,7 @@ pub async fn tick<B: L1Boundary>(
             continue;
         };
         match finish(boundary, pool, areas, &execution).await {
+            Ok(run) if !run.waiting.is_empty() => done.waiting.push(user_id),
             Ok(_) => done.executed.push(user_id),
             Err(e) => {
                 tracing::error!(account = %user_id, error = %e, "an account deletion stopped part-way; the next tick resumes it");
@@ -125,8 +139,10 @@ pub async fn tick<B: L1Boundary>(
 }
 
 /// Runs a claimed execution to its end: the identity level, the content
-/// level when opted into, then the close. Safe to run again on an
-/// execution already finished, or half-finished, by an earlier run.
+/// level when opted into, then the close. A deletion by CoGra is not closed
+/// while an act of it waits for its seal ([`Finished::waiting`]). Safe to
+/// run again on an execution already finished, or half-finished, by an
+/// earlier run.
 pub async fn finish<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -139,13 +155,36 @@ pub async fn finish<B: L1Boundary>(
         let trigger = Trigger {
             reason: execution.reason(),
             redacted_by: &redacted_by,
+            unsealed: match execution.cause {
+                Some(_) => Unsealed::Wait,
+                None => Unsealed::Reap,
+            },
         };
         let user_id = execution.user_id;
-        finished.registration_acts =
-            redact_identity(boundary, pool, areas, user_id, address, trigger).await?;
+        redact_identity(
+            boundary,
+            pool,
+            areas,
+            user_id,
+            address,
+            trigger,
+            &mut finished,
+        )
+        .await?;
         if execution.include_content {
-            finished.content_acts =
-                sweep_content(boundary, pool, areas, user_id, address, trigger).await?;
+            sweep_content(
+                boundary,
+                pool,
+                areas,
+                user_id,
+                address,
+                trigger,
+                &mut finished,
+            )
+            .await?;
+        }
+        if !finished.waiting.is_empty() {
+            return Ok(finished);
         }
     }
     let closed = store::close(pool, execution).await?;
@@ -158,7 +197,8 @@ pub async fn finish<B: L1Boundary>(
 /// account — the admission Registration with its handle, every profile
 /// update, landed or in flight — reduced in its own transaction, its
 /// profile rows blanked before the media hold so the avatar leaves the
-/// live store once nothing shows it.
+/// live store once nothing shows it. An act that waits for its seal is
+/// left whole and the others go on.
 async fn redact_identity<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -166,10 +206,11 @@ async fn redact_identity<B: L1Boundary>(
     user_id: Uuid,
     address: &str,
     trigger: Trigger<'_>,
-) -> Result<Vec<String>, ExecutionError> {
+    finished: &mut Finished,
+) -> Result<(), ExecutionError> {
     let acts = store::registration_acts(pool, user_id, address).await?;
     let mut done: Vec<Redacted> = Vec::with_capacity(acts.len());
-    for act in &acts {
+    for act in acts {
         let r = Redaction {
             actor_id: user_id,
             act_id: &act.act_id,
@@ -177,20 +218,34 @@ async fn redact_identity<B: L1Boundary>(
             redacted_by: trigger.redacted_by,
         };
         let mut tx = pool.begin().await?;
-        let reduced = redaction::reduce_in(&mut tx, &r).await?;
+        let reduced = match redaction::reduce_in(&mut tx, &r, trigger.unsealed).await {
+            Err(RedactionError::Unsealed(act)) => {
+                finished.waiting.push(act);
+                continue;
+            }
+            reduced => reduced?,
+        };
         store::blank_profile_rows(&mut tx, user_id, &act.rows, trigger.reason).await?;
         done.push(reduced.hold_in(&mut tx).await?);
         tx.commit().await?;
+        finished.registration_acts.push(act.act_id);
     }
-    let ids: Vec<String> = acts.into_iter().map(|a| a.act_id).collect();
-    redaction::release(boundary, pool, areas, &ids, &mut done).await?;
-    Ok(ids)
+    redaction::release(
+        boundary,
+        pool,
+        areas,
+        &finished.registration_acts,
+        &mut done,
+    )
+    .await?;
+    Ok(())
 }
 
 /// The content level (erasure.md §2 "Content-level"): every post and
 /// comment chain the account wrote, removed whole under the deletion's
 /// reason, so each reads `by: ACCOUNT`, or `by: PLATFORM` when CoGra
-/// deleted the account.
+/// deleted the account. A chain that waits for a seal is left whole and
+/// the others go on.
 async fn sweep_content<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -198,9 +253,9 @@ async fn sweep_content<B: L1Boundary>(
     user_id: Uuid,
     address: &str,
     trigger: Trigger<'_>,
-) -> Result<Vec<String>, ExecutionError> {
+    finished: &mut Finished,
+) -> Result<(), ExecutionError> {
     let nodes = store::authored_content_nodes(pool, user_id, address, &CONTENT_FAMILIES).await?;
-    let mut acts = Vec::new();
     for n in nodes {
         let Some(family) = Family::parse(&n.family) else {
             continue;
@@ -208,10 +263,16 @@ async fn sweep_content<B: L1Boundary>(
         let removed = removal::remove_authored_chain(
             boundary, pool, areas, user_id, address, family, &n.node, trigger,
         )
-        .await?;
-        acts.extend(removed.acts);
+        .await;
+        match removed {
+            Ok(removed) => finished.content_acts.extend(removed.acts),
+            Err(e) => match e.unsealed() {
+                Some(act) => finished.waiting.push(act.to_string()),
+                None => return Err(e.into()),
+            },
+        }
     }
-    Ok(acts)
+    Ok(())
 }
 
 /// The deadline executor's loop: one [`tick`] every `interval_secs`.
@@ -230,6 +291,7 @@ pub async fn executor_loop<B: L1Boundary>(
             Ok(t) => tracing::info!(
                 executed = t.executed.len(),
                 resumed = t.resumed.len(),
+                waiting = t.waiting.len(),
                 failed = t.failed.len(),
                 "account deletions executed"
             ),

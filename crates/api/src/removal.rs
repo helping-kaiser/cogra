@@ -30,6 +30,14 @@
 //! the node reads removed, an edit is refused at prepare and at its
 //! pre-sign, which takes the same lock.
 //!
+//! **CoGra's removals wait for a seal.** Under [`Unsealed::Wait`] an act
+//! its author signed and the host has not sealed is worked first, so one
+//! that has to be waited for is met before anything of its chain is taken
+//! away. One staged under a removal already at work is met before the
+//! current version goes. Either way the current version still stands when
+//! the wait ends, and the mark is written with it, whether the waiting act
+//! was sealed or expired.
+//!
 //! **Lock order.** In each act's transaction the act's own rows are
 //! locked first (carriage, staged copy) and the node's entity row second —
 //! the order a landing takes them in — so a removal and a landing never
@@ -46,7 +54,7 @@ use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
-use crate::redaction::{self, Redacted, Redaction, RedactionError};
+use crate::redaction::{self, Redacted, Redaction, RedactionError, Unsealed};
 
 /// How many times a removal widens its scope for edits staged under it
 /// before giving up. Each widening needs an edit prepared in the window
@@ -76,6 +84,18 @@ pub enum RemovalError {
     Redaction(#[from] RedactionError),
     #[error("storage: {0}")]
     Storage(String),
+}
+
+impl RemovalError {
+    /// The act this removal waits for the host to seal, if that is what
+    /// stopped it: nothing failed, and the same removal asked again later
+    /// goes on.
+    pub fn unsealed(&self) -> Option<&str> {
+        match self {
+            Self::Redaction(RedactionError::Unsealed(act)) => Some(act),
+            _ => None,
+        }
+    }
 }
 
 impl From<sqlx::Error> for RemovalError {
@@ -113,13 +133,14 @@ pub struct Removed {
     pub redacted: Vec<Redacted>,
 }
 
-/// One act of the scope: its identifier, the display rows it owns, and
-/// whether it is carried.
+/// One act of the scope: its identifier, the display rows it owns,
+/// whether it is carried, and whether its seal is still to come.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ScopeAct {
     act_id: String,
     rows: ActRows,
     carried: bool,
+    before_seal: bool,
 }
 
 impl ScopeAct {
@@ -140,6 +161,17 @@ impl ScopeAct {
             (None, None) => (0, None, None),
         }
     }
+}
+
+/// Orders the scope as it is worked: by [`ScopeAct::rank`], and for a
+/// removal that waits for seals, every act not sealed yet before the
+/// others, so that one which has to be waited for is met before anything
+/// is taken away.
+fn order_scope(scope: &mut [ScopeAct], unsealed: Unsealed) {
+    scope.sort_by_key(|a| {
+        let first = unsealed == Unsealed::Wait && a.before_seal;
+        (!first, a.rank())
+    });
 }
 
 /// The node a record belongs to, as its own leg names it.
@@ -193,17 +225,19 @@ pub async fn remove_content<B: L1Boundary>(
     let trigger = Trigger {
         reason: store::AUTHOR_REMOVAL,
         redacted_by: &viewer,
+        unsealed: Unsealed::Reap,
     };
     sweep_chain(boundary, pool, areas, &chain, node, trigger).await
 }
 
 /// What a removal writes beside each act it reduces: the reason on the
 /// archive unit and the tombstones, and who the archive names as the one
-/// who removed.
+/// who removed. And what it does with an act the host has not sealed.
 #[derive(Debug, Clone, Copy)]
 pub struct Trigger<'a> {
     pub reason: &'a str,
     pub redacted_by: &'a str,
+    pub unsealed: Unsealed,
 }
 
 /// Removes the whole chain `author` wrote on one content node, under
@@ -211,6 +245,8 @@ pub struct Trigger<'a> {
 /// "Content-level"), which owes no authorship check: the executor read
 /// the node off the author's own records. Every revision goes, landed and
 /// in flight, exactly as `removeContent` with `includeRevisions` takes it.
+/// Under [`Unsealed::Wait`] a chain with an unsealed act answers
+/// [`RemovalError::unsealed`] and is left for a later call.
 #[expect(
     clippy::too_many_arguments,
     reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain; the deletion sweep is the only caller"
@@ -271,12 +307,14 @@ async fn sweep_chain<B: L1Boundary>(
     let Trigger {
         reason,
         redacted_by,
+        unsealed,
     } = trigger;
     let viewer = chain.viewer;
     let include_revisions = chain.include_revisions;
     let mut conn = pool.acquire().await?;
     let mut scope = chain.resolve(&mut conn).await?;
     drop(conn);
+    order_scope(&mut scope, unsealed);
     if let Some(carried) = scope.iter().find(|a| a.carried) {
         return Err(RemovalError::Carried(carried.act_id.clone()));
     }
@@ -301,7 +339,7 @@ async fn sweep_chain<B: L1Boundary>(
             redacted_by,
         };
         let mut tx = pool.begin().await?;
-        let reduced = redaction::reduce_in(&mut tx, &r).await?;
+        let reduced = redaction::reduce_in(&mut tx, &r, unsealed).await?;
         let head = match node {
             Some(node) => store::lock_node(&mut tx, node).await?,
             None => None,
@@ -325,7 +363,7 @@ async fn sweep_chain<B: L1Boundary>(
                     return Err(RemovalError::Carried(carried.act_id.clone()));
                 }
                 scope.extend(grown);
-                scope.sort_by_key(ScopeAct::rank);
+                order_scope(&mut scope, unsealed);
                 continue;
             }
         }
@@ -414,6 +452,7 @@ impl Chain<'_> {
                     instant: None,
                 },
                 carried: false,
+                before_seal: false,
             });
         }
         for s in staged_acts {
@@ -426,6 +465,8 @@ impl Chain<'_> {
                         instant: s.pre_signed_at,
                     },
                     carried: s.state == staged::StagedState::Carried.as_str(),
+                    before_seal: s.state == staged::StagedState::AwaitingPreSign.as_str()
+                        || s.state == staged::StagedState::Sealing.as_str(),
                 }),
             }
         }
