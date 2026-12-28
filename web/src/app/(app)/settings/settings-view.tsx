@@ -51,6 +51,7 @@ import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { CONTACT_ADDRESS } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { askToInstall, useInstallWay } from "@/lib/session/install-app";
+import { type ActPress, useActPress, useActSurface } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
@@ -158,6 +159,9 @@ const CLEARING_FOOTNOTE_MADE =
 const CLEARING_FOOTNOTE_NONE =
   "Your key lives only in this browser, and it has no recovery code yet. Clear CoGra's data here and the key is erased with it — your account is gone for good. Your draft, any kept picks and the choices kept on this device go too, and you're signed out. What you've seen comes back when you sign in.";
 
+/** A write that did not go through, shown under the account that pressed it alone (SignOutConfirm.md:41). */
+type Failed<T> = { readonly value: T; readonly by: string | null };
+
 /** A full load of the sign-in, so nothing this tab held in memory outlives the erase. */
 function hardNavigate(url: string) {
   window.location.replace(url);
@@ -228,8 +232,8 @@ export function SettingsView({
   const installRow = useRef<HTMLButtonElement | null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
-  /** A default-license save that did not go through, kept for its Retry. */
-  const [licenseFailed, setLicenseFailed] = useState<License | null>(null);
+  /** A default-license save that did not go through, kept for its presser's Retry. */
+  const [licenseFailure, setLicenseFailure] = useState<Failed<License> | null>(null);
 
   const [theme, setTheme] = themePreference.use();
   const [exactValues, setExactValues] = exactValuesPreference.use();
@@ -257,6 +261,22 @@ export function SettingsView({
   const readerDefault = useReaderDefault(readingAccount);
   const [readingOpen, setReadingOpen] = useState(false);
   const readingRow = useRef<HTMLButtonElement | null>(null);
+  // THE DIALOGS AND SHEETS OF THE PAGE ARE THEIR OPENER'S (SignOutConfirm.md:39):
+  // each closes on an account change with its own Close's focus.
+  const pressedReading = useActSurface(readingOpen, {
+    close: () => setReadingOpen(false),
+    focus: () => readingRow.current?.focus(),
+  });
+  const pressedLicense = useActSurface(licenseOpen, {
+    close: () => setLicenseOpen(false),
+    focus: () => licenseRow.current?.focus(),
+  });
+  const pressedErase = useActSurface(eraseOpen, {
+    close: () => setEraseOpen(false),
+    focus: () => eraseRow.current?.focus(),
+  });
+  /** A press on the page's own rows, whose Retry is the presser's alone (:43). */
+  const pressedRow = useActPress();
 
   useEffect(() => {
     void guard.run(() => fetchSettingsAccount(client)).then((outcome) => {
@@ -353,8 +373,10 @@ export function SettingsView({
 
   const currentLicense: License = account?.preferences?.defaultLicense ?? PUBLIC_DOMAIN;
 
-  const saveLicense = async (license: License) => {
-    if (account === null) return;
+  const licenseFailed = licenseFailure?.by === readingAccount ? licenseFailure.value : null;
+
+  const saveLicense = async (license: License, press: ActPress | null) => {
+    if (account === null || press === null) return;
     const before = account;
     // A read-side comfort, saved optimistically (seam 044 K4.1): the row reads
     // the new default at once, and a failure reverts it and says so.
@@ -365,11 +387,13 @@ export function SettingsView({
         defaultLicense: { ...license },
       },
     });
-    setLicenseFailed(null);
-    const outcome = await guard.run(() => setDefaultLicense(client, license));
+    setLicenseFailure((failed) => (failed?.by === press.by ? null : failed));
+    const outcome = await press.run(() => setDefaultLicense(client, license));
     if (outcome.kind !== "success") {
-      setAccount(before);
-      setLicenseFailed(license);
+      setAccount((current) =>
+        current?.id === before.id ? { ...current, preferences: before.preferences } : current,
+      );
+      setLicenseFailure({ value: license, by: press.by });
     }
   };
 
@@ -378,27 +402,35 @@ export function SettingsView({
   /** Only the latest flip's failure may put the switch back. */
   const unveilSave = useRef(0);
   /** The value whose write did not go through, kept for its Retry; null while none stands. */
-  const [unveilFailed, setUnveilFailed] = useState<boolean | null>(null);
+  const [unveilFailure, setUnveilFailure] = useState<Failed<boolean> | null>(null);
+  const unveilFailed = unveilFailure?.by === readingAccount ? unveilFailure.value : null;
   /** Turning the switch on asks first (AlwaysShowConfirm.md); off never does. */
   const [unveilAsking, setUnveilAsking] = useState(false);
+  const pressedUnveil = useActSurface(unveilAsking, {
+    close: () => setUnveilAsking(false),
+    focus: () => unveilRow.current?.focus(),
+  });
 
-  const onUnveil = async (on: boolean) => {
+  const onUnveil = async (on: boolean, press: ActPress | null) => {
+    if (press === null) return;
     const before = accountFilterLevel();
-    setUnveilFailed(null);
+    setUnveilFailure((failed) => (failed?.by === press.by ? null : failed));
     // Saved optimistically (R8; seam 044 K4.1): the switch flips at once and
     // every veil in this tab answers it.
     setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
     const save = ++unveilSave.current;
-    const outcome = await guard.run(() => setAlwaysUnveil(client, on));
+    const outcome = await press.run(() => setAlwaysUnveil(client, on));
     if (save !== unveilSave.current) return;
     if (outcome.kind === "success") {
-      setAccountFilterLevel(outcome.value);
+      // The level in this tab is by now another account's; this one's is kept
+      // on the server, and read there.
+      if (press.still()) setAccountFilterLevel(outcome.value);
       return;
     }
     // No answer and an answered refusal alike: the switch goes back and its
     // row's second line says so with Retry, never the snackbar (Settings.md:57).
-    setAccountFilterLevel(before);
-    setUnveilFailed(on);
+    if (press.still()) setAccountFilterLevel(before);
+    setUnveilFailure({ value: on, by: press.by });
   };
 
   // ---------------------------------------------------------------- sign out
@@ -470,17 +502,29 @@ export function SettingsView({
    * exists to name it.
    */
   const onEraseEverything = async () => {
+    const press = pressedErase();
+    if (press === null) return;
     setEraseOpen(false);
     forgetPress.current += 1;
     signOut.begin();
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
-    await signOut.discardLock();
-    await guard.run(() => revokeSession(client, null));
+    await signOut.discardLock(press);
+    await press.run(() => revokeSession(client, null));
+    // The browser and its session are another account's by now: neither is this
+    // reader's to clear.
+    if (!press.still()) {
+      signOut.stop();
+      return;
+    }
     try {
       await erase();
     } catch {
       // the session ends regardless
+    }
+    if (!press.still()) {
+      signOut.stop();
+      return;
     }
     tokens.clear();
     leave("/login");
@@ -567,7 +611,10 @@ export function SettingsView({
               value={licenseName(currentLicense)}
               inert
               trailing={
-                <InlineAction onClick={() => void saveLicense(licenseFailed)} testId="settings-license-retry">
+                <InlineAction
+                  onClick={() => void saveLicense(licenseFailed, pressedRow())}
+                  testId="settings-license-retry"
+                >
                   Retry
                 </InlineAction>
               }
@@ -648,7 +695,7 @@ export function SettingsView({
             <SettingsRow
               checked={alwaysUnveil}
               label="Always unveil sensitive content"
-              onOpen={() => (alwaysUnveil ? void onUnveil(false) : setUnveilAsking(true))}
+              onOpen={() => (alwaysUnveil ? void onUnveil(false, pressedRow()) : setUnveilAsking(true))}
               rowRef={unveilRow}
               node={node("sensitive.unveil")}
             />
@@ -663,7 +710,11 @@ export function SettingsView({
                   <span role="alert" className="text-error">
                     {DIDNT_GO_THROUGH_ROW}
                   </span>{" "}
-                  <InlineAction size="sm" onClick={() => void onUnveil(unveilFailed)} testId="settings-unveil-retry">
+                  <InlineAction
+                    size="sm"
+                    onClick={() => void onUnveil(unveilFailed, pressedRow())}
+                    testId="settings-unveil-retry"
+                  >
                     Retry
                   </InlineAction>
                 </>
@@ -916,6 +967,7 @@ export function SettingsView({
           saved={readerDefault}
           node={NODE}
           onDone={(value) => {
+            if (pressedReading() === null) return;
             setReadingOpen(false);
             writeReaderDefault(readingAccount, value);
             readingRow.current?.focus();
@@ -934,9 +986,11 @@ export function SettingsView({
         <SettingsLicenseSheet
           license={currentLicense}
           onDone={(license) => {
+            const press = pressedLicense();
+            if (press === null) return;
             setLicenseOpen(false);
             licenseRow.current?.focus();
-            void saveLicense(license);
+            void saveLicense(license, press);
           }}
           onDiscard={() => {
             setLicenseOpen(false);
@@ -950,8 +1004,10 @@ export function SettingsView({
       {unveilAsking && (
         <AlwaysShowConfirm
           onTurnOn={() => {
+            const press = pressedUnveil();
+            if (press === null) return;
             closeThenFocus(() => setUnveilAsking(false), unveilRow);
-            void onUnveil(true);
+            void onUnveil(true, press);
           }}
           onDismiss={() => closeThenFocus(() => setUnveilAsking(false), unveilRow)}
         />
