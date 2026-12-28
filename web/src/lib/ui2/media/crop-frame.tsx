@@ -60,11 +60,9 @@ import {
   cappedWidth,
   CENTERED,
   countedElsewhere,
-  CROP_GUTTER,
   CROP_STAGE,
   fittedPicture,
   frameOf,
-  gutterOf,
   holdOffset,
   holdZoom,
   MAX_ZOOM,
@@ -191,7 +189,7 @@ export function CropFrame({
   // in a layout effect, so none of them is painted.
   const [cut, setCut] = useState<Fit>(UNMEASURED);
   const [drawn, setDrawn] = useState<Fit>(UNMEASURED);
-  const { width, gutter } = drawn;
+  const { width } = drawn;
   /** The size on its way to the cropper: what it reports meanwhile belongs to no size (`outdated`). */
   const pending = useRef<Fit | null>(null);
   /** The cropper measured the picture on that way, and will not say so again. */
@@ -217,7 +215,7 @@ export function CropFrame({
         observer?.observe(element);
       }
       if (sameFit(laid, next)) return;
-      laid = { width: next.width, gutter: next.gutter, capped: next.capped, margin: next.margin };
+      laid = { width: next.width, capped: next.capped, margin: next.margin };
       pending.current = laid;
       setFit(laid);
     };
@@ -246,15 +244,15 @@ export function CropFrame({
   const geometry = useMemo<Geometry | null>(() => {
     if (!(width > 0) || source === null || !(source.width > 0) || !(source.height > 0)) return null;
     const picture = fittedPicture(source, stageOf(kind, width));
-    const frame = frameSize(kind, ratio, width, gutter);
+    const frame = frameSize(kind, ratio, width);
     return {
       source,
       picture,
       frame,
       on: { stage: width, frame: frame.width },
-      ...zoomBounds(kind, picture, ratio, width, gutter),
+      ...zoomBounds(kind, picture, ratio, width),
     };
-  }, [width, gutter, source, kind, ratio]);
+  }, [width, source, kind, ratio]);
 
   // Where the picture stands on this stage, held to its bounds.
   const place = geometry === null ? { x: crop.x, y: crop.y, zoom: crop.zoom } : held(placeOf(crop, geometry), geometry);
@@ -488,7 +486,7 @@ export function CropFrame({
           aspect={ratio}
           // The FIXED frame (`frameOf`): with a `cropSize` the library's window
           // is this size whatever the picture, centred in the stage.
-          cropSize={cut.width > 0 ? frameSize(kind, ratio, cut.width, cut.gutter) : undefined}
+          cropSize={cut.width > 0 ? frameSize(kind, ratio, cut.width) : undefined}
           crop={handed}
           zoom={zoom}
           minZoom={floor}
@@ -540,8 +538,8 @@ export function CropFrame({
 }
 
 /** The frame's size before the picture is measured — the stage's, not the picture's. */
-function frameSize(kind: CropKind, ratio: number, width: number, gutter: number): Size {
-  const frame = frameOf(kind, ratio, width, gutter);
+function frameSize(kind: CropKind, ratio: number, width: number): Size {
+  const frame = frameOf(kind, ratio, width);
   return { width: frame.width, height: frame.height };
 }
 
@@ -584,10 +582,9 @@ type Grip = {
   on: CountedOn | null;
 };
 
-/** The stage as laid out: its width, the gutter beside a cover's frame, and whether the window caps it. */
+/** The stage as laid out: its width, and whether the window caps it. */
 type Fit = {
   readonly width: number;
-  readonly gutter: number;
   readonly capped: boolean;
   /**
    * The margin on each side that centres a capped stage in the column it would
@@ -599,10 +596,10 @@ type Fit = {
   readonly margin: number;
 };
 
-const UNMEASURED: Fit = { width: 0, gutter: CROP_GUTTER, capped: false, margin: 0 };
+const UNMEASURED: Fit = { width: 0, capped: false, margin: 0 };
 
 function sameFit(a: Fit, b: Fit): boolean {
-  return a.width === b.width && a.gutter === b.gutter && a.capped === b.capped && a.margin === b.margin;
+  return a.width === b.width && a.capped === b.capped && a.margin === b.margin;
 }
 
 /**
@@ -667,7 +664,6 @@ function fitOf(kind: CropKind, stage: HTMLElement, bleed: { current: number }): 
   const width = column > 0 ? cappedWidth(kind, column, room ?? window.innerHeight - taken) : null;
   return {
     width: width ?? column,
-    gutter: gutterOf(width ?? column, column),
     capped: width !== null,
     margin: width === null ? 0 : (content - width) / 2,
     watch,

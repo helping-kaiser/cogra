@@ -161,8 +161,9 @@ export const CROP_STAGE: Readonly<Record<CropKind, Size>> = {
 };
 
 /**
- * The column's gutter. The post's frame spans the stage; the cover's and the
- * circle stand between the gutters (CropViewport.jsx `inset`).
+ * The gutter beside the frame on a 390 stage. The post's frame spans the
+ * stage; the cover's and the circle stand between the gutters
+ * (CropViewport.jsx `inset`), which grow and shrink with it (`frameOf`).
  */
 export const CROP_GUTTER = 24;
 
@@ -182,15 +183,6 @@ export function cappedWidth(kind: CropKind, column: number, room: number): numbe
   return width < column ? width : null;
 }
 
-/**
- * The gutter beside a cover's frame and the circle's: the column's own 24, and
- * on a stage the window caps the 24 of a 390 stage scaled down with it, so the
- * frame scales as the stage does (CoverCrop.md:15-17).
- */
-export function gutterOf(width: number, column: number): number {
-  return CROP_GUTTER * Math.min(1, width / Math.min(CROP_STAGE.post.width, column));
-}
-
 /** A frame inside its stage: where it stands and how large it is, in CSS pixels. */
 export type Frame = Size & { readonly left: number; readonly top: number };
 
@@ -206,10 +198,15 @@ export function stageOf(kind: CropKind, width: number): Size {
  * cover or the circle, at the ratio EXACTLY — what is cut is what is uploaded,
  * so the frame never rounds to a board's whole pixel — and centred.
  * A ratio too tall for the stage stands at the stage's height instead.
+ *
+ * THE FRAME SCALES WITH THE STAGE at every width, whether the window caps it
+ * or not: the boards' figures are those at a 390 column (CoverCrop.md:15, :17;
+ * ReplyCrop.md:13, :15; AvatarCrop.md:13, :15).
  */
-export function frameOf(kind: CropKind, ratio: number, stageWidth: number, gutter: number = CROP_GUTTER): Frame {
+export function frameOf(kind: CropKind, ratio: number, stageWidth: number): Frame {
   const stage = stageOf(kind, stageWidth);
-  const across = kind === "post" ? stageWidth : stageWidth - 2 * gutter;
+  const board = CROP_STAGE[kind].width;
+  const across = kind === "post" ? stageWidth : (stageWidth * (board - 2 * CROP_GUTTER)) / board;
   const width = Math.min(across, stage.height * ratio);
   const height = width / ratio;
   return { width, height, left: (stageWidth - width) / 2, top: (stage.height - height) / 2 };
@@ -233,14 +230,8 @@ export type ZoomBounds = { readonly floor: number; readonly ceiling: number };
  * (ComposeCrop.md:19-21), never meets a ceiling below where the picture
  * stands. A cover and the circle have one frame, so theirs is 10× their fill.
  */
-export function zoomBounds(
-  kind: CropKind,
-  picture: Size,
-  ratio: number,
-  stageWidth: number,
-  gutter: number = CROP_GUTTER,
-): ZoomBounds {
-  const floor = fillOf(picture, frameOf(kind, ratio, stageWidth, gutter));
+export function zoomBounds(kind: CropKind, picture: Size, ratio: number, stageWidth: number): ZoomBounds {
+  const floor = fillOf(picture, frameOf(kind, ratio, stageWidth));
   const tallest = kind === "post" ? fillOf(picture, frameOf(kind, POST_SHAPES.tall.ratio, stageWidth)) : floor;
   return { floor, ceiling: MAX_ZOOM * Math.max(floor, tallest) };
 }
