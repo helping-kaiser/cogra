@@ -152,4 +152,89 @@ class WriteSignerSignAgainTest {
         assertThat(signer.signAgain(emptyList(), ordered)).isEmpty()
         assertThat(host.read).isEmpty()
     }
+
+    // ---- whether the approval left (WriteResult.Failed.approvalNeverLeft) --
+
+    private fun neverLeft(result: WriteResult): Boolean = (result as WriteResult.Failed).approvalNeverLeft
+
+    @Test
+    fun aRetryStillOfflineKnowsTheApprovalNeverLeft() = runTest {
+        val batch = staged()
+        host.loseSubmits = 1
+        signer.sign(batch, ordered)
+        host.readsFail = true
+        assertThat(neverLeft(signer.signAgain(batch.map { it.id }, ordered).single())).isTrue()
+    }
+
+    @Test
+    fun aRetryStillOfflineAfterAnApprovalWentOutMayHaveLeft() = runTest {
+        val batch = staged()
+        host.loseApproves = 1
+        signer.sign(batch, ordered)
+        host.readsFail = true
+        assertThat(neverLeft(signer.signAgain(batch.map { it.id }, ordered).single())).isFalse()
+    }
+
+    @Test
+    fun anApprovalLostWhileSigningAgainMayHaveLeft() = runTest {
+        val batch = staged()
+        host.loseSubmits = 1
+        signer.sign(batch, ordered)
+        host.loseApproves = 1
+        assertThat(neverLeft(signer.signAgain(batch.map { it.id }, ordered).single())).isFalse()
+    }
+
+    @Test
+    fun aReSentPreCommitmentThatFailsSaysWhatThisProcessKnows() = runTest {
+        val batch = staged()
+        val ids = batch.map { it.id }
+        host.loseSubmits = 1
+        signer.sign(batch, ordered)
+        host.hostSays(ids.single(), WriteState.AWAITING_PRE_SIGN)
+
+        host.loseSubmits = 1
+        assertThat(neverLeft(signer.signAgain(ids, ordered).single())).isTrue()
+
+        // Another process holds the same material and none of this one's memory.
+        host.hostSays(ids.single(), WriteState.AWAITING_PRE_SIGN)
+        host.loseSubmits = 1
+        assertThat(neverLeft(WriteSigner(host, identity).signAgain(ids, ordered).single())).isFalse()
+    }
+
+    @Test
+    fun aRetryInANewProcessThatCannotReadMayHaveLeft() = runTest {
+        val batch = staged()
+        host.loseSubmits = 1
+        signer.sign(batch, ordered)
+        host.readsFail = true
+        assertThat(neverLeft(WriteSigner(host, identity).signAgain(batch.map { it.id }, ordered).single())).isFalse()
+    }
+
+    @Test
+    fun aWritePreSignedForTheFirstTimeByTheRetryKnowsTheApprovalNeverLeft() = runTest {
+        val batch = staged()
+        host.loseSubmits = 1
+        signer.sign(batch, ordered)
+        // As if the first pass had stopped before this write's pre-signature.
+        identity.handshakes.clear()
+        host.hostSays(batch.single().id, WriteState.AWAITING_PRE_SIGN)
+        host.loseSubmits = 1
+        assertThat(neverLeft(WriteSigner(host, identity).signAgain(batch.map { it.id }, ordered).single())).isTrue()
+    }
+
+    @Test
+    fun aBatchNotReadWholeSaysEachWritesOwn() = runTest {
+        val sent = staged().single()
+        host.loseApproves = 1
+        signer.sign(listOf(sent), ordered)
+        val unsent = staged().single()
+        host.loseSubmits = 1
+        signer.sign(listOf(unsent), ordered)
+
+        val again = signer.signAgain(listOf(sent.id, unsent.id, "w-gone"), ordered)
+
+        assertThat(neverLeft(again[0])).isFalse()
+        assertThat(neverLeft(again[1])).isTrue()
+        assertThat(again[2]).isInstanceOf(WriteResult.Refused::class.java)
+    }
 }

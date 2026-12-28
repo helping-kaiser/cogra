@@ -250,6 +250,12 @@ pub struct IngestOutcome {
 /// whether its display row is still pending or was never written: its
 /// write is already landed, so no epoch returns it again.
 ///
+/// The staged writes are marked landed in the transaction that mirrors
+/// their epoch (`mirror::ingest_epoch`). A write the mark is missing on
+/// although the mirror holds its act is marked by every pass, before it
+/// asks for epochs (`staged::promote_mirrored`), and promoted with the
+/// writes the pass lands.
+///
 /// The admission settlement pass rides last, on every pass whether or
 /// not an epoch arrived (`onboarding::settle_admission_fundings`): a
 /// burn settles on the realization's clock, not on CoGra's ingestion,
@@ -285,14 +291,22 @@ pub async fn ingest_pass<B: L1Boundary>(
     checks: StrandedChecks,
     floor: &mut FloorRepair,
 ) -> Result<IngestOutcome, IngestError> {
+    let mut outcome = IngestOutcome {
+        promoted: staged::promote_mirrored(pool).await?,
+        ..Default::default()
+    };
+    if !outcome.promoted.is_empty() {
+        tracing::warn!(
+            writes = outcome.promoted.len(),
+            "staged writes behind the cursor lacked their landed mark; marked now"
+        );
+    }
     let cursor = mirror::last_ingested_epoch(pool).await?;
     repair_instants(boundary, pool, cursor).await?;
     repair_floor(boundary, pool, cursor, floor).await?;
     let packages = boundary.epochs_since(cursor).await?;
-    let mut outcome = IngestOutcome::default();
     for package in &packages {
-        mirror::ingest_epoch(pool, package).await?;
-        let landed = staged::promote_landed(pool, package.epoch).await?;
+        let landed = mirror::ingest_epoch(pool, package).await?;
         tracing::info!(
             epoch = package.epoch,
             records = package.records.len(),

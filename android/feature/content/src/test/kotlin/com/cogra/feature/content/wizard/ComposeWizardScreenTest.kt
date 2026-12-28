@@ -71,6 +71,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The wizard's screens, bound to test tags rather than to display copy
@@ -710,6 +711,19 @@ class ComposeWizardScreenTest {
         assertThat(actions).containsAtLeast("Nudge left", "Zoom in", "Reset framing")
         compose.onNodeWithTag("wizard_crop_left").assertDoesNotExist()
         compose.onNodeWithTag("wizard_crop_zoom_in").assertDoesNotExist()
+    }
+
+    /** ComposeCropShort.md: capped by the window, the strip and Next inside it, nothing scrolled. */
+    @Test
+    @Config(qualifiers = "w672dp-h720dp")
+    fun theCropStageFitsAShortWideWindow() {
+        compose.setContent { Wizard(withPicks.copy(step = WizardStep.Crop)) }
+        val stage = compose.onNodeWithTag("composeCrop.viewport").getUnclippedBoundsInRoot()
+        val thumb = compose.onNodeWithTag("composeCrop.pictures.thumb:1").getUnclippedBoundsInRoot()
+        val next = compose.onNodeWithTag("composeCrop.next").getUnclippedBoundsInRoot()
+        assertThat((stage.right - stage.left).value / (stage.bottom - stage.top).value).isWithin(5e-3f).of(390f / 488f)
+        assertThat((next.top - thumb.bottom).value).isWithin(3f).of(14f)
+        compose.onNodeWithTag("composeCrop.next").assertIsDisplayed()
     }
 
     @Test

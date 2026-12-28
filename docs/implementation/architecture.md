@@ -460,9 +460,12 @@ advancing a stored epoch cursor. The contract is
 exactly the mirror's truth relationship: it may lag L1; it must
 never diverge; it is rebuildable from the published sequence,
 with the payload mark read from CoGra's carriage, so ingestion
-state is never precious. Confirmation of staged writes (§ above) and overlay
-fold updates (tallies, the parameter carrier, role marks) are
-driven off the same ingestion pass.
+state is never precious. The staged writes whose records the epoch
+holds are marked landed in the transaction that appends it and
+advances the cursor; every pass also marks a staged write whose
+act an earlier epoch already holds. The rest of the confirmation
+(§ above) and overlay fold updates (tallies, the parameter
+carrier, role marks) are driven off the same ingestion pass.
 
 ### Feed query
 

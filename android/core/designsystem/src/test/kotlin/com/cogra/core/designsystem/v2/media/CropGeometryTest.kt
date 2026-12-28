@@ -345,4 +345,20 @@ class CropGeometryTest {
         near(after.first, before.first)
         near(after.second, before.second)
     }
+
+    /** design/readme.md:12573, at `ComposeCropShort`'s numbers: 392 left under a 672 window's column. */
+    @Test
+    fun aStageTakesTheRoomLeftAndKeepsItsFramesShare() {
+        assertThat(CropGeometry.stageHeightIn(natural = 841, room = 392, least = 240)).isEqualTo(392)
+        assertThat(CropGeometry.stageHeightIn(natural = 488, room = 600, least = 240)).isEqualTo(488)
+        assertThat(CropGeometry.stageHeightIn(natural = 488, room = 100, least = 240)).isEqualTo(240)
+        assertThat(CropGeometry.stageHeightIn(natural = 200, room = 100, least = 240)).isEqualTo(200)
+
+        val stage = 392f * CropGeometry.stageRatio(CropKind.Cover)
+        val gutter = CropGeometry.gutterOf(stage, fullWidth = 672f, gutter = 24f, boardWidth = 390f)
+        assertThat((stage - 2f * gutter) / stage).isWithin(1e-4f).of(342f / 390f)
+        // At the column's own width the gutter is the column's, narrow or wide.
+        assertThat(CropGeometry.gutterOf(360f, 360f, 24f, 390f)).isEqualTo(24f)
+        assertThat(CropGeometry.gutterOf(800f, 800f, 24f, 390f)).isEqualTo(24f)
+    }
 }

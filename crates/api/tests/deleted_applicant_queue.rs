@@ -309,7 +309,7 @@ async fn approval_traces(rig: &WireRig, voucher: Uuid, account: Uuid) -> [i64; 4
         count(
             rig,
             "SELECT COALESCE(SUM(count), 0)::BIGINT FROM auth_rate_limits
-             WHERE scope = 'sign_approval' AND key = $1::text",
+             WHERE scope = 'sign_approval' AND opaque_key = $1::text",
             voucher,
         )
         .await,

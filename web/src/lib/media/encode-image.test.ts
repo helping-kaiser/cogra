@@ -476,6 +476,7 @@ describe("encodeForUpload", () => {
       zoom: 1.5,
       area: { x: 0, y: 0, width: 3000, height: 4000 },
       areaPercent: { x: 0, y: 0, width: 100, height: 100 },
+      on: { stage: 390, frame: 390 },
     };
     const offStage = reshape(keptTall, 1, 390);
     await encodeForUpload(new Blob([new Uint8Array([0]) as BlobPart]), { ratio: 1, crop: offStage });
