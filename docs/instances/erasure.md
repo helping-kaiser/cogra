@@ -319,10 +319,12 @@ the removed piece takes no edit, and nothing restores it.
   version the host sealed is kept as a copy that can be checked against
   the public record. A version its author signed and the host never sealed
   is kept as a second kind of copy, checked against the author's
-  signature alone, if the server still has its signed act when CoGra
-  orders the removal. The cleanup of expired acts leaves it alone from
-  then on. A draft its author never signed was never shown and gets no
-  copy. The same holds when CoGra deletes a whole account.
+  signature alone, if the server still has its signed act when the
+  removal runs. From the order on, the cleanup of expired acts leaves it
+  alone. If its author removes the piece, or deletes the account, before
+  the run, it goes without a copy. A draft its author never signed was
+  never shown and gets no copy. The same holds when CoGra deletes a whole
+  account.
 - **A legal hold on the account does not stop it**: the archive keeps the
   original.
 - **Nothing of the piece is left at the end**: no version that reads, no
@@ -331,9 +333,11 @@ the removed piece takes no edit, and nothing restores it.
 - **The first removal's mark stands.** A piece of which an earlier removal
   left nothing is not removed again. Where parts still stand behind a
   mark, because its author removed only the newest version, CoGra removes
-  those parts and the mark stays. If the author removes the piece between
-  the order and its execution, the author's mark stands. A later deletion
-  of the account changes neither the mark nor the record of the removal.
+  those parts and the mark stays. Only the mark of an edit that never
+  landed can go: with the edit, if that expires before the run. If the
+  author removes the piece between the order and its execution, the
+  author's mark stands. A later deletion of the account changes neither
+  the mark nor the record of the removal.
 - **The author is not told by the platform.** Whoever has to be told is
   written to by hand.
 
