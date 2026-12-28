@@ -14,6 +14,7 @@ mod rig;
 use api::ratelimit::RateLimitConfig;
 use common::l1::client::ActorKey;
 use rig::WireRig;
+use rig::rows::asset;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -34,33 +35,11 @@ const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {
   }
 }"#;
 
-/// A ready asset row of the author's, its digest filled with `fill`. The
-/// upload path is tested on its own; what the marker reads is which
-/// posts point at an asset.
-async fn asset(pool: &PgPool, author: Uuid, fill: u8) -> Uuid {
-    let id = Uuid::new_v4();
-    postgres_store::media::insert(
-        pool,
-        id,
-        author,
-        &[fill; 32],
-        "sha256",
-        &format!("{id}.webp"),
-        "image/webp",
-        1024,
-        &json!({ "v": 1, "aspect_ratio": "1:1" }),
-        postgres_store::media::MediaScale::Post,
-    )
-    .await
-    .expect("asset row");
-    id
-}
-
 /// An upload settled `merged`: its re-encode came out as `into`'s bytes,
 /// so every read by its id answers with that asset — the row a composer
 /// stage holds when it re-picked a clip the author already posted.
 async fn merged_upload(pool: &PgPool, author: Uuid, fill: u8, into: Uuid) -> Uuid {
-    let id = asset(pool, author, fill).await;
+    let id = asset(pool, author, fill, "1:1").await;
     sqlx::query("UPDATE media_attachments SET state = 'merged', merged_into = $2 WHERE id = $1")
         .bind(id)
         .bind(into)
@@ -119,8 +98,8 @@ async fn the_marker_names_the_earliest_post_carrying_any_named_media(pool: PgPoo
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (author, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let picture = asset(&rig.pool, author, 1).await;
-    let fresh = asset(&rig.pool, author, 2).await;
+    let picture = asset(&rig.pool, author, 1, "1:1").await;
+    let fresh = asset(&rig.pool, author, 2, "1:1").await;
 
     let first = landed_post(&rig, &token, &key, &[picture]).await;
     landed_post(&rig, &token, &key, &[picture]).await;
@@ -148,7 +127,7 @@ async fn a_merged_upload_finds_the_post_carrying_the_asset_it_became(pool: PgPoo
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (author, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let clip = asset(&rig.pool, author, 1).await;
+    let clip = asset(&rig.pool, author, 1, "1:1").await;
     let post = landed_post(&rig, &token, &key, &[clip]).await;
 
     let upload = merged_upload(&rig.pool, author, 9, clip).await;
@@ -166,7 +145,7 @@ async fn only_a_landed_post_whose_current_version_carries_it_answers(pool: PgPoo
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (author, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let picture = asset(&rig.pool, author, 1).await;
+    let picture = asset(&rig.pool, author, 1, "1:1").await;
 
     let first = signed_post(&rig, &token, &key, &[picture]).await;
     assert_eq!(
@@ -181,7 +160,7 @@ async fn only_a_landed_post_whose_current_version_carries_it_answers(pool: PgPoo
     );
     let second = landed_post(&rig, &token, &key, &[picture]).await;
 
-    let replacement = asset(&rig.pool, author, 2).await;
+    let replacement = asset(&rig.pool, author, 2, "1:1").await;
     let edit = rig
         .gql(
             Some(&token),
@@ -223,8 +202,8 @@ async fn the_marker_never_answers_with_another_authors_placement(pool: PgPool) {
     let (bob, _) = rig.seed_member("bob", "bob@example.com").await;
     let alice_token = rig.log_in("alice@example.com").await;
     let bob_token = rig.log_in("bob@example.com").await;
-    let alices = asset(&rig.pool, alice, 1).await;
-    let bobs_same_bytes = asset(&rig.pool, bob, 1).await;
+    let alices = asset(&rig.pool, alice, 1, "1:1").await;
+    let bobs_same_bytes = asset(&rig.pool, bob, 1, "1:1").await;
     landed_post(&rig, &alice_token, &alice_key, &[alices]).await;
 
     assert_eq!(
@@ -285,7 +264,7 @@ async fn a_removed_post_never_answers_the_marker(pool: PgPool) {
     let rig = WireRig::new(pool, RateLimitConfig::unlimited());
     let (author, key) = rig.seed_member("author", "author@example.com").await;
     let token = rig.log_in("author@example.com").await;
-    let picture = asset(&rig.pool, author, 1).await;
+    let picture = asset(&rig.pool, author, 1, "1:1").await;
     let first = landed_post(&rig, &token, &key, &[picture]).await;
     let second = landed_post(&rig, &token, &key, &[picture]).await;
 

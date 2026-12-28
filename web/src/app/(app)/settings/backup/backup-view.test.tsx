@@ -1,9 +1,13 @@
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { BackupManager, PreparedBackup } from "@/lib/identity/backup";
 import { createTokenStore } from "@/lib/session/token-store";
+import { createStubStanceData } from "@/lib/stance/stub-stance-data";
+import type { StanceData } from "@/lib/stance/stance-data";
 import { fakeIdentityStore } from "@/test/identity";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { renderWithProviders } from "@/test/providers";
 import { BackupView } from "./backup-view";
 
@@ -32,11 +36,12 @@ function renderBackup({
   seed = null as Uint8Array | null,
   keyOnDevice = false,
   backup = fakeBackup(),
+  stanceData = undefined as StanceData | undefined,
 } = {}) {
   const identity = fakeIdentityStore({ keyOnDevice, seed });
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-  renderWithProviders(<BackupView store={identity} backup={backup} />, { store });
+  renderWithProviders(<BackupView store={identity} backup={backup} />, { store, stanceData });
   return { backup };
 }
 
@@ -164,6 +169,46 @@ describe("the recovery-code screens", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(expected);
   });
 
+  // SettingsBackup.md:31 WHEN press Create a new recovery code in a browser
+  // GIVEN the server answers INTERNAL -> the field keeps what was typed AND the
+  // line That didn't go through. Try again. stands above Create a new recovery
+  // code AND Create a new recovery code stays, the retry AND NEVER the old
+  // backup changes. :29 the same press GIVEN no answer reaches the device reads
+  // That didn't send. Try again.; the rate limit's line is as it was.
+  it.each([
+    [
+      "INTERNAL as a top-level error",
+      {
+        kind: "failed" as const,
+        cause: new CombinedGraphQLErrors({ errors: [{ message: "x", extensions: { code: "INTERNAL" } }] }),
+      },
+      "That didn't go through. Try again.",
+    ],
+    [
+      "INTERNAL as a refusal",
+      { kind: "refused" as const, errors: [{ message: "x", code: "INTERNAL" as const, field: null }] },
+      "That didn't go through. Try again.",
+    ],
+    ["no answer", { kind: "failed" as const, cause: new TypeError("net") }, "That didn't send. Try again."],
+    [
+      "RATE_LIMITED",
+      { kind: "refused" as const, errors: [{ message: "x", code: "RATE_LIMITED" as const, field: null }] },
+      "Limit reached for now. Try again in a little while.",
+    ],
+  ])("a replace answered %s says its line above the commit and keeps the code typed", async (_answer, result, words) => {
+    renderBackup({ keyOnDevice: true, backup: fakeBackup({ rekey: vi.fn(() => Promise.resolve(result)) }) });
+    fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    const line = await screen.findByTestId("commit-fault");
+    expect(line.textContent).toBe(words);
+    const commit = screen.getByTestId("settings_backup_rekey");
+    expect(line.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(commit).toHaveTextContent(/^Create a new recovery code$/);
+    expect(commit).toBeEnabled();
+    expect(screen.getByTestId("settings_rekey_code")).toHaveValue(CODE);
+    expect(screen.queryByTestId("recoveryCode.code.value")).not.toBeInTheDocument();
+  });
+
   // NetworkError.md:13 with copy-voice's form placement: a FORBIDDEN answer
   // reads the not-through line above the submit, which stays the retry.
   it("reads a FORBIDDEN create as That didn't go through.", async () => {
@@ -263,5 +308,27 @@ describe("the recovery-code screens", () => {
     expect(screen.getByRole("heading", { level: 1, name: "A new recovery code" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Create a new recovery code")).not.toBeInTheDocument();
+  });
+
+  // KeyElsewhereNoBackup.md:17: no code keeps working where none was made.
+  it("says there is no backup, with no restore and no word of a current code", async () => {
+    renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
+    await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor")).toHaveTextContent(NO_BACKUP_LAW));
+    expect(screen.queryByText(/keeps working/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Your key" })).toBeInTheDocument();
+  });
+
+  // SettingsBackupKeyAbsent.md:25
+  it("says the account can't sign anymore, with no help and no restore", async () => {
+    loseTheLock("acct-1");
+    try {
+      renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
+      await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor").textContent).toBe(KEY_GONE_LAW));
+      expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Your key" })).not.toBeInTheDocument();
+    } finally {
+      forgetTheLostLock("acct-1");
+    }
   });
 });

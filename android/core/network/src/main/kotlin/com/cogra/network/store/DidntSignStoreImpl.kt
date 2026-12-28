@@ -424,15 +424,19 @@ private fun decodeStored(bytes: ByteArray?): Stored {
     if (bytes == null) return Stored()
     val text = bytes.decodeToString()
     return readOrNull { json.decodeFromString<Stored>(text) }
-        ?: readOrNull { Stored(rows = json.decodeFromString<List<RowRecord>>(text)) }
+        ?: readOrNull(onFault = { logUndecodable("didnt_sign", it) }) {
+            Stored(rows = json.decodeFromString<List<RowRecord>>(text))
+        }
         ?: Stored()
 }
 
-private fun <T> readOrNull(read: () -> T): T? = try {
+private fun <T> readOrNull(onFault: (Exception) -> Unit = {}, read: () -> T): T? = try {
     read()
-} catch (_: SerializationException) {
+} catch (e: SerializationException) {
+    onFault(e)
     null
-} catch (_: IllegalArgumentException) {
+} catch (e: IllegalArgumentException) {
+    onFault(e)
     null
 }
 

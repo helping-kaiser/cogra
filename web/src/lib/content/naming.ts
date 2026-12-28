@@ -1,11 +1,6 @@
 // HOW A ROW NAMES CONTENT THAT HAS NO TITLE OF ITS OWN (design digest items 49
-// and 50; B11 for the untitled post's stand-in). First drawn for Saved's rows;
-// Saved now stands as a feed of cards, and these names live on where a row or
-// a head row still names a thing in one line — the notifications list and the
-// comment feed card's head row.
-
-/** The words a removed post's or comment's row carries, in the system's voice. */
-export const REMOVED_BY_AUTHOR = "Removed by its author";
+// and 50; B11 for the untitled post's stand-in): wherever a row or a head row
+// names a thing in one line.
 
 type Moderated = { readonly value?: string | null; readonly status: string };
 
@@ -13,7 +8,8 @@ function text(field: Moderated | null | undefined): string {
   return field?.value?.trim() ?? "";
 }
 
-function firstLine(words: string): string {
+/** The first line of what someone wrote, trimmed before the cut and after it. */
+export function firstLine(words: string): string {
   const trimmed = words.trim();
   const at = trimmed.indexOf("\n");
   return at < 0 ? trimmed : trimmed.slice(0, at).trim();

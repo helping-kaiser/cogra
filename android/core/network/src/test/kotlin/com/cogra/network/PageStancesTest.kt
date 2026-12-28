@@ -6,18 +6,13 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.stance.StanceStanding
 import com.cogra.domain.stance.StanceTarget
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ThrowingWriteRepository
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountChangedException
 import com.cogra.network.repo.PAGE_STANCES_CHUNK
 import com.cogra.network.repo.StanceRepositoryImpl
@@ -29,19 +24,18 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.util.Collections
-import javax.inject.Provider
 
 class PageStancesTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokens = FakeTokenStore()
+
+    @get:Rule
+    val api = GraphQlServerRule(tokens)
 
     /** Every request's body, in arrival order. */
     private val bodies: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -58,8 +52,7 @@ class PageStancesTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
+        api.server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val body = request.body.readUtf8()
                 val count = synchronized(bodies) {
@@ -76,15 +69,7 @@ class PageStancesTest {
                 return json("""{"data":$data}""")
             }
         }
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
         tokens.tokens.value = AuthTokens("a1", "r1", "account-a")
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
     }
 
     private fun json(body: String) = MockResponse().setBody(body).addHeader("Content-Type", "application/json")
@@ -109,11 +94,8 @@ class PageStancesTest {
         """{"__typename":"$typename","id":"$id","viewerStance":${bundleJson(id)}}"""
 
     private fun TestScope.repo() = StanceRepositoryImpl(
-        client,
-        AuthGuard(
-            tokens,
-            SessionRefresher(tokens, EndLocalSession(FakeLockCustodyStore(), tokens), Provider { client }),
-        ),
+        api.client,
+        api.guard(),
         ThrowingWriteRepository(),
         tokens,
         backgroundScope,

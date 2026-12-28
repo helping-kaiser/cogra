@@ -19,6 +19,7 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
+import com.cogra.domain.removal.payloadRemoved
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -63,21 +64,21 @@ class PostBodyTest {
     @Test
     fun aRedactedGalleryIsTheWholeBodyGone() {
         assertThat(
-            isRemoved(words, listOf(picture), FieldStatus.REDACTED),
+            payloadRemoved(words, listOf(picture), FieldStatus.REDACTED),
         ).isTrue()
     }
 
     @Test
     fun aGalleryOfRedactedAssetsIsAlsoGone() {
         assertThat(
-            isRemoved(words, listOf(picture.copy(status = FieldStatus.REDACTED)), FieldStatus.NORMAL),
+            payloadRemoved(words, listOf(picture.copy(status = FieldStatus.REDACTED)), FieldStatus.NORMAL),
         ).isTrue()
     }
 
     @Test
     fun aWordsPostIsGoneWhenItsWordsAre() {
         assertThat(
-            isRemoved(words.copy(status = FieldStatus.REDACTED), emptyList(), FieldStatus.NORMAL),
+            payloadRemoved(words.copy(status = FieldStatus.REDACTED), emptyList(), FieldStatus.NORMAL),
         ).isTrue()
     }
 
@@ -86,14 +87,14 @@ class PostBodyTest {
         // Degrade, never crash — and never leak: an unknown state hides
         // rather than rendering as normal.
         assertThat(
-            isRemoved(words.copy(status = FieldStatus.UNKNOWN), emptyList(), FieldStatus.NORMAL),
+            payloadRemoved(words.copy(status = FieldStatus.UNKNOWN), emptyList(), FieldStatus.NORMAL),
         ).isTrue()
     }
 
     @Test
     fun anOrdinaryBodyIsNotRemoved() {
-        assertThat(isRemoved(words, listOf(picture), FieldStatus.NORMAL)).isFalse()
-        assertThat(isRemoved(words, emptyList(), FieldStatus.NORMAL)).isFalse()
+        assertThat(payloadRemoved(words, listOf(picture), FieldStatus.NORMAL)).isFalse()
+        assertThat(payloadRemoved(words, emptyList(), FieldStatus.NORMAL)).isFalse()
     }
 
     // -- The veil (D12) --

@@ -50,15 +50,15 @@ mutation MarkSeen($nodes: [UUID!]!) {
 # time. The document is web's twin's (web/src/lib/graphql/history.graphql
 # `HistoryPage`) in this client's card fragments, which are heavier than
 # web's: every edge carries a post card's whole `PostFields` (its gallery,
-# topics and a references count), and the tag card's glimpse adds three tagged
-# things with their galleries. A page of twenty prices inside the query-budget
-# guard (`crates/api/tests/client_operations.rs`).
+# topics and a references count), and the tag card's glimpse adds the thing it
+# names and three marks, each with its gallery. A page of twenty prices inside
+# the query-budget guard (`crates/api/tests/client_operations.rs`).
 #
 # EVERY KIND AS ITS OWN FEED CARD: a post as the feed card's `PostFields`
 # with its comment count, a comment as the thread's `CommentFields` plus its
 # head row's target and its thread's post (Saved's selection), a person as
-# the profile reads them, and a topic as the tag card draws it — its name and
-# a glimpse of the newest three things carrying it.
+# the profile reads them, and a topic as the tag card draws it — its name, how
+# many things carry it, the newest standing one, and the newest three's marks.
 #
 # `kinds` NARROWS (null = every kind History serves) and `query` NARROWS BY
 # THE ONE SEARCH LAW over the seen set alone, on the server; a narrowed list

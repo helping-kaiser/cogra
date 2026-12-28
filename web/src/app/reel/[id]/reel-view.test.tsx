@@ -18,6 +18,7 @@ import { InMemoryCache } from "@apollo/client";
 import { streamFor } from "@/lib/reel/stream-session";
 import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { emptyReply } from "@/lib/compose/reply-wizard";
+import { markedDepth } from "@/lib/compose/stage-history";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
@@ -38,7 +39,7 @@ import { TAP_DEFAULT } from "@/lib/stance/model";
 import { LONG_PRESS_MS } from "@/lib/ui/stance-control";
 import { backFor } from "@/lib/ui/back-origin";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
-import type { PostDoor } from "@/lib/reel/stream-door";
+import { streamDoorHref, type PostDoor } from "@/lib/reel/stream-door";
 import { citedByLabel, opinionsLabel } from "@/lib/ui2/post-menu";
 import { keepPick } from "@/lib/stance/kept-picks";
 import { citingRecord, citingRecords, nodeOpinions, opinionRecord } from "@/test/inbound";
@@ -66,15 +67,22 @@ import { reelPost } from "@/test/reel";
 import { bookmarkHandlers, bookmarkLog, type BookmarkLog } from "@/test/saved";
 
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
-import { COULDNT_LOAD_MORE, LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_STILL_SETTLING } from "./reel-view";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
+import { LAST_CLIP_HERE, NOTHING_HERE_YET, ReelView, SIGNED_STILL_SETTLING } from "./reel-view";
 
 const push = vi.fn();
 const replace = vi.fn();
+// The address the router renders the page for. The browser stands at it already on
+// a Back or a Forward, and on a door only once the page has rendered.
+let route = "/reel/p1";
+beforeEach(() => {
+  route = "/reel/p1";
+});
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push, replace, back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => "/reel/p1",
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => route.split("?")[0],
+  useSearchParams: () => new URLSearchParams(route.split("?")[1]),
 }));
 
 const server = startMswServer(
@@ -2977,9 +2985,31 @@ describe("a reply back from the restore begun at its seal, on the stream", () =>
     // it (:3), and the press raced that read.
     mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
     expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
-    expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toBeInTheDocument();
+    // A modal sheet over the wizard would leave it inert: the thread stands under
+    // it and rises as the wizard leaves.
+    const sheet = screen.getByTestId(byNode("postDetail.threadSheet"));
+    expect(sheet).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+    // The arrow steps the history back too; its pop is this test's own.
+    await waitFor(() => expect(markedDepth(window.history.state, "reply")).toBe(1));
+  });
+
+  it("a Back of the browser at that seal is the wizard's and closes no thread", async () => {
+    holdReplyForRestore("u1", "p1", {
+      ...emptyReply({ id: "p1", kind: "post", label: "Clip p1", authorHandle: "mira", authorName: "Mira Voss", avatarUrl: null, snippet: "" }),
+      step: "seal",
+      words: "Kept across the restore.",
+    });
+    mountStream({ signedIn: true, identity: fakeIdentityStore({ keyOnDevice: true }) });
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    await waitFor(() => expect(markedDepth(window.history.state, "reply")).toBe(2));
+    act(() => window.history.back());
+    expect(await screen.findByTestId("reply-words")).toHaveValue("Kept across the restore.");
+    expect(markedDepth(window.history.state, "reply")).toBe(1);
+    fireEvent.click(screen.getByTestId("header-back"));
+    fireEvent.click(await screen.findByTestId("reply-discard-confirm-discard"));
+    await waitFor(() => expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open"));
   });
 });
 
@@ -3064,6 +3094,27 @@ describe("the restore begun at a reply's seal over the stream", () => {
     expect(asked).toBe(0);
   });
 
+  // The disc of a reply's own stream leads to the thread over the same clip: the
+  // router renders it while the entry it was pressed on is still on screen.
+  it("the way back raises the thread the reader had closed on the stream it was pressed on", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/reel/p1");
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1")], startId: "p1" });
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    const own = renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
+    fireEvent.click(await screen.findByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+    own.unmount();
+    route = `/posts/p1?comment=p1&from=${encodeURIComponent("stream:p1/saved")}`;
+    renderWithProviders(
+      <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "p1", reply: false, published: false, edited: false }} />,
+      { stanceData: createStubStanceData() },
+    );
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+  });
+
   it("with no thread held it rises at its top, asking for no comment", async () => {
     let asked = 0;
     server.use(
@@ -3100,6 +3151,40 @@ describe("the thread over the stream comes back as it was left", () => {
     renderWithProviders(<ReelView postId="p1" />, { stanceData: createStubStanceData() });
     expect(screen.getByTestId(byNode("postDetail.threadSheet"))).toHaveAttribute("open");
     historyUnknown();
+  });
+
+  // GuestGate.md:35: a thread the reader had closed is not on the screen the ask
+  // comes back over, though the address still names its comment.
+  it("a_thread_closed_after_its_landing_stays_closed_on_the_way_back_of_a_guests_ask", async () => {
+    const address = "/reel/p1?comment=c1&from=stream%3Ap1%2Fsaved";
+    onTestFinished(() => {
+      historyUnknown();
+      window.history.replaceState(null, "", "/");
+    });
+    window.history.replaceState(null, "", address);
+    route = address;
+    server.use(
+      gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })),
+      gqlLink.query("CommentParent", () => HttpResponse.json({ data: { comment: null } })),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1"), reelPost("p2")], startId: "p1" });
+    const arrive = () =>
+      renderWithProviders(
+        <ReelView postId="p1" door={{ from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false }} />,
+        { stanceData: createStubStanceData() },
+      );
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+    tripByTheAsk(address, cleanup);
+    arrive();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sheet()).not.toHaveAttribute("open");
+    // The clip plays on under no sheet, and its count still raises the thread.
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.comments")));
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
   });
 
   it("the_ask_over_a_thread_that_was_itself_a_return_brings_that_thread_as_it_stood", async () => {
@@ -3194,5 +3279,49 @@ describe("the thread over the stream comes back as it was left", () => {
     expect(threadReads).toBe(0);
     // The same stream it was raised over.
     expect(heldStream()?.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2"]);
+  });
+
+  // CitedBy.md:21, on a clip: the row leads through the post's page, which hands
+  // the reader on to the stream's door (`stream-door.ts`), here the very address
+  // the thread was closed at.
+  it("a_citing_comments_row_raises_the_thread_the_reader_had_closed_at_the_same_address", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    const asks = { from: "stream:p1/saved", comment: "c1", reply: false, published: false, edited: false };
+    const address = streamDoorHref("p1", asks);
+    const landings: unknown[] = [];
+    server.use(
+      gqlLink.query("PostComments", () => HttpResponse.json({ data: { post: null } })),
+      gqlLink.query("CommentParent", ({ variables }) => {
+        landings.push(variables.id);
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+      citingRecords([citingRecord("bob", { kind: "comment", id: "c1", body: "First!", root: "p1" }, 0.5, 0.5)]),
+    );
+    openStream({ origin: { kind: "saved" }, rows: [reelPost("p1")], startId: "p1" });
+    window.history.replaceState(null, "", address);
+    route = address;
+    const arrive = () =>
+      renderWithProviders(<ReelView postId="p1" door={asks} />, { store: signedInStore(), stanceData: createStubStanceData() });
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    const first = arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    await waitFor(() => expect(landings).toEqual(["c1"]));
+    act(() => sheet().close());
+    await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+
+    fireEvent.click(screen.getByTestId(byNode("reel.rail.menu")));
+    const menu = screen.getAllByTestId("reel.menuSheet").find((dialog) => dialog.hasAttribute("open"));
+    fireEvent.click(within(menu!).getByTestId("reel.menuSheet.citedBy"));
+    const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+    const href = (row.closest("a") ?? row).getAttribute("href")!;
+    expect(href).toBe("/posts/p1?comment=c1&from=stream%3Ap1%2Fsaved");
+    fireEvent.click(row.closest("a") ?? row);
+    first.unmount();
+    // The post's page stands at the row's entry and replaces it with the door's:
+    // the stream renders for the door while the row's entry is still on screen.
+    window.history.pushState(null, "", href);
+    arrive();
+    await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    await waitFor(() => expect(landings).toEqual(["c1", "c1"]));
   });
 });

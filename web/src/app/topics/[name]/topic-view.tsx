@@ -37,12 +37,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
+import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import type { PostView } from "@/lib/api/content-api";
 import type { Removal } from "@/lib/api/removal-api";
 import { readCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { admitsRemoved } from "@/lib/feed/feed-predicates";
 import { readReaderDefault } from "@/lib/feed/reader-default";
-import { useHoldBeneathAsk } from "@/lib/legal/left-screen";
+import { sheetBeneathAsk, useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import { openStream } from "@/lib/reel/stream-session";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -111,7 +114,16 @@ export const TAG_LEFT_OUT_HELP = [
  */
 type TagRead = HashtagDetail & { readonly leftOut: number };
 
-export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
+export function TopicView({
+  name,
+  from = null,
+  thread = null,
+}: {
+  name: string;
+  from?: string | null;
+  /** The thread the address names, on the way back to it over this list. */
+  thread?: NamedThread | null;
+}) {
   const client = useApolloClient();
   const host = useScrollHost();
   const phase = useAuthPhase();
@@ -120,7 +132,17 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:113): the page as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
   // — this tag's page, opened from the same origin.
-  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host);
+  // So does the way back of a door followed in the thread over it (PostDetail.md:77).
+  //
+  // EVERY DOOR OUT OF THE PAGE NAMES IT AND THE ORIGIN IT WAS OPENED WITH
+  // (`tagOrigin`, the chain; jakob 2026-11-10, grandfathered): what it opens
+  // reads `Back to #<thattag>` (readme §13's origin-noun tables) and keeps lit
+  // the root this page was itself opened from — the feed's, Explore's or the
+  // profile's.
+  const doorFrom = tagOrigin(name, from);
+  const doorQuery = `?from=${encodeURIComponent(doorFrom)}`;
+  const arrival = useThreadArrival(reader, (list) => list === doorFrom, thread);
+  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host, arrival !== null);
   const returned = origin.returned;
   const [hashtag, setHashtag] = useState<TagRead | null>(returned);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -136,6 +158,16 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // menu every host shares, its sheet `tagPage.menuSheet`.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // THE THREAD A POST CARD'S COUNT RAISES (graph.json TagPage, `comment count`),
+  // over this page as over the feed. The way back of the guest's ask raised over
+  // it brings it too (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  const raised = useThreadOverList(reader, doorFrom, beneathAsk === null ? arrival : null, () =>
+    (returned?.taggedContent ?? []).map(({ node }) => node),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
+  const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
 
   // THE FEED'S FILTER, AS THE FEED OPENS WITH IT: the one committed in the
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
@@ -195,20 +227,13 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       ),
     [hashtag],
   );
-  useSeenTracker({ root: host, list: listRef, ids: seenIds });
+  useSeenTracker({ root: host, list: listRef, ids: seenIds, suspended: commentsOpen });
 
   // THE BACK ARROW NAMES THE LIST THE PAGE WAS OPENED FROM (the origin-naming
   // table; History.md:57: `Back to History`; Explore mid-query, `Back to the
   // search`), and Explore when nothing is behind it (TagPage.md:53: a shared
   // URL reads `Back to Explore`).
   const back = backFor(from, EXPLORE_COLD);
-  // EVERY DOOR OUT OF THE PAGE NAMES IT AND THE ORIGIN IT WAS OPENED WITH
-  // (`tagOrigin`, the chain; jakob 2026-11-10, grandfathered): what it opens
-  // reads `Back to #<thattag>` (readme §13's origin-noun tables) and keeps lit
-  // the root this page was itself opened from — the feed's, Explore's or the
-  // profile's.
-  const doorFrom = tagOrigin(name, from);
-  const doorQuery = `?from=${encodeURIComponent(doorFrom)}`;
   // THE TITLE IS THE TAG, HASH AND ALL (TagPage.md:3) — the name the read
   // answers once there is one, the name asked for until then and on the two
   // pages that answer no (TagPage.jsx: "keep the asked for name"). Only the
@@ -449,7 +474,11 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
                       stanceTestId={`topic-stance-${node.id}`}
                       node={{ path: `${NODE}.card`, key: node.id }}
                       attach
-                      comments={node.comments.totalCount}
+                      comments={liveComments?.id === node.id ? liveComments.total : node.comments.totalCount}
+                      onOpenComments={() => {
+                        setCommentsPost(node);
+                        setCommentsOpen(true);
+                      }}
                       onLinkCopied={() => notify(LINK_COPIED)}
                       onOpenMenu={() => {
                         setMenuPost(node);
@@ -546,6 +575,20 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           )
         }
       />
+      {commentsPost !== null && (
+        <CommentsSheet
+          open={commentsOpen}
+          onOpenChange={setCommentsOpen}
+          post={commentsPost}
+          onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to it, over this page.
+          from={doorFrom}
+          overList
+          holdList={() => origin.hold(hashtag, true)}
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
+        />
+      )}
     </main>
   );
 }

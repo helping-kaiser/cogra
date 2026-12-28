@@ -6,6 +6,7 @@
 
 package com.cogra.domain.didntsign
 
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.UserError
 import com.cogra.domain.WriteState
@@ -211,6 +212,19 @@ class DidntSignRetryingTest {
         signAgainAnswer = { throw IllegalStateException("no key") }
         val id = add(DidntSignRetry.Staged(listOf("w1"), content))
         assertThat(retries(this).retry(A, id)).isEqualTo(RetryOutcome.FailedAgain)
+    }
+
+    @Test
+    fun whatASignerThrewIsWrittenDownByItsClassAndNeverItsWords() = runTest {
+        val lines = mutableListOf<String>()
+        CograLog.install { _, message, cause -> lines += message + (cause?.toString() ?: "") }
+        try {
+            signAgainAnswer = { throw IllegalStateException("topsecret") }
+            retries(this).retry(A, add(DidntSignRetry.Staged(listOf("w1"), content)))
+        } finally {
+            CograLog.uninstall()
+        }
+        assertThat(lines).containsExactly("a row's Retry threw and reads as no answer: IllegalStateException")
     }
 
     @Test

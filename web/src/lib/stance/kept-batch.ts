@@ -51,6 +51,7 @@ import {
   closedOfflineVerdict,
   dropDidntSignEntriesBefore,
   markDidntSignInFlight,
+  readFates,
   type DidntSignRetry,
   type DidntSignRow,
   type InFlightDidntSign,
@@ -60,7 +61,7 @@ import {
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { dropKeptPicks, listKeptPicks, sameTarget } from "./kept-picks";
+import { dropSignedPicks } from "./kept-picks";
 import { markSettling } from "./settling";
 import { announceStanceSigned } from "./signed-events";
 import type { KeptBatchProgress, KeptEntry, StanceCommit, StanceTarget } from "./stance-data";
@@ -221,21 +222,7 @@ export async function landKeptBatch(
     announceStanceSigned();
     if (snackbar) carrySnackbar(signedBatchLine(signed.length));
   }
-  const kept = await listKeptPicks(by);
-  const landed = kept.filter(
-    (pick) =>
-      pick.family === "opinion" &&
-      signed.some(
-        (entry) =>
-          sameTarget(entry.target, pick.target) &&
-          entry.pick.pDirected === pick.pick.pDirected &&
-          entry.pick.pInterest === pick.pick.pInterest,
-      ),
-  );
-  await dropKeptPicks(
-    by,
-    landed.map((pick) => pick.target),
-  );
+  await dropSignedPicks(by, signed, "opinion");
 }
 
 /** What the batch's row's Retry signs, as far as the signing has come. */
@@ -296,9 +283,7 @@ async function closedAnswer(
   if (outcome.kind !== "failed") return "failed";
   const read = readFate;
   if (read === null || batch.staged === null || batch.staged.writeIds.length === 0) return "failed";
-  const fates: WriteFate[] = [];
-  for (const id of batch.staged.writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
-  return closedOfflineVerdict(fates);
+  return closedOfflineVerdict(await readFates(read, batch.staged.writeIds));
 }
 
 /**

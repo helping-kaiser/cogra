@@ -17,16 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
@@ -43,6 +38,7 @@ import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.bundleReadout
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.pair
+import com.cogra.core.designsystem.v2.atom.RemoveCross
 import com.cogra.core.designsystem.v2.atom.hitTarget
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.token.Space
@@ -136,8 +132,6 @@ internal fun StagedReferenceRow(
         }
         RemoveCross(
             name = removeName,
-            drawn = REMOVE_BOX,
-            glyph = 18.dp,
             onRemove = onRemove,
             tag = node?.div("remove")?.tag ?: testTag?.let { "${it}_remove" },
         )
@@ -279,37 +273,6 @@ internal fun TopicRemovable(
         )
     }
 }
-
-/** The × that takes a staged thing back out, named for what it removes; it answers at 48. */
-@Composable
-private fun RemoveCross(
-    name: String,
-    drawn: Dp,
-    glyph: Dp,
-    onRemove: () -> Unit,
-    tag: String?,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-) {
-    Box(
-        modifier = Modifier
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .hitTarget(
-                interactive = Modifier
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onRemove)
-                    .semantics { contentDescription = name },
-                drawnWidth = drawn,
-                drawnHeight = drawn,
-            )
-            .size(drawn),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = Icons.Filled.Close, contentDescription = null, tint = tint, modifier = Modifier.size(glyph))
-    }
-}
-
-/** `StagedReference`'s × box: 32 drawn, 18 glyph. */
-private val REMOVE_BOX = 32.dp
 
 /** `NodeMark` at the composer's size. */
 private val MARK_SIZE = 32.dp

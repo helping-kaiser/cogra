@@ -265,6 +265,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
+    use crate::mailer::letters;
 
     const ORIGIN: &str = "https://cogra.example";
     const TOKEN: &str = "tok3n-c4pab1lity-xyz";
@@ -287,35 +288,29 @@ mod tests {
         vec![
             (
                 "signup verification",
-                crate::onboarding::signup_verification_mail(to(), ORIGIN, TOKEN),
+                letters::signup_verification_mail(to(), ORIGIN, TOKEN),
             ),
             (
                 "resend verification",
-                crate::onboarding::resend_verification_mail(to(), ORIGIN, TOKEN),
+                letters::resend_verification_mail(to(), ORIGIN, TOKEN),
             ),
-            (
-                "password reset",
-                crate::schema::reset_mail(to(), ORIGIN, TOKEN),
-            ),
-            (
-                "email-change code",
-                crate::schema::code_mail(to(), "123456"),
-            ),
+            ("password reset", letters::reset_mail(to(), ORIGIN, TOKEN)),
+            ("email-change code", letters::code_mail(to(), "123456")),
             (
                 "email-change link",
-                crate::schema::link_mail(to(), true, ORIGIN, TOKEN),
+                letters::link_mail(to(), true, ORIGIN, TOKEN),
             ),
             (
                 "email-change carve-out verification",
-                crate::schema::link_mail(to(), false, ORIGIN, TOKEN),
+                letters::link_mail(to(), false, ORIGIN, TOKEN),
             ),
             (
                 "account deletion",
-                crate::schema::deletion_mail(to(), ORIGIN, TOKEN),
+                letters::deletion_mail(to(), ORIGIN, TOKEN),
             ),
             (
                 "recovery code replaced",
-                crate::schema::recovery_code_replaced_mail(to()),
+                letters::recovery_code_replaced_mail(to()),
             ),
             (
                 "content report",
@@ -461,7 +456,7 @@ mod tests {
     async fn smtp_mailer_logs_no_body() {
         let (buffer, _guard) = capture();
         let smtp = mailer(AsyncStubTransport::new_ok());
-        smtp.send(crate::schema::reset_mail(
+        smtp.send(letters::reset_mail(
             "reader@example.org".into(),
             ORIGIN,
             TOKEN,
@@ -489,7 +484,7 @@ mod tests {
     async fn a_failed_send_logs_an_error_and_the_flow_carries_on() {
         let (buffer, _guard) = capture();
         let smtp = mailer(AsyncStubTransport::new_error());
-        let mail = crate::schema::reset_mail("reader@example.org".into(), ORIGIN, TOKEN);
+        let mail = letters::reset_mail("reader@example.org".into(), ORIGIN, TOKEN);
 
         assert!(matches!(
             smtp.deliver(mail.clone()).await,

@@ -36,10 +36,11 @@
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
+import { reportFault } from "@/lib/report-fault";
 import type { Expectation } from "@/lib/signing/intent";
-import type { WriteSigner } from "@/lib/signing/write-signer";
+import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 
-import { closedOfflineVerdict, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
+import { closedOfflineVerdict, readFates, type DidntSignKind, type DidntSignRow, type WriteFate } from "./rows";
 
 /**
  * How one Retry ended: the act was taken; it did not go through again; its
@@ -219,13 +220,20 @@ async function unansweredRetry(
 ): Promise<RetryAnswer> {
   const read = deps.fate;
   if (read === undefined || writeIds.length === 0) return "failedAgain";
-  const fates: WriteFate[] = [];
-  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  const fates = await readFates(read, writeIds);
   const verdict = closedOfflineVerdict(fates);
   if (verdict === "taken" || verdict === "noWordBack") return verdict;
   const nothingNewKnown = fates.every((fate) => fate === "unknown" || fate === "taken");
   return knownUnanswered && nothingNewKnown ? "noWordBack" : "failedAgain";
 }
+
+/**
+ * The server's own word that an approval of this signing left and got no
+ * answer it could settle: whatever stands beside it, the act may have gone
+ * through (DidntSign.md:41).
+ */
+const approvalUnknown = (result: WriteResult) =>
+  result.kind === "refused" && result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN");
 
 /**
  * The same signing asked again: taken only when every write is done. A
@@ -242,10 +250,12 @@ async function askAgain(
   let results;
   try {
     results = await deps.signer.signAgain(writeIds, expectation);
-  } catch {
+  } catch (cause) {
+    reportFault("a row's signing asked again", cause);
     return "failedAgain";
   }
   if (results.length === writeIds.length && results.every((result) => result.kind === "done")) return "taken";
+  if (results.some(approvalUnknown)) return "noWordBack";
   const unanswered =
     results.some((result) => result.kind === "failed") &&
     results.every((result) => result.kind === "done" || result.kind === "failed");
@@ -328,7 +338,8 @@ export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Pro
   let answer: FreshSigningAnswer;
   try {
     answer = await feeder.signAfresh(row, { account: deps.account, staged });
-  } catch {
+  } catch (cause) {
+    reportFault("a row's fresh signing", cause);
     return "failedAgain";
   }
   return answer === "unanswered" ? unansweredRetry(fresh, deps, row.state === "noWordBack") : answer;

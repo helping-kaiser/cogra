@@ -18,14 +18,15 @@ function post(id: string, title: string, extra: Partial<Extract<CitingTarget, { 
   } as CitingTarget;
 }
 
-function comment(id: string, body: string, root: string | null): CitingTarget {
+function comment(id: string, body: string, root: string | null, extra: object = {}): CitingTarget {
   return {
     __typename: "Comment",
     id,
     content: { value: body, status: "NORMAL" },
     removal: null,
-    target: root === null ? null : { __typename: "Post", id: root },
-  } as CitingTarget;
+    post: root === null ? null : { __typename: "Post", id: root },
+    ...extra,
+  } as unknown as CitingTarget;
 }
 
 function row(key: string, target: CitingTarget | null, pDirected: number, pInterest: number): CitingArtifactView {
@@ -81,11 +82,13 @@ describe("CitedBySheet", () => {
     expect(value.querySelector(".sr-only")).toHaveTextContent("+0.70 / +0.50");
   });
 
-  it("sends a citing comment to the thread it answers, and a citing post to itself", () => {
+  // CitedBy.md:21: "the thread opens on the post the comment answers, landed at
+  // the citing comment".
+  it("lands a citing comment in its thread, and sends a citing post to itself", () => {
     render(<CitedBySheet open onClose={() => {}} artifacts={ARTIFACTS} node={NODE} />);
     const [salt, tide] = screen.getAllByTestId(byNode("postDetail.citedBySheet.citation"));
     expect(salt).toHaveAttribute("href", "/posts/p-salt");
-    expect(tide).toHaveAttribute("href", "/posts/p-root");
+    expect(tide).toHaveAttribute("href", "/posts/p-root?comment=c-tide");
   });
 
   it("drops itself as a row is followed, so Back lands on the detail", () => {
@@ -116,6 +119,36 @@ describe("CitedBySheet", () => {
     const only = screen.getByTestId(byNode("postDetail.citedBySheet.citation"));
     expect(only).toHaveTextContent("Removed by its author");
     expect(only.querySelector('[data-testid="postDetail.citedBySheet.citation.mark"]')).toBeEmptyDOMElement();
+  });
+
+  // CitedBy.md:15, :23, :25: the row stays a door, whoever removed the citing
+  // thing: the removed post's page, the thread landed at the removed comment's
+  // place. Its mark is in the system's voice (ReferenceRow's removed face).
+  it.each(
+    ["AUTHOR", "ACCOUNT", "PLATFORM", "MODERATION"].flatMap((by) => [
+      [by, post("p-gone", "Gone", { removal: { at: "2026-10-01T00:00:00Z", by } } as never), "/posts/p-gone"] as const,
+      [
+        by,
+        comment("c-gone", "Gone", "p-root", { removal: { at: "2026-10-01T00:00:00Z", by } }),
+        "/posts/p-root?comment=c-gone",
+      ] as const,
+    ]),
+  )("keeps the row of a citing thing removed by %s a door", (_, target, href) => {
+    const onClose = vi.fn();
+    const artifacts = [row("r", target, 0.2, 0.2)];
+    const { unmount } = render(<CitedBySheet open onClose={onClose} artifacts={artifacts} node={NODE} />);
+    const only = screen.getByTestId(byNode("postDetail.citedBySheet.citation"));
+    expect(only).toHaveAttribute("href", href);
+    expect(only).toHaveAccessibleName(/^Removed (by its author|under the platform's rules)/);
+    expect(only.querySelector('[data-testid="postDetail.citedBySheet.citation.name"]')).toHaveClass("text-on-surface-variant");
+    fireEvent.click(only);
+    expect(onClose).toHaveBeenCalled();
+    unmount();
+    render(<CitedBySheet open onClose={onClose} artifacts={artifacts} node={NODE} from="post:p7:saved" />);
+    expect(screen.getByTestId(byNode("postDetail.citedBySheet.citation"))).toHaveAttribute(
+      "href",
+      `${href}${href.includes("?") ? "&" : "?"}from=post%3Ap7%3Asaved`,
+    );
   });
 
   // Seam 546: a citing artifact a passed proposal removed reads the

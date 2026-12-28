@@ -37,6 +37,19 @@ const REFRESH_TTL_DAYS: i64 = 30;
 /// instead of the theft path (auth.md "Rotation"). Covers the client
 /// retry/double-fire races; vendor practice is 10-30 s windows.
 const ROTATION_GRACE_SECONDS: i64 = 10;
+/// An email change stays live this long, and its code with it (auth.md
+/// "Email change"). A day, not an hour: mail can lag, and the two sides
+/// may be proven from two inboxes on two devices — the same outage
+/// reasoning that gives an unverified account its 7 days.
+pub(crate) const EMAIL_CHANGE_TTL_HOURS: i64 = 24;
+/// Password-reset tokens stay live this long (auth.md default).
+pub(crate) const PASSWORD_RESET_TTL_MINUTES: i64 = 15;
+/// An unopened account-deletion link dies this long after its request
+/// (auth.md "Self-service deletion", in the email-change family).
+pub(crate) const DELETION_LINK_TTL_DAYS: i64 = 7;
+/// The grace period a confirmed deletion waits out before it executes
+/// (erasure.md §5).
+pub(crate) const DELETION_GRACE_DAYS: i64 = 7;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {

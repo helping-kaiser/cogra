@@ -21,6 +21,14 @@ enum class FeedKind {
     TAG,
 }
 
+/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
+fun FeedKind.chipValue(): String = when (this) {
+    FeedKind.POST -> "posts"
+    FeedKind.COMMENT -> "comments"
+    FeedKind.PROFILE -> "profiles"
+    FeedKind.TAG -> "tags"
+}
+
 /**
  * How the vantage holds the person behind a row (OS-18 S1): the sign of
  * the folded p̄_d of its own Opinion → Profile bundle toward them. A row

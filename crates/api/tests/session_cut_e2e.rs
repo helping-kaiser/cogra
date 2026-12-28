@@ -4,7 +4,6 @@
 //! working, and the guest request that must not pay for the check.
 //! Requires a live Postgres (`make up`).
 
-use api::ratelimit::RateLimitConfig;
 use postgres_store::PgPool;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -29,10 +28,6 @@ const REVOKE_SESSION: &str = "mutation($input: RevokeSessionInput!) {
 const REVOKE_OTHERS: &str = "mutation { revokeOtherSessions { revokedCount userErrors { code } } }";
 const ME: &str = "{ me { id } }";
 const ME_SESSIONS: &str = "{ me { sessions { id isCurrent } } }";
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// One full session — both tokens and the session id.
 struct Login {
@@ -117,7 +112,7 @@ async fn reset_password(rig: &WireRig) {
 /// ´claim:auth:a-sign-out-cuts-the-access-token-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn sign_out_cuts_its_access_token_at_the_next_request(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
     assert!(signed_in(&rig, &here.access).await);
@@ -136,7 +131,7 @@ async fn sign_out_cuts_its_access_token_at_the_next_request(pool: PgPool) {
 /// ´claim:auth:a-revoke-from-the-list-cuts-that-session-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_session_revoked_from_the_list_is_cut_at_its_next_request(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
     let gone = log_in(&rig, MEMBER_PASSWORD).await;
@@ -161,7 +156,7 @@ async fn a_session_revoked_from_the_list_is_cut_at_its_next_request(pool: PgPool
 /// ´claim:auth:sign-out-everywhere-else-cuts-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn sign_out_everywhere_else_cuts_every_other_session_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
     let a = log_in(&rig, MEMBER_PASSWORD).await;
@@ -181,7 +176,7 @@ async fn sign_out_everywhere_else_cuts_every_other_session_at_once(pool: PgPool)
 /// ´claim:auth:a-password-change-cuts-the-others-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_password_change_cuts_the_other_sessions_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
     let elsewhere = log_in(&rig, MEMBER_PASSWORD).await;
@@ -204,7 +199,7 @@ async fn a_password_change_cuts_the_other_sessions_at_once(pool: PgPool) {
 /// ´claim:auth:a-password-reset-cuts-every-session-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_password_reset_cuts_every_session_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let a = log_in(&rig, MEMBER_PASSWORD).await;
     let b = log_in(&rig, MEMBER_PASSWORD).await;
@@ -222,7 +217,7 @@ async fn a_password_reset_cuts_every_session_at_once(pool: PgPool) {
 /// ´claim:auth:reuse-detection-cuts-every-session-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn reuse_detection_cuts_every_session_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let stolen = log_in(&rig, MEMBER_PASSWORD).await;
     let bystander = log_in(&rig, MEMBER_PASSWORD).await;
@@ -249,7 +244,7 @@ async fn reuse_detection_cuts_every_session_at_once(pool: PgPool) {
 /// ´claim:auth:an-executed-deletion-cuts-every-session-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_executed_deletion_cuts_every_session_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (user, _) = rig.seed_member("alice", EMAIL).await;
     let a = log_in(&rig, MEMBER_PASSWORD).await;
     let b = log_in(&rig, MEMBER_PASSWORD).await;
@@ -270,7 +265,7 @@ async fn an_executed_deletion_cuts_every_session_at_once(pool: PgPool) {
 /// ´claim:auth:a-refresh-moves-the-session-without-ending-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refresh_keeps_the_session_and_its_older_access_token(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let first = log_in(&rig, MEMBER_PASSWORD).await;
     let second = refresh(&rig, &first.refresh).await.expect("rotates");
@@ -309,7 +304,7 @@ async fn a_refresh_keeps_the_session_and_its_older_access_token(pool: PgPool) {
 /// ´claim:auth:revoke-others-keeps-the-callers-chain´
 #[sqlx::test(migrations = "../../migrations")]
 async fn sign_out_everywhere_else_with_an_older_token_keeps_the_caller(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let first = log_in(&rig, MEMBER_PASSWORD).await;
     let other = log_in(&rig, MEMBER_PASSWORD).await;
@@ -342,7 +337,7 @@ async fn live_sessions(rig: &WireRig, access: &str) -> Vec<String> {
 /// ´claim:auth:a-revocation-racing-a-refresh-ends-the-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_revocation_racing_a_refresh_ends_the_session(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
     for round in 0..20 {
@@ -385,7 +380,7 @@ async fn a_revocation_racing_a_refresh_ends_the_session(pool: PgPool) {
 /// ´claim:auth:an-applicant-deletion-racing-a-refresh-completes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_applicant_deletion_racing_a_refresh_completes(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for round in 0..20 {
         let email = format!("applicant{round}@example.com");
         let (id, _) = rig.seed_member(&format!("applicant{round}"), &email).await;
@@ -433,7 +428,7 @@ async fn an_applicant_deletion_racing_a_refresh_completes(pool: PgPool) {
 /// ´claim:auth:a-guest-request-is-untouched-by-the-session-check´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_guest_request_is_untouched_by_the_session_check(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let guest = rig.gql_raw(None, ME, json!({})).await;
     assert!(guest.get("errors").is_none(), "{guest}");

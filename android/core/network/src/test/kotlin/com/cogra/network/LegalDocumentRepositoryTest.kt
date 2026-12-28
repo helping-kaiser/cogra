@@ -3,63 +3,36 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.legal.AccountTerms
 import com.cogra.domain.legal.LegalDocumentKind
 import com.cogra.domain.legal.LegalText
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.AccountChangedException
 import com.cogra.network.repo.LegalDocumentRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class LegalDocumentRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokens = FakeTokenStore().apply { this.tokens.value = AuthTokens("a", "r", "u1") }
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokens)
 
     private fun document(inForce: String) =
         """{"data":{"legalDocument":{"__typename":"LegalDocument","kind":"TERMS","inForce":$inForce}}}"""
 
     private fun repo() = LegalDocumentRepositoryImpl(
-        client,
-        AuthGuard(
-            tokens,
-            SessionRefresher(tokens, EndLocalSession(FakeLockCustodyStore(), tokens), Provider { client }),
-        ),
+        api.client,
+        api.guard(),
         tokens,
     )
 
@@ -67,7 +40,7 @@ class LegalDocumentRepositoryTest {
 
     @Test
     fun everyLanguageOfTheVersionInForceComesBack() = runTest {
-        enqueue(
+        api.enqueue(
             document(
                 """{"__typename":"LegalVersion","version":1,"texts":[
                    {"__typename":"LegalText","language":"de","body":"## Eins"},
@@ -81,21 +54,21 @@ class LegalDocumentRepositoryTest {
 
     @Test
     fun aDocumentWithNoVersionInForceHasNoText() = runTest {
-        enqueue(document("null"))
+        api.enqueue(document("null"))
         assertThat((read() as Outcome.Success).value).isEmpty()
     }
 
     @Test
     fun theReadNamesItsDocumentAndNeverAsksForAnAnnouncedVersion() = runTest {
-        enqueue(document("null"))
-        enqueue(document("null"))
-        enqueue(document("null"))
+        api.enqueue(document("null"))
+        api.enqueue(document("null"))
+        api.enqueue(document("null"))
         read(LegalDocumentKind.TERMS)
         read(LegalDocumentKind.PRIVACY_POLICY)
         read(LegalDocumentKind.IMPRINT)
-        val terms = server.takeRequest().body.readUtf8()
-        val privacy = server.takeRequest().body.readUtf8()
-        val imprint = server.takeRequest().body.readUtf8()
+        val terms = api.server.takeRequest().body.readUtf8()
+        val privacy = api.server.takeRequest().body.readUtf8()
+        val imprint = api.server.takeRequest().body.readUtf8()
         assertThat(terms).contains("\"kind\":\"TERMS\"")
         assertThat(privacy).contains("\"kind\":\"PRIVACY_POLICY\"")
         assertThat(imprint).contains("\"kind\":\"IMPRINT\"")
@@ -104,14 +77,14 @@ class LegalDocumentRepositoryTest {
 
     @Test
     fun noAnswerIsAFailedRead() = runTest {
-        server.enqueue(MockResponse().setResponseCode(503))
+        api.server.enqueue(MockResponse().setResponseCode(503))
         assertThat(read()).isInstanceOf(Outcome.Failed::class.java)
     }
 
     // Terms.md:79: the page says it did not go through, never that no server was reached.
     @Test
     fun aServerFaultOnTheReadIsAnAnswer() = runTest {
-        enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
+        api.enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
         assertThat(codes(read())).containsExactly(ErrorCode.INTERNAL)
     }
 
@@ -135,16 +108,16 @@ class LegalDocumentRepositoryTest {
 
     @Test
     fun theVersionWaitingForTheAccountIsTheOneItReads() = runTest {
-        enqueue(accountTerms(waiting = version(2, "New"), inForce = version(1, "Old")))
+        api.enqueue(accountTerms(waiting = version(2, "New"), inForce = version(1, "Old")))
         assertThat(repo().termsForAccount())
             .isEqualTo(Outcome.Success(AccountTerms(listOf(LegalText("en", "New")), toAccept = 2)))
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     @Test
     fun anAccountNothingWaitsForReadsTheVersionInForce() = runTest {
-        enqueue(accountTerms(waiting = null, inForce = version(1, "Old")))
-        enqueue(accountTerms(waiting = null, inForce = null))
+        api.enqueue(accountTerms(waiting = null, inForce = version(1, "Old")))
+        api.enqueue(accountTerms(waiting = null, inForce = null))
         assertThat(repo().termsForAccount())
             .isEqualTo(Outcome.Success(AccountTerms(listOf(LegalText("en", "Old")), toAccept = null)))
         assertThat(repo().termsForAccount()).isEqualTo(Outcome.Success(AccountTerms(emptyList(), toAccept = null)))
@@ -153,7 +126,7 @@ class LegalDocumentRepositoryTest {
     // Never a reader who owes nothing: the page would drop the question.
     @Test
     fun anAccountTheServerDidNotResolveIsARefusal() = runTest {
-        server.dispatcher = object : Dispatcher() {
+        api.server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 if (request.body.readUtf8().contains("TermsForAccount")) {
                     MockResponse().setBody(
@@ -169,14 +142,14 @@ class LegalDocumentRepositoryTest {
 
     @Test
     fun anAcceptanceNamesItsVersion() = runTest {
-        enqueue(accepted(account))
+        api.enqueue(accepted(account))
         assertThat(repo().acceptTerms(2)).isEqualTo(Outcome.Success(Unit))
-        assertThat(server.takeRequest().body.readUtf8()).contains("\"input\":{\"version\":2}")
+        assertThat(api.server.takeRequest().body.readUtf8()).contains("\"input\":{\"version\":2}")
     }
 
     @Test
     fun aNewerVersionAnnouncedMeanwhileIsBadInput() = runTest {
-        enqueue(accepted(user = null, errors = fault("BAD_INPUT", """["version"]""")))
+        api.enqueue(accepted(user = null, errors = fault("BAD_INPUT", """["version"]""")))
         assertThat(codes(repo().acceptTerms(2))).containsExactly(ErrorCode.BAD_INPUT)
     }
 
@@ -185,18 +158,18 @@ class LegalDocumentRepositoryTest {
     @Test
     fun aServerFaultAndALimitAreAnswersOnEitherTier() = runTest {
         for (code in listOf("INTERNAL", "RATE_LIMITED")) {
-            enqueue(accepted(user = null, errors = fault(code)))
-            enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"$code"}}]}""")
+            api.enqueue(accepted(user = null, errors = fault(code)))
+            api.enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"$code"}}]}""")
             repeat(2) { assertThat(codes(repo().acceptTerms(2))).containsExactly(ErrorCode.valueOf(code)) }
         }
-        enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
+        api.enqueue("""{"data":null,"errors":[{"message":"no","extensions":{"code":"INTERNAL"}}]}""")
         assertThat(codes(repo().termsForAccount())).containsExactly(ErrorCode.INTERNAL)
     }
 
     @Test
     fun noAnswerToAPressOrToTheAccountsReadIsAFailure() = runTest {
-        server.enqueue(MockResponse().setResponseCode(503))
-        server.enqueue(MockResponse().setResponseCode(503))
+        api.server.enqueue(MockResponse().setResponseCode(503))
+        api.server.enqueue(MockResponse().setResponseCode(503))
         assertThat(repo().acceptTerms(2)).isInstanceOf(Outcome.Failed::class.java)
         assertThat(repo().termsForAccount()).isInstanceOf(Outcome.Failed::class.java)
     }
@@ -205,7 +178,7 @@ class LegalDocumentRepositoryTest {
     // account, which has read nothing.
     @Test
     fun aPressIsNeverSentAgainForAnotherAccount() = runTest {
-        server.dispatcher = object : Dispatcher() {
+        api.server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 tokens.tokens.value = AuthTokens("a2", "r2", "u2")
                 return MockResponse().setBody(
@@ -215,6 +188,6 @@ class LegalDocumentRepositoryTest {
         }
         val outcome = repo().acceptTerms(2)
         assertThat((outcome as Outcome.Failed).cause).isInstanceOf(AccountChangedException::class.java)
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 }

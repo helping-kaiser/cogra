@@ -158,12 +158,22 @@ private fun CreateStage(sheet: InviteSheetState, actions: SheetActions) {
         node = CREATE_SHEET / "options",
     )
     if (sheet.failed) {
-        ErrorLine(R.string.invites_transport, testTag = "invites_sheet_failed")
+        // InviteNew.md:23, :25.
+        ErrorLine(
+            if (sheet.refused) R.string.reject_not_through else R.string.reject_didnt_send,
+            testTag = "invites_sheet_failed",
+        )
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         val slow = rememberParticiple(sheet.creating)
         CograButton(
-            text = stringResource(if (slow) R.string.invites_creating else R.string.invites_create),
+            text = stringResource(
+                when {
+                    slow -> R.string.invites_creating
+                    sheet.failed -> R.string.reject_retry
+                    else -> R.string.invites_create
+                },
+            ),
             // Inert from the press, never dimmed (InviteNew.md:21).
             onClick = { if (!sheet.creating) actions.onCreate() },
             testTag = (CREATE_SHEET / "create").tag,

@@ -211,7 +211,10 @@ pub struct Trigger<'a> {
 /// "Content-level"), which owes no authorship check: the executor read
 /// the node off the author's own records. Every revision goes, landed and
 /// in flight, exactly as `removeContent` with `includeRevisions` takes it.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain; the deletion sweep is the only caller"
+)]
 pub async fn remove_authored_chain<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,

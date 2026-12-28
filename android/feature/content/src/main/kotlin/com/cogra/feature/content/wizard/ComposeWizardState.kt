@@ -554,10 +554,6 @@ data class ComposeWizardState(
             it.upload.inFlight
         }
 
-    /** How far the clip's re-encode has got, when one is running. */
-    val transcodingPercent: Int?
-        get() = picked.firstNotNullOfOrNull { it.upload.percentOrNull }
-
     val uploadsFailed: Boolean get() = picked.any { it.upload is AssetUpload.Failed }
 
     /** Every failure is one no retry can change: the seal's gate reads the fact alone. */

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.hundredth
 import com.cogra.core.designsystem.v2.compose.HelpTopic
+import com.cogra.domain.CograLog
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
@@ -15,6 +16,8 @@ import com.cogra.domain.compose.SealedDraftStore
 import com.cogra.domain.compose.fateOf
 import com.cogra.domain.didntsign.DidntSignKind
 import com.cogra.domain.didntsign.DidntSignRows
+import com.cogra.domain.faultAsAnswer
+import com.cogra.domain.faultClasses
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -57,6 +60,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
+
+private const val TAG = "ComposeWizard"
 
 /**
  * The compose wizard (design/readme.md §13; canonical `Compose*`
@@ -246,8 +251,9 @@ class ComposeWizardViewModel @Inject constructor(
     private suspend fun settleSealed() {
         try {
             seals.settle { id -> fateOf(stagedWrites.stagedWrite(id)) }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // Nothing is decided on a read that failed; the copies wait.
+            CograLog.w(TAG) { "the sealed drafts were not settled: ${e.faultClasses()}" }
         }
     }
 
@@ -521,9 +527,12 @@ class ComposeWizardViewModel @Inject constructor(
 
     fun onDoneTuningTag() = sections.onDoneTuningTag()
 
-    fun onTagRelevanceChange(name: String, value: Double) = sections.onTagRelevanceChange(name, value)
+    // A weight moved on the seal's sheets is a changed fact: the refusal reading goes (SealSigning.md:33).
+    fun onTagRelevanceChange(name: String, value: Double) =
+        sections.onTagRelevanceChange(name, value).also { clearFault() }
 
-    fun onTagConfidenceChange(name: String, value: Double) = sections.onTagConfidenceChange(name, value)
+    fun onTagConfidenceChange(name: String, value: Double) =
+        sections.onTagConfidenceChange(name, value).also { clearFault() }
 
     private fun updateTags(block: (TagSectionState) -> TagSectionState) = sections.updateTags(block)
 
@@ -543,10 +552,12 @@ class ComposeWizardViewModel @Inject constructor(
     fun onDoneTuningReference() = sections.onDoneTuningReference()
 
     fun onReferenceRelevanceChange(targetId: String, value: Double) =
-        sections.onReferenceRelevanceChange(targetId, value)
+        sections.onReferenceRelevanceChange(targetId, value).also { clearFault() }
 
     fun onReferenceSupportChange(targetId: String, value: Double) =
-        sections.onReferenceSupportChange(targetId, value)
+        sections.onReferenceSupportChange(targetId, value).also { clearFault() }
+
+    private fun clearFault() = _state.update { it.copy(fault = null) }
 
     private fun updateReferences(block: (ReferenceSectionState) -> ReferenceSectionState) =
         sections.updateReferences(block)
@@ -685,7 +696,7 @@ class ComposeWizardViewModel @Inject constructor(
     }
 
     fun onSensitiveReasonChange(reason: String) =
-        _state.update { it.copy(sensitiveReason = reason) }
+        _state.update { it.copy(sensitiveReason = reason, fault = null) }
 
     /**
      * Opening the pad starts it from the stance that is standing, so
@@ -819,9 +830,9 @@ class ComposeWizardViewModel @Inject constructor(
      * failed — already reported.
      */
     private suspend fun citedGraphIds(references: List<ReferenceClaim>): Map<String, String>? =
-        when (val read = content.graphIds(references.map { it.targetId })) {
+        when (val read = content.graphIds(references.map { it.targetId }).faultAsAnswer()) {
             is Outcome.Success -> read.value
-            is Outcome.Refused -> null.also { fail(SealFault.Bug) }
+            is Outcome.Refused -> null.also { fail(sealFaultOf(read.errors, emptyList())) }
             is Outcome.Failed -> null.also { fail(SealFault.Offline) }
         }
 
@@ -844,9 +855,9 @@ class ComposeWizardViewModel @Inject constructor(
         val own = current.picked.mapNotNull { asset ->
             (asset.upload as? AssetUpload.Done)?.let { done -> done.known?.let { done.mediaId to it } }
         }.toMap()
-        val ledger = when (val read = media.ledgerFor(sent.attachments, own)) {
+        val ledger = when (val read = media.ledgerFor(sent.attachments, own).faultAsAnswer()) {
             is Outcome.Success -> read.value
-            is Outcome.Refused -> return null.also { fail(SealFault.Bug) }
+            is Outcome.Refused -> return null.also { fail(sealFaultOf(read.errors, emptyList())) }
             is Outcome.Failed -> return null.also { fail(SealFault.Offline) }
         }
         val payload = contentExpectation(node, sent, ContentShape.POST, ledger)
@@ -980,9 +991,7 @@ class ComposeWizardViewModel @Inject constructor(
             else -> {
                 // The draft keeps the attempt, so the Retry asks THIS signing again.
                 keepDraft()
-                // A refusal reads by its codes; anything else never answered.
-                val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
-                fail(refused?.let { sealFaultOf(it.errors, current.referenceSection.references) } ?: SealFault.Offline)
+                fail(signingFaultOf(results, current.referenceSection.references))
             }
         }
     }
@@ -1031,7 +1040,8 @@ class ComposeWizardViewModel @Inject constructor(
         if (relaying) {
             try {
                 seals.seal(draft, node, writes)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                CograLog.w(TAG) { "a signed post's draft was not sealed: ${e.faultClasses()}" }
                 // The seal did not take, so neither did the clear (one
                 // edit). The draft is written current and LEFT: offered
                 // while its post settles is the lesser fault next to gone
@@ -1058,8 +1068,9 @@ class ComposeWizardViewModel @Inject constructor(
     private suspend fun raisePostCard(owner: String, label: String) {
         try {
             didntSign.raiseCard(owner, DidntSignKind.POST, label)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // nothing more to keep; the draft was kept above
+            CograLog.w(TAG) { "an expired post raised no card: ${e.faultClasses()}" }
         }
     }
 
@@ -1113,5 +1124,5 @@ internal fun attachmentFieldIndex(field: List<String>?): Int? =
     field?.takeIf { it.size >= 2 && it[0] == "attachments" }?.getOrNull(1)?.toIntOrNull()
 
 /** Whether one signing result is the expiry the calm notice speaks for. */
-private fun WriteResult.expired(): Boolean =
+internal fun WriteResult.expired(): Boolean =
     this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }

@@ -12,8 +12,9 @@
 // THE KEY STANDS ABOVE THE ANSWERS (SignOutConfirm.md:47, :49): the shared key
 // step between the body and the answers, so the key is in view before any of
 // them is pressed. It never holds the sign-out: the dialog knows nothing of
-// whether it was copied. While the step's fault stands the body leaves out
-// that this browser holds the only copy of the key (SignOutConfirm.md:69).
+// whether it was copied. While the kept key's failed read stands the body
+// leaves out that this browser holds the only copy of the key (SignOutConfirm.md:69);
+// where the gate refuses, a missing backup among its reasons, the claim is true and stays.
 //
 // THE LOCK'S FAULT STANDS IN THE DIALOG (NetworkError.md:67-69, :77 — a
 // failure never rides the snackbar): a `Sign out, keep them locked` that
@@ -102,7 +103,7 @@ export function SignOutConfirm({
   const press = (answer: () => void) => () => {
     if (!busy) answer();
   };
-  const [keyFault, setKeyFault] = useState(false);
+  const [keyUnread, setKeyUnread] = useState(false);
   const waiting = (answer: SignOutPress) => busy && slow && pressed === answer;
   // THE DIALOG WEARS ITS STATE'S KEY (nodes.json SignOutConfirm, the `answer`
   // chip): `signing` while the pressed answer waits, the fault's otherwise.
@@ -111,9 +112,9 @@ export function SignOutConfirm({
   return (
     <DialogSurface
       title="Sign out without a backup?"
-      body={[keyFault ? WHAT_STAYS : `${ONLY_COPY} ${WHAT_STAYS}`]}
+      body={[keyUnread ? WHAT_STAYS : `${ONLY_COPY} ${WHAT_STAYS}`]}
       step={
-        <KeyStep node={part(node, "export")} className="mt-4" onFault={setKeyFault} store={store} backup={backup} />
+        <KeyStep node={part(node, "export")} className="mt-4" onUnread={setKeyUnread} store={store} backup={backup} />
       }
       line={fault === null || (busy && slow) ? undefined : FAULT_LINE[fault]}
       locked={busy}

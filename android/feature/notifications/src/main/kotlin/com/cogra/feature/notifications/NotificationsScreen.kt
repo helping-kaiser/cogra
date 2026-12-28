@@ -47,6 +47,7 @@ import com.cogra.core.designsystem.rememberCollapsingTop
 import com.cogra.core.designsystem.v2.atom.ContentRow
 import com.cogra.core.designsystem.v2.atom.ContentRowDisc
 import com.cogra.core.designsystem.v2.atom.ContentRowSecond
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.domain.ageLadder
 import com.cogra.domain.hidden.HiddenView
@@ -195,7 +196,9 @@ private fun NotificationList(
             )
         }
         if (state.moreFailed) {
-            item(key = "more-failed") { MoreFailed(onLoadMore) }
+            item(key = "more-failed") {
+                MoreFault(onLoadMore, (NOTIFICATIONS / "list" / "moreFault").keyed("more"))
+            }
         }
     }
 }
@@ -230,23 +233,6 @@ private fun Empty() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp).dataNode(NOTIFICATIONS / "empty" / "title"),
         )
-    }
-}
-
-/** The chronicle's load-more fault, quiet (design digest item 57). */
-@Composable
-private fun MoreFailed(onLoadMore: () -> Unit) {
-    val fault = NOTIFICATIONS / "list" / "moreFault"
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.dataNode(fault.keyed("more"))) {
-        Text(
-            stringResource(R.string.notifications_more_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("notifications_more_failed"),
-        )
-        TextButton(onClick = onLoadMore, modifier = Modifier.dataNode(fault / "retry")) {
-            Text(stringResource(R.string.notifications_retry))
-        }
     }
 }
 

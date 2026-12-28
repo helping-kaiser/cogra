@@ -30,8 +30,8 @@ use common::l1::handshake::{
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{self, LandingOrder};
 use postgres_store::{genesis, hashtag, mirror};
-use rig::WireRig;
 use rig::pod::{Mode, StubPod, ranking, search_ranking};
+use rig::{WireRig, error_codes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::BTreeSet;
@@ -73,10 +73,6 @@ const FEED: &str = r#"query($ids: [UUID!]!, $first: Int, $after: String) {
 const PARAMETERS: &str = r#"query($keys: [String!]) {
   networkParameters(keys: $keys) { key value asOfEpoch }
 }"#;
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 fn atom(handle: &str) -> String {
     format!("addr-{handle}")
@@ -358,18 +354,6 @@ fn shipped<'a>(slice: &'a Value, record_id: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("{record_id} is shipped"))["node"]
 }
 
-fn codes(response: &Value) -> Vec<String> {
-    response["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_string())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 fn genesis_input() -> GenesisInput {
     GenesisInput {
         handle: "operator".into(),
@@ -401,7 +385,7 @@ fn keys_of(parameters: &[Value]) -> Vec<String> {
 /// ´claim:params:every-parameter-reads´
 #[sqlx::test(migrations = "../../migrations")]
 async fn network_parameters_read_every_key(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -430,7 +414,7 @@ async fn network_parameters_read_every_key(pool: PgPool) {
 /// ´claim:params:genesis-seeds-recency-alone´
 #[sqlx::test(migrations = "../../migrations")]
 async fn genesis_seeds_the_ruled_tie_breaker_order(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -445,7 +429,7 @@ async fn genesis_seeds_the_ruled_tie_breaker_order(pool: PgPool) {
 /// ´claim:params:named-keys-read-those´
 #[sqlx::test(migrations = "../../migrations")]
 async fn network_parameters_read_the_named_keys(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -459,7 +443,7 @@ async fn network_parameters_read_the_named_keys(pool: PgPool) {
 /// ´claim:params:an-unknown-key-is-omitted´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unknown_parameter_key_is_omitted(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -474,7 +458,7 @@ async fn an_unknown_parameter_key_is_omitted(pool: PgPool) {
 /// ´claim:params:an-empty-key-list-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_empty_key_list_reads_empty(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -489,7 +473,7 @@ async fn an_empty_key_list_reads_empty(pool: PgPool) {
 /// ´claim:params:genesis-values-read-the-charters-epoch´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_never_amended_parameter_reads_the_charters_landing_epoch(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     bootstrap(&rig.standin, &rig.pool, genesis_input())
         .await
         .expect("genesis");
@@ -522,7 +506,7 @@ async fn a_never_amended_parameter_reads_the_charters_landing_epoch(pool: PgPool
 /// ´claim:slice:forward-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_never_follows_an_inbound_record(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let nodes = node_ids(&s);
@@ -538,7 +522,7 @@ async fn the_slice_never_follows_an_inbound_record(pool: PgPool) {
 /// ´claim:slice:persons-are-one-node´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_crosses_a_person_from_profile_to_address(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let nodes = node_ids(&s);
@@ -557,7 +541,7 @@ async fn the_slice_crosses_a_person_from_profile_to_address(pool: PgPool) {
 /// ´claim:slice:types-are-sinks´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_never_expands_out_of_a_type(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let nodes = node_ids(&s);
@@ -572,7 +556,7 @@ async fn the_slice_never_expands_out_of_a_type(pool: PgPool) {
 /// ´claim:slice:control-records-never-expand´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_never_expands_over_a_withdraw(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let nodes = node_ids(&s);
@@ -588,7 +572,7 @@ async fn the_slice_never_expands_over_a_withdraw(pool: PgPool) {
 /// ´claim:slice:closed-over-shipped-legs´
 #[sqlx::test(migrations = "../../migrations")]
 async fn every_leg_endpoint_of_a_shipped_record_is_a_slice_node(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let nodes = node_ids(&s);
@@ -618,7 +602,7 @@ async fn every_leg_endpoint_of_a_shipped_record_is_a_slice_node(pool: PgPool) {
 /// ´claim:slice:per-leg-wire´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_hyper_edge_record_ships_both_legs_with_their_own_parameters_and_maturity(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let review = shipped(&s, &act("a", 3, Family::Review).to_string());
@@ -641,7 +625,7 @@ async fn a_hyper_edge_record_ships_both_legs_with_their_own_parameters_and_matur
 /// ´claim:slice:raw-author´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_system_authored_record_carries_its_raw_author(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let viewer = person(&rig.pool, "v", "user").await;
     person(&rig.pool, "sys", "system").await;
     land(
@@ -665,7 +649,7 @@ async fn a_system_authored_record_carries_its_raw_author(pool: PgPool) {
 /// ´claim:slice:row-less-nodes-ship-untyped´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_row_less_mint_ships_with_null_id_and_kind(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let row_less = node(&s, &minted("a", 5, Family::Publish).to_string());
@@ -683,7 +667,7 @@ async fn a_row_less_mint_ships_with_null_id_and_kind(pool: PgPool) {
 /// ´claim:slice:types-ship-their-uuid-v5´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_type_ships_with_its_uuid_v5_and_hashtag_kind(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let salt = node(&s, &topic("salt").to_string());
@@ -698,7 +682,7 @@ async fn a_type_ships_with_its_uuid_v5_and_hashtag_kind(pool: PgPool) {
 /// ´claim:slice:genesis-keys´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_nodes_carry_their_genesis_key_and_a_type_carries_none(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     assert_eq!(
@@ -719,7 +703,7 @@ async fn slice_nodes_carry_their_genesis_key_and_a_type_carries_none(pool: PgPoo
 /// ´claim:slice:an-edit-keeps-the-genesis-key´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_edit_never_moves_a_nodes_genesis_key(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let edit = shipped(&s, &act("a", 4, Family::Publish).to_string());
@@ -735,7 +719,7 @@ async fn an_edit_never_moves_a_nodes_genesis_key(pool: PgPool) {
 /// ´claim:slice:census-mark-ships´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_census_unknown_leg_ships_its_mark(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let s = full_slice(&rig, f.viewer).await;
     let marked = shipped(&s, &act("v", 3, Family::Opinion).to_string());
@@ -751,7 +735,7 @@ async fn a_census_unknown_leg_ships_its_mark(pool: PgPool) {
 /// ´claim:slice:pages-at-one-epoch-are-one-slice´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_pages_read_at_one_epoch_are_one_slice_while_ingestion_appends(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let whole = full_slice(&rig, f.viewer).await;
     let pin = whole["asOfEpoch"].clone();
@@ -791,7 +775,7 @@ async fn slice_pages_read_at_one_epoch_are_one_slice_while_ingestion_appends(poo
 /// ´claim:slice:a-reread-at-its-epoch-is-identical´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_slice_reread_at_its_epoch_is_identical(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let before = full_slice(&rig, f.viewer).await;
     land(
@@ -819,7 +803,7 @@ async fn a_slice_reread_at_its_epoch_is_identical(pool: PgPool) {
 /// ´claim:feed:hydrates-in-the-given-order´
 #[sqlx::test(migrations = "../../migrations")]
 async fn feed_hydrates_in_the_given_order(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let author = person(&rig.pool, "a", "user").await;
     let first = post_row(&rig.pool, author, &minted("a", 1, Family::Publish), 1).await;
     let second = post_row(&rig.pool, author, &minted("a", 2, Family::Publish), 2).await;
@@ -854,7 +838,7 @@ async fn feed_hydrates_in_the_given_order(pool: PgPool) {
 /// ´claim:feed:a-topic-hydrates-as-a-hashtag´
 #[sqlx::test(migrations = "../../migrations")]
 async fn feed_hydrates_a_hashtag_as_a_union_member(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mut conn = rig.pool.acquire().await.expect("conn");
     let salt = hashtag::upsert(&mut conn, "salt").await.expect("tag");
     drop(conn);
@@ -870,7 +854,7 @@ async fn feed_hydrates_a_hashtag_as_a_union_member(pool: PgPool) {
 /// ´claim:feed:an-unresolvable-id-is-skipped´
 #[sqlx::test(migrations = "../../migrations")]
 async fn feed_skips_an_id_that_resolves_to_nothing(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let author = person(&rig.pool, "a", "user").await;
     let post = post_row(&rig.pool, author, &minted("a", 1, Family::Publish), 1).await;
     let page = rig
@@ -888,13 +872,13 @@ async fn feed_skips_an_id_that_resolves_to_nothing(pool: PgPool) {
 /// ´claim:slice:gamma-out-of-range-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_gamma_out_of_range_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     for gamma in [0.0, -0.5, 1.5] {
         let response = rig
             .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "gamma": gamma }))
             .await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {gamma}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {gamma}");
     }
 }
 
@@ -904,12 +888,12 @@ async fn slice_gamma_out_of_range_is_bad_input(pool: PgPool) {
 /// ´claim:slice:a-coarser-dust-floor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_dust_floor_coarser_than_the_network_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "dust": 0.1 }))
         .await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     let at_the_floor = slice(&rig, json!({ "viewer": f.viewer, "dust": 0.0 })).await;
     assert!(at_the_floor["asOfEpoch"].is_i64());
 }
@@ -920,12 +904,12 @@ async fn slice_dust_floor_coarser_than_the_network_is_bad_input(pool: PgPool) {
 /// ´claim:slice:a-negative-dust-floor-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_negative_dust_floor_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "dust": -0.1 }))
         .await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
 }
 
 /// A pin names an ingested epoch; one past the cursor or below 0 names
@@ -935,7 +919,7 @@ async fn slice_negative_dust_floor_is_bad_input(pool: PgPool) {
 /// ´claim:slice:a-pin-past-the-mirror-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let cursor = mirror::last_ingested_epoch(&rig.pool)
         .await
@@ -944,7 +928,7 @@ async fn slice_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
         let response = rig
             .gql_raw(None, SLICE, json!({ "viewer": f.viewer, "asOf": pin }))
             .await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {pin}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {pin}");
     }
 }
 
@@ -954,7 +938,7 @@ async fn slice_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
 /// ´claim:slice:over-the-page-cap-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_records_over_the_page_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     for variables in [
         json!({ "viewer": f.viewer, "rfirst": 101 }),
@@ -962,7 +946,7 @@ async fn slice_records_over_the_page_cap_is_bad_input(pool: PgPool) {
     ] {
         let response = rig.gql_raw(None, SLICE, variables).await;
         assert!(
-            codes(&response).contains(&"BAD_INPUT".to_string()),
+            error_codes(&response).contains(&"BAD_INPUT".to_string()),
             "{response}"
         );
     }
@@ -974,10 +958,10 @@ async fn slice_records_over_the_page_cap_is_bad_input(pool: PgPool) {
 /// ´claim:feed:over-the-window-cap-is-bad-input´
 #[sqlx::test(migrations = "../../migrations")]
 async fn feed_over_the_window_cap_is_bad_input(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let ids: Vec<Uuid> = (0..101).map(|_| Uuid::new_v4()).collect();
     let response = rig.gql_raw(None, FEED, json!({ "ids": ids })).await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     let ids: Vec<Uuid> = (0..100).map(|_| Uuid::new_v4()).collect();
     let at_the_cap = rig.gql(None, FEED, json!({ "ids": ids })).await;
     assert_eq!(at_the_cap["feed"]["edges"], json!([]));
@@ -990,7 +974,7 @@ async fn feed_over_the_window_cap_is_bad_input(pool: PgPool) {
 /// ´claim:slice:a-positive-network-floor-refuses´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_positive_network_dust_floor_is_refused_loudly(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let mut conn = rig.pool.acquire().await.expect("conn");
     genesis::seed_parameter(&mut conn, "dust_floor", &json!(0.5))
@@ -1000,7 +984,7 @@ async fn a_positive_network_dust_floor_is_refused_loudly(pool: PgPool) {
     let response = rig
         .gql_raw(None, SLICE, json!({ "viewer": f.viewer }))
         .await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
 }
 
 /// An unknown id, a keyless account, and an empty mirror all leave
@@ -1010,7 +994,7 @@ async fn a_positive_network_dust_floor_is_refused_loudly(pool: PgPool) {
 /// ´claim:slice:an-unrankable-viewer-reads-null´
 #[sqlx::test(migrations = "../../migrations")]
 async fn slice_for_an_unknown_viewer_reads_null(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let empty = rig
         .gql(None, SLICE, json!({ "viewer": Uuid::new_v4() }))
         .await;
@@ -1487,7 +1471,7 @@ async fn mark_seen_still_feeds_history_after_the_feed_stops_reading_it(pool: PgP
 /// ´claim:slice:the-supply-takes-no-filter´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_supply_takes_no_filter_argument(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let data = rig
         .gql(
             None,
@@ -1520,7 +1504,7 @@ async fn the_slice_supply_takes_no_filter_argument(pool: PgPool) {
 /// ´claim:slice:the-supply-counts-reads-per-key´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_slice_supply_counts_reads_per_viewer_and_epoch(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let f = fixture(&rig.pool).await;
     let cursor = mirror::last_ingested_epoch(&rig.pool)
         .await
@@ -1555,7 +1539,7 @@ async fn the_slice_supply_counts_reads_per_viewer_and_epoch(pool: PgPool) {
 /// ´claim:params:a-half-bootstrapped-carrier-is-internal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn network_parameters_before_the_charter_lands_is_internal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mut conn = rig.pool.acquire().await.expect("conn");
     genesis::seed_parameter(&mut conn, "gamma", &json!(1.0))
         .await
@@ -1566,7 +1550,7 @@ async fn network_parameters_before_the_charter_lands_is_internal(pool: PgPool) {
     drop(conn);
     let (_guard, logs) = Logs::capture();
     let response = rig.gql_raw(None, PARAMETERS, json!({ "keys": null })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"].is_null(), "no row is served: {response}");
     assert!(
         logs.text()
@@ -1744,7 +1728,7 @@ async fn a_malformed_pod_permutation_surfaces_as_internal_and_is_logged(pool: Pg
         pod.set(Mode::Answer(answer.clone()));
         let (_guard, logs) = Logs::capture();
         let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "for {answer}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "for {answer}");
         assert!(response["data"]["feedRanking"].is_null(), "for {answer}");
         assert!(
             logs.text().contains("pod answer malformed"),
@@ -2368,7 +2352,7 @@ async fn ranking_pinned_past_the_mirror_is_bad_input(pool: PgPool) {
         .expect("cursor");
     for pin in [cursor + 1, -1] {
         let response = rank_raw(&rig, None, json!({ "viewer": f.viewer, "asOf": pin })).await;
-        assert_eq!(codes(&response), vec!["BAD_INPUT"], "for {pin}");
+        assert_eq!(error_codes(&response), vec!["BAD_INPUT"], "for {pin}");
     }
     assert!(pod.requests().is_empty());
 }
@@ -2414,7 +2398,7 @@ async fn a_pod_bad_input_surfaces_as_internal_and_is_logged(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(logs.text().contains("a relay bug"), "{}", logs.text());
 }
 
@@ -2442,7 +2426,7 @@ async fn ranking_with_the_ranker_down_is_internal_never_newest(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"]["feedRanking"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -2462,7 +2446,7 @@ async fn ranking_past_the_timeout_is_internal(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = rank_raw(&rig, None, json!({ "viewer": f.viewer })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(
         logs.text().contains("did not answer within"),
         "{}",
@@ -2503,7 +2487,7 @@ async fn ranking_over_the_in_flight_cap_is_internal(pool: PgPool) {
         )
     });
     for response in [&first, &second, &third] {
-        assert_eq!(codes(response), vec!["INTERNAL"]);
+        assert_eq!(error_codes(response), vec!["INTERNAL"]);
     }
     assert_eq!(
         pod.requests().len(),
@@ -2667,7 +2651,7 @@ async fn the_feed_answer_is_identity_without_accept_encoding(pool: PgPool) {
 /// ´claim:compression:no-mutation-answer-compresses´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_session_minting_answer_is_never_compressed(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     rig.seed_member("minter", "minter@example.test").await;
     let body = json!({
         "query": "mutation($input: LogInInput!) {
@@ -2912,7 +2896,7 @@ async fn ranked_search_without_a_viewer_is_bad_input(pool: PgPool) {
     let (rig, pod) = pod_rig(pool, Mode::Answer(search_ranking(&[]))).await;
     search_fixture(&rig.pool).await;
     let response = search_raw(&rig, json!({ "q": "salt", "order": "RANKED" })).await;
-    assert_eq!(codes(&response), vec!["BAD_INPUT"]);
+    assert_eq!(error_codes(&response), vec!["BAD_INPUT"]);
     assert!(pod.requests().is_empty());
 }
 
@@ -2945,7 +2929,7 @@ async fn ranked_search_with_the_ranker_down_is_internal(pool: PgPool) {
         json!({ "q": "salt", "order": "RANKED", "viewer": f.viewer }),
     )
     .await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -3529,7 +3513,7 @@ async fn a_malformed_pod_search_answer_is_internal_and_logged(pool: PgPool) {
             json!({ "q": "salt", "order": "RANKED", "viewer": f.viewer }),
         )
         .await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "{response}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "{response}");
         assert!(logs.text().contains("malformed"), "{}", logs.text());
     }
 }
@@ -3729,7 +3713,7 @@ async fn the_trace_passes_the_mirror_cursor_to_the_pod_explicitly(pool: PgPool) 
 /// ´claim:trace:the-answer-carries-no-epoch´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_trace_answer_carries_no_epoch(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     assert_eq!(
         fields_of(&rig, "FeedTrace").await,
         Some(vec!["score".to_string(), "paths".to_string()])
@@ -3790,7 +3774,7 @@ async fn a_trace_read_with_the_ranker_down_is_internal(pool: PgPool) {
     let f = fixture(&rig.pool).await;
     let (_guard, logs) = Logs::capture();
     let response = trace_raw(&rig, json!({ "viewer": f.viewer, "target": f.post })).await;
-    assert_eq!(codes(&response), vec!["INTERNAL"]);
+    assert_eq!(error_codes(&response), vec!["INTERNAL"]);
     assert!(response["data"]["feedTrace"].is_null(), "{response}");
     assert!(logs.text().contains("unreachable"), "{}", logs.text());
 }
@@ -4058,7 +4042,7 @@ async fn a_malformed_pod_trace_answer_is_internal_and_logged(pool: PgPool) {
         pod.set(Mode::Answer(answer));
         let (_guard, logs) = Logs::capture();
         let response = trace_raw(&rig, json!({ "viewer": f.viewer, "target": f.post })).await;
-        assert_eq!(codes(&response), vec!["INTERNAL"], "{response}");
+        assert_eq!(error_codes(&response), vec!["INTERNAL"], "{response}");
         assert!(logs.text().contains("malformed"), "{}", logs.text());
     }
 }

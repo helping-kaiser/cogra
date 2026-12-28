@@ -18,7 +18,6 @@ import {
   galleryFailedLine,
   withAutoCover,
   withClip,
-  galleryChanged,
   galleryOf,
   keptMediaIds,
   pictureId,
@@ -378,7 +377,7 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
   // 2026-12-16, point 25): an upload the server refused with RATE_LIMITED reads
   // the limit sentence in the failed fact's place, row and gate alike.
   it("reads the limit sentence for a rate-limited clip, cover or picture, row and gate", () => {
-    const LIMITED = { kind: "failed" as const, message: "Too many attempts — wait a moment and try again.", retryable: true, limited: true };
+    const LIMITED = { kind: "failed" as const, message: "Limit reached for now. Try again in a little while.", retryable: true, limited: true };
     const limitedClip = withUpload(withClip([], pickedClip()), "clip", LIMITED);
     expect(failedClipRowLineOf(limitedClip)).toBe("Limit reached for now.");
     expect(failedLineOf(limitedClip)).toBe("Limit reached for now.");
@@ -398,27 +397,5 @@ describe("a clip picked at the edit (CommentEdit.md:23, CommentEditVideo)", () =
 
   it("leaves whole, and the comment is its words again", () => {
     expect(removeFrom(withClip([], pickedClip()), "clip")).toEqual([]);
-  });
-});
-
-describe("whether the gallery moved", () => {
-  it("is unmoved by an untouched editor", () => {
-    const opened = galleryOf(ATTACHMENTS);
-    expect(galleryChanged(opened, galleryOf(ATTACHMENTS))).toBe(false);
-  });
-
-  it("notices a removal", () => {
-    const opened = galleryOf(ATTACHMENTS);
-    expect(galleryChanged(opened, removeFrom(opened, "m1"))).toBe(true);
-  });
-
-  it("notices an addition", () => {
-    const opened = galleryOf(ATTACHMENTS);
-    expect(galleryChanged(opened, addTo(opened, picked(1)))).toBe(true);
-  });
-
-  it("notices a re-described picture — the description is part of the gallery", () => {
-    const opened = galleryOf(ATTACHMENTS);
-    expect(galleryChanged(opened, withAltText(opened, "m2", "The market"))).toBe(true);
   });
 });

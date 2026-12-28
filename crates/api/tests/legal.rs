@@ -7,7 +7,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use chrono::{DateTime, Utc};
 use postgres_store::PgPool;
 use rig::{MEMBER_PASSWORD, WireRig};
@@ -28,10 +27,6 @@ const ACCEPT: &str = "mutation($input: AcceptTermsInput!) {
         userErrors { code field }
     }
 }";
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
 
 /// Announces `version` of `document`, both moments given as days from
 /// now, with one English text that names it.
@@ -155,7 +150,7 @@ async fn applicant(rig: &WireRig, handle: &str) -> (Uuid, String) {
 /// ´claim:legal:both-documents-read-without-a-session´
 #[sqlx::test(migrations = "../../migrations")]
 async fn both_documents_read_without_a_session(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for (kind, name) in [
         ("TERMS", "CoGra Terms"),
         ("PRIVACY_POLICY", "CoGra Privacy Policy"),
@@ -181,7 +176,7 @@ async fn both_documents_read_without_a_session(pool: PgPool) {
 /// ´claim:legal:the-imprint-reads-in-german-and-english´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_imprint_reads_in_german_and_english(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let read = document(&rig, "IMPRINT").await;
     assert_eq!(read["kind"], "IMPRINT");
     assert_eq!(read["inForce"]["version"], 1, "{read}");
@@ -206,7 +201,7 @@ async fn the_imprint_reads_in_german_and_english(pool: PgPool) {
 /// ´claim:legal:an-imprint-version-waits-for-nobody´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_imprint_version_waits_for_nobody(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (id, token) = applicant(&rig, "reader").await;
     let before = accepted(&rig, id).await;
     announce(&rig, "imprint", 2, 0, 0).await;
@@ -230,7 +225,7 @@ async fn an_imprint_version_waits_for_nobody(pool: PgPool) {
 /// ´claim:legal:a-version-is-latest-at-once-and-in-force-from-its-day´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_version_is_latest_at_once_and_in_force_from_its_day(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     announce(&rig, "terms", 2, 0, 14).await;
     announce(&rig, "terms", 3, 5, 19).await;
 
@@ -262,7 +257,7 @@ async fn a_version_is_latest_at_once_and_in_force_from_its_day(pool: PgPool) {
 /// ´claim:legal:a-version-serves-every-language´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_version_serves_every_language(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     announce(&rig, "terms", 2, 0, 0).await;
     sqlx::query(
         "INSERT INTO legal_texts (document, version, language, body)
@@ -290,7 +285,7 @@ async fn a_version_serves_every_language(pool: PgPool) {
 /// ´claim:legal:no-announced-version-leaves-nothing-waiting´
 #[sqlx::test(migrations = "../../migrations")]
 async fn no_announced_version_leaves_nothing_waiting(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for table in ["legal_texts", "legal_versions"] {
         sqlx::query(&format!("DELETE FROM {table}"))
             .execute(&rig.pool)
@@ -319,7 +314,7 @@ async fn no_announced_version_leaves_nothing_waiting(pool: PgPool) {
 /// ´claim:legal:registration-accepts-the-version-in-force´
 #[sqlx::test(migrations = "../../migrations")]
 async fn registration_accepts_the_version_in_force(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (id, token) = applicant(&rig, "newcomer").await;
 
     let created: DateTime<Utc> =
@@ -339,7 +334,7 @@ async fn registration_accepts_the_version_in_force(pool: PgPool) {
 /// ´claim:legal:a-registration-before-the-day-leaves-the-new-version-waiting´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_registration_before_the_day_leaves_the_new_version_waiting(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     announce(&rig, "terms", 2, 0, 14).await;
     let (id, token) = applicant(&rig, "between").await;
 
@@ -355,7 +350,7 @@ async fn a_registration_before_the_day_leaves_the_new_version_waiting(pool: PgPo
 /// ´claim:legal:an-early-acceptance-counts-for-member-and-applicant´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_early_acceptance_counts_for_member_and_applicant(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, joined) = member(&rig, "joined").await;
     let (_, waiting) = applicant(&rig, "waiting").await;
     announce(&rig, "terms", 2, 0, 14).await;
@@ -382,7 +377,7 @@ async fn an_early_acceptance_counts_for_member_and_applicant(pool: PgPool) {
 /// ´claim:legal:an-unaccepted-version-waits-past-its-day´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unaccepted_version_waits_past_its_day(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = applicant(&rig, "slow").await;
     announce(&rig, "terms", 2, -15, -1).await;
 
@@ -399,7 +394,7 @@ async fn an_unaccepted_version_waits_past_its_day(pool: PgPool) {
 /// ´claim:legal:accepting-again-keeps-the-first-time´
 #[sqlx::test(migrations = "../../migrations")]
 async fn accepting_again_keeps_the_first_time(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (id, token) = member(&rig, "twice").await;
     assert_eq!(accept(&rig, &token, 1).await["userErrors"], json!([]));
     let first = accepted(&rig, id).await;
@@ -423,7 +418,7 @@ async fn accepting_again_keeps_the_first_time(pool: PgPool) {
 /// ´claim:legal:only-the-latest-terms-version-is-accepted´
 #[sqlx::test(migrations = "../../migrations")]
 async fn only_the_latest_terms_version_is_accepted(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (id, token) = member(&rig, "stale").await;
     announce(&rig, "terms", 2, 0, 14).await;
     announce(&rig, "terms", 3, 1, 15).await;
@@ -448,7 +443,7 @@ async fn only_the_latest_terms_version_is_accepted(pool: PgPool) {
 /// ´claim:legal:only-the-account-itself-accepts´
 #[sqlx::test(migrations = "../../migrations")]
 async fn only_the_account_itself_accepts(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (alice, _) = member(&rig, "alice").await;
     let (_, bob) = member(&rig, "bob").await;
 
@@ -470,7 +465,7 @@ async fn only_the_account_itself_accepts(pool: PgPool) {
 /// ´claim:legal:the-waiting-version-is-viewer-only´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_waiting_version_is_viewer_only(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, alice) = member(&rig, "alice").await;
     let (_, bob) = member(&rig, "bob").await;
     assert_eq!(owed(&rig, &alice).await, 1);
@@ -495,7 +490,7 @@ async fn the_waiting_version_is_viewer_only(pool: PgPool) {
 /// ´claim:legal:a-store-fault-while-accepting-is-internal´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_store_fault_while_accepting_is_internal(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let (_, token) = member(&rig, "unlucky").await;
     sqlx::query("ALTER TABLE auth_terms_acceptances RENAME TO out_of_reach")
         .execute(&rig.pool)

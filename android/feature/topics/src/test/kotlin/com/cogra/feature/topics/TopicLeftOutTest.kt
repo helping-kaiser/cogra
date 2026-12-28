@@ -1,4 +1,4 @@
-// THE TAG PAGE'S LEFT-OUT LINE (TagPage.md:61-65; round 83, F2 and H7): the
+// THE TAG PAGE'S LEFT-OUT LINE (TagPage.md:63-67; round 83, F2 and H7): the
 // quiet `{n} removed things aren't shown.` under what stands, its "?" and the
 // `Removed things` dialog, and the all-removed empty place.
 
@@ -82,7 +82,7 @@ class TopicLeftOutTest {
         leftOut = leftOut,
     )
 
-    // :61 — under the last listed thing, the plural, with the "?" at its end.
+    // :63 — under the last listed thing, the plural, with the "?" at its end.
     @Test
     fun theLineStandsUnderTheLastListedThing() {
         render(page(2, "p1"))
@@ -94,21 +94,21 @@ class TopicLeftOutTest {
         compose.onNodeWithTag("tagPage.empty").assertDoesNotExist()
     }
 
-    // :61 — one left out reads in the house's singular, the numeral kept.
+    // :63 — one left out reads in the house's singular, the numeral kept.
     @Test
     fun oneLeftOutReadsInTheSingular() {
         render(page(1, "p1"))
         compose.onNodeWithTag("tagPage.leftOut.line").assertTextEquals("1 removed thing isn't shown.")
     }
 
-    // :61 — nothing left out, no line.
+    // :63 — nothing left out, no line.
     @Test
     fun nothingLeftOutDrawsNoLine() {
         render(page(0, "p1"))
         compose.onAllNodesWithTag("tagPage.leftOut").assertCountEquals(0)
     }
 
-    // :65 — the "?" is named by its dialog and opens `Removed things`, Close its one answer.
+    // :67 — the "?" is named by its dialog and opens `Removed things`, Close its one answer.
     @Test
     fun theHelpOpensRemovedThingsAndCloses() {
         render(page(2, "p1"))
@@ -125,7 +125,7 @@ class TopicLeftOutTest {
         compose.onAllNodesWithTag("topic_left_out_dialog").assertCountEquals(0)
     }
 
-    // :63 — every tagged thing removed, Removed off: the all-removed sentence, the line and "?" under it.
+    // :65 — every tagged thing removed, Removed off: the all-removed sentence, the line and "?" under it.
     @Test
     fun everyThingRemovedSaysOnlyRemovedThingsCarryIt() {
         render(page(3))

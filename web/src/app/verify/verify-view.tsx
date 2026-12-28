@@ -24,7 +24,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { resendVerificationEmail, verifyEmail } from "@/lib/api/onboarding-api";
 import { hasCode } from "@/lib/api/outcome";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine, formFaultLine } from "@/lib/ui/error-messages";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -179,11 +179,17 @@ function VerifyExpired() {
     if (!signedIn && typed.trim() === "") return;
     setBusy(true);
     setFault(null);
-    // A press before the address was read reads it now.
+    // A press before the address was read reads it now, and a read that fails
+    // is the press's own answer (VerifyExpired.md:27, :29, :55).
     let to = signedIn ? address : typed.trim();
     if (signedIn && to === null) {
       const read = await guard.run(() => fetchSettingsAccount(client));
-      to = read.kind === "success" ? (read.value.email ?? null) : null;
+      if (read.kind !== "success") {
+        setBusy(false);
+        setFault(hasCode(read, "RATE_LIMITED") ? NOT_A_RETRY_LIMIT_LINE : formFaultLine(read));
+        return;
+      }
+      to = read.value.email ?? null;
     }
     if (to === null || to === "") {
       setBusy(false);
@@ -197,7 +203,7 @@ function VerifyExpired() {
       // (VerifyExpired.md:27); the server answering INTERNAL reads the
       // not-through line (VerifyExpired.md:29), as copy-voice's one rule for
       // a refused or failed act words every answered fault.
-      setFault(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+      setFault(failedCallLine(outcome.cause));
       return;
     }
     // The caller's own attempt limit spent (the transport-tier RATE_LIMITED,

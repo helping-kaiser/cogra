@@ -5,51 +5,27 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
 import com.cogra.domain.RemovalAgent
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.notifications.NotificationSubject
 import com.cogra.domain.saved.SavedNode
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.NotificationsRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class NotificationRemovedPostMappingTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     private fun repo(): NotificationsRepositoryImpl {
-        val guard = AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        )
-        return NotificationsRepositoryImpl(client, guard)
+        val guard = api.guard()
+        return NotificationsRepositoryImpl(api.client, guard)
     }
 
     private val redacted = """{"__typename":"ModeratedText","value":null,"status":"REDACTED"}"""
@@ -80,7 +56,7 @@ class NotificationRemovedPostMappingTest {
         val body = """{"data":{"me":{"__typename":"User","id":"me","notifications":{
            "__typename":"NotificationConnection","edges":[${edges.joinToString(",")}],
            "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}"""
-        server.enqueue(MockResponse().setBody(body).addHeader("Content-Type", "application/json"))
+        api.enqueue(body)
 
         val page = checkNotNull((repo().page(null) as Outcome.Success).value)
         val posts = page.notifications.map { (it.subject as NotificationSubject.Content).node as SavedNode.Post }
@@ -119,7 +95,7 @@ class NotificationRemovedPostMappingTest {
         val body = """{"data":{"me":{"__typename":"User","id":"me","notifications":{
            "__typename":"NotificationConnection","edges":[${edges.joinToString(",")}],
            "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}}}}"""
-        server.enqueue(MockResponse().setBody(body).addHeader("Content-Type", "application/json"))
+        api.enqueue(body)
 
         val page = checkNotNull((repo().page(null) as Outcome.Success).value)
         val comments = page.notifications.map { (it.subject as NotificationSubject.Content).node as SavedNode.Comment }

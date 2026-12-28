@@ -2,8 +2,9 @@ package com.cogra.feature.profile
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DynamicFeed
+import androidx.compose.material.icons.filled.History
 import com.cogra.core.designsystem.v2.atom.ContentRowDisc
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordOpinion
@@ -18,7 +19,7 @@ import org.junit.Test
 class ChronicleVerbsTest {
 
     private fun row(
-        family: Family,
+        family: ActFamily,
         act: RecordAct = RecordAct.ORDINARY,
         about: RecordAbout? = null,
         handle: String? = null,
@@ -43,34 +44,36 @@ class ChronicleVerbsTest {
 
     @Test
     fun theFirstRegistrationReadsJoinedAndLaterOnesUpdateTheProfile() {
-        assertThat(verbOf(row(Family.REGISTRATION, RecordAct.GENESIS), own = true)).isEqualTo(R.string.chronicle_joined)
-        assertThat(verbOf(row(Family.REGISTRATION), own = true)).isEqualTo(R.string.chronicle_profile_yours)
-        assertThat(verbOf(row(Family.REGISTRATION), own = false)).isEqualTo(R.string.chronicle_profile_theirs)
+        assertThat(verbOf(row(ActFamily.REGISTRATION, RecordAct.GENESIS), own = true))
+            .isEqualTo(R.string.chronicle_joined)
+        assertThat(verbOf(row(ActFamily.REGISTRATION), own = true)).isEqualTo(R.string.chronicle_profile_yours)
+        assertThat(verbOf(row(ActFamily.REGISTRATION), own = false)).isEqualTo(R.string.chronicle_profile_theirs)
     }
 
     @Test
     fun postsAndCommentsArePublishedOrCommentedThenEdited() {
-        assertThat(verbOf(row(Family.PUBLISH, RecordAct.GENESIS), own = true)).isEqualTo(R.string.chronicle_published)
-        assertThat(verbOf(row(Family.PUBLISH), own = true)).isEqualTo(R.string.chronicle_edited_post)
-        assertThat(verbOf(row(Family.REVIEW, RecordAct.GENESIS), own = true)).isEqualTo(R.string.chronicle_commented)
-        assertThat(verbOf(row(Family.REVIEW), own = true)).isEqualTo(R.string.chronicle_edited_comment)
+        assertThat(verbOf(row(ActFamily.PUBLISH, RecordAct.GENESIS), own = true))
+            .isEqualTo(R.string.chronicle_published)
+        assertThat(verbOf(row(ActFamily.PUBLISH), own = true)).isEqualTo(R.string.chronicle_edited_post)
+        assertThat(verbOf(row(ActFamily.REVIEW, RecordAct.GENESIS), own = true)).isEqualTo(R.string.chronicle_commented)
+        assertThat(verbOf(row(ActFamily.REVIEW), own = true)).isEqualTo(R.string.chronicle_edited_comment)
     }
 
     @Test
     fun anOpinionIsGivenOnItsTargetNamedByKind() {
-        val onPerson = row(Family.OPINION, about = RecordAbout.PERSON, handle = "mira", opinion = face)
+        val onPerson = row(ActFamily.OPINION, about = RecordAbout.PERSON, handle = "mira", opinion = face)
         assertThat(verbOf(onPerson, own = true)).isEqualTo(R.string.chronicle_opinion)
         assertThat(asideOf(onPerson)).isEqualTo(R.string.chronicle_opinion_on to "mira")
-        assertThat(asideOf(row(Family.OPINION, about = RecordAbout.POST, opinion = face)))
+        assertThat(asideOf(row(ActFamily.OPINION, about = RecordAbout.POST, opinion = face)))
             .isEqualTo(R.string.chronicle_on_post to null)
-        assertThat(asideOf(row(Family.OPINION, about = RecordAbout.COMMENT, opinion = face)))
+        assertThat(asideOf(row(ActFamily.OPINION, about = RecordAbout.COMMENT, opinion = face)))
             .isEqualTo(R.string.chronicle_on_comment to null)
         assertThat(discOf(onPerson)).isEqualTo(ContentRowDisc.Face(0.4, 0.3))
     }
 
     @Test
     fun theVouchThatLandedSomeoneReadsVouchedForThem() {
-        val vouch = row(Family.OPINION, RecordAct.VOUCH, RecordAbout.PERSON, handle = "rafa", opinion = face)
+        val vouch = row(ActFamily.OPINION, RecordAct.VOUCH, RecordAbout.PERSON, handle = "rafa", opinion = face)
         assertThat(verbOf(vouch, own = true)).isEqualTo(R.string.chronicle_vouched)
         assertThat(asideOf(vouch)).isEqualTo(R.string.chronicle_person to "rafa")
     }
@@ -78,7 +81,8 @@ class ChronicleVerbsTest {
     @Test
     fun everyRecordAWalkBackSignedReadsWalkedBackUnderTheShrug() {
         val counter = RecordOpinion(-0.4, -0.3, severed = true)
-        val walkBack = row(Family.OPINION, RecordAct.WALK_BACK, RecordAbout.PERSON, handle = "mira", opinion = counter)
+        val walkBack =
+            row(ActFamily.OPINION, RecordAct.WALK_BACK, RecordAbout.PERSON, handle = "mira", opinion = counter)
         assertThat(verbOf(walkBack, own = true)).isEqualTo(R.string.chronicle_walked_back)
         assertThat(asideOf(walkBack)).isEqualTo(R.string.chronicle_opinion_on to "mira")
         // Never the counter-record's own face, which would read as an opinion against.
@@ -87,20 +91,20 @@ class ChronicleVerbsTest {
 
     @Test
     fun aTagIsTaggedOrUnTaggedByKindUnderTheHashMark() {
-        assertThat(verbOf(row(Family.TAG, about = RecordAbout.POST), own = true))
+        assertThat(verbOf(row(ActFamily.TAG, about = RecordAbout.POST), own = true))
             .isEqualTo(R.string.chronicle_tagged_post)
-        assertThat(verbOf(row(Family.TAG, about = RecordAbout.COMMENT, untag = true), own = true))
+        assertThat(verbOf(row(ActFamily.TAG, about = RecordAbout.COMMENT, untag = true), own = true))
             .isEqualTo(R.string.chronicle_untagged_comment)
-        assertThat(discOf(row(Family.TAG, about = RecordAbout.POST))).isEqualTo(ContentRowDisc.Letter("#"))
+        assertThat(discOf(row(ActFamily.TAG, about = RecordAbout.POST))).isEqualTo(ContentRowDisc.Letter("#"))
     }
 
     @Test
     fun aCitationCitesAThingOrMentionsAPerson() {
-        assertThat(verbOf(row(Family.REFERENCE, about = RecordAbout.POST), own = true))
+        assertThat(verbOf(row(ActFamily.REFERENCE, about = RecordAbout.POST), own = true))
             .isEqualTo(R.string.chronicle_cited_post)
-        assertThat(verbOf(row(Family.REFERENCE, about = RecordAbout.COMMENT), own = true))
+        assertThat(verbOf(row(ActFamily.REFERENCE, about = RecordAbout.COMMENT), own = true))
             .isEqualTo(R.string.chronicle_cited_comment)
-        val mention = row(Family.REFERENCE, about = RecordAbout.PERSON, handle = "ada")
+        val mention = row(ActFamily.REFERENCE, about = RecordAbout.PERSON, handle = "ada")
         assertThat(verbOf(mention, own = true)).isEqualTo(R.string.chronicle_mentioned)
         assertThat(asideOf(mention)).isEqualTo(R.string.chronicle_person to "ada")
         assertThat(discOf(mention)).isEqualTo(ContentRowDisc.Monogram("ada"))
@@ -110,10 +114,11 @@ class ChronicleVerbsTest {
     // whatever it cited, the disc that thing's own.
     @Test
     fun aCitationTakenBackReadsWithdrewACitation() {
-        val withdrawn = row(Family.REFERENCE, RecordAct.WITHDRAWAL, about = RecordAbout.POST)
+        val withdrawn = row(ActFamily.REFERENCE, RecordAct.WITHDRAWAL, about = RecordAbout.POST)
         assertThat(verbOf(withdrawn, own = true)).isEqualTo(R.string.chronicle_withdrew_citation)
         assertThat(discOf(withdrawn)).isEqualTo(ContentRowDisc.Glyph(Icons.Filled.DynamicFeed))
-        val withdrawnMention = row(Family.REFERENCE, RecordAct.WITHDRAWAL, about = RecordAbout.PERSON, handle = "ada")
+        val withdrawnMention =
+            row(ActFamily.REFERENCE, RecordAct.WITHDRAWAL, about = RecordAbout.PERSON, handle = "ada")
         assertThat(verbOf(withdrawnMention, own = true)).isEqualTo(R.string.chronicle_withdrew_citation)
     }
 
@@ -121,12 +126,20 @@ class ChronicleVerbsTest {
     // (`#saltmaps`), and an opinion on a topic reads `on #saltmaps`.
     @Test
     fun aTagAndAnOpinionOnATopicNameTheTopic() {
-        val tag = row(Family.TAG, about = RecordAbout.POST, topic = "saltmaps")
+        val tag = row(ActFamily.TAG, about = RecordAbout.POST, topic = "saltmaps")
         assertThat(verbOf(tag, own = true)).isEqualTo(R.string.chronicle_tagged_post)
         assertThat(asideOf(tag)).isEqualTo(R.string.chronicle_topic to "saltmaps")
-        assertThat(asideOf(row(Family.AFFINITY, topic = "saltmaps", opinion = face)))
+        assertThat(asideOf(row(ActFamily.AFFINITY, topic = "saltmaps", opinion = face)))
             .isEqualTo(R.string.chronicle_on_topic to "saltmaps")
-        assertThat(asideOf(row(Family.TAG, about = RecordAbout.POST))).isNull()
+        assertThat(asideOf(row(ActFamily.TAG, about = RecordAbout.POST))).isNull()
+    }
+
+    @Test
+    fun aFamilyWithNoWordsDidSomething() {
+        val other = row(ActFamily.OTHER)
+        assertThat(verbOf(other, own = true)).isEqualTo(R.string.chronicle_acted)
+        assertThat(asideOf(other)).isNull()
+        assertThat(discOf(other)).isEqualTo(ContentRowDisc.Glyph(Icons.Filled.History))
     }
 
     @Test

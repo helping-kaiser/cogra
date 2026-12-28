@@ -5,20 +5,16 @@
 // root the bell was tapped on, and needs a Suspense boundary on a page that
 // is otherwise statically rendered (Next `use-search-params`).
 
-import { Suspense, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 
-import { useAuthPhase } from "@/lib/session/provider";
+import { useSignedInOnly } from "@/lib/session/signed-in-only";
 import { NotificationsScreen } from "./notifications-view";
 
 function Gate() {
-  const phase = useAuthPhase();
-  const router = useRouter();
+  const signedIn = useSignedInOnly();
   const from = useSearchParams().get("from");
-  useEffect(() => {
-    if (phase === "signedOut") router.replace("/login");
-  }, [phase, router]);
-  if (phase !== "signedIn") return null;
+  if (!signedIn) return null;
   return <NotificationsScreen from={from} />;
 }
 

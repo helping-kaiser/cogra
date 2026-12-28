@@ -66,6 +66,9 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.ReaderStanding
+import com.cogra.domain.faultAsAnswer
+import com.cogra.domain.flatMap
+import com.cogra.domain.map
 import com.cogra.domain.repo.OnboardingRepository
 import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.signing.RegistrationFlow
@@ -74,6 +77,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /** The verification family's registration — VerifiedApp and VerifyExpired (`nodes.json`, prefix `verify`). */
@@ -224,17 +228,13 @@ class VerifyEmailViewModel @Inject constructor(
         if (!signedIn && current.email.isBlank()) return
         _state.update { it.copy(resending = true, resendFault = null) }
         viewModelScope.launch {
-            val address = if (signedIn) ownAddress() else current.email.trim()
-            if (address == null) {
-                _state.update { it.copy(resending = false, resendFault = R.string.verify_not_sent) }
-                return@launch
-            }
-            val outcome = onboarding.resendVerificationEmail(address)
+            val address = if (signedIn) ownAddress() else Outcome.Success(current.email.trim())
+            val outcome = address.flatMap { to -> onboarding.resendVerificationEmail(to).map { to } }.faultAsAnswer()
             _state.update {
                 when (outcome) {
                     is Outcome.Success -> it.copy(
                         resending = false,
-                        resent = if (signedIn) ResendStatus.ToAddress(address) else ResendStatus.ToAnyone,
+                        resent = if (signedIn) ResendStatus.ToAddress(outcome.value) else ResendStatus.ToAnyone,
                     )
                     is Outcome.Failed -> it.copy(resending = false, resendFault = R.string.verify_not_sent)
                     is Outcome.Refused -> it.copy(resending = false, resendFault = resendRefusal(outcome))
@@ -258,9 +258,15 @@ class VerifyEmailViewModel @Inject constructor(
             R.string.verify_not_through
         }
 
-    /** The signed-in account's own address, read when the press needs it. */
-    private suspend fun ownAddress(): String? =
-        (settings.settingsAccount() as? Outcome.Success)?.value?.email?.takeIf { it.isNotBlank() }
+    /**
+     * The signed-in account's own address, read when the press needs it. The
+     * read's own answer words the resend (VerifyExpired.md:27, :29); an account
+     * read without an address sent nothing, which reads as no answer.
+     */
+    private suspend fun ownAddress(): Outcome<String> = settings.settingsAccount().flatMap { account ->
+        val email = account?.email?.takeIf { it.isNotBlank() }
+        if (email == null) Outcome.Failed(IOException("the account names no address")) else Outcome.Success(email)
+    }
 }
 
 @Composable

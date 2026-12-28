@@ -61,8 +61,8 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
-import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
-import { REMOVED_UNDER_RULES } from "@/lib/stance/kept-preview";
+import { postTitle } from "@/lib/content/naming";
+import { REMOVED_BY_AUTHOR, REMOVED_UNDER_RULES } from "@/lib/content/removal";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -92,13 +92,11 @@ import { JoinPrompt } from "./join-prompt";
 import { mentionsInText, nameInLine } from "./names";
 import { NodeMark } from "./node-mark";
 import { PendingMarker } from "./pending-marker";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   BodyRegion,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "./post-media";

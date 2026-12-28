@@ -43,6 +43,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.deletion.AccountDeletionRepository
 import com.cogra.domain.deletion.AccountDeletionState
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.identity.DeleteApplicantAccount
 import com.cogra.domain.settings.SettingsRepository
 import com.cogra.domain.store.IdentityStore
@@ -207,15 +208,18 @@ class DeleteAccountViewModel @Inject constructor(
  * Try again.`; a spent rate limit is [limited]: the deletion mail's own drawn
  * line, the commitment staying and nothing mailed (`DeleteAccount.md:25`,
  * `DeleteAccountMail.md:15`), or the link's `Too many tries` (`DeleteAccountConfirmed.md:15`);
- * a refusal the boards draw no line for reads
- * the house `That didn't go through.`
+ * any other answer, a server fault included, reads `That didn't go through. Try
+ * again.` (`DeleteAccount.md:23`, `NetworkError.md:5`).
  */
 @StringRes
-internal fun faultOf(outcome: Outcome<*>, @StringRes limited: Int = R.string.rate_limited): Int? = when {
-    outcome is Outcome.Success -> null
-    outcome is Outcome.Failed -> R.string.network_error
-    outcome.refusedWith(ErrorCode.RATE_LIMITED) -> limited
-    else -> R.string.settings_save_failed
+internal fun faultOf(outcome: Outcome<*>, @StringRes limited: Int = R.string.rate_limited): Int? {
+    val told = outcome.faultAsAnswer()
+    return when {
+        told is Outcome.Success -> null
+        told is Outcome.Failed -> R.string.network_error
+        told.refusedWith(ErrorCode.RATE_LIMITED) -> limited
+        else -> R.string.settings_not_through
+    }
 }
 
 @Composable

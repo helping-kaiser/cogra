@@ -11,8 +11,9 @@
 // reading: the whole-body veil, readme §9); A REMOVED ONE ITS MARK'S OWN
 // WORDS in the body's place — the removed words never reach a cover.
 
-import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/ui/post-media";
-import type { RemovalReason } from "@/lib/ui2/media/removed-placeholder";
+import type { RemovalAgent } from "@/__generated__/graphql";
+import { REDACTED_ACTOR_NAME, removalMark, REMOVED_BY_AUTHOR, REMOVED_WORDS } from "@/lib/content/removal";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import type { TraceThingKind } from "./trace-model";
 
 export type TraceCover = {
@@ -48,12 +49,6 @@ export type CoverPost = Parameters<typeof payloadIsRedacted>[0] & {
   readonly createdAt: string;
 };
 
-const REMOVED_WORDS: Record<RemovalReason, string> = {
-  author: "Removed by its author",
-  platform: "Removed under the platform's rules",
-  cogra: "Removed under the platform's rules",
-};
-
 function words(text: string | null | undefined): string | null {
   const trimmed = text?.trim() ?? "";
   return trimmed === "" ? null : trimmed;
@@ -73,7 +68,7 @@ function discOf(author: Author): TraceCover["disc"] {
 
 /** A post's cover: `The long way home — @ada` over how it starts. */
 export function postCover(post: CoverPost): TraceCover {
-  const handle = post.author ? `@${post.author.handle}` : "Deleted account";
+  const handle = post.author ? `@${post.author.handle}` : REDACTED_ACTOR_NAME;
   const redacted = payloadIsRedacted(post);
   const title = redacted ? null : words(post.title.value);
   return {
@@ -90,18 +85,21 @@ export function postCover(post: CoverPost): TraceCover {
   };
 }
 
-/** A comment's cover: its author's handle over its first words. */
+/**
+ * A comment's cover: its author's handle over its first words, a removed one's
+ * mark in their place, the author's or the platform's (copy-voice.md:709-722).
+ */
 export function commentCover(comment: {
   readonly content: Text;
   readonly author?: Author;
   readonly createdAt?: string | null;
-  readonly removal?: { readonly by: string } | null;
+  readonly removal?: { readonly by: RemovalAgent } | null;
 }): TraceCover {
-  const removed = comment.removal?.by === "PLATFORM" ? REMOVED_WORDS.cogra : REMOVED_WORDS.author;
+  const mark = removalMark(comment.removal) ?? REMOVED_BY_AUTHOR;
   return {
     kind: "comment",
-    title: comment.author ? `@${comment.author.handle}` : "Deleted account",
-    snippet: comment.content.status === "REDACTED" ? removed : words(comment.content.value),
+    title: comment.author ? `@${comment.author.handle}` : REDACTED_ACTOR_NAME,
+    snippet: comment.content.status === "REDACTED" ? mark : words(comment.content.value),
     disc: discOf(comment.author ?? null),
     markSrc: null,
     createdAt: comment.createdAt ?? null,

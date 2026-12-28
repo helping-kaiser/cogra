@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.cogra.core.designsystem.v2.atom.ACTS_SLOW_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -108,7 +108,7 @@ class ProfileEditSealScreenTest {
 
         compose.mainClock.advanceTimeBy(PAST_PARTICIPLE)
         compose.onNodeWithTag("profileEditSeal.foot.sign").assert(hasText("Signing the change…"))
-        compose.onNodeWithText(ACTS_SLOW_LINE).assertDoesNotExist()
+        compose.onNodeWithText(SEAL_SLOW_LINE).assertDoesNotExist()
 
         compose.mainClock.advanceTimeBy(PAST_SLOW)
         compose.onNodeWithText("Still signing — the network is slow right now.").assertExists()
@@ -169,6 +169,17 @@ class ProfileEditSealScreenTest {
         assertThat(notNows).isEqualTo(1)
         // The notice's Report a problem opens the report page (ReportProblem.md:3).
         assertThat(reports).isEqualTo(1)
+    }
+
+    /** NetworkError.md:43: the line in the commit's place, an outlined Retry under it. */
+    @Test
+    fun anUnverifiedMailIsItsOwnLineWithRetry() {
+        render(atRest.copy(fault = ProfileSealFault.UnverifiedEmail))
+        compose.onNodeWithTag("profile_edit_seal_unverified_email")
+            .assertTextEquals("Verify your email first — the link is in your inbox.")
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("profile_edit_seal_retry").performScrollTo().performClick()
+        assertThat(signs).isEqualTo(1)
     }
 
     /** The device's own refusal reads as an answered refusal (copy-voice:1611-1613), never the bug notice. */

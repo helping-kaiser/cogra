@@ -9,6 +9,8 @@
     <string name="back">Back</string>
     <string name="back_to_settings">Back to settings</string>
     <string name="network_error">That didn\'t send. Try again.</string>
+    <!-- A form's answered refusal, the commitment staying as the retry (NetworkError.md:5). -->
+    <string name="settings_not_through">That didn\'t go through. Try again.</string>
     <!-- Too many tries stays where a person really tried again: the password
          re-auth and the deletion link (ChangePassword.md:41,
          DeleteAccountConfirmed.md:15). -->
@@ -164,7 +166,7 @@
     <string name="delete_pending_cancel">Cancel</string>
     <string name="delete_pending_canceling">Canceling…</string>
 
-    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :13-41). -->
+    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :11-51). -->
     <string name="delete_confirmed_title">Your account is deleted in %1$s</string>
     <string name="delete_confirmed_title_content">Your account and everything you posted are deleted in %1$s</string>
     <string name="delete_confirmed_body">That\'s %1$s. Until then nothing changes, and you can cancel from any device.</string>
@@ -173,6 +175,9 @@
     <string name="delete_confirmed_added">Added — what you posted goes too.</string>
     <string name="delete_confirmed_feed">Go to the feed</string>
     <string name="delete_confirmed_signed_out">You\'re not signed in here, and you don\'t need to be — the link was the proof.</string>
+    <!-- The link's check got no answer, or the server's own fault (:11, :13), over its retry. -->
+    <string name="delete_confirmed_unconfirmed">Can\'t reach the server — the deletion can\'t be confirmed right now.</string>
+    <string name="delete_confirmed_try_again">Try again</string>
 
     <!-- DeleteLinkExpired (DeleteLinkExpired.jsx, .md; ER-G1). The way on is back_to_settings or linked_sign_in. -->
     <string name="delete_dead_title">This link doesn\'t work anymore</string>
@@ -279,8 +284,6 @@
     <string name="confirm_email_note">Until both sides land your account keeps the address it has, and a reset still goes there.</string>
     <string name="confirm_email_code_done">Done on this side — now open the link at %1$s</string>
     <string name="confirm_email_cancel">Cancel the change</string>
-    <!-- Cancel the change refused, not by a limit (ChangeEmailConfirm.md:58; jakob 2026-12-16, points 8 and 22). -->
-    <string name="confirm_email_cancel_refused">That didn\'t go through. Try again.</string>
     <string name="confirm_email_wrong_code">That code doesn\'t check out.</string>
     <string name="confirm_email_code_disabled">Too many tries — for safety we have disabled your current code. Resend sends a fresh one.</string>
     <string name="confirm_email_ran_out">This change ran out before both sides landed. Your email stays as it is — start again from settings.</string>

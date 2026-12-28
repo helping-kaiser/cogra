@@ -26,19 +26,7 @@ use cogra_linter::registers::{Freshness, Register, RegisterScope, compare, regen
 use cogra_linter::{Adoption, Label, Language, OwnerId, ProfileId, Run, SourceFile, check_sources};
 
 mod common;
-use common::track;
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption_text() -> &'static str {
-    static LOADED: OnceLock<String> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        std::fs::read_to_string(root().join("corpus-adoption.toml"))
-            .expect("the adoption data is readable")
-    })
-}
+use common::{adoption_text, track};
 
 /// The ruled adoption, which carries both profiles in Π
 /// (´dec:lint:staged-profiles´).

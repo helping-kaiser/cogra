@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { markedDepth } from "@/lib/compose/stage-history";
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
@@ -20,7 +21,9 @@ import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fakeWriteSigner } from "@/test/registration";
+import { citable, graphIdsWithout } from "@/test/staged-edits";
 import { settleFetches } from "@/test/fetch";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { DEFAULT_P_DIRECTED, emptyWizard, type WizardState } from "@/lib/compose/wizard";
@@ -34,6 +37,7 @@ import { byAnyTestId, byNode } from "@/test/data-node";
 const push = vi.fn();
 const replace = vi.fn();
 let searchParams = new URLSearchParams();
+const here = () => window.location.pathname + window.location.search;
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => searchParams,
@@ -569,7 +573,7 @@ describe("the compose wizard", () => {
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent(
       "Limit reached for now.",
     );
-    expect(screen.queryByText(/Too many attempts/)).toBeNull();
+    expect(screen.queryByText(/Try again in a little while/)).toBeNull();
     fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
     expect(await screen.findByTestId("wizard-seal-blocked")).toHaveTextContent(
       "Limit reached for now. Signing waits for it.",
@@ -763,6 +767,41 @@ describe("the compose wizard", () => {
     expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
   });
 
+  // KeyElsewhereNoBackup.md:17: the key is on another device, so the draft can
+  // still wait for it.
+  it("says at the seal that there is no backup, with no restore and the draft kept on offer", async () => {
+    server.use(backupAnswers("none"));
+    render(fakeDrafts(), false);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await waitFor(() => expect(screen.getByTestId("wizard-key-absent")).toHaveTextContent(NO_BACKUP_LAW));
+    expect(screen.queryByTestId("wizard-restore-key")).not.toBeInTheDocument();
+    expect(screen.getByTestId("wizard-key-help")).toBeInTheDocument();
+    expect(screen.getByTestId("wizard-keep-draft")).toBeInTheDocument();
+  });
+
+  // ComposeKeyAbsent.md:23, :25: nothing waits for a key that never comes; the
+  // header is the way out.
+  it("says the account can't sign anymore at the seal, with no restore and no kept draft", async () => {
+    server.use(backupAnswers("none"));
+    loseTheLock("acct-1");
+    try {
+      render(fakeDrafts(), false);
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+      fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+      await waitFor(() => expect(screen.getByTestId("wizard-key-absent").textContent).toBe(KEY_GONE_LAW));
+      for (const id of ["wizard-restore-key", "wizard-keep-draft", "wizard-key-help", "wizard-sign"]) {
+        expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+      }
+    } finally {
+      forgetTheLostLock("acct-1");
+    }
+  });
+
   // Restore.md:39, ComposeKeyAbsent.md:17 (jakob 2026-12-16, point 20): a
   // restore begun at the seal returns to that seal with the draft intact.
   describe("a restore begun at the seal (Restore.md:39)", () => {
@@ -796,7 +835,23 @@ describe("the compose wizard", () => {
       expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
       expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
       // The return is spent: the address keeps its door, without resume.
-      await waitFor(() => expect(replace).toHaveBeenCalledWith("/compose?from=saved", { scroll: false }));
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+    });
+
+    // The return is spent for every stage: none of the stages' own history
+    // entries keeps it, so the browser's Back and Forward step the stages.
+    it("the_return_leaves_the_browsers_back_and_forward_to_the_stages", async () => {
+      searchParams = new URLSearchParams("from=saved&resume=1");
+      window.history.pushState(null, "", "/compose?from=saved&resume=1");
+      const held: WizardState = { ...emptyWizard(), mode: "words", words: "an unfinished thought", title: "Salt maps", step: "seal" };
+      render(fakeDrafts(held), true);
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
+      await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+      act(() => window.history.back());
+      expect(await screen.findByTestId(byNode("composeDetails.title.input"))).toBeInTheDocument();
+      expect(here()).toBe("/compose?from=saved");
+      act(() => window.history.forward());
+      expect(await screen.findByTestId("wizard-sign")).toBeInTheDocument();
     });
 
     it("an_ordinary_opening_still_offers_the_draft", async () => {
@@ -2013,7 +2068,42 @@ describe("the already-published marker", () => {
     render(drafts);
     expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
     expect(screen.queryByTestId("wizard-draft-continue")).toBeNull();
-    expect(replace).toHaveBeenLastCalledWith("/compose?from=saved", { scroll: false });
+    expect(here()).toBe("/compose?from=saved");
+  });
+
+  // ComposeDetailsReused.md:11: Back is the browser's own too.
+  it("comes back to the draft on its stage by the browser's own Back, and only there", async () => {
+    searchParams = new URLSearchParams("from=saved");
+    window.history.pushState(null, "", "/compose?from=saved");
+    placement({ id: "p-old", createdAt: "2026-09-12T10:00:00Z" });
+    const drafts = fakeDrafts(landed());
+    const left = render(drafts);
+    fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+    fireEvent.click(await screen.findByTestId("composeDetails.published"));
+    // The router's own push, which a test's router leaves out.
+    window.history.pushState(null, "", String(push.mock.lastCall?.[0]));
+    left.unmount();
+    // The composer looks for entries of its own to take along once it has left, a
+    // task later: the reader stands on the post before they press Back.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    act(() => window.history.back());
+    await waitFor(() => expect(here()).toBe("/compose?from=saved"));
+    const back = render(drafts);
+    expect(await screen.findByTestId("composeDetails.published")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-draft-card")).toBeNull();
+    // The stages' own entries stand again: Back steps to the crop.
+    await waitFor(() => expect(markedDepth(window.history.state, "compose")).toBe(2));
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByTestId("composeDetails.published")).toBeNull());
+    expect(here()).toBe("/compose?from=saved");
+    window.history.pushState(null, "", "/feed");
+    back.unmount();
+
+    // The composer opened anew offers the draft.
+    window.history.pushState(null, "", "/compose?from=saved");
+    render(drafts);
+    expect(await screen.findByTestId("wizard-draft-card")).toBeInTheDocument();
   });
 
   it("draws nothing when no published post carries it", async () => {
@@ -2534,5 +2624,135 @@ describe("a press before the key read answers", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     expect(prepares.n).toBe(1);
+  });
+});
+
+// ComposeSeal.md:19, SealFaultRow.md, NetworkError.md:57: a cited post that
+// never landed says so on its row at the seal, with Remove it and no Retry. The
+// server refuses it BAD_INPUT at `references.<index>.target` (mutation.rs),
+// never NOT_FOUND, so the row is told by the target: nothing answers for it.
+describe("the compose seal — a cited post that never landed", () => {
+  const WORDS = "This post didn't land, so it can't be cited.";
+
+  async function toSealCiting() {
+    searchParams = new URLSearchParams("reference=p-dead");
+    render();
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await waitFor(() =>
+      expect(screen.getByTestId(byNode("composeDetails.references.stagedReference", "1"))).toHaveTextContent(
+        "@carol: On folding",
+      ),
+    );
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+  }
+
+  it("says_so_before_anything_is_staged_and_remove_it_readies_the_seal", async () => {
+    let prepares = 0;
+    server.use(
+      citable("p-dead"),
+      ...graphIdsWithout(() => ["p-dead"]),
+      gqlLink.mutation("PreparePost", () => {
+        prepares += 1;
+        return HttpResponse.error();
+      }),
+    );
+    await toSealCiting();
+    const line = await screen.findByTestId("wizard-seal-references-fault");
+    expect(line).toHaveTextContent(WORDS);
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(prepares).toBe(0);
+    fireEvent.click(within(line).getByRole("button", { name: /Remove/ }));
+    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(screen.getByTestId("wizard-sign")).not.toBeDisabled();
+  });
+
+  const refuses = gqlLink.mutation("PreparePost", () =>
+    HttpResponse.json({
+      data: {
+        preparePost: {
+          __typename: "PrepareContentPayload",
+          node: null,
+          writes: null,
+          userErrors: [
+            {
+              __typename: "UserError",
+              code: "BAD_INPUT",
+              message: "no such reference target",
+              field: ["references", "0", "target"],
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  it("says_so_when_the_target_dies_before_the_prepare", async () => {
+    let reads = 0;
+    server.use(citable("p-dead"), ...graphIdsWithout(() => (++reads > 1 ? ["p-dead"] : [])), refuses);
+    await toSealCiting();
+    expect(await screen.findByTestId("wizard-seal-references-fault")).toHaveTextContent(WORDS);
+  });
+
+  // SealFaultBug.md's side of the same code: the target still answers.
+  it("keeps_the_bugs_notice_when_the_refused_target_still_answers", async () => {
+    server.use(citable("p-dead"), refuses);
+    await toSealCiting();
+    expect(await screen.findByText("This shouldn't have happened")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+});
+
+describe("the compose seal — a rate limit at the prepare", () => {
+  // copy-voice, *Faults by code*, `RATE_LIMITED`: "What is not a retry reads"
+  // the limit's line, in place, and "The submit stays." The server refuses a
+  // prepare past the account's limit on the errors array (attempts.rs).
+  it.each([
+    ["on the errors array", { data: null, errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }] }],
+    [
+      "in the payload",
+      {
+        data: {
+          preparePost: {
+            __typename: "PrepareContentPayload",
+            node: null,
+            writes: null,
+            userErrors: [{ __typename: "UserError", code: "RATE_LIMITED", message: "slow down", field: null }],
+          },
+        },
+      },
+    ],
+  ])("reads_the_limit_above_the_commit_that_stays_%s", async (_where, answer) => {
+    let prepares = 0;
+    server.use(gqlLink.mutation("PreparePost", () => ((prepares += 1), HttpResponse.json(answer))));
+    const drafts = fakeDrafts();
+    render(drafts);
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "words" } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    push.mockClear();
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    await waitFor(() => expect(prepares).toBe(1));
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(/Limit reached for now|This shouldn't have happened|didn't (send|go through)/),
+    );
+    expect(screen.queryByText("This shouldn't have happened")).toBeNull();
+    const line = screen.getByText("Limit reached for now. Try again in a little while.");
+    expect(line).toHaveAttribute("role", "alert");
+    const commit = screen.getByTestId("wizard-sign");
+    expect(commit).toHaveTextContent("Sign and publish");
+    expect(commit).not.toBeDisabled();
+    expect(line.nextElementSibling).toBe(commit);
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByText("You've reached the signing limit")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => expect(drafts.held()?.words).toBe("words"));
+    // The commit asks again, and the line stands only over its own press.
+    fireEvent.click(commit);
+    await waitFor(() => expect(prepares).toBe(2));
   });
 });

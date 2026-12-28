@@ -87,7 +87,7 @@ import {
   type VideoCodec,
 } from "mediabunny";
 
-import { VIDEO_TYPE } from "./video";
+import { VIDEO_TYPE } from "@/lib/ui2/media/video";
 
 /**
  * A track's codec, narrowed to the kind its packet source accepts.

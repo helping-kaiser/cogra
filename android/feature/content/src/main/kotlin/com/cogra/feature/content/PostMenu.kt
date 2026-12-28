@@ -80,7 +80,7 @@ internal fun postMenuRows(
      */
     hideRow: MenuRow? = null,
     /**
-     * The post was removed ([PostView.removed]): the author's own menu loses
+     * The post was removed ([PostView.payloadRemoved]): the author's own menu loses
      * Edit, Mark as sensitive and Remove, and the reader's stays whole
      * (FeedRemovedMenuOwn.md:5, FeedRemovedMenu.md:5) — on every host.
      */

@@ -10,6 +10,7 @@ import com.cogra.domain.content.isBioTooLong
 import com.cogra.domain.content.isDisplayNameTooLong
 import com.cogra.domain.content.isWebsiteUrlTooLong
 import com.cogra.domain.di.ApplicationScope
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.CropWindow
@@ -22,7 +23,10 @@ import com.cogra.domain.signing.KnownMedia
 import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.answeredNo
 import com.cogra.domain.signing.known
+import com.cogra.domain.signing.refusesWholeAct
+import com.cogra.domain.stance.isWriteRule
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.avatar.SETTLING_POLL_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -130,9 +134,10 @@ enum class ProfileEditStage { Form, Seal }
  * What took the commit's place on the seal when a press did not land
  * (ProfileEditSeal.md:49-:63): the fault line and Retry — no answer
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
- * refusal) — the write rule's notice, the bug's, or the key-absent notice.
+ * refusal), or the mail address not verified yet ([UnverifiedEmail],
+ * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
  */
-enum class ProfileSealFault { Offline, NotThrough, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -407,19 +412,20 @@ class ProfileEditViewModel @Inject constructor(
      * A refusal at `input` read against the standing profile (ProfileEditSeal.md:93,
      * Profile.md:133): unlanded, one change is in flight, so it stays
      * [ProfileChangeOutcome.RefusedAtInput] and the edit holds under the settling
-     * line; landed, the refusal's other meaning, the bug notice as before; no
-     * answer, no answer. Any other outcome passes through.
+     * line; landed, the refusal's other meaning, the bug notice as before; a read
+     * refused, not through; no answer, no answer. Any other outcome passes through.
      */
     private suspend fun settledReading(outcome: ProfileChangeOutcome): ProfileChangeOutcome {
         if (outcome != ProfileChangeOutcome.RefusedAtInput) return outcome
-        return when (val read = profiles.myProfileLanded()) {
+        return when (val read = profiles.myProfileLanded().faultAsAnswer()) {
             is Outcome.Success -> if (read.value == false) {
                 watchSettling()
                 ProfileChangeOutcome.RefusedAtInput
             } else {
                 ProfileChangeOutcome.Bug
             }
-            is Outcome.Refused, is Outcome.Failed -> ProfileChangeOutcome.Offline
+            is Outcome.Refused -> ProfileChangeOutcome.NotThrough
+            is Outcome.Failed -> ProfileChangeOutcome.Offline
         }
     }
 
@@ -806,6 +812,7 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
         copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
+    ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
     // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
@@ -826,23 +833,27 @@ private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileE
 /**
  * A refusal by its codes (copy-voice, *Faults by code*; the post seal's
  * `sealFaultOf`): the reserved name goes back to its field; the write rule is
- * its notice; anything else is a bug.
+ * its notice; an unverified mail address its line (NetworkError.md:43); a refusal
+ * of the whole act its own (ProfileEditSeal.md:59, AvatarSeal.md:49); anything
+ * else is a bug.
  */
 internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
     errors.any { it.code == ErrorCode.DISPLAY_NAME_RESERVED && it.field?.firstOrNull() == "displayName" } ->
         ProfileChangeOutcome.NameReserved
-    errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> ProfileChangeOutcome.WriteRule
+    isWriteRule(errors) -> ProfileChangeOutcome.WriteRule
+    errors.any { it.code == ErrorCode.EMAIL_NOT_VERIFIED } -> ProfileChangeOutcome.UnverifiedEmail
     // ONE CHANGE IN FLIGHT (api-spec.md `PrepareProfileUpdateInput`): BAD_INPUT at
     // `input`, read against the standing profile before it is answered.
     errors.any { it.code == ErrorCode.BAD_INPUT && it.field == listOf("input") } ->
         ProfileChangeOutcome.RefusedAtInput
+    refusesWholeAct(errors) -> ProfileChangeOutcome.NotThrough
     else -> ProfileChangeOutcome.Bug
 }
 
 /**
- * A signing that was not taken: a refusal reads by its codes; the device's own
- * refusal of bytes that were not what the form sent, no server answer at all,
- * reads as an answered refusal — `That didn't go through. Try again.`
+ * A signing that was not taken: a refusal reads by its codes; a server fault,
+ * and the device's own refusal of bytes that were not what the form sent, read
+ * as an answered refusal — `That didn't go through. Try again.`
  * (copy-voice, *One rule for a refused or failed act*), never the bug notice,
  * which is for a refusal nobody can name; anything else never answered.
  */
@@ -854,7 +865,7 @@ internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome 
         // as that write.
         results.isNotEmpty() && results.all { it.expired() } -> ProfileChangeOutcome.Expired
         refused != null -> refusalOf(refused.errors)
-        results.any { it is WriteResult.RejectedByDevice } -> ProfileChangeOutcome.NotThrough
+        results.answeredNo() -> ProfileChangeOutcome.NotThrough
         else -> ProfileChangeOutcome.Offline
     }
 }

@@ -8,15 +8,13 @@
 use postgres_store::content::{
     self, Comment, ContentCursor, LandingOrder, Listed, Listing, Post, Thread, ThreadOrder,
 };
-use postgres_store::genesis;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-type Timestamp = chrono::DateTime<chrono::Utc>;
+mod support;
+use support::{actor, at};
 
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
+type Timestamp = chrono::DateTime<chrono::Utc>;
 
 /// A landing at the key of record `(epoch, position)` (layer1-interface.md
 /// §8.3).
@@ -25,22 +23,6 @@ fn order(epoch: i64, position: i64) -> LandingOrder {
         landed_epoch: epoch,
         position,
     }
-}
-
-async fn actor(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor row");
-    id
 }
 
 /// A stand-in mint identifier. Only its uniqueness matters here, and

@@ -29,6 +29,7 @@ import {
   type FreshSigningAnswer,
 } from "@/lib/didnt-sign/retry";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
+import { reportFault } from "@/lib/report-fault";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 
@@ -64,7 +65,10 @@ export function keptBatchFeeder(deps: {
       if (entries === null || deps.activeAccount() !== account) return "failedAgain";
       const outcome = await deps
         .commit(entries, { staged: (writeIds, expectation) => staged(writeIds, expectation) })
-        .catch(() => ({ kind: "failed" as const, cause: undefined }));
+        .catch((cause: unknown) => {
+          reportFault("a kept batch's fresh signing", cause);
+          return { kind: "failed" as const, cause: undefined };
+        });
       if (outcome.kind === "success") return "taken";
       // No answer: the page asks the staged writes' fates (DidntSign.md:61).
       return outcome.kind === "failed" ? "unanswered" : "failedAgain";

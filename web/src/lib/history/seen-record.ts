@@ -24,6 +24,8 @@
 // Kept free of React, Apollo and the session, like the queue it sits behind,
 // so the test setup can reset it ahead of each file's own mocks.
 
+import { idbTransact } from "@/lib/idb-transact";
+
 const DB_NAME = "cogra.seen";
 const DB_VERSION = 1;
 const STORE = "record";
@@ -59,26 +61,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the seen record transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the seen record", body);
 }
 
 /**

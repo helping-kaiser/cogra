@@ -70,7 +70,7 @@ import {
   type InputVideoTrack,
 } from "mediabunny";
 
-import { VIDEO_TYPE } from "./video";
+import { VIDEO_TYPE } from "@/lib/ui2/media/video";
 import {
   AUDIO_BPS,
   KEY_FRAME_INTERVAL_S,
@@ -79,7 +79,7 @@ import {
   rotatedDimensions,
   videoBitrateForClip,
   type VideoPlan,
-} from "./video-target";
+} from "@/lib/ui2/media/video-target";
 
 /** Which way a clip went, for the console line and the tests. */
 export type CompressPath =

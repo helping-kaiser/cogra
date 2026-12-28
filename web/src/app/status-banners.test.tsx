@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSecurityNotices } from "@/lib/session/security-notices";
 import { createTokenStore } from "@/lib/session/token-store";
+import { settleFetches } from "@/test/fetch";
+import { backupAnswers } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
@@ -47,11 +49,11 @@ describe("StatusBanners", () => {
   it("says a dead device lock once, and Got it puts it away for good", async () => {
     // PR-62: the sign-in completed, the dead ciphertext was deleted, and the
     // shell says so in the notice vehicle.
-    server.use(meHandler("MEMBER"));
+    server.use(meHandler("MEMBER"), backupAnswers("none"));
     const notices = createSecurityNotices();
     notices.postLockLost("acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
-    expect(screen.getByTestId("feed.lockLostNotice")).toBeInTheDocument();
+    expect(await screen.findByTestId("feed.lockLostNotice")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
     expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
     expect(notices.lockLost()).toBe(false);
@@ -61,12 +63,12 @@ describe("StatusBanners", () => {
 
   // FeedLockLost.md (`code` = `none`, `wording` = `browser`; point 5): the
   // title and body as drawn, and `Got it` alone, outlined.
-  it("says_the_dead_lock_in_the_drawn_words_with_got_it_alone", () => {
-    server.use(meHandler("MEMBER"));
+  it("says_the_dead_lock_in_the_drawn_words_with_got_it_alone", async () => {
+    server.use(meHandler("MEMBER"), backupAnswers("none"));
     const notices = createSecurityNotices();
     notices.postLockLost("acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
-    expect(screen.getByTestId("feed.lockLostNotice.title")).toHaveTextContent(/^Your key is gone for good$/);
+    expect(await screen.findByTestId("feed.lockLostNotice.title")).toHaveTextContent(/^Your key is gone for good$/);
     expect(screen.getByTestId("feed.lockLostNotice.body").textContent).toBe(
       "This browser held the only copy of your key, and it has no recovery code. Its lock can't be opened anymore. Your key, your draft and any opinions you kept pending here are gone — no one, including CoGra, can bring them back.",
     );
@@ -75,8 +77,8 @@ describe("StatusBanners", () => {
     expect(Array.from(controls, (control) => control.textContent)).toEqual(["Got it"]);
   });
 
-  it("wears_every_path_the_registry_gives_FeedLockLosts_notice", () => {
-    server.use(meHandler("MEMBER"));
+  it("wears_every_path_the_registry_gives_FeedLockLosts_notice", async () => {
+    server.use(meHandler("MEMBER"), backupAnswers("none"));
     const registry = JSON.parse(
       readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
     ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
@@ -87,7 +89,92 @@ describe("StatusBanners", () => {
     const notices = createSecurityNotices();
     notices.postLockLost("acct-1");
     renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    await screen.findByTestId("feed.lockLostNotice");
     for (const path of paths) expect(screen.getByTestId(path)).toBeInTheDocument();
+  });
+
+  // FeedLockLost.md:15, :17, :19: a backup still holds the key, so only what was
+  // kept here is said to be gone.
+  it("says_what_was_kept_here_is_gone_where_the_server_holds_a_backup", async () => {
+    server.use(meHandler("MEMBER"), backupAnswers("one"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect((await screen.findByTestId("feed.lockLostNotice.title")).textContent).toBe("What you kept here is gone");
+    expect(screen.getByTestId("feed.lockLostNotice.body").textContent).toBe(
+      "Your draft and any opinions you kept pending here were locked, and that lock can't be opened anymore, so they're gone.",
+    );
+    const controls = screen.getByTestId("feed.lockLostNotice").querySelectorAll("button, a");
+    expect(Array.from(controls, (control) => control.textContent)).toEqual(["Got it"]);
+    fireEvent.click(screen.getByTestId("feed.lockLostNotice.dismiss"));
+    expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
+    expect(notices.lockLost()).toBe(false);
+  });
+
+  // Neither body is known to be true, so neither is said, and the notice stays
+  // kept for the next time the feed opens.
+  it("says_nothing_of_the_dead_lock_until_the_server_answers", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      meHandler("MEMBER"),
+      gqlLink.query("KeyBackupState", async () => {
+        await answered;
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", keyBackupCreatedAt: null } } });
+      }),
+    );
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    await waitFor(() => expect(screen.queryByTestId("home_loading")).toBeNull());
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
+    expect(notices.lockLost()).toBe(true);
+    answer();
+    expect(await screen.findByTestId("feed.lockLostNotice.title")).toHaveTextContent(/^Your key is gone for good$/);
+  });
+
+  it("says_nothing_of_the_dead_lock_where_the_backups_read_failed", async () => {
+    server.use(meHandler("MEMBER"), backupAnswers("failed"));
+    const notices = createSecurityNotices();
+    notices.postLockLost("acct-1");
+    const first = renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    await waitFor(() => expect(screen.queryByTestId("home_loading")).toBeNull());
+    await act(() => settleFetches());
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
+    expect(notices.lockLost()).toBe(true);
+    first.unmount();
+    // The next opening asks again.
+    server.use(backupAnswers("one"));
+    renderWithProviders(<StatusBanners notices={notices} />, { store: signedInStore() });
+    expect(await screen.findByTestId("feed.lockLostNotice")).toBeInTheDocument();
+  });
+
+  // One account's answer is never another's.
+  it("asks_again_for_the_account_switched_to", async () => {
+    let asked = 0;
+    server.use(
+      meHandler("MEMBER"),
+      gqlLink.query("KeyBackupState", () => {
+        asked += 1;
+        return asked === 1
+          ? HttpResponse.json({ data: { me: { __typename: "User", id: "u1", keyBackupCreatedAt: null } } })
+          : HttpResponse.error();
+      }),
+    );
+    const store = signedInStore();
+    const notices = createSecurityNotices({ accounts: store });
+    notices.postLockLost("acct-1");
+    notices.postLockLost("acct-2");
+    renderWithProviders(<StatusBanners notices={notices} />, { store });
+    await screen.findByTestId("feed.lockLostNotice");
+    act(() => store.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }));
+    expect(notices.lockLost()).toBe(true);
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
+    await waitFor(() => expect(asked).toBeGreaterThan(1));
+    await act(() => settleFetches());
+    expect(screen.queryByTestId("feed.lockLostNotice")).toBeNull();
   });
 
   it("keeps_the_dead_locks_notice_to_the_feed", () => {

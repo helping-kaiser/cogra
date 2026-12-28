@@ -249,6 +249,8 @@
     <!-- The pad's fault line above its commit row (PadFailed.md; the
          failure pack): the network error's words, announced as an alert. -->
     <string name="stance_pad_failed">That didn\'t send. Try again.</string>
+    <!-- The same slot where the server or the device answered no (PadFailed.md:73). -->
+    <string name="stance_pad_refused">That didn\'t go through. Try again.</string>
     <string name="stance_setting">Setting…</string>
     <string name="stance_retry">Retry</string>
     <string name="stance_failed_no_key">This device can\'t sign yet. Restore your key first.</string>

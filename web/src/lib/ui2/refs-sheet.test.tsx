@@ -61,8 +61,8 @@ const REFERENCES = [
       id: "c1",
       content: { value: "That stretch after the second bend…" },
       author: { handle: "ada" },
-      target: { __typename: "Post", id: "p1" },
-    },
+      post: { id: "p1" },
+    } as ReferenceClaimNode["target"],
     true,
   ),
 ];
@@ -179,10 +179,10 @@ describe("RefsSheet", () => {
     open();
     // A mention reads as the handle, which is what the chip already calls it.
     expect(screen.getByRole("link", { name: /@mira/ })).toHaveAttribute("href", "/u/mira");
-    // A comment has no permalink, so it opens the post carrying it.
+    // A comment opens in its thread, landed on it (RefsSheet.md:29).
     expect(
       screen.getByRole("link", { name: /second bend/ }),
-    ).toHaveAttribute("href", "/posts/p1");
+    ).toHaveAttribute("href", "/posts/p1?comment=c1");
   });
 
   it("counts a citation it cannot type, and leaves it pointing nowhere", () => {
@@ -197,10 +197,10 @@ describe("RefsSheet", () => {
   });
 
   // RefsSheet.md:11: "a reference row reads Removed by its author in the
-  // name's place, its mark's tile empty, and opens nothing GIVEN the post or
-  // comment it points at was removed, a deleted account's swept one included".
-  // A passed proposal's removal reads the platform's line in the same place
-  // (copy-voice, *Two removal marks, never interchangeable*; seam 546).
+  // name's place, its mark's tile empty, and stays a door GIVEN the post or
+  // comment it points at was removed"; :13 gives the platform's line where a
+  // passed proposal or CoGra removed it. :31 opens the removed post's page,
+  // :33 the thread landed at the removed comment's place.
   it.each([
     ["a post its author removed", "Post", "AUTHOR", "Removed by its author"],
     ["a deleted account's swept post", "Post", "ACCOUNT", "Removed by its author"],
@@ -210,32 +210,26 @@ describe("RefsSheet", () => {
     ["a comment CoGra removed", "Comment", "PLATFORM", "Removed under the platform's rules"],
     ["a post a passed proposal removed", "Post", "MODERATION", "Removed under the platform's rules"],
     ["a comment a passed proposal removed", "Comment", "MODERATION", "Removed under the platform's rules"],
-  ])("reads the removal mark for %s, its tile empty, opening nothing", (_, typename, by, line) => {
-    open({
-      topics: [],
-      references: [
-        reference("l1-gone", 0.3, 0.2, {
-          __typename: typename,
-          id: "gone-1",
-          title: { value: "The tide tables" },
-          content: { value: "What the tide left" },
-          author: { handle: "sol" },
-          target: { __typename: "Post", id: "p1" },
-          removal: { by },
-        }),
-      ],
-    });
+  ])("reads the removal mark for %s, its tile empty, the row still its door", (_, typename, by, line) => {
+    const onClose = vi.fn();
+    const removed = {
+      __typename: typename,
+      id: "gone-1",
+      title: { value: "The tide tables" },
+      content: { value: "What the tide left" },
+      author: { handle: "sol" },
+      post: { id: "p1" },
+      removal: { by },
+    } as ReferenceClaimNode["target"];
+    const { unmount } = open({ onClose, topics: [], references: [reference("l1-gone", 0.3, 0.2, removed)] });
     const row = screen.getByTestId("refs-sheet-reference-l1-gone");
     expect(row).toHaveTextContent(line);
     expect(row).not.toHaveTextContent(
       line === "Removed by its author" ? "Removed under the platform's rules" : "Removed by its author",
     );
-    expect(row).toHaveTextContent(typename);
     expect(row).not.toHaveTextContent("The tide tables");
     expect(row).not.toHaveTextContent("What the tide left");
     expect(row).not.toHaveTextContent("@sol");
-    expect(row.querySelector("a")).toBeNull();
-    expect(row.querySelector("button")).toBeNull();
     // The mark in the system's voice, the tile kept and empty.
     expect(screen.getByText(line)).toHaveClass("text-on-surface-variant");
     const mark = row.firstElementChild;
@@ -243,6 +237,19 @@ describe("RefsSheet", () => {
     expect(mark?.textContent).toBe("");
     // The pair it signs still stands.
     expect(screen.getByTestId("refs-sheet-reference-l1-gone-pair")).toHaveTextContent("+0.30 / +0.20");
+    // The door, heard as the mark and the kind, dropping the sheet it stood on.
+    expect(row).toHaveAccessibleName(new RegExp(`^${line} ?${typename}`));
+    expect(row).toHaveAttribute("href", typename === "Post" ? "/posts/gone-1" : "/posts/p1?comment=gone-1");
+    fireEvent.click(row);
+    expect(onClose).toHaveBeenCalled();
+    unmount();
+    open({ topics: [], references: [reference("l1-gone", 0.3, 0.2, removed)], citedPostFrom: "post:p7:saved" });
+    expect(screen.getByTestId("refs-sheet-reference-l1-gone")).toHaveAttribute(
+      "href",
+      typename === "Post"
+        ? "/posts/gone-1?from=post%3Ap7%3Asaved"
+        : "/posts/p1?comment=gone-1&from=post%3Ap7%3Asaved",
+    );
   });
 
   it("keeps a live target's name in the name's voice", () => {

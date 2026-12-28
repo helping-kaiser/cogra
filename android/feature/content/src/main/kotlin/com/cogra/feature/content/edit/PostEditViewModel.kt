@@ -5,9 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.cogra.core.designsystem.BackingValue
 import com.cogra.core.designsystem.attachmentLanding
 import com.cogra.core.designsystem.hundredth
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.media.cappedToTallestTile
 import com.cogra.core.designsystem.walkBackPick
-import com.cogra.domain.ErrorCode
+import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostBacking
@@ -18,6 +19,7 @@ import com.cogra.domain.content.isDescriptionTooLong
 import com.cogra.domain.content.isPostBodyTooLong
 import com.cogra.domain.content.isSensitiveReasonTooLong
 import com.cogra.domain.content.isTitleTooLong
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.MediaProcessor
 import com.cogra.domain.media.MediaRepository
@@ -28,19 +30,21 @@ import com.cogra.domain.removal.refusedAtId
 import com.cogra.domain.repo.ContentRepository
 import com.cogra.domain.repo.ReferenceRepository
 import com.cogra.domain.repo.TopicRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.search.SearchRepository
 import com.cogra.domain.signing.ContentShape
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentContent
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.contentExpectation
 import com.cogra.domain.signing.editExpectation
+import com.cogra.domain.signing.intentOf
 import com.cogra.domain.signing.ledgerFor
 import com.cogra.domain.signing.postEdit
 import com.cogra.domain.signing.wireReason
 import com.cogra.domain.store.IdentityStore
+import com.cogra.domain.store.TokenStore
 import com.cogra.domain.topics.TagClaim
 import com.cogra.feature.content.ReferenceCandidateRow
 import com.cogra.feature.content.ReferencePickerEditor
@@ -52,13 +56,18 @@ import com.cogra.feature.content.TagPickerHandlers
 import com.cogra.feature.content.TagRow
 import com.cogra.feature.content.TagSectionState
 import com.cogra.feature.content.editableRow
+import com.cogra.feature.content.withPicker
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.ComposeWizardState
 import com.cogra.feature.content.wizard.PickedAsset
 import com.cogra.feature.content.wizard.RefusedPick
+import com.cogra.feature.content.wizard.SealFault
 import com.cogra.feature.content.wizard.UploadFailure
+import com.cogra.feature.content.wizard.expired
 import com.cogra.feature.content.wizard.ratio
-import com.cogra.feature.content.wizard.refusesTheWholeAct
+import com.cogra.feature.content.wizard.sealFaultOf
+import com.cogra.feature.content.wizard.signingFaultOf
+import com.cogra.feature.content.wizard.wholeActFaultOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -103,6 +112,10 @@ data class PostEditUiState(
     val shape: DraftShape? = null,
     /** Files the add control turned away, standing on the media row until dismissed (EditCompose.md). */
     val refused: List<RefusedPick> = emptyList(),
+    /** Batches picked whose files are still being read: nothing picked is left out of the signing. */
+    val screening: Int = 0,
+    /** A picture was refused as it was read, after the press: that press is dropped (EditCompose.md:107). */
+    val pickRefused: Boolean = false,
     /** A crop raised over the edit — pictures on their way in, or a face for the clip. */
     val cropping: EditCrop? = null,
     val tagSection: TagSectionState = TagSectionState(),
@@ -142,9 +155,9 @@ data class PostEditUiState(
     /** The picture whose describe sheet is up, by its place in the gallery. */
     val describingIndex: Int? = null,
     /**
-     * Sign the edit was pressed while the edit's uploads ran: the press is
+     * Sign the edit was pressed while a picture was on its way: the press is
      * HELD, and signs the moment the last lands with no second press; a
-     * failed upload drops it (EditCompose.md; ComposeSealUploading.md).
+     * refused picture or a failed upload drops it (EditCompose.md; ComposeSealUploading.md).
      */
     val heldPress: Boolean = false,
     val submitting: Boolean = false,
@@ -161,8 +174,10 @@ data class PostEditUiState(
     val bugNotice: Boolean = false,
     /** The key is not on this device: the key-absent seal stands, nothing staged. */
     val keyAbsent: Boolean = false,
+    /** What became of a press that did not go through, the edit standing open (EditCompose.md:77, :79). */
+    val fault: SealFault? = null,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     /** One-shot: the edit signed; the caller returns to the post. */
     val saved: Boolean = false,
@@ -175,9 +190,6 @@ data class PostEditUiState(
 ) {
     /** Whether the body is media: the gallery holds anything. */
     val mediaBody: Boolean get() = !gallery.isEmpty
-
-    /** Whether the body is one clip — `EditComposeVideo`'s anatomy. */
-    val clipBody: Boolean get() = gallery.clip != null
 
     /** The batch, every kind a row counted in the records it signs (`EditActs`). */
     val actRows: List<EditActRow>
@@ -226,8 +238,36 @@ data class PostEditUiState(
      * a press there is held — and disabled only while the gate shows its
      * fault reading (EditCompose.md).
      */
-    val canSign: Boolean
-        get() = !loading && !pressed && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+    val canSign: Boolean get() = !pressed && signable
+
+    /**
+     * A picture the reader picked has no answer yet: still read, standing in its
+     * crop, or on its way up. A press is held for it (EditCompose.md:67, :105).
+     */
+    val mediaUnsettled: Boolean
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || cropping != null || gallery.claims == null)
+
+    /** A picture that cannot go up, or has not, drops the held press (EditCompose.md:107). */
+    val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading && signedActionCount > 0 && !overCap && gallery.uploadsFailed == 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (EditCompose.md:85, :87). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /**
+     * Nothing here is free to change: the signing itself runs, or its approval got
+     * no word back (NetworkError.md:11). A press held for the uploads locks nothing.
+     */
+    val locked: Boolean get() = submitting || noWordBack
+
+    /** The header's X reads `Close` from the press itself (EditCompose.md:189) and while no word came back. */
+    val leaveReadsClose: Boolean get() = pressed || noWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     val anySheetOpen: Boolean get() = sensitiveOpen || actsOpen || pickedOpen || describingIndex != null
 
@@ -267,7 +307,7 @@ class PostEditViewModel @Inject constructor(
     private val content: ContentRepository,
     private val topics: TopicRepository,
     private val references: ReferenceRepository,
-    private val signer: WriteSigner,
+    signer: WriteSigner,
     private val identity: IdentityStore,
     private val media: MediaRepository,
     processor: MediaProcessor,
@@ -275,12 +315,17 @@ class PostEditViewModel @Inject constructor(
     /** The one search read the tag picker's index rides (`#prefix` over topics). */
     search: SearchRepository,
     private val removedMeanwhile: RemovedMeanwhile,
+    /** What a Retry asks what became of its attempt, and whose attempt it is. */
+    stagedWrites: WriteRepository,
+    tokens: TokenStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PostEditUiState())
     val state = _state.asStateFlow()
 
     private var slowTimer: Job? = null
+
+    private val signing = EditSigning(signer, stagedWrites, identity, tokens)
 
     private val sections = SectionsEditor(
         scope = viewModelScope,
@@ -542,9 +587,11 @@ class PostEditViewModel @Inject constructor(
      * the edit cannot take yet — and what is refused says why on the media
      * row. What is taken passes the crop: locked to the post's one shape, or,
      * on a words post, with the chips, the first framing setting the shape.
+     * A batch read beside another joins the crop that one raised.
      */
     fun onAddPictures(uris: List<String>) {
         if (uris.isEmpty()) return
+        _state.update { it.copy(screening = it.screening + 1) }
         viewModelScope.launch {
             val screened = uploads.screen(
                 uris = uris,
@@ -553,18 +600,7 @@ class PostEditViewModel @Inject constructor(
                 // Only the words edit's `+ Add pictures or a video` can bring a clip back.
                 mayHoldVideo = !_state.value.mediaBody,
             )
-            _state.update { st ->
-                st.copy(
-                    refused = st.refused + screened.refused,
-                    cropping = screened.accepted.takeIf { it.isNotEmpty() }?.let { picked ->
-                        EditCrop.Pictures(
-                            picked = picked,
-                            shape = st.shape ?: DraftShape.Tall,
-                            locked = st.shape != null,
-                        )
-                    } ?: st.cropping,
-                )
-            }
+            _state.update { st -> st.withScreened(screened) }
         }
     }
 
@@ -727,31 +763,105 @@ class PostEditViewModel @Inject constructor(
      * while the signing is out — or held — is refused.
      *
      * NOTHING SIGNS BEFORE THE LAST BYTE LANDS (EditCompose.md): a press
-     * while the edit's uploads run is HELD, and signs the moment the last
-     * one lands with no second press; an upload that fails drops it, and
-     * nothing signs until Sign the edit is pressed again.
+     * while a picture is still read, stands in its crop or goes up is HELD, and
+     * signs the moment the last one lands with no second press; one that is
+     * refused or fails drops it, and nothing signs until Sign the edit is
+     * pressed again. A crop backed out of leaves the edit as it stands.
      */
     fun onSign() {
-        if (!_state.value.canSign) return
+        val at = _state.value
+        // After no word back the question is about the batch as it was pressed,
+        // so no guard of the form's holds it (EditCompose.md:89).
+        if (at.noWordBack && !at.pressed) return askWhatBecameOfIt()
+        if (!at.canSign) return
         beginPress()
         viewModelScope.launch {
             // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
             if (identity.actorSeed() == null) return@launch end { it.copy(keyAbsent = true) }
-            val settled = _state.first { it.gallery.uploadsFailed > 0 || it.gallery.claims != null }
-            // A failure drops the held press: the gate takes its fault
-            // reading, the commit reads itself again, the ways out answer.
-            if (settled.gallery.uploadsFailed > 0) return@launch end { it }
-            _state.update { it.copy(heldPress = false, submitting = true) }
-            val s = _state.value
-            val postId = s.postId ?: return@launch end { it }
-            val expected = expectation(s, postId) ?: return@launch
-            val writes = prepareBatch(s, postId) ?: return@launch
-            // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
-            // nothing is signed: the held press drops (EditCompose.md).
-            if (writes.size != s.signedActionCount) return@launch end { it.copy(countChanged = true) }
-            sign(writes, expected)
+            signOnceSettled(before = at.fault)
         }
     }
+
+    /**
+     * Holds the press, nothing locked, until every picture has its answer, then
+     * signs the edit as it stands. A press waits here; so does the fresh prepare
+     * a Retry frees after no word back, so none is ever sent short of a picture.
+     */
+    private suspend fun signOnceSettled(before: SealFault?) {
+        _state.update { it.copy(heldPress = true, submitting = false) }
+        val settled = _state.first { it.pressDropped || !it.mediaUnsettled }
+        // A refusal or a failure drops the held press: the gate takes its fault
+        // reading, the commit reads itself again, the ways out answer.
+        if (settled.pressDropped) return end { it }
+        _state.update { it.signing() }
+        signTheBatch(before)
+    }
+
+    private fun askWhatBecameOfIt() {
+        beginPress()
+        viewModelScope.launch {
+            _state.update { it.signing() }
+            signTheBatch(before = SealFault.NoWordBack)
+        }
+    }
+
+    /** Signs the batch once, whatever earlier press of it is still out ([EditSigning]); [before] stood at the press. */
+    private suspend fun signTheBatch(before: SealFault?) {
+        val s = _state.value
+        val postId = s.postId ?: return end { it }
+        val answer = try {
+            signing.press(postId, editIntent(s, postId)) { prepared(s, postId) }
+        } catch (_: NoActorKeyException) {
+            return end { it.copy(keyAbsent = true) }
+        }
+        when (answer) {
+            EditAnswer.Taken -> end { it.copy(saved = true, fault = null) }
+            EditAnswer.NoWordBack -> end { it.standing(SealFault.NoWordBack) }
+            EditAnswer.RestUnsigned -> end { it.standing(SealFault.NotThrough) }
+            // A batch that ran out is refused whole: Retry prepares it anew.
+            is EditAnswer.NotSigned -> end {
+                it.standing(
+                    if (answer.results.any { result -> result.expired() }) {
+                        SealFault.NotThrough
+                    } else {
+                        signingFaultOf(answer.results, emptyList())
+                    },
+                )
+            }
+            // Its pictures were not ready, or what stopped it is said.
+            EditAnswer.NotPrepared -> if (s.mediaUnsettled) signOnceSettled(before = null)
+            EditAnswer.Stood -> end { it.copy(fault = before) }
+        }
+    }
+
+    /** The edit staged anew with what this device expects of it; null once what stopped it is said. */
+    private suspend fun prepared(s: PostEditUiState, postId: String): PreparedEdit? {
+        // Nothing of an earlier press can land any more: its line is answered.
+        _state.update { if (it.noWordBack) it.copy(fault = null) else it }
+        // Not ready is no edit without pictures: [signTheBatch] holds the press for them.
+        if (s.mediaUnsettled) return null
+        val claims = s.gallery.claims
+        if (!s.signable || claims == null) return null.also { end { it.standing(SealFault.NotThrough) } }
+        val sent = sentContent(s, claims)
+        val expected = expectation(s, postId, sent) ?: return null
+        val writes = prepareBatch(s, postId, sent) ?: return null
+        // THE COUNT THE SIGNING PREPARED IS THE ONE THE FOOT READ, or
+        // nothing is signed: the held press drops (EditCompose.md).
+        if (writes.size != s.signedActionCount) return null.also { end { it.copy(countChanged = true) } }
+        return PreparedEdit(writes, expected)
+    }
+
+    /** The whole batch as its attempt's key (`intentOf`): every act the prepares are asked for. */
+    private fun editIntent(s: PostEditUiState, postId: String): String = intentOf(
+        postId,
+        s.recordStaged,
+        s.gallery.claims?.let { sentContent(s, it) },
+        s.pick,
+        s.tagSection.adds.map { it.toClaim() },
+        s.tagSection.removes.map { it.name },
+        s.referenceSection.adds.map { it.toClaim() },
+        s.referenceSection.removes.map { it.toWithdrawn() },
+    )
 
     /**
      * The acts card as the intent check reads it (Intent.kt): the L1 ids of
@@ -759,10 +869,10 @@ class PostEditViewModel @Inject constructor(
      * before anything is staged. Null once the read failed — already
      * reported.
      */
-    private suspend fun expectation(s: PostEditUiState, postId: String): Expectation? {
+    private suspend fun expectation(s: PostEditUiState, postId: String, sent: SentContent): Expectation? {
         val refs = s.referenceSection
         val ids = listOf(postId) + (refs.adds + refs.removes).map { it.targetId }
-        val graphIds = when (val read = content.graphIds(ids)) {
+        val graphIds = when (val read = content.graphIds(ids).faultAsAnswer()) {
             is Outcome.Success -> read.value
             is Outcome.Refused -> return null.also { refuse(read.errors) }
             is Outcome.Failed -> return null.also { failTransport() }
@@ -773,8 +883,7 @@ class PostEditViewModel @Inject constructor(
         // since no gallery read selects them; the bytes this edit uploaded
         // are held to the digests this device computed (PayloadExpectation.kt).
         val record = if (s.recordStaged) {
-            val sent = sentContent(s)
-            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown)) {
+            val ledger = when (val read = media.ledgerFor(sent.attachments, s.gallery.ownKnown).faultAsAnswer()) {
                 is Outcome.Success -> read.value
                 is Outcome.Refused -> return null.also { refuse(read.errors) }
                 is Outcome.Failed -> return null.also { failTransport() }
@@ -799,11 +908,15 @@ class PostEditViewModel @Inject constructor(
         _state.update {
             it.copy(
                 heldPress = true,
+                pickRefused = false,
+                // No discard is asked over a signing (EditCompose.md:189).
+                confirmingDiscard = false,
                 slow = false,
                 countChanged = false,
                 refusal = null,
                 bugNotice = false,
-                signingFailed = false,
+                // No word back stands until the server answers for the attempt.
+                fault = it.fault.takeIf { _ -> it.noWordBack },
                 transportFailed = false,
                 tagSection = it.tagSection.withoutErrors(),
                 referenceSection = it.referenceSection.withoutErrors(),
@@ -822,9 +935,9 @@ class PostEditViewModel @Inject constructor(
      * server's own GC to collect. Null once a prepare refused or failed —
      * already reported.
      */
-    private suspend fun prepareBatch(s: PostEditUiState, postId: String): List<PreparedWriteView>? {
+    private suspend fun prepareBatch(s: PostEditUiState, postId: String, sent: SentContent): List<PreparedWriteView>? {
         val writes = mutableListOf<PreparedWriteView>()
-        val record = if (s.recordStaged) prepareRecord(s, postId) ?: return null else emptyList()
+        val record = if (s.recordStaged) prepareRecord(s, postId, sent) ?: return null else emptyList()
         writes += record
         for (row in s.tagSection.adds) {
             val staged = staged(topics.prepareTag(postId, row.name, row.relevance, row.confidence)) {
@@ -857,23 +970,21 @@ class PostEditViewModel @Inject constructor(
      * The edit record's request: the post's complete new content state —
      * read by the prepare and by the payload expectation alike.
      */
-    private fun sentContent(s: PostEditUiState): SentContent = SentContent(
+    private fun sentContent(s: PostEditUiState, claims: List<AttachmentClaim>): SentContent = SentContent(
         title = s.title.ifBlank { null },
         // The words path carries no description (K8.1/D4).
         description = s.description.ifBlank { null }.takeIf { s.mediaBody },
         // Words XOR media: a media post sends no words at all.
         content = s.body.takeIf { !s.mediaBody },
         // The whole gallery the edit leaves standing, in its order, each
-        // placement naming the cover it keeps or the face the edit set. The
-        // press is held until every upload landed, so every id exists.
-        attachments = s.gallery.claims.orEmpty(),
+        // placement naming the cover it keeps or the face the edit set.
+        attachments = claims,
         sensitive = s.sensitive,
         sensitiveReason = wireReason(s.sensitive, s.sensitiveReason),
     )
 
     /** The edit record: the post's complete new content state. */
-    private suspend fun prepareRecord(s: PostEditUiState, postId: String): List<PreparedWriteView>? {
-        val sent = sentContent(s)
+    private suspend fun prepareRecord(s: PostEditUiState, postId: String, sent: SentContent): List<PreparedWriteView>? {
         val outcome = content.preparePostEdit(
             id = postId,
             title = sent.title,
@@ -883,7 +994,7 @@ class PostEditViewModel @Inject constructor(
             sensitive = sent.sensitive,
             sensitiveReason = sent.sensitiveReason,
             pDirected = s.pick,
-        )
+        ).faultAsAnswer()
         return when (outcome) {
             is Outcome.Success -> outcome.value.writes
             is Outcome.Refused -> null.also { refuseRecord(postId, outcome.errors) }
@@ -907,23 +1018,10 @@ class PostEditViewModel @Inject constructor(
     private fun staged(
         outcome: Outcome<List<PreparedWriteView>>,
         onRefused: (List<UserError>) -> Unit,
-    ): List<PreparedWriteView>? = when (outcome) {
-        is Outcome.Success -> outcome.value
-        is Outcome.Refused -> null.also { onRefused(outcome.errors) }
+    ): List<PreparedWriteView>? = when (val told = outcome.faultAsAnswer()) {
+        is Outcome.Success -> told.value
+        is Outcome.Refused -> null.also { onRefused(told.errors) }
         is Outcome.Failed -> null.also { failTransport() }
-    }
-
-    private suspend fun sign(writes: List<PreparedWriteView>, expected: Expectation) {
-        val results = try {
-            signer.sign(writes, expected)
-        } catch (_: NoActorKeyException) {
-            return end { it.copy(keyAbsent = true) }
-        }
-        if (results.all { it is WriteResult.Done }) {
-            end { it.copy(saved = true) }
-        } else {
-            end { it.copy(signingFailed = true) }
-        }
     }
 
     /** The press answered, or dropped: it is released, and the slow line goes. */
@@ -934,39 +1032,70 @@ class PostEditViewModel @Inject constructor(
 
     /**
      * A refusal from the edit record: the write rule's notice; a refusal of
-     * the whole act says its piece once (F2); any other — an act refused
+     * the whole act, its line and Retry (EditCompose.md:79); any other — an act refused
      * whose target landed — is the bug's notice in the commit's place, never
      * the server's words (EditCompose.md:119, :129).
      */
-    private fun refuse(errors: List<UserError>) = end { st ->
-        when {
-            errors.any { it.code == ErrorCode.WRITE_RULE_FAILED } -> st.copy(writeRuleRefused = true)
-            refusesTheWholeAct(errors) -> st.copy(refusal = errors.firstOrNull()?.message)
-            else -> st.copy(bugNotice = true)
-        }
+    private fun refuse(errors: List<UserError>) = end { it.standing(sealFaultOf(errors, emptyList())) }
+
+    /** The edit with [fault] standing in the commit's place; a citation's own fault is said on its chip, not here. */
+    private fun PostEditUiState.standing(fault: SealFault): PostEditUiState = when (fault) {
+        SealFault.WriteRule -> copy(fault = null, writeRuleRefused = true)
+        SealFault.Offline, SealFault.NotThrough, SealFault.UnverifiedEmail, SealFault.NoWordBack -> copy(fault = fault)
+        SealFault.Bug, SealFault.Limited, is SealFault.Row -> copy(fault = null, bugNotice = true)
     }
 
-    /** A standalone Tag's refusal lands on its chip; a withdrawal's, on its own. */
+    /** A standalone Tag's refusal lands on its chip, a withdrawal's on its own; one of the whole act, as [refuse]. */
     private fun refuseTag(name: String, errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) return@end st.copy(writeRuleRefused = true)
+        wholeActFaultOf(errors)?.let { return@end st.standing(it) }
         val (section, unplaced) = st.tagSection.withError(name, errors.firstOrNull()?.message)
         st.copy(tagSection = section, refusal = unplaced)
     }
 
-    /** A standalone Reference's refusal lands on its chip; a withdrawal's, on its own. */
+    /** A standalone Reference's refusal, read as [refuseTag] reads a tag's. */
     private fun refuseReference(targetId: String, errors: List<UserError>) = end { st ->
-        if (errors.any { it.code == ErrorCode.WRITE_RULE_FAILED }) return@end st.copy(writeRuleRefused = true)
+        wholeActFaultOf(errors)?.let { return@end st.standing(it) }
         val (section, unplaced) = st.referenceSection.withError(targetId, errors.firstOrNull()?.message)
         st.copy(referenceSection = section, refusal = unplaced)
     }
 
-    private fun failTransport() = end { it.copy(transportFailed = true) }
+    /** No answer reached the edit: its line and Retry (EditCompose.md:77). */
+    private fun failTransport() = end { it.standing(SealFault.Offline) }
 
     companion object {
         /** A tag withdrawal is a Tag act at (0,0): both parameters at this value (hashtag.md §4). */
         const val WITHDRAWN = 0.0
-
-        /** How long a signing may go unanswered before the foot says the network is slow. */
-        const val SLOW_SIGNING_MS = 5_000L
     }
 }
+
+/**
+ * A batch read off the device takes its place: what it brought passes the crop, a
+ * crop already up growing by it (EditCompose.md:33), and what another batch left
+ * no room for is refused in the cap's words (EditCompose.md:39).
+ */
+private fun PostEditUiState.withScreened(screened: ScreenedPick): PostEditUiState {
+    val raised = cropping as? EditCrop.Pictures
+    val spoken = gallery.adding(raised?.picked.orEmpty(), PostEditUiState.MAX_PICTURES)
+    val late = spoken.pastCap(screened.accepted, PostEditUiState.MAX_PICTURES)
+        .map { RefusedPick(it.uri, UploadFailure.POST_PICTURE_COUNT) }
+    val fresh = spoken.joining(screened.accepted, PostEditUiState.MAX_PICTURES)
+    val turnedAway = screened.refused + late
+    return copy(
+        refused = refused + turnedAway,
+        screening = screening - 1,
+        pickRefused = pickRefused || (pressed && turnedAway.isNotEmpty()),
+        cropping = when {
+            fresh.isEmpty() -> cropping
+            raised != null -> raised.copy(picked = raised.picked + fresh)
+            else -> EditCrop.Pictures(picked = fresh, shape = shape ?: DraftShape.Tall, locked = shape != null)
+        },
+    )
+}
+
+/** The signing itself starts: the hold ends, and a picker still open closes, since nothing can be picked into it. */
+private fun PostEditUiState.signing(): PostEditUiState = copy(
+    heldPress = false,
+    submitting = true,
+    tagSection = tagSection.withPicker(null),
+    referenceSection = referenceSection.withPicker(null),
+)

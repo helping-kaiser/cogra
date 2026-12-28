@@ -21,7 +21,7 @@ use uuid::Uuid;
 use api::ratelimit::{RateLimitConfig, Window};
 
 mod rig;
-use rig::TestMailer;
+use rig::{TestMailer, transport_code};
 
 struct Rig {
     app: axum::Router,
@@ -99,10 +99,6 @@ impl Rig {
         .expect("link")
         .id
     }
-}
-
-fn transport_code(json: &Value) -> Option<&str> {
-    json["errors"][0]["extensions"]["code"].as_str()
 }
 
 fn user_error_code<'a>(json: &'a Value, operation: &str) -> Option<&'a str> {

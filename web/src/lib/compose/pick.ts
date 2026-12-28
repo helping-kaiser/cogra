@@ -19,8 +19,8 @@
 // able to state directly.
 
 import type { MediaScale } from "@/__generated__/graphql";
-import { clipOutlook } from "@/lib/ui2/media/compress-video";
-import { isAnimatedGif } from "@/lib/ui2/media/gif";
+import { clipOutlook } from "@/lib/media/compress-video";
+import { isAnimatedGif } from "@/lib/media/gif";
 import {
   COMMENT_VIDEO_MAX_BYTES,
   POST_VIDEO_MAX_BYTES,
