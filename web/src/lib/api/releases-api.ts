@@ -1,7 +1,7 @@
 // The release registry, lifted into an outcome (api-spec.md `appVersions`).
 // The web reads its own component: "behind" has to mean a release this
-// platform can actually get (release-registry packet §4.2). Anonymous like
-// every read, so no guard wraps it — a stale bearer is served as a guest.
+// platform can actually get (release-registry packet §4.2). No guard wraps it:
+// nothing in it is the reader's, and a stale bearer is served as a guest here.
 //
 // The list is one row per release, so the page is the documented maximum
 // and the walk follows `endCursor` while `hasNextPage` (api-spec.md

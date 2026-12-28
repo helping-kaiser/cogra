@@ -196,10 +196,14 @@ choice is ergonomics, not security.
 
 The auth phase (`resolving → signedOut / signedIn`) derives from
 token presence alone, no `me` bootstrap — Android's `AuthPhase`.
-Every call that needs a viewer goes through Android's `AuthGuard`,
-the media uploads included: on an UNAUTHENTICATED refusal, refresh
-once and replay once; a still-unauthenticated replay is surfaced,
-never looped. UNAUTHENTICATED arrives two
+Every call that needs a viewer, and every read a screen shows a
+reader or a visitor, goes through Android's `AuthGuard`, the media
+uploads included: on an UNAUTHENTICATED refusal, refresh once and
+replay once; a still-unauthenticated replay is surfaced, never
+looped. Where that refresh ends the session, a public read is asked
+once more as the visitor the tab then is; a write never is. Bare are
+the operations open to a token that no longer holds, and best-effort
+reads whose miss shows nothing. UNAUTHENTICATED arrives two
 ways, and the guard handles both: a null on any viewer-scoped
 field — `me`, `viewerStance`, every field the backend resolves
 against the viewer — and an errors-array entry with
@@ -234,10 +238,14 @@ and those answers are viewer-shaped nulls rather than refusals,
 so the guard gets no UNAUTHENTICATED to replay and nothing
 refetches when the token lands. So the browser's request chain
 awaits the guard's readiness before it decides whether a request
-carries a token. Settled is not signed in: a token in hand, a
-refresh that produced one, and a refresh that could not run are
-all settlements, and the third sends the request as the anonymous
-one it is. A signed-out visitor pays no round trip for it — the
+carries a token. A token in hand that is within 30 seconds of its
+own `exp`, or past it, is refreshed there first, as Android's
+`SessionGate` does; one that cannot be read is sent as it is.
+Settled is not signed in: a token in hand, a refresh that produced
+one, and a refresh that could not run are all settlements. After
+the third the request goes out as the tab then stands: anonymous
+where no session is left, with the old token where the refresh got
+no answer. A signed-out visitor pays no round trip for it — the
 stored refresh token is read synchronously — and the refresh
 mutation itself is the one operation that does not wait, because
 it is what readiness resolves to. The guard the surfaces hold and
