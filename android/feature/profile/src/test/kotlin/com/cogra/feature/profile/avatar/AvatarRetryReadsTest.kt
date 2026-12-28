@@ -159,6 +159,19 @@ class AvatarRetryReadsTest : AvatarFlowHarness() {
         theLineStandsAndCloseKeepsTheRow(vm)
     }
 
+    /** A session that ends takes the key with it: over a signing already sent that is no key notice. */
+    
+    fun aSessionEndedWithItsKeyInsideAnOrdinaryRetryIsNoWordBack() = runTest(dispatcher) {
+        val vm = unansweredOnce()
+        onRead = {
+            signedOut()
+            identity.seed = null
+        }
+        readAnswers += Outcome.Success(sealer.staged.values.single())
+        vm.press()
+        theLineStandsAndCloseKeepsTheRow(vm)
+    }
+
     // -- B: a refusal over a write that may be out is read before it is worded --
 
     @Test

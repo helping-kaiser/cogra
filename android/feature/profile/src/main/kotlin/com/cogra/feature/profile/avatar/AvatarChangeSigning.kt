@@ -36,6 +36,7 @@ import com.cogra.domain.signing.known
 import com.cogra.domain.signing.profileExpectation
 import com.cogra.domain.signing.profileUpdate
 import com.cogra.domain.store.IdentityStore
+import com.cogra.feature.profile.AttemptReading
 import com.cogra.feature.profile.KeptAsset
 import com.cogra.feature.profile.ProfileChangeKept
 import com.cogra.feature.profile.ProfileChangeOutcome
@@ -133,7 +134,7 @@ internal class AvatarChangeSigning(
         // same signing again, never a fresh one.
         progress.staged(prepared.map { it.id }, kept)
         again?.keep(prepared.map { it.id }, profileId, sent, picture.mediaId, kept)
-        signPrepared(prepared, sent, picture, profileId)
+        signPrepared(prepared, pressing, sent, picture, profileId)
     }
 
     /**
@@ -160,9 +161,9 @@ internal class AvatarChangeSigning(
         }
         // The key gone, the server is asked all the same: its notice only once a signing is owed.
         val outcome = if (results == null) {
-            deps.stagedWrites.askedWithoutTheKey(ids)
+            deps.stagedWrites.askedWithoutTheKey(ids, pressing)
         } else {
-            deps.stagedWrites.whatBecameOf(ids, results, unheard = true)
+            deps.stagedWrites.whatBecameOf(ids, results, unheard = true, pressing)
         }
         return concluded(outcome, signing, picture, held.attempt.node)
     }
@@ -200,26 +201,28 @@ internal class AvatarChangeSigning(
         val memory = again ?: return null
         val held = memory.held ?: return null
         val signing = deps.head.begin()
+        // Another account's attempt is not this press's to ask, nor to word.
+        if (!memory.owns(held)) return ProfileChangeOutcome.Foreign
         // WHAT THE SERVER HOLDS IS READ BEFORE ANYTHING IS LET GO: an approval that
         // may still land is never retired, so nothing is prepared beside it.
-        var stand: Stand? = null
+        val reading = AttemptReading(deps.stagedWrites, held.attempt.writes, pressing)
         val asked = try {
             memory.ask(held, sent, { expectation(sent, picture, profileId) }, pressing) {
-                val found = stand ?: deps.stagedWrites.standOf(held.attempt.writes).also { stand = it }
-                (found == Stand.NotTaken || found == Stand.Gone) && retiring()
+                reading.nothingMayLand() && retiring()
             }
         } catch (_: NoActorKeyException) {
-            return ProfileChangeOutcome.KeyAbsent
+            // The key is the session's to open: a session that ended says nothing of the key.
+            return if (pressing.holds()) ProfileChangeOutcome.KeyAbsent else memory.noWordBack()
         }
         return when (asked) {
-            AskedAgain.Foreign -> stoodAs(stand, held, signing, picture)
+            AskedAgain.Foreign -> stoodAs(reading.stand, held, signing, picture)
             AskedAgain.Unchecked -> ProfileChangeOutcome.Foreign
             // The first signing left, and no read says what became of it.
             is AskedAgain.Unread -> memory.noWordBack()
-            is AskedAgain.Signed -> answered(asked.results, signing, picture, profileId)
+            is AskedAgain.Signed -> answered(asked.results, pressing, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.
             AskedAgain.Landing ->
-                stoodAs(deps.stagedWrites.standOf(held.attempt.writes).ofApproved(), held, signing, picture)
+                stoodAs(deps.stagedWrites.standOf(held.attempt.writes, pressing).ofApproved(), held, signing, picture)
             // A staged change that ran out closes the seal (AvatarSeal.md:95); any
             // other ended one is prepared anew.
             AskedAgain.Fresh -> {
@@ -233,8 +236,9 @@ internal class AvatarChangeSigning(
      * What an attempt that was not let go makes of the press, by where it [stand]s.
      * Taken, it is landing: framed anew since, the new picture is a change of its
      * own, which the server holds back until this one lands (AvatarCrop.md:27-33),
-     * so null, and a fresh prepare may run. With no word back the line stands.
-     * Null or anything else: the account changed, and nothing was asked.
+     * so null, and a fresh prepare may run. With no word back the line stands, and so
+     * it does where the account changed after it was asked and before it was read
+     * (null). Read as the owner's and not taken, the account changed as it was let go.
      */
     private suspend fun stoodAs(
         stand: Stand?,
@@ -246,8 +250,8 @@ internal class AvatarChangeSigning(
             again?.forget()
             if (held.mediaId == picture.mediaId) taken(signing, picture, held.attempt.node) else null
         }
-        Stand.Unheard, Stand.Unread -> again?.noWordBack()
-        Stand.NotTaken, Stand.Gone, null -> ProfileChangeOutcome.Foreign
+        Stand.Unheard, Stand.Unread, null -> again?.noWordBack()
+        Stand.NotTaken, Stand.Gone -> ProfileChangeOutcome.Foreign
     }
 
     /**
@@ -263,6 +267,7 @@ internal class AvatarChangeSigning(
     /** The prepared change, signed and — taken — laid over the head. */
     private suspend fun signPrepared(
         prepared: List<PreparedWriteView>,
+        pressing: StillPressing,
         sent: SentProfile,
         picture: AvatarUpload.Done,
         profileId: String,
@@ -274,17 +279,19 @@ internal class AvatarChangeSigning(
             // The key went between the press and the signing: nothing was signed.
             return ProfileChangeOutcome.KeyAbsent
         }
-        answered(results, signing, picture, profileId)
+        answered(results, pressing, signing, picture, profileId)
     }
 
     /** What the signing's answer makes of the change. */
     private suspend fun answered(
         results: List<WriteResult>,
+        pressing: StillPressing,
         signing: SignedProfile.Signing,
         picture: AvatarUpload.Done,
         profileId: String,
     ): ProfileChangeOutcome {
-        val outcome = deps.stagedWrites.whatBecameOf(results.map { it.stagedWriteId }, results, unheard = false)
+        val ids = results.map { it.stagedWriteId }
+        val outcome = deps.stagedWrites.whatBecameOf(ids, results, unheard = false, pressing)
         return concluded(outcome, signing, picture, profileId)
     }
 

@@ -25,7 +25,7 @@ internal enum class Stand {
     /** No approval of it was taken: the same signing may be asked again. */
     NotTaken,
 
-    /** The read itself got no answer. */
+    /** Nothing was learned: the read got no answer, or was not the owner's to ask. */
     Unread,
 }
 
@@ -35,8 +35,16 @@ internal enum class Stand {
  */
 internal fun Stand.ofApproved(): Stand = if (this == Stand.Taken) Stand.Taken else Stand.Unheard
 
-/** One read of [ids], each once: what the server holds of the change. */
-internal suspend fun WriteRepository.standOf(ids: List<String>): Stand {
+/**
+ * One read of [ids], each once: what the server holds of the change, as its owner
+ * reads it. The server answers a write with null to anyone but its owner, a guest
+ * included, so a read is believed only where the press still held around it
+ * ([pressing]: the account that pressed is active and has its session). Else
+ * nothing was learned, unless a state came back: only the owner is told one, and
+ * a change it took is taken whoever is active now.
+ */
+internal suspend fun WriteRepository.standOf(ids: List<String>, pressing: StillPressing): Stand {
+    if (!pressing.holds()) return Stand.Unread
     val states = ids.map { id ->
         val read = try {
             stagedWrite(id)
@@ -47,12 +55,35 @@ internal suspend fun WriteRepository.standOf(ids: List<String>): Stand {
         if (read !is Outcome.Success<StagedWriteView?>) return Stand.Unread
         read.value?.state
     }
-    return when {
-        states.isEmpty() -> Stand.NotTaken
-        states.any { it == WriteState.APPROVAL_UNCONFIRMED || it == WriteState.UNKNOWN } -> Stand.Unheard
-        states.all { it == WriteState.RELAYING || it == WriteState.LANDED } -> Stand.Taken
-        states.any { it == null || it == WriteState.EXPIRED } -> Stand.Gone
-        else -> Stand.NotTaken
+    val stand = standOfStates(states)
+    return if (stand == Stand.Taken || pressing.holds()) stand else Stand.Unread
+}
+
+private fun standOfStates(states: List<WriteState?>): Stand = when {
+    states.isEmpty() -> Stand.NotTaken
+    states.any { it == WriteState.APPROVAL_UNCONFIRMED || it == WriteState.UNKNOWN } -> Stand.Unheard
+    states.all { it == WriteState.RELAYING || it == WriteState.LANDED } -> Stand.Taken
+    states.any { it == null || it == WriteState.EXPIRED } -> Stand.Gone
+    else -> Stand.NotTaken
+}
+
+/**
+ * The reads that decide whether an attempt may be let go: [stand] is what the last
+ * of them said, null while none was made. Read once; a retirement asked twice is
+ * answered from it.
+ */
+internal class AttemptReading(
+    private val writes: WriteRepository,
+    private val ids: List<String>,
+    private val pressing: StillPressing,
+) {
+    var stand: Stand? = null
+        private set
+
+    /** Whether the server holds nothing of the attempt that may land. */
+    suspend fun nothingMayLand(): Boolean {
+        val found = stand ?: writes.standOf(ids, pressing).also { stand = it }
+        return found == Stand.NotTaken || found == Stand.Gone
     }
 }
 
@@ -62,18 +93,22 @@ internal suspend fun WriteRepository.standOf(ids: List<String>): Stand {
  * read once before it is worded (NetworkError.md:11, DidntSign.md:65). One [unheard]
  * before — its approval may still land — is read whatever this asking was answered:
  * the line stands until the server says taken or not (NetworkError.md:15-:17).
+ * Signed out, or another account active by the time it answered ([pressing]): what
+ * was heard may be a guest's answer, so only a taken change is worded.
  */
 internal suspend fun WriteRepository.whatBecameOf(
     ids: List<String>,
     results: List<WriteResult>,
     unheard: Boolean,
+    pressing: StillPressing,
 ): ProfileChangeOutcome {
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
+    if (!pressing.holds()) return ProfileChangeOutcome.NoWordBack
     val answered = outcomeOfUntaken(results)
     if (answered == ProfileChangeOutcome.NoWordBack || answered == ProfileChangeOutcome.Expired) return answered
     val silent = results.any { it is WriteResult.Failed }
     if (!unheard && !silent) return answered
-    return when (standOf(ids)) {
+    return when (standOf(ids, pressing)) {
         Stand.Taken -> ProfileChangeOutcome.Taken
         // The read got no answer either: this device cannot know the approval did not leave.
         Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
@@ -87,10 +122,12 @@ internal suspend fun WriteRepository.whatBecameOf(
  * needs none, so it is asked first, and the key's notice stands only once a
  * signing is owed. Nothing is sent.
  */
-internal suspend fun WriteRepository.askedWithoutTheKey(ids: List<String>): ProfileChangeOutcome =
-    when (standOf(ids)) {
-        Stand.Taken -> ProfileChangeOutcome.Taken
-        Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
-        Stand.Gone -> ProfileChangeOutcome.Expired
-        Stand.NotTaken -> ProfileChangeOutcome.KeyAbsent
-    }
+internal suspend fun WriteRepository.askedWithoutTheKey(
+    ids: List<String>,
+    pressing: StillPressing,
+): ProfileChangeOutcome = when (standOf(ids, pressing)) {
+    Stand.Taken -> ProfileChangeOutcome.Taken
+    Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
+    Stand.Gone -> ProfileChangeOutcome.Expired
+    Stand.NotTaken -> ProfileChangeOutcome.KeyAbsent
+}

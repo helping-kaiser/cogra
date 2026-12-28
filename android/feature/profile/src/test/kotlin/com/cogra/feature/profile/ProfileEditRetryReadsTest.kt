@@ -138,6 +138,20 @@ class ProfileEditRetryReadsTest : ProfileEditHarness() {
         theLineStandsAndCloseKeepsTheRow(vm)
     }
 
+    /** A session that ends takes the key with it: over a signing already sent that is no key notice. */
+    
+    fun aSessionEndedWithItsKeyInsideAnOrdinaryRetryIsNoWordBack() = runTest(dispatcher) {
+        val vm = pressed(ScriptedApproval.lost(WriteState.AWAITING_APPROVAL))
+        assertThat(vm.faultName).isEqualTo("Offline")
+        writes.onRead = {
+            switchTo(null)
+            identity.seed = null
+        }
+        writes.readAnswers += Outcome.Success(sealer.staged.values.single())
+        vm.retry()
+        theLineStandsAndCloseKeepsTheRow(vm)
+    }
+
     /** Closed on its first press, nothing approved at the first read; the second is a guest's. */
     @Test
     fun aClosedFirstPressAskedAfterAsAGuestKeepsItsRow() = runTest(dispatcher) {

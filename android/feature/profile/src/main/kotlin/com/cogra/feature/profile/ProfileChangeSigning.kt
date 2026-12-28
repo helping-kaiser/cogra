@@ -121,7 +121,7 @@ internal class ProfileChangeSigning(
         // signed (ProfileEditSeal.md:65; the post edit's twin check).
         if (identity.actorSeed() == null) {
             val asked = batch?.takeIf { unheard } ?: return ProfileChangeOutcome.KeyAbsent
-            return withoutTheKey(asked.map { it.id }, deps, progress)
+            return withoutTheKey(asked.map { it.id }, pressing, deps, progress)
         }
         val prepared = batch ?: run {
             prepare(repository)?.let { return it }
@@ -132,12 +132,13 @@ internal class ProfileChangeSigning(
         // What the server staged is the row's BEFORE the first signature: a
         // closed change's Retry asks this same signing again, never a fresh one.
         progress.staged(prepared.map { it.id }, kept)
-        signPrepared(prepared, deps, progress)
+        signPrepared(prepared, pressing, deps, progress)
     }
 
     /** The staged batch signed, or — asked before — the same signing again. */
     private suspend fun signPrepared(
         prepared: List<PreparedWriteView>,
+        pressing: StillPressing,
         deps: ProfileChangeDeps,
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
@@ -155,25 +156,27 @@ internal class ProfileChangeSigning(
             }
         } catch (_: NoActorKeyException) {
             // The key went between the press and the signing: nothing was signed now, and a
-            // first signing that may land is still asked after.
-            return if (unheard) {
-                withoutTheKey(ids, deps, progress)
+            // first signing that may land is still asked after. The key is the session's to
+            // open: a session that ended over a signing already sent says nothing of the key.
+            return if (unheard || (signedOnce && !pressing.holds())) {
+                withoutTheKey(ids, pressing, deps, progress)
             } else {
                 ProfileChangeOutcome.KeyAbsent
             }
         }
-        return concluded(deps.stagedWrites.whatBecameOf(ids, results, unheard), signing, deps)
+        return concluded(deps.stagedWrites.whatBecameOf(ids, results, unheard, pressing), signing, deps)
     }
 
     /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */
     private suspend fun withoutTheKey(
         ids: List<String>,
+        pressing: StillPressing,
         deps: ProfileChangeDeps,
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
         progress.staged(ids, kept)
         val signing = deps.head.begin()
-        return concluded(deps.stagedWrites.askedWithoutTheKey(ids), signing, deps)
+        return concluded(deps.stagedWrites.askedWithoutTheKey(ids, pressing), signing, deps)
     }
 
     /** What the signing came to: whether a word is still owed and, taken, the change laid over the head. */

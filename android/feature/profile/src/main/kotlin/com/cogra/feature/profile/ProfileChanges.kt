@@ -339,19 +339,23 @@ class ProfileChanges @Inject constructor(
      * nothing staged no approval left, so it stays a plain failure unasked. An
      * approval answered by a fault decides nothing either, so
      * [ProfileChangeOutcome.NotThrough] asks the same. Nothing is signed or sent
-     * here.
+     * here. The writes are the owner's to ask: signed out, or another account active,
+     * the server answers null, which is not an expiry, and the row reads no word back.
      */
     private suspend fun afterNoAnswer(signing: Signing, outcome: ProfileChangeOutcome): ProfileChangeOutcome {
         if (outcome !in UNDECIDED || !signing.closed) return outcome
         val ids = signing.stagedIds()
         if (ids.isEmpty()) return outcome
+        if (!signing.pressing.holds()) return ProfileChangeOutcome.NoWordBack
         val fates = try {
             rows.fates(ids)
         } catch (e: IOException) {
             logUnanswered("a closed change's writes were not asked after", e)
             return outcome
         }
-        return when (closedOfflineVerdict(fates)) {
+        val verdict = closedOfflineVerdict(fates)
+        if (verdict != InFlightVerdict.TAKEN && !signing.pressing.holds()) return ProfileChangeOutcome.NoWordBack
+        return when (verdict) {
             InFlightVerdict.TAKEN -> ProfileChangeOutcome.Taken
             InFlightVerdict.EXPIRED -> ProfileChangeOutcome.Expired
             InFlightVerdict.NO_WORD_BACK -> outcome.also { signing.noWordBack = true }
@@ -444,7 +448,7 @@ class ProfileChanges @Inject constructor(
         private var retry: DidntSignRetry = DidntSignRetry.None
         private var entry: InFlightDidntSign? = null
         private var written = false
-        private val pressing = Owner(owner)
+        val pressing: StillPressing = Owner(owner)
 
         val progress = object : ProfileChangeProgress {
             override suspend fun kept(kept: ProfileChangeKept) =
