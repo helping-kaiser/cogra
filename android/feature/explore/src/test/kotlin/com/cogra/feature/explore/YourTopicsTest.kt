@@ -23,10 +23,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.io.IOException
 
 private val HELD = listOf(
@@ -65,6 +67,13 @@ class YourTopicsScreenTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** [paths] stand in the registry for YourTopics. */
+    private fun assertRegistered(vararg paths: String) {
+        val nodes = JSONObject(File("../../../design/designs/canonical/nodes.json").readText())
+            .getJSONObject("screens").getJSONObject("YourTopics").getJSONObject("nodes").keys().asSequence().toSet()
+        assertThat(nodes).containsAtLeastElementsIn(paths)
+    }
 
     private fun render(state: YourTopicsUiState, onOpen: (String) -> Unit = {}, onBack: () -> Unit = {}) {
         compose.setContent {
@@ -111,8 +120,9 @@ class YourTopicsScreenTest {
             )
         }
         compose.onNodeWithTag("yourTags.heldTag:wellness", useUnmergedTree = true).assertExists()
-        compose.assertQuietMoreLine("your_topics_more_failed")
-        compose.onNodeWithTag("your_topics_more_failed.retry", useUnmergedTree = true).performClick()
+        compose.assertQuietMoreLine("yourTags.moreFault:more")
+        assertRegistered("yourTags.moreFault", "yourTags.moreFault.retry")
+        compose.onNodeWithTag("yourTags.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(retried).isEqualTo(1)
     }
 
