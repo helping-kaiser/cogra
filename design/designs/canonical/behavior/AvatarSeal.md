@@ -95,3 +95,5 @@ WHEN the server stops the picture's upload with RATE_LIMITED past the client's b
 WHEN the staged change expires before its signing is taken -> the seal closes AND the feed card Your profile change didn't land stands, as ComposeExpired rules for an act that is not a post, AND NEVER the bug notice answers AND NEVER the change stands as a row on DidntSign (a reading of jakob 2026-12-04, question 14, by the profile edit's twin; round 88, seam 711)
 
 WHEN the staged change expires before its signing is taken GIVEN the seal was closed while it signed -> the line under the head goes AND the profile's head stands as it was AND the feed card Your profile change didn't land stands AND NEVER the change stands as a row on DidntSign (a reading of jakob 2026-12-04, question 14, by the profile edit's twin; round 88, seam 711)
+
+ALWAYS the picture's seal reads no word back on its approval by the seal's shape, as NetworkError.md has it for every seal (jakob 2026-12-28, answers 142, X20)

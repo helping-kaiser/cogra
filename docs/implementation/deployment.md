@@ -630,13 +630,17 @@ values as bind parameters, and bind values stay out of the log
 
 The proxy writes no access log: no site in
 [`deploy/proxy/Caddyfile`](../../deploy/proxy/Caddyfile) has a `log`
-directive. The one line it writes about a request is the error line for
-an answer it gives itself with a server error, the `502` while an
-upstream is down, as in every deploy's window. The proxy's log setting
-drops the request from that line, so it names the unreachable upstream,
-the status and an error id, and carries no client address, path, query
-or header; the mailed links keep their token in the query, an invite its
-secret in the path.
+directive. It writes about a request on its own in two cases: the error
+line for an answer it gives itself with a server error (the `502` while
+an upstream is down, as in every deploy's window, or when a client's
+upload breaks off), and a warning when a response it was passing on is
+cut. The proxy's log setting drops the request from every line, so none
+carries a path, query or header; the mailed links keep their token in
+the query, an invite its secret in the path. It also takes the far end's
+address out of a line's `error` field, which is where the warning names
+the client. One place still holds a client's address and port: the
+message of the `502` line for an upload that an HTTP/1.1 client resets,
+which the log setting cannot reach.
 
 ---
 
@@ -860,16 +864,38 @@ sudo podman exec -i cogra-prod-api release publish --component web --version <v>
   --notes-file /dev/stdin < notes.txt
 ```
 
-## Account freezes
+## Account freezes and deletion
 
-An account's freeze is the image's `account` binary
+The operator's acts on an account are the image's `account` binary
 ([development.md](development.md#the-account-cli)), run in the
 instance's API container, whose environment names the database:
 
 ```bash
 sudo podman exec cogra-prod-api account show <handle|id>
 sudo podman exec cogra-prod-api account freeze <handle|id>
+sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|legal>
 ```
+
+`delete` reads the account's full handle from standard input, so the
+container needs its input attached (`-i`). Without it the command
+prints its question and ends with `nothing changed: no answer could be
+read`. The question waits five minutes for its answer, then the command
+ends with nothing changed. The line is pasted alone: a line pasted with
+it is read as the answer. `show` with the id that `delete` prints
+says when the server has finished. Every later act uses that id: the
+handle is free then, and finds no account or whoever has taken it since.
+
+The command and the API are one image. `delete` is run only once
+both clients are of a release that knows the removal agent
+([development.md](development.md#the-account-cli)).
+
+The handle or id and the cause are on the command line, which stays in
+the operator's shell history, sudo's journal entry and sudo's audit
+record. The handle typed as the answer is in none of them.
+
+A restore from a snapshot older than a deletion brings the account
+back, content and login included, in the freeze the snapshot holds. It
+has to be deleted again.
 
 ## Postgres upgrades
 

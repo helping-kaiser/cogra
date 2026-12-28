@@ -15193,6 +15193,35 @@ platform's rules` over `CoGra removed it.`, and no cause is stated:
 - **Registry:** unchanged, nothing lost; 275 boards, 11052 board-paths, 2705
   distinct paths, 710 rule entries.
 
+**Rule corrections after the builds (2026-12-23).** The author's words stand
+only where the author removed the piece or the person deleted their own
+account: ProfileDeleted, CitedBy, RefsSheet and RefPairEdit say so, and
+content swept with an account CoGra ended reads the platform's line there too.
+The pair sheet names a cited post a passed proposal or CoGra removed
+`Post, Removed under the platform's rules`. The Your key gate refused by its
+rate limit reads `Too many tries. Wait a little, then try again.` Every way
+back from a post opened over a draft returns the draft as it was left. No
+drawing and no registry change.
+
+**The rule lines of the answers of 2026-12-28 (jakob 2026-12-28, answers
+142).** A place that reads `That didn't send. Try again.`, or `That didn't
+sign.` with an inline `Retry`, says `You're offline.` where the device knows
+it has no network and nothing left it, never over an approval that may have
+left; reads and cards keep their lines (`NetworkError.md`; *copy-only*).
+Both edits, their words and video states included, are locked
+from the press of `Sign the edit` and take no press between the picker's
+return and the crop's opening; `CommentEdit` states no word back as
+`EditCompose` does. An expired signing reads the answered refusal's line and
+`Retry` signs afresh, and the general attempt limit reads its own line above
+the commit. A `Walk it all back?` owed after its pad was closed opens over the
+row, and the borrowed view ends when the first live opinion's signing is
+taken. A re-framed picture keeps its description. A tag's count covers posts
+and comments, every removed one included, and no removed thing draws a mark
+on its card. The fact that an account can never sign again outlives a
+sign-out. Two lines wait on jakob's look: the crop strip's spoken `Picture N
+of M`, and a picture opening in the crop at the fill, centred. Backlog 435 is
+filed. No drawing and no registry path changes.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor

@@ -87,3 +87,13 @@ WHEN the last edit lands GIVEN the edit stands open -> postEdit.settling goes AN
 WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit stands open -> postEdit.settling goes AND Sign the edit answers as the batch says
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, as EditCompose's does (jakob 2026-12-16, point e)
+
+ALWAYS Sign the edit takes no press from the picker's return until the crop has opened, and never dims for it (jakob 2026-12-28, answers 142, K)
+
+WHEN the crop is backed out of GIVEN Sign the edit was pressed and is held for uploads -> the held press drops AND NEVER anything is signed (jakob 2026-12-24, the implementation session's question 104)
+
+ALWAYS the edit is locked from the press of Sign the edit, held at the upload gate or not, every field, tag and fact row and + Add pictures or a video refusing and never dimming, until the held press drops or the signing did not work (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing starts GIVEN a sheet stands open over the edit -> the sheet closes (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing is found expired GIVEN the edit stands open -> the line That didn't go through. Try again. takes Sign the edit's place AND an outlined Retry stands under it AND Retry signs afresh, as NetworkError.md has it (jakob 2026-12-28, answers 142, X18)

@@ -119,3 +119,9 @@ ALWAYS a legal name nothing carries opens the tag page empty, reading Nothing ca
 ALWAYS a tagged post or comment removed under the platform's rules, by a passed proposal or by CoGra, stands as the author's removal does, its mark reading Removed under the platform's rules with the removal's date, GIVEN the feed's filter has Removed on
 
 WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)
+
+ALWAYS a profile that carries the tag is not counted and not listed, the tag's numbers and rows covering posts and comments only (jakob 2026-12-28, answers 142, H)
+
+ALWAYS the number in tagPage.leftOut.line counts every removed thing that carries the tag, not only those among the rows read (jakob 2026-12-28, answers 142, X12)
+
+ALWAYS the tag page lists the newest standing things up to its limit, reading past removed ones, so that tagPage.empty's Only removed things carry this tag right now. is true of every thing, GIVEN the feed's filter keeps Removed off (jakob 2026-12-28, answers 142, X12)

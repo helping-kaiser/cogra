@@ -125,3 +125,5 @@ WHEN tap Undo GIVEN a new picture is staged -> the new picture is unstaged AND w
 WHEN the reader leaves the edit, taps Undo or picks a newer picture GIVEN a picked picture's upload still runs -> that upload is aborted (jakob 2026-12-21, seam 734)
 
 ALWAYS the picture's row shows the new picture with Change and Undo, no line under it, and Save answers GIVEN a new picture came back from the crop and its upload runs or has landed (jakob 2026-12-21, F4)
+
+WHEN press Save GIVEN the server answers the preparation with a fault -> the line That didn't go through. Try again. stands above Save AND Save stays, the retry, AND NEVER the seal opens AND NEVER anything is signed (jakob 2026-12-28, answers 142, X11)
