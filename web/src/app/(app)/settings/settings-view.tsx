@@ -68,6 +68,7 @@ import {
   UNVEIL_LEVEL,
   useAlwaysUnveil,
 } from "@/lib/settings/sensitive-content";
+import { holdOwnLock } from "@/lib/settings/own-lock";
 import {
   useStanceInputMode,
   type StanceInputMode,
