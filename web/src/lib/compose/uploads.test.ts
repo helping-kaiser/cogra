@@ -131,8 +131,8 @@ const unauthenticatedError = () =>
  * scenario rather than the prime's. A tab holding nothing never reaches the
  * replay any more: `prime` fetches a token before the bytes go, precisely so a
  * body is not sent once to be refused and once to land. What still reaches the
- * replay is a token that was in hand and had EXPIRED — which cannot be known
- * before the server says so, and is what these two pin.
+ * replay is a token in hand that the server alone knows to be dead, one whose
+ * session was ended elsewhere, and is what these two pin.
  */
 function guardThatRefreshes() {
   const refresh = vi.fn<Refresher["refresh"]>().mockResolvedValue(true);

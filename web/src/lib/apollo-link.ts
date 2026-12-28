@@ -4,7 +4,8 @@
 // not signed in or refreshed yet has none, and its requests go out
 // anonymous. Server-side answers to those are viewer-shaped nulls, not
 // errors, so which reads carry the header is a correctness question and
-// belongs where both sides can see it.
+// belongs where both sides can see it. A token the server no longer honours
+// is another matter: every operation outside the way back in is refused.
 //
 // WHICH IS WHY NOTHING LEAVES THIS TAB BEFORE THE SESSION HAS SETTLED. A
 // freshly loaded page holds no access token at all — the refresh token sits in
@@ -17,10 +18,14 @@
 // gate below is the whole tab's version of the rule the uploads already
 // follow: settle the session first, then send.
 //
+// A TOKEN PAST ITS OWN `exp` IS REFRESHED HERE TOO, so an old tab's reads and
+// uploads leave once, with a token that holds, instead of coming back refused.
+//
 // SETTLED IS NOT SIGNED IN. `prime` resolves three ways and all three are
 // settlements — a token already in hand, a refresh that produced one, and a
-// refresh that could not run or did not succeed, the last being a tab that is
-// legitimately anonymous and whose request should go out as such. A
+// refresh that could not run or did not succeed. After the last the request
+// goes out as the tab then stands: anonymous where no session is left, with
+// the old token where the refresh got no answer. A
 // signed-out visitor pays no network for it: priming asks the refresher,
 // which reads the stored refresh token synchronously and answers false, so
 // the gate costs a guest microtasks and nothing more.
@@ -62,10 +67,10 @@ import { ACCOUNT_FROZEN, watchFreeze } from "@/lib/session/account-freeze";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
- * Settle this tab's session — a token in hand, or the knowledge that there is
- * none to have. `AuthGuard.prime` is the implementation; the link takes it as
- * a function because the guard refreshes *through* the client whose chain this
- * is (`session/browser-guard.ts` ties the knot).
+ * Settle this tab's session — a token in hand that is not past its own `exp`,
+ * or the knowledge that there is none to have. `AuthGuard.prime` is the
+ * implementation; the link takes it as a function because the guard refreshes *through* the client whose chain
+ * this is (`session/browser-guard.ts` ties the knot).
  */
 export type SessionReadiness = () => Promise<void>;
 
