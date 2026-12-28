@@ -574,9 +574,8 @@ class ProfileEditViewModel @Inject constructor(
 
     /**
      * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
-     * and the change goes on as its row's. Free, what it staged is let go
-     * (NetworkError.md:87), and the edit stays as it is. A press whose answer is known
-     * but not yet drawn closes nothing, so it is a free seal's too.
+     * and the change goes on as its row's. Free, what the server holds unsigned of it is
+     * let go (NetworkError.md:87), and the edit stays as it is.
      */
     private fun leaveSeal() {
         if (handedOver) return
@@ -584,8 +583,11 @@ class ProfileEditViewModel @Inject constructor(
             handedOver = true
             return
         }
-        appScope.letGo(prepared?.leftBehind(), identity, changes::active)
+        appScope.letGo(prepared?.leftBehind(stagedWrites), identity, changes::active)
     }
+
+    /** The change this edit's seal was last left over, which the same edit saved again may finish. */
+    private var leftBefore: ProfileChangeSigning? = null
 
     /**
      * Save: the form's checks, then the server is asked to prepare the change,
@@ -608,6 +610,7 @@ class ProfileEditViewModel @Inject constructor(
             return
         }
         if (s.displayNameTooLong || s.bioTooLong || s.websiteUrlTooLong) return
+        leftBefore = prepared?.askable ?: leftBefore
         prepared = null
         // THE SEAL OPENS OVER A PICTURE THAT IS NOT UP (ProfileEditSeal.md:23, :29):
         // its gate reads the upload, running or already failed, and nothing is
@@ -619,10 +622,11 @@ class ProfileEditViewModel @Inject constructor(
         }
         _state.update { it.copy(preparing = true, gated = false) }
         viewModelScope.launch {
-            val change = changeOf(s, preparedFor = changes.active())
+            val change = changeOf(s, preparedFor = changes.active()).also { it.leftBefore = leftBefore }
+            val saving = StillPressing { change.preparedFor != null && changes.active() == change.preparedFor }
             // A refusal at `input` is read against the standing profile first: one
             // change in flight holds the edit, never the bug notice (ProfileEditSeal.md:93).
-            val refused = change.prepare(profiles)?.let { settledReading(it) }
+            val refused = change.prepare(profiles, stagedWrites, saving)?.let { settledReading(it) }
             // The form moved while the server prepared: the seal would read back
             // what the preparation does not hold. Nothing opens; the next Save
             // prepares what the form says then.

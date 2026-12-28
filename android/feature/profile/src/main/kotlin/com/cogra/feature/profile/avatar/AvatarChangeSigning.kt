@@ -41,6 +41,7 @@ import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.AttemptReading
 import com.cogra.feature.profile.KeptAsset
 import com.cogra.feature.profile.LeftBehind
+import com.cogra.feature.profile.MaterialClaim
 import com.cogra.feature.profile.ProfileChangeKept
 import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeProgress
@@ -81,8 +82,10 @@ internal class AvatarChangeSigning(
     suspend fun sign(pressing: StillPressing, progress: ProfileChangeProgress): ProfileChangeOutcome = with(deps) {
         // NO WORD BACK STANDS: the server is asked first, before any upload, profile
         // read or prepare that could stand a second change beside the first (NetworkError.md:15).
+        // The same signing is asked again only under its own picture; under another it is only read.
         again?.unheard?.let { first ->
-            if (!first.letGo) return askedAfter(first, pressing, progress)
+            val shown = (upload() as? AvatarUpload.Done)?.mediaId
+            if (!first.letGo && first.mediaId == shown) return askedAfter(first, pressing, progress)
             if (again.stillUnheard(first, pressing, progress)) return ProfileChangeOutcome.NoWordBack
         }
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
@@ -343,11 +346,11 @@ internal class AvatarChangeSigning(
  * stands ([SameSigning]): in memory only, as the picked picture itself is. A seal
  * closed on leaves it to the change's row on `Didn't sign`.
  *
- * NO PRESS SIGNS ANOTHER PICTURE THAN THE ONE THE SEAL SHOWS (NetworkError.md:31). The
- * shown picture changes only once the seal was left, and a seal left free lets its
- * attempt go ([Held.letGo]). From then on that attempt is only READ, never handed to
- * the signer, so its picture is never signed under another and nothing is prepared
- * beside an approval that may land.
+ * NO PRESS SIGNS ANOTHER PICTURE THAN THE ONE THE SEAL SHOWS (NetworkError.md:31). An
+ * attempt goes to the signer only under its own picture: from a free seal its intent
+ * names the picture ([intentOf]), over no word back its [Held.mediaId] is compared. Under
+ * another picture it is only READ, and retired or found landing. One whose material was
+ * let go ([Held.letGo]) is only read under any picture.
  */
 internal class AvatarSameSigning(
     private val signer: WriteSigner,
@@ -371,9 +374,11 @@ internal class AvatarSameSigning(
         @Volatile
         var mayHaveLeft = false
 
-        /** The seal was left free over it (NetworkError.md:87): only read from here on, never signed. */
-        @Volatile
-        var letGo = false
+        /** Its material's: a press's, or the clearing's once the seal was left. */
+        val claim = MaterialClaim()
+
+        /** The seal was left free over it and its material went (NetworkError.md:87): only read from here on. */
+        val letGo: Boolean get() = claim.cleared
 
         /** Let go, and known never to have left: nothing of it can land. */
         val spent: Boolean get() = letGo && !mayHaveLeft
@@ -399,6 +404,7 @@ internal class AvatarSameSigning(
     /** One press of the seal, from its start to its answer. */
     suspend fun <T> during(press: suspend () -> T): T {
         underWay = true
+        held?.claim?.press()
         return try {
             press()
         } finally {
@@ -406,11 +412,10 @@ internal class AvatarSameSigning(
         }
     }
 
-    /** What the seal leaves behind once it is left free; null while an approval of it may still land. */
+    /** What the seal leaves behind once it is left free; null once an approval of it may have left. */
     fun leftBehind(): LeftBehind? {
-        val left = held?.takeUnless { unheard != null || underWay } ?: return null
-        left.letGo = true
-        return LeftBehind(left.attempt.owner, left.attempt.writes) { !underWay && unheard == null }
+        val left = held?.takeUnless { unheard != null || underWay || it.mayHaveLeft } ?: return null
+        return LeftBehind(left.attempt.owner, left.attempt.writes, reads, left.claim.left())
     }
 
     private fun approvedOnce(attempt: Held) {

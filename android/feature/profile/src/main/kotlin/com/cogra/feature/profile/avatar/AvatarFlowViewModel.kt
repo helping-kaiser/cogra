@@ -94,9 +94,8 @@ class AvatarFlowViewModel @Inject constructor(
 
     /**
      * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
-     * and the change goes on as its row's. Free, what it staged is let go
-     * (NetworkError.md:87), and the framing stays as it is. A press whose answer is
-     * known but not yet drawn closes nothing, so it is a free seal's too.
+     * and the change goes on as its row's. Free, what the server holds unsigned of it is
+     * let go (NetworkError.md:87), and the framing stays as it is.
      */
     private fun leaveSeal() {
         if (handedOver) return

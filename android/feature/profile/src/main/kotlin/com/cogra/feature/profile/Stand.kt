@@ -45,18 +45,34 @@ internal fun Stand.ofApproved(): Stand = if (this == Stand.Taken) Stand.Taken el
  */
 internal suspend fun WriteRepository.standOf(ids: List<String>, pressing: StillPressing): Stand {
     if (!pressing.holds()) return Stand.Unread
-    val states = ids.map { id ->
-        val read = try {
-            stagedWrite(id)
-        } catch (e: IOException) {
-            logUnanswered("a change's write was not read", e)
-            return Stand.Unread
-        }
-        if (read !is Outcome.Success<StagedWriteView?>) return Stand.Unread
-        read.value?.state
-    }
+    val states = statesOf(ids) ?: return Stand.Unread
     val stand = standOfStates(states)
     return if (stand == Stand.Taken || pressing.holds()) stand else Stand.Unread
+}
+
+/**
+ * Whether the server holds no pre-signature of any of [ids], as their owner reads them:
+ * each still awaits it, ran out or is gone. False on any doubt: a read with no answer, a
+ * state this build does not know, or an owner no longer active around it ([owners]).
+ */
+internal suspend fun WriteRepository.holdsUnsigned(ids: List<String>, owners: StillPressing): Boolean {
+    if (!owners.holds()) return false
+    val states = statesOf(ids) ?: return false
+    return owners.holds() && states.all { it == null || it in UNSIGNED }
+}
+
+private val UNSIGNED = setOf(WriteState.AWAITING_PRE_SIGN, WriteState.EXPIRED)
+
+/** The state of each of [ids], null for a write that is gone; null altogether where one read got no answer. */
+private suspend fun WriteRepository.statesOf(ids: List<String>): List<WriteState?>? = ids.map { id ->
+    val read = try {
+        stagedWrite(id)
+    } catch (e: IOException) {
+        logUnanswered("a change's write was not read", e)
+        return null
+    }
+    if (read !is Outcome.Success<StagedWriteView?>) return null
+    read.value?.state
 }
 
 private fun standOfStates(states: List<WriteState?>): Stand = when {

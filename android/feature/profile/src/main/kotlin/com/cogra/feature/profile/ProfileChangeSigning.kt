@@ -98,14 +98,55 @@ internal class ProfileChangeSigning(
     /** A press of it is under way. */
     @Volatile private var underWay = false
 
-    /** What the seal leaves behind once it is left free; null while an approval of it may still land. */
-    fun leftBehind(): LeftBehind? {
-        val staged = batch?.takeUnless { unheard } ?: return null
-        return LeftBehind(preparedFor, staged.map { it.id }) { !underWay && !unheard }
+    /** Its material's: a press's, or the clearing's once the seal was left. */
+    private val claim = MaterialClaim()
+
+    /**
+     * The change this edit's seal was left over before this one, if any: where the server
+     * still holds it signed and it says the same, it is this change ([takesOver]).
+     */
+    @Volatile var leftBefore: ProfileChangeSigning? = null
+
+    /** The change to remember once a newer Save makes its own: this one once signed, else the one before it. */
+    val askable: ProfileChangeSigning? get() = if (signedOnce) this else leftBefore
+
+    /** What the seal leaves behind once it is left free; null once an approval of it may have left. */
+    fun leftBehind(writes: WriteRepository): LeftBehind? {
+        val staged = batch?.takeUnless { underWay || unheard || approvalMayHaveLeft } ?: return null
+        return LeftBehind(preparedFor, staged.map { it.id }, writes, claim.left())
     }
 
-    /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
-    suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
+    /**
+     * ONE CHANGE IS IN FLIGHT, AND IT MAY BE THIS VERY ONE: left free with its
+     * pre-signature on the server, it refuses every further prepare, and only signing it
+     * finishes it. Where [leftBefore] says exactly what this change says, for the same
+     * account, and is read as not taken, its batch and all that is known of it become this
+     * change's, and the commit asks that same signing again. Another change's is never taken over.
+     */
+    private suspend fun takesOver(writes: WriteRepository, pressing: StillPressing): Boolean {
+        val first = leftBefore?.takeIf {
+            it.preparedFor == preparedFor && it.profileId == profileId && it.sent == sent
+        } ?: return false
+        val staged = first.batch ?: return false
+        if (writes.standOf(staged.map { it.id }, pressing) != Stand.NotTaken) return false
+        // From here on a clearing still on its way for the first one is refused.
+        if (!first.claim.press()) return false
+        signedOnce = first.signedOnce
+        answerLost = first.answerLost
+        approvalMayHaveLeft = first.approvalMayHaveLeft
+        batch = staged
+        return true
+    }
+
+    /**
+     * Asks the server to prepare this change: null once it passed, or once the change in
+     * flight that refused it is this one left before ([takesOver]); else the refusal's reading.
+     */
+    suspend fun prepare(
+        repository: ProfileRepository,
+        writes: WriteRepository,
+        pressing: StillPressing,
+    ): ProfileChangeOutcome? = when (
         val outcome = repository.prepareProfileUpdate(
             displayName = sent.displayName,
             bio = sent.bio,
@@ -118,6 +159,7 @@ internal class ProfileChangeSigning(
             null
         }
         is Outcome.Refused -> refusalOf(outcome.errors)
+            .takeUnless { it == ProfileChangeOutcome.RefusedAtInput && takesOver(writes, pressing) }
         is Outcome.Failed -> ProfileChangeOutcome.NotSent
     }
 
@@ -127,6 +169,7 @@ internal class ProfileChangeSigning(
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
         underWay = true
+        claim.press()
         return try {
             pressed(pressing, deps, progress)
         } finally {
@@ -153,7 +196,7 @@ internal class ProfileChangeSigning(
             return withoutTheKey(asked.map { it.id }, pressing, deps, progress)
         }
         val prepared = batch ?: run {
-            prepare(repository)?.let { return it }
+            prepare(repository, stagedWrites, pressing)?.let { return it }
             // The account may have changed while the prepare ran.
             if (!pressing.holds()) return ProfileChangeOutcome.Foreign
             batch ?: return ProfileChangeOutcome.Offline
