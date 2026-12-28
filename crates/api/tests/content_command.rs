@@ -227,7 +227,7 @@ async fn swept_by_cogra(rig: &WireRig, m: &Member) {
 /// row, and the server's executor does the rest.
 ///
 /// The command says what goes, what stays and what cannot be undone, and once the id is typed writes one order.
-/// ´claim:content-command:an-order-says-what-it-does´
+/// ´claim:removal:command-an-order-says-what-it-does´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_order_says_what_it_does_and_writes_one_row(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -287,7 +287,7 @@ async fn an_order_says_what_it_does_and_writes_one_row(pool: PgPool) {
 /// author with no verified address reads `no`, and a comment is a comment.
 ///
 /// The command leaves out what does not apply and says when no mail address is verified.
-/// ´claim:content-command:it-says-only-what-applies´
+/// ´claim:removal:the-command-says-only-what-applies´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_order_leaves_out_what_does_not_apply(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -331,7 +331,7 @@ async fn an_order_leaves_out_what_does_not_apply(pool: PgPool) {
 /// ends before any answer is told apart from them. None of them writes.
 ///
 /// A wrong answer and no answer at all order nothing.
-/// ´claim:content-command:only-the-typed-id-orders´
+/// ´claim:removal:command-only-the-typed-id-orders´
 #[sqlx::test(migrations = "../../migrations")]
 async fn only_the_typed_id_orders(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -360,7 +360,7 @@ async fn only_the_typed_id_orders(pool: PgPool) {
 /// asked, naming what stands in the way, and no row.
 ///
 /// The command refuses what it cannot remove, says why, and writes nothing.
-/// ´claim:content-command:a-refusal-says-why-and-writes-nothing´
+/// ´claim:removal:command-a-refusal-says-why-and-writes-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_refusal_says_why_and_writes_nothing(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -422,7 +422,7 @@ async fn a_refusal_says_why_and_writes_nothing(pool: PgPool) {
 /// whatever number is given now.
 ///
 /// Ordering a piece twice changes nothing and names the first case.
-/// ´claim:content-command:a-second-order-changes-nothing´
+/// ´claim:removal:command-a-second-order-changes-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_second_order_changes_nothing(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -450,8 +450,8 @@ async fn a_second_order_changes_nothing(pool: PgPool) {
 /// `show` for a piece nothing happened to, one ordered, one removed, and
 /// one its author removed after the order: the author's mark stands there.
 ///
-/// `show` tells the order, whether it is finished, and whose mark stands.
-/// ´claim:content-command:show-tells-the-order-and-the-mark´
+/// show tells the order, whether it is finished, and whose mark stands.
+/// ´claim:removal:command-show-tells-the-order-and-the-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn show_tells_the_order_and_whose_mark_stands(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -514,7 +514,7 @@ async fn show_tells_the_order_and_whose_mark_stands(pool: PgPool) {
 /// the post, and finds the post removed.
 ///
 /// What forbids an order is asked again under the lock that writes it.
-/// ´claim:content-command:refusals-are-asked-again-under-the-lock´
+/// ´claim:removal:command-refusals-are-asked-again-under-the-lock´
 #[sqlx::test(migrations = "../../migrations")]
 async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -582,7 +582,7 @@ async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
 /// for the command and for the table alike.
 ///
 /// Neither the command nor the table takes a case number or an operator with words in it.
-/// ´claim:content-command:no-free-text-gets-in´
+/// ´claim:removal:command-no-free-text-gets-in´
 #[sqlx::test(migrations = "../../migrations")]
 async fn no_free_text_gets_in(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -644,7 +644,7 @@ async fn no_free_text_gets_in(pool: PgPool) {
 /// touches it.
 ///
 /// The command refuses a database whose migrations are not its own.
-/// ´claim:content-command:it-refuses-a-database-it-does-not-match´
+/// ´claim:removal:the-command-refuses-a-database-it-does-not-match´
 #[sqlx::test(migrations = "../../migrations")]
 async fn it_refuses_a_database_it_does_not_match(pool: PgPool) {
     let rig = WireRig::unlimited(pool);

@@ -240,7 +240,7 @@ fn instant(value: &Value) -> DateTime<Utc> {
 /// ids and instants taken out the whole answers are one.
 ///
 /// A piece CoGra removed names CoGra and the moment, and reads alike whatever the cause.
-/// ´claim:operator-removal:both-causes-read-alike´
+/// ´claim:removal:by-cogra-both-causes-read-alike´
 #[sqlx::test(migrations = "../../migrations")]
 async fn both_causes_read_alike_to_everyone(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -280,7 +280,7 @@ async fn both_causes_read_alike_to_everyone(pool: PgPool) {
 /// under CoGra's name and the cause's reason, and no version keeps a word.
 ///
 /// Everything CoGra removes of a piece is archived act by act, as removed by CoGra.
-/// ´claim:operator-removal:every-act-is-archived´
+/// ´claim:removal:by-cogra-every-act-is-archived´
 #[sqlx::test(migrations = "../../migrations")]
 async fn every_act_is_archived_as_removed_by_cogra(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -309,7 +309,7 @@ async fn every_act_is_archived_as_removed_by_cogra(pool: PgPool) {
 /// keeps it as the other kind of unit.
 ///
 /// An unsealed edit is archived as one and goes with its piece at once.
-/// ´claim:operator-removal:an-unsealed-edit-goes-at-once´
+/// ´claim:removal:by-cogra-an-unsealed-edit-goes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unsealed_edit_goes_with_its_piece_at_once(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -350,7 +350,7 @@ async fn an_unsealed_edit_goes_with_its_piece_at_once(pool: PgPool) {
 /// run sees the version that still reads and stays open.
 ///
 /// A run is not finished while one version of the piece still reads.
-/// ´claim:operator-removal:no-run-ends-while-a-version-reads´
+/// ´claim:removal:by-cogra-no-run-ends-while-a-version-reads´
 #[sqlx::test(migrations = "../../migrations")]
 async fn no_run_ends_while_a_version_reads(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -383,7 +383,7 @@ async fn no_run_ends_while_a_version_reads(pool: PgPool) {
 /// order open. The next tick finishes it under the cause on the order.
 ///
 /// An interrupted run is finished by the next tick under the same cause.
-/// ´claim:operator-removal:an-interrupted-run-is-resumed´
+/// ´claim:removal:by-cogra-an-interrupted-run-is-resumed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_interrupted_run_is_finished_by_the_next_tick(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -423,7 +423,7 @@ async fn fail_on(rig: &WireRig, words: &str) {
 /// The older order fails and the newer one is carried out all the same.
 ///
 /// One failing run blocks no other.
-/// ´claim:operator-removal:one-failing-run-blocks-no-other´
+/// ´claim:removal:by-cogra-one-failing-run-blocks-no-other´
 #[sqlx::test(migrations = "../../migrations")]
 async fn one_failing_run_blocks_no_other(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -454,7 +454,7 @@ async fn one_failing_run_blocks_no_other(pool: PgPool) {
 /// removed comment is still there to read.
 ///
 /// Removing one piece leaves its author's account, other pieces and the answers to it as they were.
-/// ´claim:operator-removal:the-author-and-the-rest-stand´
+/// ´claim:removal:by-cogra-the-author-and-the-rest-stand´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_author_and_the_rest_stand(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -494,7 +494,7 @@ async fn the_author_and_the_rest_stand(pool: PgPool) {
 /// stands as it did.
 ///
 /// A piece of an account under a legal hold can be removed, and its original is archived.
-/// ´claim:operator-removal:a-legal-hold-does-not-stop-it´
+/// ´claim:removal:by-cogra-a-legal-hold-does-not-stop-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_legal_hold_does_not_stop_a_removal(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -522,7 +522,7 @@ async fn a_legal_hold_does_not_stop_a_removal(pool: PgPool) {
 /// error, and neither the mark nor the archive changes.
 ///
 /// An author's removal after CoGra's changes nothing.
-/// ´claim:operator-removal:cogras-mark-stands-against-the-author´
+/// ´claim:removal:by-cogra-the-mark-stands-against-the-author´
 #[sqlx::test(migrations = "../../migrations")]
 async fn cogras_mark_stands_against_the_authors_removal(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -546,7 +546,7 @@ async fn cogras_mark_stands_against_the_authors_removal(pool: PgPool) {
 /// and archives nothing a second time.
 ///
 /// An author's removal before the run keeps the author's mark, and the run finishes.
-/// ´claim:operator-removal:the-authors-earlier-mark-stands´
+/// ´claim:removal:by-cogra-the-authors-earlier-mark-stands´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_authors_removal_before_the_run_keeps_its_mark(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -570,7 +570,7 @@ async fn an_authors_removal_before_the_run_keeps_its_mark(pool: PgPool) {
 /// stays under the author's name, and the rest is archived under CoGra's.
 ///
 /// A piece with an older version its author removed is removed, and each unit keeps who removed it.
-/// ´claim:operator-removal:an-older-version-removed-earlier´
+/// ´claim:removal:by-cogra-an-older-version-removed-earlier´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_older_version_removed_earlier_keeps_its_remover(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -598,7 +598,7 @@ async fn an_older_version_removed_earlier_keeps_its_remover(pool: PgPool) {
 /// unit its reason, and the order its row.
 ///
 /// A piece CoGra removed keeps its mark and its record when the account is deleted later.
-/// ´claim:operator-removal:a-later-account-deletion-changes-nothing´
+/// ´claim:removal:by-cogra-a-later-account-deletion-changes-nothing´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_later_account_deletion_changes_nothing(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -644,7 +644,7 @@ async fn a_later_account_deletion_changes_nothing(pool: PgPool) {
 /// is removed like any other.
 ///
 /// A piece left standing by a deleted account can still be removed.
-/// ´claim:operator-removal:a-deleted-authors-piece-goes´
+/// ´claim:removal:by-cogra-a-deleted-authors-piece-goes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_piece_of_a_deleted_account_can_be_removed(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -664,7 +664,7 @@ async fn a_piece_of_a_deleted_account_can_be_removed(pool: PgPool) {
 /// The author's edit would put words back over CoGra's mark.
 ///
 /// An edit of a piece CoGra removed is refused at the id.
-/// ´claim:operator-removal:no-edit-after-cogra-removed-it´
+/// ´claim:removal:by-cogra-no-edit-after-cogra-removed-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_removed_piece_takes_no_edit(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
@@ -698,7 +698,7 @@ async fn a_removed_piece_takes_no_edit(pool: PgPool) {
 /// with the archive, the second still serves the other post.
 ///
 /// A removed piece's pictures are held unless another piece still shows them.
-/// ´claim:operator-removal:pictures-held-unless-shown-elsewhere´
+/// ´claim:removal:by-cogra-pictures-held-unless-shown-elsewhere´
 #[sqlx::test(migrations = "../../migrations")]
 async fn pictures_are_held_unless_another_piece_shows_them(pool: PgPool) {
     let rig = WireRig::unlimited(pool);

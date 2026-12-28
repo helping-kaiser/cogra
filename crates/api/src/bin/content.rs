@@ -291,7 +291,7 @@ mod tests {
     /// an error, never a default, and nothing skips the question.
     ///
     /// The removal command takes no default and no flag that skips its question.
-    /// ´claim:content-command:it-has-no-defaults´
+    /// ´claim:removal:the-command-has-no-defaults´
     #[test]
     fn a_removal_names_everything() {
         let id = Uuid::new_v4().to_string();
