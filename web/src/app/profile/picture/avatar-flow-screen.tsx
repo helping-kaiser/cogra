@@ -536,11 +536,12 @@ export function AvatarFlowScreen({
         }
         hasKey={async () => {
           // The press's first question, so the upload is the change's from here
-          // on; without the key nothing signs, and it is the screen's again.
+          // on; without the key, or as another account, nothing signs, and it
+          // is the screen's again.
           const asked = upload.current;
           if (asked !== null) asked.pressed = true;
           const has = await keyHere();
-          if (asked !== null) asked.pressed = has;
+          if (asked !== null) asked.pressed = has && tokenStore.activeAccountId() === asked.by;
           return has;
         }}
         sign={run}
