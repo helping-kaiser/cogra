@@ -31,6 +31,11 @@ const PREPARE_COMMENT: &str = r#"mutation($input: PrepareCommentInput!) {
         node writes { id canonicalProposal } userErrors { code message }
     }
 }"#;
+const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {
+    payload: preparePostEdit(input: $input) {
+        node writes { id canonicalProposal } userErrors { code message }
+    }
+}"#;
 const REMOVE: &str = r#"mutation($input: RemoveContentInput!) {
     payload: removeContent(input: $input) { records { id } userErrors { code message } }
 }"#;
@@ -124,6 +129,7 @@ fn started(pool: &PgPool, args: &[&str]) -> Child {
             "DATABASE_URL",
             pool.connect_options().to_url_lossy().as_str(),
         )
+        .env("ACCOUNT_DELETION_INTERVAL_SECS", "60")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -173,6 +179,7 @@ async fn tick(rig: &WireRig) -> Vec<Uuid> {
         &StandInBoundary(rig.standin.clone()),
         &rig.pool,
         &MediaAreas::in_memory(),
+        std::time::Duration::from_secs(300),
     )
     .await
     .expect("ticks")
@@ -433,7 +440,7 @@ async fn a_second_order_changes_nothing(pool: PgPool) {
     let again = [
         "remove", "post", &p, "--cause", "rules", "--case", "C-2026-2", "--by", "op2",
     ];
-    for state in ["still running, the server finishes it", "finished "] {
+    for state in [" seconds, waiting for the server\n", "finished "] {
         let (succeeded, said) = operate(&rig.pool, &again, "").await;
         assert!(succeeded, "{state}: {said}");
         assert!(
@@ -482,7 +489,8 @@ async fn show_tells_the_order_and_whose_mark_stands(pool: PgPool) {
         &said,
         &[
             "order: ordered by op1 at ",
-            "case C-2026-1, cause legal, still running, the server finishes it\n",
+            "case C-2026-1, cause legal, open for ",
+            " seconds, waiting for the server\n",
             "mark: none, readers see the post\n",
         ],
     );
@@ -666,4 +674,179 @@ async fn it_refuses_a_database_it_does_not_match(pool: PgPool) {
         assert!(said.contains(&line), "{said}");
     }
     assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// A post with a picture, edited without it, of which the author then
+/// removed the newest version alone.
+async fn partly_removed(rig: &WireRig, m: &Member, fill: u8) -> (String, Uuid) {
+    let picture = asset(&rig.pool, m.id, fill, "4:5").await;
+    let p = post(rig, m, &[picture]).await;
+    let edit = json!({ "id": p, "title": TITLE, "content": WORDS });
+    landed(rig, m, PREPARE_POST_EDIT, edit).await;
+    let newest: String = sqlx::query_scalar(
+        "SELECT act_id FROM staged_writes WHERE actor_id = $1 AND family = 'publish'
+         ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(m.id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("the edit's act");
+    let input = json!({ "record": newest, "includeRevisions": false });
+    prepared(rig, m, REMOVE, input).await;
+    (p, picture)
+}
+
+/// The piece wears a mark and its first version stands behind it, once per
+/// mark a piece can wear. The command says so, says that the mark stays,
+/// and orders the rest. Asked again when nothing is left, it has nothing
+/// to do.
+///
+/// Only a piece of which nothing is left is refused as already removed.
+/// ´claim:removal:command-what-still-stands-can-be-removed´
+#[sqlx::test(migrations = "../../migrations")]
+async fn what_still_stands_behind_a_mark_can_be_removed(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    for (fill, reason, by, readers) in [
+        (
+            0x41,
+            "user-content-removal",
+            "by its author",
+            "removed by its author",
+        ),
+        (
+            0x42,
+            "user-account-deletion",
+            "with its author's account, which its holder deleted,",
+            "removed with its author's account, which its holder deleted",
+        ),
+        (
+            0x43,
+            "platform-rules",
+            "with its author's account, which CoGra deleted,",
+            "removed with its author's account, which CoGra deleted",
+        ),
+        (0x44, "a-verdict", "by moderation", "removed by moderation"),
+    ] {
+        let (p, picture) = partly_removed(&rig, &sol, fill).await;
+        sqlx::query(
+            "UPDATE post_versions SET redaction_reason = $2
+             WHERE post_id = $1 AND redaction_reason IS NOT NULL",
+        )
+        .bind(p.parse::<Uuid>().expect("uuid"))
+        .bind(reason)
+        .execute(&rig.pool)
+        .await
+        .expect("the mark");
+
+        let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+        assert!(succeeded, "{reason}: {said}");
+        assert!(
+            said.contains(&format!("\nalready removed {by} at ")),
+            "{said}"
+        );
+        for line in [
+            "still standing: versions: 1, pictures: 1".to_string(),
+            format!(
+                "Readers keep seeing the mark it has: {readers}. CoGra takes what still stands. \
+                 This cannot be undone."
+            ),
+        ] {
+            assert!(
+                said.lines().any(|l| l == line),
+                "{line:?} is no line of:\n{said}"
+            );
+        }
+        assert!(!said.contains("Readers see that CoGra"), "{said}");
+
+        assert_eq!(tick(&rig).await, [p.parse::<Uuid>().expect("uuid")]);
+        let gone: bool = sqlx::query_scalar(
+            "SELECT held_at IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM post_versions
+                                    WHERE post_id = $2 AND redaction_reason IS NULL)
+             FROM media_attachments WHERE id = $1",
+        )
+        .bind(picture)
+        .bind(p.parse::<Uuid>().expect("uuid"))
+        .fetch_one(&rig.pool)
+        .await
+        .expect("reads");
+        assert!(gone, "{reason}");
+        sqlx::query("DELETE FROM content_removals")
+            .execute(&rig.pool)
+            .await
+            .expect("forgets the order, to ask the same again");
+        let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+        assert!(!succeeded, "{reason}: {said}");
+        assert!(
+            said.contains(&format!("nothing changed: already removed {by} at ")),
+            "{said}"
+        );
+    }
+}
+
+/// The order is ten minutes old and no server took it, or every run of it
+/// failed: `show` and a second `remove` say that it is not finishing and
+/// where to look.
+///
+/// An order open past a few of the executor's intervals reads as not finishing.
+/// ´claim:removal:command-an-order-that-does-not-finish-is-named´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_order_that_does_not_finish_is_named(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+    assert!(succeeded, "{said}");
+    sqlx::query("UPDATE content_removals SET ordered_at = NOW() - INTERVAL '10 minutes'")
+        .execute(&rig.pool)
+        .await
+        .expect("ages");
+    for args in [&["show", "post", &p][..], &removing("post", &p)] {
+        let (succeeded, said) = operate(&rig.pool, args, "").await;
+        assert!(succeeded, "{said}");
+        assert!(
+            said.contains(
+                "cause legal, open for 10 minutes and NOT finishing: no server is running, or \
+                 its run fails each time. The server's log names the class\n"
+            ),
+            "{said}"
+        );
+    }
+}
+
+/// The operator orders a post and then CoGra deletes the whole account
+/// before the run: the post went with the account.
+///
+/// show names the account's deletion when that, not the order, removed the piece.
+/// ´claim:removal:command-the-accounts-deletion-is-named´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_piece_that_went_with_its_account_is_shown_so(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &p).await;
+    assert!(succeeded, "{said}");
+    swept_by_cogra(&rig, &sol).await;
+    assert_eq!(tick(&rig).await.len(), 1);
+    let (_, said) = operate(&rig.pool, &["show", "post", &p], "").await;
+    assert!(
+        said.contains("mark: removed with its author's account, which CoGra deleted, at "),
+        "{said}"
+    );
+}
+
+/// An id copied in upper case is the same id, as an argument and as the
+/// answer.
+///
+/// The id is compared as an id, whatever its case.
+/// ´claim:removal:command-an-id-in-upper-case-is-the-same´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_id_in_upper_case_is_the_same_id(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await.to_uppercase();
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &format!("{p}\n")).await;
+    assert!(succeeded, "{said}");
+    assert_eq!(orders(&rig.pool).await, 1);
 }

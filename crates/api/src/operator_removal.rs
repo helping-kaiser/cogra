@@ -17,6 +17,9 @@
 //! its words ([`store::finish`]). An act removed before keeps the mark it
 //! has.
 
+use std::collections::BTreeMap;
+use std::time::Duration;
+
 use postgres_store::PgPool;
 use postgres_store::content_removal::{self as store, Order};
 use postgres_store::removal::PLATFORM_REMOVER;
@@ -75,6 +78,9 @@ pub struct Tick {
     pub still_read: Vec<Uuid>,
     /// Pieces whose run failed part-way; run again at the next tick.
     pub failed: Vec<Uuid>,
+    /// The orders still open after the tick and older than the tick's
+    /// bound, counted by the class of what stopped them.
+    pub overdue: BTreeMap<&'static str, usize>,
 }
 
 /// One executor tick: runs every open order, oldest first. One order's
@@ -83,6 +89,7 @@ pub async fn tick<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     areas: &MediaAreas,
+    _overdue_after: Duration,
 ) -> Result<Tick, sqlx::Error> {
     let mut done = Tick::default();
     for order in store::open(pool).await? {
@@ -135,11 +142,11 @@ pub async fn executor_loop<B: L1Boundary>(
     areas: MediaAreas,
     interval_secs: u64,
 ) {
-    let mut ticker = tokio::time::interval(std::time::Duration::from_secs(interval_secs));
+    let mut ticker = tokio::time::interval(Duration::from_secs(interval_secs));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         ticker.tick().await;
-        match tick(&boundary, &pool, &areas).await {
+        match tick(&boundary, &pool, &areas, Duration::from_secs(interval_secs)).await {
             Ok(t) if t == Tick::default() => {}
             Ok(t) => tracing::info!(
                 finished = t.finished.len(),

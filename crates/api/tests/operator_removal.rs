@@ -6,6 +6,8 @@
 //! An order is written here as the row the command writes, and the
 //! executor runs by calling its tick, the call its supervised loop makes.
 
+use std::time::Duration;
+
 use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::operator_removal::{self, Tick};
@@ -172,10 +174,14 @@ async fn tick(rig: &WireRig) -> Tick {
         &StandInBoundary(rig.standin.clone()),
         &rig.pool,
         &MediaAreas::in_memory(),
+        OVERDUE,
     )
     .await
     .expect("ticks")
 }
+
+/// How old an order is before a tick counts it as overdue.
+const OVERDUE: Duration = Duration::from_secs(300);
 
 fn finished(ids: &[Uuid]) -> Tick {
     Tick {
@@ -438,8 +444,8 @@ async fn one_failing_run_blocks_no_other(pool: PgPool) {
         tick(&rig).await,
         Tick {
             finished: vec![good_id],
-            still_read: vec![],
             failed: vec![bad_id],
+            ..Tick::default()
         }
     );
     assert_eq!(
@@ -725,4 +731,276 @@ async fn pictures_are_held_unless_another_piece_shows_them(pool: PgPool) {
         read(&rig, READ_POST, &other).await["attachments"][0]["id"],
         shared.to_string()
     );
+}
+
+/// The gallery of an edit or a post, as its input takes it.
+fn gallery(pictures: &[Uuid]) -> Vec<Value> {
+    pictures
+        .iter()
+        .enumerate()
+        .map(|(i, id)| json!({ "mediaId": id.to_string(), "displayOrder": i, "isCover": i == 0 }))
+        .collect()
+}
+
+/// Prepares an edit and leaves it unsigned; its staged row.
+async fn drafted(rig: &WireRig, m: &Member, input: Value) -> Uuid {
+    let edit = prepared(rig, m, PREPARE_POST_EDIT, input).await;
+    no_errors(&edit);
+    edit["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("uuid")
+}
+
+/// The author's signature on a draft, as the relay records it before it
+/// asks the host for the seal: from here on readers see the words. The
+/// instant its row carries.
+async fn on_screen(rig: &WireRig, m: &Member, staged_id: Uuid) -> DateTime<Utc> {
+    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
+    let pre = PreSignedParts::from(&PreSigned::sign(&m.key, write.proposal.clone()));
+    let at = staged::record_pre_signed(&rig.pool, staged_id, &pre)
+        .await
+        .expect("the leg is recorded");
+    api::content::stage_pending(&rig.pool, &write, at)
+        .await
+        .expect("the words are on screen");
+    at
+}
+
+/// Holds a staged row, as anything that works on the write does.
+async fn holding(rig: &WireRig, staged_id: Uuid) -> sqlx::Transaction<'static, sqlx::Postgres> {
+    let mut gate = rig.pool.begin().await.expect("begin");
+    sqlx::query("SELECT 1 FROM staged_writes WHERE id = $1 FOR UPDATE")
+        .bind(staged_id)
+        .execute(&mut *gate)
+        .await
+        .expect("holds the row");
+    gate
+}
+
+/// Returns once `n` statements wait on a lock, read from PostgreSQL's own
+/// view, so a race that never happened fails instead of passing.
+async fn until_waiting(rig: &WireRig, n: i64) {
+    for _ in 0..1500 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(&rig.pool)
+        .await
+        .expect("reads pg_stat_activity");
+        if waiting >= n {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("never {n} waiting at the gate");
+}
+
+/// Which of the assets left the public store for the archive.
+async fn held(rig: &WireRig, assets: &[Uuid]) -> Vec<bool> {
+    let mut all = Vec::new();
+    for id in assets {
+        all.push(
+            sqlx::query_scalar("SELECT held_at IS NOT NULL FROM media_attachments WHERE id = $1")
+                .bind(id)
+                .fetch_one(&rig.pool)
+                .await
+                .expect("the asset"),
+        );
+    }
+    all
+}
+
+/// The run reads the piece's acts and waits at the first of them, a draft
+/// held by the gate. In that moment the author signs an edit the run knows
+/// as a draft too: it reaps the edit's bytes and does not know its row, so
+/// the edit reads on and shows its pictures. The first tick sees that and
+/// stays open. The second finds no bytes left that would name a picture.
+/// In the second round the edit expires between the ticks and takes its
+/// row with it.
+///
+/// The picture only the edit shows and the one it shares with the post are
+/// held all the same, and the one another post shows is not.
+///
+/// The pictures of an edit signed while the run works are held before the order ends.
+/// ´claim:removal:by-cogra-pictures-of-a-late-edit-are-held´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_pictures_of_an_edit_signed_during_the_run_are_held(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    for (round, expires) in [(0x40, false), (0x50, true)] {
+        let in_both = asset(&rig.pool, sol.id, round, "4:5").await;
+        let elsewhere = asset(&rig.pool, sol.id, round + 1, "4:5").await;
+        let in_edit = asset(&rig.pool, sol.id, round + 2, "4:5").await;
+        let pictures = [in_both, elsewhere, in_edit];
+        let p = post(&rig, &sol, "One.", &pictures[..2]).await;
+        let other = post(&rig, &sol, "Another.", &[elsewhere]).await;
+        let first = drafted(
+            &rig,
+            &sol,
+            json!({ "id": p, "title": "T", "content": "Two." }),
+        )
+        .await;
+        let edit = drafted(
+            &rig,
+            &sol,
+            json!({ "id": p, "title": "T", "description": "Three.",
+                    "attachments": gallery(&pictures) }),
+        )
+        .await;
+        let id = ordered(&rig, "post", &p, "legal").await;
+
+        let gate = holding(&rig, first).await;
+        let (ran, at) = tokio::join!(tick(&rig), async {
+            until_waiting(&rig, 1).await;
+            let at = on_screen(&rig, &sol, edit).await;
+            gate.rollback().await.expect("opens the gate");
+            at
+        });
+        assert_eq!(ran.still_read, [id], "expires {expires}: {ran:?}");
+        assert_eq!(readable_versions(&rig, id).await, 1, "expires {expires}");
+        if expires {
+            let mut tx = rig.pool.begin().await.expect("begin");
+            postgres_store::content::discard_pending(&mut tx, id, at)
+                .await
+                .expect("the row goes");
+            sqlx::query("DELETE FROM staged_writes WHERE id = $1")
+                .bind(edit)
+                .execute(&mut *tx)
+                .await
+                .expect("the write goes");
+            tx.commit().await.expect("commits");
+        }
+
+        assert_eq!(tick(&rig).await, finished(&[id]), "expires {expires}");
+        assert_eq!(readable_versions(&rig, id).await, 0, "expires {expires}");
+        assert_eq!(
+            held(&rig, &pictures).await,
+            [true, false, true],
+            "expires {expires}"
+        );
+        assert_eq!(
+            read(&rig, READ_POST, &other).await["attachments"][0]["id"],
+            elsewhere.to_string(),
+            "expires {expires}"
+        );
+    }
+}
+
+/// The author edited a picture away and then removed only the newest
+/// version. Readers see the author's mark, and the first version still has
+/// its words, its bytes and its public picture. The run takes them under
+/// CoGra's name; what the author removed keeps the author's.
+///
+/// What an author's removal of the newest version left standing goes, and the author's mark stays.
+/// ´claim:removal:by-cogra-the-rest-goes-under-the-authors-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_rest_of_a_partly_removed_piece_goes(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let picture = asset(&rig.pool, sol.id, 0x61, "4:5").await;
+    let p = post(&rig, &sol, "One.", &[picture]).await;
+    edited(&rig, &sol, &p, "Two.").await;
+    let newest: String = sqlx::query_scalar(
+        "SELECT act_id FROM staged_writes WHERE actor_id = $1 AND family = 'publish'
+         ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(sol.id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("the edit's act");
+    removed_by_author(&rig, &sol, &json!(newest), false).await;
+    let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+    assert_eq!(mark["by"], "AUTHOR", "{mark}");
+    let id: Uuid = p.parse().expect("uuid");
+    assert_eq!(readable_versions(&rig, id).await, 1);
+    assert_eq!(held(&rig, &[picture]).await, [false]);
+
+    ordered(&rig, "post", &p, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(readable_versions(&rig, id).await, 0);
+    assert_eq!(held(&rig, &[picture]).await, [true]);
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"], mark);
+    assert_eq!(
+        units_of(&rig, sol.id).await,
+        [
+            unit("platform-legal", "cogra"),
+            unit("user-content-removal", &sol.id.to_string()),
+        ]
+    );
+}
+
+/// Two servers' executors take the same order at once: both have read the
+/// post and wait at its first act when the gate opens.
+///
+/// Two executors on one order archive and mark the piece once.
+/// ´claim:removal:by-cogra-two-executors-do-it-once´
+#[sqlx::test(migrations = "../../migrations")]
+async fn two_executors_at_once_remove_a_piece_once(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let picture = asset(&rig.pool, sol.id, 0x71, "4:5").await;
+    let p = post(&rig, &sol, "One.", &[picture]).await;
+    let draft = drafted(
+        &rig,
+        &sol,
+        json!({ "id": p, "title": "T", "content": "Two." }),
+    )
+    .await;
+    let id = ordered(&rig, "post", &p, "rules").await;
+
+    let gate = holding(&rig, draft).await;
+    let (one, two, ()) = tokio::join!(tick(&rig), tick(&rig), async {
+        until_waiting(&rig, 2).await;
+        gate.rollback().await.expect("opens the gate");
+    });
+    assert_eq!((one, two), (finished(&[id]), finished(&[id])));
+    assert_eq!(
+        units_of(&rig, sol.id).await,
+        [unit("platform-rules", "cogra")]
+    );
+    let marks: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM post_versions
+         WHERE post_id = $1 AND redaction_reason = 'platform-rules'",
+    )
+    .bind(id)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("versions");
+    assert_eq!(marks, 2, "the blanked version and one mark");
+    assert_eq!(held(&rig, &[picture]).await, [true]);
+    assert_eq!(tick(&rig).await, Tick::default());
+}
+
+/// Two orders fail at every try. The tick counts the one that is older
+/// than the bound, by its class, and says nothing yet about the new one.
+///
+/// An order still open past the bound is counted by its class at every tick.
+/// ´claim:removal:by-cogra-an-overdue-order-is-counted´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_order_that_does_not_finish_is_counted(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let old = post(&rig, &sol, "Fails.", &[]).await;
+    let new = post(&rig, &sol, "Fails.", &[]).await;
+    let old_id = ordered(&rig, "post", &old, "legal").await;
+    let new_id = ordered(&rig, "post", &new, "legal").await;
+    fail_on(&rig, "Fails.").await;
+    sqlx::query(
+        "UPDATE content_removals SET ordered_at = NOW() - INTERVAL '6 minutes'
+         WHERE content_id = $1",
+    )
+    .bind(old_id)
+    .execute(&rig.pool)
+    .await
+    .expect("ages");
+
+    let ran = tick(&rig).await;
+    assert_eq!(ran.failed, [old_id, new_id]);
+    assert_eq!(ran.overdue, [("storage", 1)].into_iter().collect());
+
+    sql(&rig, "DROP TRIGGER fails ON post_versions").await;
+    assert_eq!(tick(&rig).await, finished(&[old_id, new_id]));
 }
