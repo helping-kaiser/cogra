@@ -61,7 +61,7 @@ import {
   type StanceAxes,
 } from "@/lib/ui/stance-format";
 import { TransportError } from "@/lib/ui/transport-error";
-import { NOT_THROUGH_LINE, outcomeFaultLine, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE, outcomeFaultLine, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
 import { ActsCard, actsTotal, SLOW_SIGNING_LINE, type ActsRow } from "@/lib/ui2/compose/acts-card";
 import { StagedRow } from "@/lib/ui2/compose/staged-reference";
 import { HeaderBar } from "@/lib/ui2/header-bar";
@@ -94,7 +94,6 @@ const WRITE_RULE_FACT =
 const BUG_TITLE = "This shouldn't have happened";
 const BUG_FACT =
   "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
-const OFFLINE_LINE = "That didn't send. Try again.";
 
 /** `Removed — 2 picks left.` (`Removed — 1 pick left.` in the singular). */
 export function removedAnnouncement(left: number): string {
@@ -126,7 +125,7 @@ function faultOf(outcome: Outcome<StanceCommit>): SealFault {
 
 /** The line a fault with Retry in the commit's slot reads, if any. */
 function retryLineOf(fault: SealFault | null): string | null {
-  if (fault === "offline") return OFFLINE_LINE;
+  if (fault === "offline") return NO_ANSWER_LINE;
   if (fault === "notThrough") return NOT_THROUGH_LINE;
   if (fault === "unverified") return UNVERIFIED_LINE;
   return null;
@@ -240,7 +239,7 @@ export function KeptPicksView() {
     const left = opinions.length - 1;
     if (left === 0) {
       // The last drop leaves the review with the snackbar, where it was
-      // opened from (KeptPicksReview.md:17).
+      // opened from (KeptPicksReview.md:31).
       leaving.current = true;
       await dropKeptPicks(account, [kept.target]);
       carrySnackbar(NOTHING_LEFT);
@@ -374,9 +373,8 @@ export function KeptPicksView() {
       key: keyOf(kept.target),
       value: (
         <span className="flex min-w-0 flex-col py-1.5">
-          <span
-            className={`truncate${preview.removed ? " text-on-surface-variant" : ""}`}
-          >
+          {/* A name is cut at its end; a removal mark wraps (KeptPicksSeal.md:17). */}
+          <span className={preview.removed ? "text-on-surface-variant" : "truncate"}>
             {preview.removed || preview.name}
           </span>
           <span className="inline-flex flex-none items-baseline gap-2">

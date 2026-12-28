@@ -23,6 +23,11 @@ export default async function PostPage({
   return (
     <>
       <PostView
+        // A WAY BACK TO THIS POST'S THREAD, from a page of the same post, is
+        // another arrival: Next keeps a page's state when only its search
+        // params change, so the comment landed on is its key (React,
+        // "Resetting state with a key").
+        key={one(query.comment)}
         postId={id}
         // WHERE THE READER CAME FROM names the back arrow (the origin-naming
         // table, design/readme.md "Back labels"): `Back to Saved` from a

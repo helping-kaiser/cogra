@@ -177,10 +177,12 @@ class StatusBannersTest {
         compose.onNodeWithTag("feed.vouchCard").assertDoesNotExist()
     }
 
+    // RestoreError.md:31: the snackbar says where the key is now, in the app's words.
     @Test
     fun aFreshRestoreShowsTheConfirmationSnackbar() {
         renderOneShots(HomeUiState(loading = false, actorRestored = true))
         compose.onNodeWithTag("home_snackbar").assertExists()
+        compose.onNodeWithText("Your key is in this app now.").assertExists()
     }
 
     @Test

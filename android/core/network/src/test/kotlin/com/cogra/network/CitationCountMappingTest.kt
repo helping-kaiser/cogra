@@ -5,53 +5,22 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class CitationCountMappingTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = ContentRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = ContentRepositoryImpl(api.client, api.guard())
 
     private val landing = """{"__typename":"Landing","state":"LANDED","epoch":4}"""
 
@@ -99,7 +68,7 @@ class CitationCountMappingTest {
               "edges":[{"__typename":"CommentEdge","node":$comment}],
               "pageInfo":{"__typename":"PageInfo","hasNextPage":false,"endCursor":null}}"""
         val post = postJson("[${claimJson("ada")},${claimJson("mira")}]", referenceCount = 2, rest = thread)
-        enqueue("""{"data":{"post":$post}}""")
+        api.enqueue("""{"data":{"post":$post}}""")
 
         val detail = checkNotNull((repo().post("p1", 20, null) as Outcome.Success).value)
         assertThat(detail.post.references?.map { it.targetId }).containsExactly("l1-ada", "l1-mira").inOrder()
@@ -115,7 +84,7 @@ class CitationCountMappingTest {
     fun theCommentEditsReadCarriesEveryCitation() = runTest {
         val cited = """,
             "references":[${claimJson("ada")},${claimJson("mira")},${claimJson("sol")}]"""
-        enqueue("""{"data":{"comment":${commentJson(referenceCount = 3, rest = cited)}}}""")
+        api.enqueue("""{"data":{"comment":${commentJson(referenceCount = 3, rest = cited)}}}""")
 
         val loaded = checkNotNull((repo().commentForEdit("c1") as Outcome.Success).value)
         assertThat(loaded.comment.references?.map { it.targetId })

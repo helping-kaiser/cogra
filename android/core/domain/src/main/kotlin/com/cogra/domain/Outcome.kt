@@ -71,6 +71,26 @@ sealed interface Outcome<out T> {
     data class Failed(val cause: Exception) : Outcome<Nothing>
 }
 
+/**
+ * The server ANSWERED, and its answer was a fault: GraphQL's errors array
+ * (api-spec.md "Errors are tiered"). It rides [Outcome.Failed] because it says
+ * nothing a writer may act on, but it is never "no answer": a line that tells
+ * the two apart (NetworkError.md:5) reads it through [faultAsAnswer].
+ */
+class ServerFaultException(messages: List<String>, val codes: List<String> = emptyList()) :
+    Exception("GraphQL fault: ${messages.joinToString("; ")}")
+
+/**
+ * The outcome as a reader is told it: an answered fault as the refusal the
+ * payload tier would have carried, `INTERNAL`; anything else as it is. For the
+ * words alone. What is kept for a retry is decided on the outcome itself,
+ * where a fault stays undecided.
+ */
+fun <T> Outcome<T>.faultAsAnswer(): Outcome<T> {
+    val fault = (this as? Outcome.Failed)?.cause as? ServerFaultException ?: return this
+    return Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, fault.message.orEmpty())))
+}
+
 /** The success value, or null on any refusal or failure. */
 fun <T> Outcome<T>.valueOrNull(): T? = (this as? Outcome.Success)?.value
 

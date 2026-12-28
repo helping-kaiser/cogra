@@ -56,11 +56,20 @@ import { QuietNote } from "@/lib/ui2/quiet-note";
 import { TextField } from "@/lib/ui2/text-field";
 import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
 import { DescribeCounter } from "@/lib/ui2/compose/picked-row";
-import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
+import { RefusedFileList } from "@/lib/ui2/compose/refused-file";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { ActsFooter, ActsSheet, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import { SLOW_SIGNING_LINE } from "@/lib/ui2/compose/acts-card";
+import {
+  ActsFooter,
+  ActsSheet,
+  EDIT_COUNT_CHANGED_LINE,
+  ElsewhereLine,
+  SettlingLine,
+  WithdrawnLine,
+} from "@/lib/ui2/compose/edit-acts";
 import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
+import { FieldLabel, LockGlyph } from "@/lib/ui2/compose/edit-parts";
 import { EditKeyAbsentNotice } from "@/lib/ui/key-absent-notice";
 import { CoverCrop } from "@/lib/ui2/compose/cover-crop";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -104,6 +113,7 @@ import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import { unlandedCitationLine } from "@/app/(app)/compose/wizard/seal-step";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { EmptyState } from "@/lib/ui/empty-state";
 import { SCREEN_LAYER, SCREEN_LAYER_STILL } from "@/lib/ui2/screen-layer";
 
 /** The registered comment edit (`commentEdit`), and the parts its blocks hang off. */
@@ -112,6 +122,7 @@ const PICTURES = part(NODE, "pictures");
 const VIDEO = part(NODE, "video");
 const COVER = part(NODE, "cover");
 const FACTS = part(NODE, "facts");
+const FAULT = part(NODE, "fault");
 
 /** The header X's accessible name: the edit keeps no draft (CommentEditVideo, WizardHeader boards). */
 export const COMMENT_EDIT_LEAVE_LABEL = "Leave — the edit is discarded";
@@ -133,6 +144,8 @@ export function CommentEditWaiting({
   onRetry: () => void;
   onLeave: () => void;
 }) {
+  // The edit's own hold on the surface beneath (`CommentEditView`), from the start.
+  useCoversSurface(true, "suspend");
   return (
     <div
       data-testid="comment-edit"
@@ -167,21 +180,31 @@ export function CommentEditWaiting({
   );
 }
 
-/** The slow and the count lines, standing under the acts footer (CommentEdit.md). */
-const SLOW_LINE = "Still signing — the network is slow right now.";
-const COUNT_CHANGED_LINE = "The count changed while you were editing — check it, then sign again.";
+/**
+ * THE COMMENT IS NOT THERE (CommentNotFound.md): the server answered, and the
+ * answer was no. The back arrow alone over the one calm line, never the
+ * failure voice, with nothing that retries.
+ */
+export function CommentEditNotFound({ onLeave }: { onLeave: () => void }) {
+  useCoversSurface(true, "suspend");
+  return (
+    <div
+      data-testid="comment-edit"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit comment"
+      className={`${SCREEN_LAYER_STILL} z-40 flex flex-col bg-surface text-on-surface`}
+    >
+      <HeaderBar backLabel="Back to the thread" onBack={onLeave} />
+      <div className="flex flex-col px-6 py-2">
+        <EmptyState title="This comment doesn't exist." testId="comment-edit-not-found" />
+      </div>
+    </div>
+  );
+}
 
 /** The comment pager's square: the tile a comment's media is drawn at, whole. */
 const COMMENT_TILE = 56;
-
-/** A group's caption — the board's own label rung. */
-function FieldLabel({ children, node }: { children: string; node?: DataNode }) {
-  return (
-    <span className="text-label-large" {...testAttributes(node)}>
-      {children}
-    </span>
-  );
-}
 
 /** The cover's crop, raised over the edit for a picture the picker handed back. */
 export type CommentCoverCropping = {
@@ -210,8 +233,11 @@ export function CommentEditView({
   acts,
   actsOpen,
   busy,
+  locked = false,
   held = false,
+  asking = false,
   settling = false,
+  elsewhere = false,
   slow = false,
   countChanged = false,
   fault = null,
@@ -220,6 +246,9 @@ export function CommentEditView({
   refusal,
   failedLine,
   onWords,
+  markRead = true,
+  markFailed = false,
+  onMarkRetry,
   onSensitive,
   onSensitiveReason,
   onSensitiveOpen,
@@ -280,14 +309,27 @@ export function CommentEditView({
   actsOpen: boolean;
   /** The signing is out. */
   busy: boolean;
+  /**
+   * The edit's approval got no word back (NetworkError.md:11, :25): `failedLine`
+   * says so, nothing in the edit is free to change, and the way out reads Close.
+   */
+  locked?: boolean;
   /** A press is held at the upload gate, waiting on the bytes. */
   held?: boolean;
+  /** Sign the edit or Retry was pressed and is not held or signing yet. */
+  asking?: boolean;
   /**
    * The comment or its last edit has not landed: the edit holds (CommentEdit.md:
    * 159-167) — `commentEdit.settling` in the foot's place, the gate and the
    * faults gone, `Sign the edit` visible and inert.
    */
   settling?: boolean;
+  /**
+   * The server dropped this edit because the same comment's edit was prepared
+   * somewhere else (CommentEdit.md:183): the line in the footer's place, as
+   * the settling line stands, and nothing to retry.
+   */
+  elsewhere?: boolean;
   /** The press has gone 5s unanswered. */
   slow?: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
@@ -308,7 +350,13 @@ export function CommentEditView({
   /** The network error's line in the commit's place, Retry under it (NetworkError.md:3, :13-19); null at rest. */
   failedLine: string | null;
   onWords: (words: string) => void;
+  /** The author's own mark is read; until it is, the commit is inert. */
+  markRead?: boolean;
+  /** The mark's read brought none: the load's own line and Retry stand for the commit. */
+  markFailed?: boolean;
+  onMarkRetry?: () => void;
   onSensitive: (next: boolean) => void;
+  /** The reason as the sheet showed it at Done, once the author has typed in it; never one left alone. */
   onSensitiveReason: (next: string) => void;
   onSensitiveOpen: (open: boolean) => void;
   onSensitiveHelp: () => void;
@@ -382,6 +430,8 @@ export function CommentEditView({
   const leave = () => {
     if (!slowAnswer) onLeave();
   };
+  // Close from the press itself (CommentEdit.md:191, :139), and while no word is back.
+  const leaveLabel = asking || signing || locked ? "Close" : COMMENT_EDIT_LEAVE_LABEL;
   // A modal dialog over the surface that raised it, so it announces itself as
   // one: the stage beneath it is suspended while it is up (Feed.md:31,
   // `covering-layer.tsx`). Mounted only while open, so it covers for as long
@@ -389,19 +439,36 @@ export function CommentEditView({
   useCoversSurface(true, "suspend");
   const pickInput = useRef<HTMLInputElement | null>(null);
   const coverInput = useRef<HTMLInputElement | null>(null);
+  // Whether the author typed in the mark's sheet since it opened. The words can
+  // not tell: typed and cleared again reads as it opened, and is still a choice.
+  const reasonTouched = useRef(false);
   const refusedCitation =
     fault?.kind === "row" ? references.find((reference) => reference.targetId === fault.targetId) : undefined;
 
-  const subline = slow ? SLOW_LINE : countChanged ? COUNT_CHANGED_LINE : null;
+  // Either line stands in the foot's place over an inert commit.
+  const heldFoot = settling || elsewhere;
+
+  const subline = slow ? SLOW_SIGNING_LINE : countChanged ? EDIT_COUNT_CHANGED_LINE : null;
 
   let commit: ReactNode;
-  if (settling) {
+  if (heldFoot) {
     // THE HOLD (the board's `last: settling`): visible and inert, never a
     // fault, never Retry, never the bug notice.
     commit = (
       <PillButton testId="comment-edit-save" node={part(NODE, "sign")} full disabled>
         Sign the edit
       </PillButton>
+    );
+  } else if (markFailed) {
+    // Nothing is prepared before the author's own mark is read, and the read is
+    // asked again as the edit's own load is (`CommentEditWaiting`).
+    commit = (
+      <div className="flex items-center gap-3">
+        <TransportError testId="comment-edit-mark-failed" />
+        <Button testId="comment-edit-mark-retry" variant="outline" size="sm" onClick={onMarkRetry}>
+          Retry
+        </Button>
+      </div>
     );
   } else if (keyAbsent) {
     commit = (
@@ -417,16 +484,23 @@ export function CommentEditView({
     commit = <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onNotNow} testIdPrefix="comment-edit" />;
   } else if (fault?.kind === "bug") {
     commit = (
-      <EditBugNotice onTryAgain={onTryAgain} onReport={onReport} onDiscard={onDiscard} testIdPrefix="comment-edit" />
+      <EditBugNotice
+        onTryAgain={onTryAgain}
+        onReport={onReport}
+        onDiscard={onDiscard}
+        testIdPrefix="comment-edit"
+        node={FAULT}
+      />
     );
   } else if (failedLine !== null) {
     // THE NETWORK ERROR'S FOOT, standing where `Sign the edit` stood: the line,
     // an outlined Retry under it (CommentEdit.md:97, NetworkError.md:3).
     commit = (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" {...testAttributes(FAULT)}>
         <TransportError testId="comment-edit-failed" message={failedLine} />
         <PillButton
           testId="comment-edit-retry"
+          node={part(FAULT, "retry")}
           variant="outlined"
           full
           onClick={() => {
@@ -441,18 +515,20 @@ export function CommentEditView({
     // Inert, never hidden, at an empty batch; a press while the signing is
     // out or held is refused without the button dimming (CommentEdit.md). A
     // failed upload shuts it, the gate saying why; a running one never does.
+    // A refused citation leaves it live (SealFaultRow.md:5): a press with the
+    // citation still staged brings its line back and signs nothing (:23).
     commit = (
       <PillButton
         testId="comment-edit-save"
         node={part(NODE, "sign")}
         full
         disabled={
+          !markRead ||
           count === 0 ||
           words.trim() === "" ||
           wordsIssue !== null ||
           (sensitive && sensitiveReasonProblem(sensitiveReason) !== null) ||
-          faulted > 0 ||
-          refusedCitation !== undefined
+          faulted > 0
         }
         onClick={() => {
           if (!signing) onSign();
@@ -484,7 +560,7 @@ export function CommentEditView({
             backLabel="Back to the edit"
             onBack={cropping.onBack}
             onLeave={leave}
-            leaveLabel={COMMENT_EDIT_LEAVE_LABEL}
+            leaveLabel={leaveLabel}
             testId="comment-edit-crop-header"
             node={{ path: "coverCrop.header" }}
           />
@@ -510,7 +586,7 @@ export function CommentEditView({
             backLabel="Back to the thread"
             onBack={leave}
             onLeave={leave}
-            leaveLabel={COMMENT_EDIT_LEAVE_LABEL}
+            leaveLabel={leaveLabel}
             help={<HelpDot ariaLabel="Editing" onOpen={onHelp} node={part(NODE, "header.help")} />}
             focusTitle
             node={part(NODE, "header")}
@@ -534,6 +610,11 @@ export function CommentEditView({
                 the rows under it (jakob's hand test 2026-11-19, keyboard up). */}
             <div
               data-testid="comment-edit-fields"
+              // What was signed may stand: nothing in it changes while the
+              // signing is out, nor after its approval got no word back
+              // (NetworkError.md:11), and never for a press that only waits
+              // for its uploads.
+              inert={busy || locked}
               className="-mx-6 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto *:shrink-0 px-6"
             >
               <QuietNote testId="comment-edit-lede" node={part(NODE, "target")}>
@@ -586,9 +667,9 @@ export function CommentEditView({
                         testId="comment-edit-clip-error"
                       />
                     )}
-                    {refusals.length > 0 && (
-                      <RefusalList refusals={refusals} onDismiss={onDismissRefusal} />
-                    )}
+                    {/* Under the clip a batch's first video became, where its second
+                        clip's `A comment carries one video.` stands (ReplyVideo.md:29). */}
+                    <RefusedFileList refusals={refusals} onDismiss={onDismissRefusal} testIdPrefix="comment-edit" />
                     {/* One description for the clip, none for its cover. */}
                     <DescribeCounter
                       subject="the video"
@@ -744,7 +825,7 @@ export function CommentEditView({
                       testId="comment-edit-upload-error"
                     />
                   )}
-                  {refusals.length > 0 && <RefusalList refusals={refusals} onDismiss={onDismissRefusal} />}
+                  <RefusedFileList refusals={refusals} onDismiss={onDismissRefusal} testIdPrefix="comment-edit" />
                   {!wordsAlone && (
                     <DescribeCounter
                       described={describedCount(gallery)}
@@ -771,6 +852,7 @@ export function CommentEditView({
                 fieldErrors={tagErrors}
                 testIdPrefix="comment-edit"
                 edit="comment"
+                locked={busy || locked}
                 onOpenPicker={onOpenTagPicker}
                 node={part(NODE, "tags")}
                 after={withdrawnTags(loadedTags, tags).map((tag) => (
@@ -792,6 +874,7 @@ export function CommentEditView({
                 cap={null}
                 testIdPrefix="comment-edit"
                 edit="comment"
+                locked={busy || locked}
                 pairs="sheet"
                 onOpenPicker={onOpenReferencePicker}
                 node={part(NODE, "references")}
@@ -855,7 +938,10 @@ export function CommentEditView({
                     </span>
                   }
                   action={sensitive ? "Change" : "Mark"}
-                  onAction={() => onSensitiveOpen(true)}
+                  onAction={() => {
+                    reasonTouched.current = false;
+                    onSensitiveOpen(true);
+                  }}
                   testId="comment-edit-open-sensitive"
                   last
                 />
@@ -873,7 +959,7 @@ export function CommentEditView({
             {/* THE GATE: while the bytes the edit took go up, the seal's line
                 over the foot — naming the cover where the edit set one; failed,
                 its fault reading with Retry. */}
-            {settling ? null : faulted > 0 ? (
+            {heldFoot ? null : faulted > 0 ? (
               <UploadStatusLine
                 done={0}
                 total={0}
@@ -903,7 +989,10 @@ export function CommentEditView({
             {/* What the edit would sign, and the way into the detail — or,
                 while the last change settles, the hold's line in its place
                 (CommentEdit.md:161). */}
-            {settling ? (
+            {elsewhere ? (
+              // No registered id: the comment's board draws no such chip (nodes.json).
+              <ElsewhereLine testId="comment-edit-elsewhere" />
+            ) : settling ? (
               <SettlingLine node={part(NODE, "settling")} />
             ) : (
               <ActsFooter
@@ -920,18 +1009,26 @@ export function CommentEditView({
         </>
       )}
 
-      <SensitiveSheet
-        open={sensitiveOpen}
-        reason={sensitiveReason}
-        onDone={(next) => {
-          onSensitive(next.sensitive);
-          onSensitiveReason(next.sensitiveReason);
-          onSensitiveOpen(false);
+      {/* The reason is the sheet's one field, so what changes inside is its typing. */}
+      <div
+        className="contents"
+        onChange={() => {
+          reasonTouched.current = true;
         }}
-        onClose={() => onSensitiveOpen(false)}
-        onHelp={onSensitiveHelp}
-        testIdPrefix="comment-edit"
-      />
+      >
+        <SensitiveSheet
+          open={sensitiveOpen}
+          reason={sensitiveReason}
+          onDone={(next) => {
+            onSensitive(next.sensitive);
+            if (reasonTouched.current) onSensitiveReason(next.sensitiveReason);
+            onSensitiveOpen(false);
+          }}
+          onClose={() => onSensitiveOpen(false)}
+          onHelp={onSensitiveHelp}
+          testIdPrefix="comment-edit"
+        />
+      </div>
 
       <ActsSheet
         open={actsOpen}
@@ -941,29 +1038,6 @@ export function CommentEditView({
         testId="comment-edit-acts-sheet"
       />
     </div>
-  );
-}
-
-/**
- * The files the add control turned away, each with its Remove it — under the
- * pictures, or under the clip a batch's first video became, where its second
- * clip's `A comment carries one video.` stands (ReplyVideo.md:29).
- */
-function RefusalList({
-  refusals,
-  onDismiss,
-}: {
-  refusals: readonly PickRefusal[];
-  onDismiss: (id: string) => void;
-}) {
-  return (
-    <ul data-testid="comment-edit-refusals" className="m-0 flex list-none flex-col gap-2.5 p-0">
-      {refusals.map((one) => (
-        <li key={one.id}>
-          <RefusedFileRow refusal={one} onDismiss={() => onDismiss(one.id)} testIdPrefix="comment-edit" />
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -981,13 +1055,4 @@ function coverThumbState(cover: PickedAsset | null): { progress?: "indeterminate
     default:
       return {};
   }
-}
-
-// Material's `lock`, the 16px cut the board draws beside the licence.
-function LockGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width={16} height={16} fill="currentColor" aria-hidden="true">
-      <path d="M18 8h-1V6a5 5 0 00-10 0v2H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V10a2 2 0 00-2-2zM9 6a3 3 0 016 0v2H9V6zm3 13a2 2 0 110-4 2 2 0 010 4z" />
-    </svg>
-  );
 }

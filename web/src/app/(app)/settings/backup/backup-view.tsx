@@ -27,7 +27,9 @@ import { createBackupManager, type BackupManager, type PreparedBackup } from "@/
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { buttonClassName } from "@/lib/ui/button";
-import { fallbackMessage } from "@/lib/ui/error-messages";
+import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
+import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { dateline } from "@/lib/ui/timestamp";
 import { FormTextField } from "@/lib/ui2/form-fields";
@@ -36,7 +38,7 @@ import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
 import { pillClassName } from "@/lib/ui2/pill-button";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
-import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, TaskPage } from "@/lib/ui2/task-page";
+import { NO_ANSWER, NOT_A_RETRY_LIMIT_LINE, NOT_THROUGH, TaskPage } from "@/lib/ui2/task-page";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
@@ -44,7 +46,6 @@ import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
 /** Enable-late from the retained seed, replace via the current code, or no key here. */
 type BackupMode = "create" | "rekey" | "none";
 
-const WRONG_CODE = "That code doesn't check out.";
 const CODE_LENGTH = "A recovery code is 26 characters.";
 const NO_BACKUP = "There's no backup on the server to replace.";
 
@@ -139,13 +140,20 @@ export function BackupView({
         setFieldLine({ kind: "length", text: CODE_LENGTH });
         break;
       case "wrongCode":
-        setFieldLine({ kind: "wrong", text: WRONG_CODE });
+        setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
         break;
       case "noBackup":
         setFault(NO_BACKUP);
         break;
-      case "refused":
-        setFault(fallbackMessage(result.errors[0].code));
+      // The server answering INTERNAL is the not-through line whichever tier
+      // carried it, never the no-answer one (SettingsBackup.md:29, :31).
+      case "refused": {
+        const { code } = result.errors[0];
+        setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
+        break;
+      }
+      case "failed":
+        setFault(failedCallLine(result.cause));
         break;
       default:
         setFault(NO_ANSWER);
@@ -213,21 +221,31 @@ export function BackupView({
   if (mode === "none") {
     return (
       <TaskPage backHref="/settings" backLabel="Back to settings">
-        <NoticePanel
-          title="Your key isn't on this browser"
-          help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
-          corner="large"
-          testId="settings_backup_no_actor"
-        >
-          <NoticeLine>Making a new code needs the key itself. Your current recovery code keeps working.</NoticeLine>
-          <Link
-            href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
-            data-testid="settings_backup_restore"
-            className={pillClassName({ variant: "inverse", full: true })}
-          >
-            Restore the key
-          </Link>
-        </NoticePanel>
+        <KeyGoneOr gone={<KeyGonePanel corner="large" testId="settings_backup_no_actor" />}>
+          {(noBackup) => (
+            <NoticePanel
+              title="Your key isn't on this browser"
+              help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
+              corner="large"
+              testId="settings_backup_no_actor"
+            >
+              <NoticeLine>
+                {noBackup
+                  ? NO_BACKUP_LINE
+                  : "Making a new code needs the key itself. Your current recovery code keeps working."}
+              </NoticeLine>
+              {!noBackup && (
+                <Link
+                  href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
+                  data-testid="settings_backup_restore"
+                  className={pillClassName({ variant: "inverse", full: true })}
+                >
+                  Restore the key
+                </Link>
+              )}
+            </NoticePanel>
+          )}
+        </KeyGoneOr>
         <h1 className="m-0 mt-6 text-headline-small">A new recovery code</h1>
         <p className="m-0 mt-2 text-body-medium text-on-surface-variant">{replaceLead(madeAt)}</p>
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={HELP_TOPICS.yourKey} />

@@ -21,6 +21,7 @@ import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { byNode } from "@/test/data-node";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { intersectEach, setsPageVisibility } from "@/test/media-env";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { chroniclePage } from "@/test/chronicle";
 import { answersComment, commentsPage, profileComment, settlingComment } from "@/test/profile-comment";
@@ -630,6 +631,10 @@ describe("ProfileComments — the comments view (ProfileComments.md)", () => {
     await waitFor(() => expect(reads.at(-1)).toEqual({ id: "u-ada", after: "k1" }));
     const line = await screen.findByTestId("profile-rows-failed");
     expect(line).toHaveTextContent("Couldn't load more");
+    // ProfileMoreFailed.md:3, :5, :7 — under the rows on screen, `Couldn't load
+    // more, then Retry as an inline action`, quiet, never the error colour.
+    expectQuietMoreFault(line, "profile-rows-retry");
+    expectAfter(screen.getByTestId(byNode("profile.comments.commentCard", "c2")), line);
     serveComments({ k1: { comments: [profileComment("c1")], next: null } });
     fireEvent.click(screen.getByTestId("profile-rows-retry"));
     await waitFor(() => expect(cardIds()).toEqual(["c2", "c1"]));

@@ -71,6 +71,7 @@ describe("AppShell", () => {
   it.each([
     ["/feed", "feed.bottomBar"],
     ["/posts/post-1", "postDetail.bottomBar"],
+    ["/explore", "explore.bottomBar"],
     ["/profile", "profile.bottomBar"],
     ["/u/alice", "profile.bottomBar"],
     // History.md:145: the bar keeps lit the root History was opened from.
@@ -89,7 +90,7 @@ describe("AppShell", () => {
       { store: signedInStore() },
     );
     expect(await screen.findByTestId(byNode(bar))).toBeInTheDocument();
-    for (const slot of ["feedSlot", "composeSlot", "profileSlot"]) {
+    for (const slot of ["feedSlot", "searchSlot", "composeSlot", "walletSlot", "profileSlot"]) {
       expect(screen.getByTestId(byNode(`${bar}.${slot}`))).toBeInTheDocument();
     }
     expect(screen.queryByTestId("bottom-nav")).not.toBeInTheDocument();

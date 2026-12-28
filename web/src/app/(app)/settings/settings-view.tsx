@@ -42,6 +42,7 @@ import { ReplayIntro } from "@/lib/intro/intro-gate";
 import { useHiddenSet } from "@/lib/hidden/provider";
 import { FEED_FILTER_DEFAULT, feedFilterSummary } from "@/lib/feed/feed-filter";
 import { useReaderDefault, writeReaderDefault } from "@/lib/feed/reader-default";
+import { useStageHistory } from "@/lib/compose/stage-history";
 import { useKeptBatch } from "@/lib/stance/kept-batch";
 import { keptOpinions, useKeptPicks } from "@/lib/stance/kept-picks";
 import { useDidntSignRows } from "@/lib/didnt-sign/rows";
@@ -76,9 +77,12 @@ import { PageHeader } from "@/lib/ui/page-header";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { dateline, ladderAge } from "@/lib/ui/timestamp";
 import { TransportError } from "@/lib/ui/transport-error";
+import { HelpDialog, type HelpTopic } from "@/lib/ui2/help-dialog";
+import { HelpDot } from "@/lib/ui2/help-dot";
 import { InlineAction } from "@/lib/ui2/inline-action";
 import { SegmentedFilter } from "@/lib/ui2/segmented-filter";
 import { SettingsGroup, SettingsRow, Switch } from "@/lib/ui2/settings-row";
+import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 import { AlwaysShowConfirm } from "./always-show-confirm";
@@ -102,19 +106,32 @@ import { closeThenFocus, type SignOutStores, useSignOut } from "./use-sign-out";
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
 
-/** The registry's spelling of each stance input's row. */
-const STANCE_ROWS: readonly { mode: StanceInputMode; key: string; label: string; status: string }[] = [
-  // The inverted gesture's hints (copy-voice *Giving an opinion*): a tap opens
-  // the input, a held press signs the small positive default
-  // (`stance-control.tsx` LONG_PRESS_MS).
-  { mode: "pad", key: "pad", label: "The pad", status: "A tap opens it; drift to where it feels right." },
-  { mode: "sliders", key: "sliders", label: "Sliders", status: "One slider per side of the opinion." },
-  { mode: "entry", key: "typed", label: "Typed values", status: "Type both numbers exactly." },
+/**
+ * The registry's spelling of each stance input's row. No second line: what the
+ * three are stands behind the heading's "?" (Settings.md:27, the board).
+ */
+const STANCE_ROWS: readonly { mode: StanceInputMode; key: string; label: string }[] = [
+  { mode: "pad", key: "pad", label: "The pad" },
+  { mode: "sliders", key: "sliders", label: "Sliders" },
+  { mode: "entry", key: "typed", label: "Typed values" },
 ];
 
-/** The one place the shortcut and its price are said together (copy-voice). */
-const STANCE_FOOTNOTE =
-  "A tap opens this, everywhere. Press and hold instead, and a small positive one is signed on the spot.";
+/** The one place the shortcut and its price are said together (copy-voice; `stance-control.tsx` LONG_PRESS_MS). */
+const STANCE_FOOTNOTE = "Press and hold instead, and a small positive one is signed on the spot.";
+
+// The two sections' own "?" (Settings.md:29, :31; copy-voice, *The "?" dialogs*).
+const STANCE_HELP: HelpTopic = {
+  title: "Giving an opinion",
+  paragraphs: [
+    "Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.",
+  ],
+};
+const READING_HELP: HelpTopic = {
+  title: "Reading",
+  paragraphs: [
+    "Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.",
+  ],
+};
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light" },
@@ -386,9 +403,27 @@ export function SettingsView({
 
   // ---------------------------------------------------------------- sign out
 
+  /**
+   * The press whose refused lock may put the switch back. A refusal that comes
+   * late must not turn the flag off behind the reader: that would keep a key
+   * they asked to have cleared. So another press of the switch, `Sign out`,
+   * `Erase everything` and leaving the page each move it on.
+   */
+  const forgetPress = useRef(0);
+  useEffect(
+    () => () => {
+      forgetPress.current += 1;
+    },
+    [],
+  );
+  /** The switch went back on a refused lock; its row says so until its next press (Settings.md:183). */
+  const [forgetRefused, setForgetRefused] = useState(false);
+
   const onForget = async () => {
+    const press = ++forgetPress.current;
     const next = !forget;
     setForget(next);
+    setForgetRefused(false);
     try {
       await store.setEphemeral(next);
     } catch {
@@ -396,16 +431,34 @@ export function SettingsView({
       return;
     }
     // The switch flips with no dialog and never waits on the network
-    // (Settings.md:119): the lock follows behind, best effort — obtained
-    // when on (retried at the next start if it did not arrive), discarded
-    // when off (sign-out-custody §3.4).
+    // (Settings.md:181): the lock follows behind — obtained when on, asked for
+    // again at the next start when no answer came (auth.md "Device lock"),
+    // discarded when off (sign-out-custody §3.4).
     const account = tokens.activeAccountId();
     if (account === null) return;
     try {
-      if (next) await lock.ensureHeld(account);
-      else await lock.discard(account);
+      if (!next) {
+        await lock.discard(account);
+        return;
+      }
+      const answer = await lock.hold(account);
+      if (answer.kind === "held" || answer.fault === "noAnswer") return;
     } catch {
       // the next start retries the hold; a stale server half opens nothing
+      return;
+    }
+    // REFUSED (Settings.md:183): the switch goes back, unless the reader has
+    // moved on since (`forgetPress`) or another account is the active one.
+    if (press !== forgetPress.current || tokens.activeAccountId() !== account) return;
+    setForget(false);
+    setForgetRefused(true);
+    try {
+      await store.setEphemeral(false);
+    } catch {
+      // Still flagged, so the switch reads on.
+      if (press !== forgetPress.current) return;
+      setForget(true);
+      setForgetRefused(false);
     }
   };
 
@@ -418,6 +471,7 @@ export function SettingsView({
    */
   const onEraseEverything = async () => {
     setEraseOpen(false);
+    forgetPress.current += 1;
     signOut.begin();
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
@@ -461,12 +515,7 @@ export function SettingsView({
       <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
         {readFailed && account === null && <TransportError testId="settings-read-failed" />}
 
-        <SettingsGroup
-          bare
-          label="Theme"
-          footnote="Auto follows your device's own setting, and the choice stays on this device."
-          node={node("theme")}
-        >
+        <SettingsGroup bare label="Theme" node={node("theme")}>
           <div>
             <SegmentedFilter
               block
@@ -479,14 +528,18 @@ export function SettingsView({
           </div>
         </SettingsGroup>
 
-        <SettingsGroup label="Giving an opinion" footnote={STANCE_FOOTNOTE} node={node("stance")}>
+        <SettingsGroup
+          label={STANCE_HELP.title}
+          footnote={STANCE_FOOTNOTE}
+          help={<SectionHelp topic={STANCE_HELP} node={node("stance.help")} testId="settings-stance-help" />}
+          node={node("stance")}
+        >
           {STANCE_ROWS.map((row) => (
             <SettingsRow
               key={row.mode}
               name="settings-stance-input"
               selected={stanceMode === row.mode}
               label={row.label}
-              status={row.status}
               onOpen={() => setStanceMode(row.mode)}
               node={node(`stance.${row.key}`)}
             />
@@ -524,8 +577,8 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup
-          label="Reading"
-          footnote="Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device."
+          label={READING_HELP.title}
+          help={<SectionHelp topic={READING_HELP} node={node("reading.help")} testId="settings-reading-help" />}
           node={node("reading")}
         >
           {/* THE ROW IS THE TRIGGER (SettingsReading.jsx): it opens the feed's
@@ -549,7 +602,7 @@ export function SettingsView({
 
         <SettingsGroup
           label="People"
-          footnote="Hiding someone clears your own feed of them. Nothing changes for them, and their profile still opens if you go looking. Your opinions on them still count in your friends' feeds until you walk them back."
+          footnote="Nothing changes for them. Your opinions on them still count in your friends' feeds until you walk them back."
           node={node("people")}
         >
           {/* THE COUNT IS THE HIDDEN SET'S (hidden-actors §5.1). With nobody
@@ -585,7 +638,7 @@ export function SettingsView({
         </SettingsGroup>
 
         {/* THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS DEVICE'S (#141): its own
-            group, because Reading's footnote promises "this device" and this
+            group, because Reading's "?" promises "this device" and this
             does not. One switch, off by default, never a sheet; turning it on
             asks first. */}
         <SettingsGroup label="Sensitive content" node={node("sensitive")}>
@@ -803,10 +856,17 @@ export function SettingsView({
         </SettingsGroup>
 
         <SettingsGroup ariaLabel="Sign out" node={node("leaving")}>
+          {/* Refused, the row stays a switch the reader can press again; the
+              board's is inert only because it is a drawn copy. */}
           <SettingsRow
             checked={forget}
             label="Don't remember this account on this device"
-            status="Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
+            status={
+              forgetRefused
+                ? NOT_A_RETRY_LIMIT_LINE
+                : "Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
+            }
+            statusTone={forgetRefused ? "error" : "quiet"}
             onOpen={() => void onForget()}
             node={node("leaving.forget")}
           />
@@ -814,7 +874,10 @@ export function SettingsView({
             action
             label={signOut.slow ? SIGNING_OUT : "Sign out"}
             busy={signOut.busy}
-            onOpen={() => void signOut.signOut()}
+            onOpen={() => {
+              forgetPress.current += 1;
+              void signOut.signOut();
+            }}
             rowRef={signOutRow}
             node={node("leaving.leave")}
           />
@@ -923,6 +986,33 @@ export function SettingsView({
       />
     </main>
   );
+}
+
+/**
+ * A section heading's "?" and the dialog it opens. Settings alone carries one
+ * beside a heading (Settings.md:25). The dialog stays mounted, so the platform's
+ * own close hands the focus back to the "?" (`help-dialog.tsx`).
+ */
+function SectionHelp({ topic, node: dot, testId }: { topic: HelpTopic; node: DataNode; testId: string }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <HelpDot ariaLabel={topic.title} onOpen={() => setOpen(true)} node={dot} />
+      <HelpDialog open={open} onClose={close} topic={topic} testId={testId} />
+      {open && <BackCloses onBack={close} />}
+    </>
+  );
+}
+
+/**
+ * BACK CLOSES THE DIALOG AND NEVER LEAVES SETTINGS (Settings.md:35), also where
+ * Back is a plain step in the history and no close request: while it is open
+ * the dialog stands one entry above the page, as `install-help.tsx`'s does.
+ */
+function BackCloses({ onBack }: { onBack: () => void }) {
+  useStageHistory({ surface: "settingsHelp", level: 1, onBack, onForward: () => {} });
+  return null;
 }
 
 function SessionRow({

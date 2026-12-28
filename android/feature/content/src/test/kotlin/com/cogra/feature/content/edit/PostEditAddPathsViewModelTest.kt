@@ -5,6 +5,7 @@
 
 package com.cogra.feature.content.edit
 
+import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.MediaAssetView
@@ -27,6 +28,7 @@ import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.faithfulContent
 import com.cogra.domain.testing.fakeUpload
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testPost
 import com.cogra.feature.content.wizard.UploadFailure
@@ -117,6 +119,8 @@ class PostEditAddPathsViewModelTest {
             ScriptedClips(),
             com.cogra.domain.testing.ScriptedSearchRepository(),
             com.cogra.domain.testing.removedMeanwhile(),
+            sealer,
+            signedInSession(),
         )
         vm.start(TEST_POST_ID)
         dispatcher.scheduler.advanceUntilIdle()
@@ -344,7 +348,7 @@ class PostEditAddPathsViewModelTest {
         vm.added("a.jpg")
 
         vm.onSign()
-        dispatcher.scheduler.advanceTimeBy(PostEditViewModel.SLOW_SIGNING_MS + 1)
+        dispatcher.scheduler.advanceTimeBy(SLOW_SIGNING_MS + 1)
         dispatcher.scheduler.runCurrent()
         assertThat(vm.state.value.slow).isTrue()
 

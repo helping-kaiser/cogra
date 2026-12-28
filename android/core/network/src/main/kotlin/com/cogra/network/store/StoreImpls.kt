@@ -350,6 +350,17 @@ class IdentityStoreImpl @Inject constructor(
         account()?.let { store.remove(scoped(it, LOCK_LOST_NOTICE)) }
     }
 
+    // The mark a dead lock's notice leaves behind it, beside the notice's own.
+    override val keyGone: Flow<Boolean> =
+        tokens.tokens.flatMapLatest { pair ->
+            val account = pair?.accountId ?: return@flatMapLatest flowOf(false)
+            store.watch(scoped(account, KEY_GONE)).map { it != null }
+        }
+
+    override suspend fun keepKeyGone() {
+        account()?.let { store.put(scoped(it, KEY_GONE), byteArrayOf(1)) }
+    }
+
     // Follows the active account: a Settings change has to reach controls
     // already composed on another destination, and a sign-in has to bring
     // that account's own choice with it. An unreadable or unknown value
@@ -421,6 +432,7 @@ class IdentityStoreImpl @Inject constructor(
         const val APPLICATION_CARD_PUT_AWAY = "application_card_put_away"
         const val SECURITY_NOTICE = LockCustodyStoreImpl.SECURITY_NOTICE
         const val LOCK_LOST_NOTICE = "lock_lost_notice"
+        const val KEY_GONE = "key_gone"
         const val STANCE_INPUT_MODE = LockCustodyStoreImpl.STANCE_INPUT_MODE
         const val FORGET = "forget_on_sign_out"
         const val HS_PREFIX = "handshake:"

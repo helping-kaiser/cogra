@@ -6,7 +6,6 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
 use api::registry::{self, AppComponent, PublishError, PublishInput, RELEASES_URL};
 use chrono::{DateTime, Utc};
 use postgres_store::registry::RegistryError;
@@ -30,10 +29,6 @@ const APP_VERSIONS: &str = r#"query(
 
 fn at(secs: i64) -> DateTime<Utc> {
     DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
 }
 
 /// Publishes `version` on `components` at `secs`, through the operator's
@@ -84,7 +79,7 @@ fn refusal(response: &Value) -> (String, Value) {
 /// ´claim:releases:the-registry-reads-anonymously´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_reads_without_a_session(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(&rig.pool, &[AppComponent::Web], "0.1.0", 1).await;
 
     let page = read(&rig, json!({ "component": "WEB" })).await;
@@ -99,7 +94,7 @@ async fn app_versions_reads_without_a_session(pool: PgPool) {
 /// ´claim:releases:an-invalid-bearer-still-reads´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_ignores_an_invalid_token(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(&rig.pool, &[AppComponent::Android], "0.1.0", 1).await;
 
     let response = rig
@@ -122,7 +117,7 @@ async fn app_versions_ignores_an_invalid_token(pool: PgPool) {
 /// ´claim:releases:newest-first-by-release-time´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_lists_newest_first(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(&rig.pool, &[AppComponent::Web], "0.9.0", 2).await;
     publish(&rig.pool, &[AppComponent::Web], "0.10.0", 3).await;
     publish(&rig.pool, &[AppComponent::Web], "0.1.0", 1).await;
@@ -138,7 +133,7 @@ async fn app_versions_lists_newest_first(pool: PgPool) {
 /// ´claim:releases:component-narrows´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_narrows_to_one_component(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(
         &rig.pool,
         &[AppComponent::Web, AppComponent::Android],
@@ -170,7 +165,7 @@ async fn app_versions_narrows_to_one_component(pool: PgPool) {
 /// ´claim:releases:the-keyset-walks-both-ways´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_pages_forward_and_back(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for (i, version) in ["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4"]
         .iter()
         .enumerate()
@@ -218,7 +213,7 @@ async fn app_versions_pages_forward_and_back(pool: PgPool) {
 /// ´claim:releases:over-asking-refuses´
 #[sqlx::test(migrations = "../../migrations")]
 async fn app_versions_refuses_more_than_a_hundred(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     for variables in [json!({ "first": 101 }), json!({ "last": 101 })] {
         let refused = rig.gql_raw(None, APP_VERSIONS, variables.clone()).await;
         let (message, code) = refusal(&refused);
@@ -240,7 +235,7 @@ async fn app_versions_refuses_more_than_a_hundred(pool: PgPool) {
 async fn app_versions_refuses_a_malformed_cursor(pool: PgPool) {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD as B64;
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(&rig.pool, &[AppComponent::Web], "0.1.0", 1).await;
     for cursor in [
         "not base64 at all".to_string(),
@@ -264,7 +259,7 @@ async fn app_versions_refuses_a_malformed_cursor(pool: PgPool) {
 /// ´claim:releases:no-credit-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_uncredited_release_reads_an_empty_credit_list(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     publish(&rig.pool, &[AppComponent::Web], "0.1.0", 1).await;
     let credited = Uuid::new_v4();
     registry::run(
@@ -296,7 +291,7 @@ async fn an_uncredited_release_reads_an_empty_credit_list(pool: PgPool) {
 /// ´claim:releases:notes-in-order-and-the-page´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_release_serves_its_notes_in_order_and_its_page(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     registry::run(
         &rig.pool,
         PublishInput {
@@ -327,7 +322,7 @@ async fn a_release_serves_its_notes_in_order_and_its_page(pool: PgPool) {
 /// ´claim:releases:empty-reads-empty´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_empty_registry_reads_an_empty_connection(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let page = read(&rig, json!({ "component": "WEB", "first": 100 })).await;
     assert_eq!(page["edges"], json!([]));
     assert_eq!(page["totalCount"], 0);

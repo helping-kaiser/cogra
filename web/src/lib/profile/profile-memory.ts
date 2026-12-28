@@ -67,6 +67,13 @@ const TOP: ScrollPlace = { offset: 0, anchorId: null, anchorTop: 0 };
 
 let memory: ProfileViewMemory | null = null;
 
+/**
+ * The view as a door in the comments sheet over it left it. The door most taken
+ * there, a comment's author, opens another profile, whose view takes the memory;
+ * this one waits for the thread's own way back.
+ */
+let underThread: ProfileViewMemory | null = null;
+
 /** A handle names one profile whatever its case; the own root is its own route. */
 function routeKey(route: string | null): string | null {
   return route === null ? null : route.toLowerCase();
@@ -114,9 +121,18 @@ export function recallProfileView(
   reader: string | null,
   route: string | null,
   from: string | null,
+  /** Whether this arrival is the way back of a thread over the view. */
+  threadBack = false,
 ): ProfileViewMemory | null {
-  if (memory === null || !sameProfile(memory, reader, route)) return null;
-  return from === null || from === memory.from ? memory : null;
+  const isTheView = (held: ProfileViewMemory | null) =>
+    held !== null && sameProfile(held, reader, route) && (from === null || from === held.from);
+  if (isTheView(memory)) return memory;
+  return threadBack && isTheView(underThread) ? underThread : null;
+}
+
+/** A door in the comments sheet over this profile's view was followed. */
+export function holdProfileUnderThread(reader: string | null, route: string | null): void {
+  underThread = memory !== null && sameProfile(memory, reader, route) ? memory : null;
 }
 
 /**
@@ -131,4 +147,5 @@ export function forgetProfileView(reader: string | null, route: string | null): 
 /** Drop it — a cold start, for a test. */
 export function forgetAllProfileViews(): void {
   memory = null;
+  underThread = null;
 }

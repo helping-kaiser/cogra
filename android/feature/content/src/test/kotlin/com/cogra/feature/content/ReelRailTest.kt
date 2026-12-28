@@ -31,6 +31,7 @@ import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.removal.marked
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.score.Standing
 import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
@@ -241,7 +242,7 @@ class ReelRailTest {
         )
 
         assertThat(shown.clips.map { it.id }).containsExactly("a", "c").inOrder()
-        assertThat(shown.clips.first().removed).isTrue()
+        assertThat(shown.clips.first().payloadRemoved).isTrue()
         assertThat(shown.clips.last().title.value).isEqualTo("Edited c")
     }
 

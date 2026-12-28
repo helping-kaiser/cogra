@@ -14,8 +14,10 @@
 //!
 //! [`config`] reads the choice and refuses the configurations that would mail
 //! the wrong way.
+//! [`letters`] holds the words of the account mails.
 
 pub mod config;
+pub(crate) mod letters;
 pub mod smtp;
 
 use std::future::Future;

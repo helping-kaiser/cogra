@@ -145,3 +145,43 @@ describe("CommentFeedCard's tags-and-references sheet", () => {
     await waitFor(() => expect(reads).toEqual(["c1"]));
   });
 });
+
+// PostDetail.md:75: "a comment card on a list taking its list's own label
+// (jakob 2026-12-15)" — a post its sheets open names the list.
+describe("a post opened through a list's comment card names the list", () => {
+  it.each(["history", "saved", "feed", "tag:alpha"])("through its references: %s", async (host) => {
+    server.use(
+      gqlLink.query("CommentReferences", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            comment: {
+              __typename: "Comment",
+              id: variables.id,
+              references: [
+                {
+                  __typename: "ReferenceClaim",
+                  targetId: "l1-p-salt",
+                  relevance: 0.4,
+                  support: 0.2,
+                  withdrawalCost: 1,
+                  pending: false,
+                  target: {
+                    __typename: "Post",
+                    id: "p-salt",
+                    title: { __typename: "ModeratedText", value: "Salt maps", status: "NORMAL" },
+                    content: { __typename: "ModeratedText", value: "words", status: "NORMAL" },
+                    author: { __typename: "User", handle: "sol" },
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+    mount(host);
+    fireEvent.click(screen.getByTestId(`${host === "tag:alpha" ? "tagPage" : host}.commentCard.tagsLine.counts`));
+    const row = await within(openSheet()).findByTestId(byNode("postDetail.refsSheet.reference", "1"));
+    expect(row.closest("a") ?? row).toHaveAttribute("href", `/posts/p-salt?from=${encodeURIComponent(host)}`);
+  });
+});

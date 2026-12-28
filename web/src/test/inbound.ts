@@ -81,7 +81,7 @@ export function citingRecord(
           id: artifact.id,
           content: { __typename: "ModeratedText", value: artifact.body, status: "NORMAL" },
           removal: null,
-          target: artifact.root === null ? null : { __typename: "Post", id: artifact.root },
+          post: artifact.root === null ? null : { __typename: "Post", id: artifact.root },
         };
   return {
     __typename: "Record",

@@ -12,9 +12,9 @@ ALWAYS postDetail.citedBySheet stands apart from the tags-and-references sheet, 
 
 ALWAYS postDetail.citedBySheet.citation carries the citing artifact's kind mark, postDetail.citedBySheet.citation.mark, its name, postDetail.citedBySheet.citation.name, and the pair its author signed, postDetail.citedBySheet.citation.value, in the reader's reading mode
 
-ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row stays a door, still counted and in its place, GIVEN the citing post or comment was removed, a deleted account's swept one included
+ALWAYS postDetail.citedBySheet.citation.name reads Removed by its author, its mark's tile empty, and the row stays a door, still counted and in its place, GIVEN its author removed the citing post or comment, one swept with an account its own person deleted included
 
-ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal or CoGra removed the citing post or comment
+ALWAYS postDetail.citedBySheet.citation.name reads Removed under the platform's rules in place of Removed by its author, the row otherwise as a removed one stands, GIVEN a passed proposal or CoGra removed the citing post or comment, one swept with an account CoGra ended included
 
 ALWAYS postDetail.citedBySheet.citation.name keeps the citing thing's title or words GIVEN it is a deleted account's and still there
 

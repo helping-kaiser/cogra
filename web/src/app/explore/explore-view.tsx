@@ -92,7 +92,7 @@ import { ContentRow } from "@/lib/ui2/content-row";
 import { FilterFoot, FilterSection, FilterTrigger, OrderSection, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { HelpDot } from "@/lib/ui2/help-dot";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 import { readPostCards, searchPages, searchPostIds } from "@/lib/reel/search-stream";
 import { isStreamClip } from "@/lib/reel/stream-clip";
@@ -118,9 +118,6 @@ export const WHAT_THE_SEARCH_SHOWS = "What the search shows";
 /** The results' "?" and the sheet's (copy-voice, *A "?" is named by the dialog it opens*). */
 export const HOW_SEARCHING_WORKS = "How searching works";
 export const HOW_THE_FILTER_WORKS = "How the filter works";
-
-/** The load-more fault (copy-voice; design digest item 27). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 /** A read with nothing loaded: the house line's noun form (ExploreSearch.md:87; copy-voice, round 25). */
 export const RESULTS_FAULT = "Can't reach the server — results can't load right now.";
@@ -589,7 +586,7 @@ export function ExploreView({
   );
 
   return (
-    <main className="flex w-full flex-1 flex-col">
+    <main className="flex w-full flex-col">
       {/* THE BAND GIVES WAY TO THE FIELD (ExploreSearch.jsx). The field keeps one
           place in the tree in both states, so the typing that takes the screen
           never unmounts the input it is typed into. */}
@@ -650,13 +647,8 @@ export function ExploreView({
             </p>
           )}
           {failed && !pending && (rowCount > 0 ? (
-            <div className="flex items-center gap-3 px-6 pt-1" role="alert">
-              <span className="text-body-medium text-error" data-testid="explore-refine-failed">
-                {COULDNT_LOAD_MORE}
-              </span>
-              <Button testId="explore-retry" variant="text" size="sm" onClick={() => read(asked, filter)}>
-                Retry
-              </Button>
+            <div className="px-5">
+              <MoreFault testId="explore-refine-failed" retryTestId="explore-retry" onRetry={() => read(asked, filter)} />
             </div>
           ) : (
             // ExploreSearch.md:87 — nothing loaded: the house line's noun form
@@ -693,13 +685,8 @@ export function ExploreView({
             </div>
           )}
           {moreFailed && (
-            <div className="flex items-center gap-3 px-6 pt-3" role="alert">
-              <span className="text-body-medium text-error" data-testid="explore-more-failed">
-                {COULDNT_LOAD_MORE}
-              </span>
-              <Button testId="explore-more-retry" variant="text" size="sm" onClick={() => void loadMore()}>
-                Retry
-              </Button>
+            <div className="px-5">
+              <MoreFault testId="explore-more-failed" retryTestId="explore-more-retry" onRetry={() => void loadMore()} />
             </div>
           )}
           {loadingMore && (
@@ -709,11 +696,6 @@ export function ExploreView({
           )}
         </section>
       )}
-
-      {/* A guest's page that ends, at rest and with nothing found, ends with the
-          doors to the legal pages (Explore.md:57, ExploreNone.md:9). No board
-          draws them over results. */}
-      {(!searching || (shownRows && nothing)) && <GuestLegalDoors node={node("legal")} />}
 
       {/* THE APPLY IS SAID ONCE (FeedFilter.jsx; WCAG 4.1.3): Done leaves the
           trigger's new name in a polite region mounted from the start. */}

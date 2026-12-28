@@ -256,6 +256,12 @@ private fun TakenEffect(taken: Boolean, target: StanceTarget, viewModel: StanceV
     }
 }
 
+private fun StanceInputMode.toSurface(): StanceInputSurface = when (this) {
+    StanceInputMode.PAD -> StanceInputSurface.PAD
+    StanceInputMode.SLIDERS -> StanceInputSurface.SLIDERS
+    StanceInputMode.ENTRY -> StanceInputSurface.ENTRY
+}
+
 internal fun TargetStance.toControlState(
     coaching: Boolean,
     inputMode: StanceInputMode,
@@ -280,17 +286,15 @@ internal fun TargetStance.toControlState(
             severance = it.severance,
             // The trigger split's own reading (`isEmptySign`): the landing
             // routes the line exactly as Set routes the ask.
-            empty = isEmptySign(it, standingRecords, standingSevered),
+            // Once the pick is taken, as it read before the sums moved.
+            empty = landedEmpty ?: isEmptySign(it, standingRecords, standingSevered),
         )
     },
     busy = busy,
     failed = failed,
+    refused = refused,
     needsKey = needsKey,
-    inputMode = when (inputMode) {
-        StanceInputMode.PAD -> StanceInputSurface.PAD
-        StanceInputMode.SLIDERS -> StanceInputSurface.SLIDERS
-        StanceInputMode.ENTRY -> StanceInputSurface.ENTRY
-    },
+    inputMode = inputMode.toSurface(),
     severance = severance?.let {
         SeverancePrompt(
             standing = it.quote.standing.toPoint(),
@@ -301,13 +305,19 @@ internal fun TargetStance.toControlState(
             fromPick = it.fromPick,
             working = it.working,
             failed = it.failed,
-            pick = pick.toPoint().takeIf { _ -> it.fromPick },
+            refused = it.refused,
+            pick = it.pick?.toPoint(),
             bundleRecords = it.quote.bundleRecords,
             writeRule = it.writeRule,
         )
     },
     emptySign = emptySign?.let {
-        EmptySignPrompt(working = it.working, failed = it.failed, writeRule = it.writeRule)
+        EmptySignPrompt(
+            working = it.working,
+            failed = it.failed,
+            refused = it.refused,
+            writeRule = it.writeRule,
+        )
     },
     coaching = coaching,
     confirmation = confirmation?.toPoint(),

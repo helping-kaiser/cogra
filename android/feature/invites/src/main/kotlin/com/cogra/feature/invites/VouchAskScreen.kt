@@ -40,7 +40,6 @@ import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.CograButton
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.media.CograAvatar
 import com.cogra.core.designsystem.v2.token.Space
@@ -117,7 +116,6 @@ fun VouchAskScreen(
                     .padding(bottom = Space.x8),
             ) {
                 Landing(landing, padState, approvalPad, onBack, onOpenProfile, onRequireAccount)
-                LegalDoorsFoot(VOUCH_ASK / "legal")
             }
         }
     }

@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { payloadIsRedacted, removalReason, removalWhen } from "./post-media";
+import { payloadIsRedacted, removalReason } from "@/lib/content/body";
+import { removalWhen } from "./post-media";
 
 const NOW = Date.parse("2026-10-28T12:00:00Z");
 const standing = { attachments: [], attachmentsStatus: "NORMAL", moderationStatus: "NORMAL" };
@@ -22,6 +23,12 @@ describe("the node's mark", () => {
   // and the platform's verdict never hides behind the author.
   it("reads a moderation verdict as the platform's rules", () => {
     expect(removalReason(marked("MODERATION"))).toBe("platform");
+  });
+
+  // LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140):
+  // told apart from a proposal's, whose second line would be false.
+  it("reads CoGra's own removal as neither the author's nor a proposal's", () => {
+    expect(removalReason(marked("PLATFORM"))).toBe("cogra");
   });
 
   // The mark is the source, not `moderationStatus` (the packet's item 11): a

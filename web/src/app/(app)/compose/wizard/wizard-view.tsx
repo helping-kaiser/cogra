@@ -28,8 +28,8 @@ import { preparePost } from "@/lib/api/content-api";
 import { fetchDefaultLicense } from "@/lib/api/settings-api";
 import { isPublicDomain } from "@/lib/license";
 import {
-  sealFaultOf,
   sealFaultOfOutcome,
+  sealFaultOfPrepare,
   sealFaultOfResults,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -46,6 +46,7 @@ import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
+import { askUnlandedCitation, refusedTargets, unlandedCitation } from "@/lib/compose/unlanded-citation";
 import { postExpectation } from "@/lib/compose/intent";
 import { snapDimension } from "@/lib/stance/model";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
@@ -82,6 +83,7 @@ import {
 } from "@/lib/compose/draft-store";
 import { fateOf, sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
 import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
 import { findPublishedMatch, publishedOn, type PublishedMatch } from "@/lib/compose/published-match";
@@ -97,7 +99,7 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { PINNED_FLOOR, PINNED_FLOOR_STILL, PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { SealStep, type SealSheet } from "./seal-step";
-import { backFor } from "@/lib/ui/back-origin";
+import { backFor, draftOrigin, postPageHref } from "@/lib/ui/back-origin";
 
 /** A stable empty list, so the preview effect does not re-run on every render. */
 const NO_ASSETS: readonly PickedAsset[] = [];
@@ -191,7 +193,12 @@ export function ComposeWizard({
   // (Restore.md:39; ComposeKeyAbsent.md:17; jakob 2026-12-16, point 20): the
   // restore comes back to this composer's address with `resume=1`, and the
   // draft on the device is taken up at once, step and all, with no offer.
-  const resuming = params.get(RESUME) === "1";
+  // The post the already-published marker opened comes back the same way
+  // (ComposeDetailsReused.md:11), by its arrow and by the browser's own Back,
+  // which finds the entry the marker was followed from (`draft-entry.ts`). Read
+  // at mount: the stages rewind to the entry the composer was opened on.
+  const [backAtDraft] = useState(isDraftEntry);
+  const resuming = params.get(RESUME) === "1" || backAtDraft;
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -498,11 +505,15 @@ export function ComposeWizard({
   // composer shut.
   const draftFound = useEffectEvent((draft: WizardState) => {
     if (resuming) {
+      // The return is spent: a later reload of this address offers the draft as
+      // any opening does. Before the draft's stages push their entries, which
+      // take the address as it stands, so no entry of theirs keeps it.
+      if (params.has(RESUME)) {
+        const rest = new URLSearchParams(params.toString());
+        rest.delete(RESUME);
+        window.history.replaceState(null, "", rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`);
+      }
       adopt(draft);
-      // The return is spent: a later reload of this address offers the draft as any opening does.
-      const rest = new URLSearchParams(params.toString());
-      rest.delete(RESUME);
-      router.replace(rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`, { scroll: false });
     } else {
       setOffered(draft);
     }
@@ -804,7 +815,10 @@ export function ComposeWizard({
     );
     if (graphIds.kind !== "success") {
       setBusy(false);
-      setFault(sealFaultOfOutcome(graphIds));
+      // A cited post or comment nothing answers for never landed: its row says
+      // so before anything is staged (ComposeSeal.md:19; NetworkError.md:57).
+      const dead = unlandedCitation(graphIds, state.references);
+      setFault(dead === null ? sealFaultOfOutcome(graphIds) : { kind: "row", targetId: dead });
       return;
     }
 
@@ -870,8 +884,12 @@ export function ComposeWizard({
       // A refusal at prepare stages nothing, and the seal says it where it
       // stands — on the refused citation's row, or in the commit's place —
       // never by walking the reader back a stage (SealFaultRow.md).
+      const dead = await askUnlandedCitation(
+        (ids) => guard.run(() => fetchGraphIds(client, ids)),
+        refusedTargets(prepared.errors, state.references),
+      );
       setBusy(false);
-      setFault(sealFaultOf(prepared.errors, state.references));
+      setFault(dead === null ? sealFaultOfPrepare(prepared.errors, state.references) : { kind: "row", targetId: dead });
       return;
     }
 
@@ -1358,7 +1376,8 @@ export function ComposeWizard({
           // matching post opens").
           onOpenPublished={(postId) => {
             keep();
-            router.push(`/posts/${postId}`);
+            markDraftEntry();
+            router.push(postPageHref(postId, draftOrigin(params.get("from"))));
           }}
         />
       )}

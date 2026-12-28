@@ -862,3 +862,40 @@ describe("PostCard's names in typed text", () => {
     }
   });
 });
+
+// PostDetail.md:75; design/readme.md, "The post detail's way back names its
+// origin": a cited post opened through a card's sheet names where the card
+// stood, as every other door out of the card does.
+describe("a cited post's door in the card's sheet", () => {
+  const SALT = {
+    ...MIRA,
+    targetId: "l1-salt",
+    target: {
+      __typename: "Post",
+      id: "p-salt",
+      title: moderated("Salt maps"),
+      content: moderated("words"),
+      author: { __typename: "User", handle: "sol" },
+    },
+  };
+  const door = async () => {
+    const row = await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1"));
+    return row.closest("a") ?? row;
+  };
+
+  it.each(["feed", "saved", "history", "profile", "u:ada/saved", "tag:coast/search"])(
+    "names the list a summary card stands on: %s",
+    async (from) => {
+      servedReferences([SALT]);
+      mount(post(tagged()), { doorFrom: from });
+      fireEvent.click(screen.getByTestId("card-topics-counts"));
+      expect(await door()).toHaveAttribute("href", `/posts/p-salt?from=${encodeURIComponent(from)}`);
+    },
+  );
+
+  it("names the post on its own page, the page's own origin carried", async () => {
+    mount(post({ ...tagged(), references: [SALT] }), { variant: "detail", doorFrom: "post:p1:saved" });
+    fireEvent.click(screen.getByTestId("card-topics"));
+    expect(await door()).toHaveAttribute("href", "/posts/p-salt?from=post%3Ap1%3Asaved");
+  });
+});

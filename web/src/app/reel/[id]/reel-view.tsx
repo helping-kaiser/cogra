@@ -64,6 +64,7 @@ import {
 } from "@/lib/ui/row-line";
 import { useCommentCount, useHiddenSet } from "@/lib/hidden/provider";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { useSeenOnOpen } from "@/lib/history/seen-tracker";
 import {
   emptied,
@@ -93,12 +94,11 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
 import { Icon } from "@/lib/ui/icons";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
-  bodyIsSensitive,
   galleryItems,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   veilReason,
   veilSource,
@@ -122,7 +122,8 @@ import { useVeilGate } from "@/lib/ui2/media/veil-gate";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { VideoPlayer } from "@/lib/ui2/media/video-player";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-closed";
+import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { fetchHeldOpinions } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts } from "@/lib/api/references-api";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
@@ -146,7 +147,6 @@ const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 /** The stream's lines (Reel.jsx:126-138; copy-voice, the slice-3 round). */
 export const LAST_CLIP_HERE = "That's the last clip here.";
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 /** The stream with no clip left after a hide — the house empty state (round 73's `emptied`; 29.4). */
 export const NOTHING_HERE_YET = "Nothing here yet.";
 
@@ -367,8 +367,16 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   // WHAT THE DOOR THAT OPENED THE STREAM ASKED (`stream-door.ts`), read as
   // the stream first shows and spent once acted on, so a return from a page
   // the stream opened is a return, never the door again.
-  const [opening] = useState(() => session.pendingOpening);
-  useEffect(() => session.spendOpening(opening), [opening, session]);
+  // A thread the reader closed at this entry is no longer asked for
+  // (`thread-closed.ts`).
+  const [asked] = useState(() => session.pendingOpening);
+  useEffect(() => session.spendOpening(asked), [asked, session]);
+  const closedHere = useThreadClosedHere(clip?.id ?? null);
+  const [opening] = useState(() =>
+    asked !== null && closedHere
+      ? { ...asked, comment: null, reply: false, editing: null }
+      : asked,
+  );
   // THE LANDING AFTER THE READER CREATED THE POST says so on the stream's
   // snackbar, the score in its settling face (Reel.md:13; ComposeLanded.md).
   const { snack, notify, dismiss } = useHostSnack(
@@ -455,16 +463,31 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
   // BACK THROUGH ONE OF THE THREAD'S OWN DOORS, the thread over the stream
   // stands as it was left: its offset, every branch the reader expanded
   // (Reel.md, as ReplyEntry.md:43 has it over the post; `thread-memory.ts`).
-  const [resumedThread] = useState(() =>
-    opening?.comment == null || clip === undefined
-      ? null
-      : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from }),
+  // So does the way back of the guest's ask raised over it (GuestGate.md:35).
+  const [beneathAsk] = useState(() => {
+    const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
+    return sheet?.post.id === clip?.id ? sheet : null;
+  });
+  // The ask's comes first: its address can be the one a return came by.
+  const [resumedThread] = useState(
+    () =>
+      beneathAsk?.thread ??
+      (opening?.comment == null || clip === undefined
+        ? null
+        : recallThread({ reader, postId: clip.id, landOn: opening.comment, from: opening.from })),
   );
   useEffect(() => {
     if (resumedThread !== null) spendThread(resumedThread);
   }, [resumedThread]);
   const [commentsOpen, setCommentsOpen] = useState(
-    () => opening?.comment != null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+    () => opening?.comment != null || beneathAsk !== null || (clip !== undefined && hasHeldReply(reader, clip.id)),
+  );
+  const changeComments = useCallback(
+    (open: boolean) => {
+      setCommentsOpen(open);
+      if (open && clip !== undefined) noteThreadClosed(clip.id, false);
+    },
+    [clip],
   );
   const [menuOpen, setMenuOpen] = useState(false);
   // The post's tags-and-references sheet over the stream (Reel.md:87).
@@ -720,7 +743,7 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
               state={state}
               entrance={moved}
               onRetry={() => session.retry()}
-              onOpenComments={() => setCommentsOpen(true)}
+              onOpenComments={() => changeComments(true)}
               comments={comments}
               onCopied={() => notifyOver(LINK_COPIED)}
               onLocked={(message) => notifyOver(message)}
@@ -762,10 +785,13 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
         // (Reel.md:225).
         node={THREAD_SHEET}
         open={commentsOpen}
-        onOpenChange={setCommentsOpen}
+        onOpenChange={changeComments}
+        onClosed={() => noteThreadClosed(clip.id, true)}
         post={clip}
         store={store}
-        landOn={resumedThread === null ? (opening?.comment ?? null) : null}
+        // The clip's own id is the thread itself, no comment to land on
+        // (`commentsOrigin`): it rises at its top.
+        landOn={resumedThread === null && opening?.comment !== clip.id ? (opening?.comment ?? null) : null}
         resume={resumedThread}
         resumeEdit={opening?.editing ?? null}
         aimReply={opening?.reply === true}

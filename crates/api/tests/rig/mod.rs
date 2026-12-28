@@ -9,6 +9,8 @@
 )]
 
 pub mod pod;
+pub mod rows;
+pub mod service;
 
 use std::sync::{Arc, Mutex};
 
@@ -250,6 +252,44 @@ pub async fn body_json(response: axum::response::Response) -> serde_json::Value 
     serde_json::from_slice(&bytes).expect("json body")
 }
 
+/// The transport-tier code of a refused request.
+pub fn transport_code(response: &serde_json::Value) -> Option<&str> {
+    response["errors"][0]["extensions"]["code"].as_str()
+}
+
+/// Every transport-tier code of a response, empty when it carries no
+/// errors.
+pub fn error_codes(response: &serde_json::Value) -> Vec<String> {
+    response["errors"]
+        .as_array()
+        .map(|errors| {
+            errors
+                .iter()
+                .map(|e| e["extensions"]["code"].as_str().unwrap_or("").to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The user-error codes one mutation's payload answers with.
+pub fn payload_codes(payload: &serde_json::Value) -> Vec<&str> {
+    payload["userErrors"]
+        .as_array()
+        .expect("userErrors")
+        .iter()
+        .map(|e| e["code"].as_str().expect("code"))
+        .collect()
+}
+
+/// Asserts a mutation's payload refused nothing.
+pub fn no_errors(payload: &serde_json::Value) {
+    assert_eq!(
+        payload["userErrors"],
+        serde_json::json!([]),
+        "refused: {payload}"
+    );
+}
+
 /// A device's-eye client of the whole HTTP surface: the router over a
 /// throwaway database, the stand-in behind it for epoch control, and the
 /// inbox the mailer writes to. Every request goes through the real
@@ -263,12 +303,17 @@ pub struct WireRig {
     pub slice_reads: SliceReadLog,
 }
 
-/// The password every `WireRig::seed_member` account logs in with.
+/// The password every seeded member logs in with.
 pub const MEMBER_PASSWORD: &str = "a strong password";
 
 impl WireRig {
     pub fn new(pool: PgPool, rate_limits: RateLimitConfig) -> Self {
         Self::with_ranker(pool, rate_limits, &RankerConfig::default())
+    }
+
+    /// A rig with every rate limit off, for suites about something else.
+    pub fn unlimited(pool: PgPool) -> Self {
+        Self::new(pool, RateLimitConfig::unlimited())
     }
 
     /// A rig whose `feedRanking` relays to the given pod.
@@ -542,6 +587,29 @@ impl WireRig {
                 "the approval leg refused: {approved}"
             );
         }
+    }
+
+    /// The device's two signing legs over one staged write, taken straight
+    /// through the relay rather than the session mutations.
+    pub async fn sign_staged(&self, key: &common::l1::client::ActorKey, staged_id: uuid::Uuid) {
+        let boundary = api::l1::StandInBoundary(self.standin.clone());
+        let write = postgres_store::staged::load(&self.pool, staged_id)
+            .await
+            .expect("loads");
+        let pre = common::l1::proposal::PreSigned::sign(key, write.proposal.clone());
+        let sealed = api::relay::submit_pre_signed(
+            &boundary,
+            &self.pool,
+            staged_id,
+            postgres_store::staged::PreSignedParts::from(&pre),
+        )
+        .await
+        .expect("seals");
+        let host_key = self.standin.host_public_key().await.expect("host key");
+        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
+        api::relay::submit_approval(&boundary, &self.pool, staged_id, witness.approval_signature)
+            .await
+            .expect("relays");
     }
 
     /// One `uploadMedia` multipart request, built to the multipart-request

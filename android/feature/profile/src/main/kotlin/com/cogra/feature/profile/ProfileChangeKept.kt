@@ -146,7 +146,8 @@ data class ProfileChangeKept(
             if (content.feeder != PROFILE_CHANGE_FEEDER || content.version != PROFILE_CHANGE_KEPT_VERSION) return null
             return try {
                 DataInputStream(ByteArrayInputStream(content.data)).use { decode(it) }
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                logUnanswered("a kept change could not be decoded", e)
                 null
             }
         }

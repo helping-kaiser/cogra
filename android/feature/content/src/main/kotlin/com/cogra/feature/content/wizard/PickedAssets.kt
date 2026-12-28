@@ -9,6 +9,7 @@ package com.cogra.feature.content.wizard
 import com.cogra.core.designsystem.v2.compose.PickedPicture
 import com.cogra.core.designsystem.v2.media.CropFraming
 import com.cogra.core.designsystem.v2.media.MediaItem
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.MediaAssetState
 import com.cogra.domain.MediaAssetView
@@ -59,7 +60,7 @@ fun List<PickedAsset>.pickedPictures(
         // A clip's tile says it is a clip. Without this the composer's
         // summary drew a video body as an undated square and read it out
         // as a picture.
-        duration = asset.durationMs?.let { formatDuration(it) },
+        duration = asset.durationMs?.let { formatRunningTime(it) },
     )
 }
 

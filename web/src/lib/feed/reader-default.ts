@@ -10,12 +10,8 @@
 // account under the `cogra.` prefix Settings' erase clears, beside search's
 // committed filter (`search-filter.ts`) — never a `setPreferences` field.
 //
-// Read through `useSyncExternalStore` (React's documented hook for a browser
-// store), so the feed's trigger, the Settings row and search all re-read
-// the moment Done saves — in this tab by the store's own notice, in another
-// by the `storage` event.
-
-import { useSyncExternalStore } from "react";
+// `filter-store.ts` holds how it is kept and read, so the feed's trigger, the
+// Settings row and search all re-read the moment Done saves.
 
 import type { FeedOrder, FeedPeople, FeedPeopleSign } from "./derive";
 import {
@@ -28,12 +24,9 @@ import {
   type FeedFormValue,
   type FeedKindValue,
 } from "./feed-filter";
+import { createFilterStore } from "./filter-store";
 
 const PREFIX = "cogra.feed.default.";
-
-function keyOf(account: string): string {
-  return `${PREFIX}${account}`;
-}
 
 function isOneOf<T extends string>(set: readonly { readonly value: T }[], value: unknown): value is T {
   return set.some((entry) => entry.value === value);
@@ -77,62 +70,28 @@ export function parseReaderDefault(raw: string): FeedFilterValue | null {
   };
 }
 
-// One parsed value per raw string, so `useSyncExternalStore`'s snapshot is
-// stable between reads of the same storage (React requires it).
-const parsedFor = new Map<string, FeedFilterValue | null>();
-
-function snapshotOf(account: string | null): FeedFilterValue {
-  if (account === null || typeof window === "undefined") return FEED_FILTER_DEFAULT;
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(keyOf(account));
-  } catch {
-    return FEED_FILTER_DEFAULT;
-  }
-  if (raw === null) return FEED_FILTER_DEFAULT;
-  if (!parsedFor.has(raw)) parsedFor.set(raw, parseReaderDefault(raw));
-  return parsedFor.get(raw) ?? FEED_FILTER_DEFAULT;
-}
+const store = createFilterStore({
+  prefix: PREFIX,
+  // A guest has no Settings, so nothing is kept for one.
+  keyOf: (account) => (account === null ? null : `${PREFIX}${account}`),
+  parse: parseReaderDefault,
+  fallback: FEED_FILTER_DEFAULT,
+});
 
 /**
  * `account`'s default: theirs where they set one on this device, else
  * CoGra's. A guest has no Settings, so a guest's is always CoGra's.
  */
 export function readReaderDefault(account: string | null): FeedFilterValue {
-  return snapshotOf(account);
+  return store.read(account);
 }
-
-const listeners = new Set<() => void>();
 
 /** Saves `value` as `account`'s default on this device (SettingsReading.md, Done). */
 export function writeReaderDefault(account: string, value: FeedFilterValue): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(keyOf(account), JSON.stringify(value));
-  } catch {
-    // A full or blocked storage keeps nothing; the row reads what stands.
-  }
-  for (const listener of [...listeners]) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(PREFIX)) listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
+  store.write(account, value);
 }
 
 /** The reader's default, kept current as Settings saves it. */
 export function useReaderDefault(account: string | null): FeedFilterValue {
-  return useSyncExternalStore(
-    subscribe,
-    () => snapshotOf(account),
-    // The server renders CoGra's: storage is the browser's.
-    () => FEED_FILTER_DEFAULT,
-  );
+  return store.useValue(account);
 }

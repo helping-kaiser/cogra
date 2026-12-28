@@ -18,7 +18,7 @@
 // handle that may stop reading before the crop's Next encodes it.
 
 import { ANIMATED_GIF, holdBytes } from "@/lib/compose/pick";
-import { isAnimatedGif } from "@/lib/ui2/media/gif";
+import { isAnimatedGif } from "@/lib/media/gif";
 
 /** The crop's line for a file it cannot read as a picture, a video included (AvatarCrop.jsx, copy-voice). */
 export const UNREADABLE_AVATAR = "That file isn't a picture CoGra can read.";

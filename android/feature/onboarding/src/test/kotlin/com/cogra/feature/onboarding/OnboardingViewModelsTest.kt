@@ -223,7 +223,7 @@ class OnboardingViewModelsTest {
         assertThat(vm.state.value.exit).isEqualTo(InviteEntryExit.Join(link, InviterView("inviter")))
     }
 
-    // Imprint.md:23, InviteEntry.md:49: the door the reader left for a legal page is as they left it.
+    // InviteEntry.md:25: the reader who comes back from sign in finds the door as they left it.
     @Test
     fun theSameLinkArrivingAgainKeepsWhatTheReaderTyped() = runTest(dispatcher) {
         onboarding.check = Outcome.Failed(IOException("offline"))

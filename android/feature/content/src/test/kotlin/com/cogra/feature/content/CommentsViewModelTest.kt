@@ -4,9 +4,12 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentPage
 import com.cogra.domain.CommentView
+import com.cogra.domain.FieldStatus
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
+import com.cogra.domain.content.SensitiveMark
 import com.cogra.domain.content.SensitiveReveals
+import com.cogra.domain.content.isRevealed
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingHiddenRepository
@@ -109,6 +112,21 @@ class CommentsViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    /** ShowSensitiveConfirm.md:35 — a comment stays unveiled when its thread is opened again. */
+    @Test
+    fun aCommentUnveiledOnceStaysSoWhereverTheThreadIsOpenedNext() = runTest(dispatcher) {
+        val mark = SensitiveMark(FieldStatus.SENSITIVE, FieldStatus.NORMAL, FieldStatus.NORMAL)
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.reveals.isRevealed("c1", mark)).isFalse()
+        vm.onReveal("c1", mark)
+
+        val openedAgain = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(openedAgain.state.value.reveals.isRevealed("c1", mark)).isTrue()
+        assertThat(openedAgain.state.value.reveals.isRevealed("c2", mark)).isFalse()
     }
 
     /** ReplyEntry.md:35 — signed out, the foot's face is the borrowed view's, read once. */

@@ -30,12 +30,14 @@ import com.cogra.core.designsystem.StancePadMode
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.invites.ApplicationInfo
 import com.cogra.domain.invites.InvitesRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.answeredNo
 import com.cogra.domain.signing.stanceRecord
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.KeptPickStore
@@ -80,6 +82,8 @@ data class ApprovalPadState(
     val pick: StancePair = StancePair.TapDefault,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     val needsKey: Boolean = false,
     val writeRule: Boolean = false,
     val keyAbsent: Boolean = false,
@@ -109,6 +113,7 @@ data class ApprovalPadState(
         },
         busy = busy,
         failed = failed,
+        refused = refused,
         needsKey = needsKey,
         inputMode = when (inputMode) {
             StanceInputMode.PAD -> StanceInputSurface.PAD
@@ -172,6 +177,7 @@ class ApprovalPad(
                     pad = shown,
                     pick = held ?: StancePair.TapDefault,
                     failed = false,
+                    refused = false,
                     writeRule = false,
                     keyAbsent = !keyHere,
                     inputMode = inputMode,
@@ -200,9 +206,9 @@ class ApprovalPad(
                     // The link changed under the ask: the host re-reads it (VouchAskPad.md:27).
                     else -> onOutcome(outcome)
                 }
-                // The stage got no answer: nothing is kept, and the pad's next
+                // The stage did not go through: nothing is kept, and the pad's next
                 // open asks again.
-                Resolved.Fault -> Unit
+                is Resolved.Fault -> Unit
             }
         }
     }
@@ -252,17 +258,25 @@ class ApprovalPad(
     fun dismissEmptySign() = _state.update { if (it.emptySign?.working == true) it else it.copy(emptySign = null) }
 
     private fun sign(pick: StancePair, fromEmptySign: Boolean = false) {
-        if (!fromEmptySign) _state.update { it.copy(busy = true, failed = false, needsKey = false, writeRule = false) }
+        if (!fromEmptySign) {
+            _state.update {
+                it.copy(busy = true, failed = false, refused = false, needsKey = false, writeRule = false)
+            }
+        }
         scope.launch {
             val ended = attempt(pick)
             _state.update { state ->
                 when (ended) {
                     Ended.Taken, Ended.Detoured -> ApprovalPadState(inputMode = state.inputMode)
-                    Ended.Failed -> state.copy(
-                        busy = false,
-                        failed = !fromEmptySign,
-                        emptySign = if (fromEmptySign) EmptySignPrompt(failed = true) else null,
-                    )
+                    Ended.Failed, Ended.Refused -> {
+                        val refused = ended == Ended.Refused
+                        state.copy(
+                            busy = false,
+                            failed = !fromEmptySign,
+                            refused = !fromEmptySign && refused,
+                            emptySign = if (fromEmptySign) EmptySignPrompt(failed = true, refused = refused) else null,
+                        )
+                    }
                     Ended.NeedsKey -> state.copy(busy = false, needsKey = true, keyAbsent = true, emptySign = null)
                     Ended.WriteRule -> state.copy(busy = false, writeRule = true, emptySign = null)
                 }
@@ -270,7 +284,8 @@ class ApprovalPad(
         }
     }
 
-    private enum class Ended { Taken, Detoured, Failed, NeedsKey, WriteRule }
+    /** `Failed` got no answer; `Refused` was answered, by a refusal or a fault (ApprovePad.md:61, :63). */
+    private enum class Ended { Taken, Detoured, Failed, Refused, NeedsKey, WriteRule }
 
     private suspend fun attempt(pick: StancePair): Ended {
         if (approvalLanded) return resumeSigning(pick)
@@ -282,7 +297,7 @@ class ApprovalPad(
                 onOutcome(resolved.outcome)
                 return Ended.Detoured
             }
-            Resolved.Fault -> return Ended.Failed
+            is Resolved.Fault -> return if (resolved.answered) Ended.Refused else Ended.Failed
         }
         // A row without the applicant's node has no key attached, and
         // nothing approvable to bind a vouch to.
@@ -291,9 +306,10 @@ class ApprovalPad(
         // priced approval: without the key the approval must not land only to
         // strand the unsigned vouch.
         if (identity.actorSeed() == null) return Ended.NeedsKey
-        val prepared = when (val outcome = invites.approveApplication(application.id, pick.pDirected, pick.pInterest)) {
-            is Outcome.Success -> outcome.value
-            is Outcome.Refused -> return if (isWriteRule(outcome.errors)) Ended.WriteRule else Ended.Failed
+        val approval = invites.approveApplication(application.id, pick.pDirected, pick.pInterest).faultAsAnswer()
+        val prepared = when (approval) {
+            is Outcome.Success -> approval.value
+            is Outcome.Refused -> return if (isWriteRule(approval.errors)) Ended.WriteRule else Ended.Refused
             is Outcome.Failed -> return Ended.Failed
         }
         approvalLanded = true
@@ -329,7 +345,11 @@ class ApprovalPad(
             return Ended.Taken
         }
         val refusal = results.filterIsInstance<WriteResult.Refused>().flatMap { it.errors }
-        return if (isWriteRule(refusal)) Ended.WriteRule else Ended.Failed
+        return when {
+            isWriteRule(refusal) -> Ended.WriteRule
+            results.answeredNo() -> Ended.Refused
+            else -> Ended.Failed
+        }
     }
 
     private sealed interface Resolved {
@@ -337,14 +357,15 @@ class ApprovalPad(
 
         data class Detour(val outcome: ApprovalOutcome) : Resolved
 
-        data object Fault : Resolved
+        /** Nothing was staged; [answered] where the server said so. */
+        data class Fault(val answered: Boolean) : Resolved
     }
 
     /** The row the approval binds to: the queued one, or the asker the ask link stages (once). */
     private suspend fun resolve(): Resolved {
         staged?.let { return detourIfUnready(it) }
-        val askLink = (source as? ApprovalSource.Ask)?.askLinkId ?: return Resolved.Fault
-        return when (val outcome = invites.stageApplicant(askLink)) {
+        val askLink = (source as? ApprovalSource.Ask)?.askLinkId ?: return Resolved.Fault(answered = false)
+        return when (val outcome = invites.stageApplicant(askLink).faultAsAnswer()) {
             is Outcome.Success -> {
                 staged = outcome.value
                 detourIfUnready(outcome.value)
@@ -352,9 +373,9 @@ class ApprovalPad(
             is Outcome.Refused -> if (outcome.errors.any { it.code == ErrorCode.ASK_LINK_UNUSABLE }) {
                 Resolved.Detour(ApprovalOutcome.Unusable)
             } else {
-                Resolved.Fault
+                Resolved.Fault(answered = true)
             }
-            is Outcome.Failed -> Resolved.Fault
+            is Outcome.Failed -> Resolved.Fault(answered = false)
         }
     }
 

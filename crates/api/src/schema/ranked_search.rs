@@ -39,7 +39,7 @@
 use std::collections::{HashMap, HashSet};
 
 use async_graphql::connection::Edge;
-use async_graphql::{Context, Enum, ErrorExtensions};
+use async_graphql::{Context, Enum};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use common::hashtag_uuid;
@@ -51,8 +51,8 @@ use postgres_store::search::{
 use postgres_store::{PgPool, auth as store, mirror, slice};
 use uuid::Uuid;
 
-use super::query::bad_input;
-use super::types::{SearchConnection, SearchConnectionFields, SearchEdgeFields};
+use super::refusal::{bad_input, internal};
+use super::types::{SearchConnection, SearchConnectionFields, SearchEdgeFields, trim_page};
 use crate::ranker_pod::{
     PodError, PodSearchRanking, RankSearchVariables, RankerClient,
     SearchFriendAuthorReorder as FriendAuthorReorder, SearchRankParams as RankParams,
@@ -68,10 +68,6 @@ pub enum ReadOrder {
     /// Newest first, viewer-independent.
     #[default]
     Newest,
-}
-
-fn internal(message: impl Into<String>) -> async_graphql::Error {
-    async_graphql::Error::new(message).extend_with(|_, e| e.set("code", "INTERNAL"))
 }
 
 fn storage(e: impl std::fmt::Display) -> async_graphql::Error {
@@ -342,19 +338,7 @@ pub async fn page(
         }
     }
 
-    let has_more = rows.len() >= take;
-    if has_more {
-        if backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if backward {
-        (has_more, cursor.is_some())
-    } else {
-        (cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) = trim_page(&mut rows, limit, backward, cursor.is_some());
 
     let mut placed: HashMap<Uuid, (RankedCursor, Option<f64>)> = rows
         .iter()

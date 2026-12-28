@@ -31,15 +31,12 @@
    settings packet): `title`, `body` and the way on `onward`, as
    `ChangeEmailLinked` names them. The `landing` chip changes their words and
    draws no element twice, so nothing is keyed. */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
-   screen's bottom. */
 export const NODE = "changeEmail";
 export const PROPS = { landing: { editor: "enum", options: ["pending", "dead"], default: "pending" } };
 export const VALS = `signedOutTitle: this.props.landing === "dead" ? "This link doesn't work anymore" : "Sign in to finish the change", signedOutBody: this.props.landing === "dead" ? "The change it belonged to may have run out, been canceled or already happened." : "This link confirms sol@ferreira.studio as your new address."`;
 
 export function Screen() {
   return (
-    <>
     <div
       style={{
         flex: 1,
@@ -84,7 +81,5 @@ export function Screen() {
         <Button variant="text" node="onward">Sign in</Button>
       </div>
     </div>
-    <LegalDoors style={{ padding: "0 24px 32px" }} />
-    </>
   );
 }

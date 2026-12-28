@@ -32,7 +32,7 @@ import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
-import { payloadIsRedacted } from "@/lib/ui/post-media";
+import { payloadIsRedacted } from "@/lib/content/body";
 import { useNarrowShare } from "@/lib/ui/narrow-share";
 import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { useShareCapable } from "@/lib/ui/share-button";
@@ -93,7 +93,10 @@ export function PostMenuHost({
   counts,
   editFrom = null,
 }: {
-  /** The host's origin token, which its Edit row carries (`postMenuItems` `editFrom`). */
+  /**
+   * The host's origin token, which its Edit row carries (`postMenuItems`
+   * `editFrom`) and its Cited by sheet's rows with it (PostDetail.md:75).
+   */
   editFrom?: string | null;
   /** The readings' counts the host holds, which its two rows then read (`postMenuItems`). */
   counts?: { readonly opinions: number | null; readonly citedBy: number | null };
@@ -293,6 +296,7 @@ export function PostMenuHost({
           onClose={() => setCitedBy(null)}
           artifacts={citedBy.artifacts}
           node={CITED_BY_SHEET}
+          from={editFrom}
           testId={`${testId}-cited-by-sheet`}
         />
       )}

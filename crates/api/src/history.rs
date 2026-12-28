@@ -12,10 +12,10 @@
 
 use std::collections::HashSet;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
 use postgres_store::history::{HistoryCursor, HistoryMatchCursor};
 use uuid::Uuid;
+
+use crate::cursor::{decode_instant, decode_sectioned, encode_instant, encode_sectioned};
 
 /// The most ids one `markSeen` call carries: the page budget
 /// (api-spec.md "Pagination"), so a flush never outgrows the page that
@@ -56,26 +56,16 @@ pub fn first_seeings(ids: &[Uuid]) -> Vec<Uuid> {
 
 /// A cursor as the wire carries it: opaque per the Relay spec.
 pub fn encode_cursor(cursor: HistoryCursor) -> String {
-    B64.encode(format!(
-        "history:{}:{}",
-        cursor.first_seen_at.timestamp_micros(),
-        cursor.content_id
-    ))
+    encode_instant("history", cursor.first_seen_at, cursor.content_id)
 }
 
 /// A wire cursor back to its position; None for anything this list did
 /// not issue.
 pub fn decode_cursor(cursor: &str) -> Option<HistoryCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("history"), Some(micros), Some(id), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
+    let (first_seen_at, content_id) = decode_instant("history", cursor)?;
     Some(HistoryCursor {
-        first_seen_at: chrono::DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        content_id: Uuid::parse_str(id).ok()?,
+        first_seen_at,
+        content_id,
     })
 }
 
@@ -83,41 +73,33 @@ pub fn decode_cursor(cursor: &str) -> Option<HistoryCursor> {
 /// it from ever passing for a plain list's: a page narrowed by a query
 /// and one that is not are two orders.
 pub fn encode_match_cursor(cursor: HistoryMatchCursor) -> String {
-    B64.encode(format!(
-        "historyq:{}:{}:{}",
+    encode_sectioned(
+        "historyq",
         cursor.section,
-        cursor.first_seen_at.timestamp_micros(),
-        cursor.content_id
-    ))
+        cursor.first_seen_at,
+        cursor.content_id,
+    )
 }
 
 /// A narrowed list's wire cursor back to its position; None for anything
 /// a narrowed History read did not issue.
 pub fn decode_match_cursor(cursor: &str) -> Option<HistoryMatchCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("historyq"), Some(section), Some(micros), Some(id), None) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return None;
-    };
-    let section: i32 = section.parse().ok()?;
+    let (section, first_seen_at, content_id) = decode_sectioned("historyq", cursor)?;
     if !(0..postgres_store::search::SECTIONS).contains(&section) {
         return None;
     }
     Some(HistoryMatchCursor {
         section,
-        first_seen_at: chrono::DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        content_id: Uuid::parse_str(id).ok()?,
+        first_seen_at,
+        content_id,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+
     use super::*;
 
     /// A repeat inside one batch keeps the id's first position, so a batch cannot move a thing it already holds.

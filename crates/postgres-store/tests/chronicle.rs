@@ -12,40 +12,23 @@ use common::l1::handshake::{
 };
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{self, ChronicleEntry, ContentCursor, LandingOrder, Listing};
-use postgres_store::{genesis, mirror};
+use postgres_store::mirror;
 use sqlx::PgPool;
 use uuid::Uuid;
+
+mod support;
+use support::{actor, at};
 
 type Timestamp = chrono::DateTime<chrono::Utc>;
 
 /// The author's L1 address, as the mirror's records carry it.
 const ALICE: &str = "alice";
 
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
 fn order(epoch: i64, position: i64) -> LandingOrder {
     LandingOrder {
         landed_epoch: epoch,
         position,
     }
-}
-
-async fn actor(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor row");
-    id
 }
 
 fn act(seq: u64, family: Family) -> ActId {

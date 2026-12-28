@@ -20,6 +20,9 @@
 //   until `Got it`, across leaving the feed and an app restart), in the
 //   account's own slot, and shows only while that account is the active one,
 //   so another account signing in here is never told its lock was lost.
+//   Where the account's only key went with the lock, ONE FACT STAYS after
+//   `Got it`, that it is gone, for Your key to say (FeedLockLost.md:41,
+//   YourKeyAbsent.md:31).
 
 package com.cogra.domain.identity
 
@@ -77,6 +80,17 @@ class SecurityNotices @Inject constructor(
             pair?.accountId?.takeUnless { it in dismissed }?.let { account -> kept || account in held } == true
         }
 
+    private val keyGoneUnkept = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Whether this device was told that the active account's only key is gone,
+     * the notice that said it put away (FeedLockLost.md:41).
+     */
+    val keyGone: Flow<Boolean> =
+        combine(identity.keyGone.catch { emit(false) }, keyGoneUnkept, tokens.tokens) { kept, held, pair ->
+            pair?.accountId?.let { account -> kept || account in held } == true
+        }
+
     /** Keeps [detectedAt] for [account], the account the sign-in belongs to. Never throws. */
     suspend fun post(detectedAt: Instant, account: String) {
         dismissedHere.update { it - account }
@@ -97,9 +111,15 @@ class SecurityNotices @Inject constructor(
         attempt { identity.keepLockLostNotice(account) } ?: lockLostUnkept.update { it + account }
     }
 
-    /** `Got it`: the active account's dead-lock notice goes for good; another account's stays kept. Never throws. */
-    suspend fun dismissLockLost() {
+    /**
+     * `Got it`: the active account's dead-lock notice goes for good; another
+     * account's stays kept. [onlyKeyGone]: the notice said that the account's
+     * only key is gone, which stays known here. Never throws.
+     */
+    suspend fun dismissLockLost(onlyKeyGone: Boolean = false) {
         val active = tokens.current()?.accountId ?: return
+        // The fact first: a process that dies between the two still knows it.
+        if (onlyKeyGone) attempt { identity.keepKeyGone() } ?: keyGoneUnkept.update { it + active }
         lockLostUnkept.update { it - active }
         attempt { identity.dropLockLostNotice() } ?: lockLostDismissedHere.update { it + active }
     }

@@ -18,8 +18,17 @@
    line in place; offline is `NetworkError`'s.
 
    REGISTERED under the `yourKey` prefix (round 28), `SettingsBackup`'s names
-   for the same secret asked: `body`, the proof `current`, `commit`. */
+   for the same secret asked: `body`, the proof `current`, `commit`.
+
+   NO BACKUP ON THE SERVER is the `fault` chip's `no-backup` (jakob
+   2026-12-23, M14; `YourKeyGate.md:45`), `ChangeEmail`'s chip for a form's
+   refused press: the field keeps what was typed and
+   `There's no backup on the server to open.` stands above the live `Show my
+   key`, on no field, registered `fault`, `SignInError`'s name for the line
+   above a commit. */
 export const NODE = "yourKey";
+export const PROPS = { fault: { editor: "enum", options: ["none", "no-backup"], default: "none" } };
+export const VALS = `restShown: this.props.fault === "none" ? "block" : "none", noBackupShown: this.props.fault === "no-backup" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -39,20 +48,44 @@ export function Screen() {
           On this browser your key is sealed inside its backup.
         </p>
 
-        <div style={{ marginTop: 32 }}>
-          <TextField
-            id="your-key-gate-code"
-            label="Current recovery code"
-            mono
-            enterKeyHint="go"
-            placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
-            value=""
-            node="current"
-          />
+        <div style={{ display: "{{restShown}}" }}>
+          <div style={{ marginTop: 32 }}>
+            <TextField
+              id="your-key-gate-code"
+              label="Current recovery code"
+              mono
+              enterKeyHint="go"
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
+              value=""
+              node="current"
+            />
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <WaitingCommit id="your-key-gate" label="Show my key" reason="Waiting for your recovery code" node="commit" />
+          </div>
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <WaitingCommit id="your-key-gate" label="Show my key" reason="Waiting for your recovery code" node="commit" />
+        <div style={{ display: "{{noBackupShown}}" }} data-node-chip="fault" data-node-key="no-backup">
+          <div style={{ marginTop: 32 }}>
+            <TextField
+              id="your-key-gate-code-no-backup"
+              label="Current recovery code"
+              mono
+              enterKeyHint="go"
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
+              value="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G"
+              node="current"
+            />
+          </div>
+
+          <div style={{ marginTop: 16 }} data-node="fault">
+            <TransportError message="There's no backup on the server to open." />
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <WaitingCommit id="your-key-gate-no-backup" label="Show my key" waiting={false} node="commit" />
+          </div>
         </div>
       </div>
     </>

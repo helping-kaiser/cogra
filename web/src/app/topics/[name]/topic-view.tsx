@@ -37,11 +37,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
+import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import type { PostView } from "@/lib/api/content-api";
 import type { Removal } from "@/lib/api/removal-api";
 import { readCommittedFeedFilter } from "@/lib/feed/committed-filter";
 import { admitsRemoved } from "@/lib/feed/feed-predicates";
 import { readReaderDefault } from "@/lib/feed/reader-default";
+import { sheetBeneathAsk, useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import { openStream } from "@/lib/reel/stream-session";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -69,11 +73,11 @@ import { TaggedRow } from "@/lib/ui/tagged-row";
 import { TransportError } from "@/lib/ui/transport-error";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { HelpDot } from "@/lib/ui2/help-dot";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { menuSheetNodes } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { QuietNote } from "@/lib/ui2/quiet-note";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
 /** The page's registered prefix (nodes.json `TagPage`, round 60). */
 const NODE = "tagPage";
@@ -110,7 +114,16 @@ export const TAG_LEFT_OUT_HELP = [
  */
 type TagRead = HashtagDetail & { readonly leftOut: number };
 
-export function TopicView({ name, from = null }: { name: string; from?: string | null }) {
+export function TopicView({
+  name,
+  from = null,
+  thread = null,
+}: {
+  name: string;
+  from?: string | null;
+  /** The thread the address names, on the way back to it over this list. */
+  thread?: NamedThread | null;
+}) {
   const client = useApolloClient();
   const host = useScrollHost();
   const phase = useAuthPhase();
@@ -119,11 +132,24 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // BACK FROM THE STREAM LANDS WHERE THE READER WAS (Reel.md:113): the page as
   // it stood when its clip opened the stream, and the place (`origin-memory.ts`)
   // — this tag's page, opened from the same origin.
-  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host);
+  // So does the way back of a door followed in the thread over it (PostDetail.md:77).
+  //
+  // EVERY DOOR OUT OF THE PAGE NAMES IT AND THE ORIGIN IT WAS OPENED WITH
+  // (`tagOrigin`, the chain; jakob 2026-11-10, grandfathered): what it opens
+  // reads `Back to #<thattag>` (readme §13's origin-noun tables) and keeps lit
+  // the root this page was itself opened from — the feed's, Explore's or the
+  // profile's.
+  const doorFrom = tagOrigin(name, from);
+  const doorQuery = `?from=${encodeURIComponent(doorFrom)}`;
+  const arrival = useThreadArrival(reader, (list) => list === doorFrom, thread);
+  const origin = useOriginPlace<TagRead>(`tag:${name}:${from ?? ""}`, reader, host, arrival !== null);
   const returned = origin.returned;
   const [hashtag, setHashtag] = useState<TagRead | null>(returned);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loading, setLoading] = useState(returned === null);
+  // The unreachable page's own Retry: its fault stands until the read is late.
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
   const [notFound, setNotFound] = useState(false);
   // THE PAGE'S ONE SNACKBAR (`tagPage.snackbar`, TagPageHidden): a card's
   // copied link and every aftermath of a card's menu — a hide's Undo, a save.
@@ -132,6 +158,16 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // menu every host shares, its sheet `tagPage.menuSheet`.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // THE THREAD A POST CARD'S COUNT RAISES (graph.json TagPage, `comment count`),
+  // over this page as over the feed. The way back of the guest's ask raised over
+  // it brings it too (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  const raised = useThreadOverList(reader, doorFrom, beneathAsk === null ? arrival : null, () =>
+    (returned?.taggedContent ?? []).map(({ node }) => node),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
+  const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
 
   // THE FEED'S FILTER, AS THE FEED OPENS WITH IT: the one committed in the
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
@@ -140,6 +176,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     void fetchHashtagDetail(client, name).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       if (outcome.kind !== "success") {
         // hashtag stays null; the transport-fault branch below reads
         // exactly that, distinguished from notFound by the flag.
@@ -190,20 +227,13 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
       ),
     [hashtag],
   );
-  useSeenTracker({ root: host, list: listRef, ids: seenIds });
+  useSeenTracker({ root: host, list: listRef, ids: seenIds, suspended: commentsOpen });
 
   // THE BACK ARROW NAMES THE LIST THE PAGE WAS OPENED FROM (the origin-naming
   // table; History.md:57: `Back to History`; Explore mid-query, `Back to the
   // search`), and Explore when nothing is behind it (TagPage.md:53: a shared
   // URL reads `Back to Explore`).
   const back = backFor(from, EXPLORE_COLD);
-  // EVERY DOOR OUT OF THE PAGE NAMES IT AND THE ORIGIN IT WAS OPENED WITH
-  // (`tagOrigin`, the chain; jakob 2026-11-10, grandfathered): what it opens
-  // reads `Back to #<thattag>` (readme §13's origin-noun tables) and keeps lit
-  // the root this page was itself opened from — the feed's, Explore's or the
-  // profile's.
-  const doorFrom = tagOrigin(name, from);
-  const doorQuery = `?from=${encodeURIComponent(doorFrom)}`;
   // THE TITLE IS THE TAG, HASH AND ALL (TagPage.md:3) — the name the read
   // answers once there is one, the name asked for until then and on the two
   // pages that answer no (TagPage.jsx: "keep the asked for name"). Only the
@@ -221,16 +251,17 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   // IT SHRINKS TO FIT (TagPage.md:9-11, round 66): the profile head's
   // two-line rule (`useNameFit`) with the heading's 12px floor.
   const [holdName, nameFit] = useNameFit<HTMLParagraphElement>(`#${hashtag?.name.value ?? ""}`, TAG_NAME_FLOOR);
-  /** Back from a legal page finds this one as it stood (TagPage.md:123). */
-  const holdPlace = () => {
+  // Back from a legal page the guest's ask opened finds this one as it stood
+  // (GuestGate.md:35).
+  useHoldBeneathAsk(() => {
     if (hashtag !== null) origin.hold(hashtag);
-  };
+  });
   // THE TOPIC PAGE COLLAPSES (design/readme.md §4, "Browse collapses, task
   // pins": the topic page is in the Collapses column, and on web the
   // collapsing surfaces adopt `CollapsingTop`). FLUSH: what stands under the
   // header — the full name, the topic's row, the not-found and failed states —
   // keeps its own top, as before.
-  const header = (title: string, named: boolean, doorsOnTop: boolean) => (
+  const header = (title: string, named: boolean) => (
     <CollapsingTop flush>
       <PageHeader
         title={title}
@@ -242,18 +273,14 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
         titleRef={named ? holdTitle : undefined}
         titleSelectable={named}
       />
-      {/* The list never ends, so a guest's doors to the legal pages are the last
-          line of the collapsing top (TagPage.md:121; jakob 2026-12-23, D). A page
-          with no list to run on ends with them instead. */}
-      {doorsOnTop && <GuestLegalDoors node={{ path: `${NODE}.legal` }} place="top" onLeave={holdPlace} />}
     </CollapsingTop>
   );
   const asked = `#${name}`;
 
-  if (loading) {
+  if (loading || retryLate) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
-        {header(asked, false, true)}
+        {header(asked, false)}
         <p className="px-6 py-2">Loading…</p>
       </main>
     );
@@ -263,22 +290,22 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     // THE ANSWER NO (TagPage.md:71-73): the not-found family's EmptyState in
     // the page's place — never the failure voice, never a Retry, no row.
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-        {header(asked, false, false)}
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+        {header(asked, false)}
         <div className="px-6 py-2">
           <EmptyState title={TAG_NOT_FOUND} testId="topic-not-found" />
         </div>
-        <GuestLegalDoors />
       </main>
     );
   }
 
   if (hashtag === null) {
     // THE FIRST READ GOT NO ANSWER (TagPage.md:67): the house line's noun
-    // form in the page's place, over an outlined Retry leading the column.
+    // form in the page's place, over an outlined Retry leading the column. A
+    // press leaves it standing until the read is 200ms late (TagPage.md:121).
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-        {header(asked, false, false)}
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+        {header(asked, false)}
         <div className="flex flex-col items-start gap-3 px-6 py-4">
           <TransportError testId="topic-transport-error" message={TAG_UNREACHABLE} />
           <Button
@@ -286,14 +313,14 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
             variant="outline"
             size="sm"
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh();
             }}
           >
             Retry
           </Button>
         </div>
-        <GuestLegalDoors />
       </main>
     );
   }
@@ -301,7 +328,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
   const tagName = hashtag.name.value;
   // Nothing stands in the list because the filter left every tagged thing
   // out, not because nothing carries the tag (TagPage.md:65).
-  const empty = hashtag.taggedContent.length === 0;
   const onlyRemoved = hashtag.taggedContent.length === 0 && hashtag.leftOut > 0;
   const leftOutLine = (className: string) => (
     <div className={className} data-testid={`${NODE}.leftOut`}>
@@ -344,8 +370,8 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
     );
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
-      {header(`#${tagName ?? ""}`, true, !empty)}
+    <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
+      {header(`#${tagName ?? ""}`, true)}
       {/* PRINT ONLY (TagPage.jsx `TagFullName`): the header's title already
           speaks the whole name, so the heading is hidden from the
           accessibility tree; title-large, wrapping at its hyphens and
@@ -391,7 +417,7 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           />
         </div>
       )}
-      {empty && (
+      {hashtag.taggedContent.length === 0 && (
         // `tagPage.empty` is the empty state's own box (EmptyState.jsx); the
         // board's 4px 24px 0 wrapper around it is the page's, unregistered
         // (TagPageEmpty.jsx). When every tagged thing is removed and the
@@ -448,7 +474,11 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
                       stanceTestId={`topic-stance-${node.id}`}
                       node={{ path: `${NODE}.card`, key: node.id }}
                       attach
-                      comments={node.comments.totalCount}
+                      comments={liveComments?.id === node.id ? liveComments.total : node.comments.totalCount}
+                      onOpenComments={() => {
+                        setCommentsPost(node);
+                        setCommentsOpen(true);
+                      }}
                       onLinkCopied={() => notify(LINK_COPIED)}
                       onOpenMenu={() => {
                         setMenuPost(node);
@@ -497,8 +527,6 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           feed's Removed is off and the read left something out, with the "?"
           at its end opening the reason. */}
       {hashtag.leftOut > 0 && !onlyRemoved && leftOutLine("flex items-center gap-2 px-4 pt-1")}
-      {/* TagPageEmpty.md:15. */}
-      {empty && <GuestLegalDoors node={{ path: `${NODE}.legal` }} padding="pt-6 pb-2" onLeave={holdPlace} />}
       {helpOpen && (
         <DialogSurface
           title={TAG_LEFT_OUT_HELP_TITLE}
@@ -547,6 +575,20 @@ export function TopicView({ name, from = null }: { name: string; from?: string |
           )
         }
       />
+      {commentsPost !== null && (
+        <CommentsSheet
+          open={commentsOpen}
+          onOpenChange={setCommentsOpen}
+          post={commentsPost}
+          onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
+          // Its doors come back to it, over this page.
+          from={doorFrom}
+          overList
+          holdList={() => origin.hold(hashtag, true)}
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
+        />
+      )}
     </main>
   );
 }

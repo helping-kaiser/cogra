@@ -74,7 +74,7 @@ class CredentialSubpagesTest {
         assertThat(vm.state.value.waiting).isTrue()
         vm.onNew("x")
         assertThat(vm.state.value.waiting).isTrue()
-        // ChangePassword.md:45-47 — Repeat password is the third.
+        // ChangePassword.md:55-57 — Repeat password is the third.
         vm.onConfirm("x")
         assertThat(vm.state.value.waiting).isFalse()
     }

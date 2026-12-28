@@ -389,6 +389,19 @@ class MediaComponentsTest {
         compose.onNodeWithTag("postDetail.card.removalMark.when").assertTextEquals("20d")
     }
 
+    /** LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140): one second line for every cause, none named. */
+    @Test
+    fun cograsMarkCarriesItsOwnSecondLineAndTheRemovalsDate() {
+        val mark = DataNode("postDetail.card.removalMark")
+        compose.setContent {
+            Cogra2PreviewTheme { RemovedPlaceholder(RemovalReason.Cogra, timestamp = "2d", node = mark) }
+        }
+
+        compose.onNodeWithTag("postDetail.card.removalMark.line").assertTextEquals("Removed under the platform's rules")
+        compose.onNodeWithTag("postDetail.card.removalMark.detail").assertTextEquals("CoGra removed it.")
+        compose.onNodeWithTag("postDetail.card.removalMark.when").assertTextEquals("2d")
+    }
+
     /** ProfileDeleted.md:19: the deleted account's mark keeps its own second line. */
     @Test
     fun theDeletedAccountsMarkKeepsItsSecondLine() {

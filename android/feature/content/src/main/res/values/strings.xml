@@ -260,6 +260,7 @@
     <string name="content_remove_removing">Removing…</string>
     <!-- Not through (RemoveConfirm.md:13): above the pair; Remove reads Retry. -->
     <string name="content_remove_not_sent">That didn\'t send. Try again.</string>
+    <string name="content_remove_not_through">That didn\'t go through. Try again.</string>
     <string name="content_error_empty_body">The post needs a body.</string>
     <string name="content_error_title_too_long">A title is at most 100 characters.</string>
     <string name="content_error_description_too_long">A description is at most 500 characters.</string>
@@ -292,6 +293,7 @@
     <string name="content_back_saved">Back to Saved</string>
     <string name="content_back_notifications">Back to Notifications</string>
     <string name="content_back_search">Back to the search</string>
+    <string name="content_back_draft">Back to your draft</string>
     <!-- A post or thread opened from a profile's tab names the profile (ProfilePosts.md:47-49). -->
     <string name="content_back_own_profile">Back to your profile</string>
     <string name="content_back_profile">Back to the profile</string>
@@ -409,7 +411,7 @@
     <string name="content_tag_act">Tag a new post with it</string>
     <string name="content_tag_nothing">Nothing carries this tag right now.</string>
     <!-- Every thing carrying the tag was removed (FeedTagShapes.md:29): the tag
-         page's own words (TagPage.md:61), in the glimpse's place. -->
+         page's own words (TagPage.md:63), in the glimpse's place. -->
     <plurals name="content_tag_left_out">
         <item quantity="one">%d removed thing isn\'t shown.</item>
         <item quantity="other">%d removed things aren\'t shown.</item>

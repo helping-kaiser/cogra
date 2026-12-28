@@ -47,6 +47,7 @@ import { seenRecord } from "@/lib/history/seen-record";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationProgress } from "@/lib/signing/provider";
@@ -59,13 +60,14 @@ import {
   SIGN_IN_OR_JOIN,
 } from "@/lib/ui/borrowed-view-band";
 import { Button } from "@/lib/ui/button";
-import { InlineAction } from "@/lib/ui2/inline-action";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { useBellLit, useFreshRootBell } from "@/lib/notifications/bell";
 import { notificationsHref } from "@/lib/notifications/origin";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
+import { KeyGoneCard, useKeyGone } from "@/lib/ui/key-gone";
 import { PostCard } from "@/lib/ui/post-card";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
@@ -76,7 +78,6 @@ import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { FeedFilterSheet, WHAT_YOUR_FEED_SHOWS } from "@/lib/ui2/feed-filter-sheet";
 import { FilterTrigger, triggerName } from "@/lib/ui2/filter-sheet";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { scrollHostToTopAnimated, scrollOffsetOf, useScrollHost } from "@/lib/ui/scroll-host";
@@ -92,6 +93,8 @@ import type { PostMenuRow } from "@/lib/ui2/post-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import { useNamedThread, useThreadArrival, useThreadOverList } from "@/app/comments/thread-over-list";
 import { feedOrigin } from "@/lib/reel/origins";
 import { openStream } from "@/lib/reel/stream-session";
 import { streamHref } from "@/lib/reel/stream-origin";
@@ -268,6 +271,9 @@ const FILTER_TRIGGER: DataNode = { path: "feed.band.filterTrigger" };
  */
 const FILTER_SHEET: DataNode = { path: "feed.filterSheet" };
 
+/** The standing card of an account that can never sign again (nodes.json FeedLockLost, keyed `none`). */
+const KEY_GONE: DataNode = { path: "feed.keyCard", key: "none" };
+
 /** FeedNothing's empty state — UNREGISTERED, tagged by its evident path. */
 const NOTHING: DataNode = { path: "feed.nothing" };
 
@@ -288,8 +294,7 @@ export const NOTHING_HERE_YET = "Nothing here yet — write the first post.";
 /** An applicant's empty feed (Feed.md:31, ApplicantFeed.md:19): they cannot post, so the line alone. */
 export const NOTHING_HERE_YET_APPLICANT = "Nothing here yet.";
 const EMPTY: DataNode = { path: "feed.empty" };
-/** The next page that did not arrive (Feed.md:25): the line Saved's and the profile's next page say. */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
+/** The next page that did not arrive (Feed.md:25). */
 const MORE_FAULT: DataNode = { path: "feed.moreFault" };
 /** A retried next page says `Loading…` only once it is this late (Feed.md:27). */
 export const MORE_LOADING_AFTER_MS = 200;
@@ -407,12 +412,14 @@ export function FeedView({
   // `KeyCeremony` for one that has none, and no board carries both.
   const progress = useRegistrationProgress();
   const noKeyYet = progress?.kind === "awaitingApproval" && !progress.keyAttached;
+  const phase = useAuthPhase();
+  const keyAway = phase === "signedIn" && keyOnDevice === false && !noKeyYet;
+  const keyGone = useKeyGone(keyAway);
   // The same account state every door into the composer reads: an applicant
   // cannot post, so their empty line never asks for a post (Feed.md:31).
   const applicant = useReaderIsApplicant();
   const client = useApolloClient();
   const guard = useAuthGuard();
-  const phase = useAuthPhase();
   const account = useActiveAccountId();
   // THE READER — whose seen record cuts the feed, never whose view it ranks
   // (§4.3): a borrowed view ranks the lender, and the reader's own seeing is
@@ -613,8 +620,17 @@ export function FeedView({
   // the sheet is still on screen through its own exit animation, and a sheet
   // whose post vanished mid-exit would blank out. It is also what lets a
   // second raise of the same thread keep what the reader had already unfolded.
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  //
+  // The way back of the guest's ask raised over the sheet brings the sheet too
+  // (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  // So does the way back of a door followed in it (PostDetail.md:77).
+  const arrival = useThreadArrival(reader, (list) => list === FROM, useNamedThread());
+  const raised = useThreadOverList(reader, FROM, beneathAsk === null ? arrival : null, () =>
+    posts.filter((item) => !hides(item)),
+  );
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
   // What the raised thread last said its length was, and which post's it is:
   // one sheet answers whichever count was tapped, so the number it reports
   // belongs to that card alone and not to whatever card is drawn next.
@@ -1022,15 +1038,11 @@ export function FeedView({
               onVantage={setBorrowedHandle}
             />
           )}
-          {/* The list never ends, so a guest's doors to the legal pages are the
-              last line of the collapsing top (FeedBare.md:45; jakob
-              2026-12-23, D). */}
-          <GuestLegalDoors node={{ path: "feed.legal" }} place="top" />
           {/* Must-act, so it collapses into the header and follows the
               reader back up instead of living only at the top. It stands as
               the head of the list does (KeyElsewhere.jsx: first in `FeedList`,
               full width, 8px under the band), so it keeps no gutter. */}
-          {phase === "signedIn" && keyOnDevice === false && !noKeyYet && (
+          {keyAway && !keyGone && (
             <div className="flex flex-col pt-2">
               <RestoreCard node={{ path: "feed.keyCard" }} />
             </div>
@@ -1081,6 +1093,15 @@ export function FeedView({
               takes no room while it holds nothing. */}
           {phase === "signedIn" && (
             <li ref={setSecurityHead} className="flex flex-col empty:hidden" data-testid="feed-security-notice" />
+          )}
+          {/* THE ACCOUNT THAT CAN NEVER SIGN AGAIN (FeedLockLost.jsx): the
+              standing card under the lost lock's notice, in the list and not in
+              the band, since nothing on it is owed. It has no way to be put
+              away (FeedLockLost.md:33). */}
+          {keyGone && (
+            <li className="flex flex-col">
+              <KeyGoneCard node={KEY_GONE} />
+            </li>
           )}
           {/* The vouch card is the list's first child, above the posts
               (`VouchBack.jsx`), after the security notice and the key card
@@ -1245,12 +1266,7 @@ export function FeedView({
           would have — never the error colour, never the top-of-page fault. */}
       {moreFaultShown && (
         <div className="px-3">
-          <p role="alert" className="m-0 px-1 pb-4 pt-2 text-body-medium text-on-surface-variant" {...testAttributes(MORE_FAULT)}>
-            {COULDNT_LOAD_MORE} <span aria-hidden="true">—</span>{" "}
-            <InlineAction size="sm" node={part(MORE_FAULT, "retry")} onClick={() => void loadMore()}>
-              Retry
-            </InlineAction>
-          </p>
+          <MoreFault node={MORE_FAULT} onRetry={() => void loadMore()} />
         </div>
       )}
       <div className="flex flex-col gap-4 px-6 pt-4">
@@ -1351,8 +1367,11 @@ export function FeedView({
           post={commentsPost}
           store={store}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from the feed.
+          // Its doors come back to it, over the feed.
           from={FROM}
+          overList
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
     </main>

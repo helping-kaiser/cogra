@@ -25,10 +25,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.cogra.domain.ActorRef
 import com.cogra.domain.CommentView
+import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.ServerFaultException
+import com.cogra.domain.UserError
 import com.cogra.domain.removal.RemoveContent
 import com.cogra.domain.removal.RemovedMarks
 import com.cogra.domain.testing.ScriptedRemovalRepository
@@ -50,6 +53,7 @@ private const val POST_DETAIL_LINE =
     "The words and pictures are gone. The post's place in the thread, and every response, remain."
 private const val COMMENT_LINE = "The comment's place in the thread, and every response, remain."
 private const val NOT_SENT = "That didn't send. Try again."
+private const val NOT_THROUGH = "That didn't go through. Try again."
 
 /**
  * Content removal, the client half, compiled from its sidecars:
@@ -322,12 +326,46 @@ class RemovalScreensTest {
         compose.onNodeWithText("Removed under the platform's rules").assertDoesNotExist()
     }
 
-    /** ALWAYS the author's mark never reads like Removed under the platform's rules; MODERATION alone does. */
+    /** ALWAYS the author's mark never reads like Removed under the platform's rules; a passed verdict does. */
     @Test
     fun onlyAModerationRemovalReadsThePlatformsRules() {
         renderDetail(post = ownPost.copy(removal = Removal(Instant.now(), RemovalAgent.MODERATION)))
         compose.onNodeWithText("Removed under the platform's rules").assertExists()
         compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
+    }
+
+    /**
+     * A post CoGra removed: the platform's line over `CoGra removed it.` and the moment,
+     * never a cause, never the author's line, never the passed proposal's sentence
+     * (LadderStates.md:33, :35, :37; jakob 2026-12-23, record 140).
+     */
+    @Test
+    fun aPostCograRemovedReadsThePlatformsLineOverCograRemovedIt() {
+        val at = Instant.now().minus(Duration.ofDays(3))
+        renderDetail(post = ownPost.copy(removal = Removal(at, RemovalAgent.PLATFORM)))
+        compose.onNodeWithText("Removed under the platform's rules").assertExists()
+        compose.onNodeWithText("3d").assertExists()
+        compose.onNodeWithText(AUTHOR_MARK).assertDoesNotExist()
+        compose.onNodeWithText("CoGra removed it.").assertExists()
+        compose.onNodeWithText("passed proposal", substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * The trace cover quotes the mark's first line alone, by who removed the
+     * thing (copy-voice, *Two removal marks, never interchangeable*).
+     */
+    @Test
+    fun aTraceCoverReadsTheMarkByWhoRemovedTheThing() {
+        mapOf(
+            RemovalAgent.AUTHOR to "Removed by its author",
+            RemovalAgent.ACCOUNT to "Removed by its author",
+            RemovalAgent.MODERATION to "Removed under the platform's rules",
+            RemovalAgent.PLATFORM to "Removed under the platform's rules",
+        ).forEach { (by, mark) ->
+            val removal = Removal(Instant.now(), by)
+            assertThat(postCover(ownPost.copy(removal = removal)).snippet).isEqualTo(mark)
+            assertThat(commentCover(testComment("c1").copy(removal = removal)).snippet).isEqualTo(mark)
+        }
     }
 
     /**
@@ -358,6 +396,23 @@ class RemovalScreensTest {
         compose.waitForIdle()
         assertThat(repo.records).hasSize(2)
         compose.onNodeWithText(AUTHOR_MARK).assertExists()
+    }
+
+    /** RemoveConfirm.md:15: an answered refusal, the network layer's fault included, has its own line. */
+    @Test
+    fun aRemovalTheServerAnsweredSaysItDidNotGoThroughWithRetry() {
+        repo.answers += Outcome.Failed(ServerFaultException(listOf("boom")))
+        repo.answers += Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "nope")))
+        repo.answers += Outcome.Failed(IOException("offline"))
+        renderDetail()
+        openPostConfirm()
+        for (line in listOf(NOT_THROUGH, NOT_THROUGH, NOT_SENT)) {
+            press("remove")
+            compose.waitForIdle()
+            compose.onNodeWithTag("postDetail.dialog.line").assertTextEquals(line)
+            compose.onNodeWithTag("postDetail.dialog.remove").assertTextEquals("Retry")
+        }
+        assertThat(marks.marks.value).isEmpty()
     }
 
     /** WHEN press Keep it -> the dialog closes AND nothing is removed. */

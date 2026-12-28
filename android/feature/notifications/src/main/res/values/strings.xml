@@ -2,7 +2,6 @@
 <resources>
     <!-- Notifications (Notifications.md, NotificationsEmpty.md). -->
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_more_failed">Couldn\'t load more</string>
     <string name="notifications_retry">Retry</string>
     <string name="notifications_load_failed">Can\'t reach the server — notifications can\'t load right now.</string>
 </resources>

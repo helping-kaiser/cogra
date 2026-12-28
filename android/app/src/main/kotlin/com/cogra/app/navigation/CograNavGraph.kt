@@ -15,11 +15,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -32,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.util.Consumer
@@ -383,33 +379,7 @@ private fun CograNavGraphContent(
 
     // The guest prompt behind an account-needing slot (design.md §6):
     // ask, never bounce — the reader picks the auth flow or stays put.
-    if (shellState.joinPrompt) {
-        AlertDialog(
-            onDismissRequest = { shellState.joinPrompt = false },
-            title = { Text(stringResource(R.string.join_prompt_title)) },
-            text = { Text(stringResource(R.string.join_prompt_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        shellState.joinPrompt = false
-                        navController.navigate(Login)
-                    },
-                    modifier = Modifier.testTag("join_prompt_signin"),
-                ) {
-                    Text(stringResource(R.string.join_prompt_signin))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { shellState.joinPrompt = false },
-                    modifier = Modifier.testTag("join_prompt_dismiss"),
-                ) {
-                    Text(stringResource(R.string.join_prompt_dismiss))
-                }
-            },
-            modifier = Modifier.testTag("join_prompt"),
-        )
-    }
+    JoinPromptHost(shellState, navController, signedIn, backStackEntry)
 
     val bellModel: BellViewModel = hiltViewModel()
     val bellLit by bellModel.lit.collectAsStateWithLifecycle()

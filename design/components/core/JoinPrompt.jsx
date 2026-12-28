@@ -116,8 +116,12 @@ const asParagraphs = (body) =>
    form for answers that do not fit. The house's other three-answer dialogs
    (`SignOutConfirm`, `EraseConfirm`) already fell one per row. Two answers
    keep the row and its wrap. */
+
+/* `foot` IS A QUIET LAST LINE under the answers, its own margins and name
+   with it: the three doors to the legal pages in the guest's ask (jakob
+   2026-12-23). It answers nothing, so it never stands among the actions. */
 const stacked = (actions) => React.Children.count(actions?.props?.children ?? actions) >= 3;
-export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, step, line, actions, node }) {
+export function DialogSurface({ children, ariaLabel, inline = false, onScrimPress, width = "var(--dialog-max-width)", title, body, step, line, actions, foot, node }) {
   const surfaceRef = React.useRef(null);
   useModalFocus(surfaceRef, !inline, onScrimPress);
   const slotted = title !== undefined || body !== undefined || step !== undefined || line !== undefined || actions !== undefined;
@@ -158,6 +162,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
           {actions !== undefined && (
             <div style={stacked(actions) ? { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-6)" } : { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-6)" }}>{actions}</div>
           )}
+          {foot}
         </>
       ) : (
         children
@@ -182,7 +187,7 @@ export function DialogSurface({ children, ariaLabel, inline = false, onScrimPres
   );
 }
 
-export function JoinPrompt({ open = true, onClose, onSignIn, inline = false }) {
+export function JoinPrompt({ open = true, onClose, onSignIn, inline = false, foot }) {
   if (!open) return null;
   return (
     <DialogSurface
@@ -200,6 +205,7 @@ export function JoinPrompt({ open = true, onClose, onSignIn, inline = false }) {
           </button>
         </>
       }
+      foot={foot}
     />
   );
 }

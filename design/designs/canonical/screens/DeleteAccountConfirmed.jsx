@@ -46,13 +46,11 @@
    tries. Wait a little, then try again.` in the line's place, over the same
    control. Neither starts the grace. Named `fault` and its `retry`, as the
    pickers' are; each copy keyed by the chip's value. */
-/* THE LEGAL DOORS (jakob 2026-12-22): the `session` chip's `out`, a device that
-   holds no session, ends the page with `LegalDoors`; the quiet
-   line above the way on and its `Sign in` are that state's own, by this
-   page's rules. */
+/* THE `session` CHIP: on `out`, a device that holds no session, a quiet line
+   stands above the way on, which reads `Sign in`, by this page's rules. */
 export const NODE = "deleteAccount";
 export const PROPS = { answer: { editor: "enum", options: ["confirmed", "fault", "limited"], default: "confirmed" }, ...SESSION_CHIP };
-export const VALS = `confirmedShown: this.props.answer === "confirmed" ? "flex" : "none", faultShown: this.props.answer === "fault" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none", ${SESSION_DOORS_VALS}, proofShown: this.props.session === "out" ? "block" : "none", onwardLabel: this.props.session === "out" ? "Sign in" : "Go to the feed"`;
+export const VALS = `confirmedShown: this.props.answer === "confirmed" ? "flex" : "none", faultShown: this.props.answer === "fault" ? "block" : "none", limitedShown: this.props.answer === "limited" ? "block" : "none", proofShown: this.props.session === "out" ? "block" : "none", onwardLabel: this.props.session === "out" ? "Sign in" : "Go to the feed"`;
 const FAULT = (message) => (
   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
     <TransportError message={message} />
@@ -130,7 +128,6 @@ export function Screen() {
         </Button>
       </div>
       </div>
-      <LegalDoors shown="{{doorsShown}}" />
     </div>
   );
 }

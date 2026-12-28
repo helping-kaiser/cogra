@@ -26,6 +26,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { REDACTED_ACTOR_NAME } from "@/lib/content/removal";
 import { bundleReadout, EMPTY_PICK_LABEL, ZERO_BUNDLE_EMOJI } from "@/lib/stance/anchors";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { Icon, type GlyphName } from "@/lib/ui/icons";
@@ -33,9 +34,6 @@ import { nameInLine } from "@/lib/ui/names";
 import { PendingMarker } from "@/lib/ui/pending-marker";
 import { formatStancePair, STANCE_SEVERANCE_WORDS } from "@/lib/ui/stance-format";
 import { MonogramAvatar } from "./monogram-avatar";
-
-/** The word a deleted account's row reads, in the system's voice (`ActorChip.jsx`). */
-export const REDACTED_ACTOR_NAME = "Deleted account";
 
 /**
  * `chronicle`: the second line is the thing's own words, so it takes body

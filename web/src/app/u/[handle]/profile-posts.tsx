@@ -25,8 +25,11 @@
 import { useMemo, useRef, useState } from "react";
 
 import { CommentsSheet } from "@/app/comments/comments-sheet";
+import type { ThreadBeneathAsk } from "@/app/comments/thread-memory";
+import type { RaisedThread } from "@/app/comments/thread-over-list";
 import type { PostView } from "@/lib/api/content-api";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
+import { sheetBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import type { Notify } from "@/lib/saved/save-row";
 import type { TraceOrigin } from "@/lib/score/trace-session";
@@ -47,6 +50,8 @@ export function ProfilePostsList({
   scoreOrigin,
   notify,
   onOpenStream,
+  raised,
+  holdList,
   onRemoved,
   tailIndex,
   tailRef,
@@ -59,6 +64,10 @@ export function ProfilePostsList({
   notify: Notify;
   /** A portrait clip's tap: the stream over this list, opened on that clip. */
   onOpenStream: (startId: string) => void;
+  /** The thread that stands again over the list, on the way back of a door followed in it. */
+  raised: RaisedThread | null;
+  /** Holds the view as a door in the thread over it is followed. */
+  holdList: () => void;
   /** The author's own Remove from a card's ⋮: the card stands as its mark in place. */
   onRemoved: (removed: PostView) => void;
   /** The card the next page is asked for at (`infinite-list.ts`). */
@@ -69,8 +78,11 @@ export function ProfilePostsList({
   // comment count raises — over the profile, as over the feed.
   const [menuPost, setMenuPost] = useState<PostView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [commentsPost, setCommentsPost] = useState<PostView | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  // The way back of the guest's ask raised over the thread brings the thread too
+  // (GuestGate.md:35).
+  const [beneathAsk] = useState(() => sheetBeneathAsk<ThreadBeneathAsk>());
+  const [commentsPost, setCommentsPost] = useState<PostView | null>(beneathAsk?.post ?? raised?.post ?? null);
+  const [commentsOpen, setCommentsOpen] = useState(beneathAsk !== null || raised !== null);
   const [liveComments, setLiveComments] = useState<{ id: string; total: number } | null>(null);
   const href = (id: string) => `/posts/${id}?from=${encodeURIComponent(from)}`;
   // A PROFILE'S POSTS JOIN HISTORY ONLY AS THE READER SCROLLS EACH FULLY INTO
@@ -140,8 +152,12 @@ export function ProfilePostsList({
           onOpenChange={setCommentsOpen}
           post={commentsPost}
           onCount={(total) => setLiveComments({ id: commentsPost.id, total })}
-          // Its doors come back to the post, opened from this profile.
+          // Its doors come back to it, over this profile.
           from={from}
+          overList
+          holdList={holdList}
+          resume={beneathAsk?.thread ?? raised?.thread ?? null}
+          landOn={raised?.post.id === commentsPost.id ? raised.landOn : null}
         />
       )}
     </>

@@ -31,6 +31,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { open, STORE } from "@/lib/compose/draft-store";
+import { idbTransact } from "@/lib/idb-transact";
 import { onAccountChange } from "@/lib/session/account-change";
 
 import type { DidntSignKind, ExpiredDidntSignRow } from "./rows";
@@ -90,28 +91,8 @@ function cardOf(value: unknown, account: string): ExpiredCard | null {
 function transact<T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => () => T): Promise<T> {
   // A browser without IndexedDB throws on the factory read: that is a
   // rejection here too, never a throw past the caller's `.catch`.
-  return Promise.resolve()
-    .then(() => open(idbFactory()))
-    .then(
-      (db) =>
-        new Promise<T>((resolve, reject) => {
-          try {
-            const transaction = db.transaction(STORE, mode);
-            const result = body(transaction.objectStore(STORE));
-            transaction.oncomplete = () => {
-              db.close();
-              resolve(result());
-            };
-            transaction.onabort = () => {
-              db.close();
-              reject(transaction.error ?? new Error("the did-not-land transaction aborted"));
-            };
-          } catch (e) {
-            db.close();
-            reject(e);
-          }
-        }),
-    );
+  const opened = Promise.resolve().then(() => open(idbFactory()));
+  return idbTransact(opened, STORE, mode, "the did-not-land", body);
 }
 
 /** The account's cards as the store holds them, read afresh. */

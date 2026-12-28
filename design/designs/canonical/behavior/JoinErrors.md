@@ -70,7 +70,7 @@ ALWAYS a line the server answered stands until the next press of Create account,
 
 WHEN no answer has come 5s after the press of Create account -> Create account still reads Creating account… AND NEVER a slow line or a progress indicator appears
 
-ALWAYS the header's arrow, the "?" and Already have an account? Sign in refuse a press, never dimmed, while Create account waits on its answer
+ALWAYS the header's arrow, the "?", Already have an account? Sign in and, on the phone, system Back refuse a press, never dimmed, from 200ms after the press of Create account until its answer comes (jakob 2026-11-11)
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
 
@@ -97,9 +97,3 @@ WHEN press Create account GIVEN Day, Month and Year name no date that exists -> 
 ALWAYS the date's line, You can't create an account. or That date doesn't exist., is the one line of all three date fields, under them, and no date field carries a line of its own
 
 ALWAYS the board's date chip draws the date's two refusals one at a time: refused reads You can't create an account. under a date under the age, nonexistent reads That date doesn't exist. under a date that is no date, the three fields in the error state and keeping what was typed
-
-ALWAYS join.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press join.legal.imprint, join.legal.privacy or join.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns the join form with every field as the reader left it (jakob 2026-12-22)
-
-ALWAYS join.terms and join.privacy keep their own doors above join.legal

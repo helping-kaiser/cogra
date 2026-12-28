@@ -1365,6 +1365,12 @@ type User implements Node & Actor {
   graphId: String
   "Free-text profile bio."
   bio: ModeratedText!
+  "The account's deletion, if it was deleted — the visible mark it
+   leaves (never erase silently), which stands in the bio's place.
+   Readable by everyone. Null while the account stands, a deletion's
+   grace period included, while an execution is still running, and on
+   a deleted account whose record does not say who deleted it."
+  removal: AccountRemoval
   "When the viewer saved this person; null when not kept, or with no
    session. What the profile menus' Save / Unsave row reads."
   viewerBookmarkedAt: DateTime
@@ -1739,19 +1745,38 @@ enum ReplyOrder { OLDEST_FIRST NEWEST_FIRST }
  current version went REDUCED, the instant its head tombstone
  carries; never `updatedAt`, which a removal does not move. `by`
  is read off the tombstone's reason: user-content-removal is
- AUTHOR, user-account-deletion ACCOUNT, any other trigger
- MODERATION."
+ AUTHOR, user-account-deletion ACCOUNT, platform-rules and
+ platform-legal PLATFORM, any other trigger MODERATION. Which of
+ the two platform reasons it was is recorded, not served."
 type Removal {
   at: DateTime!
   by: RemovalAgent!
 }
 
 "Who removed the payload. AUTHOR: `removeContent`. ACCOUNT: the
- author's account deletion with the content sweep. MODERATION: a
- passed moderation verdict (the moderation half, post-MVP). AUTHOR
- and ACCOUNT both read `Removed by its author`; the data keeps them
- distinct."
-enum RemovalAgent { AUTHOR ACCOUNT MODERATION }
+ author's account deletion with the content sweep. PLATFORM: CoGra,
+ which deleted the author's account (auth.md \"Deletion by CoGra\").
+ MODERATION: a passed moderation verdict (the moderation half,
+ post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
+ the data keeps them distinct."
+enum RemovalAgent { AUTHOR ACCOUNT PLATFORM MODERATION }
+
+"An account's deletion, read off the account itself — `User.removal`,
+ the counterpart of a post's or a comment's `Removal`. `at` is the
+ deletion's own moment, the instant the profile's tombstone carries;
+ never `updatedAt`, which a deletion does not move. `by` is read off
+ the tombstone's reason: user-account-deletion is HOLDER,
+ platform-rules and platform-legal PLATFORM; which of the two it was
+ is recorded, not served. A reason that names no account deletion is
+ no mark: the field is null, never a guess."
+type AccountRemoval {
+  at: DateTime!
+  by: AccountRemovalAgent!
+}
+
+"Who deleted an account. HOLDER: the person whose account it was.
+ PLATFORM: CoGra."
+enum AccountRemovalAgent { HOLDER PLATFORM }
 
 "What a Review can respond to — root content, another Comment, a
  conversation, a good, or a person's profile (edges.md §3)."
@@ -1888,6 +1913,17 @@ type Hashtag {
    not cursor-bounded, and a Relay connection would promise a
    pagination the read cannot honour."
   taggedContent(limit: Int, includePending: Boolean! = true): [TaggedContent!]!
+  "How many things carry this topic: the number of rows
+   `taggedContent` would serve under the same `includePending` for
+   the same viewer if it took no limit. A removed thing counts,
+   since its claim stands. Priced as one field."
+  taggedContentCount(includePending: Boolean! = true): Int!
+  "The newest thing carrying this topic that was not removed, in
+   `taggedContent`'s order and under its view: a post or comment
+   whose `removal` is null, or an account that was not deleted. Null
+   when nothing carries the topic, and when everything carrying it
+   was removed; `taggedContentCount` tells the two apart."
+  newestUnremovedContent(includePending: Boolean! = true): TaggedContent
   "The viewer's own Affinity bundle toward this topic — the follow
    control's read, and with `pick` where a candidate would land it."
   viewerStance(pick: StancePickInput, includePending: Boolean! = true): StanceBundle
@@ -4826,10 +4862,10 @@ Correcting a description is an **edit of the parent**, exactly as
 correcting a typo in the body is. The manifest the act witnesses
 carries the description, promotion writes it onto the version's
 junction row, and a superseded version keeps the row it landed
-with — so `MediaAttachment.altText` resolves per placement, from
-the referencing version's row, and a landed record says what it
-said. The asset row holds no description at all and is immutable
-after upload.
+with until it is removed — so `MediaAttachment.altText` resolves
+per placement, from the referencing version's row, and a landed
+record says what it said. The asset row holds no description at
+all and is immutable after upload.
 
 Blank is not a description: a description is trimmed, folded to
 absent when it is empty, and capped at **1000 characters** —

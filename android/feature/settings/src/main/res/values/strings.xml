@@ -9,6 +9,8 @@
     <string name="back">Back</string>
     <string name="back_to_settings">Back to settings</string>
     <string name="network_error">That didn\'t send. Try again.</string>
+    <!-- A form's answered refusal, the commitment staying as the retry (NetworkError.md:5). -->
+    <string name="settings_not_through">That didn\'t go through. Try again.</string>
     <!-- Too many tries stays where a person really tried again: the password
          re-auth and the deletion link (ChangePassword.md:41,
          DeleteAccountConfirmed.md:15). -->
@@ -24,24 +26,13 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_auto">Auto</string>
-    <string name="settings_theme_footnote">Auto follows your device\'s own setting, and the choice stays on this device.</string>
 
     <string name="settings_stance">Giving an opinion</string>
     <string name="settings_stance_pad">The pad</string>
-    <!-- DRIFT (stance-pad packet; settings-surface §11.3 HELD): the drawn
-         line, "A tap opens it; drift to where it feels right.", describes
-         the inverted gesture, which has not shipped. Until it does, the
-         pad keeps the line that is true of the gesture it has. -->
-    <string name="settings_stance_pad_status">Press and hold, then drift to where you stand.</string>
     <string name="settings_stance_sliders">Sliders</string>
-    <string name="settings_stance_sliders_status">One slider per side of the opinion.</string>
     <string name="settings_stance_typed">Typed values</string>
-    <string name="settings_stance_typed_status">Type both numbers exactly.</string>
-    <!-- DRIFT (stance-pad packet; §11.3 HELD): the drawn footnote, "A tap
-         opens this, everywhere. Press and hold instead, and a small
-         positive one is signed on the spot.", waits for the inverted
-         gesture; this is the line true of the shipped one. -->
-    <string name="settings_stance_footnote">A tap always adds a small positive one. This is what a longer press opens, everywhere.</string>
+    <string name="settings_stance_help">Three ways to give an opinion: the pad opens on a tap, and you drift to where it feels right; sliders give each side of the opinion its own slider; typed values take both numbers exactly.</string>
+    <string name="settings_stance_footnote">Press and hold instead, and a small positive one is signed on the spot.</string>
 
     <string name="settings_writing">Writing</string>
     <string name="settings_writing_license">Default license</string>
@@ -52,7 +43,7 @@
     <string name="settings_reading_feed">What your feed shows</string>
     <string name="settings_reading_exact">Show exact values</string>
     <string name="settings_reading_exact_status">The number pairs behind the faces.</string>
-    <string name="settings_reading_footnote">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
+    <string name="settings_reading_help">Every feed starts from what it shows, and a change made inside a feed lasts until you change it back. Both choices stay on this device.</string>
 
     <string name="settings_people">People</string>
     <string name="settings_people_hidden">Hidden accounts</string>
@@ -60,7 +51,7 @@
     <!-- SettingsHidden (hidden-actors packet §6): a row's age and its one control. -->
     <string name="settings_hidden_age">Hidden %1$s</string>
     <string name="settings_hidden_unhide">Unhide</string>
-    <string name="settings_people_footnote">Hiding someone clears your own feed of them. Nothing changes for them, and their profile still opens if you go looking.</string>
+    <string name="settings_people_footnote">Nothing changes for them. Your opinions on them still count in your friends\' feeds until you walk them back.</string>
 
     <string name="settings_sensitive">Sensitive content</string>
     <string name="settings_sensitive_unveil">Always unveil sensitive content</string>
@@ -175,7 +166,7 @@
     <string name="delete_pending_cancel">Cancel</string>
     <string name="delete_pending_canceling">Canceling…</string>
 
-    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :13-41). -->
+    <!-- DeleteAccountConfirmed (DeleteAccountConfirmed.jsx, .md :11-51). -->
     <string name="delete_confirmed_title">Your account is deleted in %1$s</string>
     <string name="delete_confirmed_title_content">Your account and everything you posted are deleted in %1$s</string>
     <string name="delete_confirmed_body">That\'s %1$s. Until then nothing changes, and you can cancel from any device.</string>
@@ -184,6 +175,9 @@
     <string name="delete_confirmed_added">Added — what you posted goes too.</string>
     <string name="delete_confirmed_feed">Go to the feed</string>
     <string name="delete_confirmed_signed_out">You\'re not signed in here, and you don\'t need to be — the link was the proof.</string>
+    <!-- The link's check got no answer, or the server's own fault (:11, :13), over its retry. -->
+    <string name="delete_confirmed_unconfirmed">Can\'t reach the server — the deletion can\'t be confirmed right now.</string>
+    <string name="delete_confirmed_try_again">Try again</string>
 
     <!-- DeleteLinkExpired (DeleteLinkExpired.jsx, .md; ER-G1). The way on is back_to_settings or linked_sign_in. -->
     <string name="delete_dead_title">This link doesn\'t work anymore</string>
@@ -205,6 +199,8 @@
     <!-- SignOutConfirm -->
     <string name="sign_out_confirm_title">Sign out without a backup?</string>
     <string name="sign_out_confirm_body">This app holds the only copy of your key. Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
+    <!-- The same without its first sentence, under the step's fault (SignOutConfirm.md:69). -->
+    <string name="sign_out_confirm_body_not_given">Signing out leaves your key, your draft and any opinions you kept pending here, locked until you sign in again. Erase them instead, and no one — including CoGra — can bring them back.</string>
     <string name="sign_out_confirm_recovery">Make a recovery code</string>
     <string name="sign_out_confirm_erase">Erase them and sign out</string>
     <string name="sign_out_confirm_lock">Sign out, keep them locked</string>
@@ -288,8 +284,6 @@
     <string name="confirm_email_note">Until both sides land your account keeps the address it has, and a reset still goes there.</string>
     <string name="confirm_email_code_done">Done on this side — now open the link at %1$s</string>
     <string name="confirm_email_cancel">Cancel the change</string>
-    <!-- Cancel the change refused, not by a limit (ChangeEmailConfirm.md:58; jakob 2026-12-16, points 8 and 22). -->
-    <string name="confirm_email_cancel_refused">That didn\'t go through. Try again.</string>
     <string name="confirm_email_wrong_code">That code doesn\'t check out.</string>
     <string name="confirm_email_code_disabled">Too many tries — for safety we have disabled your current code. Resend sends a fresh one.</string>
     <string name="confirm_email_ran_out">This change ran out before both sides landed. Your email stays as it is — start again from settings.</string>
@@ -379,6 +373,9 @@
     <string name="key_absent_title">Your key isn\'t in this app</string>
     <string name="key_absent_body">This key signs everything you publish, and it lives only on the device it was made on. Store a copy somewhere safe and you keep it whatever happens to CoGra. Anyone who has a copy can act as you.</string>
     <string name="key_absent_restore">Restore the key</string>
+    <!-- The standing card's own title and sentences (YourKeyAbsent.md:29). -->
+    <string name="key_gone_title">This account can\'t sign anymore</string>
+    <string name="key_gone_body">Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.</string>
 
     <!-- `This phone has no screen lock` (NoScreenLock.jsx): the filled answer beside `key_gate_no_lock_continue`. -->
     <string name="key_gate_no_lock_cancel">Cancel</string>

@@ -97,7 +97,7 @@ function OrdinaryFreeze({ backup, ...stores }: AccountFrozenStores) {
 
   return (
     <>
-      <KeyStep node={part(NODE, "export")} className="mt-8" quietReadFault store={store} backup={backup} />
+      <KeyStep node={part(NODE, "export")} className="mt-8" store={store} backup={backup} />
       <SignOutButton busy={busy} slow={slow} onPress={() => void signOut()} buttonRef={button} />
       {dialogs}
     </>

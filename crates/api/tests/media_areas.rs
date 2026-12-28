@@ -10,34 +10,23 @@ use std::sync::Arc;
 
 use api::auth::Viewer;
 use api::content::{self, License, PostDraft};
-use api::l1::StandInBoundary;
 use api::media::areas::{self, Held, MoveError};
-use api::media::{AttachmentDraft, BlobError, BlobStore, MediaAreas};
+use api::media::{AttachmentDraft, BlobError, BlobStore};
 use api::redaction::{self, Redaction};
 use api::schema::types::{ErrorCode, TERMINAL_WRITE_REFUSALS};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use common::l1::client::ActorKey;
 use common::l1::proposal::PreSigned;
-use l1_standin::{StandIn, StandInConfig};
-use postgres_store::staged::{self, PreSignedParts, StagedState};
-use postgres_store::{genesis, media as media_store};
+use postgres_store::media as media_store;
+use postgres_store::staged::{self, StagedState};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 mod rig;
-
-const GC: i64 = 8;
-const STAGING: api::prepare::Staging = api::prepare::Staging::unlimited(GC);
-
-struct Rig {
-    pool: PgPool,
-    standin: StandIn,
-    boundary: StandInBoundary,
-    areas: MediaAreas,
-}
+use rig::service::{STAGING, ServiceRig};
 
 /// One asset: its row id, its object key and the bytes it names.
 struct Asset {
@@ -46,39 +35,7 @@ struct Asset {
     bytes: Vec<u8>,
 }
 
-impl Rig {
-    async fn new(pool: PgPool) -> Self {
-        let standin = StandIn::new(pool.clone(), StandInConfig::default());
-        let boundary = StandInBoundary(standin.clone());
-        Self {
-            pool,
-            standin,
-            boundary,
-            areas: MediaAreas::in_memory(),
-        }
-    }
-
-    async fn funded_actor(&self, handle: &str) -> (Uuid, ActorKey) {
-        let key = ActorKey::generate();
-        let id = Uuid::new_v4();
-        let mut conn = self.pool.acquire().await.expect("conn");
-        genesis::insert_actor(
-            &mut conn,
-            id,
-            "user",
-            handle,
-            &key.public_key_bytes(),
-            &key.address(),
-        )
-        .await
-        .expect("actor row");
-        self.standin
-            .credit_burn(&key.address(), 10_000_000)
-            .await
-            .expect("burn");
-        (id, key)
-    }
-
+impl ServiceRig {
     /// An asset of this author's whose bytes sit in `area`'s store, its
     /// row digest the SHA-256 of those bytes — what a move verifies
     /// against.
@@ -168,24 +125,8 @@ impl Rig {
     /// A post landed end to end, returning its act id.
     async fn landed_post(&self, actor: Uuid, key: &ActorKey, body: &str, media: &[Uuid]) -> String {
         let (id, act_id) = self.prepare_post(actor, body, media).await;
-        let write = staged::load(&self.pool, id).await.expect("loads");
-        let pre = PreSigned::sign(key, write.proposal);
-        let parts = PreSignedParts::from(&pre);
-        let sealed = api::relay::submit_pre_signed(&self.boundary, &self.pool, id, parts)
-            .await
-            .expect("seals");
-        let host_key = api::l1::L1Boundary::host_public_key(&self.boundary)
-            .await
-            .expect("host key");
-        let witness = pre.approve(key, &sealed, &host_key).expect("approves");
-        api::relay::submit_approval(&self.boundary, &self.pool, id, witness.approval_signature)
-            .await
-            .expect("relays");
-        self.standin.close_epoch().await.expect("closes");
-        let outcome = api::ingest::ingest_pending(&self.boundary, &self.pool, GC)
-            .await
-            .expect("ingests");
-        assert!(outcome.promotion_failures.is_empty());
+        self.sign_and_relay(id, key).await;
+        self.close_and_ingest().await;
         act_id
     }
 
@@ -349,7 +290,7 @@ impl BlobStore for Faulty {
 /// ´claim:media:a-held-asset-leaves-the-live-store´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_redacted_assets_bytes_leave_the_live_store_for_the_operator_area(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "live", 0x11).await;
     let act_id = rig
@@ -374,7 +315,7 @@ async fn a_redacted_assets_bytes_leave_the_live_store_for_the_operator_area(pool
 /// ´claim:media:a-shared-assets-bytes-stay-live-until-the-last-placement´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_shared_asset_keeps_its_bytes_live_until_its_last_placement_goes(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let shared = rig.asset_in(actor, "live", 0x22).await;
     let first = rig.landed_post(actor, &key, "First.", &[shared.id]).await;
@@ -399,7 +340,7 @@ async fn a_shared_asset_keeps_its_bytes_live_until_its_last_placement_goes(pool:
 /// ´claim:media:a-stale-hold-never-moves-a-placed-asset´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_stale_hold_never_moves_bytes_a_placement_still_shows(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "live", 0x33).await;
     rig.landed_post(actor, &key, "Still showing.", &[picture.id])
@@ -429,7 +370,7 @@ async fn a_stale_hold_never_moves_bytes_a_placement_still_shows(pool: PgPool) {
 /// ´claim:media:an-unverified-held-copy-is-not-a-move´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unverified_held_copy_leaves_the_asset_live_for_the_retry(pool: PgPool) {
-    let mut rig = Rig::new(pool).await;
+    let mut rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "live", 0x44).await;
     let act_id = rig
@@ -463,7 +404,7 @@ async fn an_unverified_held_copy_leaves_the_asset_live_for_the_retry(pool: PgPoo
 /// ´claim:media:an-interrupted-held-move-resumes´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_interrupted_held_move_resumes_from_the_operator_copy(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "live", 0x55).await;
     rig.areas
@@ -494,7 +435,7 @@ async fn an_interrupted_held_move_resumes_from_the_operator_copy(pool: PgPool) {
 /// ´claim:media:the-sweep-takes-only-live-area-assets´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_orphan_sweep_never_takes_carried_media(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let carried = rig.asset_in(actor, "carried", 0x66).await;
     let orphan = rig.asset_in(actor, "live", 0x67).await;
@@ -515,7 +456,7 @@ async fn the_orphan_sweep_never_takes_carried_media(pool: PgPool) {
 /// ´claim:media:carried-media-is-published-before-the-sign-gate-holds´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_carried_posts_media_is_published_verified_before_its_gate_holds(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "carried", 0x77).await;
     let staged_id = rig.carried_post(actor, &[picture.id]).await;
@@ -546,7 +487,7 @@ async fn a_carried_posts_media_is_published_verified_before_its_gate_holds(pool:
 /// ´claim:media:a-failed-carried-move-keeps-the-gate-closed´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_failed_carried_move_keeps_the_gate_closed_until_a_retry(pool: PgPool) {
-    let mut rig = Rig::new(pool).await;
+    let mut rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "carried", 0x88).await;
     let staged_id = rig.carried_post(actor, &[picture.id]).await;
@@ -582,7 +523,7 @@ async fn a_failed_carried_move_keeps_the_gate_closed_until_a_retry(pool: PgPool)
 /// ´claim:media:corrupt-carried-bytes-never-publish´
 #[sqlx::test(migrations = "../../migrations")]
 async fn carried_bytes_that_do_not_match_their_digest_never_publish(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "carried", 0x99).await;
     let staged_id = rig.carried_post(actor, &[picture.id]).await;
@@ -612,7 +553,7 @@ async fn carried_bytes_that_do_not_match_their_digest_never_publish(pool: PgPool
 /// ´claim:media:the-carried-gate-fails-closed-on-an-unresolved-name´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_carried_gate_fails_closed_on_a_name_no_asset_answers(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, _) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "live", 0xAA).await;
     let staged_id = rig.carried_post(actor, &[picture.id]).await;
@@ -652,7 +593,7 @@ async fn the_carried_gate_fails_closed_on_a_name_no_asset_answers(pool: PgPool) 
 /// ´claim:media:a-released-carried-write-signs-only-once-its-media-is-live´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_released_carried_post_signs_only_once_its_media_is_live(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "carried", 0xB1).await;
     rig.areas
@@ -699,7 +640,7 @@ async fn a_released_carried_post_signs_only_once_its_media_is_live(pool: PgPool)
 /// ´claim:media:a-carried-write-naming-no-media-passes-the-gate´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_released_carried_write_naming_no_media_signs_at_once(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let staged_id = rig.carried_post(actor, &[]).await;
     rig.release(staged_id).await;
@@ -719,7 +660,7 @@ async fn a_released_carried_write_naming_no_media_signs_at_once(pool: PgPool) {
 /// ´claim:media:an-unreleased-carried-writes-media-never-moves´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unreleased_carried_writes_media_stays_carried(pool: PgPool) {
-    let rig = Rig::new(pool).await;
+    let rig = ServiceRig::new(pool);
     let (actor, key) = rig.funded_actor("ada").await;
     let picture = rig.asset_in(actor, "carried", 0xB2).await;
     let staged_id = rig.carried_post(actor, &[picture.id]).await;

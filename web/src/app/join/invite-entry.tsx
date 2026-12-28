@@ -24,17 +24,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { checkInviteLink } from "@/lib/api/onboarding-api";
-import { useLeftScreen } from "@/lib/legal/left-screen";
 import { extractInviteId } from "@/lib/onboarding/invite-input";
 import { joinHref } from "@/lib/onboarding/join-origin";
 import { useAuthPhase } from "@/lib/session/provider";
 import { part, type DataNode } from "@/lib/ui/data-node";
-import { answeredFaultLine } from "@/lib/ui/error-messages";
+import { failedCallLine } from "@/lib/ui/error-messages";
 import { useReturnBeneath } from "@/lib/ui/link-return";
 import { FormTextField } from "@/lib/ui2/form-fields";
-import { LegalDoors } from "@/lib/ui2/legal-doors";
 import { LinkRow, LinkStack } from "@/lib/ui2/link-stack";
-import { NO_ANSWER, TaskPage } from "@/lib/ui2/task-page";
+import { TaskPage } from "@/lib/ui2/task-page";
 import { useSlowAnswer, WaitingCommit } from "@/lib/ui2/waiting-commit";
 
 /** The entry step's registered prefix — InviteEntry, InviteEntryError, JoinInvalid (nodes.json `inviteEntry`, round 28). */
@@ -42,29 +40,18 @@ const INVITE_ENTRY: DataNode = { path: "inviteEntry" };
 
 const NOT_A_LINK = "That doesn't look like an invite link.";
 
-/** The door's name while its reader is on a legal page it opened (InviteEntry.md:51). */
-export const INVITE_DOOR = "inviteEntry";
-
-type LeftDoor = {
-  readonly invalid: boolean;
-  readonly input: string;
-  readonly malformed: boolean;
-  readonly failedLine: string | null;
-};
-
 export function InviteEntry({ invalid: opensInvalid = false }: { invalid?: boolean } = {}) {
   const client = useApolloClient();
   const router = useRouter();
   const phase = useAuthPhase();
   const toPlaceBeneath = useReturnBeneath({ kind: "door" });
 
-  const { returned, leave } = useLeftScreen<LeftDoor>(INVITE_DOOR);
-  const [invalid, setInvalid] = useState(returned?.invalid ?? opensInvalid);
-  const [input, setInput] = useState(returned?.input ?? "");
-  const [malformed, setMalformed] = useState(returned?.malformed ?? false);
+  const [invalid, setInvalid] = useState(opensInvalid);
+  const [input, setInput] = useState("");
+  const [malformed, setMalformed] = useState(false);
   const [checking, setChecking] = useState(false);
   /** The line of a check that brought no verdict on the link. */
-  const [failedLine, setFailedLine] = useState<string | null>(returned?.failedLine ?? null);
+  const [failedLine, setFailedLine] = useState<string | null>(null);
   // The ways out refuse a press from 200ms after Continue until the answer.
   const exitsHeld = useSlowAnswer(checking);
 
@@ -88,7 +75,7 @@ export function InviteEntry({ invalid: opensInvalid = false }: { invalid?: boole
     const outcome = await checkInviteLink(client, id);
     if (!standing.current) return;
     setChecking(false);
-    if (outcome.kind === "failed") setFailedLine(answeredFaultLine(outcome.cause) ?? NO_ANSWER);
+    if (outcome.kind === "failed") setFailedLine(failedCallLine(outcome.cause));
     else if (outcome.kind === "success" && outcome.value?.usable === true) router.push(joinHref(id, "door"));
     else setInvalid(true);
   };
@@ -146,11 +133,6 @@ export function InviteEntry({ invalid: opensInvalid = false }: { invalid?: boole
           Just looking? Browse the feed →
         </LinkRow>
       </LinkStack>
-      <LegalDoors
-        node={part(INVITE_ENTRY, "legal")}
-        held={exitsHeld}
-        onLeave={() => leave({ invalid, input, malformed, failedLine })}
-      />
     </TaskPage>
   );
 }

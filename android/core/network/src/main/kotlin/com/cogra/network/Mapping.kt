@@ -19,6 +19,8 @@ import com.apollographql.apollo.ApolloCall
 import com.apollographql.apollo.api.Operation
 import com.cogra.crypto.Family
 import com.cogra.domain.AccountDeletionPath
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.ApplicationView
@@ -45,6 +47,7 @@ import com.cogra.domain.ReferenceContentKind
 import com.cogra.domain.ReferenceTargetView
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.StagedWriteView
 import com.cogra.domain.TaggedContentKind
 import com.cogra.domain.TaggedContentView
@@ -77,10 +80,6 @@ import com.cogra.network.graphql.type.StagedWriteState
 import com.cogra.network.repo.toTarget
 import java.util.Base64
 
-/** The GraphQL errors array — transport tier, never a business outcome. */
-class GraphQlFaultException(messages: List<String>, val codes: List<String> = emptyList()) :
-    Exception("GraphQL fault: ${messages.joinToString("; ")}")
-
 /**
  * The refusal a null viewer read and an errors-array UNAUTHENTICATED
  * share — AuthGuard treats a stale access token and an explicit
@@ -99,7 +98,7 @@ internal const val ACCOUNT_FROZEN = "ACCOUNT_FROZEN"
  * keeps for a retry, and a frozen account's kept things stay.
  */
 internal fun <T> Outcome<T>.frozenAsRefusal(): Outcome<T> {
-    val fault = (this as? Outcome.Failed)?.cause as? GraphQlFaultException ?: return this
+    val fault = (this as? Outcome.Failed)?.cause as? ServerFaultException ?: return this
     if (ACCOUNT_FROZEN !in fault.codes) return this
     return Outcome.Refused(listOf(UserError(ErrorCode.ACCOUNT_FROZEN, "the account is frozen")))
 }
@@ -130,7 +129,7 @@ internal suspend fun <D : Operation.Data> ApolloCall<D>.fetch(): Outcome<D> {
     if (!errors.isNullOrEmpty()) {
         if (errors.any { it.extensions?.get("code") == "UNAUTHENTICATED" }) return unauthenticatedRefusal()
         if (errors.any { it.extensions?.get("code") == "RATE_LIMITED" }) return rateLimitedRefusal()
-        val fault = GraphQlFaultException(
+        val fault = ServerFaultException(
             messages = errors.map { it.message },
             codes = errors.mapNotNull { it.extensions?.get("code") as? String },
         )
@@ -237,6 +236,16 @@ internal fun com.cogra.network.graphql.type.RemovalAgent.toDomain(): RemovalAgen
 /** A node's mark, from whichever selection read it. */
 internal fun removalOf(at: java.time.Instant, by: com.cogra.network.graphql.type.RemovalAgent): Removal =
     Removal(at = at, by = by.toDomain())
+
+/** An agent this build cannot name is never read as the person whose account it was. */
+internal fun com.cogra.network.graphql.type.AccountRemovalAgent.toDomain(): AccountRemovalAgent =
+    runCatching { AccountRemovalAgent.valueOf(rawValue) }.getOrDefault(AccountRemovalAgent.UNKNOWN)
+
+/** An account's deletion, from whichever profile read carried it. */
+internal fun accountRemovalOf(
+    at: java.time.Instant,
+    by: com.cogra.network.graphql.type.AccountRemovalAgent,
+): AccountRemoval = AccountRemoval(at = at, by = by.toDomain())
 
 /** A state this client version does not know is never read as READY. */
 internal fun com.cogra.network.graphql.type.MediaAttachmentState.toDomain(): MediaAssetState =

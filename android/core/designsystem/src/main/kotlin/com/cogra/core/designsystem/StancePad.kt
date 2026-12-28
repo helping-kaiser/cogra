@@ -28,6 +28,7 @@
 package com.cogra.core.designsystem
 
 import android.view.HapticFeedbackConstants
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -134,10 +135,10 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.hitTarget
+import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.media.CoverKind
 import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Space
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -203,6 +204,8 @@ data class SeverancePrompt(
     val fromPick: Boolean,
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The pick that raised it, for the pick line; null on the explicit route. */
     val pick: StancePoint? = null,
     /**
@@ -229,6 +232,8 @@ data class SeverancePrompt(
 data class EmptySignPrompt(
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The write rule refused the empty sign — [SeverancePrompt.writeRule]'s state. */
     val writeRule: Boolean = false,
 )
@@ -249,6 +254,8 @@ data class StanceControlState(
     val landing: StanceLanding? = null,
     val busy: Boolean = false,
     val failed: Boolean = false,
+    /** The failure was an answer, a refusal or a server fault: `That didn't go through.` (NetworkError.md:5). */
+    val refused: Boolean = false,
     /** The failure was a husk device: the key has to come back first. */
     val needsKey: Boolean = false,
     /** The reader's chosen input surface (design.md §8.6). */
@@ -391,12 +398,6 @@ data class StancePadVariant(
     /** The help ends with the two coaching lines, which stand nowhere else (:15). */
     val helpCoaching: Boolean = false,
 )
-
-/**
- * How long a signed act may stay unanswered before it says it is still
- * working — Set's `Setting…`, the row's `Signing…` (the failure pack).
- */
-const val SETTING_AFTER_MS = 200L
 
 /**
  * THE PAD PARKS 16dp ABOVE THE BOTTOM BAR where the surface has one, and
@@ -903,7 +904,7 @@ private fun rememberHeldSigning(state: StanceControlState, onHoldDefault: () -> 
  */
 @Composable
 private fun SpokenHoldWait(waiting: Boolean) {
-    val slow = rememberSlow(waiting)
+    val slow = rememberParticiple(waiting)
     if (!(waiting && slow)) return
     val words = stringResource(R.string.row_line_signing)
     Box(
@@ -971,7 +972,7 @@ private fun SlotLines(
     testTagPrefix: String,
     holdWait: Boolean,
 ) {
-    val slow = rememberSlow(state.busy)
+    val slow = rememberParticiple(state.busy)
     // One `Still settling` per card: the card's own, where its thing settles too (PadPendingReview.md:23).
     val settling = state.settling && !LocalCardSettling.current
     val marker: (@Composable () -> Unit)? =
@@ -1007,7 +1008,7 @@ private fun HoldRowLine(
     testTagPrefix: String,
     holdWait: Boolean,
     /** The wait's 200ms already counted by the control, for a line drawn in the card's slot. */
-    slow: Boolean = rememberSlow(state.busy),
+    slow: Boolean = rememberParticiple(state.busy),
 ) {
     when {
         holdWait -> Unit
@@ -1054,20 +1055,6 @@ private fun KeptLine(
         )
         settling -> PendingMarker(testTag = tag)
     }
-}
-
-/** Whether [busy] has stayed true past [SETTING_AFTER_MS] — the wait that earns words. */
-@Composable
-private fun rememberSlow(busy: Boolean): Boolean {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(busy) {
-        slow = false
-        if (busy) {
-            delay(SETTING_AFTER_MS)
-            slow = true
-        }
-    }
-    return busy && slow
 }
 
 /**
@@ -1425,7 +1412,7 @@ private fun PadFoot(
         state.keyAbsent -> KeyAbsentNotice(testTagPrefix, state.noBackup, onKeepPending)
         state.writeRule -> WriteRuleNotice(onCancel, testTagPrefix, padNode)
         else -> {
-            if (state.failed) PadFault(state.needsKey, testTagPrefix)
+            if (state.failed) PadFault(state.needsKey, state.refused, testTagPrefix)
             PadCommitRow(
                 state = state,
                 explaining = explaining,
@@ -1577,7 +1564,7 @@ private fun PadCommitRow(
  */
 @Composable
 private fun SetButton(state: StanceControlState, explaining: Boolean, onCommit: () -> Unit, tag: String) {
-    val slow = rememberSlow(state.busy)
+    val slow = rememberParticiple(state.busy)
     val label = when {
         slow -> stringResource(R.string.stance_setting)
         state.failed && !state.busy -> stringResource(R.string.stance_retry)
@@ -1688,19 +1675,24 @@ internal fun KeyAbsentNotice(testTagPrefix: String, noBackup: Boolean, onKeepPen
     }
 }
 
+/** No answer and an answered no have their own words on the pad and both its dialogs (PadFailed.md:3, :73). */
+@StringRes
+internal fun stanceFaultLine(refused: Boolean): Int =
+    if (refused) R.string.stance_pad_refused else R.string.stance_pad_failed
+
 /**
- * The fault above the commit row (PadFailed.md): `That didn't send. Try again.`,
+ * The fault above the commit row (PadFailed.md): its line by what answered,
  * announced as an alert — the master's `TransportError`, a block-wide line at
  * body-medium in the failure ink (TransportError.jsx:18-27).
  */
 @Composable
-private fun PadFault(needsKey: Boolean, testTagPrefix: String) {
+private fun PadFault(needsKey: Boolean, refused: Boolean, testTagPrefix: String) {
     if (needsKey) {
         StanceFailure(testTagPrefix)
         return
     }
     Text(
-        text = stringResource(R.string.stance_pad_failed),
+        text = stringResource(stanceFaultLine(refused)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier

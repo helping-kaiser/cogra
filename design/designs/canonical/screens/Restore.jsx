@@ -28,9 +28,16 @@
    THE `lock` CHIP'S `refused` IS A DEVICE LOCK THE SERVER WOULD NOT ISSUE
    (jakob 2026-12-03, question 38): the box ticked, the code kept as typed,
    and `Limit reached for now. Try again in a little while.` above `Restore the
-   key` in `SignInLimited`'s voice, no `Retry`. */
-export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" } };
-export const VALS = `issuedShown: this.props.lock === "refused" ? "none" : "contents", refusedShown: this.props.lock === "refused" ? "contents" : "none"`;
+   key` in `SignInLimited`'s voice, no `Retry`.
+
+   THE `fault` CHIP DRAWS THE RESTORE'S OWN TWO REFUSALS in that place, the
+   code kept as typed and the box unticked, `YourKeyGate`'s chip for the same
+   press: `no-backup`, the account with no backup on the server, in the gate's
+   sentence, and `limited`, the restore past its rate limit, with no `Retry`
+   (jakob 2026-12-23, answers 137, 5 and 6; `Restore.md`). A `fault` other than
+   `none` is drawn in `lock`'s place, whichever `lock` stands. */
+export const PROPS = { lock: { editor: "enum", options: ["issued", "refused"], default: "issued" }, fault: { editor: "enum", options: ["none", "no-backup", "limited"], default: "none" } };
+export const VALS = `issuedShown: this.props.fault !== "none" || this.props.lock === "refused" ? "none" : "contents", refusedShown: this.props.fault === "none" && this.props.lock === "refused" ? "contents" : "none", noBackupShown: this.props.fault === "no-backup" ? "contents" : "none", limitedShown: this.props.fault === "limited" ? "contents" : "none"`;
 
 export function Screen() {
   return (
@@ -40,6 +47,12 @@ export function Screen() {
       </div>
       <div style={{ display: "{{refusedShown}}" }}>
         <RestoreBody value="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" lockRefused />
+      </div>
+      <div style={{ display: "{{noBackupShown}}" }}>
+        <RestoreBody value="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" fault="There's no backup on the server to open." />
+      </div>
+      <div style={{ display: "{{limitedShown}}" }}>
+        <RestoreBody value="7Q3ZD-XK9P2-M4TVE-0RH8N-1WYB6G" fault="Too many tries. Wait a little, then try again." />
       </div>
     </>
   );

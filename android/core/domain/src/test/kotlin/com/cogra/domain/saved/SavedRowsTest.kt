@@ -8,6 +8,8 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ModerationState
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_THE_PLATFORM
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -47,6 +49,7 @@ class SavedRowsTest {
         assertThat(line(RemovalAgent.AUTHOR)).isEqualTo(REMOVED_BY_AUTHOR)
         assertThat(line(RemovalAgent.ACCOUNT)).isEqualTo(REMOVED_BY_AUTHOR)
         assertThat(line(RemovalAgent.MODERATION)).isEqualTo(REMOVED_BY_THE_PLATFORM)
+        assertThat(line(RemovalAgent.PLATFORM)).isEqualTo(REMOVED_BY_THE_PLATFORM)
         assertThat(headRowOf(post(status = FieldStatus.REDACTED, removedBy = RemovalAgent.MODERATION)).label)
             .isEqualTo("@ada's removed post")
     }
@@ -69,6 +72,7 @@ class SavedRowsTest {
         for (by in listOf(RemovalAgent.AUTHOR, RemovalAgent.ACCOUNT)) {
             assertThat(row(by).sub).isEqualTo(REMOVED_BY_AUTHOR)
         }
+        assertThat(row(RemovalAgent.PLATFORM).sub).isEqualTo(REMOVED_BY_THE_PLATFORM)
         val moderated = row(RemovalAgent.MODERATION)
         assertThat(moderated.sub).isEqualTo(REMOVED_BY_THE_PLATFORM)
         assertThat(moderated.title).isEqualTo("@tobias")

@@ -8,8 +8,7 @@
 package com.cogra.feature.profile
 
 import androidx.lifecycle.SavedStateHandle
-import com.cogra.crypto.Family
-import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -18,12 +17,11 @@ import com.cogra.domain.ProfileView
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
-import com.cogra.domain.UserProfile
 import com.cogra.domain.history.SeenTracker
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.RecordingViewHistoryRepository
-import com.cogra.domain.testing.ThrowingAccountRepository
+import com.cogra.domain.testing.ScriptedAccount
 import com.cogra.domain.testing.ThrowingProfileRepository
 import com.cogra.domain.testing.testProfile
 import com.cogra.domain.testing.testSeenRecord
@@ -62,11 +60,6 @@ class ChronicleSettlingViewModelTest {
         }
     }
 
-    private class Member : ThrowingAccountRepository() {
-        override suspend fun me(): Outcome<UserProfile?> =
-            Outcome.Success(UserProfile("u1", "jakob", null, AccountState.MEMBER, true, null))
-    }
-
     private val chronicle = PagedChronicle()
     private val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", "u1") }
     private val seenTracker = TestScope(dispatcher).let { scope ->
@@ -84,7 +77,7 @@ class ChronicleSettlingViewModelTest {
     /** A post still settling, keyed by the record it lands as. */
     private fun settling(record: String) = RecordRow(
         id = record,
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Salt maps",
         link = RecordLink.ToPost("p-$record"),
@@ -96,7 +89,7 @@ class ChronicleSettlingViewModelTest {
     /** The landed genesis record of the same post. */
     private fun landed(record: String) = RecordRow(
         id = record,
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Salt maps",
         link = RecordLink.ToPost("p-$record"),
@@ -111,7 +104,7 @@ class ChronicleSettlingViewModelTest {
         val vm = ProfileViewModel(
             SavedStateHandle(),
             chronicle,
-            Member(),
+            ScriptedAccount(),
             seenTracker,
             SignedProfile(session, TestScope(dispatcher)),
         )

@@ -1749,7 +1749,7 @@ class CograNavGraphTest {
         }
     }
 
-    // Imprint.md:21, :23; Join.md:135; SignIn.md:103.
+    // Imprint.md:21, :23; SignIn.md:103, :105.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun theFootLinesDoorsOpenOverAFormAndLeaveItAsTyped() {

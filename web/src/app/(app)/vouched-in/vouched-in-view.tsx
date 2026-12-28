@@ -32,6 +32,7 @@ import { fetchMe } from "@/lib/api/auth-api";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { testAttributes } from "@/lib/ui/data-node";
+import { prefersStillness } from "@/lib/ui/motion";
 import { PillButton } from "@/lib/ui2/pill-button";
 import {
   CEREMONY_TITLE,
@@ -76,14 +77,6 @@ const READER_AT = { x: 195, y: 516, r: 8 };
 /** The reader's edge, from their point's rim out to the voucher's. */
 const EDGE = { x1: 196.9, y1: 506.2, x2: 236.5, y2: 305.7 };
 const EDGE_LENGTH = Math.hypot(EDGE.x2 - EDGE.x1, EDGE.y2 - EDGE.y1);
-
-function prefersStillness(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 const ORDER: readonly Stage[] = ["arriving", "point", "halo", "edge", "words", "landed"];
 const reached = (stage: Stage, at: Stage) => ORDER.indexOf(stage) >= ORDER.indexOf(at);

@@ -97,6 +97,10 @@ data class CommentEditState(
      * (CommentEdit.md).
      */
     val heldPress: Boolean = false,
+    /** Picked batches still being read off the device: the first part of their upload. */
+    val screening: Int = 0,
+    /** A picture picked for the press now held was refused as it was read: it drops the press, its line standing. */
+    val pickRefused: Boolean = false,
     val submitting: Boolean = false,
     /** The signing has gone 5s unanswered — the slow line stands under the count. */
     val slow: Boolean = false,
@@ -104,12 +108,13 @@ data class CommentEditState(
     val countChanged: Boolean = false,
     /**
      * What became of a refused press (`SealFault`): the write rule's notice,
-     * one citation that never landed, or the bug notice. Null at rest.
+     * one citation that never landed, the bug notice, or the fault line with
+     * Retry (CommentEdit.md:135, :137). Null at rest.
      */
     val fault: SealFault? = null,
     val keyAbsent: Boolean = false,
     val refusal: String? = null,
-    val signingFailed: Boolean = false,
+    /** The edit could not be read as it opened. */
     val transportFailed: Boolean = false,
     val saved: Boolean = false,
     /**
@@ -180,15 +185,42 @@ data class CommentEditState(
      * signs nothing; ENABLED while an upload runs — a press there is held —
      * and disabled while the gate shows its fault reading (CommentEdit.md).
      */
-    val canSign: Boolean
-        get() = !pressed &&
-            !loading &&
-            !keyAbsent &&
+    val canSign: Boolean get() = !pressed && !keyAbsent && signable
+
+    /**
+     * A picture the reader picked has no answer yet: still read, the clip's new
+     * face standing in its crop, or on its way up. A press is held for it
+     * (CommentEdit.md:81; CoverCrop.md:27).
+     */
+    val mediaUnsettled: Boolean
+        get() = gallery.uploadsFailed == 0 && (screening > 0 || cropping != null || gallery.claims == null)
+
+    /** A picture that cannot go up, or has not, drops the held press (CommentEdit.md:101). */
+    val pressDropped: Boolean get() = gallery.uploadsFailed > 0 || pickRefused
+
+    /** The batch holds an act, and every field and upload of it can be signed as it stands. */
+    val signable: Boolean
+        get() = !loading &&
             body.isNotBlank() &&
             !bodyTooLong &&
             !sensitiveReasonTooLong &&
             gallery.uploadsFailed == 0 &&
             signedActionCount > 0
+
+    /** The approval got no word back: its line stands and nothing here is free to change (NetworkError.md:11, :25). */
+    val noWordBack: Boolean get() = fault == SealFault.NoWordBack
+
+    /**
+     * Nothing here is free to change: the signing itself runs, or its approval got
+     * no word back (NetworkError.md:11). A press held for the uploads locks nothing.
+     */
+    val locked: Boolean get() = submitting || noWordBack
+
+    /** The header's X reads `Close` from the press itself (CommentEdit.md:191) and while no word came back. */
+    val leaveReadsClose: Boolean get() = pressed || noWordBack
+
+    /** Whether the fault's Retry answers: after no word back it asks about a batch already sent, whatever the form. */
+    val canRetry: Boolean get() = !pressed && (noWordBack || canSign)
 
     companion object {
         const val MAX_PICTURES = ContentRepository.MAX_COMMENT_ATTACHMENTS

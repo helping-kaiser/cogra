@@ -71,3 +71,9 @@ WHEN tap Close in the alternates GIVEN Sign it is waiting on its signing -> the 
 WHEN the alternates' signing gets no answer GIVEN the reader's input is sliders or typed values -> the dialog stays up at the pick AND the line That didn't send. Try again. stands above its row of actions AND an outlined Retry takes Sign it's slot AND Cancel and Walk it back keep their places
 
 WHEN the alternates' signing is answered with a refusal GIVEN the reader's input is sliders or typed values and the server answers INTERNAL, FORBIDDEN, SIGNATURE_INVALID or a BAD_INPUT naming no field -> the dialog stays up at the pick AND the line That didn't go through. Try again. stands above its row of actions AND an outlined Retry takes Sign it's slot AND Cancel and Walk it back keep their places
+
+WHEN press Retry GIVEN the pick is found landed and the standing cannot be read -> the snackbar reads Signed, still settling. alone AND NEVER it states a face or a pair (jakob 2026-12-28, answers 142, X21)
+
+WHEN press Retry or a dialog's confirm GIVEN another screen is still signing the same target -> the press is refused AND NEVER the control dims AND NEVER anything is said (jakob 2026-12-28, answers 142, X27)
+
+ALWAYS a Walk it all back? owed after the pad was closed opens over the row the pad was opened from, as SeveranceConfirm.md has it (jakob 2026-12-28, answers 142, L)

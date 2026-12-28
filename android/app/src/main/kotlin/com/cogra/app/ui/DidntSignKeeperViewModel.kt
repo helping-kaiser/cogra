@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cogra.domain.CograLog
 import com.cogra.domain.didntsign.DidntSignReopen
+import com.cogra.domain.faultClasses
 import com.cogra.domain.store.TokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,8 +33,9 @@ class DidntSignKeeperViewModel @Inject constructor(
                 if (account != null) {
                     try {
                         reopen.askOnce(account)
-                    } catch (_: IOException) {
+                    } catch (e: IOException) {
                         // the device's own store did not answer: the next start asks again
+                        CograLog.w("DidntSignKeeper") { "in-flight entries not asked after: ${e.faultClasses()}" }
                     }
                 }
             }

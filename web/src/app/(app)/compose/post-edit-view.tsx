@@ -52,8 +52,8 @@ import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
 import { DescribeCounter, PickedRow, type PickedThumb } from "@/lib/ui2/compose/picked-row";
 import { RefusedFileRow } from "@/lib/ui2/compose/refused-file";
 import { UploadErrorLine, UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { ActsFooter, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
-import { EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
+import { ActsFooter, ElsewhereLine, SettlingLine, WithdrawnLine } from "@/lib/ui2/compose/edit-acts";
+import { EditBugNotice, EditWriteRuleNotice } from "@/lib/ui2/compose/edit-notices";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { PICKABLE_VIDEO_TYPES } from "@/lib/ui2/media/video";
 import { PINNED_PAGE_STILL } from "@/lib/ui2/screen-layer";
@@ -90,6 +90,7 @@ import type { TagDraft } from "@/lib/topics/draft";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { thumbState } from "./wizard/details-step";
+import { unlandedCitationLine } from "./wizard/seal-step";
 
 /** The registered edit screen (`postEdit`), and the parts its blocks hang off. */
 const NODE: DataNode = { path: "postEdit" };
@@ -97,6 +98,7 @@ const BODY = part(NODE, "body");
 const FACTS = part(NODE, "facts");
 const VIDEO = part(NODE, "video");
 const COVER = part(NODE, "cover");
+const FAULT = part(NODE, "fault");
 
 function FieldLabel({ children, node }: { children: string; node?: DataNode }) {
   return (
@@ -129,12 +131,20 @@ export function PostEditView({
   busy,
   held,
   settling = false,
+  elsewhere,
+  locked,
+  leaveLabel,
   slow,
   countChanged,
   writeRuleRefused,
+  bug,
+  onReport,
+  onDiscard,
   keyAbsent,
   refusal,
   fault,
+  refusedCitation,
+  onRemoveRefusedCitation,
   refusals,
   onTitle,
   onDescription,
@@ -162,6 +172,7 @@ export function PostEditView({
   onWriteRuleHelp,
   onWriteRuleNotNow,
   onSign,
+  backLabel,
   onLeave,
   keyCard,
 }: {
@@ -190,11 +201,27 @@ export function PostEditView({
    * faults gone, `Sign the edit` visible and inert.
    */
   settling?: boolean;
+  /**
+   * The server dropped this edit because the same post's edit was prepared
+   * somewhere else (EditCompose.md:173): the line in the foot's place, the
+   * gate and the faults gone, `Sign the edit` visible and inert, and every
+   * field still holding what was typed.
+   */
+  elsewhere: boolean;
+  /** The approval got no word back (EditCompose.md:85, :87): nothing in the edit opens. */
+  locked: boolean;
+  /** The header X's name: {@link EDIT_LEAVE_LABEL} at rest, Close from the press on (EditCompose.md:189). */
+  leaveLabel: string;
   /** The press has gone 5s unanswered. */
   slow: boolean;
   /** The prepared batch was not the one the foot read; the held press dropped. */
   countChanged: boolean;
   writeRuleRefused: boolean;
+  /** One staged act was refused though its target landed: the bug's own notice (EditCompose.md:147). */
+  bug: boolean;
+  onReport: () => void;
+  /** Asks before anything is discarded (EditCompose.md:149). */
+  onDiscard: () => void;
   keyAbsent: boolean;
   refusal: string | null;
   /**
@@ -203,6 +230,9 @@ export function PostEditView({
    * edit` stood. Null at rest.
    */
   fault: string | null;
+  /** A staged citation whose target never landed (EditCompose.md:139): said on the row, with `Remove it`. */
+  refusedCitation: string | null;
+  onRemoveRefusedCitation: (targetId: string) => void;
   /** Files the add control turned away, each standing on the media row until dismissed. */
   refusals: readonly PickRefusal[];
   onTitle: (title: string) => void;
@@ -238,6 +268,8 @@ export function PostEditView({
   /** `Not now` under the write rule's notice: the edit stands again as it was. */
   onWriteRuleNotNow: () => void;
   onSign: () => void;
+  /** Where the back arrow goes, by name: where the edit began. */
+  backLabel: string;
   /** The back arrow and the X alike: the route decides whether leaving asks. */
   onLeave: () => void;
   /** The key-absent seal, standing in the commit's place. */
@@ -258,7 +290,12 @@ export function PostEditView({
   // Inert, never hidden, at an empty batch (EditComposeUnchanged.md:5): the
   // control stays where it is and the foot says why it goes nowhere. A failed
   // upload shuts it too, the gate saying why; a running one never does.
+  const refused = state.references.find((reference) => reference.targetId === refusedCitation);
+  // A refused citation leaves the commit live (SealFaultRow.md:5): a press with
+  // the citation still staged brings its line back and signs nothing (:23).
   const inert = count === 0 || problem !== null || faulted > 0;
+  // Either line stands in the foot's place over an inert commit.
+  const heldFoot = settling || elsewhere;
   const withdrawnTagList = withdrawnTags(state.loadedTags, state.tags);
   const withdrawnRefList = withdrawnReferences(state.loadedReferences, state.references);
   const leave = () => {
@@ -294,10 +331,10 @@ export function PostEditView({
           signs). */}
       <HeaderBar
         title="Edit post"
-        backLabel="Back to the post"
+        backLabel={backLabel}
         onBack={leave}
         onLeave={leave}
-        leaveLabel={EDIT_LEAVE_LABEL}
+        leaveLabel={leaveLabel}
         help={<HelpDot ariaLabel="Editing" onOpen={onHelp} node={part(NODE, "header.help")} />}
         testId="post-edit-header"
         node={part(NODE, "header")}
@@ -310,6 +347,12 @@ export function PostEditView({
             ring stay whole (the comment editor's fields, the same shape). */}
         <div
           data-testid="post-edit-fields"
+          // Locked while the signing is out and while it got no word back
+          // (NetworkError.md:11, EditCompose.md:87), never while a press only
+          // waits for its uploads: `inert` takes the focus and the presses
+          // from the subtree and changes nothing it draws (React, "Common
+          // components", inert).
+          inert={busy || locked}
           // `*:shrink-0`: no field gives up height to fit; where the screen is
           // short the scroller scrolls (measured at 360 × 640: shrinking rows
           // painted the words over the title and the title under the tags).
@@ -420,6 +463,7 @@ export function PostEditView({
           fieldErrors={tagErrors}
           testIdPrefix="post-edit"
           edit="post"
+          locked={busy || locked}
           onOpenPicker={onOpenTagPicker}
           node={part(NODE, "tags")}
           after={withdrawnTagList.map((tag) => (
@@ -441,18 +485,30 @@ export function PostEditView({
           cap={null}
           testIdPrefix="post-edit"
           edit="post"
+          locked={busy || locked}
           pairs="sheet"
           onOpenPicker={onOpenReferencePicker}
           node={part(NODE, "references")}
-          after={withdrawnRefList.map((reference) => (
-            <WithdrawnLine
-              key={reference.targetId}
-              name={reference.target.label}
-              onUndo={() => onUndoReference(reference.targetId)}
-              testId={`post-edit-withdrawn-reference-${reference.targetId}`}
-              node={part(NODE, "references.withdrawn")}
-            />
-          ))}
+          after={
+            <>
+              {refused !== undefined && (
+                <UploadErrorLine
+                  message={unlandedCitationLine(refused)}
+                  onRemove={() => onRemoveRefusedCitation(refused.targetId)}
+                  testId="post-edit-citation-fault"
+                />
+              )}
+              {withdrawnRefList.map((reference) => (
+                <WithdrawnLine
+                  key={reference.targetId}
+                  name={reference.target.label}
+                  onUndo={() => onUndoReference(reference.targetId)}
+                  testId={`post-edit-withdrawn-reference-${reference.targetId}`}
+                  node={part(NODE, "references.withdrawn")}
+                />
+              ))}
+            </>
+          }
         />
 
         {/* FactRow's seal emphasis, the seal's order (`_shared.jsx`): the
@@ -529,7 +585,7 @@ export function PostEditView({
             the edit took are going up, the seal's line stands over the foot,
             naming the cover where the edit set one; failed, it takes its fault
             reading with Retry. */}
-        {settling ? null : faulted > 0 ? (
+        {heldFoot ? null : faulted > 0 ? (
           <UploadStatusLine
             done={0}
             total={0}
@@ -555,7 +611,9 @@ export function PostEditView({
         {/* THE HOLD (EditCompose.md:151-161; the board's `last: settling`):
             the line in the foot's place, and Sign the edit visible and inert —
             never a fault, never Retry, never the bug notice. */}
-        {settling ? (
+        {elsewhere ? (
+          <ElsewhereLine node={part(NODE, "elsewhere")} />
+        ) : settling ? (
           <SettlingLine node={part(NODE, "settling")} />
         ) : (
           <ActsFooter
@@ -567,7 +625,7 @@ export function PostEditView({
             node={part(NODE, "acts")}
           />
         )}
-        {settling ? (
+        {heldFoot ? (
           <PillButton testId="post-edit-sign" node={part(NODE, "sign")} full disabled>
             Sign the edit
           </PillButton>
@@ -578,11 +636,22 @@ export function PostEditView({
           // on what is true for an edit, `Not now` its way out and no Retry
           // (EditCompose.md).
           <EditWriteRuleNotice onHelp={onWriteRuleHelp} onNotNow={onWriteRuleNotNow} testIdPrefix="post-edit" />
+        ) : bug ? (
+          <EditBugNotice
+            onTryAgain={() => {
+              if (!signing) onSign();
+            }}
+            onReport={onReport}
+            onDiscard={onDiscard}
+            testIdPrefix="post-edit"
+            node={FAULT}
+          />
         ) : fault !== null ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" {...testAttributes(FAULT)}>
             <TransportError testId="post-edit-failed" message={fault} />
             <PillButton
               testId="post-edit-retry"
+              node={part(FAULT, "retry")}
               variant="outlined"
               full
               onClick={() => {

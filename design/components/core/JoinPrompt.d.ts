@@ -9,6 +9,8 @@ export interface JoinPromptProps {
   onSignIn?: () => void;
   /** Render in flow rather than over a scrim, for specimens. */
   inline?: boolean;
+  /** A quiet last line under the answers: the doors to the legal pages. */
+  foot?: React.ReactNode;
 }
 
 export declare function JoinPrompt(props: JoinPromptProps): JSX.Element | null;
@@ -36,6 +38,9 @@ export interface DialogSurfaceProps {
   line?: React.ReactNode;
   /** The buttons, at the default size, end-aligned, 24px under the body. */
   actions?: React.ReactNode;
+  /** A quiet last line under the answers, carrying its own margins and name:
+   *  the doors to the legal pages in the guest's ask. */
+  foot?: React.ReactNode;
   ariaLabel?: string;
   inline?: boolean;
   /** The safe answer — cancel, keep, stay, close — which the scrim, Escape

@@ -828,6 +828,54 @@ an act changes nothing. Every freeze keeps its row in
 the account. Every change and everything that must not race it (issuing a
 device lock, carrying out a deletion) runs under the account lock.
 
+### Deletion by CoGra
+
+CoGra can delete an account itself, for a breach of its rules or for a
+legal reason. It is the operator's fifth act, `account delete`
+([development.md](development.md#the-account-cli)), and not reachable
+through the API or either app.
+
+**The same erasure, claimed at once.** The act does what the deadline of
+the holder's own deletion does
+([erasure.md §6](../instances/erasure.md#6-write-ordering-across-stores)),
+with no mailed link and no grace, and always with the content. One
+transaction under the account lock ends the holder's unconfirmed request
+if one stands, writes the `auth_account_deletions` row claimed, and
+forgets the identity association: from there nobody signs in, refreshes
+or acts as the account. The server's deletion executor finds the row and
+finishes it as it finishes an interrupted execution. The holder's key is
+not needed, and the graph keeps every record.
+
+**What refuses it**, asked before the operator confirms and again under
+the lock; each leaves the account as it was:
+
+- the account is not frozen, so nothing is written or cancelled while
+  the operator decides;
+- a legal hold stands;
+- the holder's own deletion is confirmed and in its grace: it is carried
+  out on its own day;
+- the account was deleted already;
+- the account's Registration was sent and has not landed: it can be
+  deleted once it has;
+- an applicant with nothing on Layer 1: there is no public account to
+  mark, and it stays frozen;
+- a system account or the Genesis Moderator, whose key CoGra holds.
+
+**What is recorded**: the deletion's moment and its cause, `rules` or
+`legal`, on the row, and the cause as the reason `platform-rules` or
+`platform-legal` on every tombstone and archive unit. The archive names
+`cogra` as the one who removed; who ran the act is recorded nowhere. The
+freezes go with the account, as they do in every deletion.
+
+**What is served**: `PLATFORM` as the agent of the account's mark and of
+every swept post and comment ([api-spec.md](api-spec.md)). The cause is
+not served, and nothing in an answer tells the two apart.
+
+**Both clients draw `PLATFORM` in the platform's own words.** A build
+that does not know it reads an unknown agent as `Removed by its author`,
+which would be false, so the act is not used while such a build is
+released.
+
 ### Self-service deletion (handoff out)
 
 User-initiated deletion is governed by
@@ -1358,14 +1406,16 @@ blob's posture.
   and key, each framed by its big-endian 64-bit length — so a
   record opens only in its own account's slot, as itself. Golden
   vectors sit beside the blob's in `client-crypto-vectors.json`.
-- **A ticked sign-in completes only with a lock held.** A sign-in
-  with "don't remember" ticked obtains its lock before it commits
-  the session; one whose lock gets no answer stays on the sign-in
-  form with the no-answer line, the session held for the retry. A
-  slot that still holds no lock when its session is ended
-  elsewhere — the switch flipped offline, an issue that never
-  landed — keeps its material, refused by the app until the
-  account signs in there again, and never destroyed.
+- **A ticked sign-in or restore completes only with a lock held.**
+  A sign-in with "don't remember" ticked obtains its lock before it
+  commits the session; one whose lock gets no answer stays on the
+  sign-in form with the no-answer line, the session held for the
+  retry. A ticked restore obtains its lock before it opens the
+  backup; without one it restores nothing and stays on its form
+  with the refused lock's line. A slot that still holds no lock when
+  its session is ended elsewhere — the switch flipped offline, an
+  issue that never landed — keeps its material, refused by the app
+  until the account signs in there again, and never destroyed.
 - **A lock kept shut by a legal hold completes the sign-in too.**
   The release answers `ACCOUNT_FROZEN`, and the device leaves the
   slot exactly as it stands: the ciphertext and its lock id stay, and

@@ -96,6 +96,7 @@ import com.cogra.core.designsystem.v2.atom.FilterSection
 import com.cogra.core.designsystem.v2.atom.FilterTrigger
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
@@ -110,6 +111,7 @@ import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.PostView
 import com.cogra.domain.content.isRevealed
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.hidden.HiddenSet
 import com.cogra.domain.history.HISTORY_KINDS
 import com.cogra.domain.history.HistoryCard
@@ -567,14 +569,6 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
     },
 )
 
-/** The chip's registered value (`FeedFilter.jsx` `FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-private fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}
-
 /**
  * THE HISTORY'S FILTER SHEET (HistoryFilter.md): kinds and only kinds, no
  * "?", Reset in the corner and Done at the end. It stages on a copy taken as
@@ -689,7 +683,13 @@ private fun HistoryColumn(
             }
         }
         if (state.moreFailed) {
-            item(key = "history_more_failed") { HistoryMoreFailed(callbacks.onRetryMore) }
+            item(key = "history_more_failed") {
+                MoreFault(
+                    callbacks.onRetryMore,
+                    DataNode("history_more_failed"),
+                    Modifier.padding(horizontal = Space.x4),
+                )
+            }
         }
     }
 }
@@ -845,20 +845,5 @@ private fun HistoryNone(cause: NoneCause, onShowEverything: () -> Unit) {
                 )
             },
         )
-    }
-}
-
-@Composable
-private fun HistoryMoreFailed(onRetry: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Space.x4)) {
-        Text(
-            stringResource(SavedR.string.saved_more_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag("history_more_failed"),
-        )
-        TextButton(onClick = onRetry, modifier = Modifier.testTag("history_more_retry")) {
-            Text(stringResource(SavedR.string.saved_retry))
-        }
     }
 }

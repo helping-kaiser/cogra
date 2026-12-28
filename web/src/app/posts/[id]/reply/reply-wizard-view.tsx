@@ -32,6 +32,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { prepareComment } from "@/lib/api/content-api";
 import { hasFieldErrors, partitionFieldErrors, pathIndex } from "@/lib/api/field-errors";
 import { refusesTagName, tagNameRefusal } from "@/lib/topics/picker";
+import { postPageHref } from "@/lib/ui/back-origin";
 import { writeRefusalMessage } from "@/lib/ui/error-messages";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
@@ -80,8 +81,8 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
-  sealFaultOf,
   sealFaultOfOutcome,
+  sealFaultOfPrepare,
   sealFaultOfResults,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -111,6 +112,7 @@ type Captured = {
 export function ReplyWizard({
   target,
   postId = null,
+  restoreFrom,
   onLeave,
   onSigned,
   store = identityStore,
@@ -121,6 +123,11 @@ export function ReplyWizard({
    * seal returns to that post's own page with this reply (`reply-hold.ts`).
    */
   postId?: string | null;
+  /**
+   * Asked as the restore is pressed: the origin that page names on its back
+   * arrow, the thread the reader leaves held for it.
+   */
+  restoreFrom?: () => string | null;
   /** The thread, unchanged — the arrow off the first stage and the X both. */
   onLeave: () => void;
   /** The thread, with the new comment settling under its pending marker. */
@@ -574,7 +581,7 @@ export function ReplyWizard({
       // stands (the post seal's failure pack, at comment scale): the write
       // rule's notice, or a cited post that never landed on its own row
       // (ReplySeal.md:21, ReplySealComment.md:9).
-      const read = sealFaultOf(prepared.errors, state.references);
+      const read = sealFaultOfPrepare(prepared.errors, state.references);
       if (read.kind !== "bug") {
         setFault(read);
         return;
@@ -863,7 +870,7 @@ export function ReplyWizard({
                 // page, where the thread rises with this wizard at its seal.
                 if (reader !== null && postId !== null) holdReplyForRestore(reader, postId, state);
                 router.push(
-                  postId === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(`/posts/${encodeURIComponent(postId)}`)}`,
+                  postId === null ? RESTORE_ROUTE : `${RESTORE_ROUTE}${restoreQuery(postPageHref(postId, restoreFrom?.() ?? null))}`,
                 );
               }}
             />

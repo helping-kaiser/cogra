@@ -1,4 +1,4 @@
-Use `JoinPrompt` when an anonymous reader taps something that needs an account — the compose action, the profile tab, a stance target. Never redirect them: the read stays where it was behind the scrim.
+Use `JoinPrompt` when an anonymous reader taps something that needs an account — the compose action, the profile tab, a stance target. Never redirect them: the read stays where it was behind the scrim. `foot` takes the three doors to the legal pages, the ask's last line.
 
 ```jsx
 <JoinPrompt open={prompting} onClose={() => setPrompting(false)} onSignIn={goToLogin} />

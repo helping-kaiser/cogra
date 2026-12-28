@@ -3,6 +3,7 @@ package com.cogra.feature.settings
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -39,7 +40,13 @@ class KeyExportScreenTest {
         keyGate: KeyGate = FakeKeyGate(KeyGateResult.Granted),
     ) {
         compose.setContent {
-            KeyExportScreen(state = state, onReveal = onReveal, onBack = onBack, keyGate = keyGate)
+            KeyExportScreen(
+                state = state,
+                onReveal = onReveal,
+                onBack = onBack,
+                keyGate = keyGate,
+                absence = KeyAbsence.RESTORABLE,
+            )
         }
     }
 
@@ -94,7 +101,7 @@ class KeyExportScreenTest {
     fun aPhoneWithoutTheKeySaysSo() {
         render(KeyExportUiState(secrets = emptyList(), revealed = true))
         compose.onNodeWithTag("yourKey.notice").assertExists()
-        compose.onNodeWithTag("key_export_no_actor").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.fault").assertDoesNotExist()
         compose.onNodeWithTag("yourKey.exportCard.pem.value").assertDoesNotExist()
     }
 
@@ -124,15 +131,21 @@ class KeyExportScreenTest {
         render(KeyExportUiState())
         compose.onNodeWithTag("yourKey.body").assertExists()
         compose.onNodeWithTag("key_export_reveal").assertDoesNotExist()
-        compose.onNodeWithTag("key_export_no_actor").assertDoesNotExist()
+        compose.onNodeWithTag("yourKey.fault").assertDoesNotExist()
     }
 
     /** The key step's line for the same failure is this page's own (DeleteAccount.md:75). */
     @Test
     fun aKeptKeyThatIsNotGivenReadsTheSameLineAsTheStep() {
         render(KeyExportUiState(held = true, revealed = true))
-        compose.onNodeWithTag("key_export_no_actor")
+        compose.onNodeWithTag("yourKey.fault")
             .assertTextEquals("This phone doesn't hold your key. Restore it first from the home screen.")
+        // Under the paragraph, with no card and no note (`YourKey.jsx`).
+        val paragraph = compose.onNodeWithTag("yourKey.body").getUnclippedBoundsInRoot()
+        val line = compose.onNodeWithTag("yourKey.fault").getUnclippedBoundsInRoot()
+        assertThat(line.top.value).isAtLeast(paragraph.bottom.value)
+        listOf("yourKey.exportCard", "yourKey.note", "key_export_reveal")
+            .forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
     }
 
     // design/readme.md "Browse collapses, task pins" (backlog item 98): a

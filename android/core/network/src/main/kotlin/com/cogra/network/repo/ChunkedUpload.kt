@@ -5,6 +5,7 @@
 package com.cogra.network.repo
 
 import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.cogra.domain.freeze.AccountFreeze
 import com.cogra.domain.media.PartFailure
 import com.cogra.domain.media.UploadProgress
@@ -227,7 +228,10 @@ class PartUploader(
         val departure = hearing?.leaving() ?: 0L
         val connection = runCatching {
             URI(partUrl(uploadId, partNumber)).toURL().openConnection() as HttpURLConnection
-        }.getOrElse { return PartResult.Transient }
+        }.getOrElse { failure ->
+            CograLog.w(TAG) { "no connection opened for part $partNumber: ${failure.faultClasses()}" }
+            return PartResult.Transient
+        }
 
         return try {
             connection.requestMethod = "PUT"
@@ -251,8 +255,9 @@ class PartUploader(
                 in 400..499 -> refused(connection, code, session.accountId, departure)
                 else -> if (code >= SERVER_ERROR) PartResult.Transient else PartResult.Refused
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // The case this class exists for: the connection went away.
+            CograLog.w(TAG) { "part $partNumber was lost on the way: ${e.faultClasses()}" }
             PartResult.Transient
         } finally {
             connection.disconnect()

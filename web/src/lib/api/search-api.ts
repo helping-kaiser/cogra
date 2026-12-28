@@ -11,10 +11,6 @@ type SearchEdge = SearchQuery["search"]["edges"][number];
 
 /** One result, as the union serves it. */
 export type SearchNode = SearchEdge["node"];
-export type SearchPost = Extract<SearchNode, { __typename: "Post" }>;
-export type SearchComment = Extract<SearchNode, { __typename: "Comment" }>;
-export type SearchPerson = Extract<SearchNode, { __typename: "User" }>;
-export type SearchTag = Extract<SearchNode, { __typename: "Hashtag" }>;
 
 /** One result and the viewer's score of it — null past a seam and under NEWEST. */
 export type SearchHit = {

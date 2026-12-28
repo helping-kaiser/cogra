@@ -4,10 +4,11 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
 import { answerLog } from "@/test/answers";
+import { blockStorage } from "@/test/blocked-storage";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { ApplicationCard } from "./application-card";
@@ -102,6 +103,16 @@ describe("the waiting card (behavior/ApplicantWaiting.md)", () => {
     const before = reads.count();
     show("feed");
     await reads.answered(before + 1);
+    expect(screen.queryByTestId("feed.application")).not.toBeInTheDocument();
+  });
+
+  // The put-away of a browser that keeps nothing holds for as long as the page stays open.
+  it(":15 Got it puts the card away for this visit where the browser's storage is blocked", async () => {
+    mine({});
+    // The page's memory of it is cleared before every test (`test/setup.ts`).
+    onTestFinished(blockStorage("localStorage"));
+    show("feed");
+    fireEvent.click(await screen.findByTestId("feed.application.dismiss"));
     expect(screen.queryByTestId("feed.application")).not.toBeInTheDocument();
   });
 

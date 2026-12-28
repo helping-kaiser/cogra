@@ -19,6 +19,7 @@
 // an unlock before the fresh session is committed.
 
 import { didntSignRange } from "@/lib/didnt-sign/rows";
+import { idbTransact } from "@/lib/idb-transact";
 import { carriedRange } from "@/lib/signing/carried";
 import { keptRange } from "@/lib/stance/kept-picks";
 import { accountRange } from "./sealed-draft";
@@ -45,26 +46,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the draft custody transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the draft custody", body);
 }
 
 /** The account's draft row, sealed copies and carried expectations, raw, in one read. */

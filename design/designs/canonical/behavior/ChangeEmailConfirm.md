@@ -76,3 +76,5 @@ ALWAYS Confirm the code stands disabled with no line above it and its spoken des
 WHEN the first character is typed in Confirmation code -> Confirm the code wakes AND its spoken description Waiting for the code goes
 
 ALWAYS Confirmation code takes a 6-digit single-use code, on the numeric keyboard, offered by the platform's one-time-code autofill
+
+WHEN tap Resend GIVEN the server refuses it with any other answer -> the line That didn't go through. Try again. stands above Confirm the code AND Resend stays AND NEVER the snackbar reads Sent again (jakob 2026-12-28, answers 142, X11)

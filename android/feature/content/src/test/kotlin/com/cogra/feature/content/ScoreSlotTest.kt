@@ -16,12 +16,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.cogra.core.designsystem.DataNode
 import com.cogra.domain.feed.FeedRanking
-import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.score.FeedStandings
 import com.cogra.domain.score.TraceThingKind
 import com.cogra.domain.testing.entry
 import com.cogra.domain.testing.settling
-import com.cogra.domain.testing.testModeratedField
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -127,7 +126,7 @@ class ScoreSlotTest {
     fun aSurfaceWithNoDoorDrawsNoScore() {
         compose.setContent {
             TagFeedCard(
-                topic = TagCardTopic("h1", testModeratedField("saltmaps"), emptyList()),
+                topic = testTagCardTopic("saltmaps"),
                 node = DataNode("history") / "tagCard",
                 actions = TagCardActions(onOpen = {}, onCompose = {}, onShare = {}, stance = { _, _ -> }),
             )
@@ -143,7 +142,7 @@ class ScoreSlotTest {
         compose.setContent {
             CompositionLocalProvider(LocalScoreDoor provides ScoreDoor(topics.state.value, "u1") { taps += it }) {
                 TagFeedCard(
-                    topic = TagCardTopic("h1", testModeratedField("saltmaps"), emptyList()),
+                    topic = testTagCardTopic("saltmaps"),
                     node = DataNode("history") / "tagCard",
                     actions = TagCardActions(onOpen = {}, onCompose = {}, onShare = {}, stance = { _, _ -> }),
                 )

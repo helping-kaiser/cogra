@@ -14,15 +14,12 @@ use common::l1::handshake::{
 };
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{self, ContentCursor, LandingOrder, Post};
-use postgres_store::{auth, genesis, mirror, references};
+use postgres_store::{auth, mirror, references};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-type Timestamp = chrono::DateTime<chrono::Utc>;
-
-fn at(secs: i64) -> Timestamp {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
+mod support;
+use support::{actor, at};
 
 /// A landing at `(epoch, position)`.
 fn landing(epoch: i64, position: i64) -> LandingOrder {
@@ -30,22 +27,6 @@ fn landing(epoch: i64, position: i64) -> LandingOrder {
         landed_epoch: epoch,
         position,
     }
-}
-
-async fn actor(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor row");
-    id
 }
 
 /// A landed post at `at_key`, authored at an instant that falls as the

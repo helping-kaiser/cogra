@@ -32,24 +32,23 @@ data class TopicUiState(
     /** Null only for a name the substrate cannot carry (D3's ASCII charset). */
     val notFound: Boolean = false,
     val transportFailed: Boolean = false,
+    /** The fault's `Retry` is reading: it stands until the page's whole read answers (TagPage.md:121). */
+    val retrying: Boolean = false,
     val hashtag: HashtagView? = null,
     val content: List<TaggedContentView> = emptyList(),
     val contentLoading: Boolean = false,
     /**
      * How many removed things the feed's filter left out of the last read
-     * (TagPage.md:61, :63): taken at the read, so a thing removed from the
+     * (TagPage.md:63, :65): taken at the read, so a thing removed from the
      * page's own menu stands as its mark and never joins the count.
      */
     val leftOut: Int = 0,
 ) {
-    /** Nothing stands because the filter left every tagged thing out, not because nothing carries the tag (:63). */
+    /** Nothing stands because the filter left every tagged thing out, not because nothing carries the tag (:65). */
     val onlyRemoved: Boolean get() = content.isEmpty() && leftOut > 0
 
     /** The tag could not be read, or there is no such tag. */
-    val unread: Boolean get() = !loading && (notFound || transportFailed)
-
-    /** Nothing carries the tag at all: `TagPageEmpty`, a page that ends. */
-    val emptied: Boolean get() = !loading && !unread && !contentLoading && content.isEmpty() && leftOut == 0
+    val unread: Boolean get() = !loading && (notFound || transportFailed || retrying)
 }
 
 @HiltViewModel
@@ -89,15 +88,18 @@ class TopicViewModel @Inject constructor(
     }
 
     /**
-     * THE PAGE IS ONE READ (TagPage.md:65-67): the name, then what carries it,
+     * THE PAGE IS ONE READ (TagPage.md:109-111): the name, then what carries it,
      * in one sequence, so neither answer can land over the other's. A first
      * read that gets no answer — either half — stands as the page's one fault;
      * a page already drawn keeps what it drew.
      */
     fun refresh() {
         val n = name ?: return
+        if (_state.value.retrying) return
+        _state.update { it.copy(retrying = it.unread) }
         viewModelScope.launch {
             if (readHashtag(n)) readContent(n)
+            _state.update { it.copy(retrying = false) }
         }
     }
 
@@ -127,7 +129,7 @@ class TopicViewModel @Inject constructor(
         _state.update { it.copy(contentLoading = true) }
         when (val outcome = topics.taggedContent(n)) {
             is Outcome.Success -> {
-                // THE TAG PAGE FOLLOWS THE FEED'S REMOVED SWITCH (TagPage.md:23-25):
+                // THE TAG PAGE FOLLOWS THE FEED'S REMOVED SWITCH (TagPage.md:59-61):
                 // the filter the feed opens with — the one its Done committed on
                 // this device, else the reader's saved default — read each time
                 // the page is derived, so a removal taken from this page's own
@@ -139,7 +141,7 @@ class TopicViewModel @Inject constructor(
                     it.copy(contentLoading = false, content = listed, leftOut = outcome.value.size - listed.size)
                 }
             }
-            // NO ANSWER IS NOT AN EMPTY TAG (TagPage.md:65, :73): a first read
+            // NO ANSWER IS NOT AN EMPTY TAG (TagPage.md:109, :117): a first read
             // that found nothing stands as the fault, never as `Nothing carries
             // this tag right now.`; rows already drawn stay.
             else -> _state.update { it.copy(contentLoading = false, transportFailed = it.content.isEmpty()) }

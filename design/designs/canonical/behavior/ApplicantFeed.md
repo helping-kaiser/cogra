@@ -91,3 +91,5 @@ WHEN the resend has not answered 200ms after feed.verifyCard.resendLine.retry ->
 WHEN tap feed.verifyCard.resendLine.retry -> the verification mail is asked again AND it answers as Resend the link does, the snackbar naming the address once it lands
 
 WHEN tap Resend the link GIVEN the server answers RATE_LIMITED, the caller's own attempt limit spent -> feed.verifyCard stays AND the line Limit reached for now. Try again in a little while. stands above Resend the link AND Resend the link stays, as on VerifyExpired (jakob 2026-12-21, point n)
+
+WHEN the application's read gets no answer GIVEN the feed's own read was answered -> feed.applicationFault stands in the cards' place, reading That didn't go through. with feed.applicationFault.retry ending the line, as for an answer with a fault AND NEVER the line takes the error colour (jakob 2026-12-03, question 64 (a))

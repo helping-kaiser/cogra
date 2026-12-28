@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -40,6 +41,16 @@ class VerifyEmailScreenTest {
         assertThat(pressed).isEqualTo(1)
         assertThat(shown("verify.body")).isFalse()
         assertThat(shown("verify.fault:limited")).isFalse()
+    }
+
+    /** VerifiedApp.jsx: the mark, the heading and the way on, centred on the screen. */
+    @Test
+    fun theLandingStandsCentred() {
+        compose.setContent { VerifiedAppScreen(signedIn = false, onOnward = {}) }
+        val mark = compose.onNodeWithTag("verify.mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val onward = tag("verify.onward").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertThat((mark.top + onward.bottom) / 2).isWithin(CENTRE).of(screen.center.y)
     }
 
     /** VerifiedApp.md:13 — with no session the way on reads Sign in. */
@@ -154,5 +165,10 @@ class VerifyEmailScreenTest {
         expired(VerifyEmailUiState(check = VerifyCheck.Expired, resendFault = R.string.verify_not_sent))
         tag(VERIFY_RESEND_FAULT_TAG).assertTextEquals("That didn't send. Try again.")
         tag("verify.resend").assertTextEquals("Resend the link")
+    }
+
+    private companion object {
+        /** The way on answers at 48, 4 past its pill, so the drawn block sits up to 2dp off its measured one. */
+        const val CENTRE = 3f
     }
 }

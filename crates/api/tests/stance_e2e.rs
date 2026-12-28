@@ -28,7 +28,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 mod rig;
-use rig::TestMailer;
+use rig::{MEMBER_PASSWORD, TestMailer};
 
 const GC: i64 = 8;
 
@@ -112,7 +112,7 @@ impl Rig {
             &self.pool,
             id,
             email,
-            &api::auth::hash_password("a strong password").expect("hash"),
+            &api::auth::hash_password(MEMBER_PASSWORD).expect("hash"),
         )
         .await
         .expect("credentials");
@@ -130,7 +130,7 @@ impl Rig {
                 r#"mutation($input: LogInInput!) {
                      logIn(input: $input) { auth { accessToken } userErrors { code } }
                    }"#,
-                json!({ "input": { "email": email, "password": "a strong password" }}),
+                json!({ "input": { "email": email, "password": MEMBER_PASSWORD }}),
             )
             .await;
         login["logIn"]["auth"]["accessToken"]

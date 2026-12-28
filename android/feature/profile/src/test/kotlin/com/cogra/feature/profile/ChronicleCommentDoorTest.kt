@@ -10,7 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
@@ -59,7 +59,7 @@ class ChronicleCommentDoorTest {
         compose.onNodeWithTag("chronicle_row_open", useUnmergedTree = true).performScrollTo().performClick()
     }
 
-    private fun act(family: Family, link: RecordLink) = RecordRow(
+    private fun act(family: ActFamily, link: RecordLink) = RecordRow(
         id = "act:1",
         family = family,
         genesis = false,
@@ -71,21 +71,21 @@ class ChronicleCommentDoorTest {
 
     @Test
     fun aTagOfACommentOpensTheCommentInItsThread() {
-        tapTheOnlyAct(act(Family.TAG, RecordLink.ToComment("p1", "c1")))
+        tapTheOnlyAct(act(ActFamily.TAG, RecordLink.ToComment("p1", "c1")))
         assertThat(comments).containsExactly("p1" to "c1")
         assertThat(posts).isEmpty()
     }
 
     @Test
     fun aCitationOfACommentOpensTheCommentInItsThread() {
-        tapTheOnlyAct(act(Family.REFERENCE, RecordLink.ToComment("p1", "c2")))
+        tapTheOnlyAct(act(ActFamily.REFERENCE, RecordLink.ToComment("p1", "c2")))
         assertThat(comments).containsExactly("p1" to "c2")
         assertThat(posts).isEmpty()
     }
 
     @Test
     fun aTagOfAPostKeepsThePostsDoor() {
-        tapTheOnlyAct(act(Family.TAG, RecordLink.ToPost("p1")).copy(about = RecordAbout.POST))
+        tapTheOnlyAct(act(ActFamily.TAG, RecordLink.ToPost("p1")).copy(about = RecordAbout.POST))
         assertThat(posts).containsExactly("p1")
         assertThat(comments).isEmpty()
     }

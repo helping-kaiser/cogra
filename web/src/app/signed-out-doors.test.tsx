@@ -1,6 +1,6 @@
-// THE THREE DOORS ON THE ENTRY SCREENS, THE MAIL LINKS' LANDINGS, ABOUT AND THE
-// LANDING (jakob 2026-12-22): each screen's own rule is cited by its line. The
-// reading surfaces' doors are tested beside each surface.
+// THE THREE DOORS ON THE SCREENS THAT KEEP THEM (jakob 2026-12-23): each one's own
+// rule is cited by its line, and the entry steps, the mail links' landings and the
+// wallet carry none. The guest's ask has its own (`returned-ask.test.tsx`).
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { createTokenStore } from "@/lib/session/token-store";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { historyHolds, historyUnknown } from "@/test/history-beneath";
+import { opinionGiven, opinionRecord, userOpinions } from "@/test/inbound";
 import { addressesOf, expectNoLegalDoors, PLAIN_ADDRESSES, theLegalDoors } from "@/test/legal-doors";
 import { followed } from "@/test/mock-link";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -25,6 +27,7 @@ import { InviteEntry } from "./join/invite-entry";
 import { Landing } from "./landing/landing";
 import { LoginForm } from "./login/login-form";
 import { ResetForm } from "./reset/reset-form";
+import { OpinionsScreen } from "./u/[handle]/opinions/opinions-view";
 import { VerifyView } from "./verify/verify-view";
 import { WalletView } from "./wallet/wallet-view";
 
@@ -47,10 +50,9 @@ function signedIn() {
 
 const userError = (code: string) => ({ __typename: "UserError", message: "no", code, field: null });
 
-const verifyAnswers = (ok: boolean, count?: () => void) =>
-  gqlLink.mutation("VerifyEmail", () => {
-    count?.();
-    return HttpResponse.json({
+const verifyAnswers = (ok: boolean) =>
+  gqlLink.mutation("VerifyEmail", () =>
+    HttpResponse.json({
       data: {
         verifyEmail: {
           __typename: "VerifyEmailPayload",
@@ -58,13 +60,12 @@ const verifyAnswers = (ok: boolean, count?: () => void) =>
           userErrors: ok ? [] : [userError("VERIFICATION_TOKEN_INVALID")],
         },
       },
-    });
-  });
+    }),
+  );
 
-const deletionAnswers = (ok: boolean, count?: () => void) =>
-  gqlLink.mutation("ConfirmAccountDeletion", () => {
-    count?.();
-    return HttpResponse.json({
+const deletionAnswers = (ok: boolean) =>
+  gqlLink.mutation("ConfirmAccountDeletion", () =>
+    HttpResponse.json({
       data: {
         confirmAccountDeletion: {
           __typename: "AccountDeletionPayload",
@@ -78,8 +79,8 @@ const deletionAnswers = (ok: boolean, count?: () => void) =>
           userErrors: ok ? [] : [userError("DELETION_TOKEN_INVALID")],
         },
       },
-    });
-  });
+    }),
+  );
 
 const resetLink = (email: string | null) =>
   gqlLink.query("PasswordResetLink", () =>
@@ -130,118 +131,78 @@ beforeEach(() => {
 });
 afterEach(historyUnknown);
 
-type Case = { rule: string; node: string; ui: ReactNode; query?: string; ready: string; arrange?: () => void };
+type Case = { rule: string; node: string; ui: ReactNode; ready: string };
 
-const FOR_EVERYBODY: Case[] = [
-  { rule: "SignIn.md:103", node: "signIn.legal", ui: <LoginForm />, ready: "signIn.commit" },
-  { rule: "InviteEntry.md:49", node: "inviteEntry.legal", ui: <InviteEntry />, ready: "inviteEntry.commit" },
-  { rule: "JoinInvalid.md:51", node: "inviteEntry.legal", ui: <InviteEntry invalid />, ready: "inviteEntry.commit" },
-  { rule: "Reset.md:37", node: "reset.legal", ui: <ResetForm />, ready: "reset.email" },
-  { rule: "ResetNew.md:71", node: "reset.legal", ui: <ResetForm />, query: "token=t", ready: "reset.password" },
+const SIGN_IN: Case = { rule: "SignIn.md:103", node: "signIn.legal", ui: <LoginForm />, ready: "signIn.commit" };
+
+const ABOUT: Case = { rule: "About.md:31", node: "about.legal", ui: <AboutView />, ready: "about.header" };
+
+/** The entry steps, the mail links' landings and the wallet. */
+const BARE: { name: string; ui: ReactNode; query?: string; ready: string; arrange?: () => void }[] = [
+  { name: "the invite door", ui: <InviteEntry />, ready: "inviteEntry.commit" },
+  { name: "the wallet", ui: <WalletView />, ready: "wallet.comingSoonCard" },
+  { name: "a dead invite", ui: <InviteEntry invalid />, ready: "inviteEntry.commit" },
+  { name: "the join form", ui: <JoinView linkId={INVITE} origin="door" />, ready: "join.terms.open" },
+  { name: "the reset", ui: <ResetForm />, ready: "reset.email" },
+  { name: "the new password", ui: <ResetForm />, query: "token=t", ready: "reset.password" },
   {
-    rule: "ResetNew.md:75",
-    node: "reset.legal",
-    ui: <ResetForm />,
-    query: "token=t",
-    ready: "reset.fault",
-    arrange: () => server.use(gqlLink.query("PasswordResetLink", () => HttpResponse.error())),
-  },
-  {
-    rule: "ResetExpired.md:25",
-    node: "reset.legal",
+    name: "a dead reset link",
     ui: <ResetForm />,
     query: "token=t",
     ready: "reset.again",
     arrange: () => server.use(resetLink(null)),
   },
-];
-
-const WITH_NO_SESSION: Case[] = [
+  { name: "the email change's link", ui: <EmailChangeView />, query: "token=t", ready: "changeEmail.title" },
   {
-    rule: "ChangeEmailLinkedSignedOut.md:21",
-    node: "changeEmail.legal",
-    ui: <EmailChangeView />,
-    query: "token=t",
-    ready: "changeEmail.title",
-  },
-  {
-    rule: "DeleteAccountConfirmed.md:53",
-    node: "deleteAccount.legal",
+    name: "a confirmed deletion",
     ui: deletion,
     query: "token=t",
     ready: "deleteAccount.title",
     arrange: () => server.use(deletionAnswers(true)),
   },
   {
-    rule: "DeleteLinkExpired.md:27",
-    node: "deleteAccount.legal",
+    name: "a dead deletion link",
     ui: deletion,
     query: "token=t",
     ready: "deleteAccount.title",
     arrange: () => server.use(deletionAnswers(false)),
   },
   {
-    rule: "Verified.md:33",
-    node: "verify.legal",
+    name: "a verified email",
     ui: <VerifyView />,
     query: "token=t",
     ready: "verify.mark",
     arrange: () => server.use(verifyAnswers(true)),
   },
   {
-    rule: "VerifyExpired.md:59",
-    node: "verify.legal",
+    name: "a dead verification link",
     ui: <VerifyView />,
     query: "token=t",
     ready: "verify.resend",
     arrange: () => server.use(verifyAnswers(false)),
   },
-  { rule: "About.md:31", node: "about.legal", ui: <AboutView />, ready: "about.header" },
-  { rule: "WalletComingSoon.md:27", node: "wallet.legal", ui: <WalletView />, ready: "wallet.comingSoonCard" },
 ];
 
 describe("the line of three doors", () => {
-  it.each([...FOR_EVERYBODY, ...WITH_NO_SESSION])("$rule stands on the screen", async (screenCase) => {
-    search = new URLSearchParams(screenCase.query);
-    screenCase.arrange?.();
-    renderWithProviders(screenCase.ui, { flow: fakeFlow().flow });
-    await screen.findAllByTestId(screenCase.ready);
+  it.each([SIGN_IN, ABOUT])("$rule stands on the screen", async ({ node, ui, ready }) => {
+    renderWithProviders(ui, { flow: fakeFlow().flow });
+    await screen.findAllByTestId(ready);
     // The address names nothing about a screen whose own may hold a secret.
-    expect(addressesOf(theLegalDoors(screenCase.node))).toEqual(PLAIN_ADDRESSES);
+    expect(addressesOf(theLegalDoors(node))).toEqual(PLAIN_ADDRESSES);
   });
 
-  it.each([...WITH_NO_SESSION.filter(({ node }) => node !== "changeEmail.legal")])(
-    "$rule and none for a signed-in reader",
-    async (screenCase) => {
-      search = new URLSearchParams(screenCase.query);
-      screenCase.arrange?.();
-      server.use(
-        gqlLink.query("NotificationBell", () =>
-          HttpResponse.json({ data: { me: { __typename: "User", id: "me", hasUnreadNotifications: false } } }),
-        ),
-        gqlLink.query("SettingsAccount", () => HttpResponse.error()),
-      );
-      renderWithProviders(screenCase.ui, { store: signedIn(), flow: fakeFlow().flow });
-      await screen.findAllByTestId(screenCase.ready);
-      expectNoLegalDoors();
-    },
-  );
+  it("About.md:31 and none for a signed-in reader", async () => {
+    renderWithProviders(ABOUT.ui, { store: signedIn(), flow: fakeFlow().flow });
+    await screen.findAllByTestId(ABOUT.ready);
+    expectNoLegalDoors();
+  });
 
-  it("ResetNew.md:75 stands while the link is checked", async () => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    server.use(
-      gqlLink.query("PasswordResetLink", async () => {
-        await held;
-        return HttpResponse.error();
-      }),
-    );
-    search = new URLSearchParams("token=t");
-    renderWithProviders(<ResetForm />);
-    await screen.findByTestId("reset.loading");
-    theLegalDoors("reset.legal");
-    release();
-    await screen.findByTestId("reset.fault");
+  it.each(BARE)("stands nowhere on $name", async ({ ui, query, ready, arrange }) => {
+    search = new URLSearchParams(query);
+    arrange?.();
+    renderWithProviders(ui, { flow: fakeFlow().flow });
+    await screen.findAllByTestId(ready);
+    expectNoLegalDoors();
   });
 
   it("Landing.md:63 follows About in the same foot", () => {
@@ -249,20 +210,6 @@ describe("the line of three doors", () => {
     const doors = theLegalDoors("landing.foot.legal");
     expect(addressesOf(doors)).toEqual(PLAIN_ADDRESSES);
     expect(screen.getByTestId("landing.foot.about").nextElementSibling).toBe(doors[0]!.parentElement);
-  });
-
-  it("Join.md:133-:139 names the form, so Terms reads the version in force and Back finds the form", async () => {
-    const { unmount } = renderWithProviders(<JoinView linkId={INVITE} origin="door" />);
-    await screen.findByTestId("join.handle.input");
-    const query = `?from=join&invite=${INVITE}&door=1`;
-    expect(addressesOf(theLegalDoors("join.legal"))).toEqual([`/imprint${query}`, `/privacy${query}`, `/terms${query}`]);
-    expect(screen.getByTestId("join.terms.open")).toBeInTheDocument();
-    expect(screen.getByTestId("join.privacy.open")).toBeInTheDocument();
-    unmount();
-    // The form's rule names no reader: it stands over a signed-in account too.
-    renderWithProviders(<JoinView linkId={INVITE} origin="door" />, { store: signedIn() });
-    await screen.findByTestId("join.handle.input");
-    theLegalDoors("join.legal");
   });
 });
 
@@ -342,95 +289,6 @@ describe("Back from a door's page", () => {
     expect(screen.getByTestId("signIn.fault")).toHaveTextContent("That didn't send. Try again.");
   });
 
-  it("InviteEntry.md:51, InviteEntryError.md:47 returns the link as typed, its line with it", () => {
-    const at = trip(<InviteEntry />, "/join");
-    typeInto("inviteEntry.link.input", "not a link");
-    fireEvent.click(screen.getByTestId("inviteEntry.commit.action"));
-    expect(screen.getByText("That doesn't look like an invite link.")).toBeInTheDocument();
-    at.leaveBy("inviteEntry.legal.privacy");
-    at.comeBack();
-    expect(valueOf("inviteEntry.link.input")).toBe("not a link");
-    expect(screen.getByText("That doesn't look like an invite link.")).toBeInTheDocument();
-  });
-
-  it("Reset.md:39 returns the email", () => {
-    const at = trip(<ResetForm />, "/reset");
-    typeInto("reset.email.input", "ada@example.org");
-    at.leaveBy("reset.legal.terms");
-    at.comeBack();
-    expect(valueOf("reset.email.input")).toBe("ada@example.org");
-  });
-
-  it("ResetNew.md:73 returns both passwords, on the link as it was checked", async () => {
-    search = new URLSearchParams("token=t");
-    const at = trip(<ResetForm />, "/reset?token=t");
-    await screen.findByTestId("reset.password.input");
-    typeInto("reset.password.input", "correct horse battery");
-    typeInto("reset.confirm.input", "correct horse");
-    at.leaveBy("reset.legal.imprint");
-    at.comeBack();
-    expect(valueOf("reset.password.input")).toBe("correct horse battery");
-    expect(valueOf("reset.confirm.input")).toBe("correct horse");
-  });
-
-  it("Verified.md:35 returns the answer, never spending the link a second time", async () => {
-    let sent = 0;
-    server.use(verifyAnswers(true, () => (sent += 1)));
-    search = new URLSearchParams("token=t");
-    const at = trip(<VerifyView />, "/verify?token=t");
-    await screen.findByTestId("verify.mark");
-    at.leaveBy("verify.legal.terms");
-    at.comeBack();
-    expect(screen.getByTestId("verify.mark")).toBeInTheDocument();
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(sent).toBe(1);
-  });
-
-  it("Verified.md:35 a link left while it is still checked lands its one answer on the return", async () => {
-    let sent = 0;
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    server.use(
-      gqlLink.mutation("VerifyEmail", async () => {
-        sent += 1;
-        await held;
-        return HttpResponse.json({ data: { verifyEmail: { __typename: "VerifyEmailPayload", ok: true, userErrors: [] } } });
-      }),
-    );
-    search = new URLSearchParams("token=t");
-    const at = trip(<VerifyView />, "/verify?token=t");
-    await waitFor(() => expect(sent).toBe(1));
-    at.leaveBy("verify.legal.terms");
-    release();
-    at.comeBack();
-    expect(await screen.findByTestId("verify.mark")).toBeInTheDocument();
-    expect(sent).toBe(1);
-  });
-
-  it("VerifyExpired.md:61 returns the screen with its Email field as it stood", async () => {
-    server.use(verifyAnswers(false));
-    search = new URLSearchParams("token=t");
-    const at = trip(<VerifyView />, "/verify?token=t");
-    fireEvent.click(await screen.findByTestId("verify.resend"));
-    typeInto("resend_email", "ada@example.org");
-    at.leaveBy("verify.legal.terms");
-    at.comeBack();
-    expect(valueOf("resend_email")).toBe("ada@example.org");
-  });
-
-  it("DeleteAccountConfirmed.md:55 returns the answer, never sending the link a second time", async () => {
-    let sent = 0;
-    server.use(deletionAnswers(true, () => (sent += 1)));
-    search = new URLSearchParams("token=t");
-    const at = trip(deletion, "/delete-account?token=t");
-    const title = (await screen.findByTestId("deleteAccount.title")).textContent;
-    at.leaveBy("deleteAccount.legal.privacy");
-    at.comeBack();
-    expect(screen.getByTestId("deleteAccount.title")).toHaveTextContent(title!);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(sent).toBe(1);
-  });
-
   it("About.md:33 returns the page with the same topics open, at the same place", () => {
     const scroller = document.createElement("div");
     document.body.append(scroller);
@@ -449,6 +307,55 @@ describe("Back from a door's page", () => {
       ["false", "false", "true", "false", "false", "false", "false", "false", "false"],
     );
     expect(scroller.scrollTop).toBe(310);
+    scroller.remove();
+  });
+
+  it("GuestGate.md:35 returns the opinions beneath the ask on the tab they stood on, at the same place, asking nothing again", async () => {
+    let asked = 0;
+    const words = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+    server.use(
+      gqlLink.query("UserProfile", () => {
+        asked += 1;
+        return HttpResponse.json({
+          data: {
+            user: {
+              __typename: "User",
+              id: "u-ada",
+              handle: "ada",
+              displayName: words("Ada Okonkwo"),
+              bio: words(null),
+              websiteUrl: words(null),
+              viewerBookmarkedAt: null,
+            },
+          },
+        });
+      }),
+      userOpinions("on", [[opinionRecord("sol", 0.6, 0.3, { displayName: "Sol Ferreira" })]], () => (asked += 1)),
+      userOpinions("by", [[opinionGiven("rafa", 0.3, 0.2, { displayName: "Rafa Quintero" })]], () => (asked += 1)),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const at = trip(
+      <ScrollHostProvider value={{ current: scroller }}>
+        <OpinionsScreen handle="ada" />
+        <JoinPrompt open onClose={() => {}} />
+      </ScrollHostProvider>,
+      "/u/ada/opinions",
+    );
+    await screen.findByText("Sol Ferreira");
+    fireEvent.click(screen.getByTestId("profileStances.tabRow.byTab"));
+    await screen.findByText("Rafa Quintero");
+    scroller.scrollTop = 310;
+    at.leaveBy("guestGate.legal.privacy");
+    expect(followed[0]).toMatch(/\/privacy$/);
+    scroller.scrollTop = 0;
+    const before = asked;
+    at.comeBack();
+    expect(screen.getByText("Rafa Quintero")).toBeInTheDocument();
+    expect(screen.getByTestId("profileStances.tabRow.byTab")).toHaveAttribute("aria-pressed", "true");
+    expect(scroller.scrollTop).toBe(310);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(asked).toBe(before);
     scroller.remove();
   });
 });
@@ -509,47 +416,15 @@ describe("what a form held for the way back", () => {
   });
 });
 
-// SignIn.md:83, InviteEntry.md:33, Reset.md:27, Join.md:51: a form's ways out
-// refuse a press while it waits on its answer, undimmed.
-describe("the doors hold with the screen's other ways out", () => {
-  const pending = () => new Promise<never>(() => {});
-  it.each([
-    {
-      name: "sign-in",
-      ui: <LoginForm />,
-      door: "signIn.legal.terms",
-      send: () => {
-        server.use(gqlLink.mutation("LogIn", pending));
-        typeInto("signIn.email.input", "ada@example.org");
-        typeInto("signIn.password.input", "correct horse battery");
-        fireEvent.click(screen.getByTestId("signIn.commit.action"));
-      },
-    },
-    {
-      name: "the invite door",
-      ui: <InviteEntry />,
-      door: "inviteEntry.legal.imprint",
-      send: () => {
-        server.use(gqlLink.query("InviteLinkCheck", pending));
-        typeInto("inviteEntry.link.input", INVITE);
-        fireEvent.click(screen.getByTestId("inviteEntry.commit.action"));
-      },
-    },
-    {
-      name: "the reset",
-      ui: <ResetForm />,
-      door: "reset.legal.privacy",
-      send: () => {
-        server.use(gqlLink.mutation("RequestPasswordReset", pending));
-        typeInto("reset.email.input", "ada@example.org");
-        fireEvent.click(screen.getByTestId("reset.commit.action"));
-      },
-    },
-  ])("on $name", async ({ ui, door, send }) => {
-    renderWithProviders(ui);
-    send();
-    await waitFor(() => expect(screen.getByTestId(door)).toHaveAttribute("aria-disabled", "true"));
-    fireEvent.click(screen.getByTestId(door));
-    expect(followed).toEqual([]);
-  });
+// SignIn.md:83: the form's ways out refuse a press while it waits on its answer, undimmed.
+it("the doors hold with the sign-in's other ways out", async () => {
+  server.use(gqlLink.mutation("LogIn", () => new Promise<never>(() => {})));
+  renderWithProviders(<LoginForm />);
+  typeInto("signIn.email.input", "ada@example.org");
+  typeInto("signIn.password.input", "correct horse battery");
+  fireEvent.click(screen.getByTestId("signIn.commit.action"));
+  const terms = screen.getByTestId("signIn.legal.terms");
+  await waitFor(() => expect(terms).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(terms);
+  expect(followed).toEqual([]);
 });

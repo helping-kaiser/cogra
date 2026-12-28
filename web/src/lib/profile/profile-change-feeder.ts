@@ -144,25 +144,29 @@ function pictureOf(value: CustodyValue): ProfileChangeKept | null {
   };
 }
 
-/** The picture-only change's expectation, rebuilt from what the row kept; null with no asset up. */
+/**
+ * The picture-only change's expectation, rebuilt from what the row kept; null
+ * with no asset up, or with no profile to bind it to: nothing is prepared then.
+ */
 export function keptExpectation(kept: ProfileChangeKept): Expectation | null {
-  if (kept.asset === null) return null;
+  if (kept.asset === null || kept.profileNode === null) return null;
   const { mediaId, digest, mime } = kept.asset;
   const ledger = new Map([[mediaId, { digest, uploadDigest: kept.uploadDigest, mime }]]);
-  return expectation([profileUpdate(avatarExpectation(kept.profileNode ?? "", { mediaId }, ledger))]);
+  return expectation([profileUpdate(avatarExpectation(kept.profileNode, { mediaId }, ledger))]);
 }
 
 /**
  * The gated edit's expectation, rebuilt from what the row kept: the fields as
  * pressed and the kept picture set, as the edit's seal holds its batch
- * (`profile-edit-screen.tsx`, `profileExpectation`); null with no asset up.
+ * (`profile-edit-screen.tsx`, `profileExpectation`); null with no asset up,
+ * or with no profile to bind it to.
  */
 export function keptEditExpectation(kept: ProfileEditKept): Expectation | null {
-  if (kept.asset === null) return null;
+  if (kept.asset === null || kept.profileNode === null) return null;
   const { mediaId, digest, mime } = kept.asset;
   const ledger = new Map([[mediaId, { digest, uploadDigest: kept.uploadDigest, mime }]]);
   return expectation([
-    profileUpdate(profileExpectation(kept.profileNode ?? "", { ...kept.fields, avatar: { mediaId } }, ledger)),
+    profileUpdate(profileExpectation(kept.profileNode, { ...kept.fields, avatar: { mediaId } }, ledger)),
   ]);
 }
 

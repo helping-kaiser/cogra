@@ -32,8 +32,10 @@
 // display only; only viewer-rooted forward paths shape a rank.
 
 import type { CitingArtifactView, CitingTarget } from "@/lib/api/references-api";
-import { postTitle } from "@/lib/saved/row-content";
-import { postPreview, removalMark } from "@/lib/stance/kept-preview";
+import { commentDoor, doorWithOrigin, postDoor } from "@/lib/references/row-door";
+import { postTitle } from "@/lib/content/naming";
+import { removalMark } from "@/lib/content/removal";
+import { postPreview } from "@/lib/stance/kept-preview";
 import { instance, part, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { BottomSheet, SHEET_DEFAULT, SHEET_RAISED } from "./bottom-sheet";
@@ -60,8 +62,9 @@ const EMPTY = "Nothing cites this yet";
  * A citing artifact this client cannot type still counts and still shows: it
  * keeps its row and simply offers no destination, the same contract
  * `RefsSheet` gives a citation whose far end it cannot address. A REMOVED
- * artifact keeps its row too, its mark emptied and its name the removal's own
- * mark — the citation is still a fact, its payload is what went.
+ * artifact keeps its row and its door too, its mark emptied and its name the
+ * removal's own mark (CitedBy.md:15, :23, :25) — the citation is still a fact,
+ * its payload is what went.
  */
 function citingView(target: CitingTarget | null): {
   kind: ReferenceKind;
@@ -76,22 +79,17 @@ function citingView(target: CitingTarget | null): {
       kind: "post",
       name: removed ?? postTitle(target),
       src: removed === null ? postPreview(target).src : null,
-      href: `/posts/${target.id}`,
+      href: postDoor(target.id),
       redacted: removed !== null,
     };
   }
   if (target?.__typename === "Comment") {
-    // A citing comment opens the thread it answers, per the screen graph — a
-    // comment has no surface of its own. One hop is what the document asks
-    // for; a reply nested deeper keeps its row without a destination rather
-    // than paying for a walk up the chain.
-    const root = target.target?.__typename === "Post" ? target.target.id : null;
     const removed = removalMark(target.removal);
     return {
       kind: "comment",
       name: removed ?? target.content.value ?? "",
       src: null,
-      href: root === null ? null : `/posts/${root}`,
+      href: commentDoor(target.id, target.post),
       redacted: removed !== null,
     };
   }
@@ -108,9 +106,10 @@ export function CitedBySheet({
   testId = "cited-by-sheet",
 }: {
   /**
-   * The origin each row's door carries: over a comment, the comments origin,
-   * so the citing post reads `Back to the comments` (PostDetail.md:75, round
-   * 87). Absent, the door is plain.
+   * The origin each row's door carries: over a comment in the thread,
+   * `Back to the comments`; over a post's own page, `Back to the post`; over a
+   * card, its list's label; over the stream, `Back to the stream` (readme
+   * origin table; PostDetail.md:75). Absent, the door is plain.
    */
   from?: string | null;
   open: boolean;
@@ -153,7 +152,8 @@ export function CitedBySheet({
             name={view.name}
             src={view.src}
             redacted={view.redacted}
-            href={view.href !== null && from !== null ? `${view.href}?from=${encodeURIComponent(from)}` : view.href}
+            quiet={view.redacted}
+            href={doorWithOrigin(view.href, from)}
             // The sheet is the door, not the destination: dropped as a row is
             // followed, so Back lands where the reader opened it from.
             onOpen={onClose}

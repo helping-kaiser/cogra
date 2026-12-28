@@ -32,12 +32,11 @@
    right now.` (the words blessed by jakob 2026-12-03, backlog 366). Named `fault`
    and its `retry`, each copy keyed by the chip's value, as on `ResetNew`;
    `verified` is the landing. */
-/* THE LEGAL DOORS (jakob 2026-12-22): the `session` chip's `out`, a device that
-   holds no session, ends the page with `LegalDoors`; the way on
-   reads `Sign in` there. */
+/* THE `session` CHIP: on `out`, a device that holds no session, the way on
+   reads `Sign in`. */
 export const NODE = "verify";
 export const PROPS = { link: { editor: "enum", options: ["verified", "limited", "fault"], default: "verified" }, ...SESSION_CHIP };
-export const VALS = `verifiedShown: this.props.link === "verified" ? "flex" : "none", limitedShown: this.props.link === "limited" ? "block" : "none", faultShown: this.props.link === "fault" ? "block" : "none", checkShown: this.props.link === "verified" ? "none" : "flex", ${SESSION_DOORS_VALS}, onwardLabel: this.props.session === "out" ? "Sign in" : "Go to the feed"`;
+export const VALS = `verifiedShown: this.props.link === "verified" ? "flex" : "none", limitedShown: this.props.link === "limited" ? "block" : "none", faultShown: this.props.link === "fault" ? "block" : "none", checkShown: this.props.link === "verified" ? "none" : "flex", onwardLabel: this.props.session === "out" ? "Sign in" : "Go to the feed"`;
 const FAULT = (message) => (
   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
     <TransportError message={message} />
@@ -88,7 +87,6 @@ export function Screen() {
         <Button variant="text" node="onward">{"{{onwardLabel}}"}</Button>
       </div>
     </div>
-    <LegalDoors shown="{{doorsShown}}" style={{ padding: "0 24px 32px" }} />
     </>
   );
 }

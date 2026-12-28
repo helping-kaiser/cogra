@@ -46,6 +46,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { heldReplyTarget } from "@/lib/compose/reply-hold";
 import { commentEditHoldKey, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -65,13 +66,11 @@ import {
   topOfAnchor,
   type ScrollPlace,
 } from "@/lib/ui/scroll-pin";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   BodyRegion,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "@/lib/ui/post-media";
@@ -85,8 +84,17 @@ import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
-import { commentsOrigin, parseCommentsOrigin } from "@/lib/ui/back-origin";
-import { holdThread, NO_DOOR, type HeldThread, type ThreadDoor } from "./thread-memory";
+import { useSheetBeneathAsk } from "@/lib/legal/left-screen";
+import { backFor, commentsOrigin, parseCommentsOrigin, postPageHref, threadReturnOrigin } from "@/lib/ui/back-origin";
+import {
+  holdThread,
+  NO_DOOR,
+  releaseThread,
+  type HeldThread,
+  type ThreadBeneathAsk,
+  type ThreadDoor,
+} from "./thread-memory";
+import { leaveThreadOverList } from "./thread-over-list";
 import { appendPage, placeReached, placeRow, readThrough, weave, type RowPage, type ThreadOrder } from "./thread-rows";
 import { useBorrowedFace } from "./borrowed-face";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
@@ -103,6 +111,11 @@ import { commentTarget, ReplyWizard } from "@/app/posts/[id]/reply/reply-wizard-
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
+import { EditKeyAbsentNotice, KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { useCoversSurface } from "@/lib/ui2/covering-layer";
+import { DIALOG_SURFACE_BOX } from "@/lib/ui2/dialog-surface";
+import { HELP_TOPICS, HelpDialog } from "@/lib/ui2/help-dialog";
+import { useScrimPress } from "@/lib/ui2/sheet-drag";
 import { RowLine } from "@/lib/ui/row-line";
 import { RowLineSlot, SettlingSlot, WithRowLineSlot } from "@/lib/ui/row-line-slot";
 import { RemovalLine } from "@/lib/removal/removal-line";
@@ -240,15 +253,19 @@ async function standIn<R extends ThreadComment>(
 export function CommentsSheet({
   open,
   onOpenChange,
+  onClosed,
   post,
   store = identityStore,
   onCount,
   refreshToken = 0,
   landOn = null,
+  landAgain = 0,
   aimReply = false,
   node,
   from = null,
   overDetail = false,
+  overList = false,
+  holdList,
   resume = null,
   resumeEdit = null,
 }: {
@@ -267,6 +284,13 @@ export function CommentsSheet({
   from?: string | null;
   /** The host is the post's own detail (`thread-memory.ts`'s `overDetail`). */
   overDetail?: boolean;
+  /**
+   * The host is a list and `from` its token: the way back of the thread's doors
+   * is that list, the sheet over it (`thread-over-list.ts`).
+   */
+  overList?: boolean;
+  /** Holds the list as it stands, as a door out of the thread is followed. */
+  holdList?: () => void;
   /**
    * The thread as the reader left it by one of its doors, on their way back
    * (`recallThread`): the sheet rises on it — its page, its unfolded branches,
@@ -287,6 +311,8 @@ export function CommentsSheet({
    * halves of that are this one flag.
    */
   onOpenChange: (open: boolean) => void;
+  /** The reader closed the sheet, as against its composer taking the screen. */
+  onClosed?: () => void;
   /** The post whose thread this is — whichever surface's count was tapped. */
   post: PostView;
   /** Test injection, for the composer this sheet opens. */
@@ -311,6 +337,8 @@ export function CommentsSheet({
    * read, it pages and unfolds until that comment stands, then scrolls to it.
    */
   landOn?: string | null;
+  /** How often that same comment was asked for again: each ask lands on it anew. */
+  landAgain?: number;
   /**
    * The landing came from a comment card's comment glyph (FeedKinds.md): once
    * the comment stands, the reply composer opens aimed at it.
@@ -347,6 +375,9 @@ export function CommentsSheet({
   // A reply back from the restore begun at its seal opens its wizard again,
   // over this thread, on the target it was written to (`reply-hold.ts`).
   const [replying, setReplying] = useState<ReplyTarget | null>(() => heldReplyTarget(viewerId, post.id));
+  const keyOnDevice = useKeyOnDevice(store);
+  // The reply asked for while this browser has no key, or has not said yet.
+  const [replyAsked, setReplyAsked] = useState<ReplyTarget | null>(null);
   const [commentSigned, setCommentSigned] = useState(false);
   const { snack: menuSnack, notify, dismiss: dismissMenuSnack } = useHostSnack();
   const writes = useSavedWrites();
@@ -419,6 +450,7 @@ export function CommentsSheet({
     const held = peekHeldEdit<HeldCommentEdit>(commentEditHoldKey(resumeEdit));
     return held === null ? null : { comment: held.comment as ThreadComment, parentId: held.parentId, resume: true };
   });
+  const composing = replying !== null || editing !== null;
 
   // ---- where the reader was -----------------------------------------------
 
@@ -682,14 +714,15 @@ export function CommentsSheet({
   // A HIDDEN PERSON'S COMMENT LANDS TOO (ReplyEntry.md:67, :69): each comment of
   // the chain stands whoever wrote it, set in its place where no page brings
   // it (`standIn`).
-  const landedOn = useRef<string | null>(null);
+  const landedOn = useRef<{ readonly comment: string; readonly ask: number } | null>(null);
   const [landing, setLanding] = useState(false);
   const [landingAt, setLandingAt] = useState<string | null>(null);
   // Where the landing came to rest — what an aimed reply opens on.
   const landedAt = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || landOn === null || landedOn.current === landOn || loading) return;
-    landedOn.current = landOn;
+    if (!open || landOn === null || loading) return;
+    if (landedOn.current?.comment === landOn && landedOn.current.ask === landAgain) return;
+    landedOn.current = { comment: landOn, ask: landAgain };
     void (async () => {
       setLanding(true);
       const chain = await fetchCommentChain(client, landOn);
@@ -732,7 +765,7 @@ export function CommentsSheet({
       setLanding(false);
       if (deepest !== null) setLandingAt(deepest);
     })();
-  }, [open, landOn, loading, client, post.id, keeps, setTheDoor]);
+  }, [open, landOn, landAgain, loading, client, post.id, keeps, setTheDoor]);
 
   // The comment stands once its branch has rendered: scroll it into the
   // sheet's view and hand it focus, so the reader lands where they asked to.
@@ -882,7 +915,7 @@ export function CommentsSheet({
    * from the comments sheet): the post, the comment the door was taken from,
    * and the host's own origin, which the way back keeps.
    */
-  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from);
+  const doorFrom = (commentId: string) => commentsOrigin(post.id, commentId, from, overList);
 
   /**
    * A DOOR FOLLOWED OUT OF THE THREAD HOLDS IT (`thread-memory.ts`), so the way
@@ -899,17 +932,13 @@ export function CommentsSheet({
     holdForDoor(link.getAttribute("href") ?? "");
   };
 
-  /** Hold the thread for a door whose route carries this thread's comments origin. */
-  const holdForDoor = (href: string) => {
-    const query = href.indexOf("?");
-    if (query < 0) return;
-    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
-    if (origin === null || origin.postId !== post.id) return;
-    measurePlace();
-    holdThread({
+  const threadAsLeft = (anchor: string): HeldThread => {
+    // Down, the sheet keeps the place taken as it went (`depart`).
+    if (open) measurePlace();
+    return {
       reader: viewerId,
       postId: post.id,
-      anchor: origin.commentId,
+      anchor,
       via: from,
       overDetail,
       comments,
@@ -919,14 +948,35 @@ export function CommentsSheet({
       door,
       readUnder,
       place: place.current,
-    });
+    };
   };
 
+  /** Hold the thread for a door whose route carries this thread's comments origin. */
+  const holdForDoor = (href: string) => {
+    const query = href.indexOf("?");
+    if (query < 0) return;
+    const origin = parseCommentsOrigin(new URLSearchParams(href.slice(query + 1)).get("from"));
+    if (origin === null || origin.postId !== post.id || origin.via !== from) return;
+    if (overList) {
+      holdList?.();
+      leaveThreadOverList({ reader: viewerId, from, postId: post.id, commentId: origin.commentId });
+    }
+    // A thread not read yet is nothing to hold: the way back reads it.
+    if (comments.length === 0 && (loading || transportFault !== null)) return;
+    holdThread(threadAsLeft(origin.commentId));
+  };
+
+  // The guest's ask over the thread comes back over the thread (GuestGate.md:35).
+  useSheetBeneathAsk((): ThreadBeneathAsk | null =>
+    open ? { post, thread: loading || transportFault !== null ? null : threadAsLeft("") } : null,
+  );
+
   /**
-   * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post). The menu's rows are
-   * built during render, so a row may not read the thread's refs itself: the
-   * press names its route here, and the effect below holds the thread and
-   * follows the route (react.dev, "Referencing values with refs", `useEffectEvent`).
+   * A ⋮ ROW THAT LEAVES THE THREAD (Cite in a new post), and the page a removed
+   * comment's edit closes onto. The menu's rows are built during render, so a
+   * row may not read the thread's refs itself: the press names its route here,
+   * and the effect below holds the thread, the removal's mark in it by then,
+   * and follows the route (react.dev, "Referencing values with refs", `useEffectEvent`).
    * A fresh object per press, so the same row pressed again is a new press.
    */
   const [rowDoor, setRowDoor] = useState<{ readonly route: string } | null>(null);
@@ -977,6 +1027,13 @@ export function CommentsSheet({
    * leave the wizard beneath it inert. The reader's place is taken on the way
    * out, because a closed dialog no longer holds one.
    */
+  const compose = (target: ReplyTarget) => {
+    depart();
+    setEditing(null);
+    setReplying(target);
+  };
+
+  /** The two doors to it, `Add a comment` and `Reply`, and a landing aimed at a reply. */
   const openComposer = (target: ReplyTarget) => {
     // A GUEST IS ASKED OVER THE SHEET, never bounced (ReplyEntry.md:23,
     // GuestGate.md:3); AN APPLICANT IS TOLD, NEVER THE COMPOSER (ReplyEntry.md:25;
@@ -989,10 +1046,21 @@ export function CommentsSheet({
       notify(COMMENT_LOCKED);
       return;
     }
-    depart();
-    setEditing(null);
-    setReplying(target);
+    // A REPLY KEEPS NO DRAFT, so with the key elsewhere the notice comes before
+    // a word is written (ReplyKeyAbsent.md:3, :5). A press that came before the
+    // key was read waits for it.
+    if (keyOnDevice !== true) {
+      setReplyAsked(target);
+      return;
+    }
+    compose(target);
   };
+  // The composer measures the thread's place on its way up (`depart`).
+  useMeasureEffect(() => {
+    if (replyAsked === null || keyOnDevice !== true) return;
+    setReplyAsked(null);
+    compose(replyAsked);
+  }, [replyAsked, keyOnDevice]);
 
   // A LANDING THAT CAME FROM A COMMENT CARD'S GLYPH (FeedKinds.md, Saved.md)
   // opens the reply composer aimed at the comment it came to rest on — once.
@@ -1031,6 +1099,8 @@ export function CommentsSheet({
   const landed = (unfolding: string | null) => {
     backToThread({ place: place.current, unfolding });
     setCommentSigned(true);
+    // A thread held for a way back does not hold what was just written.
+    releaseThread(post.id);
     read(unfolding);
   };
 
@@ -1484,9 +1554,17 @@ export function CommentsSheet({
           The surface underneath keeps its place — the sheet is a drawer over
           the page, so nothing there scrolls when it opens or drops. */}
       <BottomSheet
-        open={open}
+        // The thread yields to its composer however the composer came to stand: back
+        // from a restore the page asks for both at once, and a modal sheet left up
+        // would leave the composer inert and take the Back meant for it.
+        open={open && !composing}
         onClose={() => {
+          // Yielding, the sheet is already on its way out: a history step that finds
+          // it there closes it, and the reader has closed no thread.
+          if (!open || composing) return;
           dismissed.current = true;
+          setReplyAsked(null);
+          onClosed?.();
           onOpenChange(false);
         }}
         title="Comments"
@@ -1499,7 +1577,7 @@ export function CommentsSheet({
         // leaves; holding the sheet's cover through the takeover is what
         // keeps the surface beneath from reading the moment between as the
         // suspension lifting (`BottomSheet`'s `coverHeld`).
-        coverHeld={replying !== null || editing !== null}
+        coverHeld={composing}
         foot={
           <>
             {/* A completed action is confirmed by a SNACKBAR on both platforms
@@ -1767,6 +1845,15 @@ export function CommentsSheet({
         <ReplyWizard
           target={replying}
           postId={post.id}
+          // The page a restored key returns to (ReplySealKeyAbsent.md:7) leads
+          // back to this thread as it stands now; where the thread stands on
+          // that very page, it is that page again.
+          restoreFrom={() => {
+            if (window.location.pathname === `/posts/${post.id}`) return from;
+            const origin = threadReturnOrigin(from, post.id, replying.kind === "comment" ? replying.id : post.id, overList);
+            holdForDoor(postPageHref(post.id, origin));
+            return origin;
+          }}
           store={store}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           onSigned={() => {
@@ -1792,13 +1879,16 @@ export function CommentsSheet({
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
           // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
-          // when the thread stands on that page; otherwise the page opens.
+          // when the thread stands on that page; otherwise the page opens, its
+          // way back raising the thread as it stood, the mark in it.
           onRemoved={(removal) => {
             markRemoved(editing.comment.id, removal);
             if (window.location.pathname === `/posts/${post.id}`) backToThread({ place: place.current, unfolding: null });
             else {
               setEditing(null);
-              router.push(`/posts/${post.id}`);
+              // Never the thread held before, without the mark.
+              releaseThread(post.id);
+              setRowDoor({ route: postPageHref(post.id, threadReturnOrigin(from, post.id, editing.comment.id, overList)) });
             }
           }}
           // The edit settles IN THE THREAD (`CommentEdit` → the thread), so the
@@ -1812,6 +1902,65 @@ export function CommentsSheet({
         />
       )}
       {joinOpen && <JoinPrompt open onClose={() => setJoinOpen(false)} />}
+      {replyAsked !== null && keyOnDevice === false && (
+        <ReplyKeyNotice
+          // The way back raises this thread as it stands, wherever it stood
+          // (ReplyKeyAbsent.md:17): a door out of it, taken at the comment the
+          // reply was for.
+          restoreFrom={backFor(doorFrom(replyAsked.id)).href}
+          onRestore={() => holdForDoor(postPageHref(post.id, doorFrom(replyAsked.id)))}
+          onClose={() => setReplyAsked(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * THE KEY ELSEWHERE, MET AT THE REPLY'S DOOR (ReplyKeyAbsent.md): the pad's
+ * notice without the pad, on the house dialog's surface over the thread. `Not
+ * now`, the scrim and Escape are one answer, and nothing is kept.
+ */
+function ReplyKeyNotice({
+  restoreFrom,
+  onRestore,
+  onClose,
+}: {
+  restoreFrom: string;
+  onRestore: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [helping, setHelping] = useState(false);
+  useCoversSurface(true, "suspend");
+  const scrim = useScrimPress(ref, () => ref.current?.close());
+  useEffect(() => {
+    if (ref.current?.open === false) ref.current.showModal();
+  }, []);
+  return (
+    <>
+      <dialog
+        ref={ref}
+        aria-label={KEY_ABSENT_TITLE}
+        data-testid="reply-door"
+        onClose={onClose}
+        {...scrim}
+        className={DIALOG_SURFACE_BOX}
+      >
+        <div className="flex flex-col gap-3">
+          <EditKeyAbsentNotice
+            line="A reply can't wait as pending — restore the key before you write."
+            onHelp={() => setHelping(true)}
+            onNotNow={() => ref.current?.close()}
+            restoreFrom={restoreFrom}
+            onRestore={onRestore}
+            testIdPrefix="reply-door"
+          />
+        </div>
+      </dialog>
+      {helping && (
+        <HelpDialog open topic={HELP_TOPICS.yourKey} onClose={() => setHelping(false)} testId="reply-door-help" />
+      )}
+    </>
   );
 }
