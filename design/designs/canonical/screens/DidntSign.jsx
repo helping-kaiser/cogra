@@ -78,7 +78,8 @@
    approval never sent. `Drop it` stands beside `Retry`, `Retry` keeping the
    row's end; the row leaves and nothing is said. An act whose approval got
    no word back carries `Retry` alone, since it may be taken. `drop-it` draws
-   the three rows; the other values draw what else a row can say.
+   the three rows together; `vouch`, `walk-back` and the opinion row of
+   `several` carry the button too.
 
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
    first, the kept picks' batch its oldest row (round 82: it takes the sixth
@@ -121,7 +122,7 @@ const DIDNT_SIGN_KEPT = { kind: "opinions", name: "4 kept picks", sub: "3h" };
    vouch at the approved pick. Its kind is its own, `Vouch` (blessed, jakob
    2026-12-04, question 1 (b): "it is a bit more important (especially for
    the friend you are trying to vouch in)"). */
-const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now" };
+const DIDNT_SIGN_VOUCH = { kind: "person", name: "@rafa", markName: "rafa", sub: "Vouch · now", dropIt: true };
 /* A HOLD ON THE STREAM THAT GOT NO WORD BACK (jakob 2026-12-04, question
    4: "the field in the middle of the stream looks janky anyway so these
    could move into the Didn't sign box"; jakob 2026-12-09: the stream says it
@@ -135,7 +136,7 @@ const DIDNT_SIGN_STREAM_HOLD = { kind: "post", name: MIRA_CLIP_POST.title, sub: 
    its own kind, `Walk-back`, since its `Retry` signs a walk-back and not an
    opinion. Its mark and name are the target of the opinion it walks back,
    here `SeveranceConfirm`'s post, as an opinion's row wears a post. */
-const DIDNT_SIGN_WALK_BACK = { kind: "post", name: ADA_POST.title, sub: "Walk-back · 5m", src: ADA_POST.media[0].src };
+const DIDNT_SIGN_WALK_BACK = { kind: "post", name: ADA_POST.title, sub: "Walk-back · 5m", src: ADA_POST.media[0].src, dropIt: true };
 /* THE ROWS NO `Retry` CAN HELP (jakob 2026-12-28, M), one per cause, newest
    first: a reply whose picture the server refused, a post's edit whose count
    changed, and a comment's edit whose tag never landed, named by the edit's
@@ -147,15 +148,15 @@ const DIDNT_SIGN_EDIT = [
 ].map((row) => ({ ...row, retry: false, edit: true }));
 /* THE THREE HALF-SIGNED ROWS (jakob 2026-12-28, answers 143), newest first. */
 const DIDNT_SIGN_DROP = [
-  { ...DIDNT_SIGN_VOUCH, dropIt: true },
-  { ...DIDNT_SIGN_WALK_BACK, dropIt: true },
+  DIDNT_SIGN_VOUCH,
+  DIDNT_SIGN_WALK_BACK,
   { kind: "person", name: ADA.displayName, sub: "Opinion · 12m", dropIt: true },
 ];
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
   { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m" },
-  { kind: "person", name: ADA.displayName, sub: "Opinion · 12m" },
+  { kind: "person", name: ADA.displayName, sub: "Opinion · 12m", dropIt: true },
   DIDNT_SIGN_PROFILE,
   DIDNT_SIGN_KEPT,
 ];
