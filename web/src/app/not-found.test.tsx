@@ -6,12 +6,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
 import { forgetAccountFreeze, watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
 import { byNode } from "@/test/data-node";
 import { followed } from "@/test/mock-link";
+import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 
 import { AccountFrozenGate } from "./account-frozen-gate";
@@ -19,6 +22,8 @@ import NotFound from "./not-found";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/nowhere", useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("next/link", () => import("@/test/mock-link"));
+
+const server = startMswServer();
 
 beforeEach(() => followed.splice(0));
 afterEach(() => forgetAccountFreeze("acct-1"));
@@ -65,10 +70,27 @@ describe("an address that names no page (PageNotFound.md)", () => {
     const store = createTokenStore();
     store.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
     watchFreeze().told("acct-1", "HOLD");
+    server.use(
+      gqlLink.query("AccountDeletion", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "acct-1",
+              accountFreeze: "HOLD",
+              deletionPath: "BY_LINK",
+              accountDeletion: null,
+            },
+          },
+        }),
+      ),
+    );
     renderWithProviders(
-      <AccountFrozenGate>
-        <NotFound />
-      </AccountFrozenGate>,
+      <AccountDeletionProvider>
+        <AccountFrozenGate>
+          <NotFound />
+        </AccountFrozenGate>
+      </AccountDeletionProvider>,
       { store },
     );
     expect(await screen.findByTestId("frozen.line")).toBeVisible();
