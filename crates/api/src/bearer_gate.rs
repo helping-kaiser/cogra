@@ -32,7 +32,8 @@ pub struct DeadBearer;
 /// The operations a dead token does not close: the way back in, the steps
 /// a mailed or shared link opens, and the documents anybody reads. Both
 /// clients call these outside their refresh, with whatever token they
-/// hold, and none of them reads the viewer.
+/// hold. None of their root resolvers reads the viewer; a field nested
+/// under one answers as for a visitor.
 pub const OPEN: &[(Root, &str)] = {
     use Root::{Mutation, Query};
     &[
