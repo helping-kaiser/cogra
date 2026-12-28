@@ -1490,8 +1490,9 @@ pub(crate) async fn promote_landed(
 /// found by nothing else: left alone it counts beside its own record in
 /// every read that adds the acts in flight.
 ///
-/// Driven from the unlanded rows, which are few but which no index narrows:
-/// the read scans `staged_writes` and looks each one up in the mirror.
+/// Every pass runs this, idle ones included, and landed rows are never
+/// collected, so it reads the unlanded rows alone, through
+/// `staged_writes_unlanded_idx`, and looks each one up in the mirror.
 pub async fn promote_mirrored(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
     Ok(sqlx::query_as!(
         PromotedWrite,
