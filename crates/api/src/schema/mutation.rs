@@ -2386,6 +2386,14 @@ impl Mutation {
         let Some(credentials) = store::credentials_by_actor(pool, v.user_id).await? else {
             return Err(unauthenticated());
         };
+        let wrong_password = || ChangePasswordPayload {
+            ok: None,
+            user_errors: vec![UserError::at(
+                ErrorCode::InvalidCredentials,
+                "current password did not match",
+                vec!["currentPassword".to_string()],
+            )],
+        };
         if !reauthenticate(
             pool,
             limits,
@@ -2395,14 +2403,7 @@ impl Mutation {
         )
         .await?
         {
-            return Ok(ChangePasswordPayload {
-                ok: None,
-                user_errors: vec![UserError::at(
-                    ErrorCode::InvalidCredentials,
-                    "current password did not match",
-                    vec!["currentPassword".to_string()],
-                )],
-            });
+            return Ok(wrong_password());
         }
         let corpus = ctx.data::<Arc<dyn BreachCorpus>>()?;
         if let Err(m) = auth::validate_new_password(corpus.as_ref(), &input.new_password).await {
@@ -2416,13 +2417,16 @@ impl Mutation {
             });
         }
         let hash = auth::hash_password(&input.new_password)?;
-        if !store::change_password(pool, v.user_id, v.session_id, &hash).await? {
-            return Err(unauthenticated());
+        let verified = &credentials.password_hash;
+        match store::change_password(pool, v.user_id, v.session_id, verified, &hash).await? {
+            store::PasswordChange::Changed => Ok(ChangePasswordPayload {
+                ok: Some(true),
+                user_errors: vec![],
+            }),
+            store::PasswordChange::SessionEnded => Err(unauthenticated()),
+            store::PasswordChange::Frozen(kind) => Err(Refusal::Frozen(kind).into_error()),
+            store::PasswordChange::Superseded => Ok(wrong_password()),
         }
-        Ok(ChangePasswordPayload {
-            ok: Some(true),
-            user_errors: vec![],
-        })
     }
 
     /// Re-authenticates with the current password, then opens the change

@@ -2120,7 +2120,7 @@ pub async fn credentials_by_email(
 /// §2). Every gate that reads it therefore treats an executed account as
 /// signed out.
 pub async fn credentials_by_actor(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     actor_id: Uuid,
 ) -> Result<Option<Credentials>, sqlx::Error> {
     sqlx::query!(
@@ -2129,7 +2129,7 @@ pub async fn credentials_by_actor(
            FROM user_credentials WHERE actor_id = $1 AND password_hash IS NOT NULL"#,
         actor_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?
     .map(|r| credentials_from_row!(r))
     .transpose()
@@ -2468,7 +2468,7 @@ async fn revoke_sessions_on(
 /// minted, which its fifteen-minute life keeps to one or two — plus the
 /// credentials row by its key.
 pub async fn live_session(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     session_id: Uuid,
     user_id: Uuid,
 ) -> Result<Option<Uuid>, sqlx::Error> {
@@ -2490,7 +2490,7 @@ pub async fn live_session(
         session_id,
         user_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
 }
 
@@ -2658,30 +2658,56 @@ pub async fn reset_password(
     Ok(true)
 }
 
+/// What a password change did. Only [`Changed`](Self::Changed) wrote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasswordChange {
+    Changed,
+    /// The session is not live any more: a reset, another change or its
+    /// owner ended it, or the account was deleted.
+    SessionEnded,
+    /// The account is under this freeze, which refuses it.
+    Frozen(crate::freeze::FreezeKind),
+    /// The password the caller verified is not the account's any more.
+    Superseded,
+}
+
 /// Changes the password from a live session: rotates the hash and ends
 /// every session but the one `keep` belongs to, in one transaction
 /// (architecture.md "Atomicity"). A fault at either step leaves the old
-/// hash and every session standing. False when the account is deleted, and
-/// nothing is written.
+/// hash and every session standing.
 ///
-/// Takes the account like [`reset_password`]: an executing deletion holds
-/// the credentials row and empties it, so whether the account still has a
-/// login is only certain under the lock.
+/// The caller verified the old password against `verified_hash`, and the
+/// session and the gate before that, all without a lock. What it learned
+/// is asked again here under the account lock, which a reset, another
+/// change, a freeze and an executing deletion all take. The session alone
+/// would not do: a change keeps the session it came from, so two changes
+/// racing from one session both find it live.
 pub async fn change_password(
     pool: &PgPool,
     user_id: Uuid,
     keep: Uuid,
+    verified_hash: &str,
     password_hash: &str,
-) -> Result<bool, sqlx::Error> {
+) -> Result<PasswordChange, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    if !lock_account(&mut tx, user_id).await? || !crate::freeze::has_login(&mut tx, user_id).await?
-    {
-        return Ok(false);
+    if !lock_account(&mut tx, user_id).await? {
+        return Ok(PasswordChange::SessionEnded);
+    }
+    lock_session_chains(&mut tx, user_id).await?;
+    if live_session(&mut *tx, keep, user_id).await?.is_none() {
+        return Ok(PasswordChange::SessionEnded);
+    }
+    if let Some(freeze) = crate::freeze::standing(&mut *tx, user_id).await? {
+        return Ok(PasswordChange::Frozen(freeze.kind));
+    }
+    let current = credentials_by_actor(&mut *tx, user_id).await?;
+    if current.is_none_or(|c| c.password_hash != verified_hash) {
+        return Ok(PasswordChange::Superseded);
     }
     update_password_hash(&mut *tx, user_id, password_hash).await?;
     revoke_sessions_on(&mut tx, user_id, Some(keep), RevokedReason::Security).await?;
     tx.commit().await?;
-    Ok(true)
+    Ok(PasswordChange::Changed)
 }
 
 /// One email change (data-model.md `auth_email_changes`) — the two-sided

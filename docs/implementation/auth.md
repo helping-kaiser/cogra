@@ -1051,9 +1051,13 @@ password alongside the new one. An authenticated session is not enough
 on its own — the gesture re-proves the credential: the server
 re-verifies the current hash, applies the breach check, rotates the
 hash, and revokes the account's *other* refresh tokens. The same
-security-event handling as a reset, minus the email round-trip. A
-change whose account is deleted while it runs writes nothing and
-answers as a signed-out session.
+security-event handling as a reset, minus the email round-trip. What
+the server verified first it asks again under the account lock as it
+writes. If the account was deleted meanwhile, or a reset or another
+session's change ended this session, the change answers as a signed-out
+session; under a freeze that has landed it answers `ACCOUNT_FROZEN`; if
+the same session has already replaced the password it answers
+`INVALID_CREDENTIALS`. None of these writes anything.
 
 ### Email change
 
