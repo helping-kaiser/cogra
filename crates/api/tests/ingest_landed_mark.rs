@@ -1,8 +1,7 @@
 //! An ingested epoch and the landed mark of its staged writes
-//! (data-model.md "Staged writes"): wherever a pass stops, an act counts
-//! through its staged row until the mirror holds it and through the mirror
-//! from then on, never through both, and a write the mark missed is landed
-//! by the next pass.
+//! (data-model.md "Staged writes"): wherever a pass stops, no act counts
+//! through its staged row and through the mirror at once, and a write the
+//! mark missed is landed by the next pass.
 
 use std::time::{Duration, Instant};
 
@@ -50,47 +49,48 @@ fn edit_draft(id: Uuid, title: &str) -> PostEditDraft {
     }
 }
 
-/// Bob, whose opinion of Alice is the suite's one stance.
+/// One actor's opinion of Alice.
 struct Opinion {
     alice: Uuid,
-    bob: Uuid,
-    bob_key: ActorKey,
+    author: Uuid,
+    author_key: ActorKey,
     staged: Uuid,
 }
 
 impl Opinion {
-    /// Bob's opinion of `alice` staged, signed and relayed, not landed.
-    async fn relayed(rig: &ServiceRig, alice: Uuid) -> Self {
-        let (bob, bob_key) = rig.funded_actor("bob").await;
+    /// The opinion of `alice` by a new actor `handle`, staged, signed and
+    /// relayed, not landed.
+    async fn relayed(rig: &ServiceRig, handle: &str, alice: Uuid) -> Self {
+        let (author, author_key) = rig.funded_actor(handle).await;
         let prepared = stance::prepare_stance(
             &rig.pool,
             &rig.boundary,
             STAGING,
-            bob,
+            author,
             &TargetRef::Node(alice),
             PICK.0,
             PICK.1,
         )
         .await
         .expect("prepares the opinion");
-        rig.sign_and_relay(prepared.id, &bob_key).await;
+        rig.sign_and_relay(prepared.id, &author_key).await;
         Self {
             alice,
-            bob,
-            bob_key,
+            author,
+            author_key,
             staged: prepared.id,
         }
     }
 
-    /// Bob's standing toward Alice with his acts in flight counted: the
-    /// sums and the record count.
+    /// The author's standing toward Alice with their acts in flight
+    /// counted: the sums and the record count.
     async fn standing(&self, pool: &PgPool) -> (f64, f64, u32) {
         let target = stance::resolve_target(pool, &TargetRef::Node(self.alice))
             .await
             .expect("resolves alice");
         let read = standing(
             pool,
-            &self.bob_key.address(),
+            &self.author_key.address(),
             Family::Opinion,
             &target.node.to_string(),
             BundleView::IncludingPending,
@@ -100,13 +100,13 @@ impl Opinion {
         (read.sum.p_d, read.sum.p_i, read.sum.records)
     }
 
-    /// The pairs of the walk-back Bob would sign now.
+    /// The pairs of the walk-back the author would sign now.
     async fn walk_back(&self, rig: &ServiceRig) -> Vec<(f64, f64)> {
         stance::prepare_severance(
             &rig.pool,
             &rig.boundary,
             STAGING,
-            self.bob,
+            self.author,
             &TargetRef::Node(self.alice),
         )
         .await
@@ -159,7 +159,7 @@ async fn a_pass_lands_the_writes_an_earlier_pass_stranded(pool: PgPool) {
     rig.sign_and_relay(old.writes[0].id, &alice_key).await;
     rig.close_and_ingest().await;
 
-    let opinion = Opinion::relayed(&rig, alice).await;
+    let opinion = Opinion::relayed(&rig, "bob", alice).await;
     let new = content::prepare_post(&rig.pool, &rig.boundary, STAGING, alice, post_draft("New"))
         .await
         .expect("prepares the new post");
@@ -238,7 +238,7 @@ async fn a_pass_lands_the_writes_an_earlier_pass_stranded(pool: PgPool) {
 async fn a_pass_lands_a_stranded_write_already_expired(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (alice, _) = rig.funded_actor("alice").await;
-    let opinion = Opinion::relayed(&rig, alice).await;
+    let opinion = Opinion::relayed(&rig, "bob", alice).await;
     assert_eq!(rig.close_and_strand().await, vec![opinion.staged]);
     postgres_store::staged::expire_one(&rig.pool, opinion.staged, 1)
         .await
@@ -288,7 +288,7 @@ impl Progress {
 async fn a_landed_mark_that_fails_leaves_its_epoch_unmirrored(pool: PgPool) {
     let rig = ServiceRig::new(pool);
     let (alice, _) = rig.funded_actor("alice").await;
-    let opinion = Opinion::relayed(&rig, alice).await;
+    let opinion = Opinion::relayed(&rig, "bob", alice).await;
     let before = Progress::read(&rig.pool, &opinion).await;
     assert_eq!(before.standing, (PICK.0, PICK.1, 1));
     sqlx::query(
@@ -331,11 +331,68 @@ async fn a_landed_mark_that_fails_leaves_its_epoch_unmirrored(pool: PgPool) {
     );
 }
 
-/// The key the test's trigger waits on.
+/// Each write the ingestion makes after the landed mark is refused by the
+/// database in turn: a record, a leg, the epoch and, last of all, the
+/// cursor. The mark goes back with every one of them, so no write reads
+/// landed while its record is missing.
+///
+/// A write of the epoch that fails after the landed mark takes the mark back with it.
+/// ´claim:ingest:a-failed-mirror-write-takes-the-landed-mark-back´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mirror_write_that_fails_leaves_its_writes_unmarked(pool: PgPool) {
+    let rig = ServiceRig::new(pool);
+    let (alice, _) = rig.funded_actor("alice").await;
+    let opinion = Opinion::relayed(&rig, "bob", alice).await;
+    let before = Progress::read(&rig.pool, &opinion).await;
+    sqlx::query(
+        "CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN RAISE EXCEPTION 'the write is refused'; END $$",
+    )
+    .execute(&rig.pool)
+    .await
+    .expect("creates the function");
+    rig.standin.close_epoch().await.expect("closes");
+
+    for (write, table) in [
+        ("INSERT", "mirror_records"),
+        ("INSERT", "mirror_record_legs"),
+        ("INSERT", "mirror_epochs"),
+        ("UPDATE", "mirror_epoch_cursor"),
+    ] {
+        sqlx::query(&format!(
+            "CREATE TRIGGER refuse_write BEFORE {write} ON {table}
+             FOR EACH ROW EXECUTE FUNCTION refuse_write()"
+        ))
+        .execute(&rig.pool)
+        .await
+        .expect("creates the trigger");
+        ingest::ingest_pending(&rig.boundary, &rig.pool, GC)
+            .await
+            .expect_err("the pass fails on the refused write");
+        assert_eq!(
+            Progress::read(&rig.pool, &opinion).await,
+            before,
+            "after a refused write to {table}"
+        );
+        sqlx::query(&format!("DROP TRIGGER refuse_write ON {table}"))
+            .execute(&rig.pool)
+            .await
+            .expect("drops the trigger");
+    }
+
+    let outcome = ingest::ingest_pending(&rig.boundary, &rig.pool, GC)
+        .await
+        .expect("the next pass runs");
+    assert_eq!(outcome.epochs, 1, "the epoch is ingested whole");
+    assert_eq!(state_of(&rig.pool, opinion.staged).await, "landed");
+    assert_eq!(opinion.standing(&rig.pool).await, (PICK.0, PICK.1, 1));
+}
+
+/// The key the test's triggers wait on.
 const GATE: i64 = 12;
 
 /// Waits until a session of this database waits for an advisory lock.
-async fn until_the_mark_waits(pool: &PgPool) {
+async fn until_the_pass_waits(pool: &PgPool) {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let waiting: bool = sqlx::query_scalar(
@@ -352,32 +409,33 @@ async fn until_the_mark_waits(pool: &PgPool) {
         }
         assert!(
             Instant::now() < deadline,
-            "the pass never reached the landed mark"
+            "the pass never reached the held write"
         );
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 
-/// The pass is held at the landed mark, after it wrote the epoch's
-/// records, and the standing is read meanwhile from another connection.
-///
-/// A reader beside a pass standing at the landed mark counts each act once.
-/// ´claim:ingest:no-read-counts-an-act-twice-while-its-epoch-lands´
-#[sqlx::test(migrations = "../../migrations")]
-async fn a_read_while_the_epoch_lands_counts_the_act_once(pool: PgPool) {
-    let rig = ServiceRig::new(pool);
-    let (alice, _) = rig.funded_actor("alice").await;
-    let opinion = Opinion::relayed(&rig, alice).await;
-    sqlx::query(
-        "CREATE FUNCTION hold_landed() RETURNS trigger LANGUAGE plpgsql AS
-         $$ BEGIN PERFORM pg_advisory_xact_lock(TG_ARGV[0]::bigint); RETURN NEW; END $$",
-    )
-    .execute(&rig.pool)
-    .await
-    .expect("creates the function");
+/// What a reader finds while a pass stands at one of its writes.
+#[derive(Debug, PartialEq)]
+struct Held {
+    standing: (f64, f64, u32),
+    /// Whether the pass has written mirror records it has not committed,
+    /// read from the lock its insert holds on the table.
+    records_written: bool,
+}
+
+/// Closes the epoch and runs a pass that stops at its update of a `table`
+/// row matching `updated_row`, until the opinion was read from another
+/// connection. Returns that read.
+async fn read_while_held(
+    rig: &ServiceRig,
+    opinion: &Opinion,
+    table: &str,
+    updated_row: &str,
+) -> Held {
     sqlx::query(&format!(
-        "CREATE TRIGGER hold_landed BEFORE UPDATE ON staged_writes
-         FOR EACH ROW WHEN (NEW.state = 'landed') EXECUTE FUNCTION hold_landed({GATE})"
+        "CREATE TRIGGER hold_write BEFORE UPDATE ON {table}
+         FOR EACH ROW WHEN ({updated_row}) EXECUTE FUNCTION hold_write({GATE})"
     ))
     .execute(&rig.pool)
     .await
@@ -390,17 +448,78 @@ async fn a_read_while_the_epoch_lands_counts_the_act_once(pool: PgPool) {
         .execute(&mut *gate)
         .await
         .expect("holds the gate");
-    let (outcome, during) = tokio::join!(
+    let (outcome, held) = tokio::join!(
         ingest::ingest_pending(&rig.boundary, &rig.pool, GC),
         async {
-            until_the_mark_waits(&rig.pool).await;
-            let during = opinion.standing(&rig.pool).await;
+            until_the_pass_waits(&rig.pool).await;
+            let held = Held {
+                standing: opinion.standing(&rig.pool).await,
+                records_written: sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks l
+                                    JOIN pg_database d ON d.oid = l.database
+                                    WHERE d.datname = current_database()
+                                      AND l.relation = 'mirror_records'::regclass
+                                      AND l.mode = 'RowExclusiveLock' AND l.granted)",
+                )
+                .fetch_one(&rig.pool)
+                .await
+                .expect("reads pg_locks"),
+            };
             gate.rollback().await.expect("releases the gate");
-            during
+            held
         }
     );
     assert_eq!(outcome.expect("the pass runs").epochs, 1);
-    assert_eq!(during, (PICK.0, PICK.1, 1), "read at the landed mark");
-    assert_eq!(state_of(&rig.pool, opinion.staged).await, "landed");
-    assert_eq!(opinion.standing(&rig.pool).await, (PICK.0, PICK.1, 1));
+    sqlx::query(&format!("DROP TRIGGER hold_write ON {table}"))
+        .execute(&rig.pool)
+        .await
+        .expect("drops the trigger");
+    held
+}
+
+/// Two passes are each held at one write while the standing is read from
+/// another connection: at the landed mark, and at the cursor move, the
+/// last write, when the mark and the epoch's records are written and not
+/// committed. A mark committed ahead of the records would count the act
+/// nowhere at the second; one committed behind them would count it twice
+/// at the first.
+///
+/// A reader beside a pass standing at the landed mark or at the cursor move counts each act once.
+/// ´claim:ingest:no-read-counts-an-act-twice-while-its-epoch-lands´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_read_while_the_epoch_lands_counts_the_act_once(pool: PgPool) {
+    let rig = ServiceRig::new(pool);
+    let (alice, _) = rig.funded_actor("alice").await;
+    sqlx::query(
+        "CREATE FUNCTION hold_write() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN PERFORM pg_advisory_xact_lock(TG_ARGV[0]::bigint); RETURN NEW; END $$",
+    )
+    .execute(&rig.pool)
+    .await
+    .expect("creates the function");
+
+    let by_bob = Opinion::relayed(&rig, "bob", alice).await;
+    let at_the_mark =
+        read_while_held(&rig, &by_bob, "staged_writes", "NEW.state = 'landed'").await;
+    assert_eq!(
+        at_the_mark,
+        Held {
+            standing: (PICK.0, PICK.1, 1),
+            records_written: false,
+        }
+    );
+    assert_eq!(state_of(&rig.pool, by_bob.staged).await, "landed");
+    assert_eq!(by_bob.standing(&rig.pool).await, (PICK.0, PICK.1, 1));
+
+    let by_carol = Opinion::relayed(&rig, "carol", alice).await;
+    let at_the_cursor = read_while_held(&rig, &by_carol, "mirror_epoch_cursor", "TRUE").await;
+    assert_eq!(
+        at_the_cursor,
+        Held {
+            standing: (PICK.0, PICK.1, 1),
+            records_written: true,
+        }
+    );
+    assert_eq!(state_of(&rig.pool, by_carol.staged).await, "landed");
+    assert_eq!(by_carol.standing(&rig.pool).await, (PICK.0, PICK.1, 1));
 }
