@@ -55,8 +55,21 @@ sealed interface WriteResult {
     /** The device refused to sign — the sealed act failed verification. */
     data class RejectedByDevice(override val stagedWriteId: String, val reason: String) : WriteResult
 
-    /** Transport failed mid-handshake; material is kept and `resume` retries. */
-    data class Failed(override val stagedWriteId: String, val cause: Exception) : WriteResult
+    /**
+     * Transport failed mid-handshake; material is kept and `resume` retries.
+     *
+     * [approvalNeverLeft] is true only when this device knows that no attempt
+     * at this write ever started handing its approval to the server, so
+     * nothing of it can land yet. False means the approval may have left:
+     * whenever the signer cannot know, it stays false. It says nothing about
+     * why the write failed ([cause] does; a server that answered with a fault
+     * is a `Failed` too), and a later `resume` may still approve the write.
+     */
+    data class Failed(
+        override val stagedWriteId: String,
+        val cause: Exception,
+        val approvalNeverLeft: Boolean = false,
+    ) : WriteResult
 
     companion object {
         /**
