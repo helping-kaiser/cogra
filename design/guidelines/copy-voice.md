@@ -945,7 +945,11 @@ recorded so the registry is whole.
   was signed.` (the vouch's body the family's own words; the walk-back's
   and the picks' bodies and the picks' singular jakob 2026-12-16). A `Didn't sign`
   row of any of these kinds that expires turns into its card
-  (`ComposeExpired`'s `kind` chip draws each).
+  (`ComposeExpired`'s `kind` chip draws each). For an edit of a comment the
+  card names the post the comment stands on: `Your edit of your comment on
+  "{post title}" couldn't finish settling. Nothing was signed.` Inside any of
+  these sentences an untitled post's first line is cut at a word, with `…`,
+  at about 60 characters (jakob 2026-12-28, answers 142, J).
 - **The reply** — the composer's note `Words first — pictures can join
   them.`, once a picture is staged `Words first — pictures can join them,
   and they upload while you write.`, on a clip `Words first — a video can
