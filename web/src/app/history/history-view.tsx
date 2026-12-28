@@ -63,6 +63,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
+import { instance } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
@@ -662,7 +663,7 @@ export function HistoryScreen({
       )}
       {moreFailed && (
         <div className="px-3">
-          <MoreFault testId="history-more-failed" retryTestId="history-more-retry" onRetry={() => void loadMore()} />
+          <MoreFault node={instance({ path: "history" }, "moreFault", "more")} onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

@@ -78,7 +78,7 @@ import { Button } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
-import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { Icon } from "@/lib/ui/icons";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
@@ -648,7 +648,7 @@ export function ExploreView({
           )}
           {failed && !pending && (rowCount > 0 ? (
             <div className="px-5">
-              <MoreFault testId="explore-refine-failed" retryTestId="explore-retry" onRetry={() => read(asked, filter)} />
+              <MoreFault node={instance({ path: NODE }, "moreFault", "refine-failed")} onRetry={() => read(asked, filter)} />
             </div>
           ) : (
             // ExploreSearch.md:87 — nothing loaded: the house line's noun form
@@ -686,7 +686,7 @@ export function ExploreView({
           )}
           {moreFailed && (
             <div className="px-5">
-              <MoreFault testId="explore-more-failed" retryTestId="explore-more-retry" onRetry={() => void loadMore()} />
+              <MoreFault node={instance({ path: NODE }, "moreFault", "more")} onRetry={() => void loadMore()} />
             </div>
           )}
           {loadingMore && (
