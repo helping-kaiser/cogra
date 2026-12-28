@@ -1653,8 +1653,17 @@ describe("History — the reads' faults", () => {
     );
     await screen.findByTestId("history-list");
     intersect(true);
-    const line = await screen.findByTestId("history-more-failed");
-    const retry = expectQuietMoreFault(line, "history-more-retry");
+    // History.md:171, in the quiet register.
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "history.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "more");
+    const retry = expectQuietMoreFault(line, "history.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "more");
+    const { screens } = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(screens.History!.nodes["history.moreFault"]).toContain("more");
+    expect(screens.History!.nodes["history.moreFault.retry"]).toContain("more");
     expectAfter(screen.getByTestId("history-list"), line);
     expect(cards()).toEqual(ALL_CARDS);
     fireEvent.click(retry);
