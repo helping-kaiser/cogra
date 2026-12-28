@@ -617,12 +617,12 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
 /// target that has not expired — the in-flight half of a graph-derived
 /// read (auth.md "Reciprocation is the joiner's own act").
 ///
-/// Signed is the test every pending read uses: the pre-commitment reached
-/// the server, or the act is carried and signs with the vouch-in batch.
-/// A prepare nobody signed is no act in flight (see
-/// [`supersede_unsigned_targeting`]); the vouch card leaves at the
-/// signature and returns when a signed one expires (VouchBack.md:66). A
-/// landed row still counts — its record is in the mirror anyway.
+/// Signed is the test the shown stance uses (`stance::standing`): the
+/// approval reached the host or may have, or the act is carried and signs
+/// with the vouch-in batch. A prepare nobody signed and one only
+/// pre-committed are not signed; the vouch card leaves at the approval and
+/// returns when the write expires (VouchBack.md:66). A landed row still
+/// counts — its record is in the mirror anyway.
 pub async fn has_signed_targeting(
     pool: &PgPool,
     actor_id: Uuid,
@@ -633,7 +633,8 @@ pub async fn has_signed_targeting(
         r#"SELECT EXISTS(
                SELECT 1 FROM staged_writes
                WHERE actor_id = $1 AND family = $2 AND target = $3
-                 AND (pre_signed_at IS NOT NULL OR carried)
+                 AND (carried OR state IN ('relaying', 'landed')
+                      OR approved_at IS NOT NULL OR approval_sends_open > 0)
                  AND state <> 'expired'
            ) AS "exists!""#,
         actor_id,
@@ -718,10 +719,9 @@ async fn pending_targeting(
 /// the same step on the staging transaction.
 ///
 /// Unsigned means the pre-commitment never reached the server: the write
-/// carries no signature of the author's, as `stance::has_live_opinion_from` reads
-/// it, so it is no edit in flight — it is one a device refused to sign, or
-/// a prepare whose response was lost. Expiring it is what keeps the
-/// serialization whole: the pre-sign leg moves only a row still in
+/// carries no signature of the author's, so it is no edit in flight — it is
+/// one a device refused to sign, or a prepare whose response was lost.
+/// Expiring it is what keeps the serialization whole: the pre-sign leg moves only a row still in
 /// `awaiting_pre_sign`, so a superseded staging can never be signed beside
 /// its successor, and the chain never branches. Without it, an abandoned
 /// staging would hold the author's next edit until GC expires it, a

@@ -117,9 +117,17 @@ pub struct StanceProjection {
 /// sums it came from. Clients recompute the landing locally under the
 /// drag, and cost surfaces price severance against the sum, so the
 /// history beyond the clip has to reach them (design.md §8.3).
+///
+/// The raw sums and the severance cost are not the shown standing's: they
+/// are what a walk-back prepared now would net, which counts the viewer's
+/// own acts from their first signature. Every other field is the shown
+/// standing, which counts them from the approval.
 pub struct StanceBundle {
     target: String,
+    /// What is shown.
     standing: common::l1::fold::Standing,
+    /// What a walk-back nets ([`crate::stance::TargetBundle::netted`]).
+    netted: common::l1::fold::Standing,
     pick: Option<(f64, f64)>,
 }
 
@@ -147,12 +155,12 @@ impl StanceBundle {
     /// sum is unbounded by construction, and clipping it here would
     /// serve the folded number twice.
     async fn raw_p_directed(&self) -> f64 {
-        self.standing.sum.p_d
+        self.netted.sum.p_d
     }
 
     /// The raw connection sum, before the clip.
     async fn raw_p_interest(&self) -> f64 {
-        self.standing.sum.p_i
+        self.netted.sum.p_i
     }
 
     /// How many records the bundle folds — every record counts, an
@@ -181,10 +189,7 @@ impl StanceBundle {
     /// 1 for a bundle an empty sign left at `(0, 0)`. Zero when nothing
     /// stands, or the bundle is already severed.
     async fn severance_cost(&self) -> i32 {
-        self.standing
-            .severance_cost()
-            .try_into()
-            .unwrap_or(i32::MAX)
+        self.netted.severance_cost().try_into().unwrap_or(i32::MAX)
     }
 
     /// Where the supplied `pick` would land the bundle; null when the
@@ -395,6 +400,7 @@ pub(crate) async fn viewer_stance(
     Ok(loader.load_one(key).await?.map(|read| StanceBundle {
         target: read.node.to_string(),
         standing: read.standing,
+        netted: read.netted,
         pick: pick.map(|p| (p.p_directed.0, p.p_interest.0)),
     }))
 }
