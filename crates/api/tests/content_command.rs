@@ -1,0 +1,660 @@
+//! The operator's `content` command (development.md "The content CLI"),
+//! run as the operator runs it: a process on the pool's database with an
+//! answer typed on its standard input. What it says before it asks, what
+//! it refuses, and what it writes. Requires a live Postgres (`make up`).
+
+use std::process::Stdio;
+
+use api::l1::StandInBoundary;
+use api::media::MediaAreas;
+use api::operator_removal;
+use common::l1::client::ActorKey;
+use postgres_store::removal::PlatformCause;
+use postgres_store::{MIGRATOR, PgPool, auth as auth_store, deletion, freeze};
+use serde_json::{Value, json};
+use sqlx::ConnectOptions;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, Command};
+use uuid::Uuid;
+
+mod rig;
+use rig::rows::asset;
+use rig::{WireRig, no_errors};
+
+const PREPARE_POST: &str = r#"mutation($input: PreparePostInput!) {
+    payload: preparePost(input: $input) {
+        node writes { id canonicalProposal } userErrors { code message }
+    }
+}"#;
+const PREPARE_COMMENT: &str = r#"mutation($input: PrepareCommentInput!) {
+    payload: prepareComment(input: $input) {
+        node writes { id canonicalProposal } userErrors { code message }
+    }
+}"#;
+const REMOVE: &str = r#"mutation($input: RemoveContentInput!) {
+    payload: removeContent(input: $input) { records { id } userErrors { code message } }
+}"#;
+
+const TITLE: &str = "A plum title";
+const WORDS: &str = "Plum words.";
+
+struct Member {
+    id: Uuid,
+    key: ActorKey,
+    token: String,
+}
+
+async fn member(rig: &WireRig, handle: &str) -> Member {
+    let email = format!("{handle}@example.com");
+    let (id, key) = rig.seed_member(handle, &email).await;
+    let token = rig.log_in(&email).await;
+    Member { id, key, token }
+}
+
+async fn prepared(rig: &WireRig, m: &Member, mutation: &str, input: Value) -> Value {
+    let payload = rig
+        .gql(Some(&m.token), mutation, json!({ "input": input }))
+        .await["payload"]
+        .clone();
+    no_errors(&payload);
+    payload
+}
+
+async fn landed(rig: &WireRig, m: &Member, mutation: &str, input: Value) -> String {
+    let payload = prepared(rig, m, mutation, input).await;
+    rig.sign_prepared(&m.token, &m.key, &payload["writes"])
+        .await;
+    rig.close_and_ingest().await;
+    payload["node"].as_str().expect("node").to_string()
+}
+
+fn post_input(pictures: &[Uuid]) -> Value {
+    let attachments: Vec<Value> = pictures
+        .iter()
+        .enumerate()
+        .map(|(i, id)| json!({ "mediaId": id.to_string(), "displayOrder": i, "isCover": i == 0 }))
+        .collect();
+    let field = if pictures.is_empty() {
+        "content"
+    } else {
+        "description"
+    };
+    json!({
+        "title": TITLE,
+        field: WORDS,
+        "license": { "attribution": 1.0, "provenance": 0.0 },
+        "pDirected": 0.1,
+        "attachments": attachments,
+    })
+}
+
+async fn post(rig: &WireRig, m: &Member, pictures: &[Uuid]) -> String {
+    landed(rig, m, PREPARE_POST, post_input(pictures)).await
+}
+
+async fn comment(rig: &WireRig, m: &Member, target: &str) -> String {
+    let input = json!({
+        "target": target,
+        "content": WORDS,
+        "license": { "attribution": 0.0, "provenance": 0.0 },
+        "pDirected": 0.1,
+        "pInterest": 0.5,
+    });
+    landed(rig, m, PREPARE_COMMENT, input).await
+}
+
+/// The author's own removal of a whole post.
+async fn removed_by_author(rig: &WireRig, m: &Member, id: &str) {
+    let read = rig
+        .gql(
+            None,
+            "query($id: UUID!) { post(id: $id) { genesisRecordId } }",
+            json!({ "id": id }),
+        )
+        .await;
+    let input = json!({ "record": read["post"]["genesisRecordId"], "includeRevisions": true });
+    prepared(rig, m, REMOVE, input).await;
+}
+
+/// The command on the pool's database, its input and outputs piped.
+fn started(pool: &PgPool, args: &[&str]) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_content"))
+        .args(args)
+        .env(
+            "DATABASE_URL",
+            pool.connect_options().to_url_lossy().as_str(),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("runs")
+}
+
+/// Runs the command with `typed` on its standard input: whether it
+/// succeeded, and everything it printed. A command that refuses exits
+/// without reading, so a failed write is none.
+///
+/// Nothing it prints is ever the piece's words, its title or the author's
+/// mail address, whatever it was asked.
+async fn operate(pool: &PgPool, args: &[&str], typed: &str) -> (bool, String) {
+    let mut child = started(pool, args);
+    let mut stdin = child.stdin.take().expect("stdin");
+    let _ = stdin.write_all(typed.as_bytes()).await;
+    drop(stdin);
+    let ran = child.wait_with_output().await.expect("ends");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    println!("$ content {}\n{said}", args.join(" "));
+    for private in [WORDS, TITLE, "Plum", "plum", "example.com"] {
+        assert!(!said.contains(private), "{args:?}: {said}");
+    }
+    (ran.status.success(), said)
+}
+
+fn removing<'a>(kind: &'a str, id: &'a str) -> [&'a str; 9] {
+    [
+        "remove", kind, id, "--cause", "legal", "--case", "C-2026-1", "--by", "op1",
+    ]
+}
+
+async fn orders(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM content_removals")
+        .fetch_one(pool)
+        .await
+        .expect("counts")
+}
+
+async fn tick(rig: &WireRig) -> Vec<Uuid> {
+    operator_removal::tick(
+        &StandInBoundary(rig.standin.clone()),
+        &rig.pool,
+        &MediaAreas::in_memory(),
+    )
+    .await
+    .expect("ticks")
+    .finished
+}
+
+async fn tick_deletions(rig: &WireRig) {
+    api::deletion::tick(
+        &StandInBoundary(rig.standin.clone()),
+        &rig.pool,
+        &MediaAreas::in_memory(),
+    )
+    .await
+    .expect("ticks");
+}
+
+/// The holder deletes the account and everything they wrote.
+async fn swept_by_holder(rig: &WireRig, m: &Member) {
+    let token = m.id.as_bytes().to_vec();
+    auth_store::open_account_deletion(
+        &rig.pool,
+        Uuid::new_v4(),
+        m.id,
+        &token,
+        true,
+        chrono::Utc::now() + chrono::Duration::hours(1),
+    )
+    .await
+    .expect("opens");
+    auth_store::confirm_account_deletion(&rig.pool, &token, true, 0.0)
+        .await
+        .expect("confirms")
+        .expect("the link confirms");
+    tick_deletions(rig).await;
+}
+
+/// CoGra deletes the account, which takes everything it wrote.
+async fn swept_by_cogra(rig: &WireRig, m: &Member) {
+    freeze::apply(&rig.pool, m.id, freeze::Act::Freeze)
+        .await
+        .expect("freezes");
+    deletion::claim_for_platform(&rig.pool, m.id, PlatformCause::Rules)
+        .await
+        .expect("asks")
+        .expect("claims");
+    tick_deletions(rig).await;
+}
+
+/// One accepted order, line by line: which piece, whose, how much goes and
+/// what stays, the hold, whether the author can be written to and under
+/// which number, the cause, and that nothing brings it back. It writes one
+/// row, and the server's executor does the rest.
+///
+/// The command says what goes, what stays and what cannot be undone, and once the id is typed writes one order.
+/// ´claim:content-command:an-order-says-what-it-does´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_order_says_what_it_does_and_writes_one_row(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let only_here = asset(&rig.pool, sol.id, 0x31, "4:5").await;
+    let shared = asset(&rig.pool, sol.id, 0x32, "4:5").await;
+    let p = post(&rig, &sol, &[only_here, shared]).await;
+    post(&rig, &sol, &[shared]).await;
+    freeze::apply(&rig.pool, sol.id, freeze::Act::Hold)
+        .await
+        .expect("holds");
+
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &format!("{p}\n")).await;
+    assert!(succeeded, "{said}");
+    for line in [
+        format!("post {p}"),
+        format!("author: sol ({})", sol.id),
+        "versions: 1, pictures: 2".to_string(),
+        "1 of its pictures also stands in other posts or comments and stays there".to_string(),
+        "the author's account: under a legal hold. The original stays in the archive, so this \
+         is allowed"
+            .to_string(),
+        "the author's account has a verified mail address: yes".to_string(),
+        "cause: legal (recorded, and shown to no reader)".to_string(),
+        "Readers see that CoGra removed it. This cannot be undone.".to_string(),
+        "The author is not told by CoGra. Anything they must be told is sent by hand.".to_string(),
+        "The case number to quote in the mail to the author is C-2026-1.".to_string(),
+        "Type the post's id again to remove it, within 5 minutes:".to_string(),
+        "ordered: the server removes it, usually within a minute".to_string(),
+        format!("`show post {p}` says when it is finished"),
+    ] {
+        assert!(
+            said.lines().any(|l| l == line),
+            "{line:?} is no line of:\n{said}"
+        );
+    }
+    assert!(said.contains("\nwritten: "), "{said}");
+
+    let row: Value = sqlx::query_scalar(
+        "SELECT to_jsonb(r) - 'id' - 'ordered_at' - 'node_id' FROM content_removals r",
+    )
+    .fetch_one(&rig.pool)
+    .await
+    .expect("one row");
+    assert_eq!(
+        row,
+        json!({
+            "kind": "post", "content_id": p, "author_id": sol.id, "cause": "legal",
+            "case_number": "C-2026-1", "operator": "op1", "finished_at": null,
+        })
+    );
+    assert_eq!(tick(&rig).await, [p.parse::<Uuid>().expect("uuid")]);
+}
+
+/// What does not apply is not said: no picture line, no hold line. An
+/// author with no verified address reads `no`, and a comment is a comment.
+///
+/// The command leaves out what does not apply and says when no mail address is verified.
+/// ´claim:content-command:it-says-only-what-applies´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_order_leaves_out_what_does_not_apply(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let c = comment(&rig, &sol, &p).await;
+    sqlx::query("UPDATE user_credentials SET email_verified_at = NULL WHERE actor_id = $1")
+        .bind(sol.id)
+        .execute(&rig.pool)
+        .await
+        .expect("unverifies");
+
+    let args = [
+        "remove", "comment", &c, "--cause", "rules", "--case", "C-2026-20", "--by", "op12",
+    ];
+    let (succeeded, said) = operate(&rig.pool, &args, &format!("{c}\n")).await;
+    assert!(succeeded, "{said}");
+    for says in [
+        "the author's account has a verified mail address: no\n",
+        "versions: 1, pictures: 0\n",
+        "cause: rules (recorded",
+        "Type the comment's id again",
+    ] {
+        assert!(said.contains(says), "{says:?}: {said}");
+    }
+    for leaves_out in ["stands in other posts", "legal hold"] {
+        assert!(!said.contains(leaves_out), "{leaves_out:?}: {said}");
+    }
+}
+
+/// Only the piece's own id, typed in full, goes on. An empty line, a part
+/// of it, another piece's id and a yes are wrong answers; an input that
+/// ends before any answer is told apart from them. None of them writes.
+///
+/// A wrong answer and no answer at all order nothing.
+/// ´claim:content-command:only-the-typed-id-orders´
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_the_typed_id_orders(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let other = post(&rig, &sol, &[]).await;
+    let wrong = "nothing changed: that is not the post's id";
+    let unread = "nothing changed: no answer could be read. The command's input may not be \
+                  attached";
+    for (typed, answer) in [
+        ("", unread),
+        ("\n", wrong),
+        ("yes\n", wrong),
+        ("sol\n", wrong),
+        (&p[..35], wrong),
+        (other.as_str(), wrong),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, &removing("post", &p), typed).await;
+        assert!(!succeeded, "{typed:?}: {said}");
+        assert!(said.contains(answer), "{typed:?}: {said}");
+        assert_eq!(orders(&rig.pool).await, 0, "{typed:?}");
+    }
+}
+
+/// Each refusal as the operator reads it: an error before anything is
+/// asked, naming what stands in the way, and no row.
+///
+/// The command refuses what it cannot remove, says why, and writes nothing.
+/// ´claim:content-command:a-refusal-says-why-and-writes-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refusal_says_why_and_writes_nothing(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let standing = post(&rig, &sol, &[]).await;
+    let answer = comment(&rig, &sol, &standing).await;
+    let by_author = post(&rig, &sol, &[]).await;
+    removed_by_author(&rig, &sol, &by_author).await;
+    let waiting = prepared(&rig, &sol, PREPARE_POST, post_input(&[])).await;
+    let carried = waiting["node"].as_str().expect("node").to_string();
+    sqlx::query("UPDATE staged_writes SET state = 'carried', carried = TRUE WHERE node_id = $1")
+        .bind(carried.parse::<Uuid>().expect("uuid"))
+        .execute(&rig.pool)
+        .await
+        .expect("carries it as an application does");
+    let kel = member(&rig, "kel").await;
+    let with_holder = post(&rig, &kel, &[]).await;
+    swept_by_holder(&rig, &kel).await;
+    let mia = member(&rig, "mia").await;
+    let with_cogra = post(&rig, &mia, &[]).await;
+    swept_by_cogra(&rig, &mia).await;
+    let unknown = Uuid::new_v4().to_string();
+
+    for (kind, id, says) in [
+        ("post", &unknown, "no post with this id"),
+        ("comment", &unknown, "no comment with this id"),
+        ("post", &answer, "this is a comment, not a post"),
+        ("comment", &standing, "this is a post, not a comment"),
+        ("post", &by_author, "already removed by its author at "),
+        (
+            "post",
+            &with_holder,
+            "already removed with its author's account, which its holder deleted, at ",
+        ),
+        (
+            "post",
+            &with_cogra,
+            "already removed with its author's account, which CoGra deleted, at ",
+        ),
+        (
+            "post",
+            &carried,
+            "this waits with an application and was never published",
+        ),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, &removing(kind, id), &format!("{id}\n")).await;
+        assert!(!succeeded, "{kind}: {said}");
+        assert!(
+            said.contains(&format!("nothing changed: {says}")),
+            "{says:?}: {said}"
+        );
+        assert!(!said.contains("Type the"), "{says:?}: {said}");
+        assert_eq!(orders(&rig.pool).await, 0, "{says:?}");
+    }
+}
+
+/// The same piece ordered a second time, while the run is open and after
+/// it finished: no error, no second row, and the first order's case number
+/// whatever number is given now.
+///
+/// Ordering a piece twice changes nothing and names the first case.
+/// ´claim:content-command:a-second-order-changes-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_second_order_changes_nothing(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let (succeeded, said) = operate(&rig.pool, &removing("post", &p), &format!("{p}\n")).await;
+    assert!(succeeded, "{said}");
+    let again = [
+        "remove", "post", &p, "--cause", "rules", "--case", "C-2026-2", "--by", "op2",
+    ];
+    for state in ["still running, the server finishes it", "finished "] {
+        let (succeeded, said) = operate(&rig.pool, &again, "").await;
+        assert!(succeeded, "{state}: {said}");
+        assert!(
+            said.contains("unchanged: ordered by op1 at ")
+                && said.contains("case C-2026-1, cause legal")
+                && said.contains(state),
+            "{state}: {said}"
+        );
+        assert_eq!(orders(&rig.pool).await, 1, "{state}");
+        tick(&rig).await;
+    }
+}
+
+/// `show` for a piece nothing happened to, one ordered, one removed, and
+/// one its author removed after the order: the author's mark stands there.
+///
+/// `show` tells the order, whether it is finished, and whose mark stands.
+/// ´claim:content-command:show-tells-the-order-and-the-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_tells_the_order_and_whose_mark_stands(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let theirs = post(&rig, &sol, &[]).await;
+    let show = ["show", "post", &p];
+    let show_theirs = ["show", "post", &theirs];
+    let expect = |said: &str, all: &[&str]| {
+        for says in all {
+            assert!(said.contains(says), "{says:?}: {said}");
+        }
+    };
+
+    let (succeeded, said) = operate(&rig.pool, &show, "").await;
+    assert!(succeeded, "{said}");
+    expect(
+        &said,
+        &["order: none\n", "mark: none, readers see the post\n"],
+    );
+
+    for id in [&p, &theirs] {
+        let (succeeded, said) = operate(&rig.pool, &removing("post", id), id).await;
+        assert!(succeeded, "{said}");
+    }
+    let (_, said) = operate(&rig.pool, &show, "").await;
+    expect(
+        &said,
+        &[
+            "order: ordered by op1 at ",
+            "case C-2026-1, cause legal, still running, the server finishes it\n",
+            "mark: none, readers see the post\n",
+        ],
+    );
+
+    removed_by_author(&rig, &sol, &theirs).await;
+    assert_eq!(tick(&rig).await.len(), 2);
+    let (_, said) = operate(&rig.pool, &show, "").await;
+    expect(
+        &said,
+        &["cause legal, finished ", "mark: removed by CoGra at "],
+    );
+    let (_, said) = operate(&rig.pool, &show_theirs, "").await;
+    expect(
+        &said,
+        &["cause legal, finished ", "mark: removed by its author at "],
+    );
+
+    let unknown = Uuid::new_v4().to_string();
+    let (succeeded, said) = operate(&rig.pool, &["show", "post", &unknown], "").await;
+    assert!(!succeeded, "{said}");
+    expect(&said, &["no post with this id"]);
+    let (succeeded, said) = operate(&rig.pool, &["show", "comment", &p], "").await;
+    assert!(!succeeded, "{said}");
+    expect(&said, &["this is a post, not a comment"]);
+}
+
+/// The author removes the post while the operator reads. The answer is
+/// right and comes too late: it waits for the author's removal, which holds
+/// the post, and finds the post removed.
+///
+/// What forbids an order is asked again under the lock that writes it.
+/// ´claim:content-command:refusals-are-asked-again-under-the-lock´
+#[sqlx::test(migrations = "../../migrations")]
+async fn refusals_are_asked_again_under_the_lock(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let id: Uuid = p.parse().expect("uuid");
+
+    let mut child = started(&rig.pool, &removing("post", &p));
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut out = BufReader::new(child.stdout.take().expect("stdout")).lines();
+    let mut asked = false;
+    while let Some(line) = out.next_line().await.expect("reads") {
+        if line.starts_with("Type the post's id") {
+            asked = true;
+            break;
+        }
+    }
+    assert!(asked, "the command asked");
+
+    let mut removing = rig.pool.begin().await.expect("begin");
+    sqlx::query("SELECT 1 FROM posts WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .execute(&mut *removing)
+        .await
+        .expect("holds the post as a removal does");
+    stdin
+        .write_all(format!("{p}\n").as_bytes())
+        .await
+        .expect("types");
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(
+        child.try_wait().expect("asks").is_none(),
+        "the order waits for the post"
+    );
+    sqlx::query(
+        "INSERT INTO post_versions
+             (post_id, content, redaction_reason, pending, landed_epoch, position, created_at)
+         SELECT post_id, '', 'user-content-removal', FALSE, landed_epoch, position, NOW()
+         FROM post_versions WHERE post_id = $1",
+    )
+    .bind(id)
+    .execute(&mut *removing)
+    .await
+    .expect("the author's tombstone");
+    removing.commit().await.expect("commits");
+
+    let mut said = String::new();
+    child
+        .stderr
+        .take()
+        .expect("stderr")
+        .read_to_string(&mut said)
+        .await
+        .expect("reads");
+    assert!(!child.wait().await.expect("ends").success(), "{said}");
+    assert!(
+        said.contains("nothing changed: already removed by its author at "),
+        "{said}"
+    );
+    assert_eq!(orders(&rig.pool).await, 0);
+}
+
+/// A case number is `C-`, a year and a number, and an operator is `op` and
+/// a number: a name, a note or a file number of a court fits in neither,
+/// for the command and for the table alike.
+///
+/// Neither the command nor the table takes a case number or an operator with words in it.
+/// ´claim:content-command:no-free-text-gets-in´
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_free_text_gets_in(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let refused = [
+        ("C-2026-sol", "op1", "the case number"),
+        ("sol", "op1", "the case number"),
+        ("C-2026-", "op1", "the case number"),
+        ("C-2026-123456", "op1", "the case number"),
+        ("C-26-1", "op1", "the case number"),
+        ("C-2026-1 sol", "op1", "the case number"),
+        ("C-2026-1\n", "op1", "the case number"),
+        ("", "op1", "the case number"),
+        ("C-2026-1", "sol", "the operator"),
+        ("C-2026-1", "op", "the operator"),
+        ("C-2026-1", "op1234", "the operator"),
+        ("C-2026-1", "op1 sol", "the operator"),
+        ("C-2026-1", "", "the operator"),
+    ];
+    for (case, by, names) in refused {
+        let args = [
+            "remove", "post", &p, "--cause", "legal", "--case", case, "--by", by,
+        ];
+        let (succeeded, said) = operate(&rig.pool, &args, &format!("{p}\n")).await;
+        assert!(!succeeded, "{case:?} {by:?}: {said}");
+        assert!(said.contains(names), "{case:?} {by:?}: {said}");
+    }
+    let write = |case: &'static str, by: &'static str| {
+        let pool = rig.pool.clone();
+        let content: Uuid = p.parse().expect("uuid");
+        let author = sol.id;
+        async move {
+            sqlx::query(
+                "INSERT INTO content_removals
+                     (id, kind, content_id, node_id, author_id, cause, case_number, operator)
+                 VALUES ($1, 'post', $2, 'node', $3, 'legal', $4, $5)",
+            )
+            .bind(Uuid::new_v4())
+            .bind(content)
+            .bind(author)
+            .bind(case)
+            .bind(by)
+            .execute(&pool)
+            .await
+        }
+    };
+    for (case, by, _) in refused {
+        let error = write(case, by).await.expect_err("the table refuses");
+        let sqlx::Error::Database(error) = error else {
+            panic!("{case:?} {by:?}: {error}");
+        };
+        assert!(error.is_check_violation(), "{case:?} {by:?}: {error}");
+    }
+    write("C-2026-12345", "op999").await.expect("numbers fit");
+}
+
+/// On a database whose migrations are not the command's own, neither act
+/// touches it.
+///
+/// The command refuses a database whose migrations are not its own.
+/// ´claim:content-command:it-refuses-a-database-it-does-not-match´
+#[sqlx::test(migrations = "../../migrations")]
+async fn it_refuses_a_database_it_does_not_match(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, &[]).await;
+    let newest = MIGRATOR.iter().last().expect("migrations").version;
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = $1")
+        .bind(newest)
+        .execute(&rig.pool)
+        .await
+        .expect("changes");
+    let line = format!(
+        "refused, nothing changed: migration {newest} in the database differs from the one this \
+         command carries"
+    );
+    for args in [&removing("post", &p)[..], &["show", "post", &p]] {
+        let (succeeded, said) = operate(&rig.pool, args, &format!("{p}\n")).await;
+        assert!(!succeeded, "{said}");
+        assert!(said.contains(&line), "{said}");
+    }
+    assert_eq!(orders(&rig.pool).await, 0);
+}
