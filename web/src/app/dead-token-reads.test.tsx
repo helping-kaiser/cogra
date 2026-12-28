@@ -59,6 +59,8 @@ beforeEach(() => {
 });
 
 type Ask = { readonly operation: string; readonly bearer: string | null };
+/** An operation's data, by the operation's name. */
+type Answers = Readonly<Record<string, Record<string, unknown>>>;
 
 /**
  * A server on which the token in hand dies as `dying` is first asked: that
@@ -66,7 +68,7 @@ type Ask = { readonly operation: string; readonly bearer: string | null };
  * error of its own unless `answers` holds its data, which leaves the surface on
  * faults this file does not look at.
  */
-function serverWhere(dying: string, session: "lives" | "ended", answers: Record<string, unknown>): Ask[] {
+function serverWhere(dying: string, session: "lives" | "ended", answers: Answers): Ask[] {
   const asked: Ask[] = [];
   const dead = new Set<string | null>();
   let minted = 0;
@@ -114,7 +116,7 @@ type Surface = {
   readonly page: string;
   /** The read whose failure leaves the reader on a fault. */
   readonly read: string;
-  readonly answers?: Record<string, unknown>;
+  readonly answers?: Answers;
   readonly ui: () => ReactNode;
   readonly then?: () => void;
 };

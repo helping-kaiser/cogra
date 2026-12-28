@@ -1255,15 +1255,11 @@ describe("ProfileScreen", () => {
     ["a person's", "ada"],
     ["the reader's own", null],
   ])("a refused read of %s profile stands on the fault with Retry, never on not-found", async (_, handle) => {
-    const refusal = () =>
-      HttpResponse.json({
-        data: null,
-        errors: [{ message: "authentication required", extensions: { code: "UNAUTHENTICATED" } }],
-      });
+    const errors = [{ message: "authentication required", extensions: { code: "UNAUTHENTICATED" } }];
     server.use(
-      gqlLink.query("UserProfile", refusal),
-      gqlLink.query("MyProfile", refusal),
-      gqlLink.query("Me", refusal),
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: null, errors })),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: null, errors })),
+      gqlLink.query("Me", () => HttpResponse.json({ data: null, errors })),
       gqlLink.mutation("RefreshSession", () => new HttpResponse(null, { status: 503 })),
     );
     const store = createTokenStore();
