@@ -2371,7 +2371,10 @@ CREATE INDEX auth_account_freezes_user_idx
 -- else, so no text about a person fits. content_id references no table,
 -- because the cleanup of a write that never landed deletes its post or
 -- comment. author_id has no cascade: the row outlives the account's
--- deletion, which keeps the actor.
+-- deletion, which keeps the actor. mark_from is a version id of the
+-- piece: at the end of the run a mark counts from this id on. It is the
+-- mark the piece wore at the order, or the first id a later version could
+-- get.
 CREATE TABLE content_removals (
     id          UUID        PRIMARY KEY,
     kind        TEXT        NOT NULL CHECK (kind IN ('post', 'comment')),
@@ -2381,6 +2384,7 @@ CREATE TABLE content_removals (
     cause       TEXT        NOT NULL CHECK (cause IN ('rules', 'legal')),
     case_number TEXT        NOT NULL CHECK (case_number ~ '^C-[0-9]{4}-[0-9]{1,5}$'),
     operator    TEXT        NOT NULL CHECK (operator ~ '^op[0-9]{1,3}$'),
+    mark_from   BIGINT      NOT NULL,
     ordered_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     finished_at TIMESTAMPTZ CHECK (finished_at >= ordered_at)
 );

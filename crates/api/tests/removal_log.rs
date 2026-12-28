@@ -189,8 +189,9 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
     names.push(piece.to_string());
     sqlx::query(
         "INSERT INTO content_removals
-             (id, kind, content_id, node_id, author_id, cause, case_number, operator)
-         VALUES ($1, 'post', $1, 'node', $2, 'legal', 'C-2026-1', 'op1')",
+             (id, kind, content_id, node_id, author_id, cause, case_number, operator,
+              mark_from)
+         VALUES ($1, 'post', $1, 'node', $2, 'legal', 'C-2026-1', 'op1', 1)",
     )
     .bind(piece)
     .bind(sol)

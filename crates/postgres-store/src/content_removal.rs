@@ -552,6 +552,13 @@ async fn any_public_unshown(
 /// under the piece's lock, which a removal and an edit take too. `seen` is
 /// the mark the operator was told of: another one now refuses, and so does
 /// none in its place.
+///
+/// The row keeps which marks count at the end of the run
+/// ([`mark_if_unmarked`]): `mark_from` is the version id of the mark the
+/// piece wears, or the first id a later version can get. An id and not a
+/// moment, because a mark carries the moment its transaction began: an
+/// author's removal that waits for this lock writes its mark after the
+/// order and dates it before.
 pub async fn order(
     pool: &PgPool,
     seen: &Removable,
@@ -570,9 +577,16 @@ pub async fn order(
         return Ok(Err(Refusal::MarkChanged(mark)));
     }
     let row = sqlx::query!(
-        "INSERT INTO content_removals
-             (id, kind, content_id, node_id, author_id, cause, case_number, operator)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        "WITH v AS (
+             SELECT version_id, created_at FROM post_versions WHERE post_id = $3
+             UNION ALL
+             SELECT version_id, created_at FROM comment_versions WHERE comment_id = $3
+         )
+         INSERT INTO content_removals
+             (id, kind, content_id, node_id, author_id, cause, case_number, operator, mark_from)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                 COALESCE((SELECT version_id FROM v WHERE created_at = $9),
+                          (SELECT MAX(version_id) + 1 FROM v), 1))
          RETURNING id, kind, content_id, node_id, author_id, cause, case_number, operator,
                    ordered_at, finished_at",
         Uuid::new_v4(),
@@ -583,6 +597,7 @@ pub async fn order(
         cause.as_str(),
         case_number.as_str(),
         operator.as_str(),
+        mark.map(|m| m.at),
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -666,14 +681,17 @@ pub async fn finish(pool: &PgPool, order: &Order) -> Result<Run, sqlx::Error> {
 }
 
 /// Gives a piece whose current version CoGra removed the mark of that
-/// removal, dated now, if it has no mark at all. The engine marks a piece as
-/// it takes the current version; one that was an older version then, behind
-/// an edit that expired since, was taken without.
+/// removal, dated now, unless it wears a mark that counts. The engine marks
+/// a piece as it takes the current version; one that was an older version
+/// then, behind an edit that expired since, was taken without.
 ///
-/// A mark is a version of its own: written at the removal, never pending,
-/// with the landing of the version it covers or with none. Whoever's it is,
-/// it stands, and need not be the current version: the mark over an edit
-/// that never landed outlives the edit.
+/// A piece wears its newest removed version, the one readers are shown. That
+/// is a mark if it is a version of its own: written at the removal, never
+/// pending, with the landing of the version it covers or with none. It
+/// counts, whoever's it is, if the piece wore it at the order or if it was
+/// written since ([`order`], `mark_from`). An older one had stopped showing
+/// with the edit it covered and shows again only because a newer edit
+/// expired.
 async fn mark_if_unmarked(conn: &mut PgConnection, order: &Order) -> Result<(), sqlx::Error> {
     let node = order.kind.node(order.content_id);
     let Some(head) = removal::current_version(&mut *conn, node).await? else {
@@ -686,18 +704,25 @@ async fn mark_if_unmarked(conn: &mut PgConnection, order: &Order) -> Result<(), 
                UNION ALL
                SELECT version_id, redaction_reason, pending, landed_epoch, position, created_at
                FROM comment_versions WHERE comment_id = $1
+           ), worn AS (
+               SELECT version_id, pending, landed_epoch, position FROM v
+               WHERE redaction_reason IS NOT NULL
+               ORDER BY created_at DESC, version_id DESC
+               LIMIT 1
            )
            SELECT (SELECT redaction_reason FROM v WHERE version_id = $2) AS current,
-                  EXISTS (SELECT 1 FROM v mark
-                          WHERE mark.redaction_reason IS NOT NULL AND NOT mark.pending
-                            AND (mark.landed_epoch IS NULL
+                  EXISTS (SELECT 1 FROM worn
+                          JOIN content_removals r ON r.id = $3
+                          WHERE worn.version_id >= r.mark_from AND NOT worn.pending
+                            AND (worn.landed_epoch IS NULL
                                  OR EXISTS (SELECT 1 FROM v covered
-                                            WHERE covered.landed_epoch = mark.landed_epoch
-                                              AND covered.position = mark.position
-                                              AND covered.created_at < mark.created_at)))
+                                            WHERE covered.landed_epoch = worn.landed_epoch
+                                              AND covered.position = worn.position
+                                              AND covered.version_id < worn.version_id)))
                       AS "marked!""#,
         order.content_id,
         head.version_id,
+        order.id,
     )
     .fetch_one(&mut *conn)
     .await?;

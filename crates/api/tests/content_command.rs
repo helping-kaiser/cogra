@@ -319,7 +319,7 @@ async fn an_order_says_what_it_does_and_writes_one_row(pool: PgPool) {
         row,
         json!({
             "kind": "post", "content_id": p, "author_id": sol.id, "cause": "legal",
-            "case_number": "C-2026-1", "operator": "op1", "finished_at": null,
+            "case_number": "C-2026-1", "operator": "op1", "mark_from": 2, "finished_at": null,
         })
     );
     assert_eq!(tick(&rig).await, [p.parse::<Uuid>().expect("uuid")]);
@@ -835,8 +835,9 @@ async fn no_free_text_gets_in(pool: PgPool) {
         async move {
             sqlx::query(
                 "INSERT INTO content_removals
-                     (id, kind, content_id, node_id, author_id, cause, case_number, operator)
-                 VALUES ($1, 'post', $2, 'node', $3, 'legal', $4, $5)",
+                     (id, kind, content_id, node_id, author_id, cause, case_number, operator,
+                      mark_from)
+                 VALUES ($1, 'post', $2, 'node', $3, 'legal', $4, $5, 1)",
             )
             .bind(Uuid::new_v4())
             .bind(content)
