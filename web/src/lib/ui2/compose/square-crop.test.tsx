@@ -389,7 +389,7 @@ describe("the stage fits the window", () => {
     "replyCrop.pictures": 48,
   };
 
-  function openIn(width: number, height: number, pictures: SquareCropPicture[]) {
+  function openIn(width: number, height: number, pictures: SquareCropPicture[], styles = "") {
     stageWidth = width;
     vi.stubGlobal("innerHeight", height);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
@@ -399,7 +399,7 @@ describe("the stage fits the window", () => {
     const sheet = document.createElement("style");
     sheet.textContent =
       ".flex-col { display: flex; flex-direction: column; } .gap-3 { row-gap: 12px; } " +
-      ".pb-3 { padding-bottom: 12px; } .m-0 { margin: 0; } .pt-2 { padding-top: 8px; } .sr-only { position: absolute; }";
+      ".pb-3 { padding-bottom: 12px; } .m-0 { margin: 0; } .pt-2 { padding-top: 8px; } .sr-only { position: absolute; }" + styles;
     document.head.append(sheet);
     open({ pictures });
     sheet.remove();
@@ -418,5 +418,15 @@ describe("the stage fits the window", () => {
     // The frame between the gutters, scaled with the stage up to the column's own 24.
     const frame = within(node("replyCrop.viewport")).getByTestId("cropper");
     expect(parseFloat(frame.style.width)).toBeCloseTo(stands - 48 * Math.min(1, stands / 390), 2);
+  });
+
+  // ReplyCrop.md:15: "stands centred in the column", which is the window here:
+  // the 24 of the column's own padding and the margin leave 8 on each side.
+  it("stands centred, 8 from each edge, where it is 374 in a 390 column", () => {
+    openIn(390, 664, [FOUR[0]!], " .px-6 { padding-left: 24px; padding-right: 24px; }");
+    const { width, marginLeft, marginRight } = node("replyCrop.viewport").style;
+    expect(width).toBe("374px");
+    expect(24 + parseFloat(marginLeft)).toBe(8);
+    expect(24 + parseFloat(marginRight)).toBe(8);
   });
 });

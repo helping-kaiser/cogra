@@ -9,6 +9,7 @@ import {
   frameOf,
   holdOffset,
   holdZoom,
+  placeIn,
   reshape,
   sourceOf,
   stageOf,
@@ -156,6 +157,36 @@ describe("the zoom's floor and ceiling", () => {
     expect(held.x).toBe(195);
     expect(held.y).toBeCloseTo(-(585 - frame.height) / 2, 9);
     expect(holdOffset({ x: 10, y: 5 }, LANDSCAPE, frame, 2)).toEqual({ x: 10, y: 5 });
+  });
+});
+
+// A framing saved before it named its stage carries its share of the picture, and
+// the share is the framing: half the picture across, its left edge a tenth in.
+describe("placeIn, for a framing that names no stage", () => {
+  const HERE = { stage: 672, frame: 624 };
+  const LAID = { width: 672, height: 672 };
+  const unnamed: Crop = {
+    x: 136.8,
+    y: 0,
+    zoom: 1.7538,
+    area: { x: 100, y: 250, width: 500, height: 500 },
+    areaPercent: { x: 10, y: 25, width: 50, height: 50 },
+  };
+
+  it("derives the place from the share", () => {
+    const place = placeIn(unnamed, LAID, HERE, 624 / 672);
+    // 1000 of it stands 1248 across: 624 over the half the frame shows.
+    expect(place.zoom).toBeCloseTo(1248 / 672, 9);
+    // The share is centred at 35 %, so the picture stands 15 % of itself right.
+    expect(place.x).toBeCloseTo(0.15 * 1248, 9);
+    expect(place.y).toBeCloseTo(0, 9);
+  });
+
+  it("keeps its own numbers without a share that can be used", () => {
+    const without = { ...unnamed, areaPercent: null };
+    expect(placeIn(without, LAID, HERE, 624 / 672)).toEqual({ x: 136.8, y: 0, zoom: 1.7538 });
+    const unusable = { ...unnamed, areaPercent: { x: 0, y: 0, width: 0, height: 0 } };
+    expect(placeIn(unusable, LAID, HERE, 624 / 672)).toEqual({ x: 136.8, y: 0, zoom: 1.7538 });
   });
 });
 

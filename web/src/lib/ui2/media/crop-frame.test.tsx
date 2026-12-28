@@ -571,7 +571,8 @@ describe("coming back to a framing already chosen", () => {
   it("keeps a framing the reader never touched on the way through", () => {
     withStage();
     const changes: Crop[] = [];
-    render(<CropFrame src="blob:x" shape="tall" crop={FRAMED} onChange={(c) => changes.push(c)} />);
+    const counted: Crop = { ...FRAMED, on: { stage: 390, frame: 390 } };
+    render(<CropFrame src="blob:x" shape="tall" crop={counted} onChange={(c) => changes.push(c)} />);
     // 800 × 1000 lays Tall's frame exactly: 1.8 is inside the bounds.
     loads(800, 1000);
     (given().onCropChange as (p: { x: number; y: number }) => void)({ x: -30, y: 44 });

@@ -343,3 +343,286 @@ describe("the stage fits the window", () => {
     expect(held.area).toEqual({ x: 0, y: 0, width: 1000, height: 1000 });
   });
 });
+
+/** The keys' paragraph is `sr-only`, so absolute, which jsdom has no stylesheet to know. */
+function outOfFlow() {
+  screen.getByText(/arrow keys/i).style.position = "absolute";
+}
+
+// CSS Flexible Box Layout §9.6: an item wider than its line takes auto margins
+// of zero and overflows at the end. The stage's line is its parent's content,
+// 48 narrower than the column a stage bleeds into, so a stage of any width
+// between the two stood off centre and past the window's edge. Its margins are
+// numbers now, and with the parent's 24 they say where it stands.
+describe("a stage the window caps stands centred in the bled column", () => {
+  const GUTTER = 24;
+  const CROPS = [
+    ["the post's crop", "square"],
+    ["a cover's crop", { ratio: 16 / 9 }],
+    ["the comment's crop", { ratio: 1 }],
+    ["the profile picture's crop", "avatar"],
+  ] as const;
+
+  /** Opens a crop in its callers' column (`px-6`), in a window that leaves the stage `room` in height. */
+  function standIn(shape: CropFrameShape | LockedRatio, width: number, room: number) {
+    kind = typeof shape !== "string" ? "cover" : shape === "avatar" ? "avatar" : "post";
+    source = { width: 1000, height: 1000 };
+    column = width;
+    vi.stubGlobal("innerHeight", room);
+    const mounted = render(
+      <div style={{ display: "flex", flexDirection: "column", paddingLeft: `${GUTTER}px`, paddingRight: `${GUTTER}px` }}>
+        <CropFrame src="blob:picture" shape={shape} onChange={() => {}} />
+      </div>,
+    );
+    outOfFlow();
+    resizeTo(width);
+    return mounted;
+  }
+
+  // 343 to 389 on a 390 column and 625 to 671 on a 672 one are the widths
+  // between the content and the column.
+  const WIDTHS = [
+    [390, 250],
+    [390, 341],
+    [390, 342],
+    [390, 343],
+    [390, 374],
+    [390, 389],
+    [672, 313],
+    [672, 624],
+    [672, 625],
+    [672, 671],
+  ] as const;
+
+  it.each(CROPS)("%s", (_name, shape) => {
+    for (const [inColumn, stands] of WIDTHS) {
+      const board = CROP_STAGE[typeof shape !== "string" ? "cover" : shape === "avatar" ? "avatar" : "post"];
+      const { unmount } = standIn(shape, inColumn, Math.ceil((stands * board.height) / board.width));
+      const at = `${stands} in ${inColumn}`;
+      const { width, marginLeft, marginRight } = stage().style;
+      expect(width, at).toBe(`${stands}px`);
+      const left = GUTTER + parseFloat(marginLeft);
+      const right = GUTTER + parseFloat(marginRight);
+      expect(left, at).toBe((inColumn - stands) / 2);
+      expect(right, at).toBe(left);
+      expect(left, at).toBeGreaterThan(0);
+      // It fills its line exactly, so the column has nothing to scroll to.
+      expect(parseFloat(marginLeft) + stands + parseFloat(marginRight), at).toBe(inColumn - 2 * GUTTER);
+      unmount();
+    }
+  });
+
+  it("goes back to the bleed when the window has the room again", () => {
+    standIn("avatar", 390, 374);
+    expect(parseFloat(stage().style.marginLeft)).toBe(-16);
+    vi.stubGlobal("innerHeight", 900);
+    resizeTo(390);
+    expect(stage().style.width).toBe("");
+    expect(stage().style.marginLeft).toBe("");
+    expect(stage()).toHaveClass("-mx-6");
+  });
+});
+
+// The library listens on the document from the press to the release, so a
+// cropper replaced on the way takes the gesture with it.
+describe("a gesture in progress survives a change of the stage's size", () => {
+  const PICTURE = { width: 1000, height: 1000 };
+  const CROPS = [
+    ["the square cover", { ratio: 1 }],
+    ["the circle", "avatar"],
+    ["the post's Square", "square"],
+  ] as const;
+
+  const container = () => stage().querySelector<HTMLElement>(".reactEasyCrop_Container")!;
+  const picture = () => stage().querySelector("img");
+  const frameWidth = () => parseFloat(screen.getByTestId("cropper").style.width);
+  /** The next frame, in which the library answers a move. */
+  const nextFrame = () =>
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+
+  /** The column's new width, with no `load`: a picture that stays is not loaded again. */
+  function relay(width: number) {
+    column = width;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    act(() => {
+      for (const report of [...observers]) report();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+  }
+
+  let at = { clientX: 0, clientY: 0 };
+  function press() {
+    at = { clientX: 200, clientY: 200 };
+    fireEvent.mouseDown(container(), at);
+  }
+  /** Moves the pointer by shares of the frame; at twice the fill, a tenth of it is 50 of the 1000. */
+  function drag(right: number, down: number) {
+    at = { clientX: at.clientX + right * frameWidth(), clientY: at.clientY + down * frameWidth() };
+    fireEvent.mouseMove(document, at);
+  }
+
+  it.each(CROPS)("a drag of %s, wider and narrower", (_name, shape) => {
+    open(shape, PICTURE);
+    zoomTo(2);
+    const drawn = picture();
+    press();
+    drag(0.1, -0.1);
+    nextFrame();
+    expect(held.area).toEqual({ x: 200, y: 300, width: 500, height: 500 });
+
+    relay(672);
+    expect(held.area).toEqual({ x: 200, y: 300, width: 500, height: 500 });
+    expect(Number(slider().value)).toBeCloseTo(2, 6);
+    drag(0.1, -0.1);
+    nextFrame();
+    expect(held.area).toEqual({ x: 150, y: 350, width: 500, height: 500 });
+
+    relay(360);
+    expect(held.area).toEqual({ x: 150, y: 350, width: 500, height: 500 });
+    // Let go before the frame that would have drawn the last move.
+    drag(0.1, 0);
+    fireEvent.mouseUp(document, at);
+    nextFrame();
+    expect(held.area).toEqual({ x: 100, y: 350, width: 500, height: 500 });
+    expect(picture()).toBe(drawn);
+
+    // Let go is let go, and the next drag starts from where the picture stands.
+    drag(0.1, 0);
+    nextFrame();
+    expect(held.area).toEqual({ x: 100, y: 350, width: 500, height: 500 });
+    press();
+    drag(-0.1, 0);
+    nextFrame();
+    expect(held.area).toEqual({ x: 150, y: 350, width: 500, height: 500 });
+  });
+
+  it("a drag still reaches the picture's edges after it, and never past them", () => {
+    open({ ratio: 1 }, PICTURE, 672);
+    zoomTo(2);
+    press();
+    drag(0.4, 0.4);
+    nextFrame();
+    expect(held.area).toEqual({ x: 50, y: 50, width: 500, height: 500 });
+    relay(390);
+    drag(3, 3);
+    nextFrame();
+    expect(held.area).toEqual({ x: 0, y: 0, width: 500, height: 500 });
+    drag(-6, -6);
+    nextFrame();
+    expect(held.area).toEqual({ x: 500, y: 500, width: 500, height: 500 });
+  });
+
+  it("a pinch", () => {
+    open({ ratio: 1 }, PICTURE);
+    zoomTo(2);
+    const drawn = picture();
+    const touch = (target: EventTarget, name: string, apart: number) => {
+      const event = new Event(name, { bubbles: true, cancelable: true });
+      const fingers = [200 - apart / 2, 200 + apart / 2].map((clientX) => ({ clientX, clientY: 200 }));
+      Object.defineProperty(event, "touches", { value: name === "touchend" ? [] : fingers });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    };
+    touch(container(), "touchstart", 100);
+    touch(document, "touchmove", 120);
+    nextFrame();
+    expect(Number(slider().value)).toBeCloseTo(2.4, 6);
+    relay(672);
+    expect(Number(slider().value)).toBeCloseTo(2.4, 6);
+    touch(document, "touchmove", 150);
+    nextFrame();
+    expect(Number(slider().value)).toBeCloseTo(3, 6);
+    expect(held.area).toEqual({ x: 333, y: 333, width: 333, height: 333 });
+    touch(document, "touchend", 0);
+    nextFrame();
+    expect(held.area).toEqual({ x: 333, y: 333, width: 333, height: 333 });
+    expect(picture()).toBe(drawn);
+  });
+
+  // AvatarCrop.md:23-29: the settling line stands until the last change lands.
+  it("a drag of the profile picture while the settling line leaves the page", async () => {
+    kind = "avatar";
+    source = PICTURE;
+    vi.stubGlobal("innerHeight", 360);
+    function Page({ settling }: { settling: boolean }) {
+      const [crop, setCrop] = useState(CENTERED);
+      return (
+        <main style={{ display: "flex", flexDirection: "column", paddingLeft: "24px", paddingRight: "24px" }}>
+          <CropFrame
+            src="blob:picture"
+            shape="avatar"
+            crop={crop}
+            zoomSlider
+            onChange={(next) => {
+              held = next;
+              setCrop(next);
+            }}
+          />
+          {settling && <div data-height={16} />}
+          <div data-height={40} />
+        </main>
+      );
+    }
+    const page = render(<Page settling />);
+    outOfFlow();
+    loaded();
+    resizeTo(390);
+    expect(stage().style.width).toBe("304px");
+    zoomTo(2);
+    const drawn = picture();
+    press();
+    drag(0.1, 0);
+    nextFrame();
+    expect(held.area).toEqual({ x: 200, y: 250, width: 500, height: 500 });
+    await act(async () => {
+      page.rerender(<Page settling={false} />);
+    });
+    expect(stage().style.width).toBe("320px");
+    drag(0.1, 0);
+    nextFrame();
+    expect(held.area).toEqual({ x: 150, y: 250, width: 500, height: 500 });
+    expect(picture()).toBe(drawn);
+  });
+});
+
+// A draft saved before a framing named its stage holds the share all the same.
+describe("a framing that names no stage", () => {
+  it.each([
+    ["the square cover", { ratio: 1 }],
+    ["the circle", "avatar"],
+    ["the post's Square", "square"],
+  ] as const)("is drawn from its share: %s", (_name, shape) => {
+    const first = open(shape, { width: 1000, height: 1000 });
+    zoomTo(2);
+    arrow("ArrowRight", true);
+    const { x, y, zoom, area, areaPercent } = held;
+    const saved: Crop = { x, y, zoom, area, areaPercent };
+    expect(saved.area).toEqual({ x: 150, y: 250, width: 500, height: 500 });
+    first.unmount();
+    for (const width of [672, 390, 360]) {
+      const { unmount } = open(shape, { width: 1000, height: 1000 }, width, saved);
+      expect(Number(slider().value), `at ${width}`).toBeCloseTo(2, 6);
+      // Looked at, it stays what would have been published.
+      expect(held.area, `at ${width}`).toEqual(saved.area);
+      for (const write of writes) expect(write.area, `at ${width}`).toEqual(saved.area);
+      // And it is counted on this stage from then on, which a change of the
+      // post's shape reads its place by.
+      expect(held.on?.stage, `at ${width}`).toBe(width);
+      arrow("ArrowLeft");
+      expect(held.area, `at ${width}`).toEqual({ x: 160, y: 250, width: 500, height: 500 });
+      unmount();
+    }
+  });
+
+  it("keeps its own numbers where it has no share to be drawn from", () => {
+    open({ ratio: 1 }, { width: 1000, height: 1000 }, 672, { x: 20, y: 0, zoom: 1.5, area: null, areaPercent: null });
+    expect(held).toMatchObject({ x: 20, y: 0, zoom: 1.5 });
+  });
+});
