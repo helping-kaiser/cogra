@@ -4168,6 +4168,18 @@
       ]
     },
     {
+      "name": "meet-an-address-that-names-nothing",
+      "description": "An address of the web app that names no page says so — a reading journey that concludes on arrival.",
+      "status": "resolved",
+      "steps": [
+        "start · PageNotFound",
+        "end · arrival at PageNotFound"
+      ],
+      "boards": [
+        "PageNotFound"
+      ]
+    },
+    {
       "name": "read-a-score-whose-paths-moved-on",
       "description": "A score whose trace's fetch finds no paths draws the cover, the dash and the quiet line — a reading journey that concludes on arrival.",
       "status": "resolved",
@@ -6415,6 +6427,14 @@
       ],
       "endpoint": [
         "meet-the-write-rule-on-the-pad"
+      ]
+    },
+    "PageNotFound": {
+      "flows": [
+        "meet-an-address-that-names-nothing"
+      ],
+      "endpoint": [
+        "meet-an-address-that-names-nothing"
       ]
     },
     "PostDetail": {
