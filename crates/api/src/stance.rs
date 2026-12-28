@@ -153,13 +153,20 @@ pub(crate) fn family_for(node: &NodeId) -> Family {
 #[derive(Debug, Clone)]
 pub struct TargetBundle {
     pub node: NodeId,
+    /// What is shown: the viewer's own acts in flight count from the
+    /// approval ([`stance_store::standing`]).
     pub standing: Standing,
+    /// What a walk-back prepared now would net and be refused by: the
+    /// viewer's own acts in flight count from their first signature
+    /// ([`stance_store::netted_standing`]). Never what is shown.
+    pub netted: Standing,
 }
 
 /// The author's bundle toward a target — the read the pad's readout folds
 /// (design.md §8.2). Returns the raw sums; the clip is `BundleSum::fold`,
 /// and whether the bundle is severed or says nothing is the standing's own
-/// reading (`Standing`).
+/// reading (`Standing`). Beside the shown standing it returns the one a
+/// walk-back nets ([`TargetBundle::netted`]).
 pub async fn bundle(
     pool: &PgPool,
     viewer: Uuid,
@@ -168,11 +175,7 @@ pub async fn bundle(
 ) -> Result<TargetBundle, StanceError> {
     let author = author_address(pool, viewer).await?;
     let resolved = resolve_target(pool, &TargetRef::Node(target)).await?;
-    let standing = read_standing(pool, &author, &resolved, include_pending).await?;
-    Ok(TargetBundle {
-        node: resolved.node,
-        standing,
-    })
+    read_target_bundle(pool, &author, resolved, include_pending).await
 }
 
 /// The viewer's bundle toward a Type named by name — the read behind a
@@ -186,11 +189,7 @@ pub async fn topic_bundle(
 ) -> Result<TargetBundle, StanceError> {
     let author = author_address(pool, viewer).await?;
     let resolved = resolve_target(pool, &TargetRef::Topic(canonical_name.to_string())).await?;
-    let standing = read_standing(pool, &author, &resolved, include_pending).await?;
-    Ok(TargetBundle {
-        node: resolved.node,
-        standing,
-    })
+    read_target_bundle(pool, &author, resolved, include_pending).await
 }
 
 /// The node a viewer's stance face reads toward: an L2 id, as
@@ -288,8 +287,15 @@ pub async fn bundles(
     Ok(faces
         .into_iter()
         .filter_map(|(key, node, standing_key)| {
-            let standing = *standings.get(&standing_key)?;
-            Some((key.clone(), TargetBundle { node, standing }))
+            let read = standings.get(&standing_key)?;
+            Some((
+                key.clone(),
+                TargetBundle {
+                    node,
+                    standing: read.shown,
+                    netted: read.netted,
+                },
+            ))
         })
         .collect())
 }
@@ -315,21 +321,35 @@ pub async fn publish_backing(
     .map_err(StanceError::Storage)
 }
 
-async fn read_standing(
+async fn read_target_bundle(
     pool: &PgPool,
     author: &str,
-    resolved: &StanceTarget,
+    resolved: StanceTarget,
     include_pending: bool,
-) -> Result<Standing, StanceError> {
-    stance_store::standing(
+) -> Result<TargetBundle, StanceError> {
+    let target = resolved.node.to_string();
+    let standing = stance_store::standing(
         pool,
         author,
         resolved.family,
-        &resolved.node.to_string(),
+        &target,
         BundleView::from_include_pending(include_pending),
     )
     .await
-    .map_err(StanceError::Storage)
+    .map_err(StanceError::Storage)?;
+    let netted = if include_pending {
+        stance_store::netted_standing(pool, author, resolved.family, &target)
+            .await
+            .map_err(StanceError::Storage)?
+            .standing
+    } else {
+        standing
+    };
+    Ok(TargetBundle {
+        node: resolved.node,
+        standing,
+        netted,
+    })
 }
 
 async fn author_address(pool: &PgPool, viewer: Uuid) -> Result<String, StanceError> {
@@ -380,9 +400,12 @@ pub async fn prepare_stance<B: L1Boundary>(
 /// empty sign left at `(0, 0)`, the one `(0, 0)` record its walk-back
 /// costs (`Standing::severance_batch`).
 ///
-/// The batch is computed against the pending-inclusive view, so a sever
-/// approved and refetched reads `(0,0)` at once rather than after the acts
-/// land. Each counter-record is its own priced act, so the batch length is
+/// The batch nets the author's own acts from their first signature
+/// ([`stance_store::netted_standing`]), not the shown standing: an act
+/// signed once can still be approved and land. So a second walk-back of
+/// what a first one already nets is refused, even while the first is only
+/// signed once, and a sever approved and refetched reads `(0,0)` at once
+/// rather than after the acts land. Each counter-record is its own priced act, so the batch length is
 /// the gesture's cost — legible before signing (api-spec.md "Conventions").
 ///
 /// Each counter-record declares the target's minting act while it is in

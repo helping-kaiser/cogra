@@ -24,11 +24,14 @@
 //! site that drifts on either of the first two loses that coverage
 //! silently.
 //!
-//! The stance reads (`stance::standing`, `stance::netted_standing`,
-//! `stance::standings`, `stance::held_topics` and
-//! `stance::count_held_topics`) count a pick later: from its approval, or
-//! from staging when it is carried with an application
-//! (`stance::standing`).
+//! A stance is counted twice over. What is shown (`stance::standing`,
+//! `stance::standings`, `stance::held_topics`, `stance::count_held_topics`,
+//! `stance::has_live_opinion_from` and `staged::has_signed_targeting`)
+//! counts a pick later: from its approval, or from staging when it is
+//! carried with an application. What decides an act of the author's
+//! (`stance::netted_standing`, and `stance::standings` beside the shown
+//! count) counts it from the pre-commitment, like the reads above, or from
+//! staging when it is carried.
 
 /// Which view of the graph a fold read takes: L1's — only what has
 /// landed — or L2's, which also counts one actor's acts still in flight

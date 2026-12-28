@@ -70,6 +70,9 @@ impl BundleView {
 /// applicant's stance faces wear their carried pick (ApplicantFeed.md).
 /// The pending half is only ever its own author's read.
 ///
+/// This is the count that is shown. What an act of the author's is sized
+/// and refused by counts more: [`netted_standing`].
+///
 /// Census-unknown legs are excluded too. A leg the census has no spec for
 /// carries fallback domain, mask and tier that ingestion invented, so its
 /// parameters were never validated against the family they claim; summing
@@ -139,8 +142,9 @@ pub async fn standing(
     })
 }
 
-/// A standing as a walk-back nets it: the pending-inclusive [`standing`],
-/// plus the act ids of the still-in-flight records it counted.
+/// A standing as a walk-back nets it: what an act of the author's is
+/// decided by, never what is shown ([`netted_standing`]), plus the act ids
+/// of the still-in-flight records it counted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NettedStanding {
     pub standing: Standing,
@@ -149,9 +153,16 @@ pub struct NettedStanding {
     pub in_flight: Vec<String>,
 }
 
-/// [`standing`] under [`BundleView::IncludingPending`], with the act ids of
-/// the pending records it summed — the same halves, exclusions and newest
-/// record.
+/// The standing a walk-back is sized and refused by, with the act ids of
+/// the pending records it summed: the halves, exclusions and newest record
+/// of [`standing`], but the author's own acts count from their first
+/// signature (pre-committed or carried, neither landed nor expired).
+///
+/// An act signed once can still be approved and land, so it is one to net
+/// although it is not shown. Left out, a walk-back would miss a pick that
+/// lands after it, and two walk-backs of one opinion could both land and
+/// leave the bundle at its negation. Every act [`standing`] counts is
+/// counted here too: an approval follows a pre-commitment.
 ///
 /// One statement rather than two, because the counter-records a walk-back
 /// stages net exactly the records this sum folded and must declare exactly
@@ -185,8 +196,7 @@ pub async fn netted_standing(
                WHERE s.family = $1 AND s.author = $4 AND s.target = $3
                  AND s.middle IS NULL
                  AND octet_length(s.payload) = 0
-                 AND (s.carried OR s.state = 'relaying'
-                      OR s.approved_at IS NOT NULL OR s.approval_sends_open > 0)
+                 AND (s.pre_signed_at IS NOT NULL OR s.carried)
                  AND s.state NOT IN ('landed', 'expired')
            )
            SELECT COALESCE(SUM(p_d::text::numeric), 0)::text AS "p_d!",
@@ -231,13 +241,26 @@ pub struct StandingKey {
     pub view: BundleView,
 }
 
+/// The two counts of one bundle, read together.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Standings {
+    /// What is shown: [`standing`]'s answer for the key.
+    pub shown: Standing,
+    /// What a walk-back nets: [`netted_standing`]'s standing under
+    /// [`BundleView::IncludingPending`], and the landed one again under
+    /// [`BundleView::Landed`].
+    pub netted: Standing,
+}
+
 /// [`standing`] for many bundles, of any number of authors, in at most
 /// two reads whatever the batch size: one grouped read of the landed
 /// halves, and one of the pending halves the keys asking the L2 view
 /// name. Every key is answered, an empty bundle included, and each answer
 /// is the one [`standing`] gives for the same arguments: the same
 /// filters, the same sums and the same newest-record reading, grouped per
-/// bundle instead of asked once per bundle.
+/// bundle instead of asked once per bundle. Beside it stands the count a
+/// walk-back nets, folded from the same rows, so the two never disagree
+/// about a moment.
 ///
 /// Each distinct bundle is named to the database once. Two keys can
 /// share one — the same target read in both views — and a bundle named
@@ -245,7 +268,7 @@ pub struct StandingKey {
 pub async fn standings(
     pool: &PgPool,
     keys: &[StandingKey],
-) -> Result<HashMap<StandingKey, Standing>, sqlx::Error> {
+) -> Result<HashMap<StandingKey, Standings>, sqlx::Error> {
     let bundles = distinct_bundles(keys.iter());
     let pending = distinct_bundles(
         keys.iter()
@@ -258,32 +281,51 @@ pub async fn standings(
     let mut out = HashMap::with_capacity(keys.len());
     for key in keys {
         let bundle = (key.author_atom.clone(), key.family, key.target.clone());
-        let (p_d, p_i, records, newest_says) = landed
+        let landed = landed.get(&bundle);
+        let pending = in_flight
             .get(&bundle)
-            .cloned()
-            .unwrap_or_else(|| ("0".to_string(), "0".to_string(), 0, false));
-        let mut sum = ExactSums::default();
-        sum.absorb(&p_d, &p_i, records)?;
-        let mut newest_says_something = newest_says;
-        if key.view == BundleView::IncludingPending {
-            let (p_d, p_i, records, newest_says) = in_flight
-                .get(&bundle)
-                .cloned()
-                .unwrap_or_else(|| ("0".to_string(), "0".to_string(), 0, None));
-            sum.absorb(&p_d, &p_i, records)?;
-            if let Some(says) = newest_says {
-                newest_says_something = says;
-            }
-        }
+            .filter(|_| key.view == BundleView::IncludingPending);
         out.insert(
             key.clone(),
-            Standing {
-                sum: sum.bundle(),
-                newest_says_something,
+            Standings {
+                shown: folded(landed, pending.map(|p| &p.shown))?,
+                netted: folded(landed, pending.map(|p| &p.netted))?,
             },
         );
     }
     Ok(out)
+}
+
+/// One half of a bundle as a grouped read answers it. `newest_says` is
+/// absent where the half holds no record.
+struct Half {
+    p_d: String,
+    p_i: String,
+    records: i64,
+    newest_says: Option<bool>,
+}
+
+/// One bundle's pending half under both counts.
+struct PendingHalf {
+    shown: Half,
+    netted: Half,
+}
+
+/// The standing two halves fold to: the pending half is the newer one, so
+/// its newest record is the bundle's wherever it holds one.
+fn folded(landed: Option<&Half>, pending: Option<&Half>) -> Result<Standing, sqlx::Error> {
+    let mut sum = ExactSums::default();
+    let mut newest_says_something = false;
+    for half in [landed, pending].into_iter().flatten() {
+        sum.absorb(&half.p_d, &half.p_i, half.records)?;
+        if let Some(says) = half.newest_says {
+            newest_says_something = says;
+        }
+    }
+    Ok(Standing {
+        sum: sum.bundle(),
+        newest_says_something,
+    })
 }
 
 /// A bundle as [`standings`] groups it: author atom, family, target.
@@ -304,7 +346,7 @@ fn distinct_bundles<'a>(
 async fn landed_halves(
     pool: &PgPool,
     bundles: &[(&str, Family, &str)],
-) -> Result<HashMap<BundleRef, (String, String, i64, bool)>, sqlx::Error> {
+) -> Result<HashMap<BundleRef, Half>, sqlx::Error> {
     if bundles.is_empty() {
         return Ok(HashMap::new());
     }
@@ -342,7 +384,12 @@ async fn landed_halves(
         .filter_map(|row| {
             Some((
                 bundle_at(bundles, row.ord)?,
-                (row.p_d, row.p_i, row.records, row.newest_says),
+                Half {
+                    p_d: row.p_d,
+                    p_i: row.p_i,
+                    records: row.records,
+                    newest_says: Some(row.newest_says),
+                },
             ))
         })
         .collect())
@@ -356,12 +403,13 @@ fn bundle_at(bundles: &[(&str, Family, &str)], ord: i64) -> Option<BundleRef> {
     Some(((*author).to_string(), *family, (*target).to_string()))
 }
 
-/// The pending halves of [`standings`]: the staged read of [`standing`],
-/// grouped per bundle. A bundle with no counted act in flight is absent.
+/// The pending halves of [`standings`], grouped per bundle: the staged
+/// rows [`netted_standing`] counts, and among them the ones [`standing`]
+/// counts. A bundle with no counted act in flight is absent.
 async fn pending_halves(
     pool: &PgPool,
     bundles: &[(&str, Family, &str)],
-) -> Result<HashMap<BundleRef, (String, String, i64, Option<bool>)>, sqlx::Error> {
+) -> Result<HashMap<BundleRef, PendingHalf>, sqlx::Error> {
     if bundles.is_empty() {
         return Ok(HashMap::new());
     }
@@ -374,15 +422,26 @@ async fn pending_halves(
                   COALESCE(SUM(s.p_i::text::numeric), 0)::text AS "p_i!",
                   COUNT(*)::bigint             AS "records!",
                   (ARRAY_AGG(NOT (s.p_d = 0 AND s.p_i = 0) ORDER BY s.seq DESC))[1]
-                                               AS "newest_says?"
+                                               AS "newest_says?",
+                  COALESCE(SUM(s.p_d::text::numeric) FILTER (WHERE c.shown), 0)::text
+                                               AS "shown_p_d!",
+                  COALESCE(SUM(s.p_i::text::numeric) FILTER (WHERE c.shown), 0)::text
+                                               AS "shown_p_i!",
+                  COUNT(*) FILTER (WHERE c.shown)::bigint AS "shown_records!",
+                  (ARRAY_AGG(NOT (s.p_d = 0 AND s.p_i = 0) ORDER BY s.seq DESC)
+                       FILTER (WHERE c.shown))[1]
+                                               AS "shown_newest_says?"
            FROM UNNEST($1::text[], $2::text[], $3::text[])
                 WITH ORDINALITY AS k(author, family, target, ord)
            JOIN staged_writes s
              ON s.family = k.family AND s.author = k.author AND s.target = k.target
+           CROSS JOIN LATERAL (
+               SELECT s.carried OR s.state = 'relaying'
+                      OR s.approved_at IS NOT NULL OR s.approval_sends_open > 0
+           ) AS c(shown)
            WHERE s.middle IS NULL
              AND octet_length(s.payload) = 0
-             AND (s.carried OR s.state = 'relaying'
-                  OR s.approved_at IS NOT NULL OR s.approval_sends_open > 0)
+             AND (s.pre_signed_at IS NOT NULL OR s.carried)
              AND s.state NOT IN ('landed', 'expired')
            GROUP BY k.ord"#,
         &authors as &[&str],
@@ -396,7 +455,20 @@ async fn pending_halves(
         .filter_map(|row| {
             Some((
                 bundle_at(bundles, row.ord)?,
-                (row.p_d, row.p_i, row.records, row.newest_says),
+                PendingHalf {
+                    shown: Half {
+                        p_d: row.shown_p_d,
+                        p_i: row.shown_p_i,
+                        records: row.shown_records,
+                        newest_says: row.shown_newest_says,
+                    },
+                    netted: Half {
+                        p_d: row.p_d,
+                        p_i: row.p_i,
+                        records: row.records,
+                        newest_says: row.newest_says,
+                    },
+                },
             ))
         })
         .collect())
@@ -579,13 +651,13 @@ pub async fn walk_back_records(
 /// zero reads inert here exactly when the stance read says it is.
 ///
 /// [`BundleView::Landed`] reads the mirror alone. [`BundleView::
-/// IncludingPending`] adds the author's signed, in-flight Opinions into
-/// the same per-target bundle — signed meaning the pre-commitment is in,
-/// so a write still awaiting it carries no signature of the author's — and
-/// an act carried with the application counts from the landing on, signed
-/// or not: it signs with the vouch-in batch automatically (VouchBack.md:21).
-/// Landed and expired staged rows are not counted as pending: the first is
-/// in the mirror already, the second never existed on the graph.
+/// IncludingPending`] adds the author's in-flight Opinions into the same
+/// per-target bundle, as [`standing`] counts them: from the approval, so
+/// one only pre-committed ends nothing, and an act carried with the
+/// application from staging, signed or not, since it signs with the
+/// vouch-in batch automatically (VouchBack.md:21). Landed and expired
+/// staged rows are not counted as pending: the first is in the mirror
+/// already, the second never existed on the graph.
 pub async fn has_live_opinion_from(
     pool: &PgPool,
     author_atom: &str,
@@ -608,8 +680,9 @@ pub async fn has_live_opinion_from(
                    WHERE $3 AND family = 'opinion' AND author = $2
                      AND middle IS NULL
                      AND octet_length(payload) = 0
-                     AND (state NOT IN ('awaiting_pre_sign', 'expired', 'carried', 'landed')
-                          OR (carried AND state = 'awaiting_pre_sign'))
+                     AND (carried OR state = 'relaying'
+                          OR approved_at IS NOT NULL OR approval_sends_open > 0)
+                     AND state NOT IN ('landed', 'expired')
                ) legs
                GROUP BY target
                HAVING SUM(p_d::text::numeric) <> 0 AND SUM(p_i::text::numeric) <> 0

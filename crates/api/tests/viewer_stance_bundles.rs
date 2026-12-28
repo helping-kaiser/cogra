@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use api::stance::{FaceKey, FaceTarget, StanceError, TargetBundle};
 use common::l1::client::ActorKey;
+use common::l1::fold::Standing;
 use postgres_store::PgPool;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -50,9 +51,9 @@ async fn stance(rig: &WireRig, who: &(String, ActorKey), target: Value, p: (f64,
 
 /// The single read's answer, as an option: absent exactly where it
 /// refuses the face as bad input or internal.
-fn single(read: Result<TargetBundle, StanceError>) -> Option<(String, common::l1::fold::Standing)> {
+fn single(read: Result<TargetBundle, StanceError>) -> Option<(String, [Standing; 2])> {
     match read {
-        Ok(read) => Some((read.node.to_string(), read.standing)),
+        Ok(read) => Some((read.node.to_string(), [read.standing, read.netted])),
         Err(StanceError::BadInput { .. } | StanceError::Internal(_)) => None,
         Err(e) => panic!("the single read faulted: {e}"),
     }
@@ -145,7 +146,7 @@ async fn a_mixed_viewer_batch_equals_the_single_reads(pool: PgPool) {
         };
         let got = batch
             .get(key)
-            .map(|read| (read.node.to_string(), read.standing));
+            .map(|read| (read.node.to_string(), [read.standing, read.netted]));
         assert_eq!(got, want, "{key:?}");
         answered += usize::from(got.is_some());
     }

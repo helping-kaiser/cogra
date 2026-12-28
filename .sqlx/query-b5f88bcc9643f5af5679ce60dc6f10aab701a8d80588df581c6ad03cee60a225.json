@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n               SELECT 1 FROM staged_writes\n               WHERE actor_id = $1 AND family = $2 AND target = $3\n                 AND (carried OR state IN ('relaying', 'landed')\n                      OR approved_at IS NOT NULL OR approval_sends_open > 0)\n                 AND state <> 'expired'\n           ) AS \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b5f88bcc9643f5af5679ce60dc6f10aab701a8d80588df581c6ad03cee60a225"
+}

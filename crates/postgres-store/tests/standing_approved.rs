@@ -165,7 +165,8 @@ async fn land(pool: &PgPool, epoch: i64, seq: i64, person: &str, (p_d, p_i): (f6
 }
 
 /// The author's shown standing toward `person`, as the single read and the
-/// batched read each answer it. The two must agree.
+/// batched read each answer it. The two must agree, and the batch's other
+/// count must be the walk-back's own read.
 async fn standing(pool: &PgPool, person: &str) -> Standing {
     let target = format!("prof:{person}");
     let single = stance::standing(
@@ -186,7 +187,15 @@ async fn standing(pool: &PgPool, person: &str) -> Standing {
     let batched = stance::standings(pool, std::slice::from_ref(&key))
         .await
         .expect("batched read");
-    assert_eq!(batched[&key], single, "{person}: the batched read differs");
+    assert_eq!(
+        batched[&key].shown, single,
+        "{person}: the batched read differs"
+    );
+    assert_eq!(
+        batched[&key].netted,
+        deciding(pool, person).await.0,
+        "{person}: the batch's count for a walk-back differs"
+    );
     single
 }
 
@@ -215,7 +224,8 @@ async fn sums(pool: &PgPool, person: &str) -> (f64, f64, u32) {
 /// staging. A pre-commitment alone counts nothing, whether its seal
 /// failed, is on its way or came back. An approval sent and not answered
 /// counts. What a walk-back nets counts every one of them from the first
-/// signature.
+/// signature. Each case: the person, how far their pick has come, what is
+/// shown, what decides.
 ///
 /// A pending pick counts in its author's standing once it is approved, or from staging when carried, and never on its pre-commitment alone.
 /// ´claim:stance:a-pending-pick-counts-once-approved´
@@ -223,7 +233,6 @@ async fn sums(pool: &PgPool, person: &str) -> (f64, f64, u32) {
 async fn a_pending_pick_counts_once_it_is_approved(pool: PgPool) {
     let counted = (0.4, 0.2, 1);
     let nothing = (0.0, 0.0, 0);
-    // The person, how far their pick has come, what is shown, what decides.
     let cases = [
         ("prepared", PREPARED, nothing, nothing),
         ("sealfailed", SEAL_FAILED, nothing, counted),
