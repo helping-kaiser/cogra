@@ -178,7 +178,11 @@ generic delete on ordinary writes
 
 ### Viewer context rides the request, not the arguments
 
-Reads need no authentication. When a request *does* carry an auth
+Reads need no authentication. A token that a request does present has
+to hold: one that does not verify, has expired, or whose session has
+ended is refused `UNAUTHENTICATED` on every operation outside the
+way back in ([auth.md "Access token"](auth.md#access-token)), never
+served as an anonymous request. When a request *does* carry an auth
 token, the resolved viewer lives in the GraphQL execution context
 — never passed as a field argument. Its only two jobs are the
 field-level authorization above and `me` resolution, plus the one
@@ -2888,7 +2892,9 @@ type LegalText {
 The root `Query` is deliberately small — a handful of entry points;
 everything else hangs off the returned nodes through their fields
 and the generic record access. Reads need no authentication; `me`
-resolves to null when the request is anonymous rather than erroring.
+resolves to null when the request carries no access token rather than
+erroring, and a token that does not hold is refused on every one of
+them but the open ones ([auth.md "Access token"](auth.md#access-token)).
 
 ```graphql
 type Query {
