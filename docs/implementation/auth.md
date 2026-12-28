@@ -1531,9 +1531,10 @@ state lives in Postgres (one atomic upsert per attempt), so
 limits survive restarts and hold across instances. A row holds no
 address: a limit counted by a mail or network address is keyed by the
 address's HMAC-SHA-256 under a key derived from the session-signing
-seed, so a copy of the table names nobody and a new seed starts these
-limits afresh. A row idle for a day is deleted, which ends a run of
-consecutive failures; no counted window is longer than that.
+seed. A new seed starts these limits afresh, and a dev build without one
+draws a new seed at every start. A limit counted by account or by invite
+link holds that id in clear. A row idle for a day is deleted, which ends
+a run of consecutive failures; no counted window is longer than that.
 
 - Login attempts — limited per IP, successes included, and per
   submitted address by an exponential backoff on consecutive

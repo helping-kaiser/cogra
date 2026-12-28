@@ -2324,7 +2324,8 @@ CREATE INDEX auth_account_freezes_user_idx
 -- (scope, opaque_key). No row holds an address: for a limit counted by a
 -- mail or network address the key is that address's HMAC-SHA-256 in hex,
 -- under a key derived from the session-signing seed; for the others it is
--- the random id of the account or invite link. Counted limits use
+-- the id itself, in clear: the account's, or the invite link id the
+-- request named, counted before any link is looked up. Counted limits use
 -- window_start + count as a fixed window; the login backoff uses
 -- failures + blocked_until, with window_start doubling as the
 -- last-activity mark the GC sweep reads; it deletes a row idle for a day.
