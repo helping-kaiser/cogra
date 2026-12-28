@@ -152,6 +152,7 @@ describe("the ordinary frozen screen", () => {
     expect(follows(said, step)).toBe(true);
     expect(follows(step, leave())).toBe(true);
 
+    expect(screen.queryByTestId(byNode("frozen.keyAbsent"))).not.toBeInTheDocument();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
@@ -200,6 +201,26 @@ describe("the ordinary frozen screen", () => {
     expect(leave()).not.toHaveAttribute("aria-disabled");
   });
 
+  // AccountFrozen.md:49, :51, :53
+  it("says that this browser holds no key, quietly and as a status, over Sign out alone", async () => {
+    renderApp({ freeze: "ORDINARY", store: fakeIdentityStore({ keyOnDevice: false }) });
+    const said = await screen.findByTestId(byNode("frozen.keyAbsent", "no-key"));
+    expect(said.textContent).toBe("This browser no longer holds your key.");
+    expect(said).toHaveAttribute("role", "status");
+    expect(said).toHaveClass("mt-8", "text-body-medium", "text-on-surface-variant");
+    expect(said).not.toHaveClass("text-error");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(wornStepPaths("frozen.export")).toEqual([]);
+    expect(said.previousElementSibling).toBe(screen.getByTestId("frozen.line"));
+    expect(said.nextElementSibling).toBe(leave());
+    expect(screen.getAllByRole("button")).toEqual([leave()]);
+    expect(screen.queryAllByRole("link")).toEqual([]);
+    expect(leave()).toBeEnabled();
+    expect(leave()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(leave());
+    await waitFor(() => expect(tokenStore.hasSession()).toBe(false));
+  });
+
   it("draws no key step where this browser holds no key", async () => {
     renderApp({ freeze: "ORDINARY", store: fakeIdentityStore({ keyOnDevice: false }) });
     await line();
@@ -214,13 +235,15 @@ describe("the ordinary frozen screen", () => {
     await line();
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
     expect(screen.queryByTestId("frozen.export")).not.toBeInTheDocument();
+    // AccountFrozen.md:49: never on a guess.
+    expect(screen.queryByTestId(byNode("frozen.keyAbsent"))).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(leave()).toBeEnabled();
   });
 
   // nodes.json `AccountFrozen`
   it("wears no step path the board does not register", async () => {
-    renderApp({
+    const sealed = renderApp({
       freeze: "ORDINARY",
       store: fakeIdentityStore({ keyOnDevice: true, seed: null }),
       backup: fakeReveals({ revealFromBackup: vi.fn(() => Promise.resolve({ kind: "noBackup" } as const)) }),
@@ -230,6 +253,13 @@ describe("the ordinary frozen screen", () => {
     await screen.findByTestId("frozen.export.fault");
     const registered = registeredStepPaths("AccountFrozen", "frozen.export");
     expect(wornStepPaths("frozen.export").filter((path) => !registered.includes(path))).toEqual([]);
+
+    // The line in the step's place, on a browser with no key.
+    sealed.unmount();
+    renderApp({ freeze: "ORDINARY", store: fakeIdentityStore({ keyOnDevice: false }) });
+    await screen.findByTestId(byNode("frozen.keyAbsent"));
+    const worn = wornStepPaths("frozen.keyAbsent");
+    expect(worn).toEqual(registeredStepPaths("AccountFrozen", "frozen.keyAbsent"));
   });
 
   // AccountFrozen.md:47
@@ -262,6 +292,14 @@ describe("the legal-hold screen", () => {
     expect(keyInDocument()).toBe(false);
     expect(screen.getAllByRole("button")).toEqual([leave()]);
   });
+
+  it("says nothing of an absent key either", async () => {
+    const { container } = renderApp({ freeze: "HOLD", store: fakeIdentityStore({ keyOnDevice: false }) });
+    await line();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
+    expect(screen.queryByTestId(byNode("frozen.keyAbsent"))).not.toBeInTheDocument();
+    expect(container.textContent).toBe(`${LINE}Sign out`);
+  });
 });
 
 describe("in place of the shell", () => {
@@ -293,7 +331,8 @@ describe("in place of the shell", () => {
 describe("live, both ways", () => {
   it("a write refused mid-session falls straight to the screen, the session kept", async () => {
     server.use(gqlLink.mutation("RevokeOtherSessions", refusedAsFrozen));
-    const { client } = renderApp({ store: fakeIdentityStore() });
+    // A store with a key: the no-key line is a status of its own (AccountFrozen.md:53).
+    const { client } = renderApp({ store: fakeIdentityStore({ keyOnDevice: true, seed: TEST_SEED }) });
     expect(await screen.findByText("the page")).toBeInTheDocument();
     standing = "ORDINARY";
     const outcome = await act(() => revokeOtherSessions(client));
