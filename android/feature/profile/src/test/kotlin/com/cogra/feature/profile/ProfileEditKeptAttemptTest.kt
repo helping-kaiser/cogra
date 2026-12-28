@@ -267,8 +267,12 @@ class ProfileEditKeptAttemptTest : ProfileEditHarness() {
         writes.submitOutcome = Outcome.Refused(
             listOf(UserError(ErrorCode.BAD_INPUT, "no", listOf("input")), UserError(ErrorCode.INTERNAL, "no")),
         )
+        val vm = edit()
+        settle()
+        vm.onBioChange("Hello")
+        vm.saveAgain()
         profiles.standings += Outcome.Success(false)
-        val vm = pressed()
+        vm.press()
         assertThat(vm.state.value.stage).isEqualTo(ProfileEditStage.Form)
         assertThat(identity.handshakes).isEmpty()
     }
