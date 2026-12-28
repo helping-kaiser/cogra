@@ -272,15 +272,17 @@ export function createPartUploader(deps: {
     // The send right after a refresh is the same attempt on a new token, not a
     // retry against a failing link, so it neither waits nor spends the budget.
     let afterRefresh = false;
+    // Asked anew after each wait: the upload can be canceled during any of them.
+    const canceled = () => signal?.aborted === true;
     for (;;) {
       const wait = afterRefresh ? 0 : (told ?? delayMs(attempt, random()));
       afterRefresh = false;
       told = null;
       if (wait > 0) await sleep(wait, signal);
-      if (signal?.aborted === true) return CANCELED;
+      if (canceled()) return CANCELED;
 
       const standing = (await deps.settle?.()) ?? "ready";
-      if (signal?.aborted === true) return CANCELED;
+      if (canceled()) return CANCELED;
       if (standing === "gone") return TRANSPORT;
       if (standing === "unsettled") {
         if (!retryable(attempt)) return TRANSPORT;
