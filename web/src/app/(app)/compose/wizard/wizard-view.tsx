@@ -42,7 +42,8 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { pressAs, useActSurface } from "@/lib/session/act-surface";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -163,6 +164,7 @@ export function ComposeWizard({
   const signer = useWriteSigner();
   /** The account whose post this is: its did-not-land card stands under it alone (SignOutConfirm.md:41). */
   const account = useActiveAccountId();
+  const tokens = useTokenStore();
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
@@ -211,6 +213,8 @@ export function ComposeWizard({
 
   /** A draft found on this device, offered before it is adopted. */
   const [offered, setOffered] = useState<WizardState | null>(null);
+  /** Whose draft it is: the account signed in as it was read. */
+  const offeredBy = useRef<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [sheet, setSheet] = useState<SealSheet>("none");
   // The pad's own pick, staged until Set — Cancel and the wash stage nothing.
@@ -246,6 +250,11 @@ export function ComposeWizard({
   const [askingDraft, setAskingDraft] = useState(false);
   // `Discard the words?` / `the pictures?` / `the video?` — the body fork's ask.
   const [bodyDiscard, setBodyDiscard] = useState<"words" | "pictures" | "video" | null>(null);
+  // Each discard dialog is its opener's (SignOutConfirm.md:39-43): another
+  // account finds it closed, as Keep closes it, and never presses its Discard.
+  const pressedDraft = useActSurface(askingDraft, { close: () => setAskingDraft(false) });
+  const pressedPost = useActSurface(discarding, { close: () => setDiscarding(false) });
+  const pressedBody = useActSurface(bodyDiscard !== null, { close: () => setBodyDiscard(null) });
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
 
@@ -524,7 +533,10 @@ export function ComposeWizard({
     void seals
       .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
       .catch(() => {})
-      .then(() => drafts.load())
+      .then(() => {
+        offeredBy.current = tokens.activeAccountId();
+        return drafts.load();
+      })
       .then((draft) => {
         if (cancelled) return;
         if (draft !== null && draftIsWorthKeeping(draft)) {
@@ -537,7 +549,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [drafts, seals, client, guard]);
+  }, [drafts, seals, client, guard, tokens]);
 
   // THE DRAFT IS KEPT CONTINUOUSLY. Every meaningful change is written, and
   // leaving never discards — the only way a draft goes is the offer's Discard.
@@ -941,8 +953,10 @@ export function ComposeWizard({
       }
     }
     // Still cleared here, after the seal: `clear` is what retires a save
-    // already reading blobs when the post was signed (draft-store.ts).
-    await drafts.clear();
+    // already reading blobs when the post was signed (draft-store.ts). Not
+    // under another account, whose draft this would drop; only those saves go.
+    if (pressAs(tokens, guard, account).still()) await drafts.clear();
+    else drafts.abandonPendingSaves();
     // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that.
@@ -1045,6 +1059,7 @@ export function ComposeWizard({
     else dispatch({ type: "mode", mode });
   };
   const discardBody = () => {
+    if (pressedBody() === null) return;
     // Only the half being left goes: the title, the tags and the citations
     // ride on (`The rest of the draft stays.`).
     if (bodyDiscard === "words") {
@@ -1098,9 +1113,12 @@ export function ComposeWizard({
     router.push(`${RESTORE_ROUTE}${restoreQuery(`/compose?${back.toString()}`)}`);
   }
 
+  // Only the account whose draft is offered discards it: the store drops the
+  // draft of whoever is signed in at the call (SignOutConfirm.md:41).
   const discardOffered = () => {
-    setOffered(null);
     setAskingDraft(false);
+    if (tokens.activeAccountId() !== offeredBy.current) return;
+    setOffered(null);
     void drafts.clear();
   };
 
@@ -1488,6 +1506,7 @@ export function ComposeWizard({
           onDiscardConfirmed={() => {
             // The draft goes, with its pictures, tags and citations; nothing
             // was ever signed. The flow is left for where composing began.
+            if (pressedPost() === null) return;
             setDiscarding(false);
             landed.current = true;
             void drafts.clear().then(() => router.push(exitHref));
@@ -1560,7 +1579,13 @@ export function ComposeWizard({
           testId="wizard-draft-discard-ask"
           actions={
             <>
-              <PillButton testId="wizard-draft-discard-it" variant="text" onClick={discardOffered}>
+              <PillButton
+                testId="wizard-draft-discard-it"
+                variant="text"
+                onClick={() => {
+                  if (pressedDraft() !== null) discardOffered();
+                }}
+              >
                 Discard it
               </PillButton>
               <PillButton testId="wizard-draft-keep" onClick={() => setAskingDraft(false)}>
