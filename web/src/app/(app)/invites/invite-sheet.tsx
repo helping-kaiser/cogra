@@ -50,7 +50,7 @@ import {
   linkLabel,
   type ExpiryChoice,
 } from "@/lib/invites/queue";
-import { useAuthGuard } from "@/lib/session/runtime";
+import { type ActPress, useActSurface } from "@/lib/session/act-surface";
 import { buttonClassName } from "@/lib/ui/button";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { shareLink } from "@/lib/ui/share";
@@ -87,7 +87,6 @@ export function InviteSheet({
   now?: () => number;
 }) {
   const client = useApolloClient();
-  const guard = useAuthGuard();
   const [singleUse, setSingleUse] = useState(true);
   const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
   const [choosing, setChoosing] = useState(false);
@@ -98,8 +97,18 @@ export function InviteSheet({
   const [created, setCreated] = useState<InviteLinkView | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const close = () => {
-    if (inFlight) return;
+  /** The press the sheet waits on; none once an account change closed it. */
+  const flight = useRef<ActPress | null>(null);
+
+  const release = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    flight.current = null;
+    setSlow(false);
+    setInFlight(false);
+  };
+
+  const dismiss = () => {
     setChoosing(false);
     onClose();
     // The next open starts over at the drawn defaults.
@@ -108,26 +117,39 @@ export function InviteSheet({
     setSingleUse(true);
     setExpiry(DEFAULT_EXPIRY);
   };
+  const close = () => {
+    if (!inFlight) dismiss();
+  };
+  // A create on its way holds the sheet's own ways out, never this one: the
+  // link is still made, and stands on its creator's Invites.
+  const pressed = useActSurface(open, {
+    close: () => {
+      release();
+      dismiss();
+    },
+  });
 
   const create = async () => {
     if (inFlight) return;
+    const press = pressed();
+    if (press === null) return;
+    flight.current = press;
     setInFlight(true);
     setFault(null);
     timer.current = setTimeout(() => setSlow(true), CREATING_AFTER_MS);
-    const outcome = await guard.run(() =>
+    const outcome = await press.run(() =>
       createInviteLink(client, {
         expiresAt: new Date(now() + expiry.ms).toISOString(),
         singleUse,
       }),
     );
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    setSlow(false);
-    setInFlight(false);
+    const waiting = flight.current === press;
+    if (waiting) release();
+    if (!press.still()) return;
     if (outcome.kind === "success") {
-      setCreated(outcome.value);
+      if (waiting) setCreated(outcome.value);
       onCreated(outcome.value);
-    } else {
+    } else if (waiting) {
       // The staged choices stay as they were (:23).
       setFault({ line: outcomeFaultLine(outcome) ?? DIDNT_SEND });
     }
