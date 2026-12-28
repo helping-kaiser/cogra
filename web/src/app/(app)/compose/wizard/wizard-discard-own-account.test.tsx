@@ -55,15 +55,12 @@ function openWizard({ own, signer = {} }: { own: WizardState | null; signer?: Pa
     clear: async () => void held.delete(store.activeAccountId()),
     abandonPendingSaves: () => {},
   };
+  const seals = createSealedDraftStore({ activeAccountId: () => store.activeAccountId() });
   renderWithProviders(
-    <ComposeWizard
-      store={fakeIdentityStore({ keyOnDevice: true })}
-      drafts={drafts}
-      seals={createSealedDraftStore({ activeAccountId: () => store.activeAccountId() })}
-    />,
+    <ComposeWizard store={fakeIdentityStore({ keyOnDevice: true })} drafts={drafts} seals={seals} />,
     { store, writeSigner: fakeWriteSigner(signer) },
   );
-  return { held, theirs };
+  return { held, theirs, seals };
 }
 
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
@@ -166,6 +163,19 @@ describe.each(CASES)("$name", ({ dialog, commit, open }) => {
   });
 });
 
+describe("the body's own ask", () => {
+  it("a press made before this tab hears of the change leaves the words where they were", async () => {
+    openWizard({ own: null });
+    await writeWords();
+    click("wizard-to-media");
+    const hear = writeFromAnotherTab(B);
+    click("wizard-body-discard-it");
+    hear();
+    await waitFor(() => expect(screen.queryByTestId("wizard-body-discard")).toBeNull());
+    expect(screen.getByTestId("wizard-words")).toHaveValue("Three weekends.");
+  });
+});
+
 describe("the offered draft's own Discard", () => {
   it.each([
     ["heard of", () => switchInAnotherTab(B)],
@@ -182,7 +192,10 @@ describe("the offered draft's own Discard", () => {
 });
 
 describe("a post that landed after another account signed in", () => {
-  it("leaves the next account's draft standing", async () => {
+  it.each([
+    ["landed", "LANDED"],
+    ["still relaying, whose draft is sealed away until it lands", "AWAITING_SEAL"],
+  ] as const)("leaves the next account's draft standing: %s", async (_, state) => {
     server.use(
       gqlLink.mutation("PreparePost", () =>
         HttpResponse.json({
@@ -203,16 +216,19 @@ describe("a post that landed after another account signed in", () => {
     const sign = vi.fn(
       () =>
         new Promise<WriteResult[]>((resolve) => {
-          landed = () => resolve([{ kind: "done", id: "w1", state: "LANDED" }]);
+          landed = () => resolve([{ kind: "done", id: "w1", state }]);
         }),
     );
-    const { held, theirs } = openWizard({ own: null, signer: { sign } });
+    const { held, theirs, seals } = openWizard({ own: null, signer: { sign } });
+    const sealed = vi.spyOn(seals, "seal");
     await toSeal();
     click("wizard-sign");
     await waitFor(() => expect(sign).toHaveBeenCalledOnce());
     switchInAnotherTab(B);
     await act(async () => landed());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    // A seal drops the working draft of whoever is signed in at the call.
+    expect(sealed).not.toHaveBeenCalled();
     expect(held.get(B)).toBe(theirs);
   });
 });
