@@ -1218,8 +1218,11 @@ async fn a_blanked_edit_is_no_mark(pool: PgPool) {
         if let Some(edit) = worn {
             expired(&rig, edit).await;
         }
-        edit_on_screen(&rig, &sol, "post", &p, "Three.").await;
-        let last = edit_on_screen(&rig, &sol, "post", &p, "Four.").await;
+        let words = |words: &str| json!({ "id": p, "title": "T", "content": words });
+        let first = drafted(&rig, &sol, words("Three.")).await;
+        let last = drafted(&rig, &sol, words("Four.")).await;
+        on_screen(&rig, &sol, first).await;
+        on_screen(&rig, &sol, last).await;
         stopped_at(&rig, "post", id, "Four.").await;
         expired(&rig, last).await;
         let taken: DateTime<Utc> = sqlx::query_scalar("SELECT NOW()")
