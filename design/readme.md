@@ -15181,7 +15181,8 @@ session. Backlog 432 and 434 are closed.
 
 **The draft's arrow, the mark before "who" is known, and no cause for a
 removal (jakob 2026-12-23, answers 139 and 140).** A post opened from the
-composer's already-published marker reads `Back to your draft`. A deleted
+composer's already-published marker reads `Back to your draft`, and so does
+the stream's back disc where the marker opened a clip (answers 141). A deleted
 account's mark stands with its two body sentences alone, no first line and no
 moment, while the server has not yet said who deleted it (`ProfileDeleted`,
 `deletedBy` = `unknown`). Every removal CoGra made reads `Removed under the
