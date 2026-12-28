@@ -14,12 +14,12 @@ repositories state, at these commits:
 
 | Repository | Commit | What it holds for the swap |
 |---|---|---|
-| `peer-network-rs` | `00ab5a91` | the network: act and epoch documents, identity, the host, the public API; it follows the paper v0.40.0 (``def:foundation:specification``) |
-| `elements-oracle` | `2f06f8bb` | the author token, key declarations, burns, the lineage and its markers, the oracle that reads them |
-| `descriptor-wallet` | `43c1cafc` | key custody under descriptors for the network's own chain keys |
-| `pn-transport` | `ba1577d1` | the document transport: bytes, envelopes, schemas |
-| `pn-common` | `2036ca06` | shared support crates |
-| `pn-numerics` | `8bee1ef3` | the checked numerics behind computed values |
+| `peer-network-rs` | `69badaa8` | the network: act and epoch documents, identity, the host, the public API; it follows the paper v0.40.0 (``def:foundation:specification``) |
+| `elements-oracle` | `a35e4446` | the author token, key declarations, burns, the lineage and its markers, the oracle that reads them |
+| `descriptor-wallet` | `ed7b1162` | key custody under descriptors for the network's own chain keys |
+| `pn-transport` | `cd746dd2` | the document libraries the network's documents are written with, and the GraphQL library its public API is planned on; the network takes both at `86a35256` (`peer-network-rs` `adr/007-crate-decomposition.md` ``amend:decomposition:transport-source``) |
+| `pn-common` | `7af12c7d` | shared support crates |
+| `pn-numerics` | `34954413` | the checked numerics behind computed values |
 
 Their statements are cited by repository, file and label, for
 example `peer-network-rs` `docs/design/act-epoch-concept.md`
@@ -199,7 +199,7 @@ change of key ([auth.md "Key recovery"](auth.md#key-recovery)).
 | The key list | Key-document names are declared as 32-byte words in chain outputs on the token's path (`contract.md` ``def:oraclelaw:wire-key``). The keys that count for an Actor at a marker are "the set of words declared in the latest counted window" (``def:oraclelaw:keys``); a window counts when a marker reaches the intersection that ends it and every earlier one (``def:oraclelaw:counted``). Presence on the chain is not authority (`docs/concepts/declaration/README.md` ``cor:keydeclare:window``). Any one listed key signs alone (`docs/concepts/oracle/law/reading.md` ``inv:oracleread:authority``); an act new to the catalogue needs a key of that list (`oracle.md` ``inv:oracle:authority``). |
 | Changing keys | Whoever can spend the token's output arranges later declarations (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:control``); a change supplies "the complete next opaque-identity set" (`docs/concepts/oracle/mutations.md` ``sig:oraclemutate:declare``) and takes effect when a marker counts it (`contract.md` ``tab:oraclelaw:operation-outputs``, "Later declaration"). "Movement or destruction alone revokes no word" (``cor:oraclelaw:key-window``). A closed window not yet counted can still activate later (`elements-oracle` `docs/designs/declaration/windows.md` ``ex:dwindow:pending``). The oracle adds no roles or authorization layer beyond control by the token (`docs/concepts/oracle/mutation-boundaries.md` ``dec:oraclemutate:permissions``). |
 | Control of the token | Control sits with whoever can spend the token's output. The law fixes no signature template for it (`elements-oracle` `docs/designs/author-token/signing.md` ``arg:csigning:profile``), and a movement names an "intended successor control", so control can pass on (`mutations.md` ``sig:oraclemutate:author-continue``). "No recovery of control is promised" (`boundary.md` ``rem:oraclebridge:control``); losing the controlling key "has no recovery mechanism" (``amend:identity:author-token-binding``). Loss erases no recognized token, burned total or declaration window (`elements-oracle` `docs/concepts/author-token/signing.md` ``cor:tokensign:loss``). Their development network's wallet holds its own operation's token-control keys (`peer-network-rs` `adr/019-development-network.md` ``rule:devnet:custody``; `adr/023-cryptographic-base.md` ``amend:crypto:token-control-custody``); that is the custody rule of that operation, not a rule for an application's people. |
-| Accepted acts | A change of an oracle result changes no accepted act's author, identifier, standing, title or settlement consequences (`act-epoch-concept.md` ``open:actepoch:authority-boundary``). A burn target is the token's asset identifier, "never moving burn between addresses" (``amend:identity:author-token-binding``). |
+| Accepted acts | A change of an oracle result changes no accepted act's author, identifier, standing, title or settlement consequences (`act-epoch-concept.md` ``open:actepoch:authority-boundary``). A burn target is the token's asset identifier, and a token move "never moves burn between addresses" (``amend:identity:author-token-binding``). |
 
 **A key change, required for the swap** (jakob, 2026-12-04). A
 person's identity outlives their key: through a change of key they
@@ -309,6 +309,7 @@ legs:
 | One signature | The witnessed act holds act-document hash, public key and the signature's two halves (``def:actepoch:witnessed-act``); the message is BLAKE3 of the complete canonical act, signed BIP-340 (`adr/006-identity-adjudication.md` ``rule:identity:common-act-approval``). "The successor host produces no seal or blinding values" (`adr/023-cryptographic-base.md` ``rule:crypto:retry-private-exit``). |
 | One hand-in | "There is no separate request document: an act is submitted as its completed documents"; each submission "supplies the entire required set every time, including retries" — act, witnessed act, type-specification document, typed, parents and referenced public documents, the dependency document; the content document is "Not required for act admission" (``def:actepoch:act-submission``). "The host does not complete a proposal or ask for a second approval" (`adr/018-public-api.md` ``rule:api:submission``). A mutation request selects one top-level field, "so a transport batch never implies an atomic domain transaction" (``model:api:request``). |
 | The receipt | Four members: "host Actor name, receipt-type name, typed-receipt name and marker transaction identifier"; outcome 0 Considered, 1 Refusal, 2 Inability; "An act receipt never states that an act is accepted" (``def:actepoch:host-receipt``). Eighteen outcome and detail pairs, among them Refusal 1 slot occupied, Refusal 2 key not accepted for this author at the named marker, Refusal 3 "The applicable charge is not covered", and seven Inability details (`adr/006-identity-adjudication.md` ``tab:identity:act-receipt-cases``). |
+| No receipt | Checks before a request reaches its resolver "may refuse at request level without a receipt"; an admitted invocation "yields a complete receipt or a server-class error and no intermediate success". "A server error or lost response proves no absence of effect" (`adr/018-public-api.md` ``rule:api:execution-receipt-boundary``). |
 | Inclusion and retries | "Only the epoch's acts list records inclusion"; "A lost response is unknown delivery/outcome: the client resends the complete same request" (``def:actepoch:act-submission``). |
 | The slot | The deployment refuses a repeated (author, sequence) slot, stricter than the paper's uniqueness (``def:actepoch:act``). "Pending receipt alone does not reserve or spend the slot" (``def:actepoch:act-submission``). A changed act at the same slot "is a competing realization"; "The epoch chooses its single act entry and witness"; an act already included answers a new judgement with Refusal 1 (``rule:actepoch:act-resubmission``). |
 | The omitted act | "An act is spent only when it is included in the epoch set." Before inclusion it may be considered again with its complete documents, "without changing the act nonce or adding a request document"; after an omission and a moved marker the same request is reconsidered with "No new act nonce or signed request needed"; on a moved marker the act is judged afresh (``rule:actepoch:act-resubmission``), its key included (Refusal 2). |
@@ -329,8 +330,10 @@ legs:
   rule (`relay::resend_stop`) changes: a receipt ends nothing, and the
   re-send runs until an epoch's acts list holds the act or a refusal
   that cannot change answers it. The relay's error map follows the
-  three outcomes and eighteen details. The golden vectors
-  (`make vectors`, `intent-vectors.json`) are made again.
+  three outcomes and eighteen details. A request-level refusal, an
+  HTTP error, a server error and a lost answer carry no receipt and no
+  judgement of the act. The golden vectors (`make vectors`,
+  `intent-vectors.json`) are made again.
 - *Web and Android.* The device forms the act, the witnessed act and
   the content and dependency documents with its two random values,
   and signs once (`handshake.ts`, `hashing.ts`, `cbor.ts` and
@@ -395,14 +398,16 @@ parent.
 | The entering state | Carried state supplies "the accumulated facts needed to validate the subjects this epoch touches", "without a predecessor identity or an epoch number" (``def:actepoch:carried-state``), in separate subjects: ledger, standing basis, title, schedule, spent slots (``def:actepoch:state-subjects``). |
 | What is not in it | Closing values are computed outputs; a published copy is "an optional public-interface answer under a vendor-namespaced name and as a courtesy" (``rule:actepoch:computed-publication``), and no name is assigned (``open:actepoch:accountability-occurrences``). "No asserted closure cause is an epoch record input" (``def:actepoch:schedule``). Marker, burn history and authority are "Oracle only"; host construction and seal have "no successor floor branch" (``tab:actepoch:evidence-reasons``). |
 | Fetching | Documents enter and leave the API as exact bytes; "a noncanonical inner document is refused" (`adr/018-public-api.md` ``inv:api:document-bytes``). Reads answer Found, Unknown or Unavailable, the last "never proof of absence" (``rule:api:read-scope``). |
+| Limits | "Each served edition declares finite ceilings and units", for response bytes, list and page sizes, concurrency and elapsed time among others (`adr/018-public-api.md` ``rule:api:limits``). Of the values, "this design selects none" (paragraph under ``amend:api:listener-bounds``). |
 | Checking | "A holder can check one epoch without fetching its past or relying on a host service" (``formul:actepoch:purpose``); signatures are not closure inputs (``rule:actepoch:checking``). A declared run of epochs is compared seam by seam (``rule:actepoch:parent-connection``). The oracle compares Order, Frame, Authority and Naming at a marker (`docs/design/oracle.md` ``inv:oracle:order``, ``inv:oracle:frame``, ``inv:oracle:authority``, ``inv:oracle:naming``). |
 
 **What changes in CoGra.**
 
 - *Server.* Ingestion becomes a reader of documents: from a root it
   fetches the epoch, acts, acts and witnessed acts with their typed,
-  legs and parents documents, the frame and the entering state, and
-  decodes them under the transport's rules. `PublishedRecord`,
+  legs and parents documents, the frame and the entering state, in
+  requests that stay under the edition's ceilings, and decodes them
+  under the transport's rules. `PublishedRecord`,
   `EpochPackage` and `EpochClosure` become the mapping of those
   documents. The replay floor's members, the closure cause, the
   ledger lines and θ charged have no source: the mirror's floor
@@ -533,9 +538,9 @@ member-facing top-up: the admission fund pays
 | Subject | What their design states |
 |---|---|
 | The burn | A chain output of the burn family with a 32-byte opaque target; amount and asset come from the output (`elements-oracle` `docs/concepts/oracle/law/contract.md` ``def:oraclelaw:wire-burn``). The payer supplies the selected burn asset, "the opaque target value, an exact amount in β's minimal units", funding inputs and placement (`docs/concepts/burn/construction.md` ``sig:burnbuild:intent``); the amount is the caller's choice (``arg:burnbuild:amount``). Any party able to fund the inputs may burn, and a burn "neither spends a token by implication nor creates an Actor" (`docs/concepts/burn/README.md` ``def:burnmake:scope``). The contract's argument chooses one burn asset (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:funding``). |
-| The target | Production writes "the caller's literal 32-byte opaque target" (``conv:burnbuild:name``). The reading opens an Actor name to its token's asset, and "only a target byte-equal to that opened asset is attributed to the Actor, and every other target is ignored" (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:frame``). An amount is never "moved, merged or reassigned" (`adr/019-development-network.md` ``model:devnet:burn``). A burn needs no token to exist (`contract.md` ``def:oraclelaw:burn``); "A predicted name does not secure an issuance" (`boundary.md` ``warn:oraclebridge:issuance``). |
+| The target | Production writes "the caller's literal 32-byte opaque target" (`construction.md` ``req:burnbuild:output``). The reading opens an Actor name to its token's asset, and "only a target byte-equal to that opened asset is attributed to the Actor, and every other target is ignored" (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:frame``). An amount is never "moved, merged or reassigned" (`adr/019-development-network.md` ``model:devnet:burn``). A burn needs no token to exist (`contract.md` ``def:oraclelaw:burn``); "A predicted name does not secure an issuance" (`boundary.md` ``warn:oraclebridge:issuance``). |
 | Placement | "Only a transaction creating a qualified handle can belong to a reach, so a burn needs lineage placement to contribute at all" (`construction.md` ``def:burnbuild:placement``); their constructor refuses an unplaced request (`docs/designs/burn/component.md` ``rule:bcomponent:placement``). |
-| Retry | Only the same signed bytes are a safe retry; there is no "durable payment identifier or exactly-once service" (`docs/concepts/burn/signing.md` ``rule:burnsign:submission``); a second payment after a lost reply burns twice (``warn:burnsign:replacement``). |
+| Retry | "Resending retained exact bytes is an exact retry"; "another prepared variant may reuse its pending inputs or use disjoint inputs" (`docs/concepts/burn/signing.md` ``rule:burnsign:submission``). Variants that share an input cannot both confirm on one branch; variants with disjoint inputs may (`docs/concepts/oracle/mutation-lifecycles.md` ``rule:oraclemutate:variants``), and two burns of seven units "can leave fourteen units" (`signing.md` ``ex:burnsign:replacement``). Where a request needs at most one of them to confirm on a branch, "every pair must share an input". There is no "durable payment identifier or exactly-once service" (``rule:burnsign:submission``). |
 | Counting | A burn counts at the marker movement whose reach first includes it, "once per transaction-identifier/output-index pair" (`contract.md` ``def:oraclelaw:included-total``); the cumulative sum cannot decrease (``cor:oraclelaw:gross-growth``). Marker placement and cadence are open (`adr/019-development-network.md` ``amend:devnet:marker-settlement``); the oracle promises no lead time (`docs/concepts/oracle/summary.md` ``cav:oraclesummary:lead-time``), and open joining can delay the next answers (``warn:oraclesummary:join``). |
 | The frame | Each epoch's frame maps Actor names to "explicitly supplied current cumulative gross amounts", 32-byte big-endian integers; "funding without an accepted act creates no required epoch row"; which oracle entry it reads is held (`docs/design/act-epoch-concept.md` ``def:actepoch:frame``). Burns gathered by the next marker movement do not change an epoch's mappings (`docs/design/lineage.md` ``rem:lineage:commitment-1``). |
 | Charging | "D′_i = D_i + n_i θ, B′_i = F(i) − D′_i and N′_i = N_i + n_i"; the next controller output is not the current charge and no old act is repriced; each act's "own amount must pay" (``rule:actepoch:ledger-transition``). Residuals are "exact calculation values, possibly fractional" (``rule:actepoch:frame-checking``). |
@@ -587,7 +592,7 @@ emission are "Computed; any cached copy outside root"
 (`peer-network-rs` `docs/design/act-epoch-concept.md`
 ``tab:actepoch:evidence-reasons``). The numerical work is a checked
 enclosure: two sound supports of one quantity cannot give opposing
-verdicts (`pn-numerics` `docs/concepts/numerics/need.md`
+verdicts (`pn-numerics` `docs/concepts/need.md`
 ``cor:pnnum:soundness``).
 
 **What changes in CoGra.** W2a and W2b can refuse. A pre-check of W2a
@@ -721,6 +726,22 @@ consumer supplies its commitment intent (`elements-oracle`
 target, the policy-floor schedule and the led threshold schedule are
 supplied values each epoch commits (``def:actepoch:schedule``).
 
+The public interface is GraphQL in CBOR, one request and one response
+by HTTP POST: "Do not negotiate JSON as a fallback"; subscriptions are
+"unsupported until separately decided" (`peer-network-rs`
+`adr/018-public-api.md` ``proto:api:http``). The node serves it
+"directly over plain HTTP, without TLS in the process or a required
+terminator"; a response can be altered or suppressed on the path, and
+"a client that does not independently check the selected run and public
+evidence is exposed" (``amend:api:direct-listener``). While their
+carriage question is open, "startup refuses every non-loopback
+address, including wildcard binds, whose operation set includes
+submission", and a path the operator secures "is not admitted for this
+interim"; the hand-in of completed documents (§3.2) is admitted "when
+its mutations-enabled configuration and middleware permit it"
+(``amend:api:listener-bootstrap``). "No client library is a
+first-delivery obligation" (``open:api:epoch-view-admission``).
+
 **What changes in CoGra.** `host_public_key` and
 `Query.hostPublicKey` leave: there is no seal to verify, and a client
 that checks a receipt checks it as an act of the host's Actor. The
@@ -728,10 +749,16 @@ that checks a receipt checks it as an act of the host's Actor. The
 read of the network's chain and the admission fund's chain keys
 arrive, under the secrets rules of [deployment.md](deployment.md). The
 in-process epoch clock leaves the API, which simplifies the scaling
-seam deployment.md names.
+seam deployment.md names. CoGra's server brings its own client for the
+network's interface, and an answer is evidence only through what CoGra
+checks of it: document hashes, signatures, markers (which of them:
+*open*, Q71).
 
 **Open.** Who the deployment is and which breach response it
 publishes: [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response).
+Their design leaves open whether the host takes a hand-in from another
+machine: exposure beyond loopback "requires a separate deployment
+decision" (``amend:api:listener-bootstrap``).
 
 ### 3.11 Batches
 
@@ -849,7 +876,7 @@ Nothing here builds Layer 1 into the stand-in.
 | W2a on the surface | §3.5, §3.7 | [Q58](../open-questions.md#q58--the-write-rules-second-gate-on-the-surface) |
 | What the seam exposes and what CoGra computes of money; a surface for burns beyond the admission burn | §3.6 | [Q56](../open-questions.md#q56--swap-time-seam-exposure-of-the-published-interface-quantities) |
 | Community pools | §3.6 | [Q55](../open-questions.md#q55--community-pool-splitting) |
-| Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle | §3.6 | their design leaves this open |
+| Which oracle entry a frame reads; burn construction for a payer outside their operator; where an application reads the oracle; whether the host takes a hand-in from another machine | §3.6, §3.10 | their design leaves this open |
 | Who the deployment is; which claims CoGra ingests; when a carried epoch is final for CoGra; the breach response | §3.6, §3.8, §3.10 | [Q61](../open-questions.md#q61--the-deployments-marker-policy-and-finality-breach-response) |
 | Epoch numbers; the landing time; where a mirror rebuild starts | §3.8, §3.9 | [Q74](../open-questions.md#q74--epoch-numbers-landing-times-and-the-mirror-rebuild) |
 | What of a stand-in world moves to the network; epoch-counted values; what the tests run against | §2.2, §3.8, §3.9 | [Q72](../open-questions.md#q72--what-of-a-stand-in-world-moves-to-the-network) |

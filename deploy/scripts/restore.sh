@@ -10,7 +10,9 @@
 #             backup whose drill was never run counts as no backup.
 # production  replaces the instance's live database and media with a
 #             snapshot: the rollback across a migration and the disaster
-#             restore. It stops the API, web and ranker, and leaves them
+#             restore. The dump is loaded into a side database while the
+#             instance runs on; only once it has loaded are the API, web and
+#             ranker stopped and the two databases exchanged. They are left
 #             stopped; deploy.sh or systemctl starts them on the image that
 #             matches the data.
 # Every scratch container runs under the instance's id map, named
@@ -36,12 +38,57 @@ load_env buckets.env
 umask 077
 total_start=$SECONDS
 
-if [ "$mode" = drill ]; then
-  # A drill killed hard (SIGKILL, the OOM killer, a power loss) skips its
-  # EXIT trap; its unit's ExecStopPost= and the boot-time cleanup
-  # (drill-cleanup.sh) remove what it left, and so does this, before
-  # anything else, for a drill run by hand.
-  remove_drill_leftovers "an earlier drill's"
+# A drill or restore killed hard (SIGKILL, the OOM killer, a power loss)
+# skips its EXIT trap; the drill's ExecStopPost= and the boot-time cleanup
+# (drill-cleanup.sh) remove what it left, and so does this, before
+# anything else, for a run by hand.
+remove_drill_leftovers "an earlier run's"
+
+# ---- the databases of a production restore ----
+# The dump is loaded into <database>_restore_new, beside the live one. The
+# exchange renames the live one to <database>_restore_old, which is then
+# dropped. A killed run's leftovers are known by these two names.
+#
+# SQL on standard input, which may name the three as the psql variables
+# live, side and old. In the server's `postgres` database: a session cannot
+# rename or drop the database it is connected to (PostgreSQL docs, ALTER
+# DATABASE, DROP DATABASE).
+db_admin() {
+  # shellcheck disable=SC2016
+  podman exec -i "$(ctr postgres)" sh -c 'exec psql -XqtA -v ON_ERROR_STOP=1 \
+    -v live="$POSTGRES_DB" -v side="${POSTGRES_DB}_restore_new" -v old="${POSTGRES_DB}_restore_old" \
+    -U "$POSTGRES_USER" -d postgres'
+}
+# WITH (FORCE) ends the connections a killed run's pg_restore may still hold
+# (PostgreSQL docs, DROP DATABASE).
+drop_side() {
+  db_admin <<'SQL'
+SET client_min_messages = warning;
+DROP DATABASE IF EXISTS :"side" WITH (FORCE);
+SQL
+}
+# Never while there is no live database: then this would be the only copy.
+drop_old() {
+  db_admin <<'SQL'
+SELECT format('DROP DATABASE %I WITH (FORCE)', o.datname)
+  FROM pg_database o, pg_database l WHERE o.datname = :'old' AND l.datname = :'live'
+\gexec
+SQL
+}
+
+if [ "$mode" = production ]; then
+  # Everything the restore needs up, before anything is changed.
+  for c in "$(ctr postgres)" "$(ctr media)" "$(ctr media-held)"; do
+    [ "$(podman container inspect --format '{{.State.Running}}' "$c" 2>/dev/null)" = true ] \
+      || die "$c is not running: start $c.service first; nothing was changed"
+  done
+  left=$(db_admin <<<"SELECT string_agg(datname, ' ') FROM pg_database WHERE datname IN (:'side', :'old')") \
+    || die "$(ctr postgres) does not answer: nothing was changed"
+  if [ -n "$left" ]; then
+    log "removing the databases an earlier restore left: $left"
+    if ! drop_side || ! drop_old; then die "cannot remove them; the live database was not changed"; fi
+  fi
+else
   # The drill runs the instance's own images: without its containers it
   # has nothing to run, so it says so before restoring anything.
   for c in "$(ctr postgres)" "$(ctr media)"; do
@@ -52,11 +99,38 @@ fi
 
 work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
 to_mapped_root "$work"
+# How far a production restore came, for the line its failure ends with:
+# loading (nothing live touched), stopped (the units are), replaced (the
+# database is), finished.
+phase=loading
+production_failed() {
+  local side=1
+  # The server knows whether the exchange was committed; a psql that failed
+  # may not.
+  if [ "$phase" = stopped ]; then
+    side=$(db_admin <<<"SELECT count(*) FROM pg_database WHERE datname = :'side'") || side=unknown
+  fi
+  case $phase:$side in
+    replaced:*|stopped:0)
+      log "the database is $snapshot's, the media may not be yet; the api, web and ranker of $COGRA_INSTANCE stay stopped: run the same command again"
+      return ;;
+    stopped:unknown)
+      log "$(ctr postgres) does not answer: the live database is whole, either as it was or as $snapshot has it; the api, web and ranker stay stopped: start $(unit postgres), then run the same command again"
+      return ;;
+  esac
+  drop_side || log "the side database could not be removed; the next restore removes it"
+  if [ "$phase" = loading ]; then
+    log "the live database and media of $COGRA_INSTANCE were not changed, no unit was stopped"
+  else
+    log "the live database and media of $COGRA_INSTANCE were not changed; its api, web and ranker are stopped: run the same command again, or systemctl start $(unit api) $(unit ranker) $(unit web)"
+  fi
+}
 cleanup() {
   if [ "$mode" = drill ]; then
     remove_drill_leftovers
   else
     rm -rf "$work"
+    if [ "$phase" != finished ]; then production_failed; fi
   fi
 }
 trap cleanup EXIT
@@ -73,54 +147,91 @@ else
   [ "$owner" = "$P" ] || die "snapshot $snapshot belongs to ${owner:-no known host}, not $P: refusing to restore another instance's data into $COGRA_INSTANCE"
   select=("$snapshot")
 fi
-if [ "$mode" = drill ]; then
-  # Room first: the drill puts the snapshot, a second copy of its media
-  # (the scratch store) and the scratch database on the instance's own
-  # data filesystem, beside the live database and stores. restic's
-  # `stats --mode restore-size` is the size a restore writes (restic docs,
-  # "Getting information about repository data"). The scratch database
-  # holds the snapshot's rows, which are at most the live database's
-  # (a fresh restore carries no dead rows), plus the WAL the restore
-  # writes, at most as much again: twice the live database's directory.
-  # The margin (default 1 GiB, COGRA_DRILL_MARGIN in bytes) is the room
-  # left for the live instance while the drill runs.
-  size=$(restic_run -- stats --json --mode restore-size "${select[@]}" | jq -r .total_size) \
-    || die "cannot read the size of snapshot $snapshot"
-  [[ $size =~ ^[0-9]+$ ]] || die "restic gave no restore size for snapshot $snapshot"
-  # du still totals when a file vanishes under it (the live server
-  # recycles WAL), but then exits 1.
-  db=$(du -sb "$COGRA_DATA/postgres" 2>/dev/null | cut -f 1 || true)
-  [[ $db =~ ^[0-9]+$ ]] || die "cannot read the size of $COGRA_DATA/postgres"
-  margin=${COGRA_DRILL_MARGIN:-1073741824}
-  [[ $margin =~ ^[0-9]+$ ]] || die "COGRA_DRILL_MARGIN is bytes, not $margin"
-  free=$(df -B1 --output=avail "$COGRA_DATA" | tail -n 1 | tr -d ' ')
-  need=$((2 * size + 2 * db + margin))
-  [ "$free" -ge "$need" ] \
-    || die "the drill needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB, twice the live database's $((db >> 20)) MiB, plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
-  log "room: $((free >> 20)) MiB free, $((need >> 20)) MiB needed"
-fi
+# Room first: both modes put the snapshot, a second copy of its media (the
+# drill's scratch store; in production, at most, the objects the live
+# stores no longer hold) and a second database on the instance's own data
+# filesystem, beside the live database and stores. restic's
+# `stats --mode restore-size` is the size a restore writes (restic docs,
+# "Getting information about repository data"). The second database
+# holds the snapshot's rows, which are at most the live database's
+# (a fresh restore carries no dead rows; an instance installed anew holds
+# fewer, and has nothing to lose to a full disk), plus the WAL the restore
+# writes, at most as much again: twice the live database's directory.
+# The margin (default 1 GiB, COGRA_RESTORE_MARGIN in bytes) is the room
+# left for the live instance meanwhile.
+size=$(restic_run -- stats --json --mode restore-size "${select[@]}" | jq -r .total_size) \
+  || die "cannot read the size of snapshot $snapshot"
+[[ $size =~ ^[0-9]+$ ]] || die "restic gave no restore size for snapshot $snapshot"
+# du still totals when a file vanishes under it (the live server
+# recycles WAL), but then exits 1.
+db=$(du -sb "$COGRA_DATA/postgres" 2>/dev/null | cut -f 1 || true)
+[[ $db =~ ^[0-9]+$ ]] || die "cannot read the size of $COGRA_DATA/postgres"
+margin=${COGRA_RESTORE_MARGIN:-1073741824}
+[[ $margin =~ ^[0-9]+$ ]] || die "COGRA_RESTORE_MARGIN is bytes, not $margin"
+free=$(df -B1 --output=avail "$COGRA_DATA" | tail -n 1 | tr -d ' ')
+need=$((2 * size + 2 * db + margin))
+[ "$free" -ge "$need" ] \
+  || die "the $mode restore needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB, twice the live database's $((db >> 20)) MiB, plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
+log "room: $((free >> 20)) MiB free, $((need >> 20)) MiB needed"
 timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "${select[@]}" --target /restore
 restored=$work/backup
 [ -s "$restored/db/cogra.dump" ] || die "snapshot $snapshot holds no database dump"
 
 if [ "$mode" = production ]; then
+  # shellcheck disable=SC2317 # called through timed
+  load_side() {
+    # An empty database (template0, as the PostgreSQL docs' pg_restore page
+    # has it), not `pg_restore --clean` into the live one: --clean drops
+    # only what the dump holds, so a table a later migration added stays,
+    # and its foreign key stops the restore half way.
+    db_admin <<<'CREATE DATABASE :"side" TEMPLATE template0;' || return 1
+    # shellcheck disable=SC2016
+    podman exec -i "$(ctr postgres)" sh -c \
+      'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restore_new"' \
+      <"$restored/db/cogra.dump"
+  }
+  timed "database load, beside the live one" load_side \
+    || die "the dump of $snapshot does not load; if it is damaged, restore another snapshot"
+  migrations=$(printf '%s\n' '\connect :side' 'SELECT count(*) FROM _sqlx_migrations WHERE success' | db_admin) \
+    || die "the dump of $snapshot holds no migrations table: not an instance's database"
+  [ "$migrations" -gt 0 ] || die "the dump of $snapshot has no migration applied: not an instance's database"
+  log "$snapshot's database is loaded: $migrations migrations"
+
+  # Only now: a dump that does not load costs no time away.
+  phase=stopped
   log "stopping $(unit web), $(unit ranker) and $(unit api)"
   systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
   # shellcheck disable=SC2317 # called through timed
-  restore_db() {
-    # --clean --if-exists drops what the dump recreates: the database ends
-    # as the snapshot had it, migrations table included.
-    podman exec -i "$(ctr postgres)" sh -c \
-      'pg_restore --clean --if-exists --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-      <"$restored/db/cogra.dump"
+  exchange() {
+    # One transaction, so there is no moment with no live database, however
+    # the script or the server ends. A rename is refused while anyone is
+    # connected: whoever still is (an operator's psql) is ended and named
+    # (PostgreSQL docs, "Server Signaling Functions", pg_terminate_backend);
+    # one that comes back at once makes the transaction fail, with nothing
+    # renamed.
+    db_admin <<'SQL' | while read -r line; do log "$line"; done
+BEGIN;
+SELECT CASE WHEN pg_terminate_backend(pid, 5000) THEN 'ended' ELSE 'could not end' END
+       || format(' a connection to the live database: %s "%s" from %s',
+                 backend_type, application_name, coalesce(host(client_addr), 'the container itself'))
+  FROM pg_stat_activity WHERE datname = :'live';
+SELECT format('ALTER DATABASE %I RENAME TO %I', datname, :'old')
+  FROM pg_database WHERE datname = :'live'
+\gexec
+ALTER DATABASE :"side" RENAME TO :"live";
+COMMIT;
+SQL
   }
-  timed "database restore" restore_db
+  timed "database exchange" exchange || die "the databases were not exchanged"
+  phase=replaced
+  timed "removal of the replaced database" drop_old
   # --remove: objects newer than the snapshot are referenced by no
   # restored row, so the stores end exactly as the pair had them.
   net=$P-internal
   timed "live bucket restore" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$restored/media" push "$net" cogra-media
   timed "carried bucket restore" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
   timed "held bucket restore" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
+  phase=finished
   log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker are stopped"
   exit 0
 fi
