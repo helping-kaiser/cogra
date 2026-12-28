@@ -205,6 +205,7 @@ label.
 | `test:integration:a-mention-types-as-the-person-it-names`                                                      | a_mention_types_as_the_person_it_names                                                      |
 | `test:integration:a-mentions-record-terminal-resolves-to-the-person`                                           | a_mentions_record_terminal_resolves_to_the_person                                           |
 | `test:integration:a-merged-upload-finds-the-post-carrying-the-asset-it-became`                                 | a_merged_upload_finds_the_post_carrying_the_asset_it_became                                 |
+| `test:integration:a-mirror-write-that-fails-leaves-its-writes-unmarked`                                        | a_mirror_write_that_fails_leaves_its_writes_unmarked                                        |
 | `test:integration:a-missing-or-impossible-date-is-bad-input`                                                   | a_missing_or_impossible_date_is_bad_input                                                   |
 | `test:integration:a-mixed-viewer-batch-equals-the-single-reads`                                                | a_mixed_viewer_batch_equals_the_single_reads                                                |
 | `test:integration:a-modest-connection-query-fits-the-budget`                                                   | a_modest_connection_query_fits_the_budget                                                   |

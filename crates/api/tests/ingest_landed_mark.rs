@@ -499,8 +499,7 @@ async fn a_read_while_the_epoch_lands_counts_the_act_once(pool: PgPool) {
     .expect("creates the function");
 
     let by_bob = Opinion::relayed(&rig, "bob", alice).await;
-    let at_the_mark =
-        read_while_held(&rig, &by_bob, "staged_writes", "NEW.state = 'landed'").await;
+    let at_the_mark = read_while_held(&rig, &by_bob, "staged_writes", "NEW.state = 'landed'").await;
     assert_eq!(
         at_the_mark,
         Held {
