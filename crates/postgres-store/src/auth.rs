@@ -2661,17 +2661,27 @@ pub async fn reset_password(
 /// Changes the password from a live session: rotates the hash and ends
 /// every session but the one `keep` belongs to, in one transaction
 /// (architecture.md "Atomicity"). A fault at either step leaves the old
-/// hash and every session standing.
+/// hash and every session standing. False when the account is deleted, and
+/// nothing is written.
+///
+/// Takes the account like [`reset_password`]: an executing deletion holds
+/// the credentials row and empties it, so whether the account still has a
+/// login is only certain under the lock.
 pub async fn change_password(
     pool: &PgPool,
     user_id: Uuid,
     keep: Uuid,
     password_hash: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
+    if !lock_account(&mut tx, user_id).await? || !crate::freeze::has_login(&mut tx, user_id).await?
+    {
+        return Ok(false);
+    }
     update_password_hash(&mut *tx, user_id, password_hash).await?;
     revoke_sessions_on(&mut tx, user_id, Some(keep), RevokedReason::Security).await?;
-    tx.commit().await
+    tx.commit().await?;
+    Ok(true)
 }
 
 /// One email change (data-model.md `auth_email_changes`) — the two-sided
