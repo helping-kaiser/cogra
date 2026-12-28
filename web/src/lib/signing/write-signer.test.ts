@@ -1318,12 +1318,35 @@ describe("write signer", () => {
       const key = await store.actorKey();
       if (key === null) throw new Error("expected a key");
       const pre = await key.preSign(PROPOSAL);
-      await store.saveHandshake("sw-left-sealed", pre);
       const sealed = toBase64(encodeVerifiedAct(await sealOver(host, pre)));
       server.use(gqlLink.query("HostPublicKey", () => HttpResponse.error()));
       for (const state of ["AWAITING_APPROVAL", "APPROVAL_UNCONFIRMED"] as const) {
-        expect(neverLeft(await failedSigning(view("sw-left-sealed", state, sealed)))).toBeUndefined();
+        // An id each: a second use of one id would be unset for that reason alone.
+        const id = `sw-left-sealed-${state}`;
+        await store.saveHandshake(id, pre);
+        expect(neverLeft(await failedSigning(view(id, state, sealed)))).toBeUndefined();
       }
+    });
+
+    it("resume of an id whose material is gone by the time it is read: not known", async () => {
+      vi.spyOn(store, "handshakeIds").mockResolvedValue(["sw-left-gone"]);
+      const [result] = await signer.resume();
+      expect(result.kind).toBe("failed");
+      expect(neverLeft(result)).toBeUndefined();
+    });
+
+    it("the landing on a device with no key, or in a browser that cannot check the batch: the approval never left", async () => {
+      const released = (id: string) =>
+        stanceView(id, "AWAITING_PRE_SIGN", 0.4, 0.2, new Uint8Array(), COMPLETION);
+      const unchecked = await released("sw-left-landing-check");
+      const keyless = await released("sw-left-landing-key");
+      vi.spyOn(carried, "get").mockRejectedValue(new CryptoUnavailableError("no digest"));
+      const [first] = await signer.signCarriedAtLanding([unchecked]);
+      expect([first.kind, neverLeft(first)]).toEqual(["failed", true]);
+
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      const [second] = await signer.signCarriedAtLanding([keyless]);
+      expect([second.kind, neverLeft(second)]).toEqual(["failed", true]);
     });
 
     it("a carried write whose check could not be kept: the approval never left", async () => {
