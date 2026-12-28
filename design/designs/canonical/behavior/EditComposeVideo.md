@@ -133,3 +133,13 @@ WHEN the last edit never lands, its did-not-land card arriving, GIVEN the edit s
 ALWAYS the line under the clip and its cover reads Limit reached for now. in the place of a cover's One picture didn't upload., its Retry and Remove it staying, and the gate line reads it before Signing waits for it. with Retry in the place of One picture didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
 
 WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the edit opened -> that seal stands again with the edit intact, as EditCompose's does (jakob 2026-12-16, point e)
+
+ALWAYS Sign the edit takes no press from the picker's return with a picture for the cover until the cover's crop has opened, and never dims for it (jakob 2026-12-28, answers 142, K)
+
+WHEN the cover's crop is backed out of GIVEN Sign the edit was pressed and is held for uploads -> the held press drops AND NEVER anything is signed (jakob 2026-12-24, the implementation session's question 104)
+
+ALWAYS the edit is locked from the press of Sign the edit, held at the upload gate or not, every field, the clip and its cover, every tag, citation and fact row refusing and never dimming, until the held press drops or the signing did not work (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing starts GIVEN a sheet stands open over the edit -> the sheet closes (jakob 2026-12-28, answers 142, X14)
+
+WHEN the signing is found expired GIVEN the edit stands open -> postEdit.fault reads That didn't go through. Try again. with postEdit.fault.retry, which signs afresh, as NetworkError.md has it (jakob 2026-12-28, answers 142, X18)
