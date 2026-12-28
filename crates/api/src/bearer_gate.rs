@@ -66,6 +66,7 @@ fn is_open(parent_type: &str, name: &str) -> bool {
 
 /// The schema extension in front of every root field. It sits behind the
 /// attempt rate limit, so a refused operation costs the caller an attempt.
+/// The refusal is placed at its field, as one a resolver raises itself is.
 pub struct BearerGate;
 
 impl ExtensionFactory for BearerGate {
@@ -86,7 +87,6 @@ impl Extension for BearerGate {
             && ctx.data_opt::<DeadBearer>().is_some()
             && !is_open(info.parent_type, info.name)
         {
-            // Placed at the field, as the refusal a resolver raises itself is.
             let field = info.field;
             let at = field.alias.as_ref().unwrap_or(&field.name).pos;
             let mut error = refusal::unauthenticated().into_server_error(at);
