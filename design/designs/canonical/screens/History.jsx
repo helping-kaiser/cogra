@@ -86,12 +86,15 @@
 
    THE `load` CHIP'S `more` IS THE NEXT PAGE, NOT COMING (jakob 2026-12-28,
    answers 142, X7): the cards stay and the feed's quiet row, `Couldn't load
-   more — Retry`, ends the list, never `--error`. The list is drawn scrolled
-   to its end. Named `moreFault` and its `retry` under the chip's value. */
+   more — Retry`, ends the list, never `--error`. The board draws the list's
+   foot, the top standing: the first card hidden, its day kept by the post
+   under it, the later cards standing over the row, as `ProfilePosts`' `more`
+   hides its first post. Named `moreFault` and its `retry` under the chip's
+   value. */
 export const NODE = "history";
 export const FRAME = { width: 390, height: 1720 };
 export const PROPS = { ...PICK_CHIP, ...COMMENT_MEDIA_CHIP, ...HELP_OPEN_CHIP, load: { editor: "enum", options: ["loaded", "more"], default: "loaded" } };
-export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}, moreShown: this.props.load === "more" ? "block" : "none", listEnd: this.props.load === "more" ? "flex-end" : "flex-start"`;
+export const VALS = `${PICK_VALS}, ${COMMENT_MEDIA_VALS}, ${HELP_OPEN_VALS}, moreShown: this.props.load === "more" ? "block" : "none", earlierShown: this.props.load === "more" ? "none" : "contents"`;
 
 export function Screen() {
   return (
@@ -103,28 +106,30 @@ export function Screen() {
           <FilterTrigger reading="Everything" ariaLabel="What your history shows" node="filterTrigger" />
         </div>
       </div>
-      <FeedList end="{{listEnd}}">
+      <FeedList>
         <HistoryDayDivider node="day" nodeKey="today">
           Today
         </HistoryDayDivider>
-        <PickCopies
-          hole="commentPick"
-          draw={(pick) => (
-            <CommentFeedCard
-              id={TOBIAS_COMMENT_ID}
-              author={TOBIAS}
-              content={TOBIAS_COMMENT}
-              timestamp="1h"
-              parent={ADA_POST}
-              topics={["glovebox", "coastroad"]}
-              references={1}
-              score="12.40"
-              {...pick}
-              node="commentCard"
-            />
-          )}
-        />
-        <CommentMediaCopies score="12.40" />
+        <div style={{ display: "{{earlierShown}}" }}>
+          <PickCopies
+            hole="commentPick"
+            draw={(pick) => (
+              <CommentFeedCard
+                id={TOBIAS_COMMENT_ID}
+                author={TOBIAS}
+                content={TOBIAS_COMMENT}
+                timestamp="1h"
+                parent={ADA_POST}
+                topics={["glovebox", "coastroad"]}
+                references={1}
+                score="12.40"
+                {...pick}
+                node="commentCard"
+              />
+            )}
+          />
+          <CommentMediaCopies score="12.40" />
+        </div>
         <PickCopies draw={(pick) => <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} {...pick} node="card" />} />
         <HistoryDayDivider node="day" nodeKey="yesterday">
           Yesterday
