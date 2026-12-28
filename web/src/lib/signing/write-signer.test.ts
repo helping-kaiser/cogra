@@ -1271,9 +1271,10 @@ describe("write signer", () => {
     });
 
     it("a browser that cannot check the batch: the approval never left", async () => {
+      const staged = await stanceView("sw-left-check", "AWAITING_PRE_SIGN", 0.4, 0.2);
       vi.spyOn(ActorKey.prototype, "address").mockRejectedValue(new CryptoUnavailableError("no digest"));
       const pick = expectation([stanceRecord(PERSON, 0.4, 0.2)]);
-      const [result] = await signer.sign([await stanceView("sw-left-check", "AWAITING_PRE_SIGN", 0.4, 0.2)], pick);
+      const [result] = await signer.sign([staged], pick);
       expect(result.kind).toBe("failed");
       expect(neverLeft(result)).toBe(true);
     });
