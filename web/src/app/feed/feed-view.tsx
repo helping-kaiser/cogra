@@ -457,7 +457,7 @@ export function FeedView({
     void profileChangeFates
       .migrate(reader)
       .catch(() => {})
-      .then(() => profileChangeFates.settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id)))))
+      .then(() => profileChangeFates.settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id, reader)))))
       .catch(() => {});
   }, [reader, client, guard]);
   // THE `Didn't sign` ROWS (Feed.md:3; `didnt-sign/rows.ts`): the door card
@@ -470,12 +470,13 @@ export function FeedView({
     if (reader === null) return;
     // A due row with nothing staged asks its feeder about the account's staged
     // writes first (read once), so a first try alive or landed is never
-    // turned into a did-not-land card on the clock alone.
+    // turned into a did-not-land card on the clock alone. Every read is asked
+    // as the rows' owner: the account can change between two of them.
     void sweepDidntSignRows(
       reader,
-      async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+      async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id, reader))),
       Date.now(),
-      () => guard.run(() => fetchViewerStagedWrites(client)),
+      () => guard.run(() => fetchViewerStagedWrites(client, reader)),
     )
       .then((expired) => keepExpiredCards(reader, expired))
       .catch(() => {});

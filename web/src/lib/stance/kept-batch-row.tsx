@@ -20,6 +20,7 @@
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
+import { failed } from "@/lib/api/outcome";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import {
   registerDidntSignFeeder,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/didnt-sign/retry";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
 import { reportFault } from "@/lib/report-fault";
+import { settledAs } from "@/lib/session/as-owner";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 
@@ -96,12 +98,20 @@ export function KeptBatchRowSync() {
     const feeder = registerDidntSignFeeder(
       keptBatchFeeder({
         activeAccount: () => tokenStore.activeAccountId(),
-        commit: (entries, progress) => data.commitBatch(entries, progress),
+        // The commit reads its account as it starts, so the session settles
+        // first: a refresh can end in another account's.
+        commit: async (entries, progress) => {
+          const by = tokenStore.activeAccountId();
+          if (by !== null && (await settledAs(guard, by)) === "gone") {
+            return failed(new Error("the kept batch is another account's"));
+          }
+          return data.commitBatch(entries, progress);
+        },
       }),
     );
     const kind = registerDidntSignKind("keptBatch", keptBatchKindHooks);
-    const fates = registerKeptBatchFateReader(async (id) =>
-      writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+    const fates = registerKeptBatchFateReader(async (id, owner) =>
+      writeFateOf(await guard.run(() => fetchStagedWrite(client, id, owner))),
     );
     return () => {
       feeder();
