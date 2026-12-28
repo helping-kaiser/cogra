@@ -802,7 +802,7 @@ describe("SignOutConfirm.md:41 a result answered after its account signed out is
     signedOutVeiled();
     await answer("taken");
     expect(accountFilterLevel()).toBeNull();
-    expect(screen.queryByText("other picture")).toBeNull();
+    expect(screen.getByTestId("other-veil-reveal")).toBeInTheDocument();
   });
 
   it("the settings switch turned on, answered late, leaves the guest veiled", async () => {
