@@ -15193,6 +15193,16 @@ platform's rules` over `CoGra removed it.`, and no cause is stated:
 - **Registry:** unchanged, nothing lost; 275 boards, 11052 board-paths, 2705
   distinct paths, 710 rule entries.
 
+**Rule corrections after the builds (2026-12-23).** The author's words stand
+only where the author removed the piece or the person deleted their own
+account: ProfileDeleted, CitedBy, RefsSheet and RefPairEdit say so, and
+content swept with an account CoGra ended reads the platform's line there too.
+The pair sheet names a cited post a passed proposal or CoGra removed
+`Post, Removed under the platform's rules`. The Your key gate refused by its
+rate limit reads `Too many tries. Wait a little, then try again.` Every way
+back from a post opened over a draft returns the draft as it was left. No
+drawing and no registry change.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor
