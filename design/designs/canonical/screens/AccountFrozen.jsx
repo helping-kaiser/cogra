@@ -54,7 +54,7 @@
    REGISTERED under the `frozen` prefix, a name of the product's word; the
    implementation loop has no schema name for the freeze's kind yet (seam
    612, 614): `line`, the step `export` (its `gate` = `code`,
-   `no-backup`, `cancelled` and `fault` copies keyed by those values), `noKey` in its place, the commitment `leave`. */
+   `no-backup`, `cancelled` and `fault` copies keyed by those values), `keyAbsent` in its place, the commitment `leave`. */
 export const NODE = "frozen";
 export const PROPS = { gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault", "no-key", "no-key-phone"], default: "open" } };
 export const VALS = `openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none", noKeyShown: this.props.gate === "no-key" ? "block" : "none", noKeyPhoneShown: this.props.gate === "no-key-phone" ? "block" : "none"`;
@@ -79,7 +79,7 @@ export function Screen() {
       </div>
       {[["no-key", "noKeyShown", "This browser no longer holds your key."], ["no-key-phone", "noKeyPhoneShown", "This phone doesn't hold your key."]].map(([value, hole, line]) => (
         <div key={value} style={{ marginTop: 32, display: `{{${hole}}}` }} data-node-chip="gate" data-node-key={value}>
-          <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="noKey">
+          <p style={{ margin: 0, ...KEY_STEP_TEXT("body-medium"), color: "var(--text-secondary)" }} data-node="keyAbsent">
             {line}
           </p>
         </div>
