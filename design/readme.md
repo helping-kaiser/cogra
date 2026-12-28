@@ -8565,7 +8565,9 @@ newer-version message, which he widened.
 - **The copy-only vehicles have boards.** `SignInExpired` is `SignIn`
   with the signed-out sentence where the welcome line stood.
   `PostNotFound` and `CommentNotFound` are `ProfileNotFound`'s
-  construction, back by the layer law and drawn cold. `RowSigning`'s
+  construction, back by the layer law and drawn cold; `PageNotFound` is the
+  same for an address of the web that names no page, its one way the arrow to
+  the app's root. `RowSigning`'s
   third card draws a failed comfort's revert on the row
   (`StanceControl`'s `comfortFailed`). The dead ask link is the entry
   funnel's `VouchAskUnusable`.
@@ -15202,6 +15204,27 @@ The pair sheet names a cited post a passed proposal or CoGra removed
 rate limit reads `Too many tries. Wait a little, then try again.` Every way
 back from a post opened over a draft returns the draft as it was left. No
 drawing and no registry change.
+
+#### What a row, a seal, an edit and a crop say when something is missing
+
+A row on `DidntSign` that `Retry` cannot help carries `Edit` in its place, and
+`Edit` opens the edit or the reply as it was left (`rows` = `edit`). Offline
+is said by name: on the seal in the foot's line over `Retry`
+(`NetworkError`, `answer` = `offline`) and on a card's row
+(`RowSigning`, `failure` = `offline`). Where part of a press landed, the bug
+notice drops `Nothing was signed` and the way out is `Close` (`SealFaultBug`,
+`landed` = `part`); an edit stays open, counts only what is left and holds a
+further change until the landed part settles (`part` on `EditCompose`,
+`CommentEdit`, `EditActs` and `CommentEditActs`). A picture an edit already
+holds has its wait and its fault on the crop's stage (`held` on `ReplyCrop`
+and `ComposeCrop`). An address of the web that names no page is
+`PageNotFound`. (jakob 2026-12-28, M, O, G, P and F.)
+
+- **Registry:** nothing lost; 276 boards, 11069 board-paths, 2716 distinct
+  paths, 710 rule entries. Added: `didntSign.unsigned.edit`; `loading`,
+  `fault` and `fault.retry` under `replyCrop` and `composeCrop`; and
+  `pageNotFound` with its `header`, `header.back`, `absence` and
+  `absence.title`.
 
 ## 14. The canvases
 
