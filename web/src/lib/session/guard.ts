@@ -25,8 +25,8 @@ export const PUBLIC_READ: RunOptions = { publicRead: true };
 export type AuthGuard = {
   run<T>(block: () => Promise<Outcome<T>>, options?: RunOptions): Promise<Outcome<T>>;
   /**
-   * Settle this tab's session: a token in hand that its own claim does not
-   * call expired, or the knowledge that there is none to have. Resolving is
+   * Settle this tab's session: a token in hand that is not past the lifetime
+   * it names, or the knowledge that there is none to have. Resolving is
    * the whole contract — settled is not signed in, and an anonymous tab
    * settles as anonymous.
    *
@@ -82,7 +82,7 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
 
   const prime = async (): Promise<void> => {
     const held = store.accessToken();
-    if (held !== null && !accessExpired(held)) return;
+    if (held !== null && !accessExpired(held, store.accessReceivedAt())) return;
     if (priming === null || priming.held !== held) {
       // A signed-out tab has no refresh token either; `refresh` answers false
       // and the call goes out anonymous, to be refused as it should be.
@@ -112,7 +112,7 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
 
     async ready() {
       const held = store.accessToken();
-      const expired = held !== null && accessExpired(held);
+      const expired = held !== null && accessExpired(held, store.accessReceivedAt());
       const askedAs = store.activeAccountId();
       await prime();
       const now = store.activeAccountId();
