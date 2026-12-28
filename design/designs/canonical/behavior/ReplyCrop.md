@@ -77,3 +77,13 @@ WHEN move the zoom slider -> the picture zooms in place AND NEVER below the fill
 WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that way AND NEVER past where its edge meets the crop's
 
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
+
+WHEN a picture the comment already holds is on the stage GIVEN it has not arrived 200ms after it was asked for -> replyCrop.loading reads Loading… centred on the stage AND NEVER a spinner or a skeleton appears (jakob 2026-12-28, P)
+
+WHEN a picture the comment already holds cannot be loaded GIVEN it is on the stage -> replyCrop.fault reads Can't reach the server — this picture can't load right now. in the failure voice, over an outlined replyCrop.fault.retry, centred on the stage (jakob 2026-12-28, P)
+
+WHEN tap replyCrop.fault.retry -> the picture is read again AND replyCrop.fault stands until the read is 200ms late AND replyCrop.loading, reading Loading…, then stands in its place until the answer
+
+ALWAYS the zoom slider rests at the published framing in the disabled register and takes nothing, and the arrow keys take nothing, GIVEN the picture on the stage is one the comment already holds and it has not loaded (jakob 2026-12-28, P)
+
+ALWAYS replyCrop.pictures and replyCrop.next stay live GIVEN a held picture is loading or cannot be loaded, and a picture that never loaded keeps its published framing and is not replaced (jakob 2026-12-28, P)

@@ -8969,7 +8969,42 @@ const COMPOSE_CROP_PICTURES = ["post-photo.jpg", "inviter.jpg"];
    third thumb is HIDDEN at `post`, never left out, so its path stands in
    every state (round 49's rule). */
 const COMPOSE_CROP_EDIT_PICTURES = ["post-photo.jpg", "inviter.jpg", "gallery-market.jpg"];
-const COMPOSE_CROP_OPENER_VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — your draft is kept", stagePostShown: this.props.opener === "edit" ? "none" : "block", stageEditShown: this.props.opener === "edit" ? "block" : "none", thumb1Outline: this.props.opener === "edit" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" ? "0.65" : "1", thumb3Shown: this.props.opener === "edit" ? "inline-flex" : "none"`;
+const COMPOSE_CROP_OPENER_VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — your draft is kept", stagePostShown: this.props.opener === "edit" ? "none" : "block", stageEditShown: this.props.opener === "edit" ? "block" : "none", thumb1Outline: this.props.opener === "edit" && this.props.held === "loaded" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" && this.props.held === "loaded" ? "0.65" : "1", thumb3Shown: this.props.opener === "edit" ? "inline-flex" : "none", thumb3Outline: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "2px solid var(--primary)", thumb3Opacity: (this.props.opener === "edit" && this.props.held !== "loaded") ? "0.65" : "1", stageShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "block", zoomShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "contents", zoomHeldShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "block" : "none", heldLoadingShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "loading" ? "flex" : "none", heldFailedShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "failed" ? "flex" : "none"`;
+
+/* A PICTURE THE EDIT HOLDS, NOT HERE YET (jakob 2026-12-28, P), drawn once for
+   `ComposeCrop` and `ReplyCrop` at a 390 column. The stage keeps its 390 × 488
+   on the page's own ground, so nothing moves when the picture arrives. */
+function cropHeldStage() {
+  const stage = { width: 390, height: 488, margin: "0 -24px", padding: "0 24px", boxSizing: "border-box", flex: "none", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "var(--space-3)" };
+  return (
+    <>
+      <div style={{ ...stage, display: "{{heldLoadingShown}}" }} data-node="loading">
+        <LoadingState />
+      </div>
+      <div style={{ ...stage, display: "{{heldFailedShown}}" }} data-node="fault">
+        <TransportError message="Can't reach the server — this picture can't load right now." />
+        <Button variant="outline" size="sm" node="retry">
+          Retry
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/* The zoom beside it: the crop's own, and the one that takes nothing while the
+   held picture is not here, resting at the published framing. */
+function cropHeldZoom(scale) {
+  return (
+    <>
+      <div style={{ display: "{{zoomShown}}" }}>
+        <CropZoom scale={scale} node="zoom" />
+      </div>
+      <div style={{ display: "{{zoomHeldShown}}", flex: "none", opacity: "var(--state-disabled)", pointerEvents: "none" }}>
+        <CropZoom />
+      </div>
+    </>
+  );
+}
 
 /* The strip at the `opener` chip: the first thumb selected at `post`, the
    third (the picture just added) at `edit`, the second never. */
@@ -8982,7 +9017,7 @@ function ComposeCropOpenerStrip() {
       <span style={{ display: "inline-flex", flex: "none", opacity: 0.65 }}>
         <MediaThumb src={COMPOSE_CROP_EDIT_PICTURES[1]} node="thumb" nodeKey="2" />
       </span>
-      <span style={{ display: "{{thumb3Shown}}", flex: "none", borderRadius: "var(--radius-small)", outline: "2px solid var(--primary)", outlineOffset: 1 }}>
+      <span style={{ display: "{{thumb3Shown}}", flex: "none", borderRadius: "var(--radius-small)", outline: "{{thumb3Outline}}", outlineOffset: 1, opacity: "{{thumb3Opacity}}" }}>
         <MediaThumb src={COMPOSE_CROP_EDIT_PICTURES[2]} node="thumb" nodeKey="3" />
       </span>
     </div>
@@ -9022,7 +9057,7 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
           className="cg-focus"
           style={capped
             ? { position: "relative", width: stage.width, height: stage.height, alignSelf: "center", overflow: "hidden", flex: "none" }
-            : { position: "relative", width: 390, height: 488, margin: "0 -24px", overflow: "hidden", flex: "none" }}
+            : { position: "relative", width: 390, height: 488, margin: "0 -24px", overflow: "hidden", flex: "none", ...(openerHoles && { display: "{{stageShown}}" }) }}
           data-node="viewport"
         >
           <img
@@ -9044,7 +9079,8 @@ function ComposeCropBody({ stage = { width: 390, height: 488 }, pictures = COMPO
           ))}
         </div>
 
-        <CropZoom scale={1.15} node="zoom" />
+        {openerHoles && cropHeldStage()}
+        {openerHoles ? cropHeldZoom(1.15) : <CropZoom scale={1.15} node="zoom" />}
 
         <QuietNote node="howTo">One shape for the whole post.</QuietNote>
 

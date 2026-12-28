@@ -698,8 +698,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="{{leaveLabel}}"', tag: "button" },
     { n: 3, find: ">Next</button>", tag: "button" },
     { n: 4, find: "transform:scale(1.15)", tag: "div" },
-    { n: 5, find: 'data-field="Zoom"', tag: "div" },
+    { n: 5, find: 'data-field="Zoom"', tag: "div", all: true },
     { n: 6, find: "position:relative;width:48px", tag: "div", all: true },
+    // The `held` chip's `failed`: the picture asked for again.
+    { n: 7, find: ">Retry</button>", tag: "button" },
   ],
   ReplyPicturesWeb: [
     { n: 1, find: 'aria-label="Back a step"', tag: "a" },
@@ -1172,7 +1174,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: ">Wide 1.91:1</button>", tag: "button", all: true },
     { n: 5, find: "transform:scale(1.15)", tag: "div" },
     { n: 6, find: "position:relative;width:48px", tag: "div", all: true },
-    { n: 7, find: 'data-field="Zoom"', tag: "div" },
+    { n: 7, find: 'data-field="Zoom"', tag: "div", all: true },
+    // The `held` chip's `failed`: the picture asked for again.
+    { n: 8, find: ">Retry</button>", tag: "button" },
   ],
   // The same crop in a short, wide window (round 52): ComposeCrop's marks.
   ComposeCropShort: [
@@ -3253,11 +3257,11 @@ Object.assign(FLOW_MARKERS, {
     // Close in the discard's place.
     { n: 2, find: 'aria-label="Close"', tag: "button" },
     { n: 10, find: ">Close</button>", tag: "button" },
+    { n: 11, find: 'aria-label="Manage the 2 citations"', tag: "button" },
   ],
   SealDiscardConfirm: [
     { n: 1, find: ">Discard it</button>", tag: "button" },
     { n: 2, find: ">Keep the draft</button>", tag: "button" },
-    { n: 11, find: 'aria-label="Manage the 2 citations"', tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   PadFailed: [

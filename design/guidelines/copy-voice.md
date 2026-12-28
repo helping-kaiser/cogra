@@ -1890,7 +1890,10 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
   the post's own page's `this post` (`PostUnreachable`), the references
   sheet's `references` in its rows' place as the pickers set theirs
-  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), and the feed's
+  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), the crop's
+  `this picture`, centred on its stage, for a picture an edit already holds
+  (`ReplyCrop`'s and `ComposeCrop`'s `held`; jakob 2026-12-28, P; the noun
+  review-pending), and the feed's
   `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
   *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
   `posts`, which the filter can make untrue; a failed refresh with posts

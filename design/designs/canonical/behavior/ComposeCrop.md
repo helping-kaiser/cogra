@@ -85,3 +85,13 @@ WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that w
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
 
 ALWAYS the line under the zoom slider reads One shape for the whole post.
+
+WHEN a picture the post already holds is on the stage GIVEN it has not arrived 200ms after it was asked for -> composeCrop.loading reads Loading… centred on the stage AND NEVER a spinner or a skeleton appears (jakob 2026-12-28, P)
+
+WHEN a picture the post already holds cannot be loaded GIVEN it is on the stage -> composeCrop.fault reads Can't reach the server — this picture can't load right now. in the failure voice, over an outlined composeCrop.fault.retry, centred on the stage (jakob 2026-12-28, P)
+
+WHEN tap composeCrop.fault.retry -> the picture is read again AND composeCrop.fault stands until the read is 200ms late AND composeCrop.loading, reading Loading…, then stands in its place until the answer
+
+ALWAYS the zoom slider rests at the published framing in the disabled register and takes nothing, and the arrow keys take nothing, GIVEN the picture on the stage is one the post already holds and it has not loaded (jakob 2026-12-28, P)
+
+ALWAYS composeCrop.pictures and composeCrop.next stay live GIVEN a held picture is loading or cannot be loaded, and a picture that never loaded keeps its published framing and is not replaced (jakob 2026-12-28, P)
