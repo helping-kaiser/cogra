@@ -72,6 +72,14 @@
    place and shape; it opens the edit or the reply again with its changes kept
    and the refusal standing. The row's body opens nothing.
 
+   AN OPINION, A WALK-BACK OR A VOUCH THAT IS HALF SIGNED CARRIES `Drop it`
+   (jakob 2026-12-28, answers 143: "we dont silently drop it but we ask the
+   user if they want to retry or drop it"): signed once on this device, its
+   approval never sent. `Drop it` stands beside `Retry`, `Retry` keeping the
+   row's end; the row leaves and nothing is said. An act whose approval got
+   no word back carries `Retry` alone, since it may be taken. `drop-it` draws
+   the three rows; the other values draw what else a row can say.
+
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
    first, the kept picks' batch its oldest row (round 82: it takes the sixth
    place the closed application left, so the sixth row's registered key
@@ -86,20 +94,22 @@
    `vouch` left behind a taken approval, its kind `Vouch`; a `walk-back`
    that did not sign, its kind `Walk-back` (round 87); a post whose upload
    the server stopped with its limit after `Close`, `upload-limited` (round
-   88); the rows no `Retry` can help, `edit` (round 90); and
+   88); the rows no `Retry` can help, `edit` (round 90); the
+   opinion, walk-back and vouch rows whose approval never left, `drop-it`
+   (round 90); and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
    REGISTERED under its own `didntSign` prefix: `header`, one `unsigned` row
    per act keyed by its place on the page, newest first, its `mark`, `name`,
-   `kind`, `state`, `retry` and `edit`, and `empty`. A row's body that opens
+   `kind`, `state`, `retry`, `edit` and `drop`, and `empty`. A row's body that opens
    something is a button that adds no name, `StagedReference`'s pressable
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "upload-limited", "edit", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "upload-limited", "edit", "drop-it", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", uploadLimitedShown: this.props.rows === "upload-limited" ? "flex" : "none", editShown: this.props.rows === "edit" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", uploadLimitedShown: this.props.rows === "upload-limited" ? "flex" : "none", editShown: this.props.rows === "edit" ? "flex" : "none", dropItShown: this.props.rows === "drop-it" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -135,6 +145,12 @@ const DIDNT_SIGN_EDIT = [
   { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m", state: { tone: "failure", text: "The count changed while you were editing — check it, then sign again." } },
   { kind: "comment", name: "The glovebox camera earns its keep. This is the print from 2019 that almost catches it.", sub: "Edit · 12m", state: { tone: "failure", text: "This tag didn't land." } },
 ].map((row) => ({ ...row, retry: false, edit: true }));
+/* THE THREE HALF-SIGNED ROWS (jakob 2026-12-28, answers 143), newest first. */
+const DIDNT_SIGN_DROP = [
+  { ...DIDNT_SIGN_VOUCH, dropIt: true },
+  { ...DIDNT_SIGN_WALK_BACK, dropIt: true },
+  { kind: "person", name: ADA.displayName, sub: "Opinion · 12m", dropIt: true },
+];
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
@@ -164,7 +180,7 @@ function DidntSignState({ state }) {
   );
 }
 
-function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, retry = true, edit = false, nodeKey }) {
+function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, retry = true, edit = false, dropIt = false, nodeKey }) {
   const mark =
     kind === "opinions" ? (
       <span
@@ -208,6 +224,11 @@ function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, re
         </button>
       ) : (
         body
+      )}
+      {dropIt && (
+        <InlineAction size="sm" onClick={() => {}} node="drop">
+          Drop it
+        </InlineAction>
       )}
       {retry && (
         <InlineAction size="sm" onClick={() => {}} node="retry">
@@ -253,6 +274,7 @@ export function Screen() {
         <DidntSignList value="walk-back" hole="walkBackShown" rows={[DIDNT_SIGN_WALK_BACK]} />
         <DidntSignList value="upload-limited" hole="uploadLimitedShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Limit reached for now." } }]} />
         <DidntSignList value="edit" hole="editShown" rows={DIDNT_SIGN_EDIT} />
+        <DidntSignList value="drop-it" hole="dropItShown" rows={DIDNT_SIGN_DROP} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />
         </div>

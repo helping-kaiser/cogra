@@ -64,7 +64,7 @@ WHEN tap didntSign.unsigned.retry GIVEN the row's approval got no word back -> t
 
 WHEN the server cannot be reached to ask what became of the attempt GIVEN the row's approval left the device and got no word back, the question asked at the close or as the first step of didntSign.unsigned.retry -> didntSign.unsigned.state reads Can't reach the server — this may or may not have gone through. AND didntSign.unsigned.retry stands at the row's end AND NEVER anything is signed AND NEVER didntSign.unsigned.state reads That didn't sign. (jakob 2026-12-16, point 23)
 
-ALWAYS no control gives a row up; a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09), as the did-not-land card a row has turned into is
+ALWAYS no control gives a row up, save didntSign.unsigned.drop, Drop it, on a row whose approval never left (jakob 2026-12-28, answers 143); a row leaves when its act is taken, when it turns into its act's did-not-land card (jakob 2026-12-11), when a profile change's row meets the next profile change (jakob 2026-12-15), or when its key is erased or cleared from this device, and it is sealed with the key under Sign out, keep them locked (jakob 2026-12-09), as the did-not-land card a row has turned into is
 
 WHEN the last row leaves -> didntSign.empty reads Nothing here yet. AND the header's back arrow is the way out
 
@@ -89,3 +89,9 @@ WHEN tap didntSign.unsigned.edit on an edit's row -> the post's edit or the comm
 WHEN tap didntSign.unsigned.edit on a reply's row -> the reply opens again with its words, pictures, tags and citations kept AND the refusal stands as the open reply draws it AND the row stays until the reply's signing is taken AND NEVER anything is signed by the tap (jakob 2026-12-28, M)
 
 ALWAYS an edit's or a reply's row opens by didntSign.unsigned.edit alone, its body opening nothing, and stands about an hour from the press of its act and then turns into its did-not-land card, as any row does, GIVEN didntSign.unsigned.edit stands on it
+
+ALWAYS didntSign.unsigned.drop, Drop it, stands beside didntSign.unsigned.retry, which keeps the row's end, on an opinion's, a walk-back's and a vouch's row GIVEN the act was signed once on this device and its approval never left (jakob 2026-12-28, answers 143)
+
+ALWAYS didntSign.unsigned.drop stands on no row whose approval got no word back, the act being perhaps taken (jakob 2026-12-28, answers 143)
+
+WHEN tap didntSign.unsigned.drop -> the act is dropped AND the row leaves AND it turns into no did-not-land card AND NEVER a snackbar or a dialog answers (jakob 2026-12-28, answers 143)
