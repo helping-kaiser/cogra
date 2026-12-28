@@ -25,7 +25,7 @@ let token: string | null;
 let settling: () => void;
 
 function ask(...answers: HoldAnswer[]) {
-  const hold = vi.fn(async (_account: string, _token?: string) => answers.shift() ?? REFUSED);
+  const hold = vi.fn<(account: string, token?: string) => Promise<HoldAnswer>>(async () => answers.shift() ?? REFUSED);
   const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => {} };
   const press = pressAs({ activeAccountId: () => active }, guard, A);
   const answer = holdOwnLock(press, {
