@@ -116,7 +116,7 @@ internal fun SquareCropStage(
             leaveContentDescription = leaveLabel,
             node = REPLY_CROP / "header",
         )
-        WizardBody(scrollable = true, bottom = 0.dp) {
+        WizardBody(fitsWindow = true, bottom = 0.dp) {
             if (standing != null) {
                 // Keyed by the picture: the stage measures itself into each
                 // picture's own framing, and one picture's pixels are never
@@ -126,7 +126,9 @@ internal fun SquareCropStage(
                         item = MediaItem(standing.uri, standing.sourceRatio ?: 0f),
                         ratio = SQUARE,
                         state = framings.getValue(standing.id),
+                        modifier = Modifier.weight(1f, fill = false),
                         node = REPLY_CROP,
+                        fitsWindow = true,
                     )
                 }
             }

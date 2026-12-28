@@ -72,6 +72,9 @@ object CropGeometry {
     /** The column's gutter at the artboard: the cover's frame and the circle stand between the gutters. */
     const val BOARD_GUTTER = 24f
 
+    /** The stage is never lower, in dp; only under it does the crop's page scroll (design/readme.md:12573). */
+    const val LEAST_STAGE_HEIGHT = 240f
+
     /** The post's tallest shape, Tall 4:5: the ceiling is measured against its fill. */
     const val TALL_RATIO = 4f / 5f
 
@@ -95,6 +98,22 @@ object CropGeometry {
         val board = boardStage(kind)
         return CropSize(width, width * board.height / board.width)
     }
+
+    /**
+     * The stage's height in a window with [room] left for it: its [natural]
+     * height where that fits, the room where it does not, and never under
+     * [least] — save that a stage narrow enough to be lower by itself stays so.
+     */
+    fun stageHeightIn(natural: Int, room: Int, least: Int): Int = min(natural, max(room, least))
+
+    /**
+     * The gutter the frame stands between on a stage [stageWidth] wide where
+     * the column offers [fullWidth]. A stage at the column's width keeps
+     * [gutter]; a capped one drawn smaller than the board's ([boardWidth])
+     * scales it, so the frame keeps its share of the stage.
+     */
+    fun gutterOf(stageWidth: Float, fullWidth: Float, gutter: Float, boardWidth: Float): Float =
+        gutter * min(1f, stageWidth / min(fullWidth, boardWidth))
 
     /**
      * The fixed frame of [ratio] (width ÷ height) in a stage [stageWidth] wide:

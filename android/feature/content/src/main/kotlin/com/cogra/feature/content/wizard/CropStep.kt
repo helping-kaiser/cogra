@@ -126,8 +126,10 @@ internal fun ColumnScope.CropFrames(
         item = MediaItem(framed.uri, framed.sourceRatio ?: 0f, framed.altText.ifBlank { null }),
         shape = mediaShape,
         state = framings.getValue(framed.uri),
+        modifier = Modifier.weight(1f, fill = false),
         testTag = "${testTagPrefix}_crop",
         node = node,
+        fitsWindow = true,
     )
 
     // No description field here: **never from the crop step** — a geometry

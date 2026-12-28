@@ -3,6 +3,7 @@ package com.cogra.feature.content.wizard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import com.cogra.core.designsystem.v2.atom.ButtonKind
 import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograRowButton
+import com.cogra.core.designsystem.v2.media.CropColumn
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 
@@ -77,17 +79,33 @@ internal fun ColumnScope.WizardBody(
      *
      * The canonical boards are drawn at 390×844 and fit exactly there,
      * which is not a promise about any real device. A stage whose
-     * controls can fall below the fold scrolls — the crop's non-drag
-     * route in particular is required to be reachable (D17), and a
-     * required control that a short screen hides is not reachable.
-     *
-     * The crop viewport keeps its pan gesture: it consumes the drag
-     * before the scrolling parent sees it, so the picture moves inside
-     * the frame and the page moves everywhere else.
+     * controls can fall below the fold scrolls: a required control that
+     * a short screen hides is not reachable.
      */
     scrollable: Boolean = false,
+    /**
+     * Whether the stage is a crop, which fits the window rather than running
+     * past it and scrolls only under its floor ([CropColumn]). The crop's
+     * non-drag route is required to be reachable (D17) either way, and its
+     * viewport consumes a drag before the scrolling parent sees it.
+     */
+    fitsWindow: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (fitsWindow) {
+        CropColumn(
+            modifier = modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(
+                start = Layout.ScreenGutter,
+                end = Layout.ScreenGutter,
+                top = top,
+                bottom = bottom,
+            ),
+            gap = gap,
+            content = content,
+        )
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()

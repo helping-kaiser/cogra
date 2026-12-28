@@ -13,11 +13,17 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -47,6 +53,13 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,6 +69,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -74,6 +89,7 @@ import com.cogra.core.designsystem.v2.token.MediaShape
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.core.designsystem.v2.token.ThemePreviews
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The post's crop (`ComposeCrop`): one shape for the whole post, framed per
@@ -112,15 +128,12 @@ fun MediaCrop(
     node: DataNode? = null,
     /** The post's crop, or the profile picture's circle — whose frame is always 1:1. */
     kind: CropKind = CropKind.Post,
+    /** Whether the stage fits the window: true for a crop weighted in a [CropColumn] ([FittedCrop]). */
+    fitsWindow: Boolean = false,
 ) {
     val ratio = if (kind == CropKind.Avatar) 1f else shape.ratio
     SyncFrame(state, item, ratio)
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Space.x3),
-    ) {
-        CropViewport(item, state, bleed, node?.div("viewport")?.tag ?: testTag)
-
+    CropBody(item, state, bleed, fitsWindow, node?.div("viewport")?.tag ?: testTag, modifier) {
         CropZoom(state = state, testTag = testTag?.let { "${it}_zoom" }, node = node?.div("zoom"))
 
         // `QuietNote` (ComposeCrop.jsx:123): what the crop decides.
@@ -150,16 +163,174 @@ fun LockedCrop(
     testTag: String? = null,
     /** The crop's data-node on a registered screen (`coverCrop`): its `viewport` and `zoom` (with its `input`). */
     node: DataNode? = null,
+    /** Whether the stage fits the window: true for a crop weighted in a [CropColumn] ([FittedCrop]). */
+    fitsWindow: Boolean = false,
 ) {
     SyncFrame(state, item, ratio)
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Space.x3),
-    ) {
-        CropViewport(item, state, bleed, node?.div("viewport")?.tag ?: testTag)
-
+    CropBody(item, state, bleed, fitsWindow, node?.div("viewport")?.tag ?: testTag, modifier) {
         CropZoom(state = state, testTag = testTag?.let { "${it}_zoom" }, node = node?.div("zoom"))
     }
+}
+
+/**
+ * The column a crop stands in: THE STAGE FITS THE WINDOW, NOT THE PAGE
+ * (design/readme.md:12573). The column is as tall as the window leaves it, so
+ * a crop weighted in it takes what its neighbours leave; only where they and
+ * the stage's floor ([CropGeometry.LEAST_STAGE_HEIGHT]) ask for more does the
+ * column grow past the window and scroll. The forward action stands outside,
+ * pinned under it.
+ */
+@Composable
+fun CropColumn(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    gap: Dp = Space.x3,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val window = constraints.maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .layout { measurable, constraints ->
+                    // The scroll offers endless height, under which a weight
+                    // means nothing: the column is given the window's instead.
+                    val least = measurable.minIntrinsicHeight(constraints.maxWidth)
+                    val placeable = measurable.measure(constraints.copy(maxHeight = maxOf(window, least)))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            content = content,
+        )
+    }
+}
+
+/** The stage with its blocks [under] it: at the column's width, or fitted to the window ([FittedCrop]). */
+@Composable
+private fun CropBody(
+    item: MediaItem,
+    state: CropState,
+    bleed: Dp,
+    fitsWindow: Boolean,
+    testTag: String?,
+    modifier: Modifier,
+    under: @Composable () -> Unit,
+) {
+    if (fitsWindow) {
+        FittedCrop(item, state, bleed, testTag, modifier, under)
+        return
+    }
+    val gutter = with(LocalDensity.current) { Layout.ScreenGutter.toPx() }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.x3)) {
+        CropViewport(
+            item = item,
+            state = state,
+            testTag = testTag,
+            onWidth = { state.onStage(it.toFloat(), gutter) },
+            modifier = Modifier
+                .bleedHorizontally(bleed)
+                .fillMaxWidth()
+                .aspectRatio(CropGeometry.stageRatio(state.kind)),
+        )
+        under()
+    }
+}
+
+/**
+ * The stage never taller than the height it is offered less the blocks
+ * [under] it, and never under [CropGeometry.LEAST_STAGE_HEIGHT]. A capped
+ * stage keeps its proportion and stands centred, the frame and the picture
+ * scaling with it; the blocks keep their sizes.
+ */
+@Composable
+private fun FittedCrop(
+    item: MediaItem,
+    state: CropState,
+    bleed: Dp,
+    testTag: String?,
+    modifier: Modifier,
+    under: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    // The frame's gutter needs both widths; each is reported by its own layout.
+    val widths = remember(state, bleed, density) { FittedWidths(state, bleed, density) }
+    val stageRatio = CropGeometry.stageRatio(state.kind)
+    androidx.compose.ui.layout.Layout(
+        content = {
+            CropViewport(item, state, testTag, onWidth = widths::onStage)
+            under()
+        },
+        modifier = modifier.fillMaxWidth().onSizeChanged { widths.onColumn(it.width) },
+        measurePolicy = remember(stageRatio, bleed) { FittedCropPolicy(stageRatio, bleed) },
+    )
+}
+
+/** The capped stage's width and the width it would have, together the frame's gutter. */
+private class FittedWidths(private val state: CropState, bleed: Dp, density: Density) {
+    private val bleedPx = with(density) { bleed.roundToPx() }
+    private val gutterPx = with(density) { Layout.ScreenGutter.toPx() }
+    private val boardPx = with(density) { CropGeometry.BOARD_WIDTH.dp.toPx() }
+    private var stage = 0
+    private var column = 0
+
+    fun onStage(width: Int) {
+        stage = width
+        report()
+    }
+
+    fun onColumn(width: Int) {
+        column = width
+        report()
+    }
+
+    private fun report() {
+        if (stage <= 0 || column <= 0) return
+        val full = (column + 2 * bleedPx).toFloat()
+        state.onStage(stage.toFloat(), CropGeometry.gutterOf(stage.toFloat(), full, gutterPx, boardPx))
+    }
+}
+
+/** [FittedCrop]'s measure: the first child is the stage, the rest stand under it [Space.x3] apart. */
+private class FittedCropPolicy(private val stageRatio: Float, private val bleed: Dp) : MeasurePolicy {
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val width = constraints.maxWidth
+        val gap = Space.x3.roundToPx()
+        val blocks = measurables.drop(1).map { it.measure(Constraints(maxWidth = width)) }
+        val under = blocks.sumOf { gap + it.height }
+
+        val full = width + 2 * bleed.roundToPx()
+        val natural = naturalStage(width)
+        val room = if (constraints.hasBoundedHeight) constraints.maxHeight - under else natural
+        val height = CropGeometry.stageHeightIn(natural, room, leastStage())
+        val across = if (height == natural) full else (height * stageRatio).roundToInt()
+        val stage = measurables.first().measure(Constraints.fixed(across, height))
+
+        return layout(width, constraints.constrainHeight(height + under)) {
+            stage.place((width - across) / 2, 0)
+            var top = height
+            blocks.forEach { block ->
+                top += gap
+                block.placeRelative(0, top)
+                top += block.height
+            }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val stage = CropGeometry.stageHeightIn(naturalStage(width), 0, leastStage())
+        return stage + measurables.drop(1).sumOf { Space.x3.roundToPx() + it.minIntrinsicHeight(width) }
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        naturalStage(width) + measurables.drop(1).sumOf { Space.x3.roundToPx() + it.maxIntrinsicHeight(width) }
+
+    /** The stage's height at the column's whole width. */
+    private fun Density.naturalStage(width: Int): Int = ((width + 2 * bleed.roundToPx()) / stageRatio).roundToInt()
+
+    private fun Density.leastStage(): Int = CropGeometry.LEAST_STAGE_HEIGHT.dp.roundToPx()
 }
 
 /**
@@ -179,19 +350,24 @@ private fun SyncFrame(state: CropState, item: MediaItem, ratio: Float) {
 }
 
 @Composable
-private fun CropViewport(item: MediaItem, state: CropState, bleed: Dp, testTag: String?) {
+private fun CropViewport(
+    item: MediaItem,
+    state: CropState,
+    testTag: String?,
+    onWidth: (Int) -> Unit,
+    /**
+     * The stage's size: ONE STAGE PER CROP, whatever the shape
+     * (ComposeCrop.md:7, CoverCrop.md:11, AvatarCrop.md:7), scaled with the
+     * screen.
+     */
+    modifier: Modifier = Modifier,
+) {
     val actions = remember(state) { cropActions(state) }
-    val gutter = with(LocalDensity.current) { Layout.ScreenGutter.toPx() }
     val minimumSpan = minimumScalingSpan()
     Box(
-        modifier = Modifier
-            .bleedHorizontally(bleed)
-            .fillMaxWidth()
-            // ONE STAGE PER CROP, whatever the shape (ComposeCrop.md:7,
-            // CoverCrop.md:11, AvatarCrop.md:7), scaled with the screen.
-            .aspectRatio(CropGeometry.stageRatio(state.kind))
+        modifier = modifier
             .clipToBounds()
-            .onSizeChanged { state.onStage(it.width.toFloat(), gutter) }
+            .onSizeChanged { onWidth(it.width) }
             .cropGestures(state, minimumSpan)
             .onPreviewKeyEvent { event -> panByKey(event, state) }
             .focusable()
@@ -206,7 +382,7 @@ private fun CropViewport(item: MediaItem, state: CropState, bleed: Dp, testTag: 
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
         CropPicture(item, state)
-        CropFrameLayer(state, gutter)
+        CropFrameLayer(state)
     }
 }
 
@@ -362,9 +538,11 @@ private fun BoxScope.CropPicture(item: MediaItem, state: CropState) {
  * the circle's 1px white 0.7 hairline (CropViewport.jsx:91-102).
  */
 @Composable
-private fun BoxScope.CropFrameLayer(state: CropState, gutter: Float) {
+private fun BoxScope.CropFrameLayer(state: CropState) {
     val corner = MaterialTheme.shapes.small
     Canvas(Modifier.matchParentSize()) {
+        // The gutter the framing is measured with, so what is drawn is what is cut.
+        val gutter = state.gutter ?: Layout.ScreenGutter.toPx()
         val frame = CropGeometry.frameOf(state.kind, state.frameRatio, size.width, gutter)
         // Centred on the stage as laid out, exactly where the picture's
         // layer is centred: the stage's height is a whole pixel.
