@@ -2362,11 +2362,13 @@ CREATE INDEX auth_account_freezes_user_idx
 -- row per piece: what was removed, why, in which case, by which operator
 -- and when. The operator's command writes the row, and the server's
 -- executor finishes it: finished_at is set only once no version of the
--- piece still shows its words. Never served and never deleted. The case
--- number and the operator take a number and nothing else, so no text about
--- a person fits. content_id references no table, because the cleanup of a
--- write that never landed deletes its post or comment. author_id has no
--- cascade: the row outlives the account's deletion, which keeps the actor.
+-- piece still shows its words, no act of it holds bytes and every picture
+-- of it is held or stands in another piece. Never served and never
+-- deleted. The case number and the operator take a number and nothing
+-- else, so no text about a person fits. content_id references no table,
+-- because the cleanup of a write that never landed deletes its post or
+-- comment. author_id has no cascade: the row outlives the account's
+-- deletion, which keeps the actor.
 CREATE TABLE content_removals (
     id          UUID        PRIMARY KEY,
     kind        TEXT        NOT NULL CHECK (kind IN ('post', 'comment')),

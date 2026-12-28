@@ -518,8 +518,9 @@ belongs in the case file kept by hand.
 
 `remove` prints which piece it is, whose, when it was written, how many
 versions and pictures go, and how many of the pictures stay because other
-posts, comments or profiles show them. A picture that is itself the problem is gone
-only once every piece that shows it is removed. It says whether the author's
+posts, comments or profiles show them. A video counts among the pictures,
+and its poster counts too. A picture that is itself the problem is gone only
+once every piece that shows it is removed. It says whether the author's
 account is under a legal hold, which forbids nothing here, and whether the
 account has a verified mail address, never the address. It never prints the
 words or the title. Then it asks for the piece's id again and writes the
@@ -532,10 +533,22 @@ attached (`exec -i`).
 hand, with the case number of the order.
 
 It refuses, with an error and nothing written, an unknown id, an id of the
-other kind, a piece its author removed, a piece that went with a deleted
-account, and one that still waits with an application. Ordering a piece a
-second time is no error: it answers `unchanged` with the first order's case
-number. There is no way back.
+other kind, a piece that was removed before and of which nothing is left,
+and one that still waits with an application. Ordering a piece a second time
+is no error: it answers `unchanged` with the first order's case number.
+There is no way back.
+
+A piece can wear a mark and have parts standing: an author who removes only
+the newest version leaves the older ones and their pictures. `remove` takes
+such a piece. It says whose removal the mark is and how much still stands.
+The rest is removed and archived under CoGra's name, and readers keep seeing
+the mark the piece has.
+
+`show` says how long an open order has been open. The server runs every open
+order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
+`show` says that the order is not finishing: either no server is running, or
+its run fails each time. The server's log then has a warning at every tick with the
+class of the failure and the number of such orders, and no id.
 
 **Do not use `remove` before the released web and Android clients know the
 removal agent `PLATFORM`**: an older one tells readers that the author

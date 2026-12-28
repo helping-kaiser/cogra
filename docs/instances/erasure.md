@@ -310,7 +310,8 @@ reached neither through the API nor through either app
 ([development.md](../implementation/development.md#the-content-cli)).
 The operator names a cause, `rules` or `legal`, which is recorded and
 not served, the number of the case, and who they are, as a number. The
-piece is marked as removed by CoGra. It is final, for the author too:
+piece is marked as removed by CoGra, unless it wears a mark already. It
+is final, for the author too:
 the removed piece takes no edit, and nothing restores it.
 
 - **Archive first**, each version as one unit
@@ -322,11 +323,15 @@ the removed piece takes no edit, and nothing restores it.
   gets no copy. The same holds when CoGra deletes a whole account.
 - **A legal hold on the account does not stop it**: the archive keeps the
   original.
-- **The first removal's mark stands.** A piece its author removed, or one
-  that went with a deleted account, is not removed again. If the author
-  removes it between the order and its execution, the author's mark
-  stands. A later deletion of the account changes neither the mark nor
-  the record of the removal.
+- **Nothing of the piece is left at the end**: no version that reads, no
+  bytes of its acts, and every picture of it held with the archive (§4),
+  except one that another piece still shows.
+- **The first removal's mark stands.** A piece of which an earlier removal
+  left nothing is not removed again. Where parts still stand behind a
+  mark, because its author removed only the newest version, CoGra removes
+  those parts and the mark stays. If the author removes the piece between
+  the order and its execution, the author's mark stands. A later deletion
+  of the account changes neither the mark nor the record of the removal.
 - **The author is not told by the platform.** Whoever has to be told is
   written to by hand.
 
@@ -361,7 +366,7 @@ system in a safe state: the originals are already preserved in
 the archive; carriage and Postgres may be partially redacted, but
 never lose data. A reconciler re-runs any incomplete redaction
 from the request record. A removal by CoGra has such a record too, and
-it is finished only once no version of the piece still shows its words.
+it is finished only once nothing of the piece is left (§5).
 
 Per-content removal has no request record to reconcile from, so it
 needs none: per act, the archive unit, the payload removal, the
