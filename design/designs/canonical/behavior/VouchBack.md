@@ -19,9 +19,9 @@ ALWAYS feed.vouchCard.stance.anchor.face is the empty face, the account holding 
 ALWAYS feed.vouchCard.stance.anchor.face is the line face drawn in the card's own ink, never the 🫥 emoji and never the muted resting treatment, the empty face alone saying no opinion yet GIVEN the account holds no opinion of the member who vouched it in
 ALWAYS feed.vouchCard and its band claim no order between the vouch-back and any other opinion
 
-ALWAYS the band reads Browsing from @mira's view — your first opinion starts your own. GIVEN the member has signed no live opinion yet, one with neither number at zero
+ALWAYS the band reads Browsing from @mira's view — your first opinion starts your own. GIVEN no signing of a live opinion of the member's is taken yet, one with neither number at zero (jakob 2026-12-28, the implementation session's question 107)
 
-ALWAYS the band reads Browsing from a deleted account's view — your first opinion starts your own. GIVEN the member has signed no live opinion yet and the issuer's account was deleted
+ALWAYS the band reads Browsing from a deleted account's view — your first opinion starts your own. GIVEN no signing of a live opinion of the member's is taken yet and the issuer's account was deleted (jakob 2026-12-28, the implementation session's question 107)
 
 ALWAYS the band carries no Vouch back and asks for nothing
 
