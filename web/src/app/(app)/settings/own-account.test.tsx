@@ -1,0 +1,706 @@
+// SETTINGS AND THE WAYS OUT ACT ONLY AS THE ACCOUNT WHOSE FACTS THEY READ
+// (SignOutConfirm.md:39-43). Another tab may sign a second account in between
+// any two steps of a press. The device lock's engine is the real one here,
+// over an in-memory slot for each account, against a server that remembers
+// whose token each lock was issued to: a lock kept in the wrong slot is a key
+// nobody can open again (auth.md "Device lock").
+
+import { useApolloClient } from "@apollo/client/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { RestoreForm } from "@/app/(app)/restore/restore-form";
+import { AccountFrozen } from "@/app/account-frozen";
+import { discardDeviceLock, issueDeviceLock, releaseDeviceLock } from "@/lib/api/device-lock-api";
+import type { Outcome } from "@/lib/api/outcome";
+import { toBase64 } from "@/lib/crypto/bytes";
+import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
+import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/device-lock";
+import { restoreActor } from "@/lib/identity/restorer";
+import type { HeldLock, IdentityStore, LockedRecord } from "@/lib/identity/store";
+import { licenseName, type License } from "@/lib/license";
+import { guardOf } from "@/lib/session/browser-guard";
+import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
+import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { byNode } from "@/test/data-node";
+import { fakeIdentityStore } from "@/test/identity";
+import { gqlLink, startMswServer } from "@/test/msw";
+import { renderWithProviders } from "@/test/providers";
+import { fakeFlow } from "@/test/registration";
+import { SettingsView } from "./settings-view";
+
+const nav = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() },
+  search: { value: "" },
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => nav.router,
+  useSearchParams: () => new URLSearchParams(nav.search.value),
+  usePathname: () => "/settings",
+}));
+vi.mock("@/lib/identity/restorer", () => ({ restoreActor: vi.fn(async () => ({ kind: "restored" })) }));
+// The sealing's own bytes are `device-lock.test.ts`'s; whose lock seals what is ours.
+vi.mock("@/lib/crypto/device-lock", () => ({
+  importLockSecret: vi.fn(async () => ({})),
+  sealLockRecord: vi.fn(async () => new Uint8Array(1)),
+  openLockRecord: vi.fn(),
+}));
+
+const A = "acct-a";
+const B = "acct-b";
+
+// ---- the server --------------------------------------------------------------
+
+/** Every mutation that arrived, with the account whose token it carried. */
+let sent: (readonly [operation: string, as: string | null])[] = [];
+/** The account each issued lock belongs to: the server's row. */
+let issuedTo: Map<string, string | null>;
+/** Tokens the server no longer honours. */
+let dead: Set<string>;
+/** What an operation does before it is answered; true refuses its token. */
+let meanwhile: Map<string, () => boolean | void>;
+let facts: Record<string, Record<string, unknown>>;
+
+const tokenOf = (request: Request) => (request.headers.get("authorization") ?? "").replace(/^Bearer ?/, "");
+const accountOf = (request: Request) => tokenOf(request).replace(/^(access|fresh)-/, "") || null;
+const refused = () =>
+  HttpResponse.json<{ data: null; errors: { message: string; extensions: { code: string } }[] }>({
+    data: null,
+    errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }],
+  });
+const says = (data: Record<string, unknown>) => HttpResponse.json<{ data: Record<string, unknown> }>({ data });
+
+function factsOf(id: string, overrides: Record<string, unknown> = {}) {
+  const session = (name: string, isCurrent: boolean) => ({
+    __typename: "Session",
+    id: `${id}-${name}`,
+    deviceLabel: `${id} ${name}`,
+    createdAt: "2026-12-01T00:00:00Z",
+    lastUsedAt: null,
+    isCurrent,
+  });
+  return {
+    __typename: "User",
+    id,
+    handle: id,
+    email: `${id}@example.org`,
+    emailVerified: true,
+    accountState: "MEMBER",
+    actorPubkey: "pk",
+    passwordChangedAt: null,
+    keyBackupCreatedAt: null,
+    pendingEmailChange: null,
+    preferences: { __typename: "UserPreferences", defaultLicense: null, contentFilteringSeverityLevel: null },
+    sessions: [session("here", true), session("phone", false)],
+    ...overrides,
+  };
+}
+
+/** Answers `operation` with `data`, once what the test does meanwhile is done. */
+const answered = (operation: string, data: (as: string | null) => Record<string, unknown>) =>
+  gqlLink.mutation(operation, ({ request }) => {
+    sent.push([operation, accountOf(request)]);
+    const refusedNow = meanwhile.get(operation)?.() === true;
+    return refusedNow || dead.has(tokenOf(request)) ? refused() : says(data(accountOf(request)));
+  });
+
+const server = startMswServer(
+  gqlLink.mutation("RefreshSession", ({ variables }) => {
+    const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+    return says({
+      refreshSession: {
+        __typename: "AuthPayload",
+        auth: {
+          __typename: "AuthSession",
+          accessToken: `fresh-${id}`,
+          refreshToken: `refresh-${id}`,
+          user: { __typename: "User", id },
+        },
+        userErrors: [],
+      },
+    });
+  }),
+  gqlLink.query("SettingsAccount", ({ request }) =>
+    dead.has(tokenOf(request)) ? refused() : says({ me: facts[accountOf(request) ?? ""] ?? null }),
+  ),
+  gqlLink.query("KeyBackupState", ({ request }) => {
+    if (dead.has(tokenOf(request))) return refused();
+    const me = facts[accountOf(request) ?? ""];
+    return says({ me: { __typename: "User", id: me.id, keyBackupCreatedAt: me.keyBackupCreatedAt } });
+  }),
+  gqlLink.query("AccountDeletion", ({ request }) =>
+    says({
+      me: { __typename: "User", id: accountOf(request), accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: null },
+    }),
+  ),
+  answered("IssueDeviceLock", (as) => {
+    const id = `lock-${issuedTo.size + 1}`;
+    issuedTo.set(id, as);
+    return {
+      issueDeviceLock: {
+        __typename: "IssueDeviceLockPayload",
+        lock: { __typename: "DeviceLock", id, secret: toBase64(new Uint8Array(32).fill(7)) },
+        userErrors: [],
+      },
+    };
+  }),
+  answered("DiscardDeviceLock", () => ({
+    discardDeviceLock: { __typename: "DiscardDeviceLockPayload", ok: true, userErrors: [] },
+  })),
+  answered("RevokeSession", () => ({
+    revokeSession: { __typename: "RevokeSessionPayload", session: { __typename: "Session", id: "s" }, userErrors: [] },
+  })),
+  answered("RevokeOtherSessions", () => ({
+    revokeOtherSessions: { __typename: "RevokeSessionsPayload", revokedCount: 1, userErrors: [] },
+  })),
+);
+
+const kept = {
+  drafts: { clear: vi.fn(async () => {}) },
+  seals: { forget: vi.fn(async () => {}) },
+  carried: { forget: vi.fn(async () => {}) },
+};
+
+beforeEach(() => {
+  sent = [];
+  issuedTo = new Map();
+  dead = new Set();
+  meanwhile = new Map();
+  facts = { [A]: factsOf(A), [B]: factsOf(B) };
+  nav.search.value = "";
+  nav.router.push.mockReset();
+  nav.router.replace.mockReset();
+  vi.mocked(restoreActor).mockClear();
+  setAccountFilterLevel(null);
+});
+
+// ---- the browser -------------------------------------------------------------
+
+type Slot = { readonly key?: boolean; readonly forget?: boolean };
+
+/** One slot for each account, answering for the active one as the real store does. */
+function browserOf(tokens: TokenStore, slots: Record<string, Slot>) {
+  const own = Object.fromEntries(
+    Object.entries(slots).map(([account, { key = true, forget = true }]) => [
+      account,
+      fakeIdentityStore({ keyOnDevice: key, ephemeral: forget }),
+    ]),
+  );
+  const held = new Map<string, HeldLock>();
+  const sealed = new Map<string, { under: string | undefined; records: LockedRecord[] }>();
+  const nobody = fakeIdentityStore();
+  const active = () => own[tokens.activeAccountId() ?? ""] ?? nobody;
+  const store = {
+    ...nobody,
+    actorKey: vi.fn(() => active().actorKey()),
+    actorSeed: vi.fn(() => active().actorSeed()),
+    setEphemeral: vi.fn((value: boolean) => active().setEphemeral(value)),
+    isEphemeral: vi.fn(() => active().isEphemeral()),
+    purgeIfEphemeral: vi.fn(() => active().purgeIfEphemeral()),
+    isEphemeralFor: (account: string) => own[account].isEphemeral(),
+    custodyOf: async () => ({ seed: new Uint8Array(32), hasActor: true, backupBlob: null, handshakes: [] }),
+    lockIdOf: async (account: string) => held.get(account)?.id ?? null,
+    heldLock: async (account: string) => held.get(account) ?? null,
+    holdLock: async (account: string, lock: HeldLock) => {
+      held.set(account, lock);
+      return null;
+    },
+    dropLock: async (account: string) => {
+      held.delete(account);
+    },
+    lockedSet: async (account: string) => sealed.get(account)?.records ?? null,
+    commitLock: async (account: string, records: LockedRecord[]) => {
+      sealed.set(account, { under: held.get(account)?.id, records });
+      return true;
+    },
+  } satisfies IdentityStore;
+  return { own, held, sealed, store };
+}
+
+/** The engine as `browser-guard.ts` ties it, over the test's slots. */
+function useEngine(identity: IdentityStore): DeviceLockEngine {
+  const client = useApolloClient();
+  const [engine] = useState(() => {
+    const guarded = <T,>(token: string | undefined, call: () => Promise<Outcome<T>>) =>
+      token === undefined ? guardOf(client).run(call) : call();
+    return createDeviceLockEngine({
+      identity,
+      drafts: { abandonPendingSaves: () => {} },
+      idb: () => indexedDB,
+      exclusive: (_account, fn) => fn(),
+      api: {
+        issue: (token) => guarded(token, () => issueDeviceLock(client, token)),
+        release: (lock, password, token) => guarded(token, () => releaseDeviceLock(client, lock, password, token)),
+        discard: (lock, token) => guarded(token, () => discardDeviceLock(client, lock, token)),
+      },
+    });
+  });
+  return engine;
+}
+
+function signedIn() {
+  const tokens = createTokenStore();
+  tokens.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
+  return tokens;
+}
+
+function Settings({ store }: { store: IdentityStore }) {
+  return <SettingsView {...kept} store={store} deviceLock={useEngine(store)} />;
+}
+
+function TickedRestore({ store }: { store: IdentityStore }) {
+  return <RestoreForm store={store} deviceLock={useEngine(store)} />;
+}
+
+function renderSettings(slots: Record<string, Slot>) {
+  const tokens = signedIn();
+  const browser = browserOf(tokens, slots);
+  renderWithProviders(
+    <AccountDeletionProvider>
+      <Settings store={browser.store} />
+    </AccountDeletionProvider>,
+    { store: tokens },
+  );
+  return { tokens, ...browser };
+}
+
+async function openSettings(slots: Record<string, Slot> = { [A]: {}, [B]: {} }) {
+  const browser = renderSettings(slots);
+  await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+  await settle();
+  return browser;
+}
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+const click = (id: string) => fireEvent.click(screen.getByTestId(id));
+const operations = () => sent.map(([operation]) => operation);
+
+/** Another tab signs B in while `operation` is out, and the token it carried is refused. */
+const refusedAsBSignsIn = (operation: string) =>
+  meanwhile.set(operation, () => {
+    // Once: B's own calls are answered.
+    meanwhile.delete(operation);
+    writeFromAnotherTab(B);
+    return true;
+  });
+
+/** The second account is signed in, and nobody's key was sealed or cleared. */
+function bothStand({ tokens, sealed, store }: ReturnType<typeof renderSettings>) {
+  expect(tokens.activeAccountId()).toBe(B);
+  expect(tokens.refreshToken()).toBe(`refresh-${B}`);
+  expect([...sealed.keys()]).toEqual([]);
+  expect(store.purgeIfEphemeral).not.toHaveBeenCalled();
+}
+
+/** The flag's write, held open until the test lets it land. */
+function heldFlagWrite({ store, own }: ReturnType<typeof renderSettings>) {
+  let land = () => {};
+  store.setEphemeral.mockImplementationOnce(async (value) => {
+    await own[A].setEphemeral(value);
+    await new Promise<void>((resolve) => {
+      land = resolve;
+    });
+  });
+  return async () => {
+    await act(async () => land());
+    await settle();
+  };
+}
+
+// ---- the device lock -----------------------------------------------------------
+
+describe("a device lock is issued as the account whose slot it goes into, or not at all", () => {
+  async function raised() {
+    const browser = await openSettings();
+    click("settings.leaving.leave");
+    await screen.findByTestId("settings.dialog.lock");
+    return browser;
+  }
+
+  it("Sign out, keep them locked: a refused token is never asked again as the next account", async () => {
+    const browser = await raised();
+    refusedAsBSignsIn("IssueDeviceLock");
+    click("settings.dialog.lock");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    await settle();
+    expect(sent).toEqual([["IssueDeviceLock", A]]);
+    expect(browser.held.has(A)).toBe(false);
+    bothStand(browser);
+    await waitFor(() => expect(screen.queryByTestId("settings.dialog")).toBeNull());
+    expect(screen.getByTestId("settings.leaving.leave")).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  it("Sign out, keep them locked: a change heard before the lock is asked for asks for none", async () => {
+    const browser = await raised();
+    click("settings.dialog.lock");
+    switchInAnotherTab(B);
+    await settle();
+    expect(sent).toEqual([]);
+    expect(browser.held.has(A)).toBe(false);
+    bothStand(browser);
+    expect(screen.queryByTestId("settings.dialog")).toBeNull();
+  });
+
+  it("Sign out, keep them locked: a change while the lock is answered revokes nothing and seals nothing", async () => {
+    const browser = await raised();
+    meanwhile.set("IssueDeviceLock", () => {
+      writeFromAnotherTab(B);
+    });
+    click("settings.dialog.lock");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    await settle();
+    expect(sent).toEqual([["IssueDeviceLock", A]]);
+    // The lock kept in the first account's slot is its own.
+    expect(issuedTo.get(browser.held.get(A)?.id ?? "")).toBe(A);
+    bothStand(browser);
+    expect(screen.queryByTestId("settings.dialog")).toBeNull();
+    expect(screen.getByTestId("settings.leaving.leave")).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  it("Sign out, keep them locked: one account's refused token is refreshed, and its set sealed", async () => {
+    const browser = await raised();
+    dead.add(`access-${A}`);
+    click("settings.dialog.lock");
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+    await settle();
+    expect(issuedTo.get(browser.sealed.get(A)?.under ?? "")).toBe(A);
+    expect(operations().filter((operation) => operation === "RevokeSession")).toHaveLength(1);
+  });
+
+  it("the forget switch: a refused token is never asked again as the next account", async () => {
+    const browser = await openSettings({ [A]: { forget: false }, [B]: { forget: false } });
+    refusedAsBSignsIn("IssueDeviceLock");
+    click("settings.leaving.forget");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    await settle();
+    expect(sent).toEqual([["IssueDeviceLock", A]]);
+    expect(browser.held.size).toBe(0);
+    expect(await browser.own[B].isEphemeral()).toBe(false);
+    bothStand(browser);
+  });
+
+  it("the forget switch: a change while its flag is written asks for no lock for the next account", async () => {
+    const browser = await openSettings({ [A]: { forget: false }, [B]: { forget: false } });
+    const land = heldFlagWrite(browser);
+    click("settings.leaving.forget");
+    switchInAnotherTab(B);
+    await land();
+    expect(sent).toEqual([]);
+    expect(browser.held.size).toBe(0);
+    bothStand(browser);
+  });
+
+  it("the forget switch turned off: a change while its flag is written gives up no lock of the next account's", async () => {
+    const browser = await openSettings();
+    browser.held.set(B, { id: "lock-b", key: {} as CryptoKey });
+    const land = heldFlagWrite(browser);
+    click("settings.leaving.forget");
+    switchInAnotherTab(B);
+    await land();
+    expect(sent).toEqual([]);
+    expect(browser.held.get(B)?.id).toBe("lock-b");
+  });
+
+  it("a ticked restore: a refused token is never asked again as the next account", async () => {
+    const tokens = signedIn();
+    const browser = browserOf(tokens, { [A]: { key: false }, [B]: {} });
+    renderWithProviders(<TickedRestore store={browser.store} />, { store: tokens, flow: fakeFlow().flow });
+    fireEvent.click(screen.getByLabelText(/don't remember this account/i));
+    fireEvent.change(screen.getByTestId("restore_code"), { target: { value: "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE" } });
+    refusedAsBSignsIn("IssueDeviceLock");
+    click("restore_submit");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    await settle();
+    expect(sent).toEqual([["IssueDeviceLock", A]]);
+    expect(browser.held.size).toBe(0);
+    expect(restoreActor).not.toHaveBeenCalled();
+    expect(tokens.activeAccountId()).toBe(B);
+  });
+});
+
+// ---- the sign-out under a legal hold ----------------------------------------------
+
+describe("Sign out under a legal hold ends its presser's session alone", () => {
+  function underHold() {
+    const tokens = signedIn();
+    renderWithProviders(
+      <AccountDeletionProvider>
+        <AccountFrozen freeze="HOLD" />
+      </AccountDeletionProvider>,
+      { store: tokens },
+    );
+    return tokens;
+  }
+  const standsAsB = (tokens: TokenStore) => {
+    expect(tokens.activeAccountId()).toBe(B);
+    expect(tokens.refreshToken()).toBe(`refresh-${B}`);
+    expect(screen.getByTestId("frozen.leave")).not.toHaveAttribute("aria-disabled");
+  };
+
+  it("sends nothing and clears nothing for a press made before this tab hears of the change", async () => {
+    const tokens = underHold();
+    const hear = writeFromAnotherTab(B);
+    click("frozen.leave");
+    await settle();
+    hear();
+    await settle();
+    expect(sent).toEqual([]);
+    standsAsB(tokens);
+  });
+
+  it("is never sent again as the account that came after", async () => {
+    const tokens = underHold();
+    refusedAsBSignsIn("RevokeSession");
+    click("frozen.leave");
+    await waitFor(() => expect(operations()).toContain("RevokeSession"));
+    await settle();
+    expect(sent).toEqual([["RevokeSession", A]]);
+    standsAsB(tokens);
+  });
+
+  it("leaves the session of an account that signed in while it was out", async () => {
+    const tokens = underHold();
+    meanwhile.set("RevokeSession", () => switchInAnotherTab(B));
+    click("frozen.leave");
+    await waitFor(() => expect(sent).toEqual([["RevokeSession", A]]));
+    await settle();
+    standsAsB(tokens);
+  });
+});
+
+// ---- the session rows ----------------------------------------------------------------
+
+const secondSession = () => within(screen.getByTestId(byNode("settings.sessions.session", "2")));
+
+describe.each([
+  {
+    name: "Sign out everywhere else",
+    operation: "RevokeOtherSessions",
+    press: () => click("settings.sessions.elsewhere"),
+    said: "Signed out everywhere else.",
+    retry: () => "settings-elsewhere-retry",
+  },
+  {
+    name: "Revoke on one session",
+    operation: "RevokeSession",
+    press: () => fireEvent.click(secondSession().getByTestId("settings.sessions.session.revoke")),
+    said: `Signed out of ${A} phone.`,
+    retry: (account: string) => `settings-session-${account}-phone-retry`,
+  },
+])("$name is its presser's", ({ operation, press, said, retry }) => {
+  it("sends nothing for a press made before this tab hears of the change", async () => {
+    await openSettings();
+    writeFromAnotherTab(B);
+    press();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("is never sent again as the account that came after, nor said to it", async () => {
+    await openSettings();
+    refusedAsBSignsIn(operation);
+    press();
+    await waitFor(() => expect(operations()).toContain(operation));
+    await settle();
+    expect(sent).toEqual([[operation, A]]);
+    expect(screen.queryByText(said)).toBeNull();
+    expect(screen.queryByTestId(retry(A))).toBeNull();
+    expect(screen.queryByTestId(retry(B))).toBeNull();
+  });
+
+  it("taken late, says nothing to the next account and leaves its rows", async () => {
+    await openSettings();
+    meanwhile.set(operation, () => switchInAnotherTab(B));
+    press();
+    await waitFor(() => expect(sent).toEqual([[operation, A]]));
+    await settle();
+    expect(screen.queryByText(said)).toBeNull();
+    expect(screen.getByText(`${B} phone`)).toBeInTheDocument();
+  });
+
+  it("SignOutConfirm.md:43 failed, its Retry stands under its presser alone and is there again", async () => {
+    server.use(gqlLink.mutation(operation, () => HttpResponse.error()));
+    await openSettings();
+    press();
+    await screen.findByTestId(retry(A));
+    switchInAnotherTab(B);
+    await settle();
+    expect(screen.queryByTestId(retry(A))).toBeNull();
+    expect(screen.queryByTestId(retry(B))).toBeNull();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId(retry(A))).toBeInTheDocument();
+  });
+});
+
+// ---- the facts ---------------------------------------------------------------------------
+
+describe("Settings reads its facts again when the account changes, and decides on no other's", () => {
+  it("shows the next account's own license, sessions, address and forget choice", async () => {
+    const logged: License = { attribution: 0.5, provenance: 1 };
+    facts[B] = factsOf(B, {
+      preferences: {
+        __typename: "UserPreferences",
+        defaultLicense: { __typename: "License", ...logged },
+        contentFilteringSeverityLevel: null,
+      },
+    });
+    await openSettings({ [A]: { forget: true }, [B]: { forget: false } });
+    expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true");
+    switchInAnotherTab(B);
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${B}@`));
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(licenseName(logged));
+    expect(screen.getByText(`${B} phone`)).toBeInTheDocument();
+    expect(screen.queryByText(`${A} phone`)).toBeNull();
+    expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "false");
+  });
+
+  const FIRST: readonly (readonly [string, Slot, string | null])[] = [
+    ["had no key here", { key: false, forget: true }, null],
+    ["was remembered here", { key: true, forget: false }, null],
+    ["was backed up", { key: true, forget: true }, "2026-08-12T10:00:00Z"],
+  ];
+  it.each(FIRST)("asks for the only copy of the next account's key where the first %s", async (_, first, backup) => {
+    facts[A] = factsOf(A, { keyBackupCreatedAt: backup });
+    const browser = await openSettings({ [A]: first, [B]: { key: true, forget: true } });
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.leave");
+    expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+    await settle();
+    expect(sent).toEqual([]);
+    bothStand(browser);
+  });
+
+  it("a press before the next account's own answers waits for them", async () => {
+    const browser = await openSettings({ [A]: { forget: false }, [B]: { key: true, forget: true } });
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    browser.store.isEphemeral.mockImplementation(async () => {
+      await read;
+      return true;
+    });
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.leave");
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.queryByTestId("settings.dialog")).toBeNull();
+    bothStand(browser);
+    await act(async () => answer());
+    expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+  });
+
+  it("the ordinary frozen screen asks for the next account's key too", async () => {
+    const tokens = signedIn();
+    const browser = browserOf(tokens, { [A]: { key: false, forget: true }, [B]: { key: true, forget: true } });
+    renderWithProviders(
+      <AccountDeletionProvider>
+        <AccountFrozen freeze="ORDINARY" store={browser.store} {...kept} />
+      </AccountDeletionProvider>,
+      { store: tokens },
+    );
+    await settle();
+    switchInAnotherTab(B);
+    await settle();
+    click("frozen.leave");
+    expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    expect(browser.store.purgeIfEphemeral).not.toHaveBeenCalled();
+    expect(tokens.activeAccountId()).toBe(B);
+  });
+
+  it("a subpage's return is never said to the account that came after", async () => {
+    nav.search.value = "done=password";
+    server.use(
+      gqlLink.query("SettingsAccount", ({ request }) =>
+        accountOf(request) === A ? HttpResponse.error() : says({ me: facts[B] }),
+      ),
+    );
+    renderSettings({ [A]: {}, [B]: {} });
+    await settle();
+    switchInAnotherTab(B);
+    await settle();
+    expect(screen.queryByText(/Password changed/)).toBeNull();
+  });
+});
+
+// ---- two saves of the default license -----------------------------------------------------
+
+describe("only the default license's latest press lays its result", () => {
+  const LOGGED: License = { attribution: 0.5, provenance: 1 };
+  const CREDITED: License = { attribution: 0.5, provenance: 0 };
+  const reads = () => screen.getByTestId("settings.writing.license.value").textContent;
+
+  /** Two picks saved one after the other, both still out; answers each. */
+  async function twice() {
+    const answers: ((reply: "taken" | "lost") => Promise<void>)[] = [];
+    server.use(
+      gqlLink.mutation("SetPreferences", async ({ variables }) => {
+        const { defaultLicense } = variables.input as { defaultLicense: License };
+        const reply = await new Promise<"taken" | "lost">((resolve) => {
+          answers.push(async (as) => {
+            resolve(as);
+            await settle();
+          });
+        });
+        if (reply === "lost") return HttpResponse.error();
+        return says({
+          setPreferences: {
+            __typename: "SetPreferencesPayload",
+            preferences: {
+              __typename: "UserPreferences",
+              contentFilteringSeverityLevel: null,
+              defaultLicense: { __typename: "License", ...defaultLicense },
+            },
+            userErrors: [],
+          },
+        });
+      }),
+    );
+    await openSettings();
+    const pick = (axis: string, tier: string) =>
+      fireEvent.click(
+        screen.getByTestId(byNode(`settings.licenseSheet.${axis}.tier`, tier)).querySelector("input") as HTMLInputElement,
+      );
+    click("settings.writing.license");
+    pick("credit", "2");
+    pick("record", "3");
+    click("settings.licenseSheet.foot.done");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    click("settings.writing.license");
+    pick("record", "1");
+    click("settings.licenseSheet.foot.done");
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(reads()).toBe(licenseName(CREDITED));
+    return answers;
+  }
+
+  it("the first failing after the second was taken changes nothing", async () => {
+    const [first, second] = await twice();
+    await second("taken");
+    await first("lost");
+    expect(reads()).toBe(licenseName(CREDITED));
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+  });
+
+  it("the second failing puts back what the first saved", async () => {
+    const [first, second] = await twice();
+    await first("taken");
+    await second("lost");
+    expect(reads()).toBe(licenseName(LOGGED));
+    expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+
+  it("both failing put back what the server holds", async () => {
+    const [first, second] = await twice();
+    await first("lost");
+    await second("lost");
+    expect(reads()).toBe("Public domain");
+    expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+});
