@@ -52,13 +52,15 @@ internal suspend fun WriteRepository.standOf(ids: List<String>, pressing: StillP
 
 /**
  * Whether the server holds no pre-signature of any of [ids], as their owner reads them:
- * each still awaits it, ran out or is gone. False on any doubt: a read with no answer, a
- * state this build does not know, or an owner no longer active around it ([owners]).
+ * each still awaits it, or ran out. Only a state proves it, since only the owner is told
+ * one. False on any doubt: a read with no answer, a state this build does not know, an
+ * owner no longer active around it ([owners]), or null, which the server also answers to a
+ * session it ended while the token's own expiry was still good.
  */
 internal suspend fun WriteRepository.holdsUnsigned(ids: List<String>, owners: StillPressing): Boolean {
     if (!owners.holds()) return false
     val states = statesOf(ids) ?: return false
-    return owners.holds() && states.all { it == null || it in UNSIGNED }
+    return owners.holds() && states.all { it in UNSIGNED }
 }
 
 private val UNSIGNED = setOf(WriteState.AWAITING_PRE_SIGN, WriteState.EXPIRED)
