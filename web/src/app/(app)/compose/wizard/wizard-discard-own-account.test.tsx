@@ -194,7 +194,7 @@ describe("the offered draft's own Discard", () => {
 describe("a post that landed after another account signed in", () => {
   it.each([
     ["landed", "LANDED"],
-    ["still relaying, whose draft is sealed away until it lands", "AWAITING_SEAL"],
+    ["still relaying, whose draft is sealed away until it lands", "RELAYING"],
   ] as const)("leaves the next account's draft standing: %s", async (_, state) => {
     server.use(
       gqlLink.mutation("PreparePost", () =>
