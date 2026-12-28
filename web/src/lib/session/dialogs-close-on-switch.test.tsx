@@ -52,22 +52,24 @@ const B = "acct-b";
 
 const server = startMswServer(
   ...stanceHandlers(),
-  gqlLink.mutation("RefreshSession", () =>
-    HttpResponse.json({
+  // The session refreshed is the one whose token is sent.
+  gqlLink.mutation("RefreshSession", ({ variables }) => {
+    const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+    return HttpResponse.json({
       data: {
         refreshSession: {
           __typename: "AuthPayload",
           auth: {
             __typename: "AuthSession",
-            accessToken: `access-${B}`,
-            refreshToken: `refresh-${B}`,
-            user: { __typename: "User", id: B },
+            accessToken: `access-${id}`,
+            refreshToken: `refresh-${id}`,
+            user: { __typename: "User", id },
           },
           userErrors: [],
         },
       },
-    }),
-  ),
+    });
+  }),
   gqlLink.query("SettingsAccount", () =>
     HttpResponse.json({
       data: {
@@ -832,7 +834,7 @@ describe("SignOutConfirm.md:41 a result answered after its account signed out is
     signOutInAnotherTab();
     expect(stands("menu-report-sheet")).toBe(true);
     await answer("taken");
-    expect(stands("menu-report-sheet")).toBe(false);
+    await waitFor(() => expect(stands("menu-report-sheet")).toBe(false));
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -873,8 +875,9 @@ describe("a locked sign-out that ends before this tab hears of the change", () =
     let hear: () => void = () => {};
     server.use(
       gqlLink.mutation("RevokeSession", () => {
+        // Taken, not refused: a refusal's refresh would tell this tab at once.
         hear = writeFromAnotherTab(B);
-        return HttpResponse.json(REFUSED_TOKEN);
+        return HttpResponse.json({ data: PAYLOADS.RevokeSession });
       }),
     );
     click("settings.dialog.lock");
