@@ -552,15 +552,23 @@ export function ProfileEditScreen({
   const startPictureUpload = (choice: PickedPicture) => {
     dropPictureUpload();
     const abort = new AbortController();
+    // THE PICTURE GOES UP AS THE ACCOUNT THE EDIT IS OF, asked here and again
+    // once it is encoded. The upload has a hold of its own: a pressed one
+    // outlives the edit, and the edit's hold.
+    const opener = openedStill();
+    const account = holdAccount();
+    const theirs = () => opener && account.still();
     // The two legs run apart so the bytes are held between them.
     const mine: PictureAttempt = {
       choice,
       encoded: null,
-      answer: encodeProfilePicture(choice).then((encoded) => {
-        if (encoded.kind !== "encoded") return encoded;
-        if (pictureUpload.current === mine) mine.encoded = encoded;
-        return uploadEncodedPicture(client, guard, encoded, abort.signal);
-      }),
+      answer: encodeProfilePicture(choice)
+        .then((encoded) => {
+          if (encoded.kind !== "encoded") return encoded;
+          if (pictureUpload.current === mine) mine.encoded = encoded;
+          return uploadEncodedPicture(client, guard, encoded, abort.signal, theirs);
+        })
+        .finally(() => account.release()),
       abort,
       pressed: false,
     };
