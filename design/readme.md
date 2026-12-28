@@ -15204,9 +15204,11 @@ back from a post opened over a draft returns the draft as it was left. No
 drawing and no registry change.
 
 **The rule lines of the answers of 2026-12-28 (jakob 2026-12-28, answers
-142).** A place that reads a no-answer line says `You're offline.` where the
-device knows it has no network and nothing left it, never over an approval
-that may have left (`NetworkError.md`; *copy-only*). Both edits are locked
+142).** A place that reads `That didn't send. Try again.`, or `That didn't
+sign.` with an inline `Retry`, says `You're offline.` where the device knows
+it has no network and nothing left it, never over an approval that may have
+left; reads and cards keep their lines (`NetworkError.md`; *copy-only*).
+Both edits, their words and video states included, are locked
 from the press of `Sign the edit` and take no press between the picker's
 return and the crop's opening; `CommentEdit` states no word back as
 `EditCompose` does. An expired signing reads the answered refusal's line and

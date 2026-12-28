@@ -8547,9 +8547,12 @@ Closed (jakob 2026-12-23, answers 137, 1): the body drops its first sentence in 
 
 ### 435 · The offline line, surface by surface · *design* · **filed 2026-12-28**
 
-`NetworkError.md` rules that a no-answer line says the device is offline where the device knows it and
-nothing left it (jakob 2026-12-28, answers 142, O). The surfaces' own rules still read their no-answer line
-alone: about sixty lines in the behavior files, `GIVEN no answer reaches the device` or `GIVEN the reader is
-offline`, among them the rows and bands that read `That didn't go through.` offline (`ApplicantFeed.md:63`,
-`FeedDeleting.md:21`, `Settings.md:113`, `SettingsDeleting.md:17`). Each takes its offline words or stays under
-the general rule. Waits for: a lane.
+`NetworkError.md` rules two families of places that say the device is offline where the device knows it and
+nothing left it: the places that read `That didn't send. Try again.`, and those that read `That didn't sign.`
+with an inline `Retry` (jakob 2026-12-28, answers 142, O). The surfaces' own rules still read those lines
+alone, about seventy lines in the behavior files. Each takes its offline words or stays under the general
+rule. The pass covers these two families only.
+Open, a question for jakob: whether a read's `Can't reach the server — …` line and the `That didn't go
+through.` of a card, a row or a band (`ApplicantFeed.md:63`, `FeedDeleting.md:21`, `Settings.md:113`,
+`SettingsDeleting.md:17`) say offline too. They keep their words until he answers.
+Waits for: a lane.
