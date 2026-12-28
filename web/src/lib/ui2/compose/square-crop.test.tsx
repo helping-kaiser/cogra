@@ -17,25 +17,47 @@ const SOURCES: Readonly<Record<string, Size>> = {
   "blob:three": { width: 1000, height: 1000 },
   "blob:four": { width: 2000, height: 1000 },
   "/media/published-square": { width: 1080, height: 1080 },
+  // Drawn at its own pixels, exactly as wide as the frame: its fill is 1.
+  "blob:exact": { width: 342, height: 400 },
 };
-const STAGE_WIDTH = 390;
+/** The column the stage stands in, and the observers that report its change. */
+let stageWidth = 390;
+let observers: (() => void)[] = [];
 
 beforeEach(() => {
-  const stage = stageOf("cover", STAGE_WIDTH);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(STAGE_WIDTH);
-  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(1);
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-    x: 0,
-    y: 0,
-    left: 0,
-    top: 0,
-    width: stage.width,
-    height: stage.height,
-    right: stage.width,
-    bottom: stage.height,
-    toJSON: () => ({}),
-  } as DOMRect);
+  stageWidth = 390;
+  observers = [];
+  vi.stubGlobal("innerHeight", 2000);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly report: (entries: unknown[]) => void) {}
+      observe() {
+        observers.push(() => this.report([]));
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const widthOf = (element: HTMLElement) => parseFloat(element.style.width) || stageWidth;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return widthOf(this);
+  });
+  // The library scales a picture down whose offset is under its own pixels.
+  const offsetOf = (element: HTMLElement, side: "width" | "height") => {
+    const own = SOURCES[element.getAttribute("src") ?? ""];
+    return own !== undefined && own.width <= 390 && own.height <= 488 ? own[side] : 1;
+  };
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return offsetOf(this, "width");
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return offsetOf(this, "height");
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => {
+    const { width, height } = stageOf("cover", widthOf(screen.getByTestId("replyCrop.viewport")));
+    return { x: 0, y: 0, left: 0, top: 0, width, height, right: width, bottom: height, toJSON: () => ({}) } as DOMRect;
+  });
   vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockImplementation(function (this: HTMLImageElement) {
     return SOURCES[this.getAttribute("src") ?? ""]?.width ?? 0;
   });
@@ -45,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -300,5 +323,96 @@ describe("the registered names", () => {
     expect(within(node("replyCrop.pictures")).getAllByTestId("replyCrop.pictures.thumb")).toHaveLength(4);
     expect(node("replyCrop.next").tagName).toBe("BUTTON");
     expect(node("replyCrop.next")).toHaveTextContent("Next");
+  });
+});
+
+// ReplyCrop.md:15, :47: the picture scales with the stage, and a framing left
+// at the whole square replaces nothing. The square stands 624 across at a 672
+// column and 342 at 390, not the same share of the stage.
+describe("a change of the column's width", () => {
+  function resizeTo(width: number) {
+    stageWidth = width;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    act(() => {
+      for (const report of [...observers]) report();
+    });
+    loaded();
+  }
+
+  it("leaves a published square nobody touched whole", () => {
+    stageWidth = 672;
+    const calls = open({ pictures: [picture("held", "/media/published-square")] });
+    resizeTo(672);
+    resizeTo(390);
+    const [held] = framings(calls);
+    expect(held!.crop.area).toEqual({ x: 0, y: 0, width: 1080, height: 1080 });
+  });
+
+  it("brings a picture back framed as it was left", () => {
+    const calls = open({ pictures: FOUR, first: "three" });
+    fireEvent.change(slider(), { target: { value: "2" } });
+    arrow("ArrowRight", true);
+    tap(0);
+    resizeTo(672);
+    tap(2);
+    expect(Number(slider().value)).toBeCloseTo(2, 6);
+    const reported = framings(calls);
+    expect(reported[2]!.crop.area).toEqual({ x: 150, y: 250, width: 500, height: 500 });
+  });
+});
+
+describe("Home", () => {
+  it("centres a picture whose fill is exactly 1, and settles", () => {
+    const calls = open({ pictures: [picture("exact")] });
+    fireEvent.change(slider(), { target: { value: "2" } });
+    arrow("ArrowRight", true);
+    fireEvent.keyDown(node("replyCrop.viewport"), { key: "Home" });
+    expect(Number(slider().value)).toBe(1);
+    const [exact] = framings(calls);
+    expect(exact!.crop.area).toEqual({ x: 0, y: 29, width: 342, height: 342 });
+  });
+});
+
+// ReplyCrop.md:13-17 and design/readme.md, "The crop stage fits the window".
+// Beside the stage stand the header's 48, the zoom's 48, the foot's 68, 20 of
+// the column's padding and a gap of 12, with a strip 48 and 12 more.
+describe("the stage fits the window", () => {
+  const HEIGHTS: Readonly<Record<string, number>> = {
+    "replyCrop.header": 48,
+    "replyCrop.zoom": 48,
+    "replyCrop.pictures": 48,
+  };
+
+  function openIn(width: number, height: number, pictures: SquareCropPicture[]) {
+    stageWidth = width;
+    vi.stubGlobal("innerHeight", height);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.matches(".pb-4.pt-3")) return 68;
+      return HEIGHTS[this.dataset.testid ?? ""] ?? 1;
+    });
+    const sheet = document.createElement("style");
+    sheet.textContent =
+      ".flex-col { display: flex; flex-direction: column; } .gap-3 { row-gap: 12px; } " +
+      ".pb-3 { padding-bottom: 12px; } .pt-2 { padding-top: 8px; } .sr-only { position: absolute; }";
+    document.head.append(sheet);
+    open({ pictures });
+    sheet.remove();
+  }
+
+  it.each([
+    // (720 − 256) · 390 / 488 = 370.8, and with no strip (720 − 196): 418.8.
+    [672, 720, "a strip", FOUR, 370],
+    [672, 720, "no strip", [FOUR[0]!], 418],
+    // (664 − 256) · 390 / 488 = 326.1, and with no strip (664 − 196): 374.02.
+    [390, 664, "a strip", FOUR, 326],
+    [390, 664, "no strip", [FOUR[0]!], 374],
+  ] as const)("in a %i × %i window with %s", (width, height, _strip, pictures, stands) => {
+    openIn(width, height, [...pictures]);
+    expect(node("replyCrop.viewport").style.width).toBe(`${stands}px`);
+    // The frame between the gutters, scaled with the stage up to the column's own 24.
+    const frame = within(node("replyCrop.viewport")).getByTestId("cropper");
+    expect(parseFloat(frame.style.width)).toBeCloseTo(stands - 48 * Math.min(1, stands / 390), 2);
   });
 });

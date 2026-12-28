@@ -221,6 +221,20 @@ describe("reshape", () => {
     expect(sourceOf(next)!.height).toBeCloseTo(4000, 0);
   });
 
+  // A framing counts its zoom and offset in the stage it was made on. A
+  // picture framed on a 390 stage and re-shaped, off the stage, on a 780 one
+  // keeps the place and the scale it had in the PICTURE: twice the offset.
+  it("keeps the place of a framing made on a stage of another width", () => {
+    const made = measured(PORTRAIT, { zoom: 1.5, x: 20, y: -30 });
+    const onNarrow = reshape(made, ratio.square, W);
+    const tallAgain = reshape(onNarrow, ratio.tall, 2 * W);
+    expect(tallAgain.zoom).toBeCloseTo(1.5, 6);
+    expect(tallAgain.x).toBeCloseTo(40, 6);
+    expect(tallAgain.y).toBeCloseTo(-60, 6);
+    const squareAgain = reshape(onNarrow, ratio.square, 2 * W);
+    expect(squareAgain.area).toEqual({ x: 325, y: 1098, width: 2131, height: 2131 });
+  });
+
   it("drops the old shape's rectangle where there is no stage to measure against", () => {
     const next = reshape(measured(LANDSCAPE), ratio.square, null);
     expect(next.area).toBeNull();
