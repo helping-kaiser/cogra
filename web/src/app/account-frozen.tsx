@@ -19,7 +19,7 @@
 // opens the app or changes the kind.
 
 import { useApolloClient } from "@apollo/client/react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 
 import { fetchKeyBackedUp, revokeSession } from "@/lib/api/settings-api";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
@@ -27,6 +27,7 @@ import type { BackupManager } from "@/lib/identity/backup";
 import { identityStore } from "@/lib/identity/store";
 import { CONTACT_ADDRESS } from "@/lib/report/report-problem";
 import type { Freeze } from "@/lib/session/account-freeze";
+import { useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignInPrefetched } from "@/lib/session/sign-in-ready";
@@ -35,6 +36,7 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { KeyStep } from "@/lib/ui2/key-step";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+import { useOwnFact } from "./(app)/settings/own-facts";
 import { SIGNING_OUT } from "./(app)/settings/sign-out-confirm";
 import { type SignOutStores, useSignOut } from "./(app)/settings/use-sign-out";
 
@@ -76,23 +78,13 @@ function OrdinaryFreeze({ backup, ...stores }: AccountFrozenStores) {
   const button = useRef<HTMLButtonElement | null>(null);
   // What Settings knows from its own page: the switch, and whether the account
   // has a backup.
-  const [forget, setForget] = useState(false);
-  const [backedUp, setBackedUp] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void store.isEphemeral().then(
-      (answer) => {
-        if (live) setForget(answer);
-      },
-      () => undefined,
-    );
-    void guard.run(() => fetchKeyBackedUp(client)).then((outcome) => {
-      if (live && outcome.kind === "success") setBackedUp(outcome.value);
-    });
-    return () => {
-      live = false;
-    };
-  }, [store, client, guard]);
+  const [forget] = useOwnFact(useCallback(() => store.isEphemeral().catch(() => false), [store]));
+  const [backedUp] = useOwnFact(
+    useCallback(async () => {
+      const outcome = await guard.run(() => fetchKeyBackedUp(client));
+      return outcome.kind === "success" ? outcome.value : null;
+    }, [client, guard]),
+  );
   const { signOut, busy, slow, dialogs } = useSignOut({ ...stores, forget, backedUp, opener: button });
 
   return (
@@ -106,22 +98,28 @@ function OrdinaryFreeze({ backup, ...stores }: AccountFrozenStores) {
 
 function HoldSignOut() {
   const client = useApolloClient();
-  const guard = useAuthGuard();
   const tokens = useTokenStore();
-  const [busy, setBusy] = useState(false);
+  const pressed = useActPress();
+  /** The wait, its presser's alone (SignOutConfirm.md:41). */
+  const [waiting, setWaiting] = useOwnFailure<true>();
+  const busy = waiting !== null;
   const slow = useSlowAnswer(busy);
 
   const signOut = async () => {
     if (busy) return;
-    setBusy(true);
+    const press = pressed();
+    if (press === null) return;
+    setWaiting(press.by, true);
     try {
       // Best effort, as every sign-out: an unreachable server never keeps the
       // reader signed in (auth.md "Sign-out").
-      await guard.run(() => revokeSession(client, null));
+      await press.run(() => revokeSession(client, null));
     } catch {
       // the session ends on this device regardless
     }
-    tokens.clear();
+    // The session here is another account's by now: not this reader's to end.
+    if (press.still()) tokens.clear();
+    else setWaiting(press.by, null);
   };
 
   return <SignOutButton busy={busy} slow={slow} onPress={() => void signOut()} />;
