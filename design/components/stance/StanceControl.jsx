@@ -10,7 +10,7 @@ import { SeveranceConfirm } from "./SeveranceConfirm.jsx";
 import { EmptySignConfirm } from "./EmptySignConfirm.jsx";
 import { PendingMarker } from "../honesty/PendingMarker.jsx";
 import { SigningPending, TransportError } from "../honesty/TransportError.jsx";
-import { NoticePanel, NoticeLine, NoticeBand } from "../honesty/NoticePanel.jsx";
+import { NoticePanel, NoticeLine } from "../honesty/NoticePanel.jsx";
 import {
   bundleReadout,
   clampPair,
@@ -200,14 +200,6 @@ const KEY_ABSENT_LINES = [
    proposal, blessed by jakob 2026-12-03. */
 const KEY_GONE_TITLE = "This account can't sign anymore";
 const KEY_GONE_LINE = "Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.";
-/* AN ACT TOWARD THIS TARGET IS HALF SIGNED (jakob 2026-12-28, answers 143):
-   signed once on this device, its approval never sent. The notice asks the
-   reader to sign it or drop it before anything new, and names the act. */
-const HALF_SIGNED_LINES = {
-  halfOpinion: "Your last opinion here didn't finish signing. Sign it or drop it first.",
-  halfWalkBack: "Your last walk-back here didn't finish signing. Sign it or drop it first.",
-  halfVouch: "Your last vouch here didn't finish signing. Sign it or drop it first.",
-};
 /* A comfort's revert, said on the row (copy-voice, *Faults by code*). */
 const COMFORT_FAILED_ROW = "That didn't go through.";
 /* A hold that got no word back, said on the row in the house's no-word-back
@@ -676,9 +668,6 @@ export function StanceControl({
      the way out reads `Close`, the field does not move — and `Retry` first
      asks the server what became of the attempt. */
   const padNoWord = padSigning === "noWordBack";
-  /* The half-signed act's notice, where the landing line and the commit row
-     stand; undefined for every other value. */
-  const padHalfSigned = HALF_SIGNED_LINES[padSigning];
   const padClosing = padWaiting || padPressed || padNoWord;
   const padFault = padSigning === "failed" || padNoWord;
   /* The face, ringed while a hold is under way — the ring centred on it, the
@@ -1035,7 +1024,7 @@ export function StanceControl({
               <>
                 <StancePad value={pick} onChange={setPick} fieldRef={fieldRef} axes={axes} held={knobHeld} node={node && "field"} />
                 {padNote}
-                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && !padHalfSigned && (
+                {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
                   <StanceLandingLine landing={landing} names={axes} onExplainZero={() => setExplaining("zero")} borrowed={borrowed} node={node && "landing"} />
                 )}
               </>
@@ -1100,28 +1089,6 @@ export function StanceControl({
                 <NoticeLine>{KEY_GONE_LINE}</NoticeLine>
               </NoticePanel>
             )}
-            {/* AN ACT TOWARD THIS TARGET IS HALF SIGNED (jakob 2026-12-28,
-                answers 143): the untitled notice in the limit notice's place.
-                `Sign it` asks the same signing again and never signs the
-                pad's pick; `Drop it` lets the act go, and the pad is the
-                ordinary pad again. */}
-            {padHalfSigned && (
-              <>
-                <NoticeBand node={node && "unfinished"}>
-                  <span style={{ display: "block", fontSize: "var(--text-body-medium)", lineHeight: "var(--text-body-medium--line-height)", fontWeight: "var(--text-body-medium--font-weight)", letterSpacing: "var(--text-body-medium--letter-spacing)" }}>
-                    {padHalfSigned}
-                  </span>
-                </NoticeBand>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)", whiteSpace: "nowrap" }}>
-                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "text", size: "sm" })} data-node={node && "drop"}>
-                    Drop it
-                  </button>
-                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "primary", size: "sm" })} data-node={node && "finish"}>
-                    Sign it
-                  </button>
-                </div>
-              </>
-            )}
             {padSigning === "failed" && <TransportError message="That didn't send. Try again." />}
             {padNoWord && <TransportError message="Can't reach the server — this may or may not have gone through." />}
             {/* THE COMMIT ROW'S LABELS NEVER WRAP (jakob 2026-12-08, hand test:
@@ -1131,7 +1098,7 @@ export function StanceControl({
                 label broke the walk-away over two lines. Unwrapped, the
                 buttons shrink toward their 64px floor and spend some of their
                 side padding instead; the row stays one 32px line. */}
-            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && !padHalfSigned && (
+            {padSigning !== "writeRule" && padSigning !== "keyAbsent" && padSigning !== "keyGone" && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)", whiteSpace: "nowrap" }}>
               {!firstConnection && (bundle.records > 0 || bundle.severed === true) && (
                 <button

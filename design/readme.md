@@ -15245,13 +15245,9 @@ and `ComposeCrop`). An address of the web that names no page is
   `pageNotFound` with its `header`, `header.back`, `absence` and
   `absence.title`.
 
-#### What is half signed, unread, or without its key
+#### What is unread, or without its key
 
-An opinion, a walk-back or a vouch signed once on a device whose approval
-never left holds back the next one toward the same target: the pad asks
-`Sign it` or `Drop it` first (`PadFailed`, `moment` = `half-signed` and
-`half-signed-walk-back`), and its row on `DidntSign` carries `Drop it`
-(`rows` = `drop-it`). A removed thing's mark reads a neutral `Removed` where
+A removed thing's mark reads a neutral `Removed` where
 the app cannot tell who removed it (`LadderStates`, `remover` = `unknown`;
 `ProfileComments`, `comments` = `unknown`). The frozen screen on a device
 without the key says so in one line (`AccountFrozen`, `gate` = `no-key` and
@@ -15263,11 +15259,10 @@ draws it there. A next page that did not come ends `Saved`, `History`,
 `CitedBy` and `PostOpinions` sheets say a failed read in their rows' place
 (`load`). `CommentEdit` draws the edit opened somewhere else (`opened`).
 Backlog 445 to 447 are filed. (jakob 2026-12-28, M, B, C, D, E, X7, X10 and
-W, and the half-signed act.)
+W.)
 
 - **Registry:** nothing lost; 276 boards, 11094 board-paths, 2737 distinct
-  paths, 720 rule entries. Added: `unfinished`, `drop` and `finish` under
-  `feed.card.actionRow.stance.pad`; `didntSign.unsigned.drop`;
+  paths, 720 rule entries. Added:
   `frozen.keyAbsent`; `moreFault` and its `retry` under `saved`, `history`,
   `yourTags` and `explore`; `loading`, `fault` and `fault.retry` under
   `postDetail.citedBySheet` and `postDetail.opinionsSheet`; and

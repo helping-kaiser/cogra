@@ -47,26 +47,14 @@
    it signs: the way out reads `Close` and the knob does not move. `Retry` first asks the server what became of the attempt,
    then finishes as taken or signs the same pick again.
 
-   `half-signed` AND `half-signed-walk-back` ARE THE PAD OPENED LATER ON A
-   TARGET THAT STILL HAS ONE (jakob 2026-12-28, answers 143: "we ask the user
-   if they want to retry or drop it"): an act of the reader toward this target
-   was signed once on this device and its approval was never sent. No new
-   opinion, walk-back or vouch goes over it, so a notice stands where the
-   landing line and the commit row stand, `PadWriteRule`'s place, naming the
-   act, over `Drop it` and `Sign it`. The pick stands at the pad's own
-   default. `Sign it` asks the same signing again; `Drop it` lets the act go
-   without a word and the pad is the ordinary pad. A vouch's notice reads
-   `vouch`. The other moments are the pad still open after its own press,
-   where a changed pick lets the failed one go with no second notice.
-
    REGISTERED under the `feed` prefix (round 48, seam 320-16), named as
    `PadStanding` names the same pad over the same feed: the band, its
    `filterTrigger`, the bottom bar, and the post `card` keyed by its id in
-   each of the seven `moment` copies, its open pad `card.actionRow.stance.pad.*`.
+   each of the five `moment` copies, its open pad `card.actionRow.stance.pad.*`.
    The wash stays unnamed. */
 export const NODE = "feed";
-export const PROPS = { moment: { editor: "enum", options: ["failed", "no-word-back", "pressed", "setting", "closed", "half-signed", "half-signed-walk-back"], default: "failed" } };
-export const VALS = `failedShown: this.props.moment === "failed" ? "block" : "none", noWordBackShown: this.props.moment === "no-word-back" ? "block" : "none", pressedShown: this.props.moment === "pressed" ? "block" : "none", settingShown: this.props.moment === "setting" ? "block" : "none", closedShown: this.props.moment === "closed" ? "block" : "none", halfSignedShown: this.props.moment === "half-signed" ? "block" : "none", halfSignedWalkBackShown: this.props.moment === "half-signed-walk-back" ? "block" : "none", washShown: this.props.moment === "closed" ? "none" : "block"`;
+export const PROPS = { moment: { editor: "enum", options: ["failed", "no-word-back", "pressed", "setting", "closed"], default: "failed" } };
+export const VALS = `failedShown: this.props.moment === "failed" ? "block" : "none", noWordBackShown: this.props.moment === "no-word-back" ? "block" : "none", pressedShown: this.props.moment === "pressed" ? "block" : "none", settingShown: this.props.moment === "setting" ? "block" : "none", closedShown: this.props.moment === "closed" ? "block" : "none", washShown: this.props.moment === "closed" ? "none" : "block"`;
 
 const PULLED_BACK = { pDirected: -0.55, pInterest: -0.15 };
 
@@ -89,12 +77,6 @@ export function Screen() {
         </div>
         <div style={{ display: "{{closedShown}}" }} data-node-chip="moment" data-node-key="closed">
           <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceSigning="busy" node="card" />
-        </div>
-        <div style={{ display: "{{halfSignedShown}}" }} data-node-chip="moment" data-node-key="half-signed">
-          <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceOpen stancePadInset={80} stanceDefaultPick={{ pDirected: 0.1, pInterest: 0.1 }} stanceSigning="halfOpinion" node="card" />
-        </div>
-        <div style={{ display: "{{halfSignedWalkBackShown}}" }} data-node-chip="moment" data-node-key="half-signed-walk-back">
-          <PostCard {...ADA_POST} bundle={mkBundle(1, 1)} stanceOpen stancePadInset={80} stanceDefaultPick={{ pDirected: 0.1, pInterest: 0.1 }} stanceSigning="halfWalkBack" node="card" />
         </div>
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
