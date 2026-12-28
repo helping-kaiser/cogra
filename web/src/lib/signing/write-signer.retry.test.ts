@@ -101,6 +101,9 @@ function refusal(code: UserError["code"], message: string) {
   return { __typename: "UserError" as const, code, message, field: null };
 }
 
+/** Counts across every host: a staged write's id is never given twice (staged_writes.id is a UUID). */
+let nextStagedId = 1;
+
 /**
  * The backend's half: staged rows, the submit/seal/approve legs, and the
  * prepare rules of each kind. Faults are injected per staged id, one shot.
@@ -113,7 +116,6 @@ class Host {
   prepares = 0;
   /** staged_writes seq: author-local, allocated per prepare (prepare.rs `allocate_seq`). */
   private seq = 10n;
-  private nextId = 1;
   /** Ids whose next ApproveActs dies on the wire (the server never sees it). */
   readonly approveFault = new Set<string>();
   /** Ids whose next ApproveActs the server ACCEPTS, but whose answer is lost. */
@@ -147,7 +149,7 @@ class Host {
   }
 
   stage(family: Family, target: string, body: StructuralBody, chained = false): StagedWriteView {
-    const id = `sw-${this.nextId++}`;
+    const id = `sw-${nextStagedId++}`;
     const proposal = new Proposal(body, new Uint8Array(), []);
     this.rows.set(id, {
       id,
@@ -859,13 +861,238 @@ describe("Retry after a parked signing, then Resume", () => {
   const neverLeft = (results: readonly WriteResult[]) =>
     results.map((r) => ("approvalNeverLeft" in r ? r.approvalNeverLeft : undefined));
 
-  it("a fault in the first step answers failed and says the approval never left", async () => {
-    const prepared = preparePost(host);
+  /** A gesture's prepare, which these tests always expect to stage. */
+  function staged(prepared: Prepared) {
     if (prepared.kind !== "staged") throw new Error("must stage");
-    for (const w of prepared.writes) host.submitFault.add(w.id);
+    return prepared;
+  }
+  const idsOf = (prepared: { writes: readonly StagedWriteView[] }) => prepared.writes.map((w) => w.id);
+
+  /** A signer over the same custody and host, with its own timer or guard. */
+  const anotherSigner = (over: { sleep?: () => Promise<void>; guard?: AuthGuard }) =>
+    createWriteSigner({
+      client,
+      guard: over.guard ?? passthroughGuard,
+      store,
+      carried: createCarriedExpectationStore({ activeAccountId: () => "acct-1" }),
+      sleep: over.sleep ?? (() => Promise.resolve()),
+    });
+
+  it("a fault in the first step answers failed and says the approval never left", async () => {
+    const prepared = staged(preparePost(host));
+    idsOf(prepared).forEach((id) => host.submitFault.add(id));
     const results = await signer.sign(prepared.writes, prepared.expected);
     expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
     expect(neverLeft(results)).toEqual([true, true]);
+  });
+
+  it("a fault in the approval call answers failed and never says the approval did not leave", async () => {
+    const prepared = staged(preparePost(host));
+    approveDies(idsOf(prepared));
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(results)).toEqual([undefined, undefined]);
+  });
+
+  it("an approval the server took, its answer lost, is never said not to have left", async () => {
+    const prepared = staged(preparePost(host));
+    host.approveAnswerLost.add(prepared.writes[0].id);
+    host.approveAnswerLost.add(prepared.writes[1].id);
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(host.approvals).toHaveLength(2);
+    expect(neverLeft(results)).toEqual([undefined, undefined]);
+  });
+
+  it("each write of a batch says its own: the first one's approval left, the second failed before its own", async () => {
+    const prepared = staged(preparePost(host));
+    host.approveFault.add(prepared.writes[0].id);
+    host.submitFault.add(prepared.writes[1].id);
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(results)).toEqual([undefined, true]);
+  });
+
+  it("a fault in the seal read, before any approval, says the approval never left", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.slowSeal.add(id);
+    host.readFault.add(id);
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([true]);
+  });
+
+  it.each(["APPROVAL_UNCONFIRMED", "RELAYING"] as const)(
+    "a seal read that answers %s has seen an approval: a later fault does not say none left",
+    async (state) => {
+      const prepared = staged(prepareReply(host));
+      const [id] = idsOf(prepared);
+      host.slowSeal.add(id);
+      let reads = 0;
+      const watched = anotherSigner({
+        // Another tab of this browser got there while this one waits.
+        sleep: async () => {
+          reads += 1;
+          if (reads === 1) {
+            host.row(id).state = state;
+            host.row(id).verifiedAct = null;
+          } else {
+            host.readFault.add(id);
+          }
+        },
+      });
+      const results = await watched.sign(prepared.writes, prepared.expected);
+      expect(results.map((r) => r.kind)).toEqual(["failed"]);
+      expect(reads).toBe(2);
+      expect(neverLeft(results)).toEqual([undefined]);
+    },
+  );
+
+  it("a write that vanished during the seal wait is not known to be unapproved", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.slowSeal.add(id);
+    const watched = anotherSigner({ sleep: async () => void host.rows.delete(id) });
+    const results = await watched.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("resume of a write the server still awaits the first signature for: a first-step fault says the approval never left", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.submitFault.add(id);
+    await signer.sign(prepared.writes, prepared.expected);
+    host.submitFault.add(id);
+    const results = await signer.resume();
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([true]);
+  });
+
+  it("resume of a write still being sealed: a fault in the seal read says the approval never left", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.slowSeal.add(id);
+    expect((await signer.sign(prepared.writes, prepared.expected)).map((r) => r.kind)).toEqual(["awaitingSeal"]);
+    const watched = anotherSigner({ sleep: async () => void host.readFault.add(id) });
+    const results = await watched.resume();
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([true]);
+  });
+
+  it("resume after an approval that left never says it did not, wherever the second pass fails", async () => {
+    const [id] = await parkAtApproval(prepareReply);
+    // Its own approval call dies again.
+    host.approveFault.add(id);
+    const again = await signer.resume();
+    // The read back of the write dies.
+    host.readFault.add(id);
+    const unread = await signer.resume();
+    // The key check dies, before the write is read at all.
+    server.use(gqlLink.query("Me", () => HttpResponse.error()));
+    const unchecked = await signer.resume();
+    for (const results of [again, unread, unchecked]) {
+      expect(results.map((r) => r.kind)).toEqual(["failed"]);
+      expect(neverLeft(results)).toEqual([undefined]);
+    }
+  });
+
+  it("resume of a write an earlier page left awaiting its approval: a fault before this pass's approval is not said to be before every one", async () => {
+    // Sealed and unapproved as the server knows it, the material kept: an
+    // earlier page may have sent an approval that never arrived. Nothing in
+    // this page's memory says so.
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.slowSeal.add(id);
+    await signer.sign(prepared.writes, prepared.expected);
+    host.releaseSeals();
+    server.use(gqlLink.query("HostPublicKey", () => HttpResponse.error()));
+    const results = await signer.resume();
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(host.approvals).toEqual([]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("signAgain: a write that failed its first step twice never left, one whose approval left is not said to have stayed", async () => {
+    const prepared = staged(preparePost(host));
+    const ids = idsOf(prepared);
+    host.approveFault.add(ids[0]);
+    host.submitFault.add(ids[1]);
+    await signer.sign(prepared.writes, prepared.expected);
+    host.approveFault.add(ids[0]);
+    host.submitFault.add(ids[1]);
+    const again = await signer.signAgain!(ids, prepared.expected);
+    expect(again.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(again)).toEqual([undefined, true]);
+    // The key check dies: each write still says what the read back proved.
+    server.use(gqlLink.query("Me", () => HttpResponse.error()));
+    const unchecked = await signer.signAgain!(ids, prepared.expected);
+    expect(unchecked.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(unchecked)).toEqual([undefined, true]);
+  });
+
+  it("signAgain over a batch not read whole: the unread write says nothing, a read one says what its state proves", async () => {
+    const prepared = staged(preparePost(host));
+    const ids = idsOf(prepared);
+    ids.forEach((id) => host.submitFault.add(id));
+    await signer.sign(prepared.writes, prepared.expected);
+    host.readFault.add(ids[0]);
+    const results = await signer.signAgain!(ids, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed", "failed"]);
+    expect(neverLeft(results)).toEqual([undefined, true]);
+  });
+
+  it("a view signed a second time proves nothing: what happened since it was read is not in it", async () => {
+    const prepared = staged(prepareReply(host));
+    host.approveAnswerLost.add(prepared.writes[0].id);
+    await signer.sign(prepared.writes, prepared.expected);
+    expect(host.approvals).toHaveLength(1);
+    // The same view still reads AWAITING_PRE_SIGN; the act is on its way.
+    server.use(gqlLink.query("Me", () => HttpResponse.error()));
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("a view signed a second time proves nothing even where this page sent no approval", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.submitFault.add(id);
+    await signer.sign(prepared.writes, prepared.expected);
+    // Between the two, another tab may have resumed the parked material.
+    host.submitFault.add(id);
+    const results = await signer.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("an approval a Resume sent while the first signing still waited on its own first step is seen by both", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    host.approveAnswerLost.add(id);
+    let calls = 0;
+    let resumed: WriteResult[] = [];
+    const overtaken = anotherSigner({
+      guard: {
+        ...passthroughGuard,
+        run: async (block) => {
+          calls += 1;
+          // The first call reads the account; the second is the submit, whose
+          // answer never comes. The material is saved by then, so Resume runs
+          // the whole handshake past it.
+          if (calls !== 2) return block();
+          resumed = await signer.resume();
+          return { kind: "failed", cause: new Error("no answer") };
+        },
+      },
+    });
+    const results = await overtaken.sign(prepared.writes, prepared.expected);
+    expect(calls).toBe(2);
+    expect(host.approvals).toEqual([id]);
+    expect(neverLeft(resumed)).toEqual([undefined]);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
   });
 
   it("signAgain over a batch not read whole signs nothing and spends nothing", async () => {
