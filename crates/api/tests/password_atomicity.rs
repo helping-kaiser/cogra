@@ -224,18 +224,18 @@ async fn a_change_whose_session_step_fails_keeps_the_old_password(pool: PgPool) 
     assert!(log_in(&rig, NEW_PASSWORD).await.is_some());
 }
 
-/// Returns once some connection to the test's database waits for a lock,
-/// or after ten seconds; the assertions then judge what happened.
-async fn until_a_lock_is_waited_for(pool: &PgPool) {
-    for _ in 0..200 {
-        let waiting: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+/// Returns once `count` connections to the test's database wait for a lock,
+/// or after twenty seconds; the assertions then judge what happened.
+async fn until_locks_are_waited_for(pool: &PgPool, count: i64) {
+    for _ in 0..400 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
         )
         .fetch_one(pool)
         .await
         .expect("activity");
-        if waiting {
+        if waiting >= count {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -264,7 +264,7 @@ async fn a_reset_meeting_a_deletion_is_refused_without_a_fault(pool: PgPool) {
             .expect("holds the credentials row")
     );
     let deleting = async {
-        until_a_lock_is_waited_for(&pool).await;
+        until_locks_are_waited_for(&pool, 1).await;
         sqlx::query("DELETE FROM auth_password_resets WHERE user_id = $1")
             .bind(user)
             .execute(&mut *deletion)
@@ -282,4 +282,65 @@ async fn a_reset_meeting_a_deletion_is_refused_without_a_fault(pool: PgPool) {
     );
     assert!(log_in(&rig, NEW_PASSWORD).await.is_none());
     assert!(log_in(&rig, MEMBER_PASSWORD).await.is_some());
+}
+
+/// The account's deletion executes while its password changes. The
+/// interleaving is forced: the test holds the deletion's own row, so the
+/// real claim takes the account and stops there; the change then arrives,
+/// queues behind the claim, and goes on once the claim has emptied the
+/// credentials.
+///
+/// A password change that finds its account deleted writes nothing and answers as a signed-out session.
+/// ´claim:auth:a-change-meeting-a-deletion-writes-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_change_meeting_a_deletion_leaves_the_credentials_empty(pool: PgPool) {
+    let rig = rig(pool.clone());
+    let (user, _) = rig.seed_member("alice", EMAIL).await;
+    let access = log_in(&rig, MEMBER_PASSWORD).await.expect("logs in");
+    let set_at = password_set_at(&pool, user).await;
+    sqlx::query(
+        "INSERT INTO auth_account_deletions
+             (user_id, deletion_token_hash, token_expires_at, confirmed_at, scheduled_for)
+         VALUES ($1, '\\x01', NOW(), NOW() - INTERVAL '7 days', NOW() - INTERVAL '1 second')",
+    )
+    .bind(user)
+    .execute(&pool)
+    .await
+    .expect("a deletion is due");
+
+    let mut held = pool.begin().await.expect("tx");
+    sqlx::query("SELECT 1 FROM auth_account_deletions WHERE user_id = $1 FOR UPDATE")
+        .bind(user)
+        .execute(&mut *held)
+        .await
+        .expect("holds the deletion's row");
+    let changing = async {
+        until_locks_are_waited_for(&pool, 1).await;
+        change_password(&rig, &access).await
+    };
+    let releasing = async {
+        until_locks_are_waited_for(&pool, 2).await;
+        held.commit().await.expect("lets the deletion go on");
+    };
+    let (claimed, answer, ()) = tokio::join!(
+        postgres_store::deletion::claim(&pool, user),
+        changing,
+        releasing
+    );
+    assert!(claimed.expect("claim").is_some(), "the deletion executed");
+
+    let empty: bool = sqlx::query_scalar(
+        "SELECT password_hash IS NULL FROM user_credentials WHERE actor_id = $1",
+    )
+    .bind(user)
+    .fetch_one(&pool)
+    .await
+    .expect("the credentials row stays");
+    assert!(empty, "the emptied credentials got a password again");
+    assert_eq!(password_set_at(&pool, user).await, set_at);
+    assert_eq!(
+        rig::transport_code(&answer),
+        Some("UNAUTHENTICATED"),
+        "{answer}"
+    );
 }
