@@ -113,15 +113,14 @@ export async function encodeProfilePicture(picked: {
  * `signal` ends the request; what this then answers is nobody's to read.
  *
  * `theirs` is asked before each sending, the replay after a refreshed session
- * included: a picture is never sent as another account than the one whose it
- * is, and reads as one that did not go up.
+ * included; a picture it stops reads as one that did not go up.
  */
 export async function uploadEncodedPicture(
   client: ApolloClient,
   guard: AuthGuard,
   encoded: EncodedPicture,
+  theirs: () => boolean,
   signal?: AbortSignal,
-  theirs: () => boolean = () => true,
 ): Promise<PictureUpload> {
   const result = await guard.run(() => sentAsTheirs(theirs, () => uploadMedia(client, { blob: encoded.blob }, signal)));
   if (result.kind === "success") {

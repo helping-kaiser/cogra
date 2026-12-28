@@ -171,7 +171,7 @@ export function AvatarFlowScreen({
     [],
   );
   const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
-  /** Where the opener's profile stands; no answer where another account was active for any of it. */
+  /** Where the opener's profile stands; no answer where another account was active for any of it, or the flow is gone. */
   const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
     const account = holdAccount();
     const unread = { kind: "failed", cause: new Error("the profile is another account's") } as const;
@@ -304,7 +304,7 @@ export function AvatarFlowScreen({
     const theirs = () => opener && account.still();
     const mine: Upload = {
       by: opened.current?.owner ?? null,
-      answer: uploadEncodedPicture(client, guard, bytes, abort.signal, theirs)
+      answer: uploadEncodedPicture(client, guard, bytes, theirs, abort.signal)
         .then((answer) => (theirs() ? answer : PICTURE_NOT_UP))
         .finally(() => account.release()),
       abort,

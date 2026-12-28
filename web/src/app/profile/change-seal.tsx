@@ -163,7 +163,7 @@ export function ChangeSeal({
   stillTheirs: () => boolean;
   /**
    * A press stands from here on, and what it waits on is the change's; false
-   * once the seal refused it, in the same turn, and that is the screen's again.
+   * once the seal refused it, and that is the screen's again.
    */
   onPress?: (stands: boolean) => void;
   /** One signing of the change; it tells the store its upload and its prepare as they answer. */

@@ -573,7 +573,7 @@ export function ProfileEditScreen({
         .then((encoded) => {
           if (encoded.kind !== "encoded") return encoded;
           if (pictureUpload.current === mine) mine.encoded = encoded;
-          return uploadEncodedPicture(client, guard, encoded, abort.signal, theirs);
+          return uploadEncodedPicture(client, guard, encoded, theirs, abort.signal);
         })
         .finally(() => account.release()),
       abort,
