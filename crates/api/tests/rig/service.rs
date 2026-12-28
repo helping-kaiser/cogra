@@ -160,13 +160,10 @@ impl ServiceRig {
             .expect("reads epochs");
         let mut promoted = Vec::new();
         for package in &packages {
-            mirror::ingest_epoch(&self.pool, package)
-                .await
-                .expect("mirrors");
             promoted.extend(
-                staged::promote_landed(&self.pool, package.epoch)
+                mirror::ingest_epoch(&self.pool, package)
                     .await
-                    .expect("promotes"),
+                    .expect("mirrors"),
             );
         }
         promoted

@@ -1,8 +1,8 @@
 //! An ingested epoch and the landed mark of its staged writes
-//! (data-model.md "Staged writes"): whatever stops a pass, and whenever a
-//! reader looks, an act counts once — through its staged row until the
-//! mirror holds it, through the mirror from then on — and a write the
-//! mark missed is landed by the next pass.
+//! (data-model.md "Staged writes"): wherever a pass stops, an act counts
+//! through its staged row until the mirror holds it and through the mirror
+//! from then on, never through both, and a write the mark missed is landed
+//! by the next pass.
 
 use std::time::{Duration, Instant};
 
