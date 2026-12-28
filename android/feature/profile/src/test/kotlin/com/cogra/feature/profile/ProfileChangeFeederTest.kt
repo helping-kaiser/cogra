@@ -169,6 +169,16 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(profiles.prepareCalls).isEqualTo(1)
     }
 
+    /** Its approval never left: a plain failure, asked after as one, never no word back (NetworkError.md:11). */
+    @Test
+    fun signAfreshThatNeverLeftTheDeviceIsUnansweredNeverNoWordBack() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("no answer"))
+        writes.readsUnanswered = true
+        val edit = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+        assertThat(feeder.signAfresh(edit, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.UNANSWERED)
+        assertThat(writes.approves).isEmpty()
+    }
+
     @Test
     fun signAfreshWithTheAssetKeptNeverUploadsAgainAndIsTaken() = runTest(dispatcher) {
         val row = rowOf(DidntSignRetry.Unstaged(pictureKept(asset = true).content()))

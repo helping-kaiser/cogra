@@ -165,6 +165,9 @@ abstract class ProfileEditHarness {
     /** Every entry of the account, in-flight ones included. */
     protected suspend fun entriesOf(account: String = TEST_PROFILE_ID) = didntSignStore.entries(account)
 
+    /** The device itself has no network at all, as its system says. */
+    protected var noNetwork = false
+
     protected fun viewModel() = ProfileEditViewModel(
         profiles,
         media,

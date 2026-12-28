@@ -121,9 +121,16 @@ abstract class AvatarFlowHarness {
             if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
             readAnswers.removeFirstOrNull()?.let { return it }
             if (!askedAsOwner()) return Outcome.Success(null)
-            return sealer.stagedWrite(id)
+            val held = sealer.stagedWrite(id)
+            return if (held == Outcome.Success(null)) Outcome.Success(unsubmitted[id]) else held
         }
     }
+
+    /** The prepared writes no submit reached, as the server serves them; empty unless [servesUnsubmitted]. */
+    private val unsubmitted = mutableMapOf<String, StagedWriteView>()
+
+    /** A write prepared and never submitted reads back as awaiting its pre-signature. */
+    protected var servesUnsubmitted = false
 
     protected val profiles = ScriptedProfiles(
         sealer,
@@ -134,7 +141,14 @@ abstract class AvatarFlowHarness {
             bio = "Old bio",
             websiteUrl = "https://example.test",
         ),
-    )
+    ) { prepared ->
+        if (servesUnsubmitted) {
+            prepared.forEach {
+                unsubmitted[it.id] =
+                    StagedWriteView(it.id, WriteState.AWAITING_PRE_SIGN, it.family, it.canonicalProposal, null, null)
+            }
+        }
+    }
     protected val media = ScriptedMedia()
     protected val processor = ScriptedProcessor()
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
@@ -142,6 +156,9 @@ abstract class AvatarFlowHarness {
     protected val didntSignStore = InMemoryDidntSignStore()
     protected val rows = DidntSignRows(didntSignStore, writes)
     protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
+
+    /** The device itself has no network at all, as its system says. */
+    protected var noNetwork = false
 
     protected fun viewModel(custody: IdentityStore = identity) = AvatarFlowViewModel(
         profiles,

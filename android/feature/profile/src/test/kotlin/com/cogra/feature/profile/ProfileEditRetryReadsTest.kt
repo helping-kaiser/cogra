@@ -155,13 +155,12 @@ class ProfileEditRetryReadsTest : ProfileEditHarness() {
     /** Closed on its first press, nothing approved at the first read; the second is a guest's. */
     @Test
     fun aClosedFirstPressAskedAfterAsAGuestKeepsItsRow() = runTest(dispatcher) {
-        writes.submitGate = CompletableDeferred()
-        writes.submitOutcome = Outcome.Failed(IOException("the answer was lost"))
-        val vm = pressed()
+        writes.approveGate = CompletableDeferred()
+        val vm = pressed(ScriptedApproval.lost(WriteState.AWAITING_APPROVAL))
         vm.seal.onLeave()
         settle()
         writes.onRead = { if (it == 2) switchTo(null) }
-        writes.submitGate?.complete(Unit)
+        writes.approveGate?.complete(Unit)
         settle()
         assertThat(writes.reads).hasSize(2)
         theRowIsKeptAndNoCardStands()
