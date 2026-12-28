@@ -8,6 +8,7 @@ package com.cogra.feature.stance.kept
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,6 +20,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import com.cogra.core.designsystem.v2.atom.SEAL_BUG_TITLE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_REPORT
+import com.cogra.core.designsystem.v2.atom.SEAL_TRY_AGAIN
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.KeptPick
 import com.cogra.domain.stance.KeptPreview
@@ -153,6 +159,25 @@ class KeptPicksScreenTest {
         compose.onNodeWithTag("keptPicksSeal.foot.back").assertTextEquals(KEPT_BACK)
     }
 
+    /** KeptPicksReview.md:17, KeptPicksSeal.md:17: the platform's mark wraps and the row grows, never cut. */
+    @Test
+    fun review17_seal17_thePlatformsMarkIsNeverCut() {
+        val mark = "Removed under the platform's rules"
+        val gone = row("post-3", KeptPreview(StanceKind.POST, "A post", removed = mark), StancePair(0.2, 0.2))
+        val state = mutableStateOf(review.copy(rows = listOf(gone)))
+        compose.setContent { KeptPicksScreen(state.value, KeptPicksActions()) }
+        assertThat(maxLinesOf(mark)).isEqualTo(Int.MAX_VALUE)
+        state.value = seal.copy(rows = listOf(gone))
+        assertThat(maxLinesOf(mark)).isEqualTo(Int.MAX_VALUE)
+    }
+
+    private fun maxLinesOf(text: String): Int {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().layoutInput.maxLines
+    }
+
     @Test
     fun seal7_aPickOnATopicReadsFeelingWithItsHash() {
         render(seal)
@@ -201,18 +226,26 @@ class KeptPicksScreenTest {
     fun seal37_theBugNoticeOffersTryAgainReportAndNotNow() {
         var reports = 0
         render(seal.copy(fault = KeptSealFault.BUG), KeptPicksActions(onReport = { reports += 1 }))
-        compose.onNodeWithText(KEPT_BUG_TITLE).assertExists()
-        compose.onNodeWithText(KEPT_TRY_AGAIN).assertExists()
+        compose.onNodeWithText(SEAL_BUG_TITLE).assertExists()
+        compose.onNodeWithText(SEAL_TRY_AGAIN).assertExists()
         compose.onNodeWithText(KEPT_NOT_NOW).assertExists()
         // Report a problem opens the report page (ReportProblem.md:3).
-        compose.onNodeWithTag("kept_picks_seal_report").assertTextEquals(KEPT_REPORT).performScrollTo().performClick()
+        compose.onNodeWithTag("kept_picks_seal_report").assertTextEquals(SEAL_REPORT).performScrollTo().performClick()
         assertThat(reports).isEqualTo(1)
     }
 
     @Test
     fun seal29_noAnswerPutsTheFaultLineAboveAnOutlinedRetry() {
         render(seal.copy(fault = KeptSealFault.OFFLINE))
-        compose.onNodeWithText(KEPT_OFFLINE_LINE).assertExists()
+        compose.onNodeWithText(SEAL_OFFLINE_LINE).assertExists()
+        compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_RETRY)
+    }
+
+    // NetworkError.md:37-41.
+    @Test
+    fun anAnsweredRefusalPutsItsOwnLineAboveAnOutlinedRetry() {
+        render(seal.copy(fault = KeptSealFault.NOT_THROUGH))
+        compose.onNodeWithTag("kept_picks_seal_fault").assertTextEquals("That didn't go through. Try again.")
         compose.onNodeWithTag("keptPicksSeal.foot.sign").assertTextEquals(KEPT_RETRY)
     }
 

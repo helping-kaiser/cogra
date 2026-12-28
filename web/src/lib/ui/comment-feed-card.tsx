@@ -61,7 +61,8 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useComfortLine } from "@/lib/saved/comfort-line";
 import { RemovalLine } from "@/lib/removal/removal-line";
-import { REMOVED_BY_AUTHOR, postTitle } from "@/lib/saved/row-content";
+import { postTitle } from "@/lib/content/naming";
+import { REMOVED_BY_AUTHOR, REMOVED_UNDER_RULES } from "@/lib/content/removal";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
@@ -91,13 +92,11 @@ import { JoinPrompt } from "./join-prompt";
 import { mentionsInText, nameInLine } from "./names";
 import { NodeMark } from "./node-mark";
 import { PendingMarker } from "./pending-marker";
+import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
   BodyRegion,
   PostMedia,
-  bodyIsSensitive,
   hasMedia,
-  payloadIsRedacted,
-  removalReason,
   removalWhen,
   sensitiveSignature,
 } from "./post-media";
@@ -138,7 +137,8 @@ const REFS_SHEET: DataNode = { path: "postDetail.refsSheet" };
 
 const REMOVED_LINE: Record<RemovalReason, string> = {
   author: REMOVED_BY_AUTHOR,
-  platform: "Removed under the platform's rules",
+  platform: REMOVED_UNDER_RULES,
+  cogra: REMOVED_UNDER_RULES,
 };
 
 type Moderated = { readonly value?: string | null; readonly status: string } | null | undefined;
@@ -208,8 +208,8 @@ export function headRowOf(target: CommentTargetView): HeadRow {
   if (target.__typename === "Comment") {
     // A removed comment keeps its row: its author's handle over the removal
     // mark's line where its words were, the tile empty, never its words
-    // (FeedCommentShapes.md:23; a passed proposal's removal the platform's
-    // line, seam 546).
+    // (FeedCommentShapes.md:25; the platform's line where a passed proposal or
+    // CoGra removed it, :27).
     if (
       (target.removal !== null && target.removal !== undefined) ||
       target.content?.status === "REDACTED"
@@ -450,6 +450,7 @@ export function CommentFeedCard({
       comment: whole,
       parentId: target.__typename === "Comment" ? target.id : null,
       postId: editThread,
+      threadFrom: from,
       targetLabel: head?.kind === "post" ? head.title : (head?.label ?? "this post"),
       onLeave: () => {},
       onSigned: () =>
@@ -635,6 +636,7 @@ export function CommentFeedCard({
                 open
                 onClose={() => setCitedBy(null)}
                 artifacts={citedBy.artifacts}
+                from={from}
                 testId={`${testId}-cited-by-sheet`}
               />
             )}
@@ -745,6 +747,7 @@ export function CommentFeedCard({
             failed={cited.failed}
             onRetry={cited.retry}
             from={from}
+            citedPostFrom={from}
             here={tagHere}
             testId={`${testId}-refs-sheet`}
           />

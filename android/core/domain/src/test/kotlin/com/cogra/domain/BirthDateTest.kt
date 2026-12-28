@@ -38,13 +38,13 @@ class BirthDateTest {
 
     @Test
     fun aDateOneDayMoreThanAHundredAndTwentyYearsBackNamesNone() {
-        // Join.md:143.
+        // Join.md:137.
         assertThat(BirthDate("22", "12", "1906").iso(TODAY)).isNull()
     }
 
     @Test
     fun onALeapDayTheDayBeforeTheLineNamesNoDate() {
-        // Join.md:143: 28 February 1900 is a day more than 120 years before 29 February 2020.
+        // Join.md:137: 28 February 1900 is a day more than 120 years before 29 February 2020.
         val leapDay = LocalDate.of(2020, 2, 29)
         assertThat(BirthDate("1", "3", "1900").iso(leapDay)).isEqualTo("1900-03-01")
         assertThat(BirthDate("28", "2", "1900").iso(leapDay)).isNull()

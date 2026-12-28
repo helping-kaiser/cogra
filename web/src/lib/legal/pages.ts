@@ -8,6 +8,8 @@
 // API, the arrow opens the page its address names, with that page's own origin,
 // or the root where it names none.
 
+import { joinLayerOf } from "@/lib/onboarding/join-origin";
+
 export type LegalPage = "terms" | "privacy" | "imprint";
 
 const PAGES: readonly LegalPage[] = ["terms", "privacy", "imprint"];
@@ -36,15 +38,31 @@ export function legalTargetOf(href: string): { readonly page: LegalPage; readonl
   return page === null ? null : { page, section: url.hash === "" ? null : url.hash.slice(1) };
 }
 
+/** The join form an address names as the page's own opener; null for any other door. */
+const joinFormOf = (params: { get(name: string): string | null }): string | null =>
+  joinLayerOf({ from: params.get("from"), invite: params.get("invite"), door: params.get("door") });
+
+/**
+ * The join form the trip through the legal pages began at, opened from it or by
+ * way of other legal pages (Join.md:145); null for a trip that began elsewhere.
+ */
+export function joinTripOf(params: { get(name: string): string | null }): string | null {
+  if (pageNamed(params.get("from")) === null) return joinFormOf(params);
+  return joinFormOf(new URLSearchParams(params.get("opener") ?? ""));
+}
+
 /**
  * The address of a legal page opened from another. It names its opener, and the
- * opener's own origin for a return by address; an opener that was itself opened
- * from a legal page carries none, so an address never grows.
+ * opener's own origin for a return by address. An opener that was itself opened
+ * from a legal page hands on the join form its trip began at and nothing else,
+ * so an address never grows.
  */
 export function legalHref(page: LegalPage, opener: LegalPage, search: string): string {
   const own = new URLSearchParams(search);
   const params = new URLSearchParams({ from: opener });
-  if (pageNamed(own.get("from")) === null && own.size > 0) params.set("opener", own.toString());
+  const origin =
+    pageNamed(own.get("from")) === null ? own.toString() : joinTripOf(own) === null ? "" : (own.get("opener") ?? "");
+  if (origin !== "") params.set("opener", origin);
   return `/${page}?${params}`;
 }
 

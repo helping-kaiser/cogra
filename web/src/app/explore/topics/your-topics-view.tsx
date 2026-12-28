@@ -40,6 +40,7 @@ import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
 import { TransportError } from "@/lib/ui/transport-error";
+import { MoreFault } from "@/lib/ui2/more-fault";
 import { ReferenceRow } from "@/lib/ui2/reference-row";
 
 /** The page title (copy-voice, *The list is `Your tags`*). */
@@ -47,9 +48,6 @@ export const YOUR_TOPICS_TITLE = "Your tags";
 
 /** The empty list (copy-voice, *The empty list*), verbatim. */
 export const NO_TOPICS_YET = "No tags yet";
-
-/** The load-more fault (design digest item 57). */
-export const COULDNT_LOAD_MORE = "Couldn't load more";
 
 const NODE: DataNode = { path: "yourTags" };
 
@@ -186,13 +184,8 @@ export function YourTopicsView() {
         </div>
       )}
       {moreFailed && (
-        <div className="flex items-center gap-3 px-6 pt-3" role="alert">
-          <span className="text-body-medium text-error" data-testid="your-topics-more-failed">
-            {COULDNT_LOAD_MORE}
-          </span>
-          <Button testId="your-topics-more-retry" variant="text" size="sm" onClick={() => void loadMore()}>
-            Retry
-          </Button>
+        <div className="px-5">
+          <MoreFault testId="your-topics-more-failed" retryTestId="your-topics-more-retry" onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

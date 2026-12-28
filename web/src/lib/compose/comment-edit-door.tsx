@@ -28,6 +28,11 @@ export type CommentEditRequest = {
   readonly parentId: string | null;
   /** The post whose thread it is. */
   readonly postId: string;
+  /**
+   * The origin of the surface the edit was opened on: the post's page an exit
+   * opens names it on its back arrow (PostDetail.md:75).
+   */
+  readonly threadFrom?: string | null;
   /** What the comment is on, for the editor's lede. */
   readonly targetLabel: string;
   /** Back to where the edit was opened, nothing kept. */
@@ -59,10 +64,11 @@ export function CommentEditDoor({
 }: {
   editor: ComponentType<CommentEditRequest>;
   /**
-   * Opens a post's page — the shell's router. Where none is handed in, a
-   * comment removed under its edit only leaves the edit.
+   * Opens a post's page, naming the surface the edit was opened on — the
+   * shell's router. Where none is handed in, a comment removed under its edit
+   * only leaves the edit.
    */
-  openPost?: (postId: string) => void;
+  openPost?: (postId: string, from: string | null) => void;
   children: ReactNode;
 }) {
   const [request, setRequest] = useState<CommentEditAsk | null>(null);
@@ -87,7 +93,7 @@ export function CommentEditDoor({
           onRemoved={() => {
             setRequest(null);
             request.onLeave();
-            openPost?.(request.postId);
+            openPost?.(request.postId, request.threadFrom ?? null);
           }}
         />
       )}

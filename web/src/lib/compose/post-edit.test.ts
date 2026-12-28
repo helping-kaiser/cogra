@@ -9,13 +9,21 @@ import {
   coverRatio,
   isClipBody,
   isMediaBody,
-  postEditInput,
+  postEditInput as inputOf,
   postEditReducer,
   postEditProblem,
+  recordName,
   uploadRatio,
   type PostEditAction,
   type PostEditState,
 } from "./post-edit";
+
+/** What the prepare is sent, for an edit whose pictures are all settled. */
+function postEditInput(state: PostEditState) {
+  const input = inputOf(state);
+  if (input === null) throw new Error("a picture of the edit is not settled");
+  return input;
+}
 
 function kept(id: string, altText = "", extra: Partial<KeptPicture> = {}): EditGallery[number] {
   return {
@@ -185,6 +193,16 @@ describe("the post edit", () => {
     });
   });
 
+  // The row on `Didn't sign` cuts the name itself (DidntSign.jsx), so the name
+  // keeps more than one line holds; past that it says it was cut, for the feed's
+  // card, which wraps.
+  it("names an untitled post by its words, whole until they pass any one line", () => {
+    expect(recordName(base())).toBe("Salt maps");
+    expect(recordName(base({ title: " ", words: "" }))).toBe("The post");
+    expect(recordName(base({ title: "", words: `  ${"tide ".repeat(40)}` }))).toBe("tide ".repeat(40).trim());
+    expect(recordName(base({ title: "", words: "x".repeat(1000) }))).toBe(`${"x".repeat(240)}…`);
+  });
+
   it("holds the sign on a words body past its cap", () => {
     expect(postEditProblem(base({ words: "x".repeat(5001) }))).not.toBeNull();
     expect(postEditProblem(base())).toBeNull();
@@ -241,6 +259,9 @@ describe("the edit's add paths", () => {
 
   it("holds the gallery back until an added picture has landed", () => {
     const grown = run(media(), { type: "addPictures", assets: [framed("a1")], shape: "tall" });
+    // Not ready is no edit at all, never an edit without its pictures: an edit
+    // re-states the whole gallery, so a short one would take pictures away.
+    expect(inputOf(grown)).toBeNull();
     const landed = run(grown, { type: "upload", id: "a1", upload: { kind: "done", mediaId: "m9" } });
     expect(postEditInput(landed).attachments.map((entry) => entry.mediaId)).toEqual(["m1", "m2", "m9"]);
   });

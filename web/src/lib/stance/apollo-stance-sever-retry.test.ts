@@ -342,6 +342,20 @@ describe("the walk-back's Retry asks the same signing again", () => {
       expect(batches).toHaveLength(1);
       expect(signedAgain.map((call) => call.ids)).toEqual([["s-1", "s-2"]]);
     });
+
+    it("a_pick_that_did_not_land_leaves_the_walk_backs_retry_its_own", async () => {
+      const { batches } = host({ held: false });
+      const { writes, signedAgain } = signer([lost, lost]);
+      const { data, retired } = seam(writes);
+
+      await data.sever(POST, SHOWN);
+      expect((await data.commit(POST, PICK)).kind).toBe("failed");
+      await data.sever(POST, SHOWN);
+
+      expect(signedAgain).toEqual([{ ids: ["s-1", "s-2"], expected: WALK_BACK }]);
+      expect(retired).toEqual([]);
+      expect(batches).toHaveLength(1);
+    });
   });
 
   it("a walk-back while another toward the target still signs is an act of its own", async () => {

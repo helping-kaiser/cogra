@@ -31,3 +31,5 @@ ALWAYS feed.dialog.cancel, feed.dialog.show and feed.dialog.always stand one per
 WHEN tap the Show or the face of a comment's veil GIVEN the reader is a member and Always unveil sensitive content is off -> feed.dialog opens over the screen the veil stands on as over a post's veil, feed.dialog.title reading Show sensitive content? AND NEVER the comment unveils before an answer (jakob 2026-12-23, M2)
 
 WHEN press feed.dialog.show GIVEN the dialog rose from a comment's veil -> the dialog closes AND that comment unveils AND NEVER another comment or the post unveils (jakob 2026-12-23, M2)
+
+ALWAYS a comment unveiled by feed.dialog.show or feed.dialog.always stays unveiled for the rest of the session, as a post does (jakob 2026-12-23, answers 137, 12)

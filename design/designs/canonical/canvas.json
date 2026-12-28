@@ -61,7 +61,7 @@
       "x": 0,
       "y": 1060,
       "w": 390,
-      "h": 1088,
+      "h": 1016,
       "page": "entry"
     },
     {
@@ -86,7 +86,7 @@
       "file": "KeyCeremony.dc.html",
       "title": "Your key",
       "x": 0,
-      "y": 2240,
+      "y": 2168,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -322,7 +322,7 @@
       "x": 0,
       "y": 5304,
       "w": 390,
-      "h": 1100,
+      "h": 1028,
       "page": "entry"
     },
     {
@@ -374,7 +374,7 @@
       "file": "ResetNew.dc.html",
       "title": "Set a new password",
       "x": 0,
-      "y": 6496,
+      "y": 6424,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -428,7 +428,7 @@
       "file": "OnboardingSteps.dc.html",
       "title": "Intro · your own steps",
       "x": 0,
-      "y": 7432,
+      "y": 7360,
       "w": 390,
       "h": 844,
       "page": "entry"
@@ -2085,7 +2085,7 @@
       "x": -3320,
       "y": 0,
       "w": 2900,
-      "h": 9189,
+      "h": 8526,
       "page": "entry",
       "title": "Entry · flow map"
     },
@@ -2112,7 +2112,7 @@
       "x": -9990,
       "y": 0,
       "w": 9570,
-      "h": 7637,
+      "h": 7093,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -2121,7 +2121,7 @@
       "x": -980,
       "y": 0,
       "w": 560,
-      "h": 969,
+      "h": 762,
       "page": "money",
       "title": "Money & Wallet · flow map"
     },
@@ -2175,7 +2175,7 @@
       "x": -6510,
       "y": 0,
       "w": 6090,
-      "h": 12553,
+      "h": 12139,
       "page": "profile",
       "title": "Profile · flow map"
     },

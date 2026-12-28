@@ -1,9 +1,11 @@
 package com.cogra.feature.profile
 
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -99,17 +101,40 @@ class ProfileUnreachableTest {
         assertThat(page.shown("profile_not_found")).isFalse()
     }
 
-    // What stands while Retry reads is unruled: the loading indicator alone, as before.
+    // ProfileUnreachable.md:19 — the fault until the read is 200ms late, then Loading… until the answer, no spinner.
     @Test
-    fun theMomentRetryReadsIsAsItWas() {
+    fun theFaultStandsUntilTheRetryIsLateThenLoading() {
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("profile_retry").performClick()
-        compose.waitForIdle()
-        assertThat(page.shown("profile_loading")).isTrue()
+        advance(FRAMES)
+        advance(100)
+        assertThat(page.shown("profile_transport_error")).isTrue()
+        assertThat(page.shown("profile_loading")).isFalse()
+
+        advance(200)
         assertThat(page.shown("profile_transport_error")).isFalse()
-        compose.onNodeWithTag("profile.header.title", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("profile_loading").assertTextEquals("Loading…")
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+        // The header keeps the handle all the while (:5).
+        compose.onNodeWithTag("profile.header.title", useUnmergedTree = true).assertTextEquals("@ada")
+
+        page.settle()
+        advance(100)
+        assertThat(page.shown("profile_transport_error")).isTrue()
+        assertThat(page.shown("profile_loading")).isFalse()
+    }
+
+    /** What was written before the time passes is on its way to the screen when it starts. */
+    private fun advance(millis: Long) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(millis)
+        compose.waitForIdle()
     }
 
     private companion object {
         const val HALF_DP = 0.5f
+
+        /** A few frames: enough for a press to reach the screen, well inside 200ms. */
+        const val FRAMES = 48L
     }
 }

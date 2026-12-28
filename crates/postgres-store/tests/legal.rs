@@ -9,29 +9,11 @@ use postgres_store::legal::{self, Document};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+mod support;
+use support::apply_migrations;
+
 /// The migration under test, by its file name's version.
 const LEGAL_VERSIONS: &str = "20261222150000";
-
-/// Applies every workspace migration whose file name `wanted` selects, in
-/// order, one file to a transaction as sqlx applies them.
-async fn apply_migrations(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .expect("the migrations directory")
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.ends_with(".sql") && wanted(name))
-        .collect();
-    names.sort();
-    for name in names {
-        let text = std::fs::read_to_string(dir.join(&name)).expect("a readable migration");
-        let mut tx = pool.begin().await.expect("begin");
-        sqlx::raw_sql(&text)
-            .execute(&mut *tx)
-            .await
-            .unwrap_or_else(|e| panic!("{name}: {e}"));
-        tx.commit().await.expect("commit");
-    }
-}
 
 /// An account registered at `registered`.
 async fn account(pool: &PgPool, handle: &str, registered: DateTime<Utc>) -> Uuid {

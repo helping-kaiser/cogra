@@ -13,22 +13,14 @@
 //!
 //! Trace convention: every test's doc comment names the clause it traces to.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use cogra_linter::report::{reverse, survey};
-use cogra_linter::{Adoption, Label, Language, OwnerId, Run, SourceFile, check_sources, render};
+use cogra_linter::{Label, Language, OwnerId, Run, SourceFile, check_sources, render};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn adoption() -> &'static Adoption {
-    static LOADED: OnceLock<Adoption> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        Adoption::load(&root().join("corpus-adoption.toml")).expect("the adoption data load")
-    })
-}
+mod common;
+use common::adoption;
 
 /// The owner every fixture source belongs to.
 const OWNER: &str = "pkg.l1-standin";

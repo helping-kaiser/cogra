@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.UserProfile
@@ -122,7 +123,7 @@ class ApplicantStackLayoutTest {
     fun onTheFeedTheLoadingLineKeepsTheGutter() {
         render(applicant(progress = null))
         // The check's `Loading…` stands only once it is 200ms late (ApplicantChecking).
-        compose.mainClock.advanceTimeBy(CHECKING_AFTER_MS + FRAME_MS)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + FRAME_MS)
         assertThat(bounds("home_status_loading").left - bounds("host").left).isWithin(0.5f).of(px(16.dp))
     }
 

@@ -16,13 +16,14 @@
 // comment the door was taken from, opened with the detail's own origin
 // (`backFor`). So an arrival on that post, for the same reader, with that
 // origin and either that comment to land on (the arrow) or none (the browser's
-// back, onto the detail the thread was raised over) finds it — once: a return
+// back, onto the detail the thread was raised over) finds it; a thread raised
+// over a list comes back over that list (`thread-over-list.ts`). Once: a return
 // spends the memory, and holding another thread replaces it. With nothing held
 // — a reload, a link — the arrow's link still lands on the comment, the
 // thread's own landing (`CommentsSheet`'s `landOn`), which is the cold
 // fallback the back rule gives.
 
-import type { CommentView, ReplyView } from "@/lib/api/content-api";
+import type { CommentView, PostView, ReplyView } from "@/lib/api/content-api";
 import type { ScrollPlace } from "@/lib/ui/scroll-pin";
 
 /** One comment's reply branch as the reader unfolded it. */
@@ -48,14 +49,16 @@ export const NO_DOOR: ThreadDoor = { reached: new Set(), placed: new Set() };
 export type HeldThread = {
   readonly reader: string | null;
   readonly postId: string;
-  /** The comment whose door was followed — what the arrow's link lands on. */
+  /**
+   * The comment whose door was followed — what the arrow's link lands on; the
+   * post's own id where the thread itself was left, no comment of it.
+   */
   readonly anchor: string;
   /** The origin the thread's host was opened with, which the way back keeps. */
   readonly via: string | null;
   /**
    * The thread was raised over the post's own detail, so the browser's back
-   * onto that detail is a return too; raised over a list, only the arrow's
-   * link — which names the comment — is.
+   * onto that detail, which names no comment, is a return too.
    */
   readonly overDetail: boolean;
   readonly comments: readonly CommentView[];
@@ -69,6 +72,13 @@ export type HeldThread = {
   /** The reader's place in the sheet's body (`scroll-pin.ts`). */
   readonly place: ScrollPlace;
 };
+
+/**
+ * The sheet as it stood beneath the guest's ask, for the ask's way back
+ * (`left-screen.ts`): the post whose thread was raised, and the thread, or null
+ * where its first page had not come.
+ */
+export type ThreadBeneathAsk = { readonly post: PostView; readonly thread: HeldThread | null };
 
 let held: HeldThread | null = null;
 
@@ -103,6 +113,11 @@ export function recallThread(arrival: {
 /** The return took the thread it found: a later arrival is no return to it. */
 export function spendThread(thread: HeldThread): void {
   if (held === thread) held = null;
+}
+
+/** The thread of `postId` moved on — a comment or an edit signed in it: the one held before is let go. */
+export function releaseThread(postId: string): void {
+  if (held?.postId === postId) held = null;
 }
 
 /** Let any held thread go (tests). */

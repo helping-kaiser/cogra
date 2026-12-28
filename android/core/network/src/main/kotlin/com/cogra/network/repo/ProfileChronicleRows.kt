@@ -8,7 +8,7 @@ package com.cogra.network.repo
 
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
 import com.cogra.domain.RecordAbout
@@ -18,13 +18,14 @@ import com.cogra.domain.RecordOpinion
 import com.cogra.domain.RecordRow
 import com.cogra.domain.RemovalAgent
 import com.cogra.domain.map
-import com.cogra.domain.stance.removalMark
+import com.cogra.domain.removal.removalMark
 import com.cogra.network.fetch
 import com.cogra.network.graphql.ProfileChronicleQuery
 import com.cogra.network.graphql.fragment.ChronicleRecordFields
 import com.cogra.network.graphql.fragment.ChronicleSettlingCommentFields
 import com.cogra.network.graphql.fragment.ChronicleSettlingPostFields
 import com.cogra.network.graphql.type.LandingState
+import com.cogra.network.graphql.type.RecordFamily
 import com.cogra.network.toDomain
 
 /**
@@ -61,7 +62,7 @@ internal suspend fun readProfileChronicle(
  */
 private fun ChronicleSettlingPostFields.toRow(): RecordRow = RecordRow(
     id = genesisRecordId,
-    family = Family.PUBLISH,
+    family = ActFamily.PUBLISH,
     genesis = true,
     // A removed one reads its mark where its words were (Profile.md:39).
     snippet = removalMark(removal?.by?.toDomain()) ?: title.value ?: content.value,
@@ -78,7 +79,7 @@ private fun ChronicleSettlingPostFields.toRow(): RecordRow = RecordRow(
  */
 private fun ChronicleSettlingCommentFields.toRow(): RecordRow = RecordRow(
     id = genesisRecordId,
-    family = Family.REVIEW,
+    family = ActFamily.REVIEW,
     genesis = true,
     snippet = removalMark(removal?.by?.toDomain()) ?: content.value,
     link = post?.id?.let { RecordLink.ToComment(it, commentId) },
@@ -94,17 +95,17 @@ private fun ChronicleSettlingCommentFields.toRow(): RecordRow = RecordRow(
  */
 private fun ChronicleRecordFields.toRow(): RecordRow {
     val mint = "mint:$id"
-    val kind = family.toDomain()
+    val kind = family.toActFamily()
     // A citation is about its terminal leg — the cited thing — while every
     // other family is about its target (a Review's terminal being the
     // comment it minted, whose words are the row's).
-    val reading = if (kind == Family.REFERENCE) citedReading() else touchedReading(tag = kind == Family.TAG)
+    val reading = if (kind == ActFamily.REFERENCE) citedReading() else touchedReading(tag = kind == ActFamily.TAG)
     // The row's own thing — the node its second line quotes: a comment's or a
     // citation's terminal, anything else's target. Once that thing is removed
     // its mark stands where its words were, and no other node's words ever
     // fall through in their place (Profile.md:37, :39; ProfileDeleted.md:25).
     val removed = removalMark(
-        if (kind == Family.REVIEW || kind == Family.REFERENCE) terminalRemoval() else targetRemoval(),
+        if (kind == ActFamily.REVIEW || kind == ActFamily.REFERENCE) terminalRemoval() else targetRemoval(),
     )
     // The server's reading of what the record did (`Record.act`); a value
     // this client does not know reads ordinary.
@@ -118,13 +119,25 @@ private fun ChronicleRecordFields.toRow(): RecordRow {
         landedAt = landedAt,
         // Both stance families wear their own face (the chronicle's opinion card).
         opinion = RecordOpinion(pDirected, pInterest, severed == true)
-            .takeIf { kind == Family.OPINION || kind == Family.AFFINITY },
+            .takeIf { kind == ActFamily.OPINION || kind == ActFamily.AFFINITY },
         targetHandle = reading.handle,
         act = did,
         about = reading.about,
         topic = topic?.name?.value?.takeIf { it.isNotBlank() },
-        untag = kind == Family.TAG && pDirected == 0.0 && pInterest == 0.0,
+        untag = kind == ActFamily.TAG && pDirected == 0.0 && pInterest == 0.0,
     )
+}
+
+/** A family the chronicle has no words for, or one this build does not know, reads [ActFamily.OTHER]. */
+internal fun RecordFamily.toActFamily(): ActFamily = when (this) {
+    RecordFamily.PUBLISH -> ActFamily.PUBLISH
+    RecordFamily.REVIEW -> ActFamily.REVIEW
+    RecordFamily.REGISTRATION -> ActFamily.REGISTRATION
+    RecordFamily.OPINION -> ActFamily.OPINION
+    RecordFamily.AFFINITY -> ActFamily.AFFINITY
+    RecordFamily.TAG -> ActFamily.TAG
+    RecordFamily.REFERENCE -> ActFamily.REFERENCE
+    else -> ActFamily.OTHER
 }
 
 /** Who removed the record's target, when it is a removed post or comment. */

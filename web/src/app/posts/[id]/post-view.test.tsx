@@ -7,7 +7,7 @@ import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 import { gql, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { FeedDocument, type FeedQuery } from "@/__generated__/graphql";
 import { COMMENT_BODY_MAX_CHARS, emptyReply } from "@/lib/compose/reply-wizard";
@@ -16,23 +16,27 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { forgetReveals } from "@/lib/ui2/media/reveal";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { tripByTheAsk } from "@/test/ask-trip";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
+import { historyUnknown } from "@/test/history-beneath";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { intersectEach, isObserved, whenObserved } from "@/test/media-env";
 import { resetSeenQueueForTests, seenQueue } from "@/lib/history/seen-queue";
 import { seenRecord } from "@/lib/history/seen-record";
 import { stanceBundle, stanceHandlers } from "@/test/stance";
 import { keepPick } from "@/lib/stance/kept-picks";
+import PostPage from "./page";
 import { PostView } from "./post-view";
 import { byNode } from "@/test/data-node";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { commentsOrigin } from "@/lib/ui/back-origin";
-import { forgetThread } from "@/app/comments/thread-memory";
+import { noteThreadClosed } from "@/app/comments/thread-closed";
+import { forgetThread, holdThread, NO_DOOR, recallThread } from "@/app/comments/thread-memory";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
 import { citingRecord, citingRecords } from "@/test/inbound";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
@@ -44,6 +48,12 @@ import { expectWrapsLongWords } from "@/test/written";
 // against.
 const routerPush = vi.fn();
 const routerReplace = vi.fn();
+// The address the router renders the page for. The browser stands at it already on
+// a Back or a Forward, and on a door only once the page has rendered.
+let route = "/posts/p1";
+beforeEach(() => {
+  route = "/posts/p1";
+});
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({
@@ -54,6 +64,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
     refresh: vi.fn(),
     prefetch: vi.fn(),
   }),
+  usePathname: () => route.split("?")[0],
+  useSearchParams: () => new URLSearchParams(route.split("?")[1]),
 }));
 
 // The post and every comment read their own standing, so the read is a
@@ -359,6 +371,12 @@ function openMenuSheet(): HTMLElement {
 async function editFromMenu(id: string): Promise<void> {
   fireEvent.click(await screen.findByTestId(byNode("postDetail.threadSheet.commentCard.menu", id)));
   fireEvent.click(within(openMenuSheet()).getByTestId("postDetail.menuSheet.edit"));
+}
+
+/** Sign the edit, once the author's own mark is read and the commit answers. */
+async function signCommentEdit(): Promise<void> {
+  await waitFor(() => expect(screen.getByTestId("commentEdit.sign")).toBeEnabled());
+  fireEvent.click(screen.getByTestId("commentEdit.sign"));
 }
 
 /**
@@ -1536,6 +1554,23 @@ describe("PostView", () => {
       );
     });
 
+    // LadderStates.md:33, :35, :37 (jakob 2026-12-23, record 140):
+    // CoGra's own second line and the date, on the post and in its thread;
+    // never a cause, never the passed proposal's sentence.
+    it("reads CoGra's sweep as removed by CoGra under the platform's rules, on the post and a comment", async () => {
+      const removal = { at: removedAt(), by: "PLATFORM" };
+      server.use(
+        ...thread("u1", [{ id: "c1", body: "gone", removal }], undefined, false, [], [], { content: null, removal }),
+      );
+      renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
+      const mark = await screen.findByTestId(byNode("postDetail.card.removalMark"));
+      expect(mark.textContent).toBe("Removed under the platform's rulesCoGra removed it.now");
+      await openComments();
+      expect(
+        screen.getByTestId(byNode("postDetail.threadSheet.commentCard.removalMark", "c1")).textContent,
+      ).toBe("Removed under the platform's rulesCoGra removed it.now");
+    });
+
     // The mark is read off `removal`, never `moderationStatus` (the packet's
     // item 11): a removed post whose fields still read NORMAL wears it.
     it("reads the mark off the node's removal, whatever its fields still say", async () => {
@@ -1643,14 +1678,6 @@ describe("PostView", () => {
         expect(rowsOfSheet().map(([id]) => id)).toContain("postDetail.menuSheet.report");
         fireEvent.click(screen.getByTestId("postDetail.menuSheet.save"));
         expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
-      });
-
-      // RemovedOther.md:17-21.
-      it("the_legal_doors_end_a_guests_removed_post", async () => {
-        server.use(...removedPost("someone-else"));
-        renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
-        await screen.findByTestId(byNode("postDetail.card.removalMark"));
-        theLegalDoors("postDetail.legal");
       });
 
       it("a_guests_removed_post_license_row_opens_the_terms", async () => {
@@ -2344,6 +2371,229 @@ describe("PostView", () => {
     expect(routerPush.mock.calls.length).toBe(pushedBefore);
   });
 
+  // GuestGate.md:35, :11.
+  it("the_way_back_of_a_guests_ask_over_the_thread_brings_the_thread_as_it_stood", async () => {
+    let threadReads = 0;
+    const data = detail("u1", [{ id: "c1", body: "First!" }]);
+    server.use(
+      gqlLink.query("PostDetail", () => HttpResponse.json({ data })),
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: commentsOf(data) });
+      }),
+    );
+    const cache = new InMemoryCache();
+    const first = renderWithProviders(<PostView postId="p1" landOn="gone" />, { cache });
+    await openComments();
+    const body = screen.getByTestId("comments-sheet-body");
+    body.scrollTop = 320;
+    fireEvent.scroll(body);
+    tripByTheAsk("/posts/p1?comment=gone", first.unmount);
+    renderWithProviders(<PostView postId="p1" landOn="gone" />, { cache });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("First!");
+    await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+    expect(threadReads).toBe(1);
+    historyUnknown();
+  });
+
+  // GuestGate.md:35: the ask comes back over the screen the reader was on, and a
+  // thread they had closed is not on it, though the address still names its comment.
+  it("a_thread_closed_after_its_landing_stays_closed_on_the_way_back_of_a_guests_ask", async () => {
+    onTestFinished(() => {
+      historyUnknown();
+      window.history.replaceState(null, "", "/");
+    });
+    window.history.replaceState(null, "", "/posts/p1?comment=c1");
+    route = "/posts/p1?comment=c1";
+    server.use(
+      ...thread("u1", [{ id: "c1", body: "First!" }]),
+      gqlLink.query("CommentParent", () =>
+        HttpResponse.json({
+          data: { comment: { __typename: "Comment", id: "c1", target: { __typename: "Post", id: "p1" } } },
+        }),
+      ),
+    );
+    const isUp = () => screen.queryByTestId("postDetail.threadSheet")?.hasAttribute("open") ?? false;
+    const arrive = async () => {
+      const view = renderWithProviders(<PostView postId="p1" landOn="c1" />);
+      await screen.findByTestId(byNode("postDetail.card"));
+      return view;
+    };
+    const first = await arrive();
+    await waitFor(() => expect(isUp()).toBe(true));
+    // Escape: the platform closes the dialog itself.
+    act(() => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet").close());
+    await waitFor(() => expect(isUp()).toBe(false));
+    tripByTheAsk("/posts/p1?comment=c1", first.unmount);
+    const back = await arrive();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(isUp()).toBe(false);
+
+    // Raised again by the reader, it is up on the way back.
+    await openComments();
+    tripByTheAsk("/posts/p1?comment=c1", back.unmount);
+    const again = await arrive();
+    expect(isUp()).toBe(true);
+    again.unmount();
+
+    // The same address opened anew lands on the comment.
+    window.history.pushState(null, "", "/posts/p1?comment=c1");
+    await arrive();
+    await waitFor(() => expect(isUp()).toBe(true));
+  });
+
+  // page.tsx: a way to this post's thread from a page of the same post is another
+  // arrival. The router renders it while the entry it was pressed on is on screen.
+  it("a_door_to_a_comment_raises_the_thread_the_reader_had_closed_on_the_page_it_was_pressed_on", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/posts/p1");
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const first = renderWithProviders(<PostView postId="p1" />);
+    const sheet = await openComments();
+    act(() => (sheet as HTMLDialogElement).close());
+    await waitFor(() => expect(sheet).not.toHaveAttribute("open"));
+    first.unmount();
+    route = "/posts/p1?comment=p1";
+    renderWithProviders(<PostView postId="p1" landOn="p1" />);
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+  });
+
+  // CitedBy.md:21: the thread rises landed at the citing comment, the page's own
+  // address naming that same comment already. The router keeps the page and hands it
+  // the row's origin.
+  describe("a citing comment's row, on the page its thread was closed on", () => {
+    beforeEach(() => {
+      onTestFinished(() => window.history.replaceState(null, "", "/"));
+      server.use(
+        ...thread("u1", [{ id: "c1", body: "First!" }]),
+        citingRecords([citingRecord("bob", { kind: "comment", id: "c1", body: "First!", root: "p1" }, 0.5, 0.5)]),
+        gqlLink.query("CommentParent", () =>
+          HttpResponse.json({
+            data: { comment: { __typename: "Comment", id: "c1", target: { __typename: "Post", id: "p1" } } },
+          }),
+        ),
+      );
+    });
+    const sheet = () => screen.getByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    /** The page; its button is the router handing it the address the row opened. */
+    function Page({ from = null, aimReply = false }: { from?: string | null; aimReply?: boolean }) {
+      const [followed, setFollowed] = useState(false);
+      return (
+        <>
+          <button type="button" data-testid="followed" onClick={() => setFollowed(true)} />
+          <PostView postId="p1" landOn="c1" from={followed ? "post:p1" : from} aimReply={aimReply && !followed} />
+        </>
+      );
+    }
+    const holdsTheFocus = () => screen.getByTestId("post-comment-c1").contains(document.activeElement);
+
+    /** Taps the row as the router follows it: the entry it opens, then the page with the row's origin. */
+    async function tapTheRow() {
+      fireEvent.click(await screen.findByTestId(byNode("postDetail.card.citedBy")));
+      const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+      const href = (row.closest("a") ?? row).getAttribute("href")!;
+      expect(href).toBe("/posts/p1?comment=c1&from=post%3Ap1");
+      fireEvent.click(row.closest("a") ?? row);
+      window.history.pushState(null, "", href);
+      route = href;
+      fireEvent.click(screen.getByTestId("followed"));
+    }
+
+    it("raises the thread again, landed at the comment", async () => {
+      window.history.replaceState(null, "", "/posts/p1?comment=c1");
+      route = "/posts/p1?comment=c1";
+      const view = renderWithProviders(<Page />);
+      await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+      await waitFor(() => expect(holdsTheFocus()).toBe(true));
+      act(() => sheet().close());
+      await waitFor(() => expect(sheet()).not.toHaveAttribute("open"));
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      await tapTheRow();
+      await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+      await waitFor(() => expect(holdsTheFocus()).toBe(true));
+
+      // The entry the row opened is not one the thread was closed at.
+      view.unmount();
+      renderWithProviders(<Page from="post:p1" />);
+      await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+    });
+
+    it("raises it on a page come back to with its thread closed, and never the composer", async () => {
+      window.history.replaceState(null, "", "/posts/p1?comment=c1&reply=1");
+      noteThreadClosed("p1", true);
+      route = "/posts/p1?comment=c1&reply=1";
+      renderWithProviders(<Page aimReply />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+      await screen.findByTestId(byNode("postDetail.card"));
+      expect(sheet()).not.toHaveAttribute("open");
+
+      await tapTheRow();
+      await waitFor(() => expect(sheet()).toHaveAttribute("open"));
+      await waitFor(() => expect(holdsTheFocus()).toBe(true));
+      expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    });
+
+    it("stays closed where the row is opened in another tab", async () => {
+      window.history.replaceState(null, "", "/posts/p1?comment=c1");
+      noteThreadClosed("p1", true);
+      route = "/posts/p1?comment=c1";
+      renderWithProviders(<Page />);
+      fireEvent.click(await screen.findByTestId(byNode("postDetail.card.citedBy")));
+      const row = await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1"));
+      fireEvent.click(row.closest("a") ?? row, { ctrlKey: true });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(sheet()).not.toHaveAttribute("open");
+    });
+  });
+
+  // ReplyEntry.md: the thread steps aside for the composer. A Back pressed while it
+  // is still leaving reaches the dialog as a close, which is not the reader closing it.
+  it("a_close_that_reaches_the_thread_as_it_yields_to_the_composer_is_not_the_readers", async () => {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", "/posts/p1?comment=p1");
+    route = "/posts/p1?comment=p1";
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const arrive = () =>
+      renderWithProviders(<PostView postId="p1" landOn="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+        store: storeFor("u2"),
+        writeSigner: fakeWriteSigner(),
+      });
+    const first = arrive();
+    const sheet = await screen.findByTestId<HTMLDialogElement>("postDetail.threadSheet");
+    await screen.findByTestId("post-comment-c1");
+    fireEvent.click(await screen.findByTestId("postDetail.threadSheet.foot.addComment"));
+    expect(sheet).toHaveAttribute("open");
+    act(() => sheet.close());
+    expect(await screen.findByTestId("reply-wizard")).toBeInTheDocument();
+    first.unmount();
+    arrive();
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+  });
+
+  it("the_way_back_of_a_guests_ask_over_the_post_alone_raises_no_thread_and_keeps_the_place", async () => {
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    const mount = () =>
+      renderWithProviders(
+        <ScrollHostProvider value={{ current: scroller }}>
+          <PostView postId="p1" />
+        </ScrollHostProvider>,
+      );
+    const first = mount();
+    await screen.findByTestId(byNode("postDetail.card"));
+    scroller.scrollTop = 410;
+    tripByTheAsk("/posts/p1", first.unmount);
+    scroller.scrollTop = 0;
+    mount();
+    await screen.findByTestId(byNode("postDetail.card"));
+    await waitFor(() => expect(scroller.scrollTop).toBe(410));
+    expect(screen.queryByTestId("postDetail.threadSheet")?.hasAttribute("open") ?? false).toBe(false);
+    scroller.remove();
+    historyUnknown();
+  });
+
   it("keeps the thread readable and faults at the load-more slot when a comments page fails", async () => {
     let calls = 0;
     const page = detail("u1", [{ id: "c1", body: "First!" }], {
@@ -2477,7 +2727,7 @@ describe("PostView", () => {
     const input = screen.getByTestId("commentEdit.words.input");
     expect(input).toHaveValue("old words");
     fireEvent.change(input, { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
     expect(variables).toEqual({
       // The mark is re-stated on the edit: a complete-state write that omitted
@@ -2536,7 +2786,7 @@ describe("PostView", () => {
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(screen.queryByTestId("commentEdit.words.input")).not.toBeInTheDocument());
     expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
     expect(screen.queryByText("old words")).not.toBeInTheDocument();
@@ -2913,7 +3163,8 @@ describe("PostView", () => {
     expect(screen.queryByTestId("post-topic-rust-remove")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.edit"));
-    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1");
+    // The edit began on this page, and is left toward it (EditCompose.md:179).
+    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1&from=post%3Ap1");
   });
 
   // SENSITIVE STAYS IN EDIT (jakob 2026-09-14): marking a published post is
@@ -2930,7 +3181,7 @@ describe("PostView", () => {
     });
     fireEvent.click(await screen.findByTestId(byNode("postDetail.header.menu")));
     fireEvent.click(screen.getByTestId("postDetail.menuSheet.markSensitive"));
-    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1");
+    expect(routerPush).toHaveBeenCalledWith("/compose?post=p1&from=post%3Ap1");
   });
 
   it("shows read-only chips on the viewer's own COMMENT too", async () => {
@@ -3042,7 +3293,7 @@ describe("PostView", () => {
     server.use(
       ...thread("u1", [{ id: "c1", body: "First!" }]),
     );
-    renderWithProviders(<PostView postId="p1" />, {
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
       store: storeFor("u2"),
       writeSigner: fakeWriteSigner(),
     });
@@ -3161,7 +3412,7 @@ describe("PostView", () => {
     it("a_members_foot_is_the_door_alone_and_opens_the_composer", async () => {
       // A borrowed view stands to be read, and still a member's foot never wears it.
       server.use(...thread("u1", [{ id: "c1", body: "First!" }]), borrowedViewHandler("miravoss"));
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("u2"),
         writeSigner: fakeWriteSigner(),
         reader: "MEMBER",
@@ -3376,6 +3627,9 @@ describe("PostView", () => {
       await screen.findByTestId("reply-wizard");
       await waitFor(() => expect(sheet).not.toBeVisible());
       body.scrollTop = 0;
+      // The thread as it was left before a restore, without this reply.
+      const left = { reader: "acct-1", postId: "p1", landOn: "c1", from: "saved" };
+      holdThread({ ...left, anchor: "c1", via: "saved", overDetail: false, comments: [], endCursor: null, hasMore: false, branches: {}, door: NO_DOOR, readUnder: 0, place: { offset: 0, anchorId: null, anchorTop: 0 } });
 
       fireEvent.change(screen.getByTestId("reply-words"), {
         target: { value: "Mine, settling" },
@@ -3395,6 +3649,8 @@ describe("PostView", () => {
       expect(screen.getByTestId("postDetail.snackbar.message")).toHaveTextContent("still settling");
       // ...and the reader is where they left off, not back at the top.
       await waitFor(() => expect(body.scrollTop).toBe(320));
+      // A way back reads the thread with the reply in it, never the one held before.
+      expect(recallThread(left)).toBeNull();
     });
 
     // Q6, jakob 2026-09-15: "we must extend for edit aswell.. editing sth and
@@ -3459,7 +3715,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "better words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // The refetch re-collapsed every branch; this one comes back open,
       // because that is where the words the author just wrote are.
@@ -3478,7 +3734,7 @@ describe("PostView", () => {
     // to unfold — the place alone is the whole return.
     it("takes the reader's place back when the composer is dismissed", async () => {
       server.use(...thread("author-1", [{ id: "c1", body: "First!" }]));
-      renderWithProviders(<PostView postId="p1" />, {
+      renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
         store: storeFor("acct-1"),
         writeSigner: fakeWriteSigner(),
       });
@@ -3669,7 +3925,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "new words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitive).toBe(false);
@@ -3705,7 +3961,7 @@ describe("PostView", () => {
       fireEvent.click(screen.getByTestId("comment-edit-sensitive-done"));
 
       expect(screen.getByTestId("commentEdit.facts.sensitive.value")).toHaveTextContent("Marked");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitive).toBe(true);
@@ -3748,7 +4004,7 @@ describe("PostView", () => {
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), {
         target: { value: "new words" },
       });
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(sent).not.toBeNull());
       expect(sent!.sensitiveReason).toBe("One rubbing includes a dead seabird.");
@@ -3801,7 +4057,7 @@ describe("PostView", () => {
         target: { value: "new words" },
       });
 
-      expect(screen.getByTestId("commentEdit.sign")).not.toBeDisabled();
+      await waitFor(() => expect(screen.getByTestId("commentEdit.sign")).toBeEnabled());
     });
 
     it("stages the edit record and one Tag act per change, in one signing pass", async () => {
@@ -3831,7 +4087,7 @@ describe("PostView", () => {
       await addTagThroughPicker("rust");
       // Drop the tag the comment came with.
       fireEvent.click(screen.getByTestId(byNode("commentEdit.tags.tag.remove", "wasm")));
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(3));
       expect(editCalled).toBe(true);
@@ -3862,7 +4118,7 @@ describe("PostView", () => {
       await openComments();
       await editFromMenu("c1");
       await addTagThroughPicker("rust");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
       expect(editCalled).toBe(false);
@@ -3890,7 +4146,7 @@ describe("PostView", () => {
         target: { value: "0.75" },
       });
       fireEvent.click(screen.getByTestId("comment-edit-tag-pair-done"));
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       await waitFor(() =>
         expect(tagInputs).toEqual([
@@ -3933,7 +4189,7 @@ describe("PostView", () => {
       await editFromMenu("c1");
       fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "moved" } });
       await addTagThroughPicker("a-b");
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // A refused NAME reads as the picker's own line, never the server's
       // text (jakob 2026-11-13; TagPickerRefused).
@@ -3998,7 +4254,7 @@ describe("PostView", () => {
       expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent(
         "You're signing 2 things",
       );
-      fireEvent.click(screen.getByTestId("commentEdit.sign"));
+      await signCommentEdit();
 
       // Sign is the confirmation: the count was said on the foot.
       expect(screen.queryByTestId("comment-edit-multi-action-count")).not.toBeInTheDocument();
@@ -4482,7 +4738,7 @@ describe("PostView — references", () => {
     expect(withdrawalInput).toBeUndefined();
     expect(signer.signStaged).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(2));
     // The withdrawal names the L2 id, never the claim's L1 identifier.
     expect((withdrawalInput as { input: { target: string } }).input.target).toBe("u-ada");
@@ -5789,31 +6045,6 @@ describe("PostView — a link that names nothing", () => {
     expect(line.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // PostDetail.md:77-81.
-  it("PostDetail:77 the_legal_doors_end_a_guests_page_and_no_members", async () => {
-    server.use(...thread("u1", []));
-    const guest = renderWithProviders(<PostView postId="p1" />, { writeSigner: fakeWriteSigner() });
-    const card = await screen.findByTestId(byNode("postDetail.card"));
-    const line = theLegalDoors("postDetail.legal")[0]!.parentElement!;
-    expect(card.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    guest.unmount();
-    renderWithProviders(<PostView postId="p1" />, { store: storeFor("acct-1"), writeSigner: fakeWriteSigner() });
-    await screen.findByTestId(byNode("postDetail.card"));
-    expectNoLegalDoors();
-  });
-
-  // PostNotFound.md:29, PostUnreachable.md:31, CommentNotFound.md:29: boards that name no node.
-  it.each([
-    ["PostNotFound:29", () => server.use(gqlLink.query("PostDetail", () => HttpResponse.json({ data: { post: null } }))), undefined, "postDetail.notFound"],
-    ["PostUnreachable:31", () => server.use(gqlLink.query("PostDetail", () => HttpResponse.error())), undefined, "post-transport-error"],
-    ["CommentNotFound:29", () => server.use(...thread("u1", []), commentAnswers(null)), "gone", "postDetail.commentNotFound"],
-  ])("%s the_legal_doors_end_a_guests_page_unnamed", async (_, arrange, landOn, shown) => {
-    arrange();
-    renderWithProviders(<PostView postId="p1" landOn={landOn} />, { writeSigner: fakeWriteSigner() });
-    await screen.findByTestId(shown);
-    theLegalDoors(null);
-  });
-
   it("a_comment_link_that_resolves_to_nothing_is_the_whole_screen_and_never_a_thread", async () => {
     server.use(...thread("u1", [{ id: "c1", body: "First!" }]), commentAnswers(null));
     renderWithProviders(<PostView postId="p1" landOn="gone" from="notifications" />, {
@@ -6169,6 +6400,14 @@ describe("a square or vertical clip's post opens the stream instead (Reel.md:5-1
     expect(screen.queryByTestId(byNode("postDetail.card"))).toBeNull();
   });
 
+  // The composer's already-published marker on a clip: no rule names the
+  // stream's way back to a draft, so the stream opens as from no origin.
+  it("hands the stream no draft to name", async () => {
+    server.use(...clipPost("9:16"));
+    renderWithProviders(<PostView postId="p1" from="draft/saved" />, { writeSigner: fakeWriteSigner() });
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/reel/p1?door=1"));
+  });
+
   it("reel_md_13_15_the_landings_ride_on_to_the_stream", async () => {
     server.use(...clipPost("9:16"));
     renderWithProviders(<PostView postId="p1" published="1" />, { writeSigner: fakeWriteSigner() });
@@ -6266,7 +6505,7 @@ describe("a comment edit back from the restore begun at its seal", () => {
     await openComments();
     await editFromMenu("c1");
     fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
-    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await signCommentEdit();
     const restore = await screen.findByTestId("comment-edit-restore");
     const back = decodeURIComponent(restore.getAttribute("href")!.split("from=")[1]!);
     expect(back).toBe("/posts/p1?comment=c1&editing=c1");
@@ -6279,5 +6518,343 @@ describe("a comment edit back from the restore begun at its seal", () => {
     );
     expect(await screen.findByTestId("commentEdit.words.input")).toHaveValue("better words");
     expect(screen.getByTestId("postDetail.threadSheet")).toBeInTheDocument();
+  });
+});
+
+// PostDetail.md:75; design/readme.md, "The post detail's way back names its
+// origin": another post, through its references or Cited by sheet, reads
+// `Back to the post`, and the way back returns to this page opened as it was.
+describe("a post opened through this post's own sheets names this post", () => {
+  const linkOf = (row: HTMLElement) => row.closest("a") ?? row;
+
+  it("postdetail_md_75_from_its_references", async () => {
+    server.use(...thread("u1", [], undefined, false, [topicClaim("rust")], [referenceClaim(postTarget("p-salt", "Salt maps"))]));
+    renderWithProviders(<PostView postId="p1" from="saved" />, { writeSigner: fakeWriteSigner() });
+    fireEvent.click(await screen.findByTestId(byNode("postDetail.card.tagsLine")));
+    expect(linkOf(await screen.findByTestId(byNode("postDetail.refsSheet.reference", "1")))).toHaveAttribute(
+      "href",
+      "/posts/p-salt?from=post%3Ap1%3Asaved",
+    );
+  });
+
+  it("postdetail_md_75_from_its_cited_by", async () => {
+    server.use(
+      ...thread("u1", []),
+      citingRecords([citingRecord("bob", { kind: "post", id: "p9", title: "A reply post" }, 0.5, 0.5)]),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" />, { writeSigner: fakeWriteSigner() });
+    fireEvent.click(await screen.findByTestId(byNode("postDetail.card.citedBy")));
+    expect(linkOf(await screen.findByTestId(byNode("postDetail.citedBySheet.citation", "1")))).toHaveAttribute(
+      "href",
+      "/posts/p9?from=post%3Ap1%3Asaved",
+    );
+  });
+
+  it("reads Back to the post on the page it opens", async () => {
+    server.use(...thread("u1", []));
+    renderWithProviders(<PostView postId="p9" from="post:p1:saved" />, { writeSigner: fakeWriteSigner() });
+    const back = await screen.findByTestId("postDetail.header.back");
+    expect(back).toHaveAccessibleName("Back to the post");
+    expect(back).toHaveAttribute("href", "/posts/p1?from=saved");
+  });
+});
+
+// ReplySealKeyAbsent.md:7: the page a restored key returns a reply to. Its way
+// back raises the thread as it was left, over the post's own page. A thread over a
+// list comes back over it, a tag's page among them (`thread-over-list.test.tsx`).
+describe("the restore begun at a reply's seal leads back to the thread", () => {
+  afterEach(() => forgetHeldReply());
+  const asPost = { id: "p1", kind: "post" as const, label: "The title", authorHandle: "alice", authorName: "Alice", avatarUrl: null, snippet: "" };
+  const asComment = { ...asPost, id: "c1", kind: "comment" as const, snippet: "First!" };
+
+  function atItsSeal(from: string | null, target: typeof asPost | typeof asComment, path: string) {
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    window.history.replaceState(null, "", path);
+    holdReplyForRestore("u2", "p1", { ...emptyReply(target), step: "seal", words: "Kept across the restore." });
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    return renderWithProviders(<PostView postId="p1" from={from} store={fakeIdentityStore({ keyOnDevice: false })} />, {
+      store: storeFor("u2"),
+      writeSigner: fakeWriteSigner(),
+    });
+  }
+
+  it.each([
+    ["the post, over Saved", "saved", asPost, commentsOrigin("p1", "p1", "saved")],
+    ["a comment, over Saved", "saved", asComment, commentsOrigin("p1", "c1", "saved")],
+    ["a comment, over a tag's page", "tag:coast/search", asComment, commentsOrigin("p1", "c1", "tag:coast/search")],
+    ["the post, over the feed", null, asPost, commentsOrigin("p1", "p1")],
+  ])("a reply to %s", async (_name, from, target, origin) => {
+    atItsSeal(from, target, "/saved");
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    const address = `/posts/p1?from=${encodeURIComponent(origin)}`;
+    expect(routerPush).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+
+  // The thread stands on the post's own page: the restored page is that very
+  // page, so its arrow names what it named.
+  it.each([
+    ["saved", "/posts/p1?from=saved"],
+    [null, "/posts/p1"],
+  ])("over the post's own page, opened from %s, it is that page again", async (from, address) => {
+    atItsSeal(from, asPost, "/posts/p1");
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    expect(routerPush).toHaveBeenLastCalledWith(`/restore?from=${encodeURIComponent(address)}`);
+  });
+
+  it("the way back raises the thread as it was left", async () => {
+    const first = atItsSeal("saved", asPost, "/saved");
+    await screen.findByTestId("post-comment-c1");
+    fireEvent.click(await screen.findByTestId("reply-restore-key"));
+    first.unmount();
+    let threadReads = 0;
+    server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
+    );
+    forgetHeldReply();
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="p1" />, { store: storeFor("u2") });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("First!");
+    expect(threadReads).toBe(0);
+  });
+
+  // Nothing held, a reload: the post's own id names the thread, not a comment,
+  // so it rises at its top and no comment is asked for.
+  it("with nothing held the thread rises at its top", async () => {
+    let asked = 0;
+    server.use(
+      ...thread("u1", [{ id: "c1", body: "First!" }]),
+      gqlLink.query("CommentParent", () => {
+        asked += 1;
+        return HttpResponse.json({ data: { comment: null } });
+      }),
+    );
+    renderWithProviders(<PostView postId="p1" from="saved" landOn="p1" />, { store: storeFor("u2") });
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(await screen.findByTestId("post-comment-c1")).toHaveTextContent("First!");
+    expect(asked).toBe(0);
+  });
+});
+
+// CommentEdit.md:171, PostDetail.md:75: a comment removed under its edit, the
+// thread standing elsewhere: the post's page opens, and its way back raises the
+// thread the reader left.
+it("a comment edit closed by a removal opens the post's page, whose way back raises the thread as it was left", async () => {
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
+  window.history.replaceState(null, "", "/saved");
+  let threadReads = 0;
+  server.use(
+    ...threadFrom(() => detail("author-1", [{ id: "c1", body: "old words", authorId: "acct-1" }])),
+    gqlLink.mutation("PrepareCommentEdit", () =>
+      HttpResponse.json({
+        data: {
+          prepareCommentEdit: {
+            __typename: "PrepareContentPayload",
+            node: null,
+            writes: null,
+            userErrors: [
+              { __typename: "UserError", code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] },
+            ],
+          },
+        },
+      }),
+    ),
+    gqlLink.query("CommentEditStanding", () =>
+      HttpResponse.json({
+        data: {
+          comment: {
+            __typename: "Comment",
+            id: "c1",
+            landing: { __typename: "Landing", state: "LANDED" },
+            removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+          },
+        },
+      }),
+    ),
+  );
+  const first = renderWithProviders(<PostView postId="p1" from="saved" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+    store: storeFor("acct-1"),
+    writeSigner: fakeWriteSigner(),
+  });
+  await openComments();
+  screen.getByTestId("comments-sheet-body").scrollTop = 260;
+  await editFromMenu("c1");
+  // A closed dialog holds no offset: the place is the one the thread was left at.
+  screen.getByTestId("comments-sheet-body").scrollTop = 0;
+  fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+  await signCommentEdit();
+  const origin = commentsOrigin("p1", "c1", "saved");
+  await waitFor(() => expect(routerPush).toHaveBeenLastCalledWith(`/posts/p1?from=${encodeURIComponent(origin)}`));
+  first.unmount();
+
+  server.use(
+    gqlLink.query("PostComments", () => {
+      threadReads += 1;
+      return HttpResponse.json({ data: { post: null } });
+    }),
+  );
+  const page = renderWithProviders(<PostView postId="p1" from={origin} />, { store: storeFor("acct-1") });
+  const back = await screen.findByTestId("postDetail.header.back");
+  expect(back).toHaveAccessibleName("Back to the comments");
+  expect(back).toHaveAttribute("href", "/posts/p1?comment=c1&from=saved");
+  page.unmount();
+
+  renderWithProviders(<PostView postId="p1" from="saved" landOn="c1" />, { store: storeFor("acct-1") });
+  expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+  expect(await screen.findByText("Removed by its author")).toBeInTheDocument();
+  expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(260);
+  expect(threadReads).toBe(0);
+});
+
+// Next keeps a page's state when only its search params change (layout-router,
+// the segment's state key), so the way back from `/posts/p1?from=comments:…` to
+// `/posts/p1?comment=…` is a page of its own only by its key.
+it("the way back to the thread opens the page anew", async () => {
+  server.use(
+    ...thread("u1", [{ id: "c1", body: "First!" }]),
+    gqlLink.query("CommentParent", () =>
+      HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1", target: { __typename: "Post", id: "p1" } } } }),
+    ),
+  );
+  function Pages({ pages }: { pages: readonly ReactNode[] }) {
+    const [at, setAt] = useState(0);
+    return (
+      <>
+        <button onClick={() => setAt(at + 1)}>on</button>
+        {pages[at]}
+      </>
+    );
+  }
+  const at = (query: Record<string, string>) =>
+    PostPage({ params: Promise.resolve({ id: "p1" }), searchParams: Promise.resolve(query) });
+  const pages = [await at({ from: commentsOrigin("p1", "c1", "saved") }), await at({ comment: "c1", from: "saved" })];
+  renderWithProviders(<Pages pages={pages} />, { store: storeFor("u2"), writeSigner: fakeWriteSigner() });
+  await screen.findByTestId(byNode("postDetail.card.body"));
+  const before = screen.getByTestId("postDetail.threadSheet");
+  expect(before).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("on"));
+  await waitFor(() => expect(screen.getByTestId("postDetail.threadSheet")).toHaveAttribute("open"));
+  expect(screen.getByTestId("postDetail.threadSheet")).not.toBe(before);
+});
+
+// ReplyKeyAbsent.md: a reply keeps no draft, so with the key elsewhere the notice
+// comes before a word is written.
+describe("the reply's door with the key elsewhere", () => {
+  const LINE = "A reply can't wait as pending — restore the key before you write.";
+  const DOORS = {
+    "Add a comment": () => screen.findByTestId("postDetail.threadSheet.foot.addComment"),
+    Reply: () => screen.findByTestId(byNode("postDetail.threadSheet.commentCard.actionRow.reply", "c1")),
+  };
+
+  async function atTheDoor(door: keyof typeof DOORS, from: string | null = null, store = fakeIdentityStore()) {
+    server.use(...thread("u1", [{ id: "c1", body: "First!" }]));
+    const view = renderWithProviders(<PostView postId="p1" from={from} store={store} />, {
+      store: storeFor("u2"),
+      writeSigner: fakeWriteSigner(),
+    });
+    await openComments();
+    fireEvent.click(await DOORS[door]());
+    return view;
+  }
+  const notice = () => screen.findByTestId("reply-door-key-absent");
+  const threadIsUp = () => screen.getByTestId("postDetail.threadSheet").hasAttribute("open");
+
+  it.each(["Add a comment", "Reply"] as const)(":3-:11 %s raises the notice over the thread, never the composer", async (door) => {
+    await atTheDoor(door);
+    expect(await notice()).toHaveTextContent(LINE);
+    expect(screen.getByRole("dialog", { name: "Your key isn't on this browser" })).toContainElement(await notice());
+    expect(threadIsUp()).toBe(true);
+    expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Keep it pending|Keep the draft/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-door-key-help"));
+    expect(screen.getByTestId("reply-door-help")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-door-not-now"));
+    await waitFor(() => expect(screen.queryByTestId("reply-door-key-absent")).not.toBeInTheDocument());
+    expect(threadIsUp()).toBe(true);
+    expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+  });
+
+  it(":9 closed any other way, the thread is as it was", async () => {
+    await atTheDoor("Reply");
+    await notice();
+    const dialog = screen.getByTestId<HTMLDialogElement>("reply-door");
+    act(() => dialog.close());
+    await waitFor(() => expect(screen.queryByTestId("reply-door-key-absent")).not.toBeInTheDocument());
+    expect(threadIsUp()).toBe(true);
+  });
+
+  it(":13 says there is no backup in the line's place, Not now alone", async () => {
+    server.use(backupAnswers("none"));
+    await atTheDoor("Reply");
+    await waitFor(async () => expect(await notice()).toHaveTextContent(NO_BACKUP_LAW));
+    expect(await notice()).not.toHaveTextContent(LINE);
+    expect(screen.queryByTestId("reply-door-restore")).not.toBeInTheDocument();
+    expect(screen.getByTestId("reply-door-not-now")).toBeInTheDocument();
+  });
+
+  it(":21 says the account can't sign anymore, Not now alone", async () => {
+    server.use(backupAnswers("none"));
+    loseTheLock("u2");
+    onTestFinished(() => forgetTheLostLock("u2"));
+    await atTheDoor("Reply");
+    await waitFor(async () => expect((await notice()).textContent).toBe(KEY_GONE_LAW));
+    expect(screen.queryByTestId("reply-door-restore")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reply-door-not-now"));
+    expect(threadIsUp()).toBe(true);
+  });
+
+  it.each([
+    ["Reply", "saved", "/posts/p1?comment=c1&from=saved", "c1"],
+    ["Add a comment", null, "/posts/p1?comment=p1", "p1"],
+  ] as const)(":15-:17 the restore begun at %s returns to the thread as it was", async (door, from, address, landOn) => {
+    const first = await atTheDoor(door, from);
+    const restore = await screen.findByTestId("reply-door-restore");
+    expect(restore).toHaveTextContent("Restore the key");
+    expect(restore).toHaveAttribute("href", `/restore?from=${encodeURIComponent(address)}`);
+    const body = screen.getByTestId("comments-sheet-body");
+    body.scrollTop = 320;
+    fireEvent.scroll(body);
+    fireEvent.click(restore);
+    first.unmount();
+
+    let threadReads = 0;
+    server.use(
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({ data: { post: null } });
+      }),
+    );
+    renderWithProviders(
+      <PostView postId="p1" from={from} landOn={landOn} store={fakeIdentityStore({ keyOnDevice: true })} />,
+      { store: storeFor("u2"), writeSigner: fakeWriteSigner() },
+    );
+    expect(await screen.findByTestId("postDetail.threadSheet")).toHaveAttribute("open");
+    expect(screen.getByTestId("post-comment-c1")).toHaveTextContent("First!");
+    await waitFor(() => expect(screen.getByTestId("comments-sheet-body").scrollTop).toBe(320));
+    expect(threadReads).toBe(0);
+    expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+  });
+
+  // A press before this browser has said whether the key is here waits for it.
+  it.each([
+    [true, "reply-wizard"],
+    [false, "reply-door-key-absent"],
+  ])("a press before the key was read waits for it: here %s", async (keyOnDevice, opens) => {
+    const store = fakeIdentityStore({ keyOnDevice });
+    const { actorKey } = store;
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => (answer = resolve));
+    store.actorKey = async () => {
+      await read;
+      return actorKey();
+    };
+    await atTheDoor("Add a comment", null, store);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByTestId("reply-wizard")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("reply-door-key-absent")).not.toBeInTheDocument();
+    answer();
+    expect(await screen.findByTestId(opens)).toBeInTheDocument();
   });
 });

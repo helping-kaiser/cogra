@@ -2,6 +2,7 @@ package com.cogra.domain.stance
 
 import com.cogra.domain.di.ApplicationScope
 import com.cogra.domain.store.TokenStore
+import com.cogra.domain.store.onAccountLeft
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -11,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,15 +35,7 @@ class StanceSignals() {
         tokens: TokenStore,
         @ApplicationScope scope: CoroutineScope,
     ) : this() {
-        // Signing IN clears nothing, as in `RegistrationFlow`.
-        scope.launch {
-            var current: String? = null
-            tokens.tokens.collect { pair ->
-                val previous = current
-                current = pair?.accountId
-                if (previous != null && current != previous) _settling.value = emptySet()
-            }
-        }
+        scope.onAccountLeft(tokens) { _settling.value = emptySet() }
     }
 
     // Dropping the oldest keeps the emit non-suspending: a re-read asked

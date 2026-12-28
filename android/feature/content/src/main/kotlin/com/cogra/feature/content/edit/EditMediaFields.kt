@@ -32,6 +32,7 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
 import com.cogra.core.designsystem.v2.atom.WizardHeader
 import com.cogra.core.designsystem.v2.compose.DescribeCounter
 import com.cogra.core.designsystem.v2.compose.DescribeSubject
@@ -50,6 +51,7 @@ import com.cogra.core.designsystem.v2.media.MediaItem
 import com.cogra.core.designsystem.v2.media.MediaThumb
 import com.cogra.core.designsystem.v2.media.REMOVE_VIDEO
 import com.cogra.core.designsystem.v2.media.ThumbBadge
+import com.cogra.core.designsystem.v2.media.formatRunningTime
 import com.cogra.core.designsystem.v2.media.rememberCropState
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.compose.DraftShape
@@ -61,11 +63,9 @@ import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.COMPOSE_CROP
 import com.cogra.feature.content.wizard.CropFrames
 import com.cogra.feature.content.wizard.RefusedPick
-import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
 import com.cogra.feature.content.wizard.WizardBody
 import com.cogra.feature.content.wizard.WizardFooter
 import com.cogra.feature.content.wizard.faultLine
-import com.cogra.feature.content.wizard.formatDuration
 import com.cogra.feature.content.wizard.pickedPictures
 import com.cogra.feature.content.wizard.text
 import com.cogra.feature.content.wizard.toFraming
@@ -141,7 +141,7 @@ internal fun ClipField(
             width = width.takeIf { squareTile == null },
             height = height.takeIf { squareTile == null },
             video = true,
-            duration = clip.asset.durationMs?.let { formatDuration(it) },
+            duration = clip.asset.durationMs?.let { formatRunningTime(it) },
             onRemove = onRemove,
             removeLabel = REMOVE_VIDEO,
             removeTestTag = node?.div("thumb")?.div("remove")?.tag ?: "${testTagPrefix}_clip_remove",
@@ -432,11 +432,11 @@ internal data class EditCropActions(
  * pictures on their way in, or `CoverCrop` locked to the clip's (the
  * comment's square) for its face. A stage of the edit, as the wizard's crop
  * is a stage of the wizard: its back arrow returns to the edit with the
- * picture unused, its X is the edit's own X (`Leave — the edit is
- * discarded`), asking first where the batch holds an act (CoverCrop.md).
+ * picture unused, its X is the edit's own X and wears the edit's name for it
+ * ([leaveLabel]), asking first where the batch holds an act (CoverCrop.md).
  */
 @Composable
-internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, testTagPrefix: String) {
+internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, leaveLabel: String, testTagPrefix: String) {
     // The two crops are registered boards of their own: `ComposeCrop` for
     // pictures on their way in, `CoverCrop` for a clip's face.
     val node = if (crop is EditCrop.Cover) COVER_CROP else COMPOSE_CROP
@@ -450,7 +450,7 @@ internal fun EditCropStage(crop: EditCrop, actions: EditCropActions, testTagPref
             onBack = actions.onBack,
             backContentDescription = "Back to the edit",
             onLeave = actions.onLeave,
-            leaveContentDescription = EDIT_LEAVE_LABEL,
+            leaveContentDescription = leaveLabel,
             testTag = "${testTagPrefix}_crop_header",
             node = node / "header",
         )

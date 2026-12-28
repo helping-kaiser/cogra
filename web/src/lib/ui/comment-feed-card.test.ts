@@ -55,6 +55,7 @@ describe("headRowOf", () => {
   it.each([
     ["AUTHOR", "Removed by its author"],
     ["ACCOUNT", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
     ["MODERATION", "Removed under the platform's rules"],
   ])("a_post_removed_by_%s_reads_its_own_line_in_the_titles_place", (by, line) => {
     const row = headRowOf(
@@ -71,6 +72,7 @@ describe("headRowOf", () => {
   it.each([
     ["AUTHOR", "Removed by its author"],
     ["ACCOUNT", "Removed by its author"],
+    ["PLATFORM", "Removed under the platform's rules"],
     ["MODERATION", "Removed under the platform's rules"],
   ])("a_comment_removed_by_%s_reads_its_author_over_its_own_line", (by, line) => {
     const row = headRowOf({
@@ -81,7 +83,7 @@ describe("headRowOf", () => {
       moderationStatus: "NORMAL",
       removal: { at: "2026-10-01T00:00:00Z", by },
     });
-    // FeedCommentShapes.md:23: the handle over the mark, the tile empty,
+    // FeedCommentShapes.md:25: the handle over the mark, the tile empty,
     // spoken `On @tobias's removed comment`.
     expect(row).toMatchObject({ kind: "comment", title: "@tobias", sub: line, removed: true, cover: null });
     expect(row.label).toBe("@tobias's removed comment");

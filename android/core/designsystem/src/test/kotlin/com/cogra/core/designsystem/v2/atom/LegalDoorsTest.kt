@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -77,12 +76,12 @@ class LegalDoorsTest {
     fun aSignedInReaderHasNoLineButOnAScreenOfTheSignedOut() {
         show(signedOut = false) {
             Column {
-                LegalDoors(DataNode("wallet.legal"))
+                LegalDoors(DataNode("about.legal"))
                 LegalDoors(node, everyReader = true)
             }
         }
         assertThat(stands()).isTrue()
-        assertThat(compose.onAllNodesWithTag("wallet.legal").fetchSemanticsNodes()).isEmpty()
+        assertThat(compose.onAllNodesWithTag("about.legal").fetchSemanticsNodes()).isEmpty()
     }
 
     @Test
@@ -126,19 +125,6 @@ class LegalDoorsTest {
         val content = compose.onNodeWithTag("content").fetchSemanticsNode().size.height
         assertThat(content.toFloat()).isWithin(1f).of(with(compose.density) { 2000.dp.toPx() })
         compose.onNodeWithTag("signIn.legal.terms").performScrollTo().assertIsDisplayed()
-        assertThat(bounds(node.tag).bottom).isWithin(1f).of(screenBottom())
-    }
-
-    @Test
-    fun aShortLazyListHasItAtTheBottomToo() {
-        show {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = legalDoorsArrangement(stand = true, 8.dp)) {
-                items(2) { Box(Modifier.fillMaxWidth().height(100.dp).testTag("row$it")) }
-                legalDoorsFoot(node, stand = true)
-            }
-        }
-        val gap = with(compose.density) { 8.dp.toPx() }
-        assertThat(bounds("row1").top - bounds("row0").bottom).isWithin(1f).of(gap)
         assertThat(bounds(node.tag).bottom).isWithin(1f).of(screenBottom())
     }
 }

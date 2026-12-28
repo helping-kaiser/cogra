@@ -955,7 +955,8 @@ two motions, both in the transaction that reduces the act:
 
 - **Every version row of a removed act is blanked in place** —
   content, title, description and the sensitive mark emptied, the
-  reason set. The row keeps its landing coordinates and its pending
+  description of each of its pictures emptied on the junction rows,
+  the reason set. The row keeps its landing coordinates and its pending
   mark, so a record that lands after the removal finds its own row
   and lands onto one that shows nothing.
 - **The head act appends one tombstone row** whose `created_at` is
@@ -966,8 +967,12 @@ two motions, both in the transaction that reduces the act:
 
 A node is removed when its current version is tombstoned. Its
 `updated_at` stays the instant of the newest version before the
-head tombstone: a removal is no edit. The rows, their junction rows
-and the asset rows all stay; nothing is deleted. An author's
+head tombstone: a removal is no edit. A deleted account is marked the
+same way ([erasure.md §2](../instances/erasure.md#2-account-deletion-two-redaction-levels)):
+its profile rows are blanked, and the deletion's last transaction
+appends the tombstone whose reason and instant are the account's mark,
+and redacts the handle. The rows, their junction rows
+and the asset rows all stay; no row is deleted. An author's
 own sensitive mark is part of the content state and rides the
 version row; a *moderator's* per-field flags and the verdict
 vocabulary are operational metadata rows, and the
@@ -1546,7 +1551,8 @@ arrive with their version and go with it — which is what
 the version row and the gallery follows without a statement of
 its own. The assets themselves are never deleted (redaction
 tombstones them in place), so a superseded version keeps its
-gallery rows and renders as it stood.
+gallery rows and renders as it stood until it is removed; a removed
+version keeps the rows without their descriptions.
 
 ```sql
 -- Junction: post versions → attachments (ordered, optionally a cover,
@@ -2239,10 +2245,16 @@ CREATE UNIQUE INDEX auth_email_changes_one_live_idx
 -- cancelled, superseded, executed, or unopened past its link — and
 -- every end answers the same DELETION_TOKEN_INVALID; the spent-secret
 -- sweep drops the unexecuted ended rows after retention.
+--
+-- cause is set exactly on a deletion CoGra carried out itself (auth.md
+-- "Deletion by CoGra"). Such a row is written claimed, with the content
+-- included, every instant the claim's, and no token, since no link was
+-- mailed; the executor finishes it like any claimed row.
 CREATE TABLE auth_account_deletions (
     id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id             UUID        NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
-    deletion_token_hash BYTEA       NOT NULL UNIQUE,
+    deletion_token_hash BYTEA       UNIQUE,
+    cause               TEXT        CHECK (cause IN ('rules', 'legal')),
     include_content     BOOLEAN     NOT NULL DEFAULT FALSE,
     requested_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     token_expires_at    TIMESTAMPTZ NOT NULL,
@@ -2251,7 +2263,9 @@ CREATE TABLE auth_account_deletions (
     superseded_at       TIMESTAMPTZ,
     cancelled_at        TIMESTAMPTZ,
     executed_at         TIMESTAMPTZ,
-    CHECK ((confirmed_at IS NULL) = (scheduled_for IS NULL))
+    CHECK ((confirmed_at IS NULL) = (scheduled_for IS NULL)),
+    CHECK ((cause IS NULL) = (deletion_token_hash IS NOT NULL)),
+    CHECK (cause IS NULL OR (executed_at IS NOT NULL AND include_content))
 );
 CREATE UNIQUE INDEX auth_account_deletions_one_standing_idx
     ON auth_account_deletions (user_id)

@@ -14,20 +14,29 @@
 	# file's TLS=internal); empty otherwise. Caddy substitutes environment
 	# variables before parsing, so an empty one leaves nothing behind.
 	{$CADDY_GLOBAL_EXTRA}
-	# No site has a `log` directive, so there is no access log. The one line
-	# Caddy writes about a request on its own is the error line for an
-	# answer it gives itself with a server error: the 502 while an upstream
-	# is down, as in every deploy's window. That line would carry the
-	# request — the client's address, the path and query, the headers —
-	# and the mailed links keep their token in the query, an invite its
-	# secret in the path. The filter encoder
+	# No site has a `log` directive, so there is no access log. Caddy writes
+	# about a request on its own in two cases: the error line for an answer
+	# it gives itself with a server error (the 502 while an upstream is
+	# down, as in every deploy's window, or when a client's upload breaks
+	# off), and a warning when a response it was passing on is cut. The
+	# error line would carry the request — the client's address, the path
+	# and query, the headers — and the mailed links keep their token in the
+	# query, an invite its secret in the path. The filter encoder
 	# (caddyserver.com/docs/caddyfile/directives/log#filter) drops the
-	# request from every line; what stays names the unreachable upstream,
-	# the status and an error id.
+	# request from every line. It also takes the far end's address out of a
+	# line's `error` field: Go's network errors name both ends of the broken
+	# connection (`write tcp <proxy>-><client>: ...`), and the warning
+	# carries one there. What stays names the upstream, the status and an
+	# error id.
+	#
+	# Not reached: the message of the 502 line for an upload that an
+	# HTTP/1.1 client resets. It holds the same error text, and the encoder
+	# filters fields, never `msg`.
 	log {
 		format filter {
 			wrap json
 			request delete
+			error regexp `->\[?[0-9a-fA-F:.]+\]?:[0-9]+` `->(address removed)`
 		}
 	}
 	servers {

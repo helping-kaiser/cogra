@@ -26,13 +26,11 @@
 // framed yet — and it cover-fits the whole picture as it always did.
 
 import { testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { CLOSE_PATH, PLAY_PATH } from "@/lib/ui/icons";
 
 import { cropPreviewStyle } from "../media/crop-preview";
 import type { Crop } from "../media/crop";
 import { formatDuration } from "../media/video";
-
-const REMOVE_GLYPH =
-  "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
 
 /**
  * The duration pill's own floor (jakob's ruling, 2026-09-22:
@@ -235,7 +233,7 @@ export function MediaThumb({
           className={`absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${SNACKBAR}`}
         >
           <svg viewBox="0 0 24 24" width={glyphSize} height={glyphSize} fill="currentColor" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
+            <path d={PLAY_PATH} />
           </svg>
         </span>
       ) : null}
@@ -282,7 +280,7 @@ export function MediaThumb({
           className={`cg-state cg-focus cg-hit right-[3px] top-[3px] flex size-4 items-center justify-center rounded-full ${SNACKBAR}`}
         >
           <svg viewBox="0 0 24 24" width={10} height={10} fill="currentColor" aria-hidden="true">
-            <path d={REMOVE_GLYPH} />
+            <path d={CLOSE_PATH} />
           </svg>
         </button>
       ) : null}

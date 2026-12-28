@@ -109,7 +109,7 @@ class KeyAbsentNavGraphTest {
         identity.seed = ActorKey.generate().seed()
         identity.seedUnreadable = true
         openYourKey()
-        waitForTag("key_export_no_actor")
+        waitForTag("yourKey.fault")
         gone("yourKey.notice")
         gone("key_export_reveal")
     }

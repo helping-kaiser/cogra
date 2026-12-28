@@ -29,9 +29,3 @@ ALWAYS a figure on the trace prints its magnitude in two significant digits, as 
 ALWAYS a figure on the trace reads +0.000001 or −0.000001 GIVEN six decimals would print it as zero and it is not zero
 
 ALWAYS a screen reader reads each figure on the trace as printed, never the computed one
-
-ALWAYS feedEntry.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it GIVEN the reader is a guest (jakob 2026-12-22)
-
-WHEN press feedEntry.legal.imprint, feedEntry.legal.privacy or feedEntry.legal.terms GIVEN the reader is a guest -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen as the reader left it (jakob 2026-12-22)
-
-ALWAYS no feedEntry.legal stands GIVEN the reader is signed in

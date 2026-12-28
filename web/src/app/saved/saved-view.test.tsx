@@ -21,6 +21,7 @@ import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
 import { hiddenHandlers, hiddenLog, hiddenPage } from "@/test/hidden";
 import { intersect } from "@/test/media-env";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -1044,11 +1045,14 @@ describe("SavedScreen — states", () => {
     );
     await screen.findByTestId("saved-list");
     intersect(true);
-    expect(await screen.findByTestId("saved-more-failed")).toHaveTextContent("Couldn't load more");
+    // Saved.md:131, in Feed.md:25's quiet register.
+    const line = await screen.findByTestId("saved-more-failed");
+    const retry = expectQuietMoreFault(line, "saved-more-retry");
+    expectAfter(screen.getByTestId("saved-list"), line);
     expect(reads).toBe(2);
     // The cards on screen stay, and Retry asks the page again.
     expect(cards()).toHaveLength(3);
-    fireEvent.click(screen.getByTestId("saved-more-retry"));
+    fireEvent.click(retry);
     await waitFor(() => expect(reads).toBe(3));
     scroller.remove();
   });
@@ -1241,6 +1245,27 @@ describe("the stream from Saved", () => {
     expect(scroller.scrollTop).toBe(0);
     scroller.remove();
     forgetStream();
+  });
+
+  // SavedSearch.md:7: the door closes the people section while more match, on
+  // the way back too.
+  it("keeps See all profiles on a narrowed list's way back", async () => {
+    const { forgetAllOrigins } = await import("@/lib/reel/origin-memory");
+    forgetAllOrigins();
+    serveSaved(({ query }) =>
+      query === null
+        ? page(THREE)
+        : page([THREE[2]!, { node: clip("v1", "9:16", SAVED[0]), bookmarkedAt: SAVED[0] }], undefined, true),
+    );
+    const left = renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    await screen.findByTestId("saved-list");
+    search("mira");
+    await screen.findByTestId("saved.profilesDoor");
+    fireEvent.click(screen.getByTestId("saved-post-v1-stream-link"));
+    left.unmount();
+    renderWithProviders(<SavedScreen searchDebounceMs={0} />, { store: signedIn() });
+    expect(screen.getByTestId("saved.profilesDoor")).toBeInTheDocument();
+    await act(async () => {});
   });
 });
 

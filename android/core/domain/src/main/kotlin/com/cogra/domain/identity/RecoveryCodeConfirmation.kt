@@ -35,3 +35,14 @@ fun recoveryCodePrefixDiverged(shown: String, typed: String): Boolean {
     val prefix = RecoveryCode.normalize(typed)
     return prefix.isNotEmpty() && !RecoveryCode.normalize(shown).startsWith(prefix)
 }
+
+/** A recovery code's length once read, separators gone (auth.md "Key recovery"). */
+private const val RECOVERY_CODE_CHARACTERS = 26
+
+/**
+ * Whether [typed] has a recovery code's length, read through the same
+ * [RecoveryCode.normalize] the restore itself reads it through, so the
+ * field's length line goes exactly when the restore stops answering it.
+ */
+fun hasRecoveryCodeLength(typed: String): Boolean =
+    RecoveryCode.normalize(typed).length == RECOVERY_CODE_CHARACTERS

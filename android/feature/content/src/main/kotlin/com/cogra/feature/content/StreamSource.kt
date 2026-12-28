@@ -152,7 +152,9 @@ internal fun StreamOrigin.backLabel(): String = when (this) {
     is StreamOrigin.Everything -> stringResource(
         if (own) R.string.content_back_own_profile else R.string.content_back_profile,
     )
-    is StreamOrigin.Door -> postOriginBack(from) ?: stringResource(R.string.content_reel_back_feed)
+    // The draft is named on the post's page alone: no label is ruled for a clip its marker opens.
+    is StreamOrigin.Door -> postOriginBack(from.takeUnless { it == POST_FROM_DRAFT })
+        ?: stringResource(R.string.content_reel_back_feed)
 }
 
 /**

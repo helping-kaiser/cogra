@@ -29,8 +29,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { open, STORE } from "@/lib/compose/draft-store";
+import { idbTransact } from "@/lib/idb-transact";
 import type { StancePair } from "./model";
-import type { StanceTarget, StanceTargetKind } from "./stance-data";
+import type { KeptEntry, StanceTarget, StanceTargetKind } from "./stance-data";
 
 /** What a kept pick will sign as once the key is back. */
 export type KeptFamily = "opinion" | "vouchBack" | "approval";
@@ -97,26 +98,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the kept picks transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the kept picks", body);
 }
 
 /** The persisted kept picks; every call names its account. */
@@ -308,6 +290,33 @@ export async function keepPick(
 export async function dropKeptPicks(account: string, targets: readonly StanceTarget[]): Promise<void> {
   await store.drop(account, targets);
   await changed(account);
+}
+
+/**
+ * Drops the kept picks a signing has just spent: those of `family` whose target
+ * and pair are exactly what was signed. A pick kept since, or changed since, was
+ * never signed and stays kept (repo rule "never erase silently").
+ */
+export async function dropSignedPicks(
+  account: string,
+  signed: readonly KeptEntry[],
+  family: KeptFamily,
+): Promise<void> {
+  const spent = (await listKeptPicks(account)).filter(
+    (kept) =>
+      kept.family === family &&
+      signed.some(
+        (entry) =>
+          sameTarget(entry.target, kept.target) &&
+          entry.pick.pDirected === kept.pick.pDirected &&
+          entry.pick.pInterest === kept.pick.pInterest,
+      ),
+  );
+  if (spent.length === 0) return;
+  await dropKeptPicks(
+    account,
+    spent.map((kept) => kept.target),
+  );
 }
 
 /** Drops every pick the account keeps here (the don't-remember sign-out). */

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_account_deletions SET superseded_at = NOW()\n         WHERE user_id = $1\n           AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "717d27ac56e2fef87df0f7a9e33729caffe09c5679fac72011bc6b73a6dc668d"
+}

@@ -28,15 +28,29 @@ import com.cogra.core.designsystem.R as DesignR
 
 /** [KeyAbsentViewModel]'s answer, asked for each time the notice comes to stand. */
 @Composable
-internal fun rememberNoBackup(viewModel: KeyAbsentViewModel = hiltViewModel()): Boolean {
+internal fun rememberKeyAbsence(viewModel: KeyAbsentViewModel = hiltViewModel()): KeyAbsence? {
     LaunchedEffect(viewModel) { viewModel.onAbsent() }
-    val noBackup by viewModel.noBackup.collectAsStateWithLifecycle()
-    return noBackup
+    val absence by viewModel.absence.collectAsStateWithLifecycle()
+    return absence
 }
 
-/** The notice: the way to restore, or why there is none yet. */
+/**
+ * The notice: the way to restore, or why there is none yet; for an account
+ * that can never sign again the standing card's own words, with no "?" and no
+ * way to restore (YourKeyAbsent.md:29, :31).
+ */
 @Composable
-internal fun KeyAbsentNotice(noBackup: Boolean, onRestoreKey: () -> Unit, node: DataNode) {
+internal fun KeyAbsentNotice(absence: KeyAbsence, onRestoreKey: () -> Unit, node: DataNode) {
+    if (absence == KeyAbsence.GONE) {
+        NoticePanel(
+            title = stringResource(R.string.key_gone_title),
+            node = node,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            NoticeLine(text = stringResource(R.string.key_gone_body), modifier = Modifier.testTag("key_gone_body"))
+        }
+        return
+    }
     var help by remember { mutableStateOf(false) }
     NoticePanel(
         title = stringResource(R.string.key_absent_title),
@@ -45,7 +59,7 @@ internal fun KeyAbsentNotice(noBackup: Boolean, onRestoreKey: () -> Unit, node: 
         node = node,
         shape = MaterialTheme.shapes.large,
     ) {
-        if (noBackup) {
+        if (absence == KeyAbsence.NO_BACKUP) {
             NoticeLine(
                 text = stringResource(DesignR.string.stance_key_absent_no_backup),
                 modifier = Modifier.testTag("key_absent_no_backup"),

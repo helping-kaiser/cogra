@@ -56,6 +56,7 @@
 
 package com.cogra.feature.profile
 
+import com.cogra.domain.CograLog
 import com.cogra.domain.Outcome
 import com.cogra.domain.ProfileView
 import com.cogra.domain.di.ApplicationScope
@@ -68,6 +69,7 @@ import com.cogra.domain.didntsign.InFlightDidntSign
 import com.cogra.domain.didntsign.InFlightVerdict
 import com.cogra.domain.didntsign.NewDidntSignRow
 import com.cogra.domain.didntsign.closedOfflineVerdict
+import com.cogra.domain.faultClasses
 import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.store.TokenStore
 import kotlinx.coroutines.CoroutineScope
@@ -97,11 +99,15 @@ enum class ProfileChangeOutcome {
     Offline,
 
     /**
-     * `That didn't go through. Try again.` — a refusal the signer on this device
-     * made itself, no server answer at all, which reads as an answered refusal
-     * (copy-voice, *One rule for a refused or failed act*).
+     * `That didn't go through. Try again.` — the server refused the whole act or
+     * faulted (ProfileEditSeal.md:59, AvatarSeal.md:49), or the signer on this
+     * device refused it, which reads the same (copy-voice, *One rule for a refused
+     * or failed act*).
      */
     NotThrough,
+
+    /** `Verify your email first — the link is in your inbox.` (NetworkError.md:43). */
+    UnverifiedEmail,
 
     /** `You've reached the signing limit` — the write rule's refusal. */
     WriteRule,
@@ -202,6 +208,18 @@ interface ProfileChangeProgress {
      * row's Retry asks this same signing again and never signs afresh.
      */
     suspend fun staged(writeIds: List<String>, kept: ProfileChangeKept)
+
+    /**
+     * This device retires the staged writes: nothing of them can be signed any
+     * more, so the row keeps what a fresh signing needs in their place. Called
+     * BEFORE their material is let go, which only an answer of true allows: while
+     * this waited, another account may have become the active one, whose custody
+     * the material would be sought in. The row then keeps asking the staged writes.
+     */
+    suspend fun retired(kept: ProfileChangeKept): Boolean {
+        kept(kept)
+        return true
+    }
 }
 
 @Singleton
@@ -294,16 +312,19 @@ class ProfileChanges @Inject constructor(
      * ([closedOfflineVerdict]). Every write taken is the change landing; any
      * expired, its card; an approval with no word back, the row reading so;
      * anything else, a read that did not answer included, the plain row. With
-     * nothing staged no approval left, so it stays a plain failure unasked.
-     * Nothing is signed or sent here.
+     * nothing staged no approval left, so it stays a plain failure unasked. An
+     * approval answered by a fault decides nothing either, so
+     * [ProfileChangeOutcome.NotThrough] asks the same. Nothing is signed or sent
+     * here.
      */
     private suspend fun afterNoAnswer(signing: Signing, outcome: ProfileChangeOutcome): ProfileChangeOutcome {
-        if (outcome != ProfileChangeOutcome.Offline || !signing.closed) return outcome
+        if (outcome !in UNDECIDED || !signing.closed) return outcome
         val ids = signing.stagedIds()
         if (ids.isEmpty()) return outcome
         val fates = try {
             rows.fates(ids)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            logUnanswered("a closed change's writes were not asked after", e)
             return outcome
         }
         return when (closedOfflineVerdict(fates)) {
@@ -342,7 +363,8 @@ class ProfileChanges @Inject constructor(
         if (known != null && pressedAt < known) return true
         return try {
             rows.superseded(account, DidntSignKind.PROFILE_CHANGE, pressedAt)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            logUnanswered("a newer change's press was not read", e)
             false
         }
     }
@@ -350,8 +372,9 @@ class ProfileChanges @Inject constructor(
     private suspend fun supersedeOlder(account: String, at: Long) {
         try {
             rows.supersede(account, DidntSignKind.PROFILE_CHANGE, at)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // The device's own store did not answer: this process still knows the press.
+            logUnanswered("the older changes' rows stay", e)
         }
     }
 
@@ -384,19 +407,36 @@ class ProfileChanges @Inject constructor(
         private var retry: DidntSignRetry = DidntSignRetry.None
         private var entry: InFlightDidntSign? = null
         private var written = false
+        private val pressing = Owner(owner)
 
         val progress = object : ProfileChangeProgress {
             override suspend fun kept(kept: ProfileChangeKept) =
-                keep(if (kept.signable) DidntSignRetry.Unstaged(kept.content()) else DidntSignRetry.None)
+                keep(afresh(kept))
 
             override suspend fun staged(writeIds: List<String>, kept: ProfileChangeKept) =
                 keep(DidntSignRetry.Staged(writeIds, kept.content()))
+
+            override suspend fun retired(kept: ProfileChangeKept): Boolean = ops.withLock {
+                val asked = retry
+                if (!pressing.holds()) return@withLock false
+                replace(afresh(kept))
+                // Writing the row down is a wait too: read last, right before the material goes.
+                pressing.holds().also { holds -> if (!holds) replace(asked) }
+            }
         }
+
+        private fun afresh(kept: ProfileChangeKept): DidntSignRetry =
+            if (kept.signable) DidntSignRetry.Unstaged(kept.content()) else DidntSignRetry.None
 
         private suspend fun keep(next: DidntSignRetry) = ops.withLock {
             // ONCE STAGED, ALWAYS ASKED AGAIN: nothing later turns the row back
-            // into a fresh signing beside writes the server holds.
+            // into a fresh signing beside writes the server holds. Only the
+            // device retiring them does ([ProfileChangeProgress.retired]).
             if (retry is DidntSignRetry.Staged && next !is DidntSignRetry.Staged) return@withLock
+            replace(next)
+        }
+
+        private suspend fun replace(next: DidntSignRetry) {
             retry = next
             entry?.update(next)
         }
@@ -419,8 +459,9 @@ class ProfileChanges @Inject constructor(
                     account,
                     NewDidntSignRow(DidntSignKind.PROFILE_CHANGE, named.name, named.mark, pressedAt, retry),
                 )
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // The device's own store did not answer: nothing to write down into.
+                logUnanswered("a closed change was not written down", e)
                 null
             }
             return entry
@@ -444,8 +485,9 @@ class ProfileChanges @Inject constructor(
                     ProfileChangeOutcome.Expired -> entry.expired()
                     else -> becomeRow(outcome, entry)
                 }
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // Left as an in-flight entry: the next start asks after it once.
+                logUnanswered("a closed change's entry was not settled", e)
             }
         }
 
@@ -455,8 +497,9 @@ class ProfileChanges @Inject constructor(
             try {
                 // The profile change's card names nothing (ComposeExpired.md:13), so no seed is read for it.
                 rows.raiseCard(account, DidntSignKind.PROFILE_CHANGE, name = "")
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // no card to keep; nothing was signed
+                logUnanswered("an expired change raised no card", e)
             }
         }
 
@@ -476,3 +519,10 @@ class ProfileChanges @Inject constructor(
         }
     }
 }
+
+/** What leaves staged writes unsettled: the server may still have taken them. */
+private val UNDECIDED = setOf(ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough)
+
+/** What a swallowed fault left undone: its classes only, never its words. */
+internal fun logUnanswered(undone: String, fault: IOException) =
+    CograLog.w("ProfileChanges") { "$undone: ${fault.faultClasses()}" }

@@ -49,6 +49,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { open, STORE } from "@/lib/compose/draft-store";
+import { idbTransact } from "@/lib/idb-transact";
 import type { Expectation } from "@/lib/signing/intent";
 
 import { didntSignKindHooks, feederOf, readFirstTry } from "./retry";
@@ -171,6 +172,8 @@ export type DidntSignRow = {
 
 /** What a feeder writes; the store names the row. */
 export type NewDidntSignRow = Omit<DidntSignRow, "id" | "state"> & {
+  /** What the feed's did-not-land card calls the act, where that is not `name`. */
+  readonly cardName?: string;
   readonly state?: Exclude<DidntSignState, "inFlight">;
 };
 
@@ -230,6 +233,8 @@ type RowRecord = {
   readonly id: string;
   readonly kind: DidntSignKind;
   readonly name: string;
+  /** Absent where the card reads `name`, as on every row an earlier build kept. */
+  readonly cardName?: string;
   readonly mark: DidntSignMark;
   readonly pressedAt: number;
   /** Written strictly after every row before it: the tie-break of two presses in one millisecond. */
@@ -319,6 +324,11 @@ function recordOf(value: unknown, account: string): RowRecord | null {
   return { ...r, load: typeof r.load === "string" ? r.load : null } as RowRecord;
 }
 
+/** What the did-not-land card of an expired row quotes. */
+function cardNameOf(record: RowRecord): string {
+  return typeof record.cardName === "string" ? record.cardName : record.name;
+}
+
 function rowOf(record: RowRecord): DidntSignRow {
   return {
     id: record.id,
@@ -346,26 +356,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return open(idb).then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        try {
-          const transaction = db.transaction(STORE, mode);
-          const result = body(transaction.objectStore(STORE));
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(result());
-          };
-          transaction.onabort = () => {
-            db.close();
-            reject(transaction.error ?? new Error("the didn't-sign transaction aborted"));
-          };
-        } catch (e) {
-          db.close();
-          reject(e);
-        }
-      }),
-  );
+  return idbTransact(open(idb), STORE, mode, "the didn't-sign", body);
 }
 
 /** The persisted rows; every call names its account. */
@@ -427,6 +418,7 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
               id,
               kind: row.kind,
               name: row.name,
+              ...(row.cardName === undefined ? {} : { cardName: row.cardName }),
               mark: row.mark,
               pressedAt: row.pressedAt,
               order: latest + 1,
@@ -540,6 +532,16 @@ export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) return "noWordBack";
   return "failed";
+}
+
+/** Each write's fate, asked one after the other in the order given; a read that throws is `unknown`. */
+export async function readFates(
+  read: (writeId: string) => Promise<WriteFate>,
+  writeIds: readonly string[],
+): Promise<WriteFate[]> {
+  const fates: WriteFate[] = [];
+  for (const id of writeIds) fates.push(await read(id).catch((): WriteFate => "unknown"));
+  return fates;
 }
 
 /**
@@ -745,7 +747,7 @@ export async function resolveDidntSignInFlight(
     const verdict = inFlightVerdict(fates);
     if (verdict === "taken" || verdict === "expired") {
       gone.push({ id: record.id, rev: record.rev });
-      if (verdict === "expired") expired.push({ kind: record.kind, name: record.name, at: Date.now() });
+      if (verdict === "expired") expired.push({ kind: record.kind, name: cardNameOf(record), at: Date.now() });
     } else {
       await store.update(account, record.id, { state: verdict, load: null });
     }
@@ -814,7 +816,7 @@ export async function sweepDidntSignRows(
     }
     if (verdict === "stay") continue;
     gone.push({ id: record.id, rev: record.rev });
-    if (verdict === "expired") expired.push({ kind: record.kind, name: record.name, at: now });
+    if (verdict === "expired") expired.push({ kind: record.kind, name: cardNameOf(record), at: now });
   }
   if (gone.length === 0) {
     if (adopted) await changed(account);

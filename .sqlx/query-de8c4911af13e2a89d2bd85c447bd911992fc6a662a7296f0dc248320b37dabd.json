@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kind, EXISTS(\n                      SELECT 1 FROM system_actor_keys k WHERE k.actor_id = a.id\n                  ) AS \"custodied!\"\n           FROM actors a WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "custodied!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "de8c4911af13e2a89d2bd85c447bd911992fc6a662a7296f0dc248320b37dabd"
+}

@@ -5,6 +5,7 @@
 package com.cogra.domain.stance
 
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.removal.removalMark
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -20,6 +21,12 @@ class RemovalMarkTest {
     @Test
     fun aPassedProposalsRemovalReadsThePlatformsLine() {
         assertThat(removalMark(RemovalAgent.MODERATION)).isEqualTo("Removed under the platform's rules")
+    }
+
+    /** Notifications.md:21, CitedBy.md:17, KeptPicksReview.md:17, Profile.md:45. */
+    @Test
+    fun cograsRemovalReadsThePlatformsLine() {
+        assertThat(removalMark(RemovalAgent.PLATFORM)).isEqualTo("Removed under the platform's rules")
     }
 
     @Test

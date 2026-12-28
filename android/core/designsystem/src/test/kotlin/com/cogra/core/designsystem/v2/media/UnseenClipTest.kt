@@ -14,8 +14,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
@@ -323,15 +321,6 @@ class UnseenClipTest {
     }
 
     private fun item() = MediaItem(url = null, aspectRatio = 16f / 9f, videoUrl = CLIP, durationMs = 41_000)
-
-    private class FakeLifecycleOwner : LifecycleOwner {
-        // `createUnsafe` is the registry's own documented testing
-        // constructor: it drops the main-thread assertions a real owner
-        // relies on.
-        val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
-
-        override val lifecycle: Lifecycle get() = registry
-    }
 
     private companion object {
         const val CLIP = "https://example.invalid/clip.mp4"

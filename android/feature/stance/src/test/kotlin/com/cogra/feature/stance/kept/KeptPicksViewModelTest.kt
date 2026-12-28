@@ -8,6 +8,7 @@ import com.cogra.crypto.ActorKey
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.stance.KeptFamily
@@ -261,10 +262,34 @@ class KeptPicksViewModelTest {
         assertThat(kept.picks.value).hasSize(3)
     }
 
+    // NetworkError.md:37-41: an answer that refuses the whole batch is
+    // `That didn't go through. Try again.`, never the bug notice and never no answer.
+    @Test
+    fun aBatchTheServerAnsweredAsAWholeDidNotGoThrough() = runTest(dispatcher) {
+        val answers = listOf(
+            Outcome.Failed(ServerFaultException(listOf("boom"))),
+            Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no", null))),
+            Outcome.Refused(listOf(UserError(ErrorCode.FORBIDDEN, "no", null))),
+            Outcome.Refused(listOf(UserError(ErrorCode.SIGNATURE_INVALID, "no", null))),
+            Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no", null))),
+        )
+        keepThree()
+        for (answer in answers) {
+            stances.refusals[TOPIC] = answer
+            val vm = viewModel()
+            idle()
+            vm.onSignThem()
+            vm.onSign()
+            idle()
+            assertThat(vm.state.value.fault).isEqualTo(KeptSealFault.NOT_THROUGH)
+            assertThat(kept.picks.value).hasSize(3)
+        }
+    }
+
     @Test
     fun seal37_anyOtherRefusalIsTheBugNotice() = runTest(dispatcher) {
         keepThree()
-        stances.refusals[POST] = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no", null)))
+        stances.refusals[POST] = Outcome.Refused(listOf(UserError(ErrorCode.BAD_INPUT, "no", listOf("target"))))
         val vm = viewModel()
         idle()
         vm.onSignThem()

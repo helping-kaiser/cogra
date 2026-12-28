@@ -26,6 +26,7 @@
 // net its bundle to nothing says so under its kind, in the family's words.
 
 import type { ReferenceTargetView } from "@/lib/references/draft";
+import { REMOVED_BY_AUTHOR } from "@/lib/content/removal";
 import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
 import type { StancePair } from "@/lib/stance/model";
 import { formatStancePair, formatStanceWords, STANCE_AXES, type StanceAxes } from "@/lib/ui/stance-format";
@@ -51,14 +52,19 @@ export function referenceKindWord(target: ReferenceTargetView): string | null {
 }
 
 /**
- * What a citation's controls and its pair's sheet call it: its label, or —
- * for a target since removed — its kind and the mark, `Post, Removed by its
- * author`, never the removed name (RefPairEdit.md:17-21).
+ * What a citation's pair calls it, in its sheet's title and its non-drag
+ * route: its label, or, for a target since removed, its kind and the mark,
+ * `Post, Removed by its author`, never the removed name (RefPairEdit.md:17-21).
+ * Those lines give the author's words whoever removed the target, so a passed
+ * proposal's removal keeps them here, where the row reads the platform's line
+ * (EditCompose.md:57, CommentEdit.md:71). What CoGra removed never reads so
+ * (LadderStates.md:37).
  */
 export function citationName(target: ReferenceTargetView): string {
   if (!target.removed) return target.label;
+  const mark = target.removedBy === "MODERATION" ? REMOVED_BY_AUTHOR : target.label;
   const kind = referenceKindWord(target);
-  return kind === null ? target.label : `${kind}, ${target.label}`;
+  return kind === null ? mark : `${kind}, ${mark}`;
 }
 
 /** `NodeMark`'s kinds as a staged row draws them: a person is a circle, the rest tiles. */
@@ -137,8 +143,10 @@ export function StagedRow({
     <>
       <Mark kind={kind} name={markName ?? name} src={src} removed={Boolean(removed)} node={node} />
       <span className="flex min-w-0 flex-1 flex-col">
+        {/* A name is cut at the row's width; a removal mark wraps and the row
+            grows (EditCompose.md:57, CommentEdit.md:71, KeptPicksReview.md:17). */}
         <span
-          className={`truncate text-body-medium${removed ? " text-on-surface-variant" : ""}`}
+          className={`text-body-medium ${removed ? "text-on-surface-variant" : "truncate"}`}
           {...testAttributes(part(node, "name"), testId === undefined ? undefined : `${testId}-name`)}
         >
           {removed || name}

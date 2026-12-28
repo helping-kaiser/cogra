@@ -19,7 +19,8 @@ import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
 import { hiddenHandlers, hiddenLog } from "@/test/hidden";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
+import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
+import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
@@ -27,7 +28,7 @@ import { renderWithProviders } from "@/test/providers";
 import { borrowedViewHandler } from "@/test/borrowed-view";
 import { byNode } from "@/test/data-node";
 import { bookmarkHandlers, bookmarkLog } from "@/test/saved";
-import { stanceBundle, stanceHandlers } from "@/test/stance";
+import { borrowedStanceHandlers, stanceBundle, stanceHandlers } from "@/test/stance";
 import { chroniclePage, settlingCommentEntry, settlingPostEntry } from "@/test/chronicle";
 import { CarriedSnackbar, carrySnackbar } from "@/lib/ui/carried-snackbar";
 import {
@@ -591,34 +592,15 @@ describe("ProfileScreen", () => {
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
 
-  // ProfileOther.md:147-151.
-  it("profileother_md_147_the_legal_doors_are_the_last_line_of_a_guests_collapsing_top", async () => {
-    server.use(
-      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "bea") } })),
-      recordsHandler([]),
-    );
-    const guest = renderWithProviders(<ProfileScreen handle="bea" />);
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expect(screen.getByTestId("collapsing-top").lastElementChild).toBe(theLegalDoors("profile.legal")[0]!.parentElement);
-    guest.unmount();
-    server.use(meHandler());
-    const store = createTokenStore();
-    store.save({ accessToken: "a", refreshToken: "r", accountId: "u1" });
-    renderWithProviders(<ProfileScreen handle="bea" />, { store });
-    await screen.findByTestId(byNode("profile.identity.actionRow.message"));
-    expectNoLegalDoors();
-  });
-
-  // ProfileNotFound.md:3-9, :21; ProfileUnreachable.md:3-5, :19.
+  // ProfileNotFound.md:3-9; ProfileUnreachable.md:3-5.
   it.each([
     ["not found", () => HttpResponse.json({ data: { user: null } }), "profile-not-found", "This profile doesn't exist."],
     ["unreachable", () => HttpResponse.error(), "profile-transport-error", "Can't reach the server — this profile can't load right now."],
-  ])("a profile %s keeps the asked handle, says its line and ends a guest's page with the doors", async (_, answer, shown, line) => {
+  ])("a profile %s keeps the asked handle and says its line", async (_, answer, shown, line) => {
     server.use(gqlLink.query("UserProfile", answer));
     renderWithProviders(<ProfileScreen handle="ada" />);
     expect(await screen.findByTestId(shown)).toHaveTextContent(line);
     expect(screen.getByTestId(byNode("profile.header.title"))).toHaveTextContent("@ada");
-    expect(screen.getByTestId("collapsing-top")).not.toContainElement(theLegalDoors(null)[0]!);
   });
 
   it("asks a guest to join on Message", async () => {
@@ -632,6 +614,8 @@ describe("ProfileScreen", () => {
     fireEvent.click(await screen.findByTestId(byNode("profile.identity.actionRow.message")));
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
   });
+
+  const gone = { __typename: "ModeratedText", value: null, status: "REDACTED" };
 
   // A DELETED ACCOUNT KEEPS THE SHELLS (ProfileDeleted.md): the reserved disc,
   // `Deleted account`, no handle anywhere — the bar's title included — the
@@ -656,9 +640,7 @@ describe("ProfileScreen", () => {
     expect(name).toHaveTextContent("Deleted account");
     expect(name.className).toContain("text-on-surface-variant");
     expect(screen.queryByTestId(byNode("profile.header.title"))).not.toBeInTheDocument();
-    expect(screen.getByTestId(byNode("profile.identity.removalMark.line"))).toHaveTextContent(
-      "Deleted by the person whose account it was",
-    );
+    expect(screen.getByTestId(byNode("profile.identity.removalMark"))).toBeInTheDocument();
     expect(screen.queryByTestId(byNode("profile.identity.actionRow.message"))).not.toBeInTheDocument();
     expect(
       await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor")),
@@ -669,6 +651,110 @@ describe("ProfileScreen", () => {
     await openEverything();
     expect(await screen.findByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
     expect(screen.getByRole("main")).not.toHaveTextContent("@marlow");
+  });
+
+  // ProfileDeleted.md:95, :97, :99
+  it("a guest's anchor on a deleted account names the borrowed view, in print and spoken", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() => expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account"));
+    expect(anchor).toHaveTextContent("@genesis_mod's opinion");
+    expect(screen.getByTestId(byNode("profile.identity.actionRow.stance.anchor.face"))).toHaveTextContent("🫥");
+    // Only the handle gives way, never `'s opinion`.
+    expect(screen.getByTestId("profile-stance-words-handle").className).toContain("truncate");
+    expect(screen.getByTestId("profile-stance-words-suffix").className).toContain("flex-none");
+  });
+
+  // ProfileDeleted.md:97
+  it("a guest's anchor on a deleted account speaks the borrowed view's reading after its name", async () => {
+    server.use(
+      borrowedViewHandler("genesis_mod"),
+      gqlLink.query("UserProfile", () =>
+        HttpResponse.json({ data: { user: { ...profile("u2", "marlow", null), displayName: gone } } }),
+      ),
+      recordsHandler([]),
+      ...borrowedStanceHandlers({ u2: { pDirected: 0.6, pInterest: 0.65 } }),
+    );
+    renderWithProviders(<ProfileScreen handle="marlow" />);
+    const anchor = await screen.findByTestId(byNode("profile.identity.actionRow.stance.anchor"));
+    await waitFor(() =>
+      expect(anchor).toHaveAccessibleName("@genesis_mod's opinion on this account: Really into this, +0.60 / +0.65."),
+    );
+  });
+
+  // ProfileDeleted.md:101 — the mark says who deleted the account and when, once
+  // the API's own record has it; until then, and for an agent this build has
+  // no words for, its body stands alone (jakob 2026-12-23, record 139, 3).
+  describe("a deleted account's mark", () => {
+    const DETAIL = "Their name and profile are gone. What they signed stays on the graph and still credits them.";
+    const HOLDER_LINE = "Deleted by the person whose account it was";
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+
+    async function markOf(removal: { at: string; by: string } | null) {
+      server.use(
+        gqlLink.query("UserProfile", () =>
+          HttpResponse.json({
+            data: {
+              user: {
+                ...profile("u2", "marlow", null),
+                displayName: { __typename: "ModeratedText", value: null, status: "REDACTED" },
+                websiteUrl: moderated(null),
+                removal: removal === null ? null : { __typename: "AccountRemoval", ...removal },
+              },
+            },
+          }),
+        ),
+        recordsHandler([]),
+      );
+      renderWithProviders(<ProfileScreen handle="marlow" />);
+      const mark = await screen.findByTestId(byNode("profile.identity.removalMark"));
+      return {
+        mark,
+        line: screen.queryByTestId(byNode("profile.identity.removalMark.line")),
+        when: screen.queryByTestId(byNode("profile.identity.removalMark.when")),
+      };
+    }
+
+    it("deleted by its person, it says so with the moment", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "HOLDER" });
+      expect(line).toHaveTextContent(HOLDER_LINE);
+      expect(when).toHaveTextContent(/^3d$/);
+      expect(mark).toHaveTextContent(DETAIL);
+    });
+
+    it("past thirty days the moment reads as the date", async () => {
+      const { when } = await markOf({ at: "2026-01-15T12:00:00Z", by: "HOLDER" });
+      expect(when).toHaveTextContent(/^15\.01\.2026$/);
+    });
+
+    it("before a record says who, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf(null);
+      expect(line).toBeNull();
+      expect(when).toBeNull();
+      expect(mark.textContent).toBe(DETAIL);
+    });
+
+    // ProfileDeleted.md:93.
+    it("deleted by CoGra, it says so with the moment, and never as the person's own act", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "PLATFORM" });
+      expect(line).toHaveTextContent(/^Deleted under the platform's rules$/);
+      expect(when).toHaveTextContent(/^3d$/);
+      expect(mark.textContent).toBe(`Deleted under the platform's rules${DETAIL}3d`);
+    });
+
+    it("by an agent this build does not know, the second sentence stands alone", async () => {
+      const { mark, line, when } = await markOf({ at: daysAgo(3), by: "COURT" });
+      expect(line).toBeNull();
+      expect(when).toBeNull();
+      expect(mark.textContent).toBe(DETAIL);
+    });
   });
 
   it("makes the stance the header's primary action on another actor", async () => {
@@ -1721,6 +1807,63 @@ describe("ProfileScreen", () => {
     expect(screen.queryByTestId(byNode("profile.chronicle.moreFault"))).not.toBeInTheDocument();
   });
 
+  // ProfileMoreFailed.md, the chronicle's next page:
+  // :3 ALWAYS the failed page's row stands where the next page would have,
+  // under the rows already on screen
+  // :5 ALWAYS the row reads Couldn't load more, then Retry as an inline action
+  // :7 ALWAYS the row is quiet, at body-medium in the secondary colour, and
+  // never takes the error colour
+  // :9 ALWAYS the rows already on screen stay as they were, readable and live
+  // :15 the retried page's acts join below the rows on screen AND the row goes
+  // :17 WHEN the retried page does not arrive -> the row stands where it stood
+  it("profile_more_failed_md_the_chronicles_next_page_that_did_not_arrive_is_the_quiet_row", async () => {
+    let down = true;
+    let nextAsked = 0;
+    server.use(
+      gqlLink.query("UserProfile", () => HttpResponse.json({ data: { user: profile("u2", "ada") } })),
+      gqlLink.query("ProfileChronicle", ({ variables }) => {
+        if (variables.after === "k1") {
+          nextAsked += 1;
+          return down
+            ? HttpResponse.error()
+            : HttpResponse.json(chroniclePage([settlingPostEntry({ id: "p1" })], { userId: "u2" }));
+        }
+        return HttpResponse.json(
+          chroniclePage([settlingPostEntry({ id: "p2" })], { userId: "u2", hasNextPage: true, endCursor: "k1" }),
+        );
+      }),
+    );
+    const scroller = document.createElement("div");
+    document.body.append(scroller);
+    renderWithProviders(
+      <ScrollHostProvider value={{ current: scroller }}>
+        <ProfileScreen handle="ada" />
+      </ScrollHostProvider>,
+    );
+    await openEverything();
+    await screen.findByTestId(byNode("profile.chronicle.act", "1"));
+    const { intersect } = await import("@/test/media-env");
+    act(() => intersect(true));
+
+    const stands = async () => {
+      const line = await screen.findByTestId("profile-rows-failed");
+      const first = screen.getByTestId(byNode("profile.chronicle.act", "1"));
+      expectAfter(first, line);
+      expect(first.querySelector("a")).not.toBeNull();
+      expect(screen.getByTestId(byNode("profile.chronicle"))).toContainElement(line);
+      return expectQuietMoreFault(line, "profile-rows-retry");
+    };
+    fireEvent.click(await stands());
+    await waitFor(() => expect(nextAsked).toBe(2));
+    const retry = await stands();
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByTestId(byNode("profile.chronicle.act", "2"))).toBeInTheDocument();
+    expect(screen.getByTestId(byNode("profile.chronicle.act", "1"))).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-rows-failed")).not.toBeInTheDocument();
+    scroller.remove();
+  });
+
   // ProfileOther.md:117 (Profile.md:103) WHEN the pull's refresh does not arrive
   // GIVEN profile.tabRow.everythingTab is lit and acts stand on screen ->
   // profile.chronicle.refreshFault stands above the first act, reading Can't
@@ -2591,5 +2734,36 @@ describe("the held profile's Everything doors", () => {
     expect(held.snapshot.clips.map((clip) => clip.id)).toEqual(["p1", "p2", "p3"]);
     expect(streamBack(held.snapshot.origin).label).toBe("Back to the profile");
     expect(held.pendingOpening?.comment).toBe("c1");
+  });
+});
+
+// KeyElsewhereNoBackup.md:5: the standing card takes the key card's place,
+// which the own profile carries too.
+describe("the own profile of an account that can never sign again", () => {
+  it.each([
+    ["none", true],
+    ["one", false],
+  ] as const)("backup %s: the standing card %s", async (backup, gone) => {
+    server.use(
+      meHandler(),
+      backupAnswers(backup),
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: profile("u1", "ada") } })),
+      recordsHandler([]),
+    );
+    loseTheLock("u1");
+    try {
+      renderWithProviders(<ProfileScreen handle={null} store={fakeIdentityStore({})} />, { store: signedInStore() });
+      if (gone) {
+        const card = await screen.findByTestId("home_key_gone_card");
+        expect(card).toHaveTextContent(KEY_GONE_LAW);
+        expect(screen.getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/settings/delete");
+        expect(screen.queryByTestId("home_restore")).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByTestId("home_restore")).toBeInTheDocument();
+        expect(screen.queryByTestId("home_key_gone_card")).not.toBeInTheDocument();
+      }
+    } finally {
+      forgetTheLostLock("u1");
+    }
   });
 });

@@ -3,7 +3,7 @@
 // profile's Everything tab open THEIR stream on a tall or square clip, back
 // naming the list; a card that opens a comment opens the tab's stream with the
 // thread up on it; an edit begun on History's own-post menu lands on the one
-// clip named back to History (Reel.md:263; seam 694 point 4).
+// clip named back to History (Reel.md:287; seam 694 point 4).
 
 package com.cogra.app.navigation
 
@@ -34,8 +34,8 @@ import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.core.designsystem.v2.media.VideoStage
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.FieldStatus
@@ -133,9 +133,9 @@ class ReelListsNavigationTest {
     @Test
     fun anEverythingCardOpensTheTabsStream() {
         profiles.records = listOf(
-            RecordRow("r1", Family.PUBLISH, true, "One", RecordLink.ToPost("q1")),
-            RecordRow("r2", Family.PUBLISH, false, "One again", RecordLink.ToPost("q1")),
-            RecordRow("r3", Family.PUBLISH, true, "Two", RecordLink.ToPost("q2")),
+            RecordRow("r1", ActFamily.PUBLISH, true, "One", RecordLink.ToPost("q1")),
+            RecordRow("r2", ActFamily.PUBLISH, false, "One again", RecordLink.ToPost("q1")),
+            RecordRow("r3", ActFamily.PUBLISH, true, "Two", RecordLink.ToPost("q2")),
         )
         member()
         openEverything()
@@ -155,7 +155,7 @@ class ReelListsNavigationTest {
     /** Reel.md:19 (lane G) — an Everything card opening a comment opens the tab's stream, the thread up on it. */
     @Test
     fun anEverythingCommentCardOpensTheTabsStreamWithTheThreadUp() {
-        profiles.records = listOf(RecordRow("r1", Family.TAG, false, "Words", RecordLink.ToComment("q1", "c1")))
+        profiles.records = listOf(RecordRow("r1", ActFamily.TAG, false, "Words", RecordLink.ToComment("q1", "c1")))
         member()
         openEverything()
 
@@ -168,7 +168,7 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet.commentCard:c1")
     }
 
-    /** Reel.md:23, :263; seam 694 point 4 — an edit begun on History lands on the one clip named back to History. */
+    /** Reel.md:23, :287; seam 694 point 4 — an edit begun on History lands on the one clip named back to History. */
     @Test
     fun anEditBegunOnHistoryLandsOnTheOneClipNamedBackToHistory() {
         member()
@@ -269,7 +269,7 @@ class ReelListsNavigationTest {
         waitForTag("postDetail.threadSheet")
     }
 
-    /** Reel.md:271, :171, :173 — reopened on a clip whose read fails, the stream stands on it with Retry. */
+    /** Reel.md:295, :183, :185 — reopened on a clip whose read fails, the stream stands on it with Retry. */
     @Test
     fun aOneClipStreamWhoseReadFailsStandsWithRetry() {
         member()
@@ -287,6 +287,42 @@ class ReelListsNavigationTest {
 
         compose.waitUntil(timeoutMillis = 30_000) { shownTitles() == listOf("Title g1") }
         assertThat(onTop<Reel>()).isTrue()
+    }
+
+    /** EditCompose.md:165, PostDetail.md:75 — a removed post's edit closes onto a page naming its list. */
+    @Test
+    fun aRemovedPostsEditBegunOnSavedClosesOntoAPageReadingBackToSaved() {
+        member()
+        compose.runOnIdle { navController.navigate(Saved) }
+        waitUntil { onTop<Saved>() }
+        compose.runOnIdle { navController.navigate(ComposePost("w1")) }
+        waitUntil { onTop<ComposePost>() }
+
+        compose.runOnIdle { navController.closeOntoPostPage("w1") }
+
+        waitUntil { onTop<PostDetail>() }
+        waitForTag(PAGE_BACK)
+        compose.onNodeWithTag(PAGE_BACK).assertContentDescriptionEquals("Back to Saved")
+        pressBack()
+        waitUntil { onTop<Saved>() }
+    }
+
+    /** ReplySealKeyAbsent.md:7, Reel.md:287 — a tall clip's page hands on to its stream, the origin with it. */
+    @Test
+    fun aReplyRestoredOverSavedsThreadLeavesOverAStreamReadingBackToTheComments() {
+        member()
+        compose.runOnIdle { navController.navigate(Saved) }
+        waitUntil { onTop<Saved>() }
+        // The thread hands its place up as a reply leaves it.
+        compose.runOnIdle { navController.reportToCurrent(commentsPlaceKey, intArrayOf(0, 0)) }
+        val route = ReplyWizard("q1", isComment = false, "Title q1", "", "jakob", postId = "q1")
+        openReply(route)
+
+        compose.runOnIdle { navController.leaveReply(route, overPost = true) }
+
+        waitUntil { onTop<Reel>() }
+        waitForTag("reel.backDisc")
+        backDisc().assertContentDescriptionEquals("Back to the comments")
     }
 
     /** As built â no restore, the reply leaves to the page the thread was raised over. */
@@ -393,6 +429,7 @@ class ReelListsNavigationTest {
         const val PORTRAIT = 9f / 16f
         const val WIDE = 16f / 9f
         const val CHRONICLE_ROW = "chronicle_row_open"
+        const val PAGE_BACK = "postDetail.header.back"
 
         // The thread's own word for a just-signed comment (content_post_saved).
         const val SIGNED_LANDING = "Signed — landing on the graph"

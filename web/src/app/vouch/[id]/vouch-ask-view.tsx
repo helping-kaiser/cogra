@@ -46,7 +46,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import type { StancePair } from "@/lib/stance/model";
 import { StanceDataProvider, useStanceData } from "@/lib/stance/provider";
-import { MonogramAvatar } from "@/lib/ui/actor-chip";
+import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -55,7 +55,6 @@ import { NameInText } from "@/lib/ui/names";
 import { PageHeader } from "@/lib/ui/page-header";
 import { StanceControl } from "@/lib/ui/stance-control";
 import { TransportError } from "@/lib/ui/transport-error";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 
 const ROOT: DataNode = { path: "vouchAsk" };
 const ASK = part(ROOT, "ask");
@@ -233,7 +232,6 @@ function Frame({ id, title, children }: { id: string; title?: string; children: 
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-8">
       <PageHeader title={title} backHref={BACK_HREF} backLabel="Back" returnBeneath={returnBeneath} node={part(ROOT, "header")} />
       {children}
-      <GuestLegalDoors node={part(ROOT, "legal")} />
     </main>
   );
 }
@@ -318,7 +316,7 @@ function AskCard({
       <div className="flex flex-col gap-3 px-4 pt-2">
         <Card node={ASK}>
           <div className="flex items-center gap-3">
-            <MonogramAvatar name={bare} size="lg" node={part(ASK, "avatar")} />
+            <MonogramAvatar name={bare} size={64} tier="lg" node={part(ASK, "avatar")} />
             {/* The card's title wraps; the handle is one unit (VouchAsk.jsx:71-72). */}
             <h2
               {...testAttributes(part(ASK, "title"))}
@@ -362,7 +360,6 @@ function AskCard({
           </div>
         </Card>
       </div>
-      <GuestLegalDoors node={part(ROOT, "legal")} />
     </main>
   );
 }

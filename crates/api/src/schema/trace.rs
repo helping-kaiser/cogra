@@ -21,21 +21,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use async_graphql::{Context, ErrorExtensions, SimpleObject};
+use async_graphql::{Context, SimpleObject};
 use common::l1::handshake::FIRST_EPOCH;
 use postgres_store::{PgPool, mirror};
 use uuid::Uuid;
 
 use super::feed::{SliceNode, slice_nodes};
+use super::refusal::internal;
 use super::types::Record;
 use crate::ranker_pod::{
     PodError, PodTrace, PodTracePath, RankerClient, TraceFriendAuthorReorder, TraceRankParams,
     TraceVariables,
 };
-
-fn internal(message: impl Into<String>) -> async_graphql::Error {
-    async_graphql::Error::new(message).extend_with(|_, e| e.set("code", "INTERNAL"))
-}
 
 fn storage(e: impl std::fmt::Display) -> async_graphql::Error {
     tracing::error!(error = %e, "trace read failed");

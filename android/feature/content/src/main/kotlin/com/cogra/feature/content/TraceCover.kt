@@ -23,6 +23,7 @@ import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.PostView
 import com.cogra.domain.ProfileView
+import com.cogra.domain.removal.payloadRemoved
 import com.cogra.domain.score.TraceThingKind
 import java.time.Instant
 
@@ -47,7 +48,7 @@ private fun ModeratedField.words(): String? =
 /** A post's cover: `The long way home — @ada` over how it starts. */
 internal fun postCover(post: PostView): TraceCover {
     val handle = post.author?.handle?.let { "@$it" } ?: "Deleted account"
-    val removed = post.removed
+    val removed = post.payloadRemoved
     val sensitive = isSensitive(post.content, post.description, post.attachmentsStatus)
     val title = if (removed) null else post.title.words()
     val lead = post.attachments.firstOrNull()
@@ -69,7 +70,7 @@ internal fun postCover(post: PostView): TraceCover {
 
 /** A comment's cover: its author's handle over its first words. */
 internal fun commentCover(comment: CommentView): TraceCover {
-    val removed = comment.removed
+    val removed = comment.payloadRemoved
     return TraceCover(
         kind = TraceThingKind.COMMENT,
         title = comment.author?.handle?.let { "@$it" } ?: "Deleted account",

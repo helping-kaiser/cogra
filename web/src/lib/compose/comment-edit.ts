@@ -531,17 +531,3 @@ export function keptMediaIds(gallery: EditGallery): string[] {
         : [picture.mediaId, picture.coverMediaId],
   );
 }
-
-/** Whether the gallery differs from the one the comment opened with. */
-export function galleryChanged(before: EditGallery, after: EditGallery): boolean {
-  if (before.length !== after.length) return true;
-  return before.some((picture, index) => {
-    const now = after[index];
-    if (now === undefined) return true;
-    return (
-      pictureId(picture) !== pictureId(now) ||
-      pictureAltText(picture) !== pictureAltText(now) ||
-      (now.kind === "kept" && now.newCover !== null)
-    );
-  });
-}

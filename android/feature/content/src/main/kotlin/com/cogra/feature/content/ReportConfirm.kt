@@ -49,6 +49,7 @@ import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.report.ReportRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,10 +73,10 @@ enum class ReportFault(@StringRes internal val line: Int, internal val retries: 
 
     companion object {
         /** The fault an answer reads as, or null when the report went out. */
-        fun of(outcome: Outcome<*>): ReportFault? = when (outcome) {
+        fun of(outcome: Outcome<*>): ReportFault? = when (val told = outcome.faultAsAnswer()) {
             is Outcome.Success -> null
             is Outcome.Failed -> Failed
-            is Outcome.Refused -> if (outcome.errors.any { it.code == ErrorCode.RATE_LIMITED }) Limited else Refused
+            is Outcome.Refused -> if (told.errors.any { it.code == ErrorCode.RATE_LIMITED }) Limited else Refused
         }
     }
 }

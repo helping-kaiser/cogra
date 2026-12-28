@@ -3486,7 +3486,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
     { n: 2, find: ' Opinions received"', tag: "button" },
     { n: 12, find: ' Opinions given"', tag: "button" },
-    { n: 3, find: 'aria-label="Give your opinion on this account"', tag: "button" },
+    // The `reader` chip: each anchor's spoken name is a hole, as `ProfileOther`'s.
+    { n: 3, find: 'aria-label="{{readerPersonName}}"', tag: "button" },
     { n: 3, find: ">Choose your opinion on this account</button>", tag: "button" },
     { n: 4, find: 'aria-label="Posts"', tag: "button", all: true },
     { n: 4, find: 'aria-label="Comments"', tag: "button", all: true },
@@ -3502,7 +3503,7 @@ Object.assign(FLOW_MARKERS, {
     // The Posts landing's card, kept or removed (round 49, jakob 2026-11-17).
     { n: 13, find: '<a href="/u/marlow"', tag: "a", all: true },
     { n: 14, find: 'aria-label="More on this post"', tag: "button", all: true },
-    { n: 15, find: 'aria-label="Give your opinion on this post"', tag: "button", all: true },
+    { n: 15, find: 'aria-label="{{readerPostName}}"', tag: "button", all: true },
     { n: 15, find: ">Choose your opinion on this post</button>", tag: "button", all: true },
     { n: 16, find: ">Feed score</span>", tag: "button", all: true },
     { n: 17, find: 'aria-label="2 comments"', tag: "button", all: true },
@@ -4063,9 +4064,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 6, find: ">Open Invites</button>", tag: "button" },
   ],
   YourKeyGate: [
+    // The field and Show my key stand once per `fault` value: one number each.
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
-    { n: 2, find: 'data-field="Current recovery code"', tag: "div" },
-    { n: 3, find: ">Show my key</button>", tag: "button" },
+    { n: 2, find: 'data-field="Current recovery code"', tag: "div", all: true },
+    { n: 3, find: ">Show my key</button>", tag: "button", all: true },
   ],
   SettingsBackupNone: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
@@ -4833,8 +4835,10 @@ FLOW_MARKERS.DeleteAccount.push(
   { n: 6, find: 'aria-label="Copy the raw hex"', tag: "button" },
   // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
   // numbers: the code's field and its Show my key, then the cancelled form's.
-  { n: 7, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 7, find: 'data-field="Current recovery code"', tag: "div", all: true },
   { n: 8, find: ">Show my key</button>", tag: "button" },
+  // The same button on the `no-backup` form, live.
+  { n: 8, find: 'data-node="deleteAccount.export.show.action" data-node-key="no-backup"', tag: "button" },
   { n: 9, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 FLOW_MARKERS.DeleteAccountPending.push(
@@ -4842,16 +4846,20 @@ FLOW_MARKERS.DeleteAccountPending.push(
   { n: 4, find: 'aria-label="Copy the raw hex"', tag: "button" },
   // The `gate` chip's other two forms (as `AccountFrozen`'s), the next free
   // numbers: the code's field and its Show my key, then the cancelled form's.
-  { n: 5, find: 'data-field="Current recovery code"', tag: "div" },
+  { n: 5, find: 'data-field="Current recovery code"', tag: "div", all: true },
   { n: 6, find: ">Show my key</button>", tag: "button" },
+  // The same button on the `no-backup` form, live.
+  { n: 6, find: 'data-node="deleteAccount.export.show.action" data-node-key="no-backup"', tag: "button" },
   { n: 7, find: 'data-node="deleteAccount.export.show.action" data-node-key="cancelled"', tag: "button" },
 );
 Object.assign(FLOW_MARKERS, {
   AccountFrozen: [
     { n: 1, find: 'aria-label="Copy the PEM block"', tag: "button" },
     { n: 2, find: 'aria-label="Copy the raw hex"', tag: "button" },
-    { n: 3, find: 'data-field="Current recovery code"', tag: "div" },
+    { n: 3, find: 'data-field="Current recovery code"', tag: "div", all: true },
     { n: 4, find: ">Show my key</button>", tag: "button" },
+    // The same button on the `no-backup` form, live.
+    { n: 4, find: 'data-node="frozen.export.show.action" data-node-key="no-backup"', tag: "button" },
     { n: 5, find: ">Sign out</button>", tag: "button" },
     // The `cancelled` gate's Show my key, which asks the phone's unlock again
     // (jakob 2026-12-21, K6), the next free number.
@@ -4860,9 +4868,9 @@ Object.assign(FLOW_MARKERS, {
   AccountFrozenHold: [{ n: 1, find: ">Sign out</button>", tag: "button" }],
 });
 
-// THE LEGAL DOORS (round 89; jakob 2026-12-22): the foot line's three links on
-// every signed-out screen, and Settings' Imprint row; each board's next free
-// numbers. `GuestGate` draws the line under its scrim and is scan-exempt.
+// THE LEGAL DOORS (round 89; jakob 2026-12-23): the line's three links in the
+// key places that carry it, `GuestGate`'s ask among them, and Settings' Imprint
+// row; each board's next free numbers.
 FLOW_MARKERS.Settings.push({ n: 35, find: ">Imprint</span>", tag: "button" });
 const LEGAL_DOORS = {
   Landing: [6, "landing.foot"],
@@ -4871,53 +4879,15 @@ const LEGAL_DOORS = {
   SignInError: [11, "signIn"],
   SignInExpired: [11, "signIn"],
   SignInLimited: [11, "signIn"],
-  Join: [15, "join"],
-  JoinErrors: [15, "join"],
-  InviteEntry: [6, "inviteEntry"],
-  InviteEntryError: [6, "inviteEntry"],
-  JoinInvalid: [6, "inviteEntry"],
-  Reset: [4, "reset"],
-  ResetNew: [6, "reset"],
-  ResetNewErrors: [5, "reset"],
-  ResetExpired: [3, "reset"],
-  ChangeEmailLinkedSignedOut: [2, "changeEmail"],
-  Verified: [3, "verify"],
-  VerifiedApp: [3, "verify"],
-  VerifyExpired: [3, "verify"],
-  DeleteAccountConfirmed: [5, "deleteAccount"],
-  DeleteLinkExpired: [2, "deleteAccount"],
   About: [3, "about"],
-  VouchAsk: [4, "vouchAsk"],
-  VouchAskUnusable: [3, "vouchAsk"],
-  VouchAskInvalid: [2, "vouchAsk"],
-  WalletComingSoon: [8, "wallet"],
-  PostDetail: [19, "postDetail"],
-  PostNotFound: [7],
-  ProfileNotFound: [7],
-  CommentNotFound: [7],
-  PostUnreachable: [8],
-  ProfileUnreachable: [8],
-  Explore: [11, "explore"],
-  TagPageEmpty: [5, "tagPage"],
-  FeedEntry: [9, "feedEntry"],
-  FeedEntryMoved: [7, "feedEntry"],
-  RankPath: [8, "feedEntry"],
-  RankHop: [8, "feedEntry"],
-  RankRecords: [7, "feedEntry"],
-  ExploreNone: [10, "explore"],
-  RemovedOther: [13, "postDetail"],
-  PostDetailVideo: [21],
-  FeedBare: [20, "feed"],
-  Main: [20],
-  TagPage: [22],
-  ProfileOther: [26, "profile"],
   Terms: [10, "terms"],
   Privacy: [10, "privacy"],
   Imprint: [10, "imprint"],
+  GuestGate: [4, "guestGate"],
 };
 for (const [board, [n, prefix]] of Object.entries(LEGAL_DOORS)) {
-  [["imprint", "Imprint"], ["privacy", "Privacy Policy"], ["terms", "Terms"]].forEach(([door, words], i) => {
-    FLOW_MARKERS[board].push({ n: n + i, find: prefix ? `data-node="${prefix}.legal.${door}"` : `>${words}</a>`, tag: "a", all: true });
+  ["imprint", "privacy", "terms"].forEach((door, i) => {
+    FLOW_MARKERS[board].push({ n: n + i, find: `data-node="${prefix}.legal.${door}"`, tag: "a" });
   });
 }
 // The guest's copy of the band on the two tab roots that draw it (the `reader`

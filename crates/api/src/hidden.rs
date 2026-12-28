@@ -5,39 +5,32 @@
 //! a restored moment obeys. The store holds the once-per-actor law and the
 //! cascade (`postgres_store::hidden`); what lives here is what the wire adds.
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as B64;
-use chrono::DateTime;
 use postgres_store::hidden::HiddenCursor;
-use uuid::Uuid;
+
+use crate::cursor::{decode_instant, encode_instant};
 
 /// A cursor as the wire carries it: opaque per the Relay spec.
 pub fn encode_cursor(cursor: HiddenCursor) -> String {
-    B64.encode(format!(
-        "hidden:{}:{}",
-        cursor.hidden_at.timestamp_micros(),
-        cursor.actor_id
-    ))
+    encode_instant("hidden", cursor.hidden_at, cursor.actor_id)
 }
 
 /// A wire cursor back to its position; None for anything this list did
 /// not issue.
 pub fn decode_cursor(cursor: &str) -> Option<HiddenCursor> {
-    let text = String::from_utf8(B64.decode(cursor).ok()?).ok()?;
-    let mut parts = text.split(':');
-    let (Some("hidden"), Some(micros), Some(id), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return None;
-    };
+    let (hidden_at, actor_id) = decode_instant("hidden", cursor)?;
     Some(HiddenCursor {
-        hidden_at: DateTime::from_timestamp_micros(micros.parse().ok()?)?,
-        actor_id: Uuid::parse_str(id).ok()?,
+        hidden_at,
+        actor_id,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD as B64;
+    use chrono::DateTime;
+    use uuid::Uuid;
+
     use super::*;
 
     /// A hidden-list cursor decodes back to its position, and one this list did not issue decodes to nothing.

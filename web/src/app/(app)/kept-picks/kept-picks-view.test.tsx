@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome } from "@/lib/api/outcome";
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import { keptBatchRowsSettledForTests, keptBatchSigning, readKeptBatch, resetKeptBatchForTests } from "@/lib/stance/kept-batch";
-import type { KeptTargetPreview } from "@/lib/stance/kept-preview";
+import { postPreview, type KeptTargetPreview } from "@/lib/stance/kept-preview";
 import type { StanceCommit } from "@/lib/stance/stance-data";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
 import { useSettling } from "@/lib/stance/settling";
@@ -147,7 +147,7 @@ describe("the kept picks' review", () => {
   });
 
   it("keeps a removed target's row, wearing its mark in the name's place", async () => {
-    // KeptPicksReview.md:9.
+    // KeptPicksReview.md:13.
     await keepTheBoardsPicks();
     mount();
     await waitFor(() => expect(screen.getByText("Removed by its author")).toBeInTheDocument());
@@ -157,8 +157,51 @@ describe("the kept picks' review", () => {
     ).toBeInTheDocument();
   });
 
+  // KeptPicksReview.md:13: the removed-mark face "in place of a live preview,
+  // and still signs".
+  it("draws no still of a redacted clip, wearing its mark, and still signs the pick", async () => {
+    await keepPick("u1", JUNO, { pDirected: -0.15, pInterest: 0.15 });
+    const preview = postPreview({
+      title: { value: "Tide tables", status: "NORMAL" },
+      content: { value: null, status: "NORMAL" },
+      attachments: [
+        {
+          url: "https://media.test/clip.mp4",
+          status: "REDACTED",
+          mimeType: "video/mp4",
+          coverMedia: { url: "https://media.test/still.webp", status: "NORMAL" },
+        },
+      ],
+      author: { handle: "juno" },
+      removal: null,
+    });
+    const data = mount({ previews: { "post-juno": preview } });
+    await waitFor(() => expect(screen.getByTestId("keptPicks.pick.name")).not.toHaveTextContent(/^A post$/));
+    expect(screen.getByTestId("keptPicks.pick.mark").querySelector("img")).toBeNull();
+    expect(screen.getByTestId("keptPicks.pick.name")).toHaveTextContent("Removed by its author");
+    await openSeal();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("keptPicksSeal.foot.sign"));
+    });
+    await waitFor(() =>
+      expect(data.batches).toEqual([[{ target: "post-juno", pick: { pDirected: -0.15, pInterest: 0.15 } }]]),
+    );
+  });
+
+  // KeptPicksReview.md:17, KeptPicksSeal.md:17: a mark wraps, never cut; a name still is.
+  it("never cuts a removal mark, on the review or the seal", async () => {
+    await keepTheBoardsPicks();
+    mount();
+    await waitFor(() => expect(screen.getByText("Removed by its author")).toBeInTheDocument());
+    expect(screen.getByText("Removed by its author")).not.toHaveClass("truncate");
+    expect(screen.getByText("The long way home — @ada")).toHaveClass("truncate");
+    await openSeal();
+    const third = screen.getByTestId(byNode("keptPicksSeal.acts.actRow.value", "3"));
+    expect(within(third).getByText("Removed by its author")).not.toHaveClass("truncate");
+  });
+
   it("states on its own row a pick that would net its bundle to nothing", async () => {
-    // KeptPicksReview.md:11.
+    // KeptPicksReview.md:25.
     await keepTheBoardsPicks();
     mount();
     await waitFor(() => expect(screen.getByText("This takes you back to zero.")).toBeInTheDocument());
@@ -166,7 +209,7 @@ describe("the kept picks' review", () => {
   });
 
   it("drops a pick at once on its ×, announced, with no confirmation and no undo", async () => {
-    // KeptPicksReview.md:15.
+    // KeptPicksReview.md:29.
     await keepTheBoardsPicks();
     mount();
     const remove = await screen.findByRole("button", { name: "Remove The long way home — @ada" });
@@ -183,7 +226,7 @@ describe("the kept picks' review", () => {
   });
 
   it("closes to where it was opened from on the last drop, with Nothing left to sign.", async () => {
-    // KeptPicksReview.md:17.
+    // KeptPicksReview.md:31.
     await keepPick("u1", ADA, { pDirected: 0.1, pInterest: 0.1 });
     mount();
     const remove = await screen.findByRole("button", { name: /^Remove / });

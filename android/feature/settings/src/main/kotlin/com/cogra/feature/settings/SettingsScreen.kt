@@ -115,6 +115,7 @@ fun SettingsRoute(
     keyHolder: KeyExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val keyStand by keyHolder.state.collectAsStateWithLifecycle()
     // Every arrival re-reads, so a subpage's change reads on return.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val uriHandler = LocalUriHandler.current
@@ -127,6 +128,7 @@ fun SettingsRoute(
         onNoticeShown = onNoticeShown,
         clearingInView = clearingInView,
         onClearingShown = onClearingShown,
+        keyNotGiven = keyStand.stand == KeyStepStand.NOT_GIVEN,
         keyStep = { KeyStepRoute(SignOutDialogExport, keyHolder) },
         actions = settingsActions(viewModel, doors),
         doors = doors.copy(
@@ -243,6 +245,8 @@ fun SettingsScreen(
     onClearingShown: () -> Unit = {},
     /** The reader's hidden set: the People row's count and the Hidden accounts sheet. */
     hidden: HiddenSet? = null,
+    /** The dialog's key step stands with its fault: words alone turn on it, never an answer. */
+    keyNotGiven: Boolean = false,
     /** The key step in `Sign out without a backup?`; it answers nothing back. */
     keyStep: @Composable () -> Unit = {},
     keyGate: KeyGate = rememberKeyGate(),
@@ -291,7 +295,7 @@ fun SettingsScreen(
         }
     }
 
-    SettingsDialogs(state, actions, readingFocus, keyStep)
+    SettingsDialogs(state, actions, readingFocus, keyNotGiven, keyStep)
     HiddenAccountsSheet(hiddenAccounts)
     state.licenseSheet?.let { staged ->
         SettingsLicenseSheet(
@@ -327,10 +331,11 @@ private fun SettingsDialogs(
     state: SettingsUiState,
     actions: SettingsActions,
     readingFocus: FocusRequester,
+    keyNotGiven: Boolean,
     keyStep: @Composable () -> Unit,
 ) {
     SettingsReadingSheet(state, actions, readingFocus)
-    SignOutDialogs(state, actions, keyStep)
+    SignOutDialogs(state, actions, keyNotGiven, keyStep)
     if (state.eraseConfirmOpen) {
         EraseConfirm(
             backupMade = state.backupMade,
@@ -418,7 +423,6 @@ private fun ThemeGroup(state: SettingsUiState, actions: SettingsActions) {
     val group = Page / "theme"
     SettingsGroup(
         label = stringResource(R.string.settings_theme),
-        footnote = stringResource(R.string.settings_theme_footnote),
         bare = true,
         node = group,
         rows = listOf(
@@ -448,33 +452,24 @@ private fun StanceGroup(state: SettingsUiState, actions: SettingsActions) {
     val group = Page / "stance"
 
     @Composable
-    fun choice(mode: StanceInputMode, label: Int, status: Int, name: String): @Composable () -> Unit = {
+    fun choice(mode: StanceInputMode, label: Int, name: String): @Composable () -> Unit = {
         SettingsRow(
             label = stringResource(label),
-            status = stringResource(status),
             kind = SettingsRowKind.Choice(selected = state.stanceInputMode == mode),
             onClick = { actions.onStanceInputMode(mode) },
             node = group / name,
         )
     }
-    SettingsGroup(
+    SettingsHelpGroup(
         label = stringResource(R.string.settings_stance),
+        help = stringResource(R.string.settings_stance_help),
         footnote = stringResource(R.string.settings_stance_footnote),
         node = group,
+        dialogTag = "settings_stance_help_dialog",
         rows = listOf(
-            choice(StanceInputMode.PAD, R.string.settings_stance_pad, R.string.settings_stance_pad_status, "pad"),
-            choice(
-                StanceInputMode.SLIDERS,
-                R.string.settings_stance_sliders,
-                R.string.settings_stance_sliders_status,
-                "sliders",
-            ),
-            choice(
-                StanceInputMode.ENTRY,
-                R.string.settings_stance_typed,
-                R.string.settings_stance_typed_status,
-                "typed",
-            ),
+            choice(StanceInputMode.PAD, R.string.settings_stance_pad, "pad"),
+            choice(StanceInputMode.SLIDERS, R.string.settings_stance_sliders, "sliders"),
+            choice(StanceInputMode.ENTRY, R.string.settings_stance_typed, "typed"),
         ),
     )
 }
@@ -521,10 +516,11 @@ private fun WritingGroup(state: SettingsUiState, actions: SettingsActions, licen
 @Composable
 private fun ReadingGroup(state: SettingsUiState, actions: SettingsActions, readingFocus: FocusRequester) {
     val group = Page / "reading"
-    SettingsGroup(
+    SettingsHelpGroup(
         label = stringResource(R.string.settings_reading),
-        footnote = stringResource(R.string.settings_reading_footnote),
+        help = stringResource(R.string.settings_reading_help),
         node = group,
+        dialogTag = "settings_reading_help_dialog",
         rows = listOf(
             {
                 SettingsRow(
@@ -598,7 +594,7 @@ private fun PeopleGroup(hidden: HiddenAccounts) {
 
 /**
  * THE VEIL IS THE ACCOUNT'S CHOICE, NOT THIS PHONE'S (#141): a group of its
- * own, because Reading's footnote promises "this device" and this does not.
+ * own, because Reading's "?" promises "this device" and this does not.
  * One switch, off by default, never a sheet — live in the app, since Play
  * has no web-only rule. No second line on or off and no footnote: a setting
  * that follows the account never says so (Settings.md:55, :57). Turned on, it

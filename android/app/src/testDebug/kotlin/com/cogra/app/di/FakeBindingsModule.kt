@@ -12,6 +12,7 @@ import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
 import com.cogra.domain.ApplicationStatus
 import com.cogra.domain.AttachmentClaim
+import com.cogra.domain.CommentForEdit
 import com.cogra.domain.CommentPage
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.HashtagView
@@ -268,6 +269,12 @@ class ScriptedContentRepository : ThrowingContentRepository() {
 
     override suspend fun commentAnswers(commentId: String): Outcome<String?> =
         if (commentId in missingComments) Outcome.Success(null) else super.commentAnswers(commentId)
+
+    /** A comment as its edit reads it on open: the one a scripted post's thread holds. */
+    override suspend fun commentForEdit(id: String): Outcome<CommentForEdit?> = Outcome.Success(
+        details.values.flatMap { it.comments.items }.firstOrNull { it.id == id }
+            ?.let { CommentForEdit(it, SelfMarkView(sensitive = false, reason = null)) },
+    )
 
     /** The post's own sensitive mark, as the post edit reads it on open: none, unless a test scripts one. */
     override suspend fun postSelfMark(id: String): Outcome<SelfMarkView?> = Outcome.Success(null)

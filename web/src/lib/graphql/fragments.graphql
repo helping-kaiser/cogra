@@ -289,9 +289,8 @@ fragment ReferenceClaimFields on ReferenceClaim {
   rawSupport
   pending
   # WHAT A CITATION POINTS AT, AND WHY IT IS NOT A FRAGMENT. Typed so a
-  # chip renders without a second read; a referenced comment opens the
-  # post carrying it — comment permalinks are a parked item — so the
-  # selection walks up far enough to find one.
+  # chip renders without a second read; a referenced comment opens in its
+  # thread, landed on it (RefsSheet.md:29, :33), under the post it names.
   #
   # `ReferenceTarget` is a UNION, and a fragment whose type condition is
   # an abstract type cannot be matched by `InMemoryCache` unless the cache
@@ -341,19 +340,8 @@ fragment ReferenceClaimFields on ReferenceClaim {
       removal {
         by
       }
-      target {
-        __typename
-        ... on Post {
-          id
-        }
-        ... on Comment {
-          target {
-            __typename
-            ... on Post {
-              id
-            }
-          }
-        }
+      post {
+        id
       }
     }
   }

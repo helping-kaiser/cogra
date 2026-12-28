@@ -33,8 +33,8 @@ import com.cogra.app.di.ScriptedAccountRepository
 import com.cogra.app.di.ScriptedContentRepository
 import com.cogra.app.di.ScriptedProfileRepository
 import com.cogra.crypto.ActorKey
-import com.cogra.crypto.Family
 import com.cogra.domain.AccountState
+import com.cogra.domain.ActFamily
 import com.cogra.domain.ActorRef
 import com.cogra.domain.AuthTokens
 import com.cogra.domain.Outcome
@@ -109,7 +109,7 @@ class TabNavigationTest {
         profiles.profile = testProfile(id = "u1", handle = "jakob")
         account.profile = UserProfile("u1", "jakob", null, AccountState.MEMBER, true, invitedBy = null)
         profiles.others["author"] = testProfile(id = "author-1", handle = "author")
-        profiles.records = listOf(RecordRow("r1", Family.PUBLISH, true, "Hello", RecordLink.ToPost("p1")))
+        profiles.records = listOf(RecordRow("r1", ActFamily.PUBLISH, true, "Hello", RecordLink.ToPost("p1")))
         content.listing = listOf(testPost("p1", author = postAuthor))
         content.details["p1"] = com.cogra.domain.PostDetail(
             post = testPost("p1"),

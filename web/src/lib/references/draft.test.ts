@@ -5,7 +5,6 @@ import {
   DEFAULT_RELEVANCE,
   DEFAULT_SUPPORT,
   newReferenceDraft,
-  referenceActs,
   referenceChanges,
   type ReferenceDraft,
 } from "./draft";
@@ -65,7 +64,6 @@ describe("referenceChanges", () => {
       kind: "reference",
       reference: { targetId: "a", relevance: 0.2, support: 0 },
     });
-    expect(referenceActs(changes)).toBe(1);
   });
 
   it("stages nothing for a pick that never moved off the origin", () => {
@@ -90,31 +88,6 @@ describe("referenceChanges", () => {
   it("keys on the target id, not on position", () => {
     const changes = referenceChanges([draft("a"), draft("b")], [draft("b"), draft("a")]);
     expect(changes).toEqual([]);
-  });
-});
-
-describe("referenceActs", () => {
-  it("counts one act per declaration", () => {
-    expect(referenceActs(referenceChanges([], [draft("a"), draft("b")]))).toBe(2);
-  });
-
-  it("counts a withdrawal's own batch beside the declarations", () => {
-    const changes = referenceChanges([draft("a")], [draft("b")]);
-    expect(referenceActs(changes)).toBe(2);
-  });
-
-  it("counts the served cost of a withdrawal, not one act per removal", () => {
-    const heavy = draft("a", 1, 1, 3);
-    expect(referenceActs(referenceChanges([heavy], []))).toBe(3);
-  });
-
-  it("counts a heavy withdrawal alongside a fresh declaration", () => {
-    const changes = referenceChanges([draft("a", 1, 1, 4)], [draft("b")]);
-    expect(referenceActs(changes)).toBe(5);
-  });
-
-  it("counts nothing for an untouched section", () => {
-    expect(referenceActs([])).toBe(0);
   });
 });
 

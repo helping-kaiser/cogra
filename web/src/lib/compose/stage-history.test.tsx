@@ -302,6 +302,50 @@ describe("useStageHistory", () => {
     await waitFor(() => expect(depth(surface)).toBe(0));
   });
 
+  // One wizard closes in place and another opens on the same page before the
+  // first one's entries are gone: their pop belongs to the first, never to the
+  // reader.
+  it("is no Back press for the next surface when a closed one's entries go", async () => {
+    const surface = freshSurface();
+    const go = vi.spyOn(window.history, "go");
+    let unwind: number | undefined;
+    go.mockImplementation((delta) => {
+      unwind = delta;
+    });
+    const closed = render(<Harness surface={surface} start={2} />);
+    closed.unmount();
+    await waitFor(() => expect(unwind).toBe(-2));
+    go.mockRestore();
+
+    // The browser has been asked, and has not moved yet.
+    const onBack = vi.fn();
+    render(<Harness surface={surface} start={2} onBack={onBack} />);
+    window.history.go(unwind);
+    await settle();
+    await settle();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(level()).toBe(2);
+    expect(depth(surface)).toBe(2);
+
+    // The reader's own Back still steps one stage.
+    window.history.back();
+    await waitFor(() => expect(level()).toBe(1));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the entries to a surface that opened at once in a closed one's place", async () => {
+    const surface = freshSurface();
+    const closed = render(<Harness surface={surface} start={2} />);
+    closed.unmount();
+    const onBack = vi.fn();
+    render(<Harness surface={surface} start={2} onBack={onBack} />);
+    await settle();
+    await settle();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(level()).toBe(2);
+    expect(depth(surface)).toBe(2);
+  });
+
   it("does not answer a pop onto another page — that is the router leaving", async () => {
     const surface = freshSurface();
     const onBack = vi.fn();

@@ -108,6 +108,23 @@ class SecurityNoticeStoreTest {
         assertThat(identity.securityNotice.first()).isNull()
     }
 
+    // FeedLockLost.md:41: kept as the notices are, for its own account, and gone with the slot.
+    @Test
+    fun thatTheOnlyKeyIsGoneIsKeptInItsAccountsOwnSlot() = runTest {
+        signIn("u1")
+        assertThat(identity.keyGone.first()).isFalse()
+        identity.keepKeyGone()
+        assertThat(IdentityStoreImpl(store, tokens).keyGone.first()).isTrue()
+
+        signIn("u2")
+        assertThat(identity.keyGone.first()).isFalse()
+        signIn("u1")
+        assertThat(identity.keyGone.first()).isTrue()
+
+        identity.purgeCustodySet()
+        assertThat(identity.keyGone.first()).isFalse()
+    }
+
     @Test
     fun aValueThatIsNoTimeIsNoNotice() = runTest {
         signIn("u1")

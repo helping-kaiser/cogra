@@ -24,9 +24,6 @@ import {
   type EditActRow,
 } from "@/lib/compose/edit-batch";
 
-/** Shown under the count once the signing has gone 5s unanswered. */
-export const EDIT_SLOW_LINE = "Still signing — the network is slow right now.";
-
 /** Shown under the count when the prepared batch was not the one the foot read. */
 export const EDIT_COUNT_CHANGED_LINE =
   "The count changed while you were editing — check it, then sign again.";
@@ -104,6 +101,25 @@ export function SettlingLine({ node }: { node: DataNode }) {
     <div role="status" className="flex items-center justify-center" {...testAttributes(node)}>
       <p className="m-0 text-label-small text-on-surface-variant" {...testAttributes(part(node, "line"))}>
         {SETTLING_LINE}
+      </p>
+    </div>
+  );
+}
+
+/** The dropped edit's line (EditCompose.md:173, CommentEdit.md:183). */
+export const ELSEWHERE_LINE =
+  "This edit was opened somewhere else. It can't be signed from here, but your text stays to copy.";
+
+/**
+ * The edit the server dropped because it was prepared somewhere else, in the
+ * footer's place: the settling line's shape and quiet voice, a status and
+ * never a fault (`EditElsewhereLine`, `postEdit.elsewhere`).
+ */
+export function ElsewhereLine({ node, testId }: { node?: DataNode; testId?: string }) {
+  return (
+    <div role="status" className="flex items-center justify-center" {...testAttributes(node, testId)}>
+      <p className="m-0 text-label-small text-on-surface-variant" {...testAttributes(part(node, "line"))}>
+        {ELSEWHERE_LINE}
       </p>
     </div>
   );

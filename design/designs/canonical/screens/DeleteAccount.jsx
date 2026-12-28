@@ -93,17 +93,20 @@
    `commit`, keyed by the chip's value (the chip-drawn duplicate rule); what
    only the member's case draws is named once and unkeyed.
 
-   THE `gate` CHIP DRAWS THE STEP'S OTHER TWO FORMS, as `AccountFrozen`'s
-   does: `code`, a browser whose seed is sealed behind its backup
+   THE `gate` CHIP DRAWS THE STEP'S OTHER FORMS: `code`, a browser whose seed is sealed behind its backup
    (`YourKeyGate`'s sentence, field and `Show my key` in the key's place;
-   `DeleteAccount.md:57`), and `cancelled`, Android after the phone's own
-   unlock was cancelled (the lead over an outlined `Show my key`; `:65`).
-   The commitment under the step waits on neither. `code` presupposes a
-   backup, so it is read with `backup` = `made`. */
+   `DeleteAccount.md:57`), `cancelled`, Android after the phone's own unlock
+   was cancelled (the lead over an outlined `Show my key`; `:65`), both
+   as `AccountFrozen` draws them, and `fault`, a kept key that could not be
+   read (`YourKey`'s line under the lead; `:75`). `no-backup` is `code` after
+   the press found no backup on the server: the code kept, `YourKeyGate`'s
+   line between the field and `Show my key` (`:75`). The commitment under the
+   step waits on none of them. `code` presupposes a backup, so it is read
+   with `backup` = `made`. */
 export const NODE = "deleteAccount";
 export const FRAME = { width: 390, height: 1240 };
-export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" }, forget: { editor: "enum", options: ["off", "on"], default: "off" }, backup: { editor: "enum", options: ["made", "none"], default: "made" }, gate: { editor: "enum", options: ["open", "code", "cancelled"], default: "open" } };
-export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none", unkeptShown: this.props.reader === "applicant" && this.props.forget === "on" ? "block" : "none", recoveryShown: this.props.backup === "none" ? "none" : "inline", openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none"`;
+export const PROPS = { reader: { editor: "enum", options: ["member", "applicant"], default: "member" }, forget: { editor: "enum", options: ["off", "on"], default: "off" }, backup: { editor: "enum", options: ["made", "none"], default: "made" }, gate: { editor: "enum", options: ["open", "code", "no-backup", "cancelled", "fault"], default: "open" } };
+export const VALS = `deleteBody: this.props.reader === "applicant" ? "Nothing has landed yet — deleting removes your application and your account right away." : "This takes your name off CoGra. What you signed stays on the graph, because it is other people's record as much as yours — what goes is everything that says it was you.", memberShown: this.props.reader === "applicant" ? "none" : "block", applicantShown: this.props.reader === "applicant" ? "block" : "none", unkeptShown: this.props.reader === "applicant" && this.props.forget === "on" ? "block" : "none", recoveryShown: this.props.backup === "none" ? "none" : "inline", openShown: this.props.gate === "open" ? "block" : "none", codeShown: this.props.gate === "code" ? "block" : "none", noBackupShown: this.props.gate === "no-backup" ? "block" : "none", cancelledShown: this.props.gate === "cancelled" ? "block" : "none", faultShown: this.props.gate === "fault" ? "block" : "none"`;
 
 const INSET = {
   marginTop: 24,
@@ -192,8 +195,14 @@ export function Screen() {
         <div style={{ marginTop: 24, display: "{{codeShown}}" }} data-node-chip="gate" data-node-key="code">
           <KeyStep gate="code" id="delete-gate" unkept="{{unkeptShown}}" />
         </div>
+        <div style={{ marginTop: 24, display: "{{noBackupShown}}" }} data-node-chip="gate" data-node-key="no-backup">
+          <KeyStep gate="no-backup" id="delete-no-backup" unkept="{{unkeptShown}}" />
+        </div>
         <div style={{ marginTop: 24, display: "{{cancelledShown}}" }} data-node-chip="gate" data-node-key="cancelled">
           <KeyStep gate="cancelled" id="delete-cancelled" unkept="{{unkeptShown}}" />
+        </div>
+        <div style={{ marginTop: 24, display: "{{faultShown}}" }} data-node-chip="gate" data-node-key="fault">
+          <KeyStep gate="fault" id="delete-fault" unkept="{{unkeptShown}}" />
         </div>
 
         <div style={{ display: "{{memberShown}}" }}>

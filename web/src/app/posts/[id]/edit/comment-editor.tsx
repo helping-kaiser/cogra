@@ -29,14 +29,35 @@ import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { fetchCommentSelfMark, isPending, prepareCommentEdit } from "@/lib/api/content-api";
 import { fetchEditStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
-import { firstRefusalMessage, NO_ANSWER_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
+import {
+  firstRefusalMessage,
+  NO_ANSWER_LINE,
+  NOT_THROUGH_LINE,
+  NO_WORD_BACK_LINE,
+  outcomeFaultLine,
+  wholeActLine,
+  WRITE_REFUSED_LINE,
+} from "@/lib/ui/error-messages";
+import { bestEffort, reportFault } from "@/lib/report-fault";
+import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import type { Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
-import { fetchStagedWrite, type StagedWriteView } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import {
+  approvalReading,
+  editedElsewhere,
+  letGoOf,
+  recordExpired,
+  refusedCitations,
+  unheardOf,
+  type EditActs,
+} from "@/lib/compose/edit-attempt";
+import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-citation";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
@@ -45,7 +66,7 @@ import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
-import { commentEdit, type ExpectedWrite } from "@/lib/signing/intent";
+import { commentEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/intent";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { signedValues, tagChanges, type TagDraft } from "@/lib/topics/draft";
@@ -58,6 +79,8 @@ import {
   editActRows,
   undoReferenceWithdrawal,
   undoTagWithdrawal,
+  wordsCardName,
+  wordsName,
 } from "@/lib/compose/edit-batch";
 import {
   addTo,
@@ -99,7 +122,7 @@ import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
-import { CommentEditView, CommentEditWaiting } from "./comment-edit-view";
+import { CommentEditNotFound, CommentEditView, CommentEditWaiting } from "./comment-edit-view";
 
 /** The comment pager's square — the window a comment clip's face is cut to (CoverCrop.md). */
 const COMMENT_COVER_RATIO = 1;
@@ -120,6 +143,14 @@ type Editing = {
   /** The author's own mark as it holds it now. */
   sensitive: boolean;
   sensitiveReason: string;
+  /**
+   * Whether that mark is known: false until the author's own mark is read. An
+   * edit re-states the mark, so none is prepared before it is.
+   */
+  markRead: boolean;
+  /** What the author has set of the mark here, which a late read never takes back. */
+  switchMoved: boolean;
+  reasonMoved: boolean;
   license: License;
   /**
    * Whether the edit record is in the batch: set by the first change to a
@@ -166,9 +197,24 @@ function editingOf(comment: EditedComment): Editing {
     // so the switch starts unmarked and the read turns it on.
     sensitive: false,
     sensitiveReason: "",
+    markRead: false,
+    switchMoved: false,
+    reasonMoved: false,
     license: comment.license ?? PUBLIC_DOMAIN,
     recordStaged: false,
   };
+}
+
+/** The batch as it went to its signing: whose it is, when, and what it was checked against. */
+type PressedEdit = EditActs & {
+  readonly account: string | null;
+  readonly pressedAt: number;
+  readonly expected: Expectation;
+};
+
+/** Stamped as the batch goes to its signing, once. */
+function pressedNow(batch: Omit<PressedEdit, "pressedAt">): PressedEdit {
+  return { ...batch, pressedAt: Date.now() };
 }
 
 function writeRuleIn(errors: readonly UserError[]): boolean {
@@ -318,6 +364,8 @@ function LoadedCommentEditor({
   // The batch this edit prepared and that did not answer: what Retry asks
   // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
   const attempt = useRef<SigningAttempt | null>(null);
+  const pressed = useRef<PressedEdit | null>(null);
+  const account = useActiveAccountId();
   // THE KEY-ABSENT SEAL (CommentEdit.md:147): Sign pressed with the key not
   // on this browser stages and signs nothing.
   const keyOnDevice = useKeyOnDevice(store);
@@ -346,12 +394,27 @@ function LoadedCommentEditor({
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState(false);
   const signing = busy || held;
-  const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
+  // From the press itself, over the key's own read, until the press is held,
+  // signing or dropped: the header's X is named by it (CommentEdit.md:191).
+  const [asking, setAsking] = useState(false);
   const [countChanged, setCountChanged] = useState(false);
   const [fault, setFault] = useState<SealFault | null>(null);
   // The network error's foot: its line in the commit's place, Retry under it
   // (NetworkError.md:3, :13-19; CommentEdit.md:97). Null at rest.
   const [failedLine, setFailedLine] = useState<string | null>(null);
+  // THE APPROVAL GOT NO WORD BACK (NetworkError.md:11, :25). The ref is what an
+  // answer still under way reads; the state is what the edit draws.
+  const [unheard, showUnheard] = useState(false);
+  const noWord = useRef(false);
+  const closing = useRef(false);
+  // One press at a time, held from the press until its signing is over: `signing`
+  // stands only once React has drawn it, after the key's read, and a second press
+  // before that would sign a second edit.
+  const pressing = useRef(false);
+  // The count the footer read at the press, which a held press signs or drops (CommentEdit.md:91).
+  const pressedCount = useRef(0);
+  // The same comment's edit was prepared somewhere else (CommentEdit.md:183).
+  const [elsewhere, setElsewhere] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
@@ -359,9 +422,34 @@ function LoadedCommentEditor({
   // A picture back from the picker for the clip's face, standing in the
   // cover's crop until Next sets it or the back arrow lets it go.
   const [cropping, setCropping] = useState<PickedAsset | null>(null);
+  // The slow line speaks of the network, so a hold counts from the crop's
+  // close: the time spent framing is the author's own (CommentEdit.md:87).
+  const slow = useWaitedPast(busy || (held && cropping === null), SLOW_NETWORK_MS);
   // THE EDIT ADDS THROUGH THE PICKERS (CommentEdit draws `+ Add a tag` and
   // `+ Cite something`): every pick lands in the batch as it is made.
   const [picking, setPicking] = useState<"tags" | "references" | null>(null);
+  /**
+   * NOTHING OUTSIDE THE FORM CHANGES AN EDIT THAT SIGNS (NetworkError.md:11):
+   * what stands open over it closes as its signing starts, and again as its
+   * approval gets no word back. The form itself is inert under both.
+   */
+  const closeWhatIsOpen = () => {
+    setPicking(null);
+    setCropping(null);
+    setDescribing(null);
+    setSensitiveOpen(false);
+    setActsOpen(false);
+    setConfirmingDiscard(false);
+  };
+  // What a sheet or a crop still says on its way out, or one raised by a
+  // picture screened meanwhile, reaches the edit only while it is free.
+  const signingOut = busy || unheard;
+  /** Sets or lifts the lock; what stood open over the edit gives way to the line. */
+  const setUnheard = (next: boolean) => {
+    noWord.current = next;
+    showUnheard(next);
+    if (next) closeWhatIsOpen();
+  };
   const started = useRef(new Set<string>());
   // The editor as last committed, for the one decision an await can outlive
   // (`pick`): a ref written after commit, never during render.
@@ -370,19 +458,42 @@ function LoadedCommentEditor({
     latest.current = editing;
   }, [editing]);
 
+  // THE AUTHOR'S OWN MARK IS READ BEFORE ANYTHING IS PREPARED: the edit's record
+  // re-states it, so one prepared unread would sign it away. Until the read is
+  // in, Sign is inert; a read that brought none is asked again by its Retry, as
+  // the edit's own load is. An edit back from the restore brings its mark along.
+  const [markFailed, setMarkFailed] = useState(false);
+  // The read answered that there is no such comment (copy-voice.md:2010).
+  const [missing, setMissing] = useState(false);
+  const [markAsk, setMarkAsk] = useState(0);
+  const markRead = editing.markRead;
   useEffect(() => {
+    if (markRead) return;
     let cancelled = false;
-    void fetchCommentSelfMark(client, comment.id).then((outcome) => {
-      if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
+    void guard.run(() => fetchCommentSelfMark(client, comment.id)).then((outcome) => {
+      if (cancelled) return;
+      if (outcome.kind !== "success") {
+        setMarkFailed(true);
+        return;
+      }
+      if (outcome.value === null) {
+        setMissing(true);
+        return;
+      }
       const mark = outcome.value;
       // The read lands as the switch itself, so arriving marked is not a
-      // change the editor offers to sign.
-      setEditing((current) => ({ ...current, sensitive: mark.sensitive, sensitiveReason: mark.reason }));
+      // change the editor offers to sign; what the author set since stands.
+      setEditing((current) => ({
+        ...current,
+        markRead: true,
+        sensitive: current.switchMoved ? current.sensitive : mark.sensitive,
+        sensitiveReason: current.reasonMoved ? current.sensitiveReason : mark.reason,
+      }));
     });
     return () => {
       cancelled = true;
     };
-  }, [client, comment.id]);
+  }, [client, guard, comment.id, markRead, markAsk]);
 
   // ---- the bytes the edit takes ---------------------------------------------
 
@@ -488,15 +599,17 @@ function LoadedCommentEditor({
   // own act, a citation's withdrawal at its counter-records (`withdrawalCost`).
   const changes = tagChanges(editing.loadedTags, editing.tags);
   const referenceChangeList = referenceChanges(editing.loadedReferences, editing.references);
+  const recordName = wordsName(editing.draft) ?? "Your comment";
   const rows = editActRows({
     recordStaged: editing.recordStaged,
-    recordName: editing.draft.trim().slice(0, 60) || "Your comment",
+    recordName,
     loadedTags: editing.loadedTags,
     tags: editing.tags,
     loadedReferences: editing.loadedReferences,
     references: editing.references,
   });
   const count = editActCount(rows);
+  const reasonProblem = editing.sensitive ? sensitiveReasonProblem(editing.sensitiveReason) : null;
 
   /**
    * One change of the author's, read off the editor as it stands when React
@@ -512,21 +625,156 @@ function LoadedCommentEditor({
     }));
 
   /**
+   * Whether the edit as it stands may be signed: the author's own mark read,
+   * something staged, and words, gallery and reason within their caps. A comment
+   * needs words (the reply's own gate); the reason answers to its cap only
+   * while the mark is on, since an unmarked edit's reason is never sent (`sensitiveInput`).
+   */
+  const signable = () =>
+    editing.markRead &&
+    count > 0 &&
+    editing.draft.trim() !== "" &&
+    editBlocked(editing.gallery, editing.draft) === null &&
+    reasonProblem === null;
+  // WHAT A PRESS TAKES, the one answer read at the press and again as a held one
+  // is released: nothing is signed that `Sign the edit` would refuse.
+  const pressable = signable();
+  const bytesUp = () => uploadsPending(editing.gallery) === 0 && editClaims(editing.gallery) !== null;
+
+  const end = () => setBusy(false);
+
+  // A step that did not answer with what the edit needed: an answered fault of
+  // the whole edit says its own line (NetworkError.md:13-19), anything else is
+  // no answer at all (NetworkError.md:3). Neither says anything of an approval
+  // that got no word back, whose line stands (NetworkError.md:11).
+  const unanswered = (outcome: Outcome<unknown>) => {
+    if (!noWord.current) setFailedLine(outcomeFaultLine(outcome) ?? NO_ANSWER_LINE);
+  };
+
+  const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+
+  /**
+   * The signing was taken: the edit settles IN THE THREAD (`CommentEdit` → the
+   * thread). The batch is let go of last, so a close that throws still knows it.
+   */
+  const taken = () => {
+    end();
+    onSigned();
+    attempt.current = null;
+  };
+
+  /**
+   * RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27,
+   * CommentEdit.md:139): the batch this edit prepared, never a second prepare
+   * beside it — the server refuses a second edit while the first is in flight,
+   * and a second citation would be summed with the first. True only where the
+   * batch is retired, nothing of it able to land, so a fresh prepare may run;
+   * otherwise the edit already reads the answer.
+   */
+  const retired = async (remembered: SigningAttempt, intent: string, expected: Expectation): Promise<boolean> => {
+    const asked = await askAgain(
+      {
+        signer,
+        read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+        retire: (id) => store.clearHandshake(id),
+      },
+      remembered,
+      intent,
+      expected,
+    );
+    if (asked.kind === "unread") {
+      end();
+      unanswered(asked.outcome);
+      return false;
+    }
+    if (asked.kind === "landing") {
+      if (asked.confirmed) {
+        // The FIRST version was approved and is landing; an edit keeps no
+        // draft (SigningAfterClose.md:57), so the edit finishes as taken.
+        taken();
+      } else {
+        // Never closed as signed before the server says it was taken.
+        setUnheard(true);
+        end();
+      }
+      return false;
+    }
+    if (asked.kind === "signed") {
+      await settle(asked.results);
+      return false;
+    }
+    // A batch refused whole comes back unread, and a refusal of the re-ask (a
+    // key that is not the account's, say) is no word of an approval already
+    // out: nothing new is prepared before the server says none of it is.
+    const fates = await readFates(fateOf, remembered.writes);
+    if (fates.includes("unconfirmed")) {
+      setUnheard(true);
+      end();
+      return false;
+    }
+    if (fates.includes("unknown")) {
+      if (!noWord.current) setFailedLine(NO_ANSWER_LINE);
+      end();
+      return false;
+    }
+    if (fates.includes("taken")) {
+      taken();
+      return false;
+    }
+    // Nothing of it can land. Where that is because the same comment's edit was
+    // prepared somewhere else, a fresh prepare would drop that one in turn
+    // (CommentEdit.md:183: "It can't be signed from here").
+    setUnheard(false);
+    const record = pressed.current?.record ?? null;
+    if (record !== null) {
+      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      if (listed.kind !== "success") {
+        end();
+        unanswered(listed);
+        return false;
+      }
+      if (editedElsewhere(record, remembered.writes, listed.value)) {
+        end();
+        setElsewhere(true);
+        return false;
+      }
+    }
+    attempt.current = null;
+    return true;
+  };
+
+  /**
    * F10: prepares EVERYTHING before signing anything. The edit record is
    * staged only when a field it carries moved; staged writes nobody signs are
    * collected by the server's own GC.
    */
-  const submit = async () => {
+  const signTheEdit = async () => {
     setBusy(true);
     setHeld(false);
-    const end = () => setBusy(false);
-    // A step that did not answer with what the edit needed: an answered fault
-    // of the whole edit says its own line (NetworkError.md:13-19), anything
-    // else is no answer at all (NetworkError.md:3).
-    const unanswered = (outcome: Outcome<unknown>) => {
-      const line = outcomeFaultLine(outcome);
-      setFailedLine(line ?? NO_ANSWER_LINE);
-    };
+    closeWhatIsOpen();
+
+    // AFTER NO WORD BACK the question is the signed batch's alone, asked as it
+    // was pressed: nothing is read or rebuilt from the form first, so no fault
+    // of those steps and no change that reached the form meanwhile can keep it
+    // from being asked.
+    if (noWord.current && attempt.current !== null && pressed.current !== null) {
+      if (!(await retired(attempt.current, attempt.current.intent, pressed.current.expected))) return;
+      if (!signable() || !bytesUp()) {
+        end();
+        return;
+      }
+    }
+
+    // NOT READY IS NO EDIT, NEVER ONE WITHOUT ITS PICTURES (CommentEdit.md:81):
+    // the record re-states the whole gallery, so a prepare short of a picture
+    // takes that picture away for good. Whatever route came here, none is sent.
+    // Nor is one whose mark is not read, for the same reason.
+    const attachments = editClaims(editing.gallery);
+    if (attachments === null || !editing.markRead) {
+      end();
+      return;
+    }
+
     const writes: StagedWriteView[] = [];
     const perTag: Record<number, string> = {};
     const perReference: Record<number, string> = {};
@@ -549,7 +797,12 @@ function LoadedCommentEditor({
     );
     if (graphIds.kind !== "success") {
       end();
-      unanswered(graphIds);
+      const dead = unlandedCitation(
+        graphIds,
+        referenceChangeList.flatMap((change) => (change.kind === "reference" ? [change.reference] : [])),
+      );
+      if (dead !== null) setFault({ kind: "row", targetId: dead });
+      else unanswered(graphIds);
       return;
     }
     const commentGraphId = graphIdOf(graphIds.value, comment.id);
@@ -558,7 +811,7 @@ function LoadedCommentEditor({
       content: editing.draft,
       // Re-stated, never omitted: the edit carries the whole state — the
       // gallery for the same reason as the mark.
-      attachments: editClaims(editing.gallery) ?? undefined,
+      attachments,
       sensitive: editing.sensitive,
       sensitiveReason: editing.sensitiveReason,
     };
@@ -592,46 +845,13 @@ function LoadedCommentEditor({
       references: referenceChangeList,
     });
 
-    // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27,
-    // CommentEdit.md:133): the batch this edit prepared, never a second
-    // prepare beside it — the server refuses a second edit while the first is
-    // in flight, and a second citation would be summed with the first.
-    const remembered = attempt.current;
-    if (remembered !== null) {
-      const asked = await askAgain(
-        {
-          signer,
-          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
-          retire: (id) => store.clearHandshake(id),
-        },
-        remembered,
-        intent,
-        expected,
-      );
-      if (asked.kind === "unread") {
-        end();
-        unanswered(asked.outcome);
-        return;
-      }
-      if (asked.kind === "landing") {
-        // The FIRST version was approved and is landing; an edit keeps no
-        // draft (SigningAfterClose.md:57), so the edit finishes as taken.
-        end();
-        attempt.current = null;
-        onSigned();
-        return;
-      }
-      if (asked.kind === "signed") {
-        settle(asked.results);
-        return;
-      }
-      // Retired: nothing of it can land, and a fresh prepare may run.
-      attempt.current = null;
-    }
+    if (attempt.current !== null && !(await retired(attempt.current, intent, expected))) return;
 
     // THE RECORD IS PREPARED FIRST, and a refused record stops the batch: no
     // tag or citation is staged for an edit the server will not take.
     let recordRefused = false;
+    let recordId: string | null = null;
+    const citations = new Map<string, ReferenceDraft>();
     if (editing.recordStaged) {
       const prepared = await guard.run(() => prepareCommentEdit(client, sent));
       if (prepared.kind === "failed") {
@@ -662,7 +882,7 @@ function LoadedCommentEditor({
         }
         if (reading === "unread") {
           end();
-          setFailedLine(NO_ANSWER_LINE);
+          unanswered(read);
           return;
         }
       }
@@ -670,8 +890,9 @@ function LoadedCommentEditor({
         recordRefused = true;
         if (writeRuleIn(prepared.errors)) nextFault = { kind: "writeRule" };
         else if (wholeActLine(prepared.errors) !== null) notThrough = notThrough ?? wholeActLine(prepared.errors);
-        else general = firstRefusalMessage(prepared.errors, "The server refused this write.");
+        else general = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
       } else {
+        recordId = prepared.value.writes[0]?.id ?? null;
         writes.push(...prepared.value.writes);
       }
     }
@@ -705,7 +926,7 @@ function LoadedCommentEditor({
         // NAME reads as the picker's own line for it (TagPickerRefused).
         const message = prepared.errors.some(refusesTagName)
           ? tagNameRefusal(change.tag.name)
-          : firstRefusalMessage(prepared.errors, "The server refused this write.");
+          : firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
         const index =
           change.kind === "tag" ? editing.tags.findIndex((tag) => tag.name === change.tag.name) : -1;
         if (index >= 0) perTag[index] = message;
@@ -747,16 +968,16 @@ function LoadedCommentEditor({
         }
         // A cited post that never landed: its row says so, with Remove it
         // (CommentEdit.md; copy-voice, *One staged act refused*).
-        const unlanded =
-          change.kind === "reference" &&
-          prepared.errors.some(
-            (error) => error.code === "NOT_FOUND" && error.field?.[error.field.length - 1] === "target",
-          );
-        if (unlanded) {
-          nextFault = nextFault ?? { kind: "row", targetId: change.reference.targetId };
-          continue;
+        // The code is any refused target's, so the target itself says it
+        // (`unlanded-citation.ts`).
+        if (change.kind === "reference" && refusedAt(prepared.errors, "target")) {
+          const dead = await askUnlandedCitation(readGraphIds, [change.reference]);
+          if (dead !== null) {
+            nextFault = nextFault ?? { kind: "row", targetId: dead };
+            continue;
+          }
         }
-        const message = firstRefusalMessage(prepared.errors, "The server refused this write.");
+        const message = firstRefusalMessage(prepared.errors, WRITE_REFUSED_LINE);
         const index =
           change.kind === "reference"
             ? editing.references.findIndex((reference) => reference.targetId === change.reference.targetId)
@@ -764,6 +985,9 @@ function LoadedCommentEditor({
         if (index >= 0) perReference[index] = message;
         else general = general ?? message;
       } else {
+        if (change.kind === "reference") {
+          for (const write of prepared.value) citations.set(write.id, change.reference);
+        }
         writes.push(...prepared.value);
       }
     }
@@ -796,16 +1020,49 @@ function LoadedCommentEditor({
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: comment.id, writes: writes.map((write) => write.id), intent };
-    settle(await signer.sign(writes, expected));
+    pressed.current = pressedNow({ record: recordId, cited: citations, expected, account });
+    await settle(await signer.sign(writes, expected));
   };
 
+  const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
+
   /** What one signing of the batch answered, read onto the edit. */
-  const settle = (results: readonly WriteResult[]) => {
-    setBusy(false);
+  const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      attempt.current = null;
-      // The edit settles IN THE THREAD (`CommentEdit` → the thread).
-      onSigned();
+      taken();
+      return;
+    }
+    // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
+    // may have gone through, no other answer of the batch may free the edit. A
+    // signing with no answer whose own read gets none either may have, too.
+    const approval = await approvalReading(results, fateOf, noWord.current);
+    if (approval === "taken") {
+      taken();
+      return;
+    }
+    if (approval === "noWordBack" || (approval === "unknown" && (noWord.current || results.some(unheardOf)))) {
+      setUnheard(true);
+      setBusy(false);
+      return;
+    }
+    // A lock that stood goes here: the server holds no approval of the batch out.
+    setUnheard(false);
+    const batch = pressed.current;
+    if (batch !== null && recordExpired(results, batch.record)) {
+      // A read that does not answer proves nothing: the fault below stands.
+      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const mine = attempt.current?.writes ?? [];
+      if (batch.record !== null && listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
+        setBusy(false);
+        setElsewhere(true);
+        return;
+      }
+    }
+    const dead =
+      batch === null ? null : await askUnlandedCitation(readGraphIds, refusedCitations(results, batch.cited));
+    setBusy(false);
+    if (dead !== null) {
+      setFault({ kind: "row", targetId: dead });
       return;
     }
     // An answered fault of the whole edit: its own line, never the bug notice
@@ -813,6 +1070,11 @@ function LoadedCommentEditor({
     const answered = sealFaultOfResults(results, []);
     if (answered.kind === "notThrough") {
       setFailedLine(answered.line);
+      return;
+    }
+    // So is the server's word that the signing expired (NetworkError.md:5, :63).
+    if (answered.kind === "bug" && expiredWhole(results)) {
+      setFailedLine(NOT_THROUGH_LINE);
       return;
     }
     const refused = results.find((result) => result.kind === "refused");
@@ -827,33 +1089,83 @@ function LoadedCommentEditor({
     setFailedLine(NO_ANSWER_LINE);
   };
 
-  // The last upload landing releases a held press into `submit`, which takes
-  // it over as `busy` (it clears `held`).
-  useEffect(() => {
-    if (!held || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
-    return () => clearTimeout(release);
-    // `submit` reads the state it is handed this render; the press is the
-    // trigger, and the upload counts are what release it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, pendingUploads, failedUploads]);
-
-  const reasonProblem = editing.sensitive ? sensitiveReasonProblem(editing.sensitiveReason) : null;
-
-  const press = () => {
-    // The reason answers to its cap only while the mark is on: an unmarked
-    // edit's reason is never sent (`sensitiveInput`).
-    // A comment needs words (the reply's own gate), whatever else it carries.
-    if (
-      settling.held ||
-      signing ||
-      count === 0 ||
-      editing.draft.trim() === "" ||
-      editBlocked(editing.gallery, editing.draft) !== null ||
-      reasonProblem !== null
-    ) {
+  /**
+   * A STEP OF THE SIGNING THREW, on this device and with no answer to read: the
+   * edit ends in its fault with Retry (CommentEdit.md:137, :139,
+   * NetworkError.md:7), never in a commit that signs for good. Before a batch is remembered nothing was signed. After,
+   * its approval may be out, so the server is asked first: taken closes the edit
+   * as signed, and one it cannot rule out reads no word back.
+   */
+  const brokeOff = async (cause: unknown) => {
+    reportFault("comment edit: signing", cause);
+    // The lock's own line stands, and its Retry asks again.
+    if (noWord.current) {
+      end();
       return;
     }
+    const remembered = attempt.current;
+    if (remembered !== null) {
+      const fates = await readFates(fateOf, remembered.writes);
+      if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) {
+        setUnheard(true);
+        end();
+        return;
+      }
+      if (fates.every((fate) => fate === "taken")) {
+        taken();
+        return;
+      }
+    }
+    setFailedLine(NOT_THROUGH_LINE);
+    end();
+  };
+
+  const submit = async () => {
+    try {
+      await signTheEdit();
+    } catch (cause) {
+      try {
+        await brokeOff(cause);
+      } catch (again) {
+        // The server took it and the close itself threw: never a free edit.
+        reportFault("comment edit: closing a signed edit", again);
+        setUnheard(true);
+        end();
+      }
+    }
+  };
+
+  // The last upload landing releases a held press into `submit`, which takes
+  // it over as `busy` (it clears `held`). A crop standing open holds it too: the
+  // face in it is the author's until Next sends it up, and the arrow drops the
+  // press (`leaveCrop`).
+  useEffect(() => {
+    if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
+    const release = setTimeout(() => {
+      const counted = count === pressedCount.current;
+      if (counted && pressable) {
+        void submit();
+        return;
+      }
+      // The author changed the edit inside the hold, to another count than the
+      // one pressed or into a form the commit rests over: nothing is prepared
+      // and nothing open closes. Only a moved count has a line of its own.
+      setHeld(false);
+      if (!counted) setCountChanged(true);
+    }, 0);
+    return () => clearTimeout(release);
+    // `submit` reads the state it is handed this render; the press is the
+    // trigger, the upload counts and the crop are what release it, and the
+    // count and what a press takes are what it is held to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
+
+  const press = () => {
+    if (settling.held || elsewhere || signing || pressing.current) return;
+    // Retry after no word back asks about the batch as it was signed, whatever
+    // the edit has become since.
+    if (!noWord.current && !pressable) return;
+    pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
     setFailedLine(null);
@@ -864,23 +1176,78 @@ function LoadedCommentEditor({
     // sheet, and no dialog asks again (CommentEditActs). With the key not on
     // this browser nothing is staged or signed: the key-absent seal stands,
     // the changes as they were (CommentEdit.md:147).
+    pressing.current = true;
+    setAsking(true);
     void (async () => {
       if (keyOnDevice === false || (await store.actorKey()) === null) {
         setKeyAbsent(true);
         return;
       }
-      if (uploadsPending(editing.gallery) > 0 || editClaims(editing.gallery) === null) setHeld(true);
-      else void submit();
-    })();
+      if (!noWord.current && !bytesUp()) setHeld(true);
+      else await submit();
+    })().finally(() => {
+      pressing.current = false;
+      setAsking(false);
+    });
   };
 
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
   // count the sign guard reads: an empty batch leaves at once, and a batch
   // holding an act is asked before anything is discarded (DiscardConfirm.md).
   const leave = () => {
-    if (signing) return;
-    if (count === 0) onLeave();
+    if (asking || signing) return;
+    if (unheard) {
+      void closeUnheard();
+      return;
+    }
+    if (count === 0) discard();
     else setConfirmingDiscard(true);
+  };
+
+  /**
+   * THE WAY OUT THAT KEEPS NOTHING (DiscardConfirm.md): what is left of the
+   * edit's own signing goes first, as a retire lets it go, so nothing on this
+   * browser can sign an edit its author discarded. No press starts meanwhile.
+   */
+  const discard = () => {
+    const kept = attempt.current;
+    if (kept === null) {
+      onLeave();
+      return;
+    }
+    if (pressing.current) return;
+    pressing.current = true;
+    void letGoOf(kept, (id) => store.clearHandshake(id)).then(() => {
+      attempt.current = null;
+      onLeave();
+    });
+  };
+
+  /**
+   * THE WAY OUT AFTER NO WORD BACK: nothing is asked and nothing cancelled. The
+   * edit stands as a row on `Didn't sign` in the same words (DidntSign.md:61),
+   * its Retry asking the server for this same batch (:63).
+   */
+  const closeUnheard = async () => {
+    if (closing.current) return;
+    closing.current = true;
+    const batch = pressed.current;
+    if (batch !== null && batch.account !== null && attempt.current !== null) {
+      const { account: owner, pressedAt, expected } = batch;
+      const writeIds = attempt.current.writes;
+      await bestEffort("comment edit: keeping the row of an edit with no word back", () =>
+        addDidntSignRow(owner, {
+          kind: "edit",
+          name: recordName,
+          cardName: wordsCardName(editing.draft),
+          mark: { kind: "comment" },
+          pressedAt,
+          state: "noWordBack",
+          retry: { kind: "staged", writeIds, expectation: expected },
+        }),
+      );
+    }
+    onLeave();
   };
 
   const retryUploads = () => {
@@ -947,6 +1314,19 @@ function LoadedCommentEditor({
   const describingPicture =
     describing === null ? undefined : editing.gallery.find((picture) => pictureId(picture) === describing);
 
+  /**
+   * THE CROP'S ARROW: its picture is let go of, and with it a press held under
+   * the crop. Nothing is prepared or signed; the author presses again (jakob
+   * 2026-12-24, question 104).
+   */
+  const leaveCrop = () => {
+    setCropping(null);
+    setHeld(false);
+  };
+
+  // Nothing was prepared or signed: Sign waits for this same read.
+  if (missing) return <CommentEditNotFound onLeave={onLeave} />;
+
   return (
     <>
       <CommentEditView
@@ -963,12 +1343,21 @@ function LoadedCommentEditor({
         referenceErrors={referenceErrors}
         sensitive={editing.sensitive}
         sensitiveReason={editing.sensitiveReason}
+        markRead={editing.markRead}
+        markFailed={markFailed}
+        onMarkRetry={() => {
+          setMarkFailed(false);
+          setMarkAsk((asked) => asked + 1);
+        }}
         sensitiveOpen={sensitiveOpen}
         acts={rows}
         actsOpen={actsOpen}
         busy={busy}
+        locked={unheard}
         held={held}
+        asking={asking}
         settling={settling.held}
+        elsewhere={elsewhere}
         slow={slow}
         countChanged={countChanged}
         fault={fault}
@@ -981,6 +1370,7 @@ function LoadedCommentEditor({
                 crop: cropping.crop,
                 onCrop: (crop) => setCropping({ ...cropping, crop }),
                 onNext: () => {
+                  if (signingOut) return;
                   // The face is set and the cover row is back; its cropped
                   // export starts uploading (CoverCrop.md).
                   if (clip !== undefined) {
@@ -990,14 +1380,18 @@ function LoadedCommentEditor({
                   }
                   setCropping(null);
                 },
-                onBack: () => setCropping(null),
+                onBack: leaveCrop,
               }
         }
         refusal={refusal}
-        failedLine={failedLine}
+        failedLine={failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
         onWords={(draft) => update(() => ({ draft }), true)}
-        onSensitive={(sensitive) => update(() => ({ sensitive }), true)}
-        onSensitiveReason={(sensitiveReason) => update(() => ({ sensitiveReason }), true)}
+        onSensitive={(sensitive) => {
+          if (!signingOut) update(() => ({ sensitive, switchMoved: true }), true);
+        }}
+        onSensitiveReason={(sensitiveReason) => {
+          if (!signingOut) update(() => ({ sensitiveReason, reasonMoved: true }), true);
+        }}
         onSensitiveOpen={setSensitiveOpen}
         onSensitiveHelp={() => setHelp(HELP_TOPICS.markingAsSensitive)}
         onSigningHelp={() => setHelp(HELP_TOPICS.howSigningWorks)}
@@ -1030,22 +1424,31 @@ function LoadedCommentEditor({
           const clipId = pictureId(clip);
           update((current) => ({ gallery: withNewCover(current.gallery, clipId, null) }));
         }}
-        onTags={(tags) => update(() => ({ tags }))}
-        onReferences={(references) => update(() => ({ references }))}
+        // A pair's sheet can stand open over the signing, past the form's own lock.
+        onTags={(tags) => {
+          if (!signingOut) update(() => ({ tags }));
+        }}
+        onReferences={(references) => {
+          if (!signingOut) update(() => ({ references }));
+        }}
         onOpenTagPicker={() => setPicking("tags")}
         onOpenReferencePicker={() => setPicking("references")}
         picker={
           picking === "tags" ? (
             <TagPicker
               tags={editing.tags}
-              onTags={(tags) => update(() => ({ tags }))}
+              onTags={(tags) => {
+                if (!signingOut) update(() => ({ tags }));
+              }}
               onDone={() => setPicking(null)}
               origin="comment"
             />
           ) : picking === "references" ? (
             <ReferencePicker
               references={editing.references}
-              onReferences={(references) => update(() => ({ references }))}
+              onReferences={(references) => {
+                if (!signingOut) update(() => ({ references }));
+              }}
               onDone={() => setPicking(null)}
               origin="comment"
             />
@@ -1070,10 +1473,8 @@ function LoadedCommentEditor({
         onKeyRestore={() =>
           holdEditForRestore(holdKey, { comment, parentId, editing } satisfies HeldCommentEdit)
         }
-        onTryAgain={() => {
-          setFault(null);
-          void submit();
-        }}
+        // The press itself, every guard of it included.
+        onTryAgain={press}
         onReport={openReport}
         onDiscard={() => setConfirmingDiscard(true)}
         onRemoveRefusedCitation={(targetId) => {
@@ -1091,7 +1492,7 @@ function LoadedCommentEditor({
         open={confirmingDiscard}
         subject="edit"
         onKeepWriting={() => setConfirmingDiscard(false)}
-        onDiscard={onLeave}
+        onDiscard={discard}
         testId="comment-edit-discard-confirm"
       />
       {/* One picture at a time, keyed by id: comments have no in-sheet
@@ -1116,7 +1517,7 @@ function LoadedCommentEditor({
         value={describingPicture === undefined ? "" : pictureAltText(describingPicture)}
         onChange={(altText) => {
           const id = describing;
-          if (id !== null) update((current) => ({ gallery: withAltText(current.gallery, id, altText) }), true);
+          if (id !== null && !signingOut) update((current) => ({ gallery: withAltText(current.gallery, id, altText) }), true);
         }}
         video={
           describingPicture?.kind === "addedClip" || (describingPicture?.kind === "kept" && describingPicture.video)

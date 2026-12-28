@@ -21,3 +21,5 @@ WHEN press Create a new recovery code GIVEN the server answers INTERNAL -> the f
 WHEN press the header back arrow -> settings returns AND NEVER a code is made AND NEVER the old backup changes
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+WHEN press Create a new recovery code GIVEN the attempt limit stops it -> the line Too many tries. Wait a little, then try again. stands above Create a new recovery code, as SettingsBackup.md has it (jakob 2026-12-28, answers 142, X16)

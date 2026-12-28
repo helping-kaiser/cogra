@@ -43,6 +43,9 @@ function deletionHandler(deletionPath: string, accountDeletion: unknown = null) 
 const server = startMswServer();
 
 const DAY_MS = 86_400_000;
+/** The forget switch's standing line, and the one a refused device lock puts in its place (Settings.md:183). */
+const FORGET_LINE = "Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out.";
+const LIMIT_LINE = "Limit reached for now. Try again in a little while.";
 /** A profile change watched and its did-not-land notice standing (`profile-change-fate.ts`). */
 const PROFILE_FATE = JSON.stringify({ watching: [["w-1"]], expired: true });
 /** One `Didn't sign` row, nothing staged (`didnt-sign/rows.ts`). */
@@ -396,24 +399,6 @@ describe("the settings page", () => {
     // Kept for this account alone (design/backlog.md item 20.10).
     expect(window.localStorage.getItem("cogra.stanceInputMode.acct-1")).toBe("sliders");
     expect(window.localStorage.getItem("cogra.stanceInputMode")).toBeNull();
-  });
-
-  it("the opinion group says the inverted gesture: a tap opens, a hold signs", async () => {
-    renderSettings();
-    await screen.findByTestId("settings.stance");
-    expect(screen.getByTestId("settings.stance.pad.status")).toHaveTextContent(
-      "A tap opens it; drift to where it feels right.",
-    );
-    expect(screen.getByTestId("settings.stance.footnote")).toHaveTextContent(
-      "A tap opens this, everywhere. Press and hold instead, and a small positive one is signed on the spot.",
-    );
-  });
-
-  it("the people footnote says opinions on a hidden account still count", async () => {
-    renderSettings();
-    expect(await screen.findByTestId("settings.people.footnote")).toHaveTextContent(
-      "Hiding someone clears your own feed of them. Nothing changes for them, and their profile still opens if you go looking. Your opinions on them still count in your friends' feeds until you walk them back.",
-    );
   });
 
   // Round 84 retired the multi-action switch row: Writing holds the default
@@ -1151,20 +1136,122 @@ describe("signing out", () => {
     const { deviceLock } = renderSettings();
     const row = await screen.findByTestId("settings.leaving.forget");
     fireEvent.click(row);
-    await waitFor(() => expect(deviceLock.ensureHeld).toHaveBeenCalledWith("acct-1"));
+    await waitFor(() => expect(deviceLock.hold).toHaveBeenCalledWith("acct-1"));
     fireEvent.click(row);
     await waitFor(() => expect(deviceLock.discard).toHaveBeenCalledWith("acct-1"));
     // Neither waits in the way: the switch reads its new state at once.
     expect(row).toHaveAttribute("aria-checked", "false");
   });
 
-  it("the forget switch flips even when its lock gets no answer", async () => {
-    const { deviceLock } = renderSettings();
-    deviceLock.ensureHeld.mockRejectedValueOnce(new Error("offline"));
+  // auth.md "Device lock", the switch flipped offline: the next start asks again.
+  it.each([
+    ["gets no answer", async (): Promise<HoldAnswer> => ({ kind: "notHeld", fault: "noAnswer" })],
+    ["throws", () => Promise.reject(new Error("storage blocked"))],
+  ] as const)("the forget switch stays on when its lock %s", async (_what, hold) => {
+    const { deviceLock, identity } = renderSettings();
+    deviceLock.hold.mockImplementationOnce(hold);
     const row = await screen.findByTestId("settings.leaving.forget");
     fireEvent.click(row);
-    await waitFor(() => expect(deviceLock.ensureHeld).toHaveBeenCalled());
+    await waitFor(() => expect(deviceLock.hold).toHaveBeenCalled());
+    await act(async () => {});
     expect(row).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("settings.leaving.forget.status")).toHaveTextContent(FORGET_LINE);
+    expect(await identity.isEphemeral()).toBe(true);
+  });
+
+  // Settings.md:183.
+  it.each(["limited", "refused"] as const)(
+    "a %s lock sends the forget switch back, its row reading the limit line until the next press",
+    async (fault) => {
+      const { deviceLock, identity } = renderSettings();
+      deviceLock.hold.mockResolvedValueOnce({ kind: "notHeld", fault });
+      const row = await screen.findByTestId("settings.leaving.forget");
+      fireEvent.click(row);
+      await waitFor(() => expect(screen.getByTestId("settings.leaving.forget.status")).toHaveTextContent(LIMIT_LINE));
+      expect(row).toHaveAttribute("aria-checked", "false");
+      expect(within(row).getByRole("alert")).toHaveTextContent(LIMIT_LINE);
+      expect(row).not.toHaveTextContent(FORGET_LINE);
+      await waitFor(async () => expect(await identity.isEphemeral()).toBe(false));
+      expect(within(screen.getByTestId("settings.leaving")).queryByText("Retry")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("settings-snackbar")?.textContent ?? "").not.toContain("Limit reached");
+      // The row stays a switch: the next press asks again and its line comes back.
+      fireEvent.click(row);
+      expect(screen.getByTestId("settings.leaving.forget.status")).toHaveTextContent(FORGET_LINE);
+      await waitFor(() => expect(deviceLock.hold).toHaveBeenCalledTimes(2));
+      expect(row).toHaveAttribute("aria-checked", "true");
+      await waitFor(async () => expect(await identity.isEphemeral()).toBe(true));
+    },
+  );
+
+  it("a switch that cannot be put back in the store reads on again", async () => {
+    const { deviceLock, identity } = renderSettings();
+    const row = await screen.findByTestId("settings.leaving.forget");
+    vi.spyOn(identity, "setEphemeral").mockResolvedValueOnce().mockRejectedValueOnce(new Error("storage blocked"));
+    deviceLock.hold.mockResolvedValueOnce({ kind: "notHeld", fault: "limited" });
+    fireEvent.click(row);
+    await waitFor(() => expect(identity.setEphemeral).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(row).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByTestId("settings.leaving.forget.status")).toHaveTextContent(FORGET_LINE);
+  });
+
+  // A refusal that comes late never turns the flag off behind the reader: it
+  // would keep a key they asked to have cleared.
+  describe("a late lock refusal leaves the forget flag on", () => {
+    async function flippedOn() {
+      const r = renderSettings();
+      const setEphemeral = vi.spyOn(r.identity, "setEphemeral");
+      let refuse = () => {};
+      r.deviceLock.hold.mockImplementationOnce(
+        () => new Promise((resolve) => (refuse = () => resolve({ kind: "notHeld", fault: "limited" }))),
+      );
+      const row = await screen.findByTestId("settings.leaving.forget");
+      fireEvent.click(row);
+      await waitFor(() => expect(r.deviceLock.hold).toHaveBeenCalledTimes(1));
+      return { ...r, row, setEphemeral, refuse: () => act(async () => refuse()) };
+    }
+
+    it("when the switch was pressed again since", async () => {
+      const r = await flippedOn();
+      fireEvent.click(r.row);
+      fireEvent.click(r.row);
+      await waitFor(() => expect(r.deviceLock.hold).toHaveBeenCalledTimes(2));
+      await r.refuse();
+      expect(r.row).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByTestId("settings.leaving.forget.status")).toHaveTextContent(FORGET_LINE);
+      expect(r.setEphemeral).toHaveBeenLastCalledWith(true);
+    });
+
+    it("when the page was left", async () => {
+      const r = await flippedOn();
+      r.unmount();
+      await r.refuse();
+      expect(r.setEphemeral).toHaveBeenLastCalledWith(true);
+    });
+
+    it("when another account is the active one", async () => {
+      const r = await flippedOn();
+      act(() => r.tokens.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }));
+      await r.refuse();
+      expect(r.setEphemeral).toHaveBeenLastCalledWith(true);
+    });
+
+    it("when Sign out was pressed", async () => {
+      const r = await flippedOn();
+      fireEvent.click(screen.getByTestId("settings.leaving.leave"));
+      await r.refuse();
+      expect(r.row).toHaveAttribute("aria-checked", "true");
+      expect(r.setEphemeral).toHaveBeenLastCalledWith(true);
+    });
+
+    it("when Erase everything was pressed", async () => {
+      const r = await flippedOn();
+      r.erase.mockImplementationOnce(() => new Promise(() => {}));
+      server.use(okMutation("RevokeSession", "RevokeSessionPayload", { session: { __typename: "Session", id: "s1" } }));
+      fireEvent.click(screen.getByTestId("settings.clearing.erase"));
+      fireEvent.click(byNode("settings.dialog.erase", "made"));
+      await r.refuse();
+      expect(r.setEphemeral).toHaveBeenLastCalledWith(true);
+    });
   });
 
   it("sign_out_remembered_keeps_the_key_and_offers_the_account — and keeps the draft (F4)", async () => {

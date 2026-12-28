@@ -36,10 +36,11 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { PostView } from "@/lib/api/content-api";
 
 import { onAccountChange } from "@/lib/session/account-change";
-import { backFor, personHref, personOrigin, tagOrigin } from "@/lib/ui/back-origin";
+import { parseOpinionsOrigin } from "@/lib/profile/opinions-route";
+import { backFor, carriedOrigin, parseInvitesOrigin, personHref, personOrigin, tagOrigin } from "@/lib/ui/back-origin";
 
 import { isStreamClip } from "./stream-clip";
-import { streamClipOf } from "./stream-origin";
+import { streamClipOf, streamViaOf } from "./stream-origin";
 
 /** Where the stream was opened from — what it narrows, and where back goes. */
 export type StreamOrigin =
@@ -493,14 +494,54 @@ export class StreamSession {
   }
 }
 
-let current: StreamSession | null = null;
+/**
+ * The held streams, the one the reader is in last. A stream opened out of
+ * another — a cited clip, a profile reached from it — leaves that one standing
+ * beneath, so its own way back finds it as it was left ("the reader returns to
+ * where they came from, in the state they left it", ProfileUnreachable.md:13).
+ */
+let held: readonly StreamSession[] = [];
 
-// The held list is the opening reader's — their feed, their Saved, their
-// History. When the tab's active account ends or changes it is let go, so
+/** The origin beneath `from`, whichever chained token it is; null at the chain's end. */
+function beneath(from: string): string | null {
+  const opinions = parseOpinionsOrigin(from);
+  if (opinions !== null) return opinions.from;
+  const invites = parseInvitesOrigin(from);
+  if (invites !== null) return invites.from;
+  return carriedOrigin(from) ?? null;
+}
+
+/** The held stream the token `from` names: carrying its clip, opened from its list. */
+function heldBy(from: string): StreamSession | undefined {
+  const clip = streamClipOf(from);
+  if (clip === null) return undefined;
+  const via = streamViaOf(from);
+  return held.findLast((session) => session.holds(clip) && streamOriginToken(session.snapshot.origin) === via);
+}
+
+/** Stand `session` over the held streams its origin leads back to; the rest are let go. */
+function enter(session: StreamSession): StreamSession {
+  const under = new Set<StreamSession>();
+  for (let from = streamOriginToken(session.snapshot.origin); from !== null; from = beneath(from)) {
+    const named = heldBy(from);
+    if (named !== undefined) under.add(named);
+  }
+  held = [...held.filter((one) => under.has(one)), session];
+  return session;
+}
+
+/** Return into a held stream: whatever stood over it is let go. */
+function returnTo(session: StreamSession): StreamSession {
+  held = held.slice(0, held.indexOf(session) + 1);
+  return session;
+}
+
+// The held lists are the opening reader's — their feed, their Saved, their
+// History. When the tab's active account ends or changes they are let go, so
 // another account arriving on one of its clips is a cold link, never a
 // reader of that list.
 onAccountChange(() => {
-  current = null;
+  held = [];
 });
 
 /**
@@ -521,9 +562,9 @@ export function openStream({
   more?: LoadOrigin | null;
   hasMore?: boolean;
 }): StreamSession {
-  current = new StreamSession(origin, rows, startId, more, hasMore);
-  current.prefetch();
-  return current;
+  const session = enter(new StreamSession(origin, rows, startId, more, hasMore));
+  session.prefetch();
+  return session;
 }
 
 /**
@@ -532,17 +573,17 @@ export function openStream({
  * Feed's root").
  */
 export function streamFor(postId: string, cold: PostView | null): StreamSession | null {
-  if (current !== null && current.holds(postId)) {
-    current.stand(postId);
+  const found = held.findLast((session) => session.holds(postId));
+  if (found !== undefined) {
+    found.stand(postId);
     // A RETURN TAKES THE CLIP AS THE LATEST READ HOLDS IT: after an edit begun
     // from the stream's menu, the edit settling on the score (Reel.md, point
     // 29). Nothing else moves.
-    if (cold !== null && cold.id === postId) current.replace(cold);
-    return current;
+    if (cold !== null && cold.id === postId) found.replace(cold);
+    return returnTo(found);
   }
   if (cold === null || !isStreamClip(cold)) return null;
-  current = new StreamSession({ kind: "door", from: null }, [cold], cold.id, null, false);
-  return current;
+  return enter(new StreamSession({ kind: "door", from: null }, [cold], cold.id, null, false));
 }
 
 /**
@@ -551,8 +592,8 @@ export function streamFor(postId: string, cold: PostView | null): StreamSession 
  * a swipe keeps it, as a list's last and first clip keep theirs (:9) — whose
  * way back names where the door stood. A door back INTO the stream on that
  * very clip (`from` is the stream's own token for it, as a page the stream
- * opened hands it) returns into the held stream instead, the way any page the
- * stream opened returns. Null where `cold` is no stream clip.
+ * opened hands it) returns into the held stream it names instead, the way any
+ * page the stream opened returns. Null where `cold` is no stream clip.
  */
 export function streamForDoor(
   postId: string,
@@ -560,23 +601,27 @@ export function streamForDoor(
   from: string | null,
   opening: StreamOpening,
 ): StreamSession | null {
-  if (streamClipOf(from) === postId && current !== null && current.holds(postId)) {
-    current.stand(postId);
-    current.open(opening);
-    return current;
+  const found =
+    from !== null && streamClipOf(from) === postId
+      ? (heldBy(from) ?? held.findLast((session) => session.holds(postId)))
+      : undefined;
+  if (found !== undefined) {
+    found.stand(postId);
+    found.open(opening);
+    return returnTo(found);
   }
   if (cold === null || !isStreamClip(cold)) return null;
-  current = new StreamSession({ kind: "door", from }, [cold], cold.id, null, false);
-  current.open(opening);
-  return current;
+  const session = enter(new StreamSession({ kind: "door", from }, [cold], cold.id, null, false));
+  session.open(opening);
+  return session;
 }
 
-/** The held stream, whatever it holds — for a test. */
+/** The stream the reader is in, whatever it holds — for a test. */
 export function heldStream(): StreamSession | null {
-  return current;
+  return held.at(-1) ?? null;
 }
 
-/** Drop it — a cold start, for a test. */
+/** Drop every held stream — a cold start, for a test. */
 export function forgetStream(): void {
-  current = null;
+  held = [];
 }

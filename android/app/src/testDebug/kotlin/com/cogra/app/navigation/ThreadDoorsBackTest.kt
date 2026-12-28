@@ -216,6 +216,95 @@ class ThreadDoorsBackTest {
         authorChipComesBackTo { onTop<Saved>() }
     }
 
+    /**
+     * ReplySealKeyAbsent.md:7, seam 834 — a reply written in Saved's thread
+     * leaves over its post once a key was restored; Back finds Saved with the
+     * thread risen again, so the arrow reads Back to the comments.
+     */
+    @Test
+    fun aRestoredReplysPageReadsBackToTheCommentsAndFindsThemUp() {
+        openSavedsThread()
+        tap(THREAD_REPLY)
+        waitUntil { onTop<ReplyWizard>() }
+        val route = checkNotNull(navController.currentBackStackEntry).toRoute<ReplyWizard>()
+
+        compose.runOnIdle { navController.leaveReply(route, overPost = true) }
+
+        thePageNamesTheCommentsAndBackFindsThemUp()
+    }
+
+    /** CommentEdit.md:175, seam 834 — a removed comment's edit begun in Saved's thread: the same landing. */
+    @Test
+    fun aRemovedCommentsEditBegunInTheThreadReadsBackToTheCommentsAndFindsThemUp() {
+        openSavedsThread()
+        // The own comment's Edit leaves the sheet as every door out of it does.
+        compose.runOnIdle {
+            navController.reportToCurrent(commentsPlaceKey, intArrayOf(0, 0))
+            navController.navigate(EditComment(commentId = "c1", parentTitle = "Title"))
+        }
+        waitUntil { onTop<EditComment>() }
+
+        compose.runOnIdle { navController.closeCommentOntoPostPage("c1", "p1") }
+
+        thePageNamesTheCommentsAndBackFindsThemUp()
+    }
+
+    /**
+     * CommentEdit.md:175, seam 834 — begun on a comment card in Saved, no sheet
+     * was up: Back lands on Saved itself.
+     */
+    @Test
+    fun aRemovedCommentsEditBegunOnACardReadsBackToSavedAndFindsNoSheet() {
+        openSaved()
+        waitForTag("saved.card.actionRow.comments")
+        compose.runOnIdle { navController.navigate(EditComment(commentId = "c1", parentTitle = "Title")) }
+        waitUntil { onTop<EditComment>() }
+
+        compose.runOnIdle { navController.closeCommentOntoPostPage("c1", "p1") }
+
+        waitUntil { onDetail("p1") }
+        waitForTag(PAGE_BACK)
+        backArrow(PAGE_BACK).assertContentDescriptionEquals("Back to Saved")
+        backArrow(PAGE_BACK).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<Saved>() && !shows(PAGE_BACK) }
+        assertThat(shows(THREAD_CARD)).isFalse()
+    }
+
+    /** The place a thread handed up is spent as it rises again, so it never speaks for a later door. */
+    @Test
+    fun theThreadsPlaceIsSpentAsItRisesAgain() {
+        openSavedsThread()
+        tagChipComesBackTo { onTop<Saved>() }
+        val host = checkNotNull(navController.currentBackStackEntry)
+        waitUntil { host.savedStateHandle.get<IntArray>(commentsPlaceKey.name) == null }
+    }
+
+    private fun openSaved() {
+        member()
+        saved.pages[SavedRead(null, null)] =
+            Outcome.Success(SavedPage(listOf(SavedEntry(SavedCard.Post(post()), Instant.EPOCH)), null, false))
+        render()
+        openFromOwnMenu("saved")
+        waitUntil { onTop<Saved>() }
+    }
+
+    private fun openSavedsThread() {
+        openSaved()
+        raiseThreadFrom("saved.card")
+    }
+
+    private fun thePageNamesTheCommentsAndBackFindsThemUp() {
+        waitUntil { onDetail("p1") }
+        waitForTag(PAGE_BACK)
+        backArrow(PAGE_BACK).assertContentDescriptionEquals(BACK_TO_THE_COMMENTS)
+        backArrow(PAGE_BACK).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { onTop<Saved>() && !shows(PAGE_BACK) }
+        waitForTag(THREAD_CARD)
+    }
+
+    private fun shows(tag: String): Boolean =
+        compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
     // -- History --
 
     /** TagPage.md:91 — History's thread chip: Back to the comments; back lands on History, the thread up. */
@@ -449,5 +538,7 @@ class ThreadDoorsBackTest {
         const val CITED_TARGET = "l1-p2"
         const val BACK_TO_THE_COMMENTS = "Back to the comments"
         const val THREAD_CARD = "postDetail.threadSheet.commentCard:c1"
+        const val THREAD_REPLY = "postDetail.threadSheet.commentCard.actionRow.reply"
+        const val PAGE_BACK = "postDetail.header.back"
     }
 }

@@ -127,6 +127,28 @@ class DialogSurfaceTest {
         }
     }
 
+    /** JoinPrompt.jsx's `foot`: the last line, directly under the actions and over the padding (24). */
+    @Test
+    fun aFootIsTheLastLineUnderTheActions() {
+        compose.setContent {
+            Cogra2PreviewTheme {
+                DialogSurface(
+                    title = "Join?",
+                    paragraphs = listOf("Body."),
+                    onScrimPress = {},
+                    node = DataNode("d"),
+                    actions = { CograButton("Keep it", {}, testTag = "keep") },
+                    foot = { Text("Foot", modifier = Modifier.testTag("foot")) },
+                )
+            }
+        }
+        val foot = bounds("foot")
+        with(compose.density) {
+            assertThat((foot.top - bounds("keep").bottom).toDp().value).isWithin(0.5f).of(0f)
+            assertThat((bounds("d").bottom - foot.bottom).toDp().value).isWithin(0.5f).of(24f)
+        }
+    }
+
     /** `max-height: calc(100vh - 2 * --dialog-inset)`, `overflow-y: auto`: a tall step never costs an answer. */
     @Test
     fun aTallStepKeepsTheInsetAndTheAnswersInReach() {

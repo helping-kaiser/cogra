@@ -55,14 +55,14 @@ describe("a re-asked batch the device refuses", () => {
   it("reads the states first: a write already relaying is landing, and nothing is retired", async () => {
     const { deps: d, retired, reads } = deps(deviceRefused, { w1: "RELAYING", w2: "RELAYING" });
     const asked = await askAgain(d, ATTEMPT, "same", EXPECTED);
-    expect(asked).toEqual({ kind: "landing" });
-    expect(reads).toEqual(["w1"]);
+    expect(asked).toEqual({ kind: "landing", confirmed: true });
+    expect(reads).toEqual(["w1", "w2"]);
     expect(retired).toEqual([]);
   });
 
   it("a write already landed is landing too", async () => {
     const { deps: d, retired } = deps(deviceRefused, { w2: "LANDED" });
-    expect(await askAgain(d, ATTEMPT, "same", EXPECTED)).toEqual({ kind: "landing" });
+    expect(await askAgain(d, ATTEMPT, "same", EXPECTED)).toEqual({ kind: "landing", confirmed: true });
     expect(retired).toEqual([]);
   });
 
@@ -107,14 +107,28 @@ describe("an attempt whose approval left with no answer recorded", () => {
 
   it("a changed gesture reads it as landing and retires nothing", async () => {
     const { deps: d, retired } = deps(unknownOutcome, { w1: "APPROVAL_UNCONFIRMED" });
-    expect(await askAgain(d, ATTEMPT, "changed", EXPECTED)).toEqual({ kind: "landing" });
+    expect(await askAgain(d, ATTEMPT, "changed", EXPECTED)).toEqual({ kind: "landing", confirmed: false });
     expect(d.signer.signAgain).not.toHaveBeenCalled();
     expect(retired).toEqual([]);
   });
 
   it("a batch the device refuses reads it as landing too", async () => {
     const { deps: d, retired } = deps(deviceRefused, { w2: "APPROVAL_UNCONFIRMED" });
-    expect(await askAgain(d, ATTEMPT, "same", EXPECTED)).toEqual({ kind: "landing" });
+    expect(await askAgain(d, ATTEMPT, "same", EXPECTED)).toEqual({ kind: "landing", confirmed: false });
+    expect(retired).toEqual([]);
+  });
+
+  it("a write relaying beside one with no word back is landing, unconfirmed", async () => {
+    const { deps: d, retired } = deps(unknownOutcome, { w1: "RELAYING", w2: "APPROVAL_UNCONFIRMED" });
+    expect(await askAgain(d, ATTEMPT, "changed", EXPECTED)).toEqual({ kind: "landing", confirmed: false });
+    expect(retired).toEqual([]);
+  });
+
+  it("a write relaying beside one whose read goes unanswered is landing, unconfirmed", async () => {
+    const { deps: d, retired } = deps(unknownOutcome, { w1: "RELAYING" });
+    const read = async (id: string) =>
+      id === "w1" ? d.read(id) : { kind: "failed" as const, cause: new TypeError("Failed to fetch") };
+    expect(await askAgain({ ...d, read }, ATTEMPT, "changed", EXPECTED)).toEqual({ kind: "landing", confirmed: false });
     expect(retired).toEqual([]);
   });
 

@@ -185,6 +185,17 @@ class AvatarSealScreenTest {
         assertThat(reports).isEqualTo(1)
     }
 
+    /** NetworkError.md:43: the line in the commit's place, an outlined Retry under it. */
+    @Test
+    fun anUnverifiedMailIsItsOwnLineWithRetry() {
+        render(atRest.copy(fault = ProfileSealFault.UnverifiedEmail))
+        compose.onNodeWithTag("avatar_seal_unverified_email")
+            .assertTextEquals("Verify your email first — the link is in your inbox.")
+        compose.onNodeWithText("This shouldn't have happened").assertDoesNotExist()
+        compose.onNodeWithTag("avatar_seal_retry").performScrollTo().performClick()
+        assertThat(signs).isEqualTo(1)
+    }
+
     /** The device's own refusal reads as an answered refusal (copy-voice:1611-1613), never the bug notice. */
     @Test
     fun theDevicesRefusalIsTheNotThroughLineWithRetry() {

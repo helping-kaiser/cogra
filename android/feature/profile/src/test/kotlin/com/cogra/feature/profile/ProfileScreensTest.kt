@@ -18,7 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.cogra.core.designsystem.DataNode
-import com.cogra.crypto.Family
+import com.cogra.domain.AccountRemoval
+import com.cogra.domain.AccountRemovalAgent
+import com.cogra.domain.ActFamily
 import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.ProfileFigures
@@ -113,17 +115,18 @@ class ProfileScreensTest {
         applicant = applicant,
     )
 
-    private fun deleted() = ProfileUiState(
+    private fun deleted(removal: AccountRemoval? = null) = ProfileUiState(
         loading = false,
         tab = ProfileTab.EVERYTHING,
         profile = testProfile(id = "u9", handle = "x7q").copy(
             displayName = ModeratedField(null, FieldStatus.REDACTED),
             bio = ModeratedField(null, FieldStatus.REDACTED),
             websiteUrl = ModeratedField(null, FieldStatus.REDACTED),
+            removal = removal,
         ),
     )
 
-    private fun act(family: Family = Family.PUBLISH) = RecordRow("r", family, true, "x", null)
+    private fun act(family: ActFamily = ActFamily.PUBLISH) = RecordRow("r", family, true, "x", null)
 
     private val id = DataNode("profile") / "identity"
     private val row = id / "actionRow"
@@ -423,10 +426,47 @@ class ProfileScreensTest {
         compose.onNodeWithTag((id / "name").tag).assertTextEquals("Deleted account")
         compose.onNodeWithTag((id / "handle").tag).assertDoesNotExist()
         compose.onNodeWithTag("profile.header.title").assertDoesNotExist()
-        compose.onNodeWithTag((id / "removalMark" / "line").tag)
-            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
         compose.onNodeWithTag((row / "message").tag).assertDoesNotExist()
         assertThat(slots.distinct().map { it.label }).containsExactly("this account")
+    }
+
+    // ProfileDeleted.md:19 — the person's own deletion, with its moment.
+    @Test
+    fun theHoldersMarkReadsItsLineAndTheMomentOfTheDeletion() {
+        render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.HOLDER)), onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag)
+            .assertTextEquals("Deleted by the person whose account it was")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
+    }
+
+    // ProfileDeleted.md:93 — CoGra's deletion, over the same sentence, with its moment.
+    @Test
+    fun cograsDeletionReadsThePlatformsLineAndTheMoment() {
+        render(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.PLATFORM)), onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag)
+            .assertTextEquals("Deleted under the platform's rules")
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertTextEquals("3d")
+    }
+
+    // ProfileDeleted.md:101 (jakob 2026-12-23, record 139, point 3) — until the server says
+    // who deleted the account, the mark is its body alone: no line, no moment. The
+    // redacted name by itself names nobody.
+    @Test
+    fun aMarkWithNoRemovalServedReadsItsBodyAlone() = assertBodyAlone(deleted(removal = null))
+
+    // The same for an agent this build cannot name.
+    @Test
+    fun anUnknownAgentsMarkReadsItsBodyAlone() =
+        assertBodyAlone(deleted(AccountRemoval(now.minus(Duration.ofDays(3)), AccountRemovalAgent.UNKNOWN)))
+
+    private fun assertBodyAlone(state: ProfileUiState) {
+        render(state, onBack = {})
+        compose.onNodeWithTag((id / "removalMark" / "line").tag).assertDoesNotExist()
+        compose.onNodeWithTag((id / "removalMark" / "detail").tag).assertTextEquals(ACCOUNT_GONE)
+        compose.onNodeWithTag((id / "removalMark" / "when").tag).assertDoesNotExist()
     }
 
     @Test
@@ -437,7 +477,7 @@ class ProfileScreensTest {
                 rows = listOf(
                     RecordRow(
                         id = "act:a:1:publish",
-                        family = Family.PUBLISH,
+                        family = ActFamily.PUBLISH,
                         genesis = true,
                         snippet = "Hello world",
                         link = RecordLink.ToPost("p1"),
@@ -462,7 +502,7 @@ class ProfileScreensTest {
                 rows = listOf(
                     RecordRow(
                         id = "act:o",
-                        family = Family.OPINION,
+                        family = ActFamily.OPINION,
                         genesis = true,
                         snippet = null,
                         link = null,
@@ -505,8 +545,8 @@ class ProfileScreensTest {
     fun aFailedPageOffersRetry() {
         var asked = false
         render(loaded().copy(pageFailed = true, rows = listOf(act())), onLoadMore = { asked = true })
-        compose.onNodeWithTag("profile_rows_failed").assertTextEquals("Couldn't load more")
-        compose.onNodeWithTag("profile_rows_retry").performScrollTo().performClick()
+        compose.assertQuietMoreLine("profile.chronicle.moreFault")
+        compose.onNodeWithTag("profile.chronicle.moreFault.retry").performScrollTo().performClick()
         assertThat(asked).isTrue()
     }
 
@@ -532,15 +572,15 @@ class ProfileScreensTest {
     // The verbs, as a matrix (copy-voice.md "Carried over").
     @Test
     fun theVerbsAreTheBlessedOnes() {
-        fun verb(family: Family, genesis: Boolean = true, own: Boolean = false) =
+        fun verb(family: ActFamily, genesis: Boolean = true, own: Boolean = false) =
             verbOf(RecordRow("r", family, genesis, null, null), own)
-        assertThat(verb(Family.PUBLISH)).isEqualTo(R.string.chronicle_published)
-        assertThat(verb(Family.PUBLISH, genesis = false)).isEqualTo(R.string.chronicle_edited_post)
-        assertThat(verb(Family.REVIEW)).isEqualTo(R.string.chronicle_commented)
-        assertThat(verb(Family.REGISTRATION, own = true)).isEqualTo(R.string.chronicle_profile_yours)
-        assertThat(verb(Family.REGISTRATION, own = false)).isEqualTo(R.string.chronicle_profile_theirs)
-        assertThat(verb(Family.OPINION)).isEqualTo(R.string.chronicle_opinion)
-        assertThat(verb(Family.AFFINITY)).isEqualTo(R.string.chronicle_opinion)
+        assertThat(verb(ActFamily.PUBLISH)).isEqualTo(R.string.chronicle_published)
+        assertThat(verb(ActFamily.PUBLISH, genesis = false)).isEqualTo(R.string.chronicle_edited_post)
+        assertThat(verb(ActFamily.REVIEW)).isEqualTo(R.string.chronicle_commented)
+        assertThat(verb(ActFamily.REGISTRATION, own = true)).isEqualTo(R.string.chronicle_profile_yours)
+        assertThat(verb(ActFamily.REGISTRATION, own = false)).isEqualTo(R.string.chronicle_profile_theirs)
+        assertThat(verb(ActFamily.OPINION)).isEqualTo(R.string.chronicle_opinion)
+        assertThat(verb(ActFamily.AFFINITY)).isEqualTo(R.string.chronicle_opinion)
     }
 
     // -- The edit form --
@@ -657,6 +697,10 @@ class ProfileScreensTest {
         compose.onNodeWithTag("profileEdit.save").assertIsNotEnabled()
     }
 }
+
+/** What every deleted account's mark reads under its line (ProfileDeleted.md:19). */
+private const val ACCOUNT_GONE =
+    "Their name and profile are gone. What they signed stays on the graph and still credits them."
 
 /**
  * A profile field's over-cap refusal as copy-voice words it ("Every over-cap

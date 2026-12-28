@@ -208,7 +208,7 @@
   --color-surface-container-lowest: var(--surface-container-lowest);
   /*
    * Figtree carries the whole UI (design.md §3); the variable is set by
-   * next/font in layout.tsx. `font-mono` is the platform's own monospace and
+   * next/font in fonts.ts. `font-mono` is the platform's own monospace and
    * ships no bytes — it dresses recovery codes and identifiers, where
    * character-by-character legibility is the point, and matches Android's
    * FontFamily.Monospace on the same surfaces. It is never UI chrome (§1).

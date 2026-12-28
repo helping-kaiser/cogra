@@ -72,15 +72,16 @@ class LegalViewModelTest {
     }
 
     @Test
-    fun theFaultStandsUntilARetryBringsTheText() = runTest(dispatcher) {
+    fun theFaultIsTheLastAnswerUntilARetryBringsTheText() = runTest(dispatcher) {
         val offline = LegalUiState.Failed(ReadFault.NO_SERVER)
         documents.answer = { Outcome.Failed(IOException("offline")) }
         vm.open(LegalDocumentKind.PRIVACY_POLICY, "en")
         advanceUntilIdle()
         assertThat(vm.state.value).isEqualTo(offline)
 
+        // Terms.md:85: the fault, and that a read is on its way under it.
         vm.onRetry()
-        assertThat(vm.state.value).isEqualTo(offline)
+        assertThat(vm.state.value).isEqualTo(offline.copy(reading = true))
         advanceUntilIdle()
         assertThat(vm.state.value).isEqualTo(offline)
 

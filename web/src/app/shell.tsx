@@ -35,9 +35,10 @@ import { useAuthPhase } from "@/lib/session/provider";
 import { useSignInPrefetched } from "@/lib/session/sign-in-ready";
 import { KeptPicksNavigation } from "@/lib/stance/kept-picks-route";
 import { FROM_YOUR_TOPICS } from "@/lib/topics/your-topics";
-import { carriedOrigin, parseInvitesOrigin } from "@/lib/ui/back-origin";
+import { carriedOrigin, parseInvitesOrigin, postPageHref } from "@/lib/ui/back-origin";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { ReturnedAsk } from "@/lib/ui/returned-ask";
 import { VeilGate } from "@/lib/ui2/media/veil-gate";
 import { scrollHostToTopAnimated, scrollOffsetOf } from "@/lib/ui/scroll-host";
 
@@ -229,7 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Every veil's tap asks here first (`veil-gate.tsx`). */}
       <VeilGate>
       <KeptPicksNavigation navigate={router.push}>
-      <CommentEditDoor editor={CommentEditor} openPost={(postId) => router.push(`/posts/${postId}`)}>
+      <CommentEditDoor editor={CommentEditor} openPost={(postId, from) => router.push(postPageHref(postId, from))}>
       <ScrollHostProvider value={scroller}>
         <PadParkingProvider value={showBar || streaming}>
         <div
@@ -247,6 +248,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : (
             bar(active)
           ))}
+        {/* After the page, so it opens over the sheet the page brings back. */}
+        <ReturnedAsk />
         </PadParkingProvider>
       </ScrollHostProvider>
       </CommentEditDoor>

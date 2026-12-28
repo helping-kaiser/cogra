@@ -667,6 +667,48 @@ mod tests {
         );
     }
 
+    /// Writes the stand-in's text to `path` from a child shell, so the test
+    /// process never holds a write descriptor on a file it is about to
+    /// execute.
+    ///
+    /// execve(2) fails with `ETXTBSY` while any process holds the file open
+    /// for writing, and by fork(2) a child inherits copies of its parent's
+    /// open descriptors. The tests of this binary run as threads of one
+    /// process: had this one opened the script itself, a child another test
+    /// was starting at that moment would hold that descriptor until its own
+    /// exec, which close-on-exec does not prevent.
+    #[cfg(unix)]
+    fn write_stand_in(path: &std::path::Path, text: &str) {
+        use std::io::Write;
+
+        let mut writer = std::process::Command::new("/bin/sh")
+            .args(["-c", "cat > \"$1\"", "sh"])
+            .arg(path)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .expect("the writing shell starts");
+        writer
+            .stdin
+            .take()
+            .expect("its input is piped")
+            .write_all(text.as_bytes())
+            .expect("the stand-in's text is sent");
+        let status = writer.wait().expect("the writing shell is waited for");
+        assert!(status.success(), "the stand-in is written: {status}");
+    }
+
+    /// What a job came to, in words an assertion can print.
+    #[cfg(unix)]
+    fn came_to(outcome: &Result<Written, JobError>) -> &str {
+        match outcome {
+            Ok(_) => "a rendition",
+            Err(JobError::Refused(why)) => why,
+            Err(JobError::Transient(why)) => why,
+            Err(JobError::Gone) => "the row gone",
+            Err(JobError::Interrupted) => "interrupted",
+        }
+    }
+
     /// Runs one post job whose upload is `source` through a stand-in
     /// ffmpeg: a shell script that records the environment it was started
     /// with into `env` beside itself, then runs `body` with the output path
@@ -678,15 +720,14 @@ mod tests {
         let dir = tempfile::tempdir().expect("a scratch dir");
         let record = dir.path().join("env");
         let script = dir.path().join("ffmpeg");
-        std::fs::write(
+        write_stand_in(
             &script,
-            format!(
+            &format!(
                 "#!/bin/sh\nfor out; do :; done\n\
                  tr '\\0' '\\n' < /proc/$$/environ > '{}'\n{body}\n",
                 record.display()
             ),
-        )
-        .expect("the stand-in is written");
+        );
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
             .expect("the stand-in is executable");
 
@@ -740,7 +781,8 @@ mod tests {
         let (outcome, _) = run_with_fake_ffmpeg(&format!("truncate -s {over} \"$out\"")).await;
         assert!(
             matches!(outcome, Err(JobError::Refused(REASON_TOO_LONG))),
-            "refused as too long by its size"
+            "refused as too long by its size, got: {}",
+            came_to(&outcome)
         );
     }
 
@@ -755,7 +797,8 @@ mod tests {
         let (outcome, env) = run_with_fake_ffmpeg("exit 1").await;
         assert!(
             matches!(outcome, Err(JobError::Refused(REASON_DID_NOT_ENCODE))),
-            "the stand-in ran and refused"
+            "the stand-in ran and refused, got: {}",
+            came_to(&outcome)
         );
         let names: Vec<&str> = env
             .lines()

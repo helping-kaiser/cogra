@@ -99,6 +99,7 @@ import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.LoadingState
 import com.cogra.core.designsystem.v2.atom.MarkKind
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.ReferenceRow
 import com.cogra.core.designsystem.v2.atom.RowEdge
 import com.cogra.core.designsystem.v2.atom.Seam
@@ -108,13 +109,11 @@ import com.cogra.core.designsystem.v2.atom.SegmentedFilter
 import com.cogra.core.designsystem.v2.atom.SegmentedOption
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.filterTriggerName
-import com.cogra.core.designsystem.v2.atom.legalDoorsArrangement
-import com.cogra.core.designsystem.v2.atom.legalDoorsFoot
-import com.cogra.core.designsystem.v2.atom.legalDoorsStand
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.token.Layout
 import com.cogra.core.designsystem.v2.token.Space
 import com.cogra.domain.feed.FeedKind
+import com.cogra.domain.feed.chipValue
 import com.cogra.domain.search.KindsHead
 import com.cogra.domain.search.ResultDoor
 import com.cogra.domain.search.ResultItem
@@ -373,12 +372,7 @@ private fun AppliedAnnouncement(applied: SearchFilter, default: SearchFilter, pu
 /** Explore at rest (Explore.md:3): the Sky's card, the door into Your topics, then Recent. No pull-down. */
 @Composable
 private fun AtRest(state: ExploreUiState, list: LazyListState, doors: ExploreDoors, actions: ExploreActions) {
-    val doorsStand = legalDoorsStand()
-    LazyColumn(
-        state = list,
-        modifier = Modifier.fillMaxSize().testTag("explore_rest"),
-        verticalArrangement = legalDoorsArrangement(doorsStand),
-    ) {
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().testTag("explore_rest")) {
         item(key = "sky") { SkyCard() }
         // NO DOOR FOR A GUEST (Explore.md:37): no guest can hold a topic.
         if (state.resolved && !state.guest) {
@@ -409,7 +403,6 @@ private fun AtRest(state: ExploreUiState, list: LazyListState, doors: ExploreDoo
                 item(key = "recent-$recent") { RecentRow(recent) { actions.onRecent(recent) } }
             }
         }
-        legalDoorsFoot(EXPLORE / "legal", doorsStand)
     }
 }
 
@@ -556,8 +549,6 @@ private fun Results(
 ) {
     val items = rememberResultItems(state, now)
     val rowCount = items.count { it is ResultItem.Row }
-    // Nothing found is a page that ends (ExploreNone.md:9); a list of results never does.
-    val doorsStand = legalDoorsStand() && state.rowsShown && state.nothingLine
     LoadNextAtTheTail(list, rowCount, state.results?.hasNextPage == true && !state.moreFailed, actions.onLoadMore)
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -568,7 +559,6 @@ private fun Results(
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().collapsingTop(collapsingTop).testTag("explore_results"),
-            verticalArrangement = legalDoorsArrangement(doorsStand),
         ) {
             resultsHead(state, rowCount, actions)
             if (state.rowsShown) {
@@ -579,7 +569,6 @@ private fun Results(
                 if (state.nothingLine) item(key = "none") { ResultsLine(stringResource(R.string.explore_none)) }
             }
             resultsTail(state, actions)
-            legalDoorsFoot(EXPLORE / "legal", doorsStand, Modifier.padding(bottom = Space.x2))
         }
     }
 }
@@ -611,9 +600,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
     if (state.failed && !state.pending) {
         item(key = "failed") {
             if (rowCount > 0) {
-                FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_refine_failed") {
-                    actions.onRetry()
-                }
+                MoreFault(actions.onRetry, DataNode("explore_refine_failed"), MORE_FAULT_INSET)
             } else {
                 HouseFault(actions.onRetry)
             }
@@ -625,9 +612,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
 private fun LazyListScope.resultsTail(state: ExploreUiState, actions: ExploreActions) {
     if (state.moreFailed) {
         item(key = "moreFailed") {
-            FaultLine(stringResource(R.string.explore_couldnt_load_more), "explore_more_failed") {
-                actions.onRetryMore()
-            }
+            MoreFault(actions.onRetryMore, DataNode("explore_more_failed"), MORE_FAULT_INSET)
         }
     }
     if (state.loadingMore) {
@@ -730,31 +715,8 @@ private fun ResultsLine(text: String) {
     )
 }
 
-/** `Couldn't load more` with Retry: a failed refine at the rows' head, a failed page at their tail. */
-@Composable
-private fun FaultLine(text: String, testTag: String, onRetry: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.x3),
-        modifier = Modifier
-            .padding(horizontal = Space.x6, vertical = Space.x1)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(testTag),
-        )
-        CograButton(
-            text = stringResource(R.string.explore_retry),
-            onClick = onRetry,
-            kind = ButtonKind.Text,
-            size = ButtonSize.Compact,
-            testTag = "${testTag}_retry",
-        )
-    }
-}
+/** Where `Couldn't load more` stands: a failed refine at the rows' head, a failed page at their tail. */
+private val MORE_FAULT_INSET = Modifier.padding(horizontal = Space.x6, vertical = Space.x1)
 
 /** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:87). */
 @Composable
@@ -903,11 +865,3 @@ private fun kindLabel(kind: FeedKind): String = stringResource(
         FeedKind.TAG -> R.string.explore_kind_tags
     },
 )
-
-/** The chip's registered value (`FEED_KINDS`: `posts`, `comments`, `profiles`, `tags`). */
-private fun FeedKind.chipValue(): String = when (this) {
-    FeedKind.POST -> "posts"
-    FeedKind.COMMENT -> "comments"
-    FeedKind.PROFILE -> "profiles"
-    FeedKind.TAG -> "tags"
-}

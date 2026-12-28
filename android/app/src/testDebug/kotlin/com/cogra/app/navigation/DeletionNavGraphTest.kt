@@ -159,7 +159,7 @@ class DeletionNavGraphTest {
         compose.onNodeWithTag("$step.show.action", useUnmergedTree = true).performScrollTo().performClick()
         waitForTag("key_gate_continue")
         compose.onNodeWithTag("key_gate_continue").performClick()
-        waitForTag("key_step_no_key")
+        waitForTag("deleteAccount.export.fault")
         compose.onNodeWithTag("$step.lead", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("$step.pem", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -199,7 +199,7 @@ class DeletionNavGraphTest {
         render()
         waitForRoute<Feed>()
         open(DeleteAccount)
-        waitForTag("key_step_no_key")
+        waitForTag("deleteAccount.export.fault")
         compose.onNodeWithTag("deleteAccount.export.lead", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("deleteAccount.export.show", useUnmergedTree = true).assertDoesNotExist()
 
@@ -207,7 +207,7 @@ class DeletionNavGraphTest {
         compose.runOnUiThread { navController.popBackStack() }
         compose.waitForIdle()
         open(DeleteAccountPending)
-        waitForTag("key_step_no_key")
+        waitForTag("deleteAccount.export.fault")
         compose.onNodeWithTag("deleteAccount.export.lead", useUnmergedTree = true).assertExists()
     }
 

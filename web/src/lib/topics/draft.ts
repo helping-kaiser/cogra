@@ -21,8 +21,6 @@ export const DEFAULT_CONFIDENCE = 1;
 
 export const RELEVANCE_MIN = -1;
 export const RELEVANCE_MAX = 1;
-export const CONFIDENCE_MIN = 0;
-export const CONFIDENCE_MAX = 1;
 
 /**
  * The pair that withdraws a claim: `(0,0)` (hashtag.md §4). Zero on one

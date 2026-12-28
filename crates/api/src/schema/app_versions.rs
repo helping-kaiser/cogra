@@ -17,7 +17,7 @@ use postgres_store::PgPool;
 use postgres_store::registry::Release;
 use uuid::Uuid;
 
-use super::types::{DEFAULT_PAGE_SIZE, validate_page_args};
+use super::types::{DEFAULT_PAGE_SIZE, trim_page, validate_page_args};
 use crate::registry::{AppComponent, decode_cursor, encode_cursor};
 
 /// One release of a platform component, from the append-only
@@ -106,7 +106,7 @@ pub async fn app_versions(
     let backward = last.is_some() || before.is_some();
     let cursor = match if backward { &before } else { &after } {
         Some(raw) => {
-            Some(decode_cursor(raw).ok_or_else(|| super::query::bad_input("invalid cursor"))?)
+            Some(decode_cursor(raw).ok_or_else(|| super::refusal::bad_input("invalid cursor"))?)
         }
         None => None,
     };
@@ -119,19 +119,7 @@ pub async fn app_versions(
         limit + 1,
     )
     .await?;
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        if backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if backward {
-        (has_more, cursor.is_some())
-    } else {
-        (cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) = trim_page(&mut rows, limit, backward, cursor.is_some());
     let mut connection = AppVersionConnection::with_additional_fields(
         has_previous,
         has_next,

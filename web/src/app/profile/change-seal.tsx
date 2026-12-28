@@ -39,7 +39,7 @@
 //    reads the fact alone, no Retry, the commit disabled and Back the way out.
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
@@ -55,7 +55,9 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
-import { KEY_ABSENT_TITLE } from "@/lib/ui/key-absent-notice";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { KEY_ABSENT_TITLE, NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import {
@@ -77,7 +79,7 @@ export const SIGNING_THE_CHANGE = "Signing the change…";
 export const PUBLIC_RECORD_LINE =
   "Every change to your profile is signed in your name and stays in your public record.";
 /** The failure pack's words (copy-voice, *Faults by code*), the profile seals' clause. */
-export const OFFLINE_LINE = "That didn't send. Try again.";
+export const OFFLINE_LINE = NO_ANSWER_LINE;
 export const WRITE_RULE_TITLE = "You've reached the signing limit";
 export const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed.";
@@ -176,9 +178,20 @@ export function ChangeSeal({
   // A failed or refused upload is the one thing that disables the commit.
   const gateShut = gate !== null && gate.reading !== "uploading";
 
+  // Held from the press until its signing answers: `signing` stands only once
+  // the key has been read, and a second press before that would sign twice.
+  const pressing = useRef(false);
   const press = async () => {
     // Refuses a second press until the signing answers; never dims.
-    if (signing || gateShut) return;
+    if (signing || gateShut || pressing.current) return;
+    pressing.current = true;
+    try {
+      await signOnce();
+    } finally {
+      pressing.current = false;
+    }
+  };
+  const signOnce = async () => {
     if (!(await hasKey())) {
       setFoot({ kind: "keyAbsent" });
       return;
@@ -236,28 +249,36 @@ export function ChangeSeal({
         <div className="flex-1" />
 
         {foot.kind === "keyAbsent" ? (
-          <>
-            <NoticePanel
-              title={KEY_ABSENT_TITLE}
-              help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
-              testId={`${id}-key-absent`}
-            >
-              {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
-                  never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:71,
-                  Restore.md:39; jakob 2026-12-16, point 9). */}
-              <Link
-                href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
-                onNavigate={onRestoreKey}
-                data-testid={`${id}-restore`}
-                className={pillClassName({ variant: "inverse", full: true })}
-              >
-                Restore the key
-              </Link>
-            </NoticePanel>
-            <PillButton testId={`${id}-not-now`} variant="text" full onClick={rest}>
-              Not now
-            </PillButton>
-          </>
+          <KeyGoneOr gone={<SealKeyGoneNotice testIdPrefix={id} onNotNow={rest} />}>
+            {(noBackup) => (
+              <>
+                <NoticePanel
+                  title={KEY_ABSENT_TITLE}
+                  help={{ label: "Your key", onOpen: () => setHelp("key"), testId: `${id}-key-help` }}
+                  testId={`${id}-key-absent`}
+                >
+                  {/* THE RESTORE RETURNS TO THE PROFILE the change was begun from,
+                      never to this seal (AvatarSeal.md:61, ProfileEditSeal.md:71,
+                      Restore.md:39; jakob 2026-12-16, point 9). */}
+                  {noBackup ? (
+                    <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
+                  ) : (
+                    <Link
+                      href={`${RESTORE_ROUTE}${restoreQuery(PROFILE_HOME)}`}
+                      onNavigate={onRestoreKey}
+                      data-testid={`${id}-restore`}
+                      className={pillClassName({ variant: "inverse", full: true })}
+                    >
+                      Restore the key
+                    </Link>
+                  )}
+                </NoticePanel>
+                <PillButton testId={`${id}-not-now`} variant="text" full onClick={rest}>
+                  Not now
+                </PillButton>
+              </>
+            )}
+          </KeyGoneOr>
         ) : foot.kind === "offline" || foot.kind === "notThrough" ? (
           <div className="flex flex-col gap-2">
             <TransportError

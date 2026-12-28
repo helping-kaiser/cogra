@@ -40,6 +40,7 @@ import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
 import com.cogra.domain.testing.faithfulContent
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testGraphId
 import com.cogra.domain.testing.testMentionTarget
 import com.cogra.domain.testing.testPost
@@ -47,6 +48,7 @@ import com.cogra.domain.testing.testReferenceClaim
 import com.cogra.domain.testing.testTopicClaim
 import com.cogra.feature.content.TagCall
 import com.cogra.feature.content.editableRow
+import com.cogra.feature.content.wizard.SealFault
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -239,6 +241,8 @@ class PostEditViewModelTest {
                 ScriptedClips(),
                 com.cogra.domain.testing.ScriptedSearchRepository(),
                 com.cogra.domain.testing.removedMeanwhile(),
+                sealer,
+                signedInSession(),
             )
         vm.start(TEST_POST_ID)
         dispatcher.scheduler.advanceUntilIdle()
@@ -600,7 +604,7 @@ class PostEditViewModelTest {
         val vm = opened()
         vm.onBodyChange("Reworded")
         vm.signed()
-        assertThat(vm.state.value.transportFailed).isTrue()
+        assertThat(vm.state.value.fault).isEqualTo(SealFault.Offline)
         assertThat(vm.state.value.refusal).isNull()
     }
 

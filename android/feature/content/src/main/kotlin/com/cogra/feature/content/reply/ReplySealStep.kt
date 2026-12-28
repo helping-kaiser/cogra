@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.StancePadField
 import com.cogra.core.designsystem.StancePoint
@@ -50,9 +51,14 @@ import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
+import com.cogra.core.designsystem.v2.atom.actsCountReading
 import com.cogra.core.designsystem.v2.atom.actsTotal
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
@@ -65,14 +71,15 @@ import com.cogra.feature.content.SEAL_TAG_GAP
 import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.referenceLabel
+import com.cogra.feature.content.removedCitationName
 import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
-import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
-import com.cogra.feature.content.wizard.actsCountReading
+import com.cogra.feature.content.wizard.SealFaultFoot
 import com.cogra.feature.content.wizard.sealLabel
 import com.cogra.feature.content.wizard.uploadsLimited
+import com.cogra.core.designsystem.R as DesignR
 
 /**
  * `ReplySeal` — every act the reply signs, with its cost, before a
@@ -220,13 +227,7 @@ internal fun ColumnScope.ReplySealActions(
                 testTag = "reply_seal_uploading",
             )
         }
-        CograButton(
-            text = "Sign comment",
-            onClick = onSign,
-            enabled = state.canSign,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "reply_sign",
-        )
+        ReplyCommit(state, onSign)
         CograButton(
             text = "Back",
             onClick = onBack,
@@ -235,6 +236,42 @@ internal fun ColumnScope.ReplySealActions(
             testTag = "reply_seal_back",
         )
     }
+}
+
+/** Sign comment, or in its place the fault line and Retry, Back under either (ReplySeal.md:19). */
+@Composable
+private fun ReplyCommit(state: ReplyWizardState, onSign: () -> Unit) {
+    val faultLine = state.sealFaultLine()
+    if (faultLine != null) {
+        SealFaultFoot(
+            line = faultLine,
+            onRetry = onSign,
+            lineTag = "reply_seal_fault",
+            retryTag = "reply_retry",
+            retryEnabled = state.canSign,
+        )
+    } else {
+        // Nothing was signed, and trying again now cannot help: the line stands and
+        // the commit keeps its word (copy-voice, *Faults by code*, RATE_LIMITED).
+        if (state.limited) {
+            ErrorLine(DesignR.string.limit_reached_for_now, testTag = "reply_seal_limited")
+        }
+        CograButton(
+            text = "Sign comment",
+            onClick = onSign,
+            enabled = state.canSign,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "reply_sign",
+        )
+    }
+}
+
+/** Why the last signing did not go through: an answered no, or no answer (NetworkError.md:5, :7, :43). */
+private fun ReplyWizardState.sealFaultLine(): String? = when {
+    notThrough -> SEAL_NOT_THROUGH_LINE
+    unverifiedEmail -> SEAL_VERIFY_EMAIL_LINE
+    transportFailed || signingFailed -> SEAL_OFFLINE_LINE
+    else -> null
 }
 
 /**
@@ -459,6 +496,7 @@ private fun CitationRows(references: List<ReferenceRow>, doors: ReplyActDoors) {
             // Singular: the label names the EDGE staged rather than the block
             // it sits in, and one edge is a reference (`_shared.jsx:1046-1052`).
             name = referenceLabel(references.first().target),
+            removed = removedCitationName(references.first().target) != null,
             // ReplyCited.md: the name opens the citation's pair sheet.
             onRepair = { doors.onTuneReference(references.first().targetId) },
             onRemove = { doors.onRemoveReference(references.first().targetId) },
@@ -482,7 +520,7 @@ private fun CitationRows(references: List<ReferenceRow>, doors: ReplyActDoors) {
  * acts on (`StagedReference`'s rule, jakob 2026-09-10).
  */
 @Composable
-private fun ReplyCitedRow(name: String, onRepair: () -> Unit, onRemove: () -> Unit) {
+private fun ReplyCitedRow(name: String, removed: Boolean, onRepair: () -> Unit, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -501,7 +539,8 @@ private fun ReplyCitedRow(name: String, onRepair: () -> Unit, onRemove: () -> Un
             text = name,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            // A removed target's mark is never cut in the reply's seal (copy-voice).
+            maxLines = if (removed) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)

@@ -65,12 +65,6 @@ type HistoryEdge = NonNullable<NonNullable<HistoryPageQuery["me"]>["viewHistory"
 export type HistoryNode = HistoryEdge["node"];
 /** A seen post: the feed card's own `FeedPost`. */
 export type HistoryPost = Extract<HistoryNode, { __typename: "Post" }>;
-/** A seen comment: the thread's `CommentFields`, what it answers, and its thread's post. */
-export type HistoryComment = Extract<HistoryNode, { __typename: "Comment" }>;
-/** A seen person, as the profile card draws them. */
-export type HistoryPerson = Extract<HistoryNode, { __typename: "User" }>;
-/** A seen topic, as the tag card draws it. */
-export type HistoryTopic = Extract<HistoryNode, { __typename: "Hashtag" }>;
 
 /** One row of History: the thing, and when the reader first saw it. */
 export type HistoryEntry = {

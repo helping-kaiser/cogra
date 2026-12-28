@@ -6,6 +6,9 @@
 
 package com.cogra.feature.content
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,8 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.cogra.core.designsystem.DataNode
 import com.cogra.domain.history.TagCardTopic
-import com.cogra.domain.history.TaggedGlimpse
-import com.cogra.domain.testing.testModeratedField
+import com.cogra.domain.testing.TestTagged
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -39,16 +42,17 @@ class TagFeedCardTest {
     private val calls = mutableListOf<String>()
 
     private fun thing(id: String, title: String, handle: String, hoursAgo: Long, comment: Boolean = false) =
-        TaggedGlimpse(id, comment, title, null, false, handle, now.minusSeconds(hoursAgo * 3_600))
+        TestTagged(id, title, handle, now.minusSeconds(hoursAgo * 3_600), comment)
 
     private fun render(
-        tagged: List<TaggedGlimpse>,
+        tagged: List<TestTagged> = emptyList(),
         through: List<String> = emptyList(),
         node: DataNode = this.node,
+        topic: TagCardTopic = testTagCardTopic("saltmaps", tagged),
     ) {
         compose.setContent {
             TagFeedCard(
-                topic = TagCardTopic("h1", testModeratedField("saltmaps"), tagged),
+                topic = topic,
                 node = node,
                 actions = TagCardActions(
                     onOpen = { calls += "open:$it" },
@@ -113,7 +117,7 @@ class TagFeedCardTest {
         compose.onAllNodesWithTag("history.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    private fun removed(thing: TaggedGlimpse) = thing.copy(title = "Removed by its author", removed = true)
+    private fun removed(thing: TestTagged) = thing.copy(removed = true)
 
     // FeedTagShapes.md:29 (jakob 2026-12-11, A4 (b)): every thing removed, on the
     // feed (`feed.tagCard.leftOut`); History's twin below.
@@ -155,6 +159,107 @@ class TagFeedCardTest {
         compose.onNodeIn(card, "history.tagCard.glimpse.by", useUnmergedTree = true)
             .assertTextEquals("@sol · and 2 more")
         compose.onNodeIn(card, "history.tagCard.timestamp", useUnmergedTree = true).assertTextEquals("3d")
+    }
+
+    // -- The whole tag, past the three things the card marks --
+
+    /** The older thing a card names once the three newer ones were removed. */
+    private val older = thing("p7", "The first salt map", "mira", 240)
+
+    // FeedTagShapes.md:19: "counts the things carrying the tag beside the
+    // newest one, removed things included".
+    @Test
+    fun theHowManyMoreCountsTheWholeTagBesideTheOneItNames() {
+        render(topic = testTagCardTopic("saltmaps", three, count = 7), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.glimpse.newest", useUnmergedTree = true)
+            .assertTextEquals("Low tide at six tomorrow")
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.glimpse.by", useUnmergedTree = true)
+            .assertTextEquals("@tobias · and 6 more")
+    }
+
+    // FeedTagShapes.md:21: "stepping past a removed one", however far back the
+    // newest standing thing is; the card never says everything was removed.
+    @Test
+    fun theCardNamesAnOlderThingOnceTheThreeNewestWereRemoved() {
+        render(topic = testTagCardTopic("saltmaps", three.map(::removed), 7, older), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.glimpse.newest", useUnmergedTree = true)
+            .assertTextEquals("The first salt map")
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.glimpse.by", useUnmergedTree = true)
+            .assertTextEquals("@mira · and 6 more")
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.timestamp", useUnmergedTree = true).assertTextEquals("10d")
+        compose.onAllNodesWithTag("feed.tagCard.leftOut", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun historysCardNamesAnOlderThingOnceTheThreeNewestWereRemoved() {
+        render(topic = testTagCardTopic("saltmaps", three.map(::removed), 7, older))
+        compose.onNodeIn(card, "history.tagCard.glimpse.newest", useUnmergedTree = true)
+            .assertTextEquals("The first salt map")
+        compose.onAllNodesWithTag("history.tagCard.leftOut", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // FeedTagShapes.md:29: "its number the count".
+    @Test
+    fun theAllRemovedLineCountsTheWholeTag() {
+        render(topic = testTagCardTopic("saltmaps", three.map(::removed), 5), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.leftOut", useUnmergedTree = true)
+            .assertTextEquals("5 removed things aren't shown.")
+        compose.onAllNodesWithTag("feed.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("feed.tagCard.glimpse", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // A profile carries a tag only through a record made outside CoGra, and the
+    // card reads posts and comments alone: it stands, says nothing carries the
+    // tag, and never that something was removed.
+    @Test
+    fun aTagOnlyAProfileCarriesReadsTheEmptyLine() {
+        render(topic = testTagCardTopic("saltmaps", count = 1, newest = null, allRemoved = false), node = feedCard)
+        compose.onNodeIn(feedCardKeyed, "feed.tagCard.nothing", useUnmergedTree = true)
+            .assertTextEquals("Nothing carries this tag right now.")
+        compose.onAllNodesWithTag("feed.tagCard.leftOut", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("feed.tagCard.timestamp", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // -- The marks: the named thing's leads --
+
+    /** The things the glimpse marks, in the order it draws them. */
+    private fun marks(glimpse: String): List<String> {
+        val prefix = "${glimpse}_mark_"
+        val marked = SemanticsMatcher("a mark of $glimpse") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+        }
+        return compose.onAllNodes(marked, useUnmergedTree = true).fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.x }
+            .map { it.config[SemanticsProperties.TestTag].removePrefix(prefix) }
+    }
+
+    // FeedTagShapes.md:23, "leads with the newest thing's cover", the newest
+    // being the one that still stands (:21): its mark stands before the
+    // removed newer one's, the others in their order behind it.
+    @Test
+    fun theNamedThingsMarkLeadsARemovedNewerOnes() {
+        render(listOf(removed(three[0]), three[1], three[2]), node = feedCard)
+        assertThat(marks("feed.tagCard.glimpse")).containsExactly("p2", "p1", "c1").inOrder()
+    }
+
+    @Test
+    fun historysNamedThingsMarkLeadsARemovedNewerOnes() {
+        render(listOf(removed(three[0]), three[1], three[2]))
+        assertThat(marks("history.tagCard.glimpse")).containsExactly("p2", "p1", "c1").inOrder()
+    }
+
+    // The named thing stands past the three rows: its mark leads all the same,
+    // and the row still draws three.
+    @Test
+    fun anOlderNamedThingsMarkLeadsTheRemovedNewerOnes() {
+        render(topic = testTagCardTopic("saltmaps", three.map(::removed), 7, older), node = feedCard)
+        assertThat(marks("feed.tagCard.glimpse")).containsExactly("p7", "p1", "p2").inOrder()
+    }
+
+    @Test
+    fun theMarksKeepTheirOrderWhereTheNewestStands() {
+        render(topic = testTagCardTopic("saltmaps", three, count = 7), node = feedCard)
+        assertThat(marks("feed.tagCard.glimpse")).containsExactly("p1", "p2", "c1").inOrder()
     }
 
     @Test

@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
 import com.cogra.domain.RecordRow
@@ -74,7 +74,7 @@ class ChronicleSettlingScreenTest {
 
     private val settlingPost = RecordRow(
         id = "rec:p1",
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Salt maps",
         link = RecordLink.ToPost("p1"),
@@ -85,7 +85,7 @@ class ChronicleSettlingScreenTest {
 
     private val settlingComment = RecordRow(
         id = "rec:c1",
-        family = Family.REVIEW,
+        family = ActFamily.REVIEW,
         genesis = true,
         snippet = "A fine reply",
         link = RecordLink.ToPost("p9"),
@@ -96,7 +96,7 @@ class ChronicleSettlingScreenTest {
 
     private val landedPost = RecordRow(
         id = "rec:p0",
-        family = Family.PUBLISH,
+        family = ActFamily.PUBLISH,
         genesis = true,
         snippet = "Older",
         link = RecordLink.ToPost("p0"),

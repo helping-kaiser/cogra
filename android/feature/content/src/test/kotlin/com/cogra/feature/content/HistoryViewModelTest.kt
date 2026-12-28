@@ -21,7 +21,6 @@ import com.cogra.domain.history.HistoryCard
 import com.cogra.domain.history.HistoryEntry
 import com.cogra.domain.history.HistoryPage
 import com.cogra.domain.history.HistorySection
-import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.saved.SavedWrites
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.HistoryRead
@@ -29,9 +28,9 @@ import com.cogra.domain.testing.RecordingHiddenRepository
 import com.cogra.domain.testing.RecordingSavedRepository
 import com.cogra.domain.testing.ScriptedHistoryRepository
 import com.cogra.domain.testing.testComment
-import com.cogra.domain.testing.testModeratedField
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testProfile
+import com.cogra.domain.testing.testTagCardTopic
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -227,7 +226,7 @@ class HistoryViewModelTest {
     @Test
     fun `in a search a hidden account's profile card stands and counts beside the other kinds`() {
         hiddenRepository.served = Outcome.Success(listOf(hiddenAda()))
-        val tag = HistoryEntry(HistoryCard.Tag(TagCardTopic("h1", testModeratedField("adamant"), emptyList())), seen)
+        val tag = HistoryEntry(HistoryCard.Tag(testTagCardTopic("adamant")), seen)
         val vm = viewModel()
         repository.pages[HistoryRead("ada", emptySet(), null)] =
             page(person("u-ada", "ada"), tag, post("p1", ada), comment("c1", ada))

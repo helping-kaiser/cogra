@@ -63,10 +63,13 @@ fun RemovedPlaceholder(
     // still credits them. THE AUTHOR'S MARK CARRIES NO DETAIL — the line and
     // the removal's date alone, a post's and a comment's alike
     // (LadderStates.md:21, Removed.md:7, FeedRemoved.md:7, CommentRemoved.md:5).
+    // COGRA'S SAYS WHO AND NEVER WHY, one line for every cause (LadderStates.md:33,
+    // :35, :37; jakob 2026-12-23, record 140).
     val detail = when (reason) {
         RemovalReason.Author -> null
         RemovalReason.Platform -> "A passed proposal removed it. The decision is public."
-        RemovalReason.Account ->
+        RemovalReason.Cogra -> "CoGra removed it."
+        RemovalReason.Account, RemovalReason.AccountByCogra, RemovalReason.AccountUnnamed ->
             "Their name and profile are gone. What they signed stays on the graph and still credits them."
     }
 
@@ -81,12 +84,14 @@ fun RemovedPlaceholder(
             .then(if (node == null && testTag != null) Modifier.testTag(testTag) else Modifier),
         verticalArrangement = Arrangement.spacedBy(Space.x1),
     ) {
-        Text(
-            text = headline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().dataNode(node?.div("line")),
-        )
+        if (headline != null) {
+            Text(
+                text = headline,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().dataNode(node?.div("line")),
+            )
+        }
         if (detail != null) {
             Text(
                 text = detail,
@@ -116,7 +121,10 @@ private fun RemovedPlaceholderReasons() {
         PreviewMediaColumn {
             RemovedPlaceholder(RemovalReason.Author, timestamp = "2h")
             RemovedPlaceholder(RemovalReason.Platform, timestamp = "20d")
-            RemovedPlaceholder(RemovalReason.Account)
+            RemovedPlaceholder(RemovalReason.Cogra, timestamp = "2d")
+            RemovedPlaceholder(RemovalReason.Account, timestamp = "3d")
+            RemovedPlaceholder(RemovalReason.AccountByCogra, timestamp = "3d")
+            RemovedPlaceholder(RemovalReason.AccountUnnamed)
         }
     }
 }
@@ -124,10 +132,13 @@ private fun RemovedPlaceholderReasons() {
 /**
  * The mark's own words for [this] reason — the placeholder's headline, and
  * what a quoted removed thing reads in its body's place (the score's trace
- * cover): the removed words never reach a quote.
+ * cover): the removed words never reach a quote. Null where who did it is
+ * not known ([RemovalReason.AccountUnnamed]).
  */
-fun RemovalReason.headline(): String = when (this) {
+fun RemovalReason.headline(): String? = when (this) {
     RemovalReason.Author -> "Removed by its author"
-    RemovalReason.Platform -> "Removed under the platform's rules"
+    RemovalReason.Platform, RemovalReason.Cogra -> "Removed under the platform's rules"
     RemovalReason.Account -> "Deleted by the person whose account it was"
+    RemovalReason.AccountByCogra -> "Deleted under the platform's rules"
+    RemovalReason.AccountUnnamed -> null
 }

@@ -92,6 +92,7 @@ import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograRowButton
 import com.cogra.core.designsystem.v2.atom.HelpDialog
 import com.cogra.core.designsystem.v2.atom.HelpDot
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.SearchBar
 import com.cogra.core.designsystem.v2.atom.SectionLabel
@@ -538,7 +539,9 @@ private fun SavedContent(
                     }
                 }
                 if (state.moreFailed) {
-                    item(key = "saved_more_failed") { SavedMoreFailed(onRetryMore) }
+                    item(key = "saved_more_failed") {
+                        MoreFault(onRetryMore, DataNode("saved_more_failed"), Modifier.padding(horizontal = Space.x4))
+                    }
                 }
             }
         }
@@ -700,21 +703,6 @@ private fun SavedNone(focus: FocusRequester, onShowEverything: () -> Unit) {
         )
         OutlinedButton(onClick = onShowEverything, modifier = Modifier.dataNode(SAVED / "empty" / "action")) {
             Text(stringResource(R.string.content_saved_show_everything))
-        }
-    }
-}
-
-@Composable
-private fun SavedMoreFailed(onRetry: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Space.x4)) {
-        Text(
-            stringResource(SavedR.string.saved_more_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag("saved_more_failed"),
-        )
-        TextButton(onClick = onRetry, modifier = Modifier.testTag("saved_more_retry")) {
-            Text(stringResource(SavedR.string.saved_retry))
         }
     }
 }

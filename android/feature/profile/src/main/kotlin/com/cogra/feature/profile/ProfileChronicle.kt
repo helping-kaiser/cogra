@@ -10,7 +10,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,8 +40,9 @@ import com.cogra.core.designsystem.v2.atom.ContentRowSecond
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.LoadingState
+import com.cogra.core.designsystem.v2.atom.MoreFault
 import com.cogra.core.designsystem.v2.token.Space
-import com.cogra.crypto.Family
+import com.cogra.domain.ActFamily
 import com.cogra.domain.RecordAbout
 import com.cogra.domain.RecordAct
 import com.cogra.domain.RecordLink
@@ -95,12 +95,12 @@ internal fun ChronicleAct(
  * unblessed `Did something`.
  */
 internal fun verbOf(row: RecordRow, own: Boolean): Int = when (row.family) {
-    Family.PUBLISH -> if (row.genesis) R.string.chronicle_published else R.string.chronicle_edited_post
-    Family.REVIEW -> if (row.genesis) R.string.chronicle_commented else R.string.chronicle_edited_comment
-    Family.REGISTRATION -> registrationVerb(row, own)
-    Family.OPINION, Family.AFFINITY -> opinionVerb(row)
-    Family.TAG -> tagVerb(row)
-    Family.REFERENCE -> citationVerb(row)
+    ActFamily.PUBLISH -> if (row.genesis) R.string.chronicle_published else R.string.chronicle_edited_post
+    ActFamily.REVIEW -> if (row.genesis) R.string.chronicle_commented else R.string.chronicle_edited_comment
+    ActFamily.REGISTRATION -> registrationVerb(row, own)
+    ActFamily.OPINION, ActFamily.AFFINITY -> opinionVerb(row)
+    ActFamily.TAG -> tagVerb(row)
+    ActFamily.REFERENCE -> citationVerb(row)
     else -> R.string.chronicle_acted
 }
 
@@ -147,7 +147,7 @@ private fun citationVerb(row: RecordRow): Int = when {
 internal fun asideOf(row: RecordRow): Pair<Int, String?>? {
     val handle = row.targetHandle
     return when (row.family) {
-        Family.OPINION, Family.AFFINITY -> when {
+        ActFamily.OPINION, ActFamily.AFFINITY -> when {
             row.act == RecordAct.VOUCH -> handle?.let { R.string.chronicle_person to it }
             handle != null -> R.string.chronicle_opinion_on to handle
             row.about == RecordAbout.POST -> R.string.chronicle_on_post to null
@@ -155,8 +155,9 @@ internal fun asideOf(row: RecordRow): Pair<Int, String?>? {
             row.topic != null -> R.string.chronicle_on_topic to row.topic
             else -> null
         }
-        Family.TAG -> row.topic?.let { R.string.chronicle_topic to it }
-        Family.REFERENCE -> handle?.takeIf { row.about == RecordAbout.PERSON }?.let { R.string.chronicle_person to it }
+        ActFamily.TAG -> row.topic?.let { R.string.chronicle_topic to it }
+        ActFamily.REFERENCE ->
+            handle?.takeIf { row.about == RecordAbout.PERSON }?.let { R.string.chronicle_person to it }
         else -> null
     }
 }
@@ -165,9 +166,9 @@ internal fun asideOf(row: RecordRow): Pair<Int, String?>? {
 internal fun discOf(row: RecordRow): ContentRowDisc {
     val opinion = row.opinion
     return when {
-        row.family == Family.PUBLISH -> ContentRowDisc.Glyph(Icons.Filled.DynamicFeed)
-        row.family == Family.REVIEW -> ContentRowDisc.Glyph(Icons.Filled.ChatBubble)
-        row.family == Family.REGISTRATION -> ContentRowDisc.Glyph(Icons.Filled.Person)
+        row.family == ActFamily.PUBLISH -> ContentRowDisc.Glyph(Icons.Filled.DynamicFeed)
+        row.family == ActFamily.REVIEW -> ContentRowDisc.Glyph(Icons.Filled.ChatBubble)
+        row.family == ActFamily.REGISTRATION -> ContentRowDisc.Glyph(Icons.Filled.Person)
         // Every record a walk-back signs wears 🤷 — never the counter-record's
         // own face, which would read as an opinion against.
         row.act == RecordAct.WALK_BACK -> ContentRowDisc.WalkedBack
@@ -175,9 +176,9 @@ internal fun discOf(row: RecordRow): ContentRowDisc {
         // record's own `severed`.
         opinion != null -> ContentRowDisc.Face(opinion.directed, opinion.interest, severed = opinion.severed)
         // A tag wears the `#` mark, as Explore's `Your topics` door does.
-        row.family == Family.TAG -> ContentRowDisc.Letter("#")
+        row.family == ActFamily.TAG -> ContentRowDisc.Letter("#")
         // A mention wears the person's own disc; a cited thing its own glyph.
-        row.family == Family.REFERENCE -> when (row.about) {
+        row.family == ActFamily.REFERENCE -> when (row.about) {
             RecordAbout.PERSON -> ContentRowDisc.Monogram(row.targetHandle ?: "")
             RecordAbout.POST -> ContentRowDisc.Glyph(Icons.Filled.DynamicFeed)
             RecordAbout.COMMENT -> ContentRowDisc.Glyph(Icons.Filled.ChatBubble)
@@ -227,6 +228,7 @@ internal fun ChronicleTail(
     paging: Boolean,
     failed: Boolean,
     onRetry: () -> Unit,
+    view: DataNode,
     read: ProfileTab? = null,
     firstPage: TabFirstPage? = null,
 ) {
@@ -244,19 +246,11 @@ internal fun ChronicleTail(
             testTag = (firstPage.view / "loading").tag,
             modifier = Modifier.padding(horizontal = Space.x4),
         )
-        failed -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.x3),
+        failed -> MoreFault(
+            onRetry = onRetry,
+            node = view / "moreFault",
             modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
-        ) {
-            Text(
-                text = stringResource(R.string.profile_more_failed),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("profile_rows_failed"),
-            )
-            InlineAction(stringResource(R.string.profile_more_retry), onRetry, testTag = "profile_rows_retry")
-        }
+        )
         paging && late -> LoadingState(
             testTag = "profile_rows_loading",
             modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),

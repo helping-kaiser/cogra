@@ -74,7 +74,7 @@ import { createPortal } from "react-dom";
 import { hasCode, type Outcome } from "@/lib/api/outcome";
 import { useStanceInputMode } from "@/lib/stance/input-mode";
 import { bundleReadout, EMPTY_PICK_LABEL, RESTING_FACE_EMOJI } from "@/lib/stance/anchors";
-import { keepPick, sameTarget, useKeptPicks, type KeptFamily } from "@/lib/stance/kept-picks";
+import { dropSignedPicks, keepPick, sameTarget, useKeptPicks, type KeptFamily } from "@/lib/stance/kept-picks";
 import { useOpenKeptPicks } from "@/lib/stance/kept-picks-route";
 import { localLanding } from "@/lib/stance/landing";
 import { ORIGIN, TAP_DEFAULT, type StancePair } from "@/lib/stance/model";
@@ -205,6 +205,14 @@ type TapCheck = "agrees" | "differs" | "failed";
 type Pending = {
   pair: StancePair;
   severed: boolean;
+};
+
+/** An act whose Retry found an earlier pick of its own taken instead: that pick, and the standing read after it. */
+type EarlierTaken = {
+  readonly kind: "earlier";
+  readonly records: number;
+  readonly pick: StancePair | null;
+  readonly standing: StanceBundle | null;
 };
 
 /**
@@ -639,6 +647,8 @@ export function StanceControl({
   /** The snackbar confirming a taken signing — the signing account's (`useOwned`). */
   const [signeds, setSignedOf] = useOwned<ReactNode>();
   const signed = signeds.get(accountId) ?? null;
+  /** The account whose signing this variant's control has taken, and toward what ([spent]). */
+  const [spentOn, setSpentOnOf] = useOwned<string>();
   const [joinPrompt, setJoinPrompt] = useState(false);
   /** The dialog a notice's own "?" opens over the pad, if any. */
   const [noticeHelp, setNoticeHelp] = useState<HelpTopic | null>(null);
@@ -649,9 +659,17 @@ export function StanceControl({
   const openKeptPicks = useOpenKeptPicks();
 
   const busy = inFlight !== null;
+  /**
+   * The accounts whose act is in flight, read at the press itself: a second
+   * press can come before the first one's flight has rendered, and a Retry
+   * kept from an earlier render still sees that render's `busy`.
+   */
+  const signing = useRef(new Set<string | null>());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Counts the account changes: a hold pressed before the last one was dropped, and signs nothing. */
+  const accountChanges = useRef(0);
   /** Each pressing account's [SETTING_AFTER_MS] timer. */
   const slowTimers = useRef(new Map<string | null, ReturnType<typeof setTimeout>>());
   const suppressClick = useRef(false);
@@ -698,6 +716,23 @@ export function StanceControl({
     () => ({ id: target.id, kind: target.kind }),
     [target.id, target.kind],
   );
+  // A VARIANT'S CONTROL SIGNS ONCE (VouchBackPad.md:35: the signing taken, the
+  // ceremony opens). Its host leaves with a route change or a re-read, and the
+  // control stands until that renders, so once a signing of the account's was
+  // taken here nothing on it signs again: a second record would sum into the
+  // vouch the reader gave once. Kept as a ref too, read at the press itself.
+  const spent = useRef(new Set<string>());
+  const spentKey = `${seamTarget.kind}:${seamTarget.id}`;
+  const spentBy = (by: string | null) => variant !== undefined && spent.current.has(`${by}|${spentKey}`);
+  const spend = (by: string | null, records: number) => {
+    // An act that took another road signed nothing (`records` none): still live.
+    if (variant === undefined || records === 0) return;
+    spent.current.add(`${by}|${spentKey}`);
+    setSpentOnOf(by, spentKey);
+  };
+  /** The control as it stands is spent: its Set reads inert, undimmed, as in flight. */
+  const isSpent = variant !== undefined && spentOn.get(accountId) === spentKey;
+
   // THIS SURFACE'S COMMITS ARE ITS OWN (stance-attempts.ts `claim`): two
   // surfaces can show the same target, and each one's Retry asks the signing
   // it made, never the other's (SigningAfterClose.md:27).
@@ -713,6 +748,16 @@ export function StanceControl({
   const kept = keptEntry?.pick ?? null;
   const keep = (chosen: StancePair) => {
     if (accountId !== null) void keepPick(accountId, seamTarget, chosen, family);
+  };
+  /**
+   * A KEPT PICK SIGNED HERE IS KEPT NO LONGER: the pad can hold one and offer
+   * Set, the key having come back, and left kept the review would sign the same
+   * pair a second time. Only that very pair: another one signed here leaves it.
+   */
+  const dropSigned = (by: string | null, signed: StancePair, records: number) => {
+    if (by === null || records === 0) return;
+    // Custody unreachable keeps the pick, as it was; the signing itself stands.
+    void dropSignedPicks(by, [{ target: seamTarget, pick: signed }], family).catch(() => {});
   };
   // A kept pick asks once whether the key is back: with it elsewhere the
   // anchor waits for the key (PadPending.md); with it here, for the review
@@ -920,6 +965,17 @@ export function StanceControl({
     }
   }, []);
 
+  /**
+   * NOTHING OF A TARGET IS FREE TO CHANGE WHILE IT SIGNS (NetworkError.md:11;
+   * PadFailed.md:37: "the pick, the field and the landing line stay as they
+   * were"): the pad's field and the alternates' inputs move nothing until the
+   * signing answers, so what stands there, and what Retry asks, is what was sent.
+   */
+  const signingNow = () => signing.current.has(sessionStore.activeAccountId());
+  const movePick = (next: StancePair) => {
+    if (!signingNow()) setPick(next);
+  };
+
   /** Closes the pad and the alternates without telling a pad-only host. */
   const closeSurfaces = () => {
     releasePointer();
@@ -976,6 +1032,10 @@ export function StanceControl({
   // its own account's row. A first account arriving (a guest signing in, a
   // hydration) is no change.
   const onAccountChanged = useEffectEvent(() => {
+    // A running hold is the last account's press: dropped, it signs nothing.
+    accountChanges.current += 1;
+    clearHold();
+    setHoldReached(false);
     setConfirming(null);
     setConfirmFault(null);
     setEmptyAsk(null);
@@ -1031,6 +1091,7 @@ export function StanceControl({
    * [SETTING_AFTER_MS] — under `by` only.
    */
   const runInFlight = async <T,>(origin: Origin, by: string | null, work: () => Promise<T>): Promise<T> => {
+    signing.current.add(by);
     const timers = slowTimers.current;
     const prior = timers.get(by);
     if (prior !== undefined) clearTimeout(prior);
@@ -1044,6 +1105,7 @@ export function StanceControl({
     } finally {
       clearTimeout(timers.get(by));
       timers.delete(by);
+      signing.current.delete(by);
       setFlightOf(by, null);
     }
   };
@@ -1056,7 +1118,9 @@ export function StanceControl({
    * it, under `by` only; the surfaces close if they are still `by`'s (an
    * account change closed `by`'s already, and another's are its own).
    */
-  const taken = (landed: StanceLanding, records: number, by: string | null) => {
+  const taken = (signed: StancePair, landed: StanceLanding, records: number, by: string | null) => {
+    spend(by, records);
+    dropSigned(by, signed, records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1066,6 +1130,48 @@ export function StanceControl({
     setPendingOf(by, { pair: landed.landing, severed: landed.severed });
     if (stillAs(by)) closeSurfaces();
     setSignedOf(by, signedLine(landed.landing, records, landed.severed, target.label, axes));
+  };
+
+  /**
+   * WHAT IS SHOWN AS LANDED IS WHAT LANDED (PadFailed.md:57, :59: "NEVER a
+   * second pick is signed", the face "moves to the new opinion"). A Retry over a
+   * changed pick can find the first one taken, its answer lost: the seam then
+   * signs nothing and names what landed (`StanceCommit.landed`). Where the
+   * asked pick would have landed says nothing of that, so the standing is read
+   * afresh, inside the act's own flight; null where it could not be read, or
+   * the tab's account changed meanwhile. Null altogether for a commit that
+   * signed what it was asked.
+   */
+  const earlierOf = async (commit: StanceCommit, by: string | null): Promise<EarlierTaken | null> => {
+    if (commit.landed === undefined) return null;
+    const read = await data.bundle(seamTarget, { fresh: true });
+    return {
+      kind: "earlier",
+      records: commit.records,
+      pick: commit.landed[0]?.pick ?? null,
+      standing: read.kind === "success" && stillAs(by) ? read.value : null,
+    };
+  };
+
+  /**
+   * An earlier pick of `by`'s is what was taken: the surfaces close as for any
+   * taken signing, and the face and the snackbar say the standing as read.
+   * Unread, neither claims an opinion.
+   */
+  const takenEarlier = ({ records, pick: landed, standing }: EarlierTaken, by: string | null) => {
+    spend(by, records);
+    if (landed !== null) dropSigned(by, landed, records);
+    announceStanceSigned();
+    readBundle({ fresh: true });
+    if (variant !== undefined) {
+      const at = standing?.current ?? landed;
+      if (at !== null) variant.onTaken(at);
+      return;
+    }
+    if (stillAs(by)) closeSurfaces();
+    if (standing === null) return;
+    setPendingOf(by, { pair: standing.current, severed: standing.severed });
+    setSignedOf(by, signedLine(standing.current, records, standing.severed, target.label, axes));
   };
 
   /**
@@ -1200,10 +1306,10 @@ export function StanceControl({
    * pick.
    */
   const signPick = async (chosen: StancePair, origin: "pad" | "row") => {
-    if (busy) return;
     // The act is the account the tab is signed in as at the press: its own
     // line is the one it replaces, and the one its failure raises.
     const by = sessionStore.activeAccountId();
+    if (signing.current.has(by) || spentBy(by)) return;
     setSignedOf(by, null);
     setPadFault(null);
     setRowLineOf(by, null);
@@ -1240,6 +1346,8 @@ export function StanceControl({
       }
       const committed = await data.commit(seamTarget, chosen, commitSource);
       if (committed.kind === "success") {
+        const earlier = await earlierOf(committed.value, by);
+        if (earlier !== null) return earlier;
         return { kind: "taken" as const, landing, records: committed.value.records };
       }
       return { kind: refusalFault(committed) };
@@ -1248,7 +1356,10 @@ export function StanceControl({
       case "dropped":
         return;
       case "taken":
-        taken(answer.landing, answer.records, by);
+        taken(chosen, answer.landing, answer.records, by);
+        return;
+      case "earlier":
+        takenEarlier(answer, by);
         return;
       case "severs":
         // Confirmed, never refused — one record, asked over the pad.
@@ -1305,6 +1416,7 @@ export function StanceControl({
     by: string | null,
     checked: (() => Promise<TapCheck>) | null = null,
   ) => {
+    if (signing.current.has(by) || spentBy(by)) return;
     if (from === "row") {
       setSignedOf(by, null);
       setRowLineOf(by, null);
@@ -1316,15 +1428,19 @@ export function StanceControl({
       const verdict = checked === null ? "agrees" : await checked();
       if (verdict === "differs") return { kind: "dropped" as const };
       if (verdict === "failed") return { kind: "failed" as const };
-      return answerOf(
+      // The account changed while the check was read: the act is `by`'s, never the
+      // next account's key's. It ends on `by`'s own row, unsigned, with its Retry.
+      if (!stillAs(by)) return { kind: "failed" as const };
+      const outcome =
         act.kind === "walkBack"
           ? await data.sever(seamTarget, act.shown, commitSource)
-          : await data.commit(seamTarget, act.pick, commitSource),
-      );
+          : await data.commit(seamTarget, act.pick, commitSource);
+      const earlier = outcome.kind === "success" ? await earlierOf(outcome.value, by) : null;
+      return earlier ?? answerOf(outcome);
     });
     if (answer.kind === "dropped") return;
     const onDialog = from !== "row" && stillAs(by) && dialogUpRef.current;
-    if (answer.kind !== "taken") {
+    if (answer.kind !== "taken" && answer.kind !== "earlier") {
       // On its dialog: a fault with Retry in the act's slot, or the write
       // rule's quiet line with the act dimmed and no Retry (round 21).
       if (!onDialog) raiseRow(answer.kind, by, () => void signDialogAct(act, "row", by, checked));
@@ -1336,10 +1452,15 @@ export function StanceControl({
       setConfirming(null);
       setEmptyAsk(null);
     }
-    if (act.kind === "pick") {
-      taken(act.landing, answer.records, by);
+    if (answer.kind === "earlier") {
+      takenEarlier(answer, by);
       return;
     }
+    if (act.kind === "pick") {
+      taken(act.pick, act.landing, answer.records, by);
+      return;
+    }
+    spend(by, answer.records);
     announceStanceSigned();
     readBundle({ fresh: true });
     if (variant !== undefined) {
@@ -1350,8 +1471,13 @@ export function StanceControl({
     setSignedOf(by, signedLine(SEVERED.landing, answer.records, true, target.label, axes));
   };
 
-  /** The explicit walk-back asks over the parked pad, and costs what it stages. */
+  /**
+   * The explicit walk-back asks over the parked pad, and costs what it stages.
+   * It asks nothing while a signing of the target runs: the standing it would
+   * state is the one that signing is changing.
+   */
   const openSeverance = () => {
+    if (signingNow()) return;
     tapAsk.current += 1;
     setSignedOf(sessionStore.activeAccountId(), null);
     setPadFault(null);
@@ -1408,7 +1534,7 @@ export function StanceControl({
       suppressClick.current = false;
       return;
     }
-    if (busy) return;
+    if (busy || spentBy(sessionStore.activeAccountId())) return;
     if (phase !== "signedIn") {
       setJoinPrompt(true);
       return;
@@ -1460,7 +1586,7 @@ export function StanceControl({
     // A swallow left over from a hold whose release never became a click
     // must not eat this press's tap.
     suppressClick.current = false;
-    if (phase !== "signedIn" || busy) return;
+    if (phase !== "signedIn" || busy || spentBy(sessionStore.activeAccountId())) return;
     clearHold();
     // AN APPLICANT'S HOLD IS TOLD, as the tap is, and signs nothing: no ring,
     // no capture, and the click its release makes is swallowed.
@@ -1479,16 +1605,29 @@ export function StanceControl({
       element.setPointerCapture(event.pointerId);
       captured.current = { element, pointerId: event.pointerId };
     }
+    // THE HOLD IS SIGNED BY THE ACCOUNT THAT HELD, OR BY NOBODY (auth.md
+    // "Multi-account device custody"): taken at the press, and asked again at
+    // the 500ms and once the key has answered, since another tab can change
+    // this one's account under the finger.
+    const by = sessionStore.activeAccountId();
+    const changes = accountChanges.current;
     setHolding(true);
     holdTimer.current = setTimeout(() => {
       holdTimer.current = null;
       setHolding(false);
+      if (!stillAs(by)) return;
       setHoldReached(true);
       suppressClick.current = true;
       // WITH THE KEY ELSEWHERE THE HOLD OPENS THE PAD, as a tap does, and
       // signs nothing (PadKeyAbsent.md) — a held finger cannot spend a
       // signature this device cannot give.
       void data.keyOnDevice().then((present) => {
+        // Dropped meanwhile: the answer is the last account's key, not this one's.
+        if (changes !== accountChanges.current) return;
+        if (!stillAs(by)) {
+          setHoldReached(false);
+          return;
+        }
         setKeyAbsent(!present);
         // Batched with what follows: a signing's flight takes the ring over
         // in the same render, so it never flickers open between the two.
@@ -1739,7 +1878,7 @@ export function StanceControl({
           <>
             <PairField
               value={pick}
-              onChange={setPick}
+              onChange={movePick}
               axes={axes}
               ranges={STANCE_RANGES}
               ariaLabel={PICK_LABEL}
@@ -1830,6 +1969,7 @@ export function StanceControl({
               <button
                 type="button"
                 {...testAttributes(part(padNode, "sever"), `${testIdPrefix}-sever`)}
+                aria-disabled={busy || undefined}
                 onClick={openSeverance}
                 className={`mr-auto ${buttonClassName({ variant: "text", size: "sm" })}`}
               >
@@ -1854,7 +1994,7 @@ export function StanceControl({
               type="button"
               {...testAttributes(part(padNode, "set"), `${testIdPrefix}-set`)}
               disabled={explaining !== false}
-              aria-disabled={busy || undefined}
+              aria-disabled={busy || isSpent || undefined}
               aria-busy={padSetting || undefined}
               onClick={() => {
                 if (busy) return;
@@ -2022,7 +2162,7 @@ export function StanceControl({
             <button
               type="button"
               data-testid={`${testIdPrefix}-choose`}
-              disabled={busy}
+              disabled={busy || isSpent}
               onClick={() => {
                 // The accessible route answers as the tap does — an applicant
                 // is told; a kept opinion with the key here opens its review
@@ -2063,7 +2203,7 @@ export function StanceControl({
         <StanceAlternates
           mode={mode}
           pick={pick}
-          onPick={setPick}
+          onPick={movePick}
           busy={busy}
           slow={padSetting}
           fault={padFault === "writeRule" ? "writeRule" : retries(padFault) ? "failed" : null}

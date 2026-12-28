@@ -94,6 +94,28 @@ enum AccountFreeze {
 }
 
 """
+An account's deletion, read off the account itself — `User.removal`,
+the counterpart of a post's or a comment's `Removal`. The account still
+resolves, and wears this mark where its bio stood.
+"""
+type AccountRemoval {
+	"""
+	When the account was deleted — the deletion's own instant.
+	"""
+	at: DateTime!
+	by: AccountRemovalAgent!
+}
+
+"""
+Who deleted an account. HOLDER: the person whose account it was.
+PLATFORM: CoGra.
+"""
+enum AccountRemovalAgent {
+	HOLDER
+	PLATFORM
+}
+
+"""
 A user account's service state (auth.md "Account states"): it gates
 acting through CoGra, never reading, and is distinct from the
 mutual-pair membership of invitations.md §2. GUEST is reserved — no
@@ -1291,6 +1313,21 @@ type Hashtag {
 	display store, and there is nothing for this surface to render.
 	"""
 	taggedContent(limit: Int, includePending: Boolean! = true): [TaggedContent!]!
+	"""
+	How many things carry this topic: the number of rows
+	`taggedContent` would serve under the same `includePending` for the
+	same viewer if it took no limit. A thing whose payload was removed
+	counts, since its claim stands. Priced as one field.
+	"""
+	taggedContentCount(includePending: Boolean! = true): Int!
+	"""
+	The newest thing carrying this topic that was not removed, as
+	`taggedContent` orders and serves it under the same
+	`includePending` for the same viewer. Null when nothing carries the
+	topic, and when everything carrying it was removed;
+	`taggedContentCount` tells the two apart.
+	"""
+	newestUnremovedContent(includePending: Boolean! = true): TaggedContent
 	"""
 	The viewer's own Affinity bundle toward this topic — the follow
 	control's read — and, with `pick`, where a candidate would land
@@ -4457,13 +4494,15 @@ type Removal {
 
 """
 Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-author's account deletion with the content sweep. MODERATION: a passed
-moderation verdict. AUTHOR and ACCOUNT both read `Removed by its
-author`; the data keeps them distinct.
+author's account deletion with the content sweep. PLATFORM: CoGra, which
+deleted the author's account. MODERATION: a passed moderation verdict.
+AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
+them distinct.
 """
 enum RemovalAgent {
 	AUTHOR
 	ACCOUNT
+	PLATFORM
 	MODERATION
 }
 
@@ -5234,7 +5273,8 @@ type User implements Node & Actor {
 	The current profile version's authoring instant — the update's
 	pre-commitment signature, pending or landed alike, so the date
 	never jumps when the update lands; equals `createdAt` for an actor
-	whose profile has never changed.
+	whose profile has never changed. The account's deletion is no
+	update and never moves it.
 	"""
 	updatedAt: DateTime!
 	"""
@@ -5306,6 +5346,14 @@ type User implements Node & Actor {
 	when never set.
 	"""
 	bio: ModeratedText!
+	"""
+	The account's deletion, if it was deleted — the visible mark it
+	leaves (never erase silently), which stands in the bio's place.
+	Readable by everyone. Null while the account stands, a deletion's
+	grace period included, and on a deleted account whose record does
+	not say who deleted it.
+	"""
+	removal: AccountRemoval
 	"""
 	The profile picture — the profile's one image (the newest profile
 	version); null for an account that has never set one, which is the

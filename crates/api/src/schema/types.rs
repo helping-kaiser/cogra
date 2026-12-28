@@ -1,8 +1,9 @@
 //! ´mod:module:types´
 //!
-//! The slice-1 GraphQL vocabulary (api-spec.md): scalars, enums, the
-//! tiered error model, the write-flow objects, and the auth/account
-//! types. Every payload's named result field is nullable — null exactly
+//! The GraphQL vocabulary the surface shares (api-spec.md): scalars,
+//! enums, the tiered error model, the write-flow objects, and the types
+//! of accounts, nodes, records and lists.
+//! Every payload's named result field is nullable — null exactly
 //! when `userErrors` is non-empty (the conventions section).
 
 use async_graphql::connection::{Connection, Edge};
@@ -34,9 +35,10 @@ use super::legal::LegalVersion;
 use crate::auth::Viewer;
 use crate::l1::StandInBoundary;
 use crate::loaders::{
-    ActorByAddressLoader, ActorByIdLoader, CommentByNodeLoader, CommentGalleryLoader,
-    CommentRemovalLoader, MediaByIdLoader, PayloadStateLoader, PostByNodeLoader, PostGalleryLoader,
-    PostRemovalLoader, ReferenceCountLoader, SeveringRecordLoader,
+    AccountRemovalLoader, ActorByAddressLoader, ActorByIdLoader, CommentByNodeLoader,
+    CommentGalleryLoader, CommentRemovalLoader, MediaByIdLoader, PayloadStateLoader,
+    PostByNodeLoader, PostGalleryLoader, PostRemovalLoader, ReferenceCountLoader,
+    SeveringRecordLoader,
 };
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
 
@@ -589,7 +591,9 @@ impl UserError {
     }
 
     /// Maps a flow refusal onto the shared vocabulary, rooted at `root`.
-    pub fn from_onboarding(e: &OnboardingError, root: &str) -> Self {
+    /// `operation` is the mutation's schema name, for the log line of a
+    /// server fault.
+    pub fn from_onboarding(operation: &'static str, e: &OnboardingError, root: &str) -> Self {
         let path = |f: &str| {
             if root.is_empty() {
                 Some(vec![f.to_string()])
@@ -653,7 +657,7 @@ impl UserError {
             OnboardingError::Auth(_)
             | OnboardingError::Storage(_)
             | OnboardingError::Internal(_) => {
-                tracing::error!(error = %e, "onboarding internal fault");
+                tracing::error!(operation, error = %e, "onboarding internal fault");
                 UserError::new(ErrorCode::Internal, "internal error")
             }
         }
@@ -975,7 +979,6 @@ impl Record {
     /// display; the key of record (`landingEpoch`, `position`) carries the
     /// order.
     async fn landed_at(&self, ctx: &Context<'_>) -> async_graphql::Result<DateTime<Utc>> {
-        use async_graphql::ErrorExtensions;
         ctx.data::<DataLoader<crate::loaders::EpochInstantLoader>>()?
             .load_one(self.0.epoch)
             .await?
@@ -985,8 +988,7 @@ impl Record {
                     record = %self.0.record_id,
                     "a mirrored record's epoch has no asserted instant"
                 );
-                async_graphql::Error::new("the record's landing instant is missing")
-                    .extend_with(|_, e| e.set("code", "INTERNAL"))
+                super::refusal::internal("the record's landing instant is missing")
             })
     }
 
@@ -1474,6 +1476,17 @@ impl User {
         }
     }
 
+    /// The account's deletion as its tombstone records it. A living account
+    /// is known by its handle and costs no read.
+    async fn account_removal(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Option<postgres_store::removal::Removal>> {
+        let id = self.identity.id;
+        let deleted = self.identity.handle == postgres_store::deletion::redacted_handle(id);
+        node_removal::<AccountRemovalLoader>(ctx, deleted, id).await
+    }
+
     fn is_viewer(&self, ctx: &Context<'_>) -> bool {
         match (self.viewer_session, ctx.data_opt::<Option<Viewer>>()) {
             (Some(_), _) => true,
@@ -1527,12 +1540,18 @@ impl User {
     /// The current profile version's authoring instant — the update's
     /// pre-commitment signature, pending or landed alike, so the date
     /// never jumps when the update lands; equals `createdAt` for an actor
-    /// whose profile has never changed.
+    /// whose profile has never changed. The account's deletion is no
+    /// update and never moves it.
     async fn updated_at(&self, ctx: &Context<'_>) -> async_graphql::Result<DateTime<Utc>> {
-        Ok(match self.profile(ctx).await? {
-            Some(p) => p.created_at.max(self.identity.created_at),
-            None => self.identity.created_at,
-        })
+        let Some(profile) = self.profile(ctx).await? else {
+            return Ok(self.identity.created_at);
+        };
+        let removal = self.account_removal(ctx).await?;
+        Ok(updated_at(
+            self.identity.created_at,
+            profile.created_at,
+            removal.as_ref(),
+        ))
     }
 
     /// Where this actor's Profile stands relative to L1 finality. A
@@ -1767,6 +1786,18 @@ impl User {
         })
     }
 
+    /// The account's deletion, if it was deleted — the visible mark it
+    /// leaves (never erase silently), which stands in the bio's place.
+    /// Readable by everyone. Null while the account stands, a deletion's
+    /// grace period included, and on a deleted account whose record does
+    /// not say who deleted it.
+    async fn removal(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<AccountRemoval>> {
+        Ok(self
+            .account_removal(ctx)
+            .await?
+            .and_then(AccountRemoval::from_store))
+    }
+
     /// The profile picture — the profile's one image (the newest profile
     /// version); null for an account that has never set one, which is the
     /// monogram circle — the designed placeholder, not a gap.
@@ -1854,7 +1885,7 @@ impl User {
         validate_page_args(first, last, after.as_deref(), before.as_deref())?;
         let kinds = saved_kinds(kinds.as_deref())?;
         let parsed = crate::search::parse(query.as_deref().unwrap_or("")).map_err(|_| {
-            super::query::bad_input(format!(
+            super::refusal::bad_input(format!(
                 "query may be at most {} characters",
                 crate::search::MAX_QUERY_CHARS
             ))
@@ -1870,7 +1901,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::bookmarks::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -1884,19 +1915,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = kept.len() as i64 > limit;
-        if has_more {
-            if backward {
-                kept.remove(0);
-            } else {
-                kept.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut kept, limit, backward, cursor.is_some());
         let mut connection = BookmarkConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -1936,7 +1955,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::hidden::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -1949,19 +1968,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = hidden.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hidden.remove(0);
-            } else {
-                hidden.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hidden, limit, backward, cursor.is_some());
         let mut connection = HiddenActorConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -1996,7 +2003,7 @@ impl User {
         }
         let pool = ctx.data::<PgPool>()?;
         let page = keyset_page(first, after, last, before)
-            .map_err(|e| super::query::bad_input(e.message))?;
+            .map_err(|e| super::refusal::bad_input(e.message))?;
         let rows = store::vouched_in_by(
             pool,
             self.identity.id,
@@ -2036,7 +2043,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::stance::decode_held_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -2052,19 +2059,7 @@ impl User {
         let mut held =
             stance_store::held_topics(pool, &author, view, cursor.as_ref(), backward, limit + 1)
                 .await?;
-        let has_more = held.len() as i64 > limit;
-        if has_more {
-            if backward {
-                held.remove(0);
-            } else {
-                held.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut held, limit, backward, cursor.is_some());
         let mut connection = HeldTopicConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -2146,7 +2141,7 @@ impl User {
         validate_page_args(first, last, after.as_deref(), before.as_deref())?;
         let served = history_kinds(kinds.as_deref())?;
         let parsed = crate::search::parse(query.as_deref().unwrap_or("")).map_err(|_| {
-            super::query::bad_input(format!(
+            super::refusal::bad_input(format!(
                 "query may be at most {} characters",
                 crate::search::MAX_QUERY_CHARS
             ))
@@ -2162,7 +2157,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::history::decode_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -2176,19 +2171,7 @@ impl User {
             limit + 1,
         )
         .await?;
-        let has_more = entries.len() as i64 > limit;
-        if has_more {
-            if backward {
-                entries.remove(0);
-            } else {
-                entries.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut entries, limit, backward, cursor.is_some());
         let mut connection = ViewHistoryConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -3205,28 +3188,38 @@ pub enum PayloadState {
 }
 
 /// Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-/// author's account deletion with the content sweep. MODERATION: a passed
-/// moderation verdict. AUTHOR and ACCOUNT both read `Removed by its
-/// author`; the data keeps them distinct.
+/// author's account deletion with the content sweep. PLATFORM: CoGra, which
+/// deleted the author's account. MODERATION: a passed moderation verdict.
+/// AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
+/// them distinct.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum RemovalAgent {
     Author,
     Account,
+    Platform,
     Moderation,
 }
 
 impl RemovalAgent {
     /// The agent a tombstone's reason names (retention-archive.md §1):
-    /// the two self-service reasons by name, every other reason a
-    /// moderation or legal trigger.
+    /// the two self-service reasons by name, the two platform reasons as
+    /// one agent, every other reason a moderation trigger.
     fn of(reason: &str) -> Self {
         match reason {
             postgres_store::removal::AUTHOR_REMOVAL => Self::Author,
             postgres_store::removal::ACCOUNT_REMOVAL => Self::Account,
+            _ if platform_deletion(reason) => Self::Platform,
             _ => Self::Moderation,
         }
     }
+}
+
+/// Whether a tombstone's reason says CoGra deleted the account. Which of
+/// the two causes it was is recorded and never served, so every answer
+/// goes through here and none tells them apart.
+fn platform_deletion(reason: &str) -> bool {
+    postgres_store::removal::PlatformCause::of_removal_reason(reason).is_some()
 }
 
 /// A content node's payload removal, read off the node itself —
@@ -3237,6 +3230,46 @@ pub struct Removal {
     /// When the payload was removed — the removal's own instant.
     pub at: DateTime<Utc>,
     pub by: RemovalAgent,
+}
+
+/// Who deleted an account. HOLDER: the person whose account it was.
+/// PLATFORM: CoGra.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AccountRemovalAgent {
+    Holder,
+    Platform,
+}
+
+impl AccountRemovalAgent {
+    /// Who the deletion's recorded reason names. None for a reason that
+    /// names nobody: who deleted an account is never guessed.
+    fn of(reason: &str) -> Option<Self> {
+        match reason {
+            postgres_store::removal::ACCOUNT_REMOVAL => Some(Self::Holder),
+            _ if platform_deletion(reason) => Some(Self::Platform),
+            _ => None,
+        }
+    }
+}
+
+/// An account's deletion, read off the account itself — `User.removal`,
+/// the counterpart of a post's or a comment's `Removal`. The account still
+/// resolves, and wears this mark where its bio stood.
+#[derive(SimpleObject, Debug, Clone)]
+pub struct AccountRemoval {
+    /// When the account was deleted — the deletion's own instant.
+    pub at: DateTime<Utc>,
+    pub by: AccountRemovalAgent,
+}
+
+impl AccountRemoval {
+    fn from_store(removal: postgres_store::removal::Removal) -> Option<Self> {
+        Some(Self {
+            at: removal.at,
+            by: AccountRemovalAgent::of(&removal.reason)?,
+        })
+    }
 }
 
 /// A node's removal mark and the `updatedAt` it keeps, read once per
@@ -4223,6 +4256,59 @@ impl HashtagType {
         Ok(out)
     }
 
+    /// How many things carry this topic: the number of rows
+    /// `taggedContent` would serve under the same `includePending` for the
+    /// same viewer if it took no limit. A thing whose payload was removed
+    /// counts, since its claim stands. Priced as one field.
+    async fn tagged_content_count(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<i32> {
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let count = topics_store::tagged_count(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?;
+        Ok(i32::try_from(count).unwrap_or(i32::MAX))
+    }
+
+    /// The newest thing carrying this topic that was not removed, as
+    /// `taggedContent` orders and serves it under the same
+    /// `includePending` for the same viewer. Null when nothing carries the
+    /// topic, and when everything carrying it was removed;
+    /// `taggedContentCount` tells the two apart.
+    async fn newest_unremoved_content(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = true)] include_pending: bool,
+    ) -> async_graphql::Result<Option<TaggedContent>> {
+        let pool = ctx.data::<PgPool>()?;
+        let viewer = viewer_address(ctx).await?;
+        let Some(row) = topics_store::newest_unremoved(
+            pool,
+            &self.name,
+            TagChannel::AuthorOwned,
+            TopicView::from_include_pending(include_pending, viewer.as_deref()),
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        Ok(resolve_node_id(ctx, &row.node)
+            .await?
+            .map(|node| TaggedContent {
+                node,
+                relevance: Dimension(row.relevance),
+                confidence: Dimension(row.confidence),
+                pending: row.pending,
+            }))
+    }
+
     /// The viewer's own Affinity bundle toward this topic — the follow
     /// control's read — and, with `pick`, where a candidate would land
     /// it. Null for a viewer with no bundle to read.
@@ -4423,7 +4509,7 @@ pub struct ReferenceCandidate {
 pub(super) fn list_limit(limit: Option<i32>) -> async_graphql::Result<u32> {
     let limit = limit.unwrap_or(DEFAULT_PAGE_SIZE);
     if !(0..=MAX_PAGE_SIZE).contains(&limit) {
-        return Err(super::query::bad_input(format!(
+        return Err(super::refusal::bad_input(format!(
             "limit must lie in 0..={MAX_PAGE_SIZE}"
         )));
     }
@@ -4804,7 +4890,10 @@ pub(super) async fn resolve_reference_target(
 /// positive (rust-clippy #12537): the lint misfires on derive-helper
 /// fields that share a value, and `createdAt` and `updatedAt` genuinely
 /// have the same GraphQL type.
-#[allow(clippy::duplicated_attributes)]
+#[expect(
+    clippy::duplicated_attributes,
+    reason = "a named clippy false positive (rust-clippy #12537): the lint misfires on derive-helper fields that share a value"
+)]
 #[derive(Interface)]
 #[graphql(
     field(name = "id", ty = "Uuid", desc = "The node's L2 id."),
@@ -5132,7 +5221,7 @@ fn history_kinds(
             .iter()
             .map(|kind| {
                 served(*kind).ok_or_else(|| {
-                    super::query::bad_input("History serves POST, COMMENT, USER and HASHTAG only")
+                    super::refusal::bad_input("History serves POST, COMMENT, USER and HASHTAG only")
                 })
             })
             .collect(),
@@ -5186,7 +5275,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::history::decode_match_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -5229,19 +5318,7 @@ impl User {
             }
             None => Vec::new(),
         };
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hits, limit, backward, cursor.is_some());
         let mut connection = ViewHistoryConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -5449,7 +5526,7 @@ fn saved_kinds(kinds: Option<&[NodeKind]>) -> async_graphql::Result<Vec<NodeKind
         None | Some([]) => Ok(HELD.to_vec()),
         Some(kinds) => {
             if kinds.iter().any(|kind| !HELD.contains(kind)) {
-                return Err(super::query::bad_input(
+                return Err(super::refusal::bad_input(
                     "Saved holds USER, POST and COMMENT only",
                 ));
             }
@@ -5502,7 +5579,7 @@ impl User {
         let cursor = match if backward { &before } else { &after } {
             Some(raw) => Some(
                 crate::bookmarks::decode_match_cursor(raw)
-                    .ok_or_else(|| super::query::bad_input("invalid cursor"))?,
+                    .ok_or_else(|| super::refusal::bad_input("invalid cursor"))?,
             ),
             None => None,
         };
@@ -5534,19 +5611,7 @@ impl User {
             }
             None => Vec::new(),
         };
-        let has_more = hits.len() as i64 > limit;
-        if has_more {
-            if backward {
-                hits.remove(0);
-            } else {
-                hits.pop();
-            }
-        }
-        let (has_previous, has_next) = if backward {
-            (has_more, cursor.is_some())
-        } else {
-            (cursor.is_some(), has_more)
-        };
+        let (has_previous, has_next) = trim_page(&mut hits, limit, backward, cursor.is_some());
         let mut connection = BookmarkConnection::with_additional_fields(
             has_previous,
             has_next,
@@ -5866,20 +5931,8 @@ async fn hydrate_vouched_in(
     mut rows: Vec<store::VouchedIn>,
     page: &KeysetPage,
 ) -> async_graphql::Result<VouchedInConnection> {
-    use async_graphql::ErrorExtensions;
-    let has_more = rows.len() as i64 > page.limit;
-    if has_more {
-        if page.backward {
-            rows.remove(0);
-        } else {
-            rows.pop();
-        }
-    }
-    let (has_previous, has_next) = if page.backward {
-        (has_more, page.cursor.is_some())
-    } else {
-        (page.cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) =
+        trim_page(&mut rows, page.limit, page.backward, page.cursor.is_some());
     let ids: Vec<Uuid> = rows.iter().map(|r| r.account_id).collect();
     let mut actors: std::collections::HashMap<Uuid, store::ActorIdentity> =
         store::actor_identities_by_ids(pool, &ids)
@@ -5898,8 +5951,7 @@ async fn hydrate_vouched_in(
                 account = %row.account_id,
                 "a vouch record's epoch has no asserted instant"
             );
-            async_graphql::Error::new("the vouch's landing instant is missing")
-                .extend_with(|_, e| e.set("code", "INTERNAL"))
+            super::refusal::internal("the vouch's landing instant is missing")
         })?;
         connection.edges.push(Edge::with_additional_fields(
             encode_landing_cursor(CursorKey {
@@ -6484,15 +6536,15 @@ pub fn validate_page_args(
     before: Option<&str>,
 ) -> async_graphql::Result<()> {
     if first.is_some_and(|n| n > MAX_PAGE_SIZE) || last.is_some_and(|n| n > MAX_PAGE_SIZE) {
-        return Err(super::query::bad_input(format!(
+        return Err(super::refusal::bad_input(format!(
             "first/last may be at most {MAX_PAGE_SIZE}"
         )));
     }
     if first.is_some_and(|n| n < 0) || last.is_some_and(|n| n < 0) {
-        return Err(super::query::bad_input("first/last must be non-negative"));
+        return Err(super::refusal::bad_input("first/last must be non-negative"));
     }
     if (first.is_some() || after.is_some()) && (last.is_some() || before.is_some()) {
-        return Err(super::query::bad_input(
+        return Err(super::refusal::bad_input(
             "paginate forward (first/after) or backward (last/before), not both",
         ));
     }
@@ -6552,7 +6604,7 @@ const HORIZON_NO_ID: &str = "-";
 /// refused as an invalid cursor — a cursor is opaque, so a client holding
 /// one the server no longer reads restarts the walk.
 fn decode_landing_cursor(cursor: &str) -> async_graphql::Result<CursorKey> {
-    let invalid = || super::query::bad_input("invalid cursor");
+    let invalid = || super::refusal::bad_input("invalid cursor");
     let raw = B64.decode(cursor).map_err(|_| invalid())?;
     let text = String::from_utf8(raw).map_err(|_| invalid())?;
     let parts: Vec<&str> = text.split(':').collect();
@@ -6607,6 +6659,37 @@ where
     )
 }
 
+/// Drops the extra row of a page fetched with `limit + 1`, at the end the
+/// walk was heading for, and says whether there was one.
+pub(super) fn trim_extra<T>(items: &mut Vec<T>, limit: i64, backward: bool) -> bool {
+    let has_more = items.len() as i64 > limit;
+    if has_more {
+        if backward {
+            items.remove(0);
+        } else {
+            items.pop();
+        }
+    }
+    has_more
+}
+
+/// [`trim_extra`], with the page's two flags as (has previous, has next):
+/// walking forward, a cursor means a previous page and the extra row a
+/// next one; walking backward, the other way round.
+pub(super) fn trim_page<T>(
+    items: &mut Vec<T>,
+    limit: i64,
+    backward: bool,
+    has_cursor: bool,
+) -> (bool, bool) {
+    let has_more = trim_extra(items, limit, backward);
+    if backward {
+        (has_more, has_cursor)
+    } else {
+        (has_cursor, has_more)
+    }
+}
+
 /// [`keyset_connection`], carrying connection-level fields beside the
 /// edges.
 pub fn keyset_connection_with<T, G, F>(
@@ -6620,19 +6703,8 @@ where
     G: async_graphql::OutputType,
     F: async_graphql::ObjectType,
 {
-    let has_more = items.len() as i64 > page.limit;
-    if has_more {
-        if page.backward {
-            items.remove(0);
-        } else {
-            items.pop();
-        }
-    }
-    let (has_previous, has_next) = if page.backward {
-        (has_more, page.cursor.is_some())
-    } else {
-        (page.cursor.is_some(), has_more)
-    };
+    let (has_previous, has_next) =
+        trim_page(&mut items, page.limit, page.backward, page.cursor.is_some());
     let mut connection =
         KeysetConnectionWith::with_additional_fields(has_previous, has_next, additional_fields);
     connection.edges.extend(

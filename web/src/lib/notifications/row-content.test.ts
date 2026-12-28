@@ -34,7 +34,7 @@ function comment(id: string, words: string, onPost = post("p1", "Salt maps of th
     attachments: [],
     moderationStatus: "NORMAL" as const,
     sensitiveReason: null,
-    removal: null as { at: string; by: "AUTHOR" | "ACCOUNT" | "MODERATION" } | null,
+    removal: null as { at: string; by: "AUTHOR" | "ACCOUNT" | "PLATFORM" | "MODERATION" } | null,
     author: { id: "u2", handle: "tobias", displayName: { value: "Tobias Lindqvist", status: "NORMAL" } },
     post: onPost,
   };
@@ -283,7 +283,7 @@ describe("notificationRow", () => {
 
   // A removed comment as the wire serves it: its words REDACTED and its mark
   // naming who removed it.
-  type Agent = "AUTHOR" | "ACCOUNT" | "MODERATION";
+  type Agent = "AUTHOR" | "ACCOUNT" | "PLATFORM" | "MODERATION";
   function removedComment(by: Agent, author: unknown = comment("c3", "x").author) {
     return {
       ...comment("c3", "x"),
@@ -299,9 +299,11 @@ describe("notificationRow", () => {
   it.each([
     ["COMMENT", "AUTHOR", "Removed by its author"],
     ["COMMENT", "ACCOUNT", "Removed by its author"],
+    ["COMMENT", "PLATFORM", "Removed under the platform's rules"],
     ["COMMENT", "MODERATION", "Removed under the platform's rules"],
     ["REPLY", "AUTHOR", "Removed by its author"],
     ["REPLY", "ACCOUNT", "Removed by its author"],
+    ["REPLY", "PLATFORM", "Removed under the platform's rules"],
     ["REPLY", "MODERATION", "Removed under the platform's rules"],
   ] as const)("a %s row whose comment %s removed reads %s", (kind, by, line) => {
     const got = notificationRow(row(kind, { subject: removedComment(by) } as Partial<Notification>));
@@ -310,7 +312,7 @@ describe("notificationRow", () => {
 
   // Notifications.md:29 (the board's `piece` = `comment-removed`): the
   // pointer names the comment's author, never its words, whoever removed it.
-  it.each(["AUTHOR", "ACCOUNT", "MODERATION"] as const)(
+  it.each(["AUTHOR", "ACCOUNT", "PLATFORM", "MODERATION"] as const)(
     "a mention or citation carried by a comment %s removed reads in @tobias's removed comment",
     (by) => {
       for (const kind of ["MENTION", "CITATION"] as const) {

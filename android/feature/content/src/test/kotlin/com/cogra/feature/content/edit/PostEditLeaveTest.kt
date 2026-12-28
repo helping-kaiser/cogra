@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.Outcome
 import com.cogra.domain.Page
@@ -26,6 +27,7 @@ import com.cogra.domain.testing.TEST_POST_ID
 import com.cogra.domain.testing.ThrowingContentRepository
 import com.cogra.domain.testing.ThrowingReferenceRepository
 import com.cogra.domain.testing.ThrowingTopicRepository
+import com.cogra.domain.testing.signedInSession
 import com.cogra.domain.testing.testPost
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -70,6 +72,8 @@ class PostEditLeaveTest {
         ScriptedClips(),
         com.cogra.domain.testing.ScriptedSearchRepository(),
         com.cogra.domain.testing.removedMeanwhile(),
+        SealingWriteRepository(actor),
+        signedInSession(),
     )
 
     private var leaves = 0
@@ -163,7 +167,7 @@ class PostEditLeaveTest {
                 actions = PostEditActions(onLeave = { leaves += 1 }),
             )
         }
-        compose.mainClock.advanceTimeBy(SLOW_ANSWER_MS + 100)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + 100)
         compose.onNodeWithTag("postEdit.header.leave").performClick()
         compose.onNodeWithTag("postEdit.header.back").performClick()
 

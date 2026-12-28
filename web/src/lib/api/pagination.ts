@@ -15,6 +15,8 @@
 // one node twice, and swapping in the newer copy would be the
 // reconciliation the contract rules out.
 
+import { failed, success, type Outcome } from "./outcome";
+
 export function appendDeduped<T extends { id: string }>(
   held: readonly T[],
   incoming: readonly T[],
@@ -29,4 +31,38 @@ export function appendDeduped<T extends { id: string }>(
   // Identity is preserved when a page adds nothing, so an all-repeat
   // page costs no re-render.
   return fresh.length === 0 ? held : [...held, ...fresh];
+}
+
+/** One page of a connection, as every read of a whole set serves it. */
+export type Page<E> = {
+  readonly edges: readonly E[];
+  readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor?: string | null };
+};
+
+/** How many pages a whole set may take before the read gives up (100 rows apiece). */
+const MAX_PAGES = 50;
+
+/**
+ * Reads a connection to its last page, one page at a time, and answers every
+ * edge of it. A set the read could not finish is no answer: a caller counting
+ * the rows, or deciding by what is missing from them, must never do it from
+ * part of the set. A connection that is not there holds nothing.
+ */
+export async function readToEnd<E>(
+  page: (after: string | null) => Promise<Outcome<Page<E> | undefined>>,
+  maxPages: number = MAX_PAGES,
+): Promise<Outcome<E[]>> {
+  const edges: E[] = [];
+  let after: string | null = null;
+  for (let index = 0; index < maxPages; index += 1) {
+    const fetched = await page(after);
+    if (fetched.kind !== "success") return fetched;
+    const connection = fetched.value;
+    if (connection === undefined) return success(edges);
+    edges.push(...connection.edges);
+    if (!connection.pageInfo.hasNextPage) return success(edges);
+    after = connection.pageInfo.endCursor ?? null;
+    if (after === null) break;
+  }
+  return failed(new Error("the set was not read to its end"));
 }
