@@ -266,9 +266,9 @@ describe("a token this tab has held for its whole lifetime", () => {
 
   // The server's clock stamps the claims; this device's runs `off` from it.
   it.each([
-    ["ahead", 20 * 60],
+    ["ahead of", 20 * 60],
     ["behind", -20 * 60],
-  ])("is judged alike on a clock 20 minutes %s of the server's", async (_, off) => {
+  ])("is judged alike on a clock 20 minutes %s the server's", async (_, off) => {
     const minted = () => {
       const iat = Math.floor(Date.now() / 1000) - off;
       return accessTokenLasting(900, { iat, exp: iat + 900 });
@@ -326,7 +326,7 @@ describe("a token this tab has held for its whole lifetime", () => {
     for (const token of unreadable) {
       const { guard, refresh } = tabHolding(100_000, { token: () => token });
       await guard.prime();
-      expect(refresh, token).not.toHaveBeenCalled();
+      expect(refresh, `case ${unreadable.indexOf(token)}`).not.toHaveBeenCalled();
     }
   });
 
