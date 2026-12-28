@@ -14,6 +14,7 @@ use api::operator_removal::{self, Tick};
 use chrono::{DateTime, Utc};
 use common::l1::client::ActorKey;
 use common::l1::proposal::PreSigned;
+use postgres_store::content_removal::{self, Run};
 use postgres_store::removal::PlatformCause;
 use postgres_store::staged::{self, PreSignedParts};
 use postgres_store::{PgPool, deletion, freeze};
@@ -364,15 +365,7 @@ async fn no_run_ends_while_a_version_reads(pool: PgPool) {
     let p = post(&rig, &sol, "One.", &[]).await;
     edited(&rig, &sol, &p, "Two.").await;
     let id = ordered(&rig, "post", &p, "rules").await;
-    sql(
-        &rig,
-        "CREATE FUNCTION slip() RETURNS trigger LANGUAGE plpgsql AS
-             $$ BEGIN RETURN NULL; END $$;
-         CREATE TRIGGER slip BEFORE UPDATE ON post_versions FOR EACH ROW
-             WHEN (OLD.content = 'One.' AND NEW.redaction_reason IS NOT NULL)
-             EXECUTE FUNCTION slip();",
-    )
-    .await;
+    let_one_slip(&rig).await;
 
     let first = tick(&rig).await;
     assert_eq!(first.still_read, [id], "{first:?}");
@@ -383,6 +376,46 @@ async fn no_run_ends_while_a_version_reads(pool: PgPool) {
     assert_eq!(tick(&rig).await, finished(&[id]));
     assert_eq!(readable_versions(&rig, id).await, 0);
     assert!(run_of(&rig, id).await.1.is_some());
+}
+
+/// Lets the version with the words "One." slip past every removal.
+async fn let_one_slip(rig: &WireRig) {
+    sql(
+        rig,
+        "CREATE FUNCTION slip() RETURNS trigger LANGUAGE plpgsql AS
+             $$ BEGIN RETURN NULL; END $$;
+         CREATE TRIGGER slip BEFORE UPDATE ON post_versions FOR EACH ROW
+             WHEN (OLD.content = 'One.' AND NEW.redaction_reason IS NOT NULL)
+             EXECUTE FUNCTION slip();",
+    )
+    .await;
+}
+
+/// No run fails, and still the piece is not gone: a version slips past
+/// each of them. Past the bound such an order is counted too, under a
+/// class of its own.
+///
+/// An order whose runs do not fail but leave a part standing is counted past the bound.
+/// ´claim:removal:by-cogra-a-standing-part-is-counted´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_part_that_still_stands_past_the_bound_is_counted(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let id = ordered(&rig, "post", &p, "rules").await;
+    let_one_slip(&rig).await;
+    assert_eq!(tick(&rig).await.overdue, Default::default());
+
+    sqlx::query("UPDATE content_removals SET ordered_at = NOW() - INTERVAL '6 minutes'")
+        .execute(&rig.pool)
+        .await
+        .expect("ages");
+    let late = tick(&rig).await;
+    assert_eq!(late.still_read, [id]);
+    assert_eq!(
+        late.overdue,
+        [("a part still stands", 1)].into_iter().collect()
+    );
 }
 
 /// A run that fails after its first act leaves that act removed and the
@@ -813,6 +846,21 @@ async fn held(rig: &WireRig, assets: &[Uuid]) -> Vec<bool> {
     all
 }
 
+/// Runs the order while the author signs an edit it knows as a draft: the
+/// run waits at `first`, another draft of the piece, and `edit` comes on
+/// screen in that moment. The run reaps the edit's bytes, does not know its
+/// row and leaves it reading.
+async fn signed_during_the_run(rig: &WireRig, m: &Member, id: Uuid, first: Uuid, edit: Uuid) {
+    let gate = holding(rig, first).await;
+    let (ran, ()) = tokio::join!(tick(rig), async {
+        until_waiting(rig, 1).await;
+        on_screen(rig, m, edit).await;
+        gate.rollback().await.expect("opens the gate");
+    });
+    assert_eq!(ran.still_read, [id], "{ran:?}");
+    assert_eq!(readable_versions(rig, id).await, 1);
+}
+
 /// The run reads the piece's acts and waits at the first of them, a draft
 /// held by the gate. In that moment the author signs an edit the run knows
 /// as a draft too: it reaps the edit's bytes and does not know its row, so
@@ -852,26 +900,16 @@ async fn the_pictures_of_an_edit_signed_during_the_run_are_held(pool: PgPool) {
         .await;
         let id = ordered(&rig, "post", &p, "legal").await;
 
-        let gate = holding(&rig, first).await;
-        let (ran, at) = tokio::join!(tick(&rig), async {
-            until_waiting(&rig, 1).await;
-            let at = on_screen(&rig, &sol, edit).await;
-            gate.rollback().await.expect("opens the gate");
-            at
-        });
-        assert_eq!(ran.still_read, [id], "expires {expires}: {ran:?}");
-        assert_eq!(readable_versions(&rig, id).await, 1, "expires {expires}");
+        signed_during_the_run(&rig, &sol, id, first, edit).await;
         if expires {
-            let mut tx = rig.pool.begin().await.expect("begin");
-            postgres_store::content::discard_pending(&mut tx, id, at)
+            staged::expire_one(&rig.pool, edit, 0)
                 .await
                 .expect("the row goes");
             sqlx::query("DELETE FROM staged_writes WHERE id = $1")
                 .bind(edit)
-                .execute(&mut *tx)
+                .execute(&rig.pool)
                 .await
                 .expect("the write goes");
-            tx.commit().await.expect("commits");
         }
 
         assert_eq!(tick(&rig).await, finished(&[id]), "expires {expires}");
@@ -887,6 +925,329 @@ async fn the_pictures_of_an_edit_signed_during_the_run_are_held(pool: PgPool) {
             "expires {expires}"
         );
     }
+}
+
+/// A post and two edits of it: one stays a draft, the other is signed as
+/// the run works. In the second round that edit expires between the ticks,
+/// and then nothing the run finds is the current version any more.
+///
+/// The mark carries the moment CoGra removed the piece, never the moment a version was written.
+/// ´claim:removal:by-cogra-the-mark-carries-the-removals-moment´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_mark_carries_the_moment_of_the_removal(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    for expires in [false, true] {
+        let p = post(&rig, &sol, "One.", &[]).await;
+        let first = drafted(&rig, &sol, edit_input(&p, &[])).await;
+        let edit = drafted(&rig, &sol, edit_input(&p, &[])).await;
+        let id = ordered(&rig, "post", &p, "legal").await;
+        signed_during_the_run(&rig, &sol, id, first, edit).await;
+        if expires {
+            staged::expire_one(&rig.pool, edit, 0)
+                .await
+                .expect("expires");
+        }
+        assert_eq!(tick(&rig).await, finished(&[id]), "expires {expires}");
+
+        let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+        assert_eq!(mark["by"], "PLATFORM", "expires {expires}");
+        let (from, until) = run_of(&rig, id).await;
+        let at = instant(&mark["at"]);
+        assert!(
+            from <= at && Some(at) <= until,
+            "expires {expires}: ordered {from}, marked {at}, finished {until:?}"
+        );
+    }
+}
+
+/// An edit's input, with pictures or without.
+fn edit_input(post: &str, pictures: &[Uuid]) -> Value {
+    let field = if pictures.is_empty() {
+        "content"
+    } else {
+        "description"
+    };
+    json!({ "id": post, "title": "T", field: "Late words.", "attachments": gallery(pictures) })
+}
+
+/// A post with one picture that its author signed and no epoch took yet;
+/// its staged row.
+async fn pending_post(rig: &WireRig, m: &Member, picture: Uuid) -> Uuid {
+    let input = json!({
+        "title": "A title",
+        "description": "Pending.",
+        "license": { "attribution": 1.0, "provenance": 0.0 },
+        "pDirected": 0.1,
+        "attachments": gallery(&[picture]),
+    });
+    let prepared = prepared(rig, m, PREPARE_POST, input).await;
+    no_errors(&prepared);
+    let staged_id = prepared["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("uuid");
+    on_screen(rig, m, staged_id).await;
+    staged_id
+}
+
+/// Ends the order's run, and lets `expiring` expire inside it: the end
+/// waits as it holds `gate`, a picture of the piece that is not held yet,
+/// and goes on once the expiry is committed.
+async fn ended_while_expiring(rig: &WireRig, id: Uuid, gate: Uuid, expiring: Uuid) -> Run {
+    sqlx::query("UPDATE media_attachments SET held_at = NULL WHERE id = $1")
+        .bind(gate)
+        .execute(&rig.pool)
+        .await
+        .expect("a picture still to hold");
+    sql(
+        rig,
+        &format!(
+            "CREATE FUNCTION gate() RETURNS trigger LANGUAGE plpgsql AS
+                 $$ BEGIN PERFORM pg_advisory_xact_lock(4711); RETURN NEW; END $$;
+             CREATE TRIGGER gate BEFORE UPDATE ON media_attachments FOR EACH ROW
+                 WHEN (OLD.id = '{gate}' AND NEW.held_at IS NOT NULL)
+                 EXECUTE FUNCTION gate();"
+        ),
+    )
+    .await;
+    let order = content_removal::by_content(&rig.pool, id)
+        .await
+        .expect("reads")
+        .expect("the order");
+    let mut closed = rig.pool.begin().await.expect("begin");
+    sqlx::query("SELECT pg_advisory_xact_lock(4711)")
+        .execute(&mut *closed)
+        .await
+        .expect("closes the gate");
+    let (run, ()) = tokio::join!(content_removal::finish(&rig.pool, &order), async {
+        until_waiting(rig, 1).await;
+        staged::expire_one(&rig.pool, expiring, 0)
+            .await
+            .expect("expires");
+        closed.rollback().await.expect("opens the gate");
+    });
+    sql(
+        rig,
+        "DROP TRIGGER gate ON media_attachments; DROP FUNCTION gate",
+    )
+    .await;
+    run.expect("ends")
+}
+
+/// The late edit still shows its picture as the end holds what nothing
+/// shows, and has expired when the end looks for versions that read. The
+/// order stays open, and the next tick holds the picture.
+///
+/// An edit that expires as the run ends keeps the order open until its picture is held.
+/// ´claim:removal:by-cogra-an-edit-expiring-inside-the-end´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_edit_that_expires_inside_the_end_keeps_the_order_open(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let written = asset(&rig.pool, sol.id, 0x81, "4:5").await;
+    let late = asset(&rig.pool, sol.id, 0x82, "4:5").await;
+    let p = post(&rig, &sol, "One.", &[written]).await;
+    let first = drafted(&rig, &sol, edit_input(&p, &[])).await;
+    let edit = drafted(&rig, &sol, edit_input(&p, &[late])).await;
+    let id = ordered(&rig, "post", &p, "legal").await;
+    signed_during_the_run(&rig, &sol, id, first, edit).await;
+
+    let run = ended_while_expiring(&rig, id, written, edit).await;
+    assert_eq!(
+        (run.ended, held(&rig, &[written, late]).await),
+        (false, vec![true, false]),
+        "no order ends over a public picture nothing shows"
+    );
+    assert_eq!(run_of(&rig, id).await.1, None);
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(held(&rig, &[written, late]).await, [true, true]);
+}
+
+/// The piece's picture stands in a second post as the end holds what
+/// nothing shows, and that post has expired before the end is over.
+///
+/// A picture whose last other place goes as the run ends keeps the order open until it is held.
+/// ´claim:removal:by-cogra-a-shared-picture-freed-inside-the-end´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_shared_picture_freed_inside_the_end_keeps_the_order_open(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let only_here = asset(&rig.pool, sol.id, 0x83, "4:5").await;
+    let shared = asset(&rig.pool, sol.id, 0x84, "4:5").await;
+    let p = post(&rig, &sol, "One.", &[only_here, shared]).await;
+    let other = pending_post(&rig, &sol, shared).await;
+    let id = ordered(&rig, "post", &p, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(held(&rig, &[only_here, shared]).await, [true, false]);
+    sql(&rig, "UPDATE content_removals SET finished_at = NULL").await;
+
+    let run = ended_while_expiring(&rig, id, only_here, other).await;
+    assert_eq!(
+        (run.ended, held(&rig, &[only_here, shared]).await),
+        (false, vec![true, false]),
+        "no order ends over a public picture nothing shows"
+    );
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(held(&rig, &[only_here, shared]).await, [true, true]);
+}
+
+/// CoGra removed a first post while a pending one still showed its picture,
+/// and the pending one expired since. The picture is the first post's, and
+/// the order for another post of the same author leaves it alone.
+///
+/// The run of one piece holds no picture of another piece of the same author.
+/// ´claim:removal:by-cogra-only-the-pieces-own-pictures´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_run_holds_no_picture_of_another_piece(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let picture = asset(&rig.pool, sol.id, 0x85, "4:5").await;
+    let removed = post(&rig, &sol, "One.", &[picture]).await;
+    let pending = pending_post(&rig, &sol, picture).await;
+    let first = ordered(&rig, "post", &removed, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[first]));
+    staged::expire_one(&rig.pool, pending, 0)
+        .await
+        .expect("expires");
+
+    let own = asset(&rig.pool, sol.id, 0x86, "4:5").await;
+    let p = post(&rig, &sol, "Another.", &[own]).await;
+    let id = ordered(&rig, "post", &p, "legal").await;
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(held(&rig, &[own, picture]).await, [true, false]);
+}
+
+/// Two servers reach the end of one order at the same moment, for a post
+/// and for a comment. The piece is removed and lacks its mark and the hold
+/// on its picture, so there is something for each of them to do twice.
+///
+/// Two runs that end at once hold, mark and finish a piece once.
+/// ´claim:removal:by-cogra-two-ends-at-once´
+#[sqlx::test(migrations = "../../migrations")]
+async fn two_ends_at_once_end_an_order_once(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let thread = post(&rig, &sol, "A thread.", &[]).await;
+    let picture = asset(&rig.pool, sol.id, 0x87, "4:5").await;
+    let p = post(&rig, &sol, "One.", &[picture]).await;
+    let c = comment(&rig, &sol, &thread, "Two.").await;
+    for (kind, id, pictures) in [("post", &p, vec![picture]), ("comment", &c, vec![])] {
+        let id = ordered(&rig, kind, id, "rules").await;
+        assert_eq!(tick(&rig).await, finished(&[id]), "{kind}");
+        sql(
+            &rig,
+            &format!(
+                "DELETE FROM {kind}_versions v USING content_removals r
+                 WHERE v.{kind}_id = r.content_id AND r.content_id = '{id}'
+                   AND v.created_at >= r.ordered_at;
+                 UPDATE content_removals SET finished_at = NULL WHERE content_id = '{id}';
+                 UPDATE media_attachments SET held_at = NULL WHERE id = '{picture}';"
+            ),
+        )
+        .await;
+        let order = content_removal::by_content(&rig.pool, id)
+            .await
+            .expect("reads")
+            .expect("the order");
+
+        let mut gate = rig.pool.begin().await.expect("begin");
+        sqlx::query(&format!("SELECT 1 FROM {kind}s WHERE id = $1 FOR UPDATE"))
+            .bind(id)
+            .execute(&mut *gate)
+            .await
+            .expect("holds the piece");
+        let (one, two, ()) = tokio::join!(
+            content_removal::finish(&rig.pool, &order),
+            content_removal::finish(&rig.pool, &order),
+            async {
+                until_waiting(&rig, 2).await;
+                gate.rollback().await.expect("opens the gate");
+            }
+        );
+        let (one, two) = (one.expect("ends"), two.expect("ends"));
+        assert!(one.ended && two.ended, "{kind}");
+        assert_eq!([one.held, two.held].concat(), pictures, "{kind}");
+        let marks: i64 = sqlx::query_scalar(&format!(
+            "SELECT COUNT(*) FROM {kind}_versions v
+             JOIN content_removals r ON r.content_id = v.{kind}_id
+             WHERE r.content_id = $1 AND v.created_at >= r.ordered_at"
+        ))
+        .bind(id)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("versions");
+        assert_eq!(marks, 1, "{kind}: one mark");
+        assert!(run_of(&rig, id).await.1.is_some(), "{kind}");
+    }
+}
+
+/// Edits that were signed, on screen, never sealed and expired long ago:
+/// one of a post and one of a comment that wait for CoGra's run, and one of
+/// a post nobody ordered. The cleanup takes the last. The first two reach
+/// the archive, and go at the first cleanup after the run.
+///
+/// The cleanup leaves the staged writes of a piece alone until its order has ended.
+/// ´claim:removal:by-cogra-the-cleanup-waits-for-the-run´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cleanup_waits_for_an_open_order(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let c = comment(&rig, &sol, &p, "Two.").await;
+    let other = post(&rig, &sol, "Three.", &[]).await;
+    let mut writes = Vec::new();
+    for (mutation, input) in [
+        (PREPARE_POST_EDIT, edit_input(&p, &[])),
+        (
+            PREPARE_COMMENT_EDIT,
+            json!({ "id": c, "content": "Late words." }),
+        ),
+        (PREPARE_POST_EDIT, edit_input(&other, &[])),
+    ] {
+        let edit = prepared(&rig, &sol, mutation, input).await;
+        no_errors(&edit);
+        let staged_id: Uuid = edit["writes"][0]["id"]
+            .as_str()
+            .expect("id")
+            .parse()
+            .expect("uuid");
+        on_screen(&rig, &sol, staged_id).await;
+        staged::expire_one(&rig.pool, staged_id, 0)
+            .await
+            .expect("expires");
+        writes.push(staged_id);
+    }
+    let ids = [
+        ordered(&rig, "post", &p, "legal").await,
+        ordered(&rig, "comment", &c, "legal").await,
+    ];
+
+    let left = async || -> Vec<bool> {
+        let mut all = Vec::new();
+        for id in &writes {
+            all.push(
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM staged_writes WHERE id = $1)")
+                    .bind(id)
+                    .fetch_one(&rig.pool)
+                    .await
+                    .expect("reads"),
+            );
+        }
+        all
+    };
+    staged::reap_expired(&rig.pool, 1_000, 8)
+        .await
+        .expect("cleans up");
+    assert_eq!(left().await, [true, true, false]);
+    assert_eq!(tick(&rig).await, finished(&ids));
+    let kept = unit("platform-legal", "cogra");
+    assert_eq!(units_of(&rig, sol.id).await, vec![kept; 4]);
+    staged::reap_expired(&rig.pool, 1_000, 8)
+        .await
+        .expect("cleans up");
+    assert_eq!(left().await, [false, false, false]);
 }
 
 /// The author edited a picture away and then removed only the newest
