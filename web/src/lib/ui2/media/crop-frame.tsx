@@ -12,14 +12,15 @@
 // ONE CROP MODEL (jakob 2026-11-11, seam 301; sizes ComposeCrop.md:7-13,
 // CoverCrop.md:11, AvatarCrop.md:7). The STAGE is one size under every shape —
 // 390 × 488 for a post and a cover, 390 × 390 for the circle, at the column's
-// width (`stageOf`). The FRAME is fixed inside it at the shape (`frameOf`) and
+// width (`stageOf`), or smaller where the window is too short for it (`fitOf`).
+// The FRAME is fixed inside it at the shape (`frameOf`) and
 // handed to the library as its `cropSize`, so the window never depends on the
 // picture and never moves; the library lays the picture fitted whole into the
 // stage and the reader moves and zooms it under the frame, the rest of it in
 // view under the scrim. The zoom's floor is the frame's fill and its ceiling
-// 10× (`zoomBounds`): a framing handed in below the floor — the untouched
-// `CENTERED`, a picture reshaped while it was not on screen — rises to it the
-// moment the picture is measured. (react-easy-crop 6.2.4 README: `cropSize`,
+// 10× (`zoomBounds`). A picture never framed (`CENTERED`) opens at the fill; a
+// framing handed in below the floor rises to it the moment the picture is
+// measured. (react-easy-crop 6.2.4 README: `cropSize`,
 // `minZoom` / `maxZoom`, `objectFit`, `style` / `classes`.)
 //
 // THE NON-DRAG ROUTE IS OURS TO FINISH (design.md §10: a non-drag equivalent
@@ -41,11 +42,13 @@
 // small"; every crop board's `margin: 0 -24px`). The `-mx-6` here assumes the
 // 24px column every surface holding a cropper has.
 //
-// THE FRAMING SURVIVES LEAVING THE SCREEN (jakob, round 6). `crop` and `zoom`
-// are react-easy-crop's CONTROLLED props, so handing the saved framing to a
-// remounted cropper IS the re-seed; the saved `area` is never replayed through
-// `initialCroppedAreaPixels`, whose rounding the README warns "may result in a
-// slight drifting crop/zoom".
+// THE FRAMING SURVIVES LEAVING THE SCREEN (jakob, round 6), AND ANY CHANGE OF
+// THE STAGE'S SIZE. What is kept is the share of the picture the frame showed;
+// the library's own inputs, `crop` and `zoom`, are counted on one stage and are
+// derived for the stage in hand at each measure (`placeIn`). Every framing this
+// frame reports therefore carries the share it was measured at. The saved
+// `area` is never replayed through `initialCroppedAreaPixels`, whose rounding
+// the README warns "may result in a slight drifting crop/zoom".
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import Cropper, { type Area, type MediaSize, type Point } from "react-easy-crop";
@@ -54,19 +57,29 @@ import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { useMeasureEffect } from "@/lib/ui/measure-effect";
 
 import {
+  cappedWidth,
   CENTERED,
+  countedElsewhere,
+  CROP_GUTTER,
   CROP_STAGE,
   fittedPicture,
   frameOf,
+  gutterOf,
+  holdOffset,
   holdZoom,
   MAX_ZOOM,
+  measuredArea,
   MIN_ZOOM,
+  placeIn,
   sameCrop,
   stageOf,
   usableArea,
   zoomBounds,
+  type CountedOn,
   type Crop,
+  type CropArea,
   type CropKind,
+  type Place,
   type Size,
 } from "./crop";
 import { AVATAR_RATIO, POST_SHAPES, type PostShape } from "./aspect";
@@ -104,6 +117,8 @@ const KEYBOARD_STEP = 8;
 
 /** The measured stage and picture, and what the boards derive from them. */
 type Geometry = {
+  readonly source: Size;
+  readonly on: CountedOn;
   readonly picture: Size;
   readonly frame: Size;
   readonly floor: number;
@@ -149,7 +164,7 @@ export function CropFrame({
     latest.current = crop;
   }, [crop]);
 
-  const emit = useCallback(
+  const report = useCallback(
     (patch: Partial<Crop>) => {
       const next = { ...latest.current, ...patch };
       // A report that changes nothing is not reported. The cropper re-reports
@@ -163,26 +178,60 @@ export function CropFrame({
     [onChange],
   );
 
-  // THE STAGE'S WIDTH, read off the laid-out stage and kept current by a
-  // `ResizeObserver` (MDN): the frame and the zoom's bounds are proportions of
-  // it. The ref is the host's too (`viewportRef`).
+  // THE STAGE'S SIZE, read off the laid-out page and kept current by a
+  // `ResizeObserver` (MDN) and the window's `resize`: the frame and the zoom's
+  // bounds are proportions of it. The ref is the host's too (`viewportRef`).
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const [fit, setFit] = useState<Fit>(UNMEASURED);
+  const { width, gutter } = fit;
   // The host's ref is handed the same element (React: `useImperativeHandle`).
   useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(
     viewportRef as Ref<HTMLDivElement | null> | undefined,
     () => stage,
     [stage],
   );
+  /** What the stage takes beyond its parent's content: the column's gutters (`-mx-6`). */
+  const bleed = useRef(0);
+  /** The pan target held the focus when its cropper was replaced. */
+  const refocus = useRef(false);
   useMeasureEffect(() => {
     if (stage === null) return;
-    const measure = () => setWidth(stage.clientWidth);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
+    const watched = new Set<Element>();
+    const measure = () => {
+      const next = fitOf(kind, stage, bleed);
+      for (const element of next.watch) {
+        if (watched.has(element)) continue;
+        watched.add(element);
+        observer?.observe(element);
+      }
+      refocus.current = stage.querySelector(PAN_TARGET)?.contains(document.activeElement) ?? false;
+      setFit((now) =>
+        now.width === next.width && now.gutter === next.gutter && now.capped === next.capped
+          ? now
+          : { width: next.width, gutter: next.gutter, capped: next.capped },
+      );
+    };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, [stage]);
+    // A line that comes to stand in a column already full resizes nothing that
+    // is watched: its arrival is what tells (MDN, `MutationObserver`).
+    const arrivals = new MutationObserver(measure);
+    if (stage.parentElement !== null) arrivals.observe(stage.parentElement, { childList: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+      arrivals.disconnect();
+    };
+  }, [stage, kind]);
+  // A stage of another size gets a fresh cropper (`key` below); the reader's
+  // focus goes to it.
+  useMeasureEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const target = stage?.querySelector<HTMLElement>(PAN_TARGET);
+    if (document.activeElement !== target) target?.focus({ preventScroll: true });
+  }, [stage, width, gutter]);
 
   // The picture's own pixels, as the library read them on load, kept with the
   // source they belong to so a new picture never borrows the last one's.
@@ -196,22 +245,67 @@ export function CropFrame({
   const geometry = useMemo<Geometry | null>(() => {
     if (!(width > 0) || source === null || !(source.width > 0) || !(source.height > 0)) return null;
     const picture = fittedPicture(source, stageOf(kind, width));
-    return { picture, frame: frameSize(kind, ratio, width), ...zoomBounds(kind, picture, ratio, width) };
-  }, [width, source, kind, ratio]);
+    const frame = frameSize(kind, ratio, width, gutter);
+    return {
+      source,
+      picture,
+      frame,
+      on: { stage: width, frame: frame.width },
+      ...zoomBounds(kind, picture, ratio, width, gutter),
+    };
+  }, [width, gutter, source, kind, ratio]);
 
-  const zoom = geometry === null ? crop.zoom : holdZoom(crop.zoom, geometry);
+  // Where the picture stands on this stage, held to its bounds.
+  const place = geometry === null ? { x: crop.x, y: crop.y, zoom: crop.zoom } : held(placeOf(crop, geometry), geometry);
+  const { zoom } = place;
 
-  // THE FLOOR HOLDS. A framing below the fill — the untouched one, a picture
-  // reshaped unseen, a draft from a wider window — rises to it once the
-  // picture is measured; the library then holds the offset to the frame.
+  /**
+   * One move of the picture, from wherever it stands on this stage, reported
+   * with the share it now shows. The library sends a zoom about a point as two
+   * reports, the offset for the zoom to come and then the zoom, so an offset is
+   * kept as sent and held to the bounds only in what is measured from it.
+   */
+  const move = useCallback(
+    (patch: Partial<Place>) => {
+      if (geometry === null) return report(patch);
+      const from = placeOf(latest.current, geometry);
+      const asked = { ...from, ...patch, zoom: holdZoom(patch.zoom ?? from.zoom, geometry) };
+      const next = patch.zoom === undefined ? asked : held(asked, geometry);
+      if (samePlace(next, held(from, geometry))) return;
+      report({ ...next, ...measured(next, geometry) });
+    },
+    [report, geometry],
+  );
+
+  // THE FLOOR HOLDS. A picture never framed takes its place at the fill, and a
+  // framing below the floor rises to it, once the picture is measured. One
+  // counted on another stage is not re-reported: its share has not changed.
   useEffect(() => {
-    if (geometry !== null && zoom !== crop.zoom) emit({ zoom });
-  }, [geometry, zoom, crop.zoom, emit]);
+    if (geometry === null || countedElsewhere(crop, geometry.on)) return;
+    const next = held(placeOf(crop, geometry), geometry);
+    if (next.x === crop.x && next.y === crop.y && next.zoom === crop.zoom) return;
+    report({ ...next, ...measured(next, geometry) });
+  }, [geometry, crop, report]);
 
-  const onCropChange = useCallback((point: Point) => emit({ x: point.x, y: point.y }), [emit]);
+  // THE LIBRARY SPEAKS FOR THE STAGE IT MEASURED. Its own observer hears of a
+  // new width before this frame has handed it the new cut, and it then bounds
+  // the offset against a stage and a cut that do not belong together; such a
+  // report is dropped, and the framing drawn afresh for the new size.
+  const outdated = useCallback(
+    () => stage !== null && width > 0 && Math.abs(widthOf(stage) - width) >= 0.5,
+    [stage, width],
+  );
+  const onCropChange = useCallback(
+    (point: Point) => {
+      if (!outdated()) move({ x: point.x, y: point.y });
+    },
+    [move, outdated],
+  );
   const onZoomChange = useCallback(
-    (next: number) => emit({ zoom: geometry === null ? next : holdZoom(next, geometry) }),
-    [emit, geometry],
+    (next: number) => {
+      if (!outdated()) move({ zoom: next });
+    },
+    [move, outdated],
   );
   // `croppedAreaPixels` is the rectangle of the SOURCE the frame shows, in the
   // source's own pixels — exactly what the encoder bakes, and independent of
@@ -226,32 +320,38 @@ export function CropFrame({
   // The percentage half of the same report is kept beside it. It is what lets a
   // thumbnail downstream draw this framing without decoding the picture —
   // see `crop-preview.ts` — and it costs nothing, being already in hand.
+  //
+  // A report of the share already held is not news: the laid-out stage stands
+  // on fractions of a pixel, and a share a hair off the kept one would replace
+  // a whole picture by all but one row of it.
   const onCropComplete = useCallback(
     (percent: Area, pixels: Area) => {
-      if (!usableArea(pixels)) return;
-      emit({ area: pixels, areaPercent: usableArea(percent) ? percent : null });
+      if (!usableArea(pixels) || outdated()) return;
+      const areaPercent = usableArea(percent) ? percent : null;
+      if (geometry === null) return report({ area: pixels, areaPercent });
+      const now = latest.current;
+      if (usableArea(now.area) && nearShare(now.areaPercent, areaPercent)) return;
+      report({ ...held(placeOf(now, geometry), geometry), area: pixels, areaPercent, on: geometry.on });
     },
-    [emit],
+    [report, geometry, outdated],
   );
 
   const floor = geometry?.floor ?? MIN_ZOOM;
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = ZOOM_STEP * floor;
-    const held = (value: number) => (geometry === null ? value : holdZoom(value, geometry));
+    const at = geometry === null ? latest.current.zoom : placeOf(latest.current, geometry).zoom;
     switch (event.key) {
       case "+":
       case "=":
         event.preventDefault();
-        return emit({ zoom: held(latest.current.zoom + step) });
+        return move({ zoom: at + step });
       case "-":
       case "_":
         event.preventDefault();
-        return emit({ zoom: held(latest.current.zoom - step) });
+        return move({ zoom: at - step });
       case "Home":
         event.preventDefault();
-        // The area is dropped with the framing: the library measures a fresh
-        // one the moment it re-renders centred.
-        return emit({ x: 0, y: 0, zoom: floor, area: null, areaPercent: null });
+        return move({ x: 0, y: 0, zoom: floor });
       default:
         return;
     }
@@ -260,15 +360,14 @@ export function CropFrame({
   // THE ARROWS ARE TAKEN BEFORE THE LIBRARY SEES THEM (capture phase): its own
   // step is a fixed pixel count, the board's is a share of the picture.
   const onArrow = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const move = ARROWS[event.key];
-    if (move === undefined || geometry === null) return;
+    const way = ARROWS[event.key];
+    if (way === undefined || geometry === null) return;
     event.preventDefault();
     event.stopPropagation();
-    const now = latest.current;
-    emit(
+    move(
       panBy(
-        { x: now.x, y: now.y, zoom: holdZoom(now.zoom, geometry) },
-        move,
+        held(placeOf(latest.current, geometry), geometry),
+        way,
         event.shiftKey ? PAN_STEP_SHIFT : PAN_STEP,
         geometry.picture,
         geometry.frame,
@@ -287,27 +386,32 @@ export function CropFrame({
       <div
         ref={setStage}
         {...testAttributes(part(node, "viewport"), testId)}
-        style={{ aspectRatio: `${board.width} / ${board.height}` }}
+        style={{
+          aspectRatio: `${board.width} / ${board.height}`,
+          ...(fit.capped ? { width: `${width}px` } : {}),
+        }}
         // No ground of its own: every crop board's stage is transparent, so
         // what the picture leaves uncovered is the page under the scrim.
-        className="relative -mx-6 flex-none overflow-hidden"
+        // A stage the window caps stands centred in the column instead of
+        // bleeding out of it.
+        className={`relative flex-none overflow-hidden ${fit.capped ? "mx-auto" : "-mx-6"}`}
         onKeyDown={onKeyDown}
         onKeyDownCapture={onArrow}
       >
-        {/* ONE CROPPER PER FRAME (`key`): on a change of its cut the library
-            scales the offset by the cut's growth, which keeps a framing
-            through a window resize (react-easy-crop 6.2.4
-            `recomputeCropPosition`) — on a shape change it would move the
-            picture the host has just kept in place (`reshape`). A fresh
-            cropper takes the offset it is handed, bounded only. */}
+        {/* ONE CROPPER PER FRAME (`key`), and per size of it. On a change of its
+            cut the library scales the offset by the cut's growth (react-easy-crop
+            6.2.4 `recomputeCropPosition`), which would move a picture already
+            drawn in its place, and where the zoom changes with the cut it never
+            takes the new cut at all (`componentDidUpdate`). A fresh cropper takes
+            what it is handed, bounded only. */}
         <Cropper
-          key={ratio}
+          key={`${ratio} ${width} ${gutter}`}
           image={src}
           aspect={ratio}
           // The FIXED frame (`frameOf`): with a `cropSize` the library's window
           // is this size whatever the picture, centred in the stage.
-          cropSize={width > 0 ? frameSize(kind, ratio, width) : undefined}
-          crop={{ x: crop.x, y: crop.y }}
+          cropSize={width > 0 ? frameSize(kind, ratio, width, gutter) : undefined}
+          crop={{ x: place.x, y: place.y }}
           zoom={zoom}
           minZoom={floor}
           maxZoom={ceiling}
@@ -342,7 +446,7 @@ export function CropFrame({
           // The input's own step is a hundredth; its bounds are too, so a
           // reader's assistive tech never hears "5.000000000000001".
           max={Math.round((ceiling / floor) * 100) / 100}
-          onChange={(share) => emit({ zoom: geometry === null ? share * floor : holdZoom(share * floor, geometry) })}
+          onChange={(share) => move({ zoom: share * floor })}
           node={node}
           testId={testId}
         />
@@ -352,9 +456,109 @@ export function CropFrame({
 }
 
 /** The frame's size before the picture is measured — the stage's, not the picture's. */
-function frameSize(kind: CropKind, ratio: number, width: number): Size {
-  const frame = frameOf(kind, ratio, width);
+function frameSize(kind: CropKind, ratio: number, width: number, gutter: number): Size {
+  const frame = frameOf(kind, ratio, width, gutter);
   return { width: frame.width, height: frame.height };
+}
+
+function placeOf(crop: Crop, { picture, on, floor }: Geometry): Place {
+  return placeIn(crop, picture, on, floor);
+}
+
+/** A place held to the zoom's bounds and to the frame's edges. */
+function held(place: Place, geometry: Geometry): Place {
+  const zoom = holdZoom(place.zoom, geometry);
+  return { ...holdOffset(place, geometry.picture, geometry.frame, zoom), zoom };
+}
+
+/** What the frame shows with the picture there, and the stage it was counted on. */
+function measured(place: Place, geometry: Geometry): Pick<Crop, "area" | "areaPercent" | "on"> {
+  const { picture, frame, source, on } = geometry;
+  return { ...measuredArea(held(place, geometry), picture, frame, source), on };
+}
+
+/** Under these two places and two shares are one: a sum's last digits, and a stage's fraction of a pixel. */
+const PLACE_NOISE = 1e-6;
+const SHARE_NOISE = 0.05;
+
+function samePlace(a: Place, b: Place): boolean {
+  return [a.x - b.x, a.y - b.y, a.zoom - b.zoom].every((apart) => Math.abs(apart) < PLACE_NOISE);
+}
+
+function nearShare(a: CropArea | null, b: CropArea | null): boolean {
+  if (a === null || b === null) return a === b;
+  return [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every((apart) => Math.abs(apart) < SHARE_NOISE);
+}
+
+/** The element the reader moves the picture on (`cropperProps`). */
+const PAN_TARGET = ".cg-crop-frame";
+
+/** The stage as laid out: its width, the gutter beside a cover's frame, and whether the window caps it. */
+type Fit = { readonly width: number; readonly gutter: number; readonly capped: boolean };
+
+const UNMEASURED: Fit = { width: 0, gutter: CROP_GUTTER, capped: false };
+
+/**
+ * An element's width to the fraction of a pixel it is laid out at, as the
+ * library reads it. `clientWidth` alone is that rounded; the rectangle alone
+ * would take a transform on the page for the layout's own.
+ */
+function widthOf(element: HTMLElement): number {
+  const { width } = element.getBoundingClientRect();
+  return Math.abs(width - element.clientWidth) < 1 ? width : element.clientWidth;
+}
+
+const px = (value: string) => parseFloat(value) || 0;
+
+/**
+ * THE STAGE FITS THE WINDOW (design/readme.md; every crop's sidecar): as wide
+ * as the column, and never taller than the window leaves once every other block
+ * has its place.
+ *
+ * MEASURED, NOT LEFT TO THE LAYOUT: two of the crops stand in a page that grows
+ * with its content (`PINNED_FLOOR`), where no box has a height the stage could
+ * be shrunk into. So the room is the window's height, or that of the full-screen
+ * layer the crop stands in, less what stands beside the stage in every column
+ * around it. `watch` is all it was read from.
+ */
+function fitOf(kind: CropKind, stage: HTMLElement, bleed: { current: number }): Fit & { watch: Element[] } {
+  const watch: Element[] = [stage];
+  const parent = stage.parentElement;
+  const around = parent === null ? null : getComputedStyle(parent);
+  const content = parent === null || around === null ? 0 : parent.clientWidth - px(around.paddingLeft) - px(around.paddingRight);
+  const capped = stage.style.width !== "";
+  if (!capped) bleed.current = widthOf(stage) - content;
+  const column = capped ? content + bleed.current : widthOf(stage);
+
+  let taken = 0;
+  let room: number | null = null;
+  for (let at: HTMLElement = stage; at.parentElement !== null && room === null; at = at.parentElement) {
+    const box = at.parentElement;
+    const style = getComputedStyle(box);
+    watch.push(box);
+    taken += px(style.paddingTop) + px(style.paddingBottom) + px(style.borderTopWidth) + px(style.borderBottomWidth);
+    const flex = style.display.includes("flex");
+    // Beside each other rather than under: only the stage's own branch counts.
+    const stacked = flex ? style.flexDirection.startsWith("column") : !style.display.includes("grid");
+    if (stacked) {
+      let blocks = 0;
+      for (const block of box.children) {
+        if (!(block instanceof HTMLElement)) continue;
+        const its = getComputedStyle(block);
+        if (its.display === "none" || its.position === "absolute" || its.position === "fixed") continue;
+        blocks += 1;
+        taken += px(its.marginTop) + px(its.marginBottom);
+        if (block === at) continue;
+        watch.push(block);
+        // An empty block that grows is the slack of a column, not a block in it.
+        if (!(px(its.flexGrow) > 0 && block.childElementCount === 0)) taken += block.offsetHeight;
+      }
+      if (flex) taken += px(style.rowGap) * Math.max(0, blocks - 1);
+    }
+    if (style.position === "fixed" && box.clientHeight > 0) room = box.clientHeight - taken;
+  }
+  const width = column > 0 ? cappedWidth(kind, column, room ?? window.innerHeight - taken) : null;
+  return { width: width ?? column, gutter: gutterOf(width ?? column, column), capped: width !== null, watch };
 }
 
 function ZoomTrack({

@@ -491,7 +491,7 @@ describe("the keyboard route", () => {
     expect(readout()).toBe("10.00 0 0");
   });
 
-  it("recentres on Home at the fill, and drops the area so a fresh one is measured", () => {
+  it("recentres on Home at the fill, measured there", () => {
     withStage();
     const changes: Crop[] = [];
     render(
@@ -514,8 +514,10 @@ describe("the keyboard route", () => {
       x: 0,
       y: 0,
       zoom: 487.5 / 292.5,
-      area: null,
-      areaPercent: null,
+      // The largest 4:5 rectangle of the picture, centred.
+      area: { x: 800, y: 0, width: 2400, height: 3000 },
+      areaPercent: { x: expect.closeTo(20, 9), y: 0, width: expect.closeTo(60, 9), height: 100 },
+      on: { stage: 390, frame: 390 },
     });
   });
 
