@@ -1194,9 +1194,10 @@ async fn a_version_that_reads_again_during_the_run_wears_cogras_mark(pool: PgPoo
     assert!(from <= at && Some(at) <= until, "{mark}");
 }
 
-/// Two edits signed after the order. The run takes the first behind the
-/// second, and the second expires: the current version is one CoGra
-/// blanked, newer than any mark, and it carries the moment it was written.
+/// Two edits signed after the order, the first landed. The run takes it
+/// behind the second, and the second expires: the current version is one
+/// CoGra blanked, newer than any mark, and it carries the moment it was
+/// written.
 /// In the second round the piece wore the author's mark at the order, and
 /// the edit under that mark expired before the run.
 ///
@@ -1218,11 +1219,8 @@ async fn a_blanked_edit_is_no_mark(pool: PgPool) {
         if let Some(edit) = worn {
             expired(&rig, edit).await;
         }
-        let words = |words: &str| json!({ "id": p, "title": "T", "content": words });
-        let first = drafted(&rig, &sol, words("Three.")).await;
-        let last = drafted(&rig, &sol, words("Four.")).await;
-        on_screen(&rig, &sol, first).await;
-        on_screen(&rig, &sol, last).await;
+        edited(&rig, &sol, &p, "Three.").await;
+        let last = edit_on_screen(&rig, &sol, "post", &p, "Four.").await;
         stopped_at(&rig, "post", id, "Four.").await;
         expired(&rig, last).await;
         let taken: DateTime<Utc> = sqlx::query_scalar("SELECT NOW()")
