@@ -206,8 +206,8 @@ export function CropFrame({
         watched.add(element);
         observer?.observe(element);
       }
-      if (laid.width === next.width && laid.gutter === next.gutter && laid.capped === next.capped) return;
-      laid = { width: next.width, gutter: next.gutter, capped: next.capped };
+      if (sameFit(laid, next)) return;
+      laid = { width: next.width, gutter: next.gutter, capped: next.capped, margin: next.margin };
       if (stage.querySelector(PAN_TARGET)?.contains(document.activeElement)) refocus.current = true;
       setFit(laid);
     };
@@ -391,12 +391,13 @@ export function CropFrame({
         {...testAttributes(part(node, "viewport"), testId)}
         style={{
           aspectRatio: `${board.width} / ${board.height}`,
-          ...(fit.capped ? { width: `${width}px` } : {}),
+          ...(fit.capped ? { width: `${width}px`, marginLeft: `${fit.margin}px`, marginRight: `${fit.margin}px` } : {}),
         }}
         // No ground of its own: every crop board's stage is transparent, so
         // what the picture leaves uncovered is the page under the scrim.
-        // A stage the window caps stands centred in the column instead of
-        // bleeding out of it.
+        // A stage the window caps stands centred in the column by its own
+        // margins (`Fit.margin`); `mx-auto` says so but could not place one
+        // wider than the parent's content.
         className={`relative flex-none overflow-hidden ${fit.capped ? "mx-auto" : "-mx-6"}`}
         onKeyDown={onKeyDown}
         onKeyDownCapture={onArrow}
@@ -497,9 +498,25 @@ function nearShare(a: CropArea | null, b: CropArea | null): boolean {
 const PAN_TARGET = ".cg-crop-frame";
 
 /** The stage as laid out: its width, the gutter beside a cover's frame, and whether the window caps it. */
-type Fit = { readonly width: number; readonly gutter: number; readonly capped: boolean };
+type Fit = {
+  readonly width: number;
+  readonly gutter: number;
+  readonly capped: boolean;
+  /**
+   * The margin on each side that centres a capped stage in the column it would
+   * bleed into. The two sum with its width to the parent's content exactly, so
+   * nothing overflows; on a stage wider than that content they are negative,
+   * where auto margins would be zero and the stage would run out at the end
+   * (CSS Flexible Box Layout §9.6, cross-axis auto margins).
+   */
+  readonly margin: number;
+};
 
-const UNMEASURED: Fit = { width: 0, gutter: CROP_GUTTER, capped: false };
+const UNMEASURED: Fit = { width: 0, gutter: CROP_GUTTER, capped: false, margin: 0 };
+
+function sameFit(a: Fit, b: Fit): boolean {
+  return a.width === b.width && a.gutter === b.gutter && a.capped === b.capped && a.margin === b.margin;
+}
 
 /**
  * An element's width to the fraction of a pixel it is laid out at, as the
@@ -561,7 +578,13 @@ function fitOf(kind: CropKind, stage: HTMLElement, bleed: { current: number }): 
     if (style.position === "fixed" && box.clientHeight > 0) room = box.clientHeight - taken;
   }
   const width = column > 0 ? cappedWidth(kind, column, room ?? window.innerHeight - taken) : null;
-  return { width: width ?? column, gutter: gutterOf(width ?? column, column), capped: width !== null, watch };
+  return {
+    width: width ?? column,
+    gutter: gutterOf(width ?? column, column),
+    capped: width !== null,
+    margin: width === null ? 0 : (content - width) / 2,
+    watch,
+  };
 }
 
 function ZoomTrack({
