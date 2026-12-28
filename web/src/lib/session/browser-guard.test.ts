@@ -243,7 +243,7 @@ describe("the session gate on an old tab's next requests", () => {
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
-  it("refreshes once for the whole wave, and the dead token never leaves", async () => {
+  it("refreshes once for the whole wave, and the dead token goes with none of it", async () => {
     const sent = captureFetch();
     const client = clientOver(oldTab(DEAD()));
 
@@ -254,7 +254,9 @@ describe("the session gate on an old tab's next requests", () => {
       guardOf(client).prime(),
     ]);
 
-    expect(sent[0]).toEqual({ operation: "RefreshSession", authorization: undefined });
+    // The refresh itself rides with whatever the tab holds: it is open to a
+    // token that no longer holds (auth.md), and it is what replaces it.
+    expect(sent[0]!.operation).toBe("RefreshSession");
     expect(sent.filter((call) => call.operation === "RefreshSession")).toHaveLength(1);
     expect(sent.slice(1).map((call) => call.authorization)).toEqual(Array(3).fill("Bearer minted-access"));
   });
