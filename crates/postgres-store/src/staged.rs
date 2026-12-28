@@ -1988,6 +1988,12 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// sealed, sealed but never sent, a held approval never relayed, and an
 /// approved empty payload, which carries nothing a landing would need.
 ///
+/// The delete waits for a removal by CoGra, which archives what an author
+/// signed before it takes it: the acts of a piece whose order is open
+/// ([`crate::content_removal`]) and every write of an account whose
+/// deletion CoGra claimed and has not finished stay until the run is over.
+/// No run waits for a row to be deleted, so none of them stays for good.
+///
 /// That last delete can take a row whose send is still open; nothing rests
 /// on the send being closed: the only write whose approval left that
 /// expires is one behind a dead dependency, which the host can never order,
@@ -2069,7 +2075,19 @@ pub async fn reap_expired_in(
          WHERE state = 'expired' AND expired_epoch + $2 <= $1
            AND kept_at IS NULL
            AND NOT ((approved_at IS NOT NULL OR approval_sends_open > 0)
-                    AND (payload IS NULL OR length(payload) > 0))",
+                    AND (payload IS NULL OR length(payload) > 0))
+           AND NOT EXISTS (
+               SELECT 1 FROM content_removals r
+               WHERE r.finished_at IS NULL AND r.author_id = staged_writes.actor_id
+                 AND r.node_id = staged_writes.target
+                 AND staged_writes.family =
+                     CASE r.kind WHEN 'post' THEN 'publish' ELSE 'review' END)
+           AND NOT EXISTS (
+               SELECT 1 FROM auth_account_deletions d
+               JOIN actors a ON a.id = d.user_id
+               WHERE d.user_id = staged_writes.actor_id
+                 AND d.cause IS NOT NULL AND d.executed_at IS NOT NULL
+                 AND a.handle <> 'redacted-user-' || a.id::text)",
         current_epoch,
         gc_after_epochs,
     )
