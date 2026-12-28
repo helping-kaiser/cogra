@@ -4301,6 +4301,8 @@ not the storage — a bundle summing to `2.4` on valence folds to
 `1.0`, and the `2.4` is what a walk back to zero actually walks.
 Severance is priced off it: `severanceCost` is
 `⌈max(|Σ_d|, |Σ_i|)⌉`, which the folded pair alone cannot yield.
+The raw sums count what a walk-back nets, which can be more than
+what is shown ("Two counts", below).
 Clients recompute the landing the same way, folding `raw + pick`
 locally under the drag so the pad answers with no round trip
 ([stance-control.md "Two numbers, never one"](../../design/guidelines/stance-control.md#two-numbers-never-one)); `projected` gives a caller the same
@@ -4329,17 +4331,34 @@ reading it beside `recordCount` and `severed`.
 
 The field is `viewerStance(pick: StancePickInput, includePending:
 Boolean! = true)` on every stance-able node. `includePending`
-carries the same meaning and default as the content listings: the
-reader chooses the **L1 view** — only what has landed — or the
-**L2 view**, which also counts the viewer's own acts in flight
-from the approval onward. An act that is only pre-signed, or whose
-approval was refused, is in neither view; one sent and not yet
-confirmed (`APPROVAL_UNCONFIRMED`) is in the L2 view, and a pick
-carried with an application is in it from staging. Severance
-computes its batch against the L2 view, so approving it and
-refetching reads `(0, 0)` at once rather than an epoch later. The faces at one depth of a
-document share one batch, a constant number of reads whatever the
-page's size.
+chooses the **L1 view** — only what has landed — or the
+**L2 view**, the default, which also counts the viewer's own acts
+in flight. The faces at one depth of a document share one batch, a
+constant number of reads whatever the page's size.
+
+**Two counts.** In the L2 view a bundle serves two counts of the
+viewer's acts in flight, and they differ while an act is signed
+once and not approved:
+
+- **What is shown** — `pDirected`, `pInterest`, `recordCount`,
+  `inert`, `severed` and `projected` — counts an act from its
+  approval. An act that is only pre-signed, or whose approval was
+  refused, is not shown; one sent and not yet confirmed
+  (`APPROVAL_UNCONFIRMED`) is, and a pick carried with an
+  application is from staging.
+- **What a walk-back nets** — `rawPDirected`, `rawPInterest` and
+  `severanceCost` — counts an act from its first signature, since
+  an act signed once can still be approved and land.
+
+`prepareSeverance` computes its batch and its refusal from the
+second count, so the raw sums and the cost are exactly what it
+stages, and a second walk-back of what a first one already nets is
+refused while the first is only signed once. The raw sums are
+therefore never what is shown: `rawPDirected` can differ from
+`pDirected` by an act not approved yet, not only by the clip. Once
+a walk-back and everything it nets are approved, refetching reads
+`(0, 0)` at once rather than an epoch later. In the L1 view both
+counts are the landed one.
 
 **The borrowed view's stance.** `borrowedStance: BorrowedStance`
 sits beside `viewerStance` on every stance-able node and serves a
@@ -4369,10 +4388,11 @@ null for every other viewer and for no session. It is the Publish
 sibling of `viewerStance`, with the difference that makes it
 necessary: `viewerStance` excludes payload-marked records, and
 every Publish is payload-marked, so the authoring bundle is
-invisible to it. `includePending` carries the same meaning and
-default as on `viewerStance`: the L1 view folds only what has
-landed, the L2 view also counts the viewer's own Publish acts in
-flight from the pre-commitment onward.
+invisible to it. `includePending` defaults to true and chooses
+between the L1 view, which folds only what has landed, and the L2
+view, which also counts the viewer's own Publish acts in flight.
+They count from the pre-commitment onward, where the post itself
+starts being served, not from the approval as a shown stance does.
 
 ### Content authoring
 

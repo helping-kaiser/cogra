@@ -634,8 +634,9 @@ auth step; auth's involvement ends at landing.
 The prompt derives from the graph, not from client state: the
 viewer-only `User.hasReciprocated` field is true iff the joiner's
 reciprocal Opinion exists — confirmed in the record mirror, or in
-flight as one of the viewer's signed staged writes; a prepare nobody
-has signed is not in flight. The confirmed check
+flight as one of the viewer's staged writes, from its approval on; a
+prepare nobody has signed and one only pre-signed do not count, and one
+carried with the application does. The confirmed check
 latches: once the mirror shows the Opinion, `reciprocated_at` is
 set on the landed application row and the mirror is not queried
 again. The latch is a derived cache that cannot diverge — the
@@ -658,7 +659,7 @@ parameter zero); a member whose Opinions are all inert keeps the
 view, since a feed rooted in them ranks nothing. It latches
 `first_opinion_at` on the landed application row once the mirror
 shows that live Opinion, and an in-flight one ends the borrowing
-without latching.
+from its approval, without latching.
 
 **Reads may repair, never decide.** The poll's re-staging and the
 reciprocation and first-opinion latches are writes inside query
