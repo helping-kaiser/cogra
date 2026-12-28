@@ -22,8 +22,9 @@ use tracing_subscriber::EnvFilter;
 /// The session-signing key (auth.md "Access token"): from
 /// `SESSION_SIGNING_SEED` (32 bytes, hex). A release build refuses to
 /// start without it ([`api::boot::session_seed_required`]). Absent in a
-/// dev build, an ephemeral key is generated — sessions then die with the
-/// process, which is loud enough to notice and harmless locally.
+/// dev build, an ephemeral key is generated — every restart then makes the
+/// access tokens already issued unusable (sessions stay and refresh),
+/// which is harmless locally.
 fn auth_config() -> anyhow::Result<AuthConfig> {
     match std::env::var("SESSION_SIGNING_SEED") {
         Ok(hex_seed) => {
@@ -35,13 +36,14 @@ fn auth_config() -> anyhow::Result<AuthConfig> {
             Ok(AuthConfig::from_seed(seed)?)
         }
         Err(_) if api::boot::session_seed_required() => anyhow::bail!(
-            "SESSION_SIGNING_SEED must be set in a release build: an ephemeral key would sign \
-             every session out at each restart"
+            "SESSION_SIGNING_SEED must be set in a release build: an ephemeral key would make \
+             every issued access token unusable and restart the address rate limits at each \
+             restart"
         ),
         Err(_) => {
             tracing::warn!(
                 "SESSION_SIGNING_SEED not set; using an ephemeral session key — \
-                 sessions will not survive a restart"
+                 access tokens will not survive a restart (sessions stay and refresh)"
             );
             Ok(AuthConfig::ephemeral()?)
         }
