@@ -151,12 +151,12 @@ internal class ProfileChangeSigning(
         val expected = Expectation(listOf(profileUpdate(profileExpectation(profileId, sent, ledger))))
         val signing = deps.head.begin()
         val ids = prepared.map { it.id }
-        val results = try {
-            if (signedOnce) {
-                deps.signer.signAgain(ids, expected)
-            } else {
-                deps.signer.sign(prepared, expected).also { signedOnce = true }
-            }
+        val again = suspend { deps.signer.signAgain(ids, expected) }
+        val outcome = try {
+            val results = if (signedOnce) again() else deps.signer.sign(prepared, expected).also { signedOnce = true }
+            val lostBefore = unheard || answerLost
+            answerLost = answerLost || results.lostAnAnswer()
+            deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing, again.takeIf { unheard })
         } catch (_: NoActorKeyException) {
             // The key went between the press and the signing: nothing was signed now, and a
             // first signing that may land is still asked after. The key is the session's to
@@ -167,9 +167,7 @@ internal class ProfileChangeSigning(
                 ProfileChangeOutcome.KeyAbsent
             }
         }
-        val lostBefore = unheard || answerLost
-        answerLost = answerLost || results.lostAnAnswer()
-        return concluded(deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing), signing, deps)
+        return concluded(outcome, signing, deps)
     }
 
     /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */

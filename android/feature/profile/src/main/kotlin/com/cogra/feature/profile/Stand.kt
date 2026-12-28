@@ -96,12 +96,17 @@ internal class AttemptReading(
  * (NetworkError.md:11, :15-:17).
  * Signed out, or another account active by the time it answered ([pressing]): what
  * was heard may be a guest's answer, so only a taken change is worded.
+ *
+ * Over no word back a Retry that lost an answer and then reads that nothing was taken
+ * asks the same signing again, in the same press (NetworkError.md:21): [askAgain],
+ * null for any other press, and once only.
  */
 internal suspend fun WriteRepository.whatBecameOf(
     ids: List<String>,
     results: List<WriteResult>,
     lostBefore: Boolean,
     pressing: StillPressing,
+    askAgain: (suspend () -> List<WriteResult>)? = null,
 ): ProfileChangeOutcome {
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
     if (!pressing.holds()) return ProfileChangeOutcome.NoWordBack
@@ -114,7 +119,8 @@ internal suspend fun WriteRepository.whatBecameOf(
         // The read got no answer either: this device cannot know the approval did not leave.
         Stand.Unheard, Stand.Unread -> ProfileChangeOutcome.NoWordBack
         Stand.Gone -> ProfileChangeOutcome.Expired
-        Stand.NotTaken -> answered
+        Stand.NotTaken ->
+            if (askAgain == null || !silent) answered else whatBecameOf(ids, askAgain(), lostBefore = true, pressing)
     }
 }
 

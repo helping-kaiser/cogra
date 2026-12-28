@@ -149,23 +149,26 @@ internal class AvatarChangeSigning(
         progress: ProfileChangeProgress,
     ): ProfileChangeOutcome {
         // Another account's press asks nothing of it, and the line stands.
-        if (!pressing.holds() || again?.owns(held) != true) return ProfileChangeOutcome.NoWordBack
+        val memory = again?.takeIf { pressing.holds() && it.owns(held) } ?: return ProfileChangeOutcome.NoWordBack
         progress.staged(held.attempt.writes, held.kept)
         val expected = held.kept.expectation() ?: return ProfileChangeOutcome.NoWordBack
         val picture = held.picture() ?: return ProfileChangeOutcome.NoWordBack
         val signing = deps.head.begin()
         val ids = held.attempt.writes
-        val results = try {
-            if (deps.identity.actorSeed() == null) null else deps.signer.signAgain(ids, expected)
+        val askAgain = suspend { deps.signer.signAgain(ids, expected) }
+        val answered = try {
+            if (deps.identity.actorSeed() == null) {
+                null
+            } else {
+                val results = askAgain()
+                memory.lostBefore(results)
+                deps.stagedWrites.whatBecameOf(ids, results, lostBefore = true, pressing, askAgain)
+            }
         } catch (_: NoActorKeyException) {
             null
         }
         // The key gone, the server is asked all the same: its notice only once a signing is owed.
-        val outcome = if (results == null) {
-            deps.stagedWrites.askedWithoutTheKey(ids, pressing)
-        } else {
-            deps.stagedWrites.whatBecameOf(ids, results, lostBefore = true, pressing)
-        }
+        val outcome = answered ?: deps.stagedWrites.askedWithoutTheKey(ids, pressing)
         return concluded(outcome, signing, picture, held.attempt.node)
     }
 
