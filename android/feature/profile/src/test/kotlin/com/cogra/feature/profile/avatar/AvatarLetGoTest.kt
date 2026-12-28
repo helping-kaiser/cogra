@@ -111,7 +111,7 @@ class AvatarLetGoTest : AvatarFlowHarness() {
 
     @Test
     fun theBugNoticesNotNowLetsGoOfWhatTheSealStaged() = runTest(dispatcher) {
-        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no")))
+        submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.UNKNOWN, "no")))
         val vm = pressed()
         assertThat(vm.faultName).isEqualTo("Bug")
         assertThat(identity.handshakes).containsKey("w1")

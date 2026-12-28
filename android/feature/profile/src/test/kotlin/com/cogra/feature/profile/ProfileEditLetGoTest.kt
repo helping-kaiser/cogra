@@ -94,7 +94,7 @@ class ProfileEditLetGoTest : ProfileEditHarness() {
 
     @Test
     fun theBugNoticesNotNowLetsGoOfWhatTheSealStaged() = runTest(dispatcher) {
-        writes.submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no")))
+        writes.submitOutcome = Outcome.Refused(listOf(UserError(ErrorCode.UNKNOWN, "no")))
         val vm = pressed()
         assertThat(vm.faultName).isEqualTo("Bug")
         assertThat(identity.handshakes).containsKey("w1")
