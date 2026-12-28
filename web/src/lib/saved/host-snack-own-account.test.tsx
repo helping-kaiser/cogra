@@ -32,17 +32,6 @@ beforeEach(() => {
   sent = [];
 });
 
-const bookmark = () =>
-  HttpResponse.json({
-    data: {
-      setBookmark: {
-        __typename: "SetBookmarkPayload",
-        bookmark: { __typename: "BookmarkEdge", cursor: "c", bookmarkedAt: KEPT },
-        userErrors: [],
-      },
-    },
-  });
-
 const server = startMswServer(
   gqlLink.mutation("RefreshSession", ({ variables }) => {
     const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
@@ -84,7 +73,15 @@ const server = startMswServer(
   }),
   gqlLink.mutation("SetBookmark", () => {
     sent.push("keep");
-    return bookmark();
+    return HttpResponse.json({
+      data: {
+        setBookmark: {
+          __typename: "SetBookmarkPayload",
+          bookmark: { __typename: "BookmarkEdge", cursor: "c", bookmarkedAt: KEPT },
+          userErrors: [],
+        },
+      },
+    });
   }),
   gqlLink.mutation("RemoveBookmark", () => {
     sent.push("drop");
