@@ -78,22 +78,22 @@ WHEN press Retry or a dialog's confirm GIVEN another screen is still signing the
 
 ALWAYS a Walk it all back? owed after the pad was closed opens over the row the pad was opened from, as SeveranceConfirm.md has it (jakob 2026-12-28, answers 142, L)
 
-WHEN the pad opens GIVEN an opinion, a walk-back or a vouch of the reader toward the same target was signed once on this device and its approval never left -> feed.card.actionRow.stance.pad.halfSigned stands where the landing line and the commit row stand AND it reads Your last opinion here didn't finish signing. Sign it or drop it first., walk-back or vouch in opinion's place as the act was one, AND feed.card.actionRow.stance.pad.dropIt and feed.card.actionRow.stance.pad.signIt stand under it AND NEVER a Set, a Cancel, a Walk it back or a Retry stands beside them (jakob 2026-12-28, answers 143)
+WHEN the pad opens GIVEN an opinion, a walk-back or a vouch of the reader toward the same target was signed once on this device and its approval never left -> feed.card.actionRow.stance.pad.unfinished stands where the landing line and the commit row stand AND it reads Your last opinion here didn't finish signing. Sign it or drop it first., walk-back or vouch in opinion's place as the act was one, AND feed.card.actionRow.stance.pad.drop, Drop it, and feed.card.actionRow.stance.pad.finish, Sign it, stand under it AND NEVER a Set, a Cancel, a Walk it back or a Retry stands beside them (jakob 2026-12-28, answers 143)
 
 ALWAYS no new opinion, walk-back or vouch toward a target is signed GIVEN an act of the reader toward it is half signed, its approval never sent; an act whose approval left and got no word back is not half signed, and it is never dropped (jakob 2026-12-28, answers 143)
 
-ALWAYS the notice wears the tertiary container, never the error colour and never the failure voice, GIVEN feed.card.actionRow.stance.pad.halfSigned stands
+ALWAYS the notice wears the tertiary container, never the error colour and never the failure voice, GIVEN feed.card.actionRow.stance.pad.unfinished stands
 
-WHEN drag on the pad field GIVEN feed.card.actionRow.stance.pad.halfSigned stands -> the pick moves AND the notice stays AND NEVER anything is signed
+WHEN drag on the pad field GIVEN feed.card.actionRow.stance.pad.unfinished stands -> the pick moves AND the notice stays AND NEVER anything is signed
 
-WHEN press feed.card.actionRow.stance.pad.signIt -> the half-signed act's own signing is asked again, as didntSign.unsigned.retry asks it, a fresh one only when nothing of the first try is alive on the server, AND its wait, its failure and its landing read as the pad's own do AND NEVER the pad's pick is signed in its place (jakob 2026-12-28, answers 143)
+WHEN press feed.card.actionRow.stance.pad.finish -> the half-signed act's own signing is asked again, as didntSign.unsigned.retry asks it, a fresh one only when nothing of the first try is alive on the server, AND its wait, its failure and its landing read as the pad's own do AND NEVER the pad's pick is signed in its place (jakob 2026-12-28, answers 143)
 
-WHEN press feed.card.actionRow.stance.pad.dropIt -> the half-signed act is dropped AND its row on DidntSign leaves AND the pad stands as the ordinary pad on the reader's standing opinion AND NEVER a snackbar or a dialog answers (jakob 2026-12-28, answers 143)
+WHEN press feed.card.actionRow.stance.pad.drop -> the half-signed act is dropped AND its row on DidntSign leaves AND the pad stands as the ordinary pad on the reader's standing opinion AND NEVER a snackbar or a dialog answers (jakob 2026-12-28, answers 143)
 
-WHEN press outside the pad, press the system's Back or press Escape GIVEN feed.card.actionRow.stance.pad.halfSigned stands -> the pad closes AND nothing is signed AND the half-signed act is neither signed nor dropped
+WHEN press outside the pad, press the system's Back or press Escape GIVEN feed.card.actionRow.stance.pad.unfinished stands -> the pad closes AND nothing is signed AND the half-signed act is neither signed nor dropped
 
-WHEN press and hold the anchor of a target that has a half-signed act of the reader -> the pad opens with feed.card.actionRow.stance.pad.halfSigned AND NEVER anything is signed (jakob 2026-12-28, answers 143)
+WHEN press and hold the anchor of a target that has a half-signed act of the reader -> the pad opens with feed.card.actionRow.stance.pad.unfinished AND NEVER anything is signed (jakob 2026-12-28, answers 143)
 
-WHEN a changed pick or Walk it back lets the failed pick go on the pad still open after its failure -> the device drops the failed pick's staged signing AND NEVER feed.card.actionRow.stance.pad.halfSigned stands for it (jakob 2026-12-28, answers 143)
+WHEN a changed pick or Walk it back lets the failed pick go on the pad still open after its failure -> the device drops the failed pick's staged signing AND NEVER feed.card.actionRow.stance.pad.unfinished stands for it (jakob 2026-12-28, answers 143)
 
 ALWAYS an edit and a profile change are never held by a half-signed act (jakob 2026-12-28, answers 143)

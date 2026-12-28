@@ -102,7 +102,7 @@
 
    REGISTERED under its own `didntSign` prefix: `header`, one `unsigned` row
    per act keyed by its place on the page, newest first, its `mark`, `name`,
-   `kind`, `state`, `retry`, `edit` and `dropIt`, and `empty`. A row's body that opens
+   `kind`, `state`, `retry`, `edit` and `drop`, and `empty`. A row's body that opens
    something is a button that adds no name, `StagedReference`'s pressable
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
@@ -226,7 +226,7 @@ function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, re
         body
       )}
       {dropIt && (
-        <InlineAction size="sm" onClick={() => {}} node="dropIt">
+        <InlineAction size="sm" onClick={() => {}} node="drop">
           Drop it
         </InlineAction>
       )}

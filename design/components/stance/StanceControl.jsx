@@ -1107,16 +1107,16 @@ export function StanceControl({
                 ordinary pad again. */}
             {padHalfSigned && (
               <>
-                <NoticeBand node={node && "halfSigned"}>
+                <NoticeBand node={node && "unfinished"}>
                   <span style={{ display: "block", fontSize: "var(--text-body-medium)", lineHeight: "var(--text-body-medium--line-height)", fontWeight: "var(--text-body-medium--font-weight)", letterSpacing: "var(--text-body-medium--letter-spacing)" }}>
                     {padHalfSigned}
                   </span>
                 </NoticeBand>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-2)", whiteSpace: "nowrap" }}>
-                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "text", size: "sm" })} data-node={node && "dropIt"}>
+                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "text", size: "sm" })} data-node={node && "drop"}>
                     Drop it
                   </button>
-                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "primary", size: "sm" })} data-node={node && "signIt"}>
+                  <button type="button" onClick={() => {}} className={BUTTON_CLASS} style={buttonStyle({ variant: "primary", size: "sm" })} data-node={node && "finish"}>
                     Sign it
                   </button>
                 </div>
