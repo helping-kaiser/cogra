@@ -38,7 +38,7 @@
    A POST'S ROW OPENS ITS DRAFT, which stays on the device as it always did:
    the row's body is the door, `StagedReference`'s pressable form, and
    `Retry` stays its own control. A reply and an edit keep no draft, so
-   `Retry` is their way back, or `Edit` where `Retry` cannot help.
+   `Retry` is their way back.
 
    A POST REFUSED FOR A CITATION OR TAG AFTER ITS SEAL WAS CLOSED (jakob
    2026-12-11, A3, "as rec"): its row reads `A citation or tag was refused.
@@ -64,14 +64,6 @@
    the profile, the tag's page, the comment in its thread, the doors the
    profile's activity uses (jakob 2026-12-11).
 
-   AN EDIT OR A REPLY THAT `Retry` CANNOT HELP (jakob 2026-12-28, M: "the line
-   schould have a button "edit" to let you open it instead of the "retry"
-   that just lets you try to resend"): a picture the server refused, a refused
-   tag or citation, a count that is no longer the count pressed on. The row
-   reads what the open screen would have said, and `Edit` stands in `Retry`'s
-   place and shape; it opens the edit or the reply again with its changes kept
-   and the refusal standing. The row's body opens nothing.
-
    THE `rows` CHIP DRAWS THE PAGE'S STATES: `several` kinds at once, newest
    first, the kept picks' batch its oldest row (round 82: it takes the sixth
    place the closed application left, so the sixth row's registered key
@@ -86,20 +78,20 @@
    `vouch` left behind a taken approval, its kind `Vouch`; a `walk-back`
    that did not sign, its kind `Walk-back` (round 87); a post whose upload
    the server stopped with its limit after `Close`, `upload-limited` (round
-   88); the rows no `Retry` can help, `edit` (round 90); and
+   88); and
    `empty`, the page once its last row left, `Nothing here yet.` with the back
    arrow its way out.
 
    REGISTERED under its own `didntSign` prefix: `header`, one `unsigned` row
    per act keyed by its place on the page, newest first, its `mark`, `name`,
-   `kind`, `state`, `retry` and `edit`, and `empty`. A row's body that opens
+   `kind`, `state` and `retry`, and `empty`. A row's body that opens
    something is a button that adds no name, `StagedReference`'s pressable
    form, so the row's parts keep one path in every state. */
 export const NODE = "didntSign";
 export const PROPS = {
-  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "upload-limited", "edit", "empty"], default: "several" },
+  rows: { editor: "enum", options: ["several", "one", "kept", "picture", "citation-or-tag", "retrying", "failed-again", "no-word-back", "stream-hold", "vouch", "walk-back", "upload-limited", "empty"], default: "several" },
 };
-export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", uploadLimitedShown: this.props.rows === "upload-limited" ? "flex" : "none", editShown: this.props.rows === "edit" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
+export const VALS = `severalShown: this.props.rows === "several" ? "flex" : "none", oneShown: this.props.rows === "one" ? "flex" : "none", keptShown: this.props.rows === "kept" ? "flex" : "none", pictureShown: this.props.rows === "picture" ? "flex" : "none", citationOrTagShown: this.props.rows === "citation-or-tag" ? "flex" : "none",retryingShown: this.props.rows === "retrying" ? "flex" : "none", failedAgainShown: this.props.rows === "failed-again" ? "flex" : "none", noWordBackShown: this.props.rows === "no-word-back" ? "flex" : "none", streamHoldShown: this.props.rows === "stream-hold" ? "flex" : "none", vouchShown: this.props.rows === "vouch" ? "flex" : "none", walkBackShown: this.props.rows === "walk-back" ? "flex" : "none", uploadLimitedShown: this.props.rows === "upload-limited" ? "flex" : "none", emptyShown: this.props.rows === "empty" ? "flex" : "none"`;
 
 const DIDNT_SIGN_POST = { kind: "post", name: "Salt maps of the coast road", sub: "Post · now", src: "post-photo.jpg", opens: true };
 const DIDNT_SIGN_PROFILE = { kind: "person", name: SOL.displayName, sub: "Profile change · 35m" };
@@ -126,15 +118,6 @@ const DIDNT_SIGN_STREAM_HOLD = { kind: "post", name: MIRA_CLIP_POST.title, sub: 
    opinion. Its mark and name are the target of the opinion it walks back,
    here `SeveranceConfirm`'s post, as an opinion's row wears a post. */
 const DIDNT_SIGN_WALK_BACK = { kind: "post", name: ADA_POST.title, sub: "Walk-back · 5m", src: ADA_POST.media[0].src };
-/* THE ROWS NO `Retry` CAN HELP (jakob 2026-12-28, M), one per cause, newest
-   first: a reply whose picture the server refused, a post's edit whose count
-   changed, and a comment's edit whose tag never landed, named by the edit's
-   own first words. Each line is the open screen's own. */
-const DIDNT_SIGN_EDIT = [
-  { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m", state: { tone: "failure", text: "One picture didn't upload." } },
-  { kind: "post", name: "Tide pools after the storm", sub: "Edit · 5m", state: { tone: "failure", text: "The count changed while you were editing — check it, then sign again." } },
-  { kind: "comment", name: "The glovebox camera earns its keep. This is the print from 2019 that almost catches it.", sub: "Edit · 12m", state: { tone: "failure", text: "This tag didn't land." } },
-].map((row) => ({ ...row, retry: false, edit: true }));
 const DIDNT_SIGN_ROWS = [
   DIDNT_SIGN_POST,
   { kind: "comment", name: "I have a print from 2019 that almost catches it.", sub: "Comment · 2m" },
@@ -164,7 +147,7 @@ function DidntSignState({ state }) {
   );
 }
 
-function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, retry = true, edit = false, nodeKey }) {
+function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, retry = true, nodeKey }) {
   const mark =
     kind === "opinions" ? (
       <span
@@ -214,11 +197,6 @@ function DidntSignRow({ kind, name, markName, sub, src, opens = false, state, re
           Retry
         </InlineAction>
       )}
-      {edit && (
-        <InlineAction size="sm" onClick={() => {}} node="edit">
-          Edit
-        </InlineAction>
-      )}
     </div>
   );
 }
@@ -252,7 +230,6 @@ export function Screen() {
         <DidntSignList value="vouch" hole="vouchShown" rows={[DIDNT_SIGN_VOUCH]} />
         <DidntSignList value="walk-back" hole="walkBackShown" rows={[DIDNT_SIGN_WALK_BACK]} />
         <DidntSignList value="upload-limited" hole="uploadLimitedShown" rows={[{ ...DIDNT_SIGN_POST, state: { tone: "failure", text: "Limit reached for now." } }]} />
-        <DidntSignList value="edit" hole="editShown" rows={DIDNT_SIGN_EDIT} />
         <div style={{ display: "{{emptyShown}}", flexDirection: "column" }} data-node-chip="rows" data-node-key="empty">
           <EmptyState title="Nothing here yet." node="empty" />
         </div>
