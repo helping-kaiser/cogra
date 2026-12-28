@@ -20,6 +20,7 @@ label.
 | `test:integration:a-dependency-whose-approval-left-cascades-nothing`                  | a_dependency_whose_approval_left_cascades_nothing                  |
 | `test:integration:a-dirty-walk-back-reads-severed-across-both-halves`                 | a_dirty_walk_back_reads_severed_across_both_halves                 |
 | `test:integration:a-duplicate-component-version-is-already-published`                 | a_duplicate_component_version_is_already_published                 |
+| `test:integration:a-first-opinion-is-live-from-its-approval`                          | a_first_opinion_is_live_from_its_approval                          |
 | `test:integration:a-follow-is-held-from-its-approval`                                 | a_follow_is_held_from_its_approval                                 |
 | `test:integration:a-handle-word-match-reads-through-its-index`                        | a_handle_word_match_reads_through_its_index                        |
 | `test:integration:a-held-approval-leaves-its-hold-at-its-send`                        | a_held_approval_leaves_its_hold_at_its_send                        |

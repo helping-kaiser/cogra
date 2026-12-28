@@ -1304,12 +1304,13 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
     );
 }
 
-/// A staged write answers only once its author signed it — pre-signed, or
-/// carried to sign with the vouch-in batch — for its own actor at its own
-/// target; a prepare nobody signed is no act in flight, and once expired a
-/// signed one is a tombstone and answers no longer.
+/// A staged write answers only once its author approved it, or while it is
+/// carried to sign with the vouch-in batch, for its own actor at its own
+/// target; a prepare nobody signed and one only pre-signed are no signed
+/// act, and once expired an approved one is a tombstone and answers no
+/// longer.
 ///
-/// A staged write answers only once signed or carried, only for its own actor at its own target, and never once expired.
+/// A staged write answers only once approved or carried, only for its own actor at its own target, and never once expired.
 /// ´claim:staged:a-signed-write-answers-only-for-its-author-at-its-target´
 #[sqlx::test(migrations = "../../migrations")]
 async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool) {
@@ -1332,6 +1333,14 @@ async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool
     staged::record_pre_signed(&pool, id, &pre_parts())
         .await
         .expect("pre-sign");
+    assert!(
+        !signed(actor_id, "prof:bob").await,
+        "one of the two signatures is no approval"
+    );
+    staged::record_sealed(&pool, id, &sealed_act(&proposal("alice", 0)))
+        .await
+        .expect("seals");
+    staged::record_relaying(&pool, id).await.expect("relays");
     assert!(signed(actor_id, "prof:bob").await);
     assert!(!signed(actor_id, "prof:carol").await);
     assert!(!signed(other_id, "prof:bob").await);
