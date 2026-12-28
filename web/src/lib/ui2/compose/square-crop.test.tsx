@@ -365,6 +365,10 @@ describe("a change of the column's width", () => {
 
 describe("Home", () => {
   it("centres a picture whose fill is exactly 1, and settles", () => {
+    // React only warns of updates without end, and the test would never return.
+    vi.spyOn(console, "error").mockImplementation((message: unknown) => {
+      throw new Error(String(message));
+    });
     const calls = open({ pictures: [picture("exact")] });
     fireEvent.change(slider(), { target: { value: "2" } });
     arrow("ArrowRight", true);
