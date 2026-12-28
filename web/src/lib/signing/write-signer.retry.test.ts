@@ -1112,13 +1112,18 @@ describe("Retry after a parked signing, then Resume", () => {
     const keyModule = await import("@/lib/crypto/actor-key");
     const hashingModule = await import("@/lib/crypto/hashing");
     const pageCarried = carriedModule.createCarriedExpectationStore({ activeAccountId: () => "acct-1" });
+    // Its own client too: a shared cache would hand this page what the other one read.
+    const pageClient = new ApolloClient({
+      cache: new InMemoryCache(),
+      link: new HttpLink({ uri: "http://localhost/graphql" }),
+    });
     return {
       ActorKey: keyModule.ActorKey,
       CryptoUnavailableError: hashingModule.CryptoUnavailableError,
       carried: pageCarried,
       signer: (over: SignerOver = {}) =>
         signerModule.createWriteSigner({
-          client,
+          client: pageClient,
           guard: over.guard ?? passthroughGuard,
           store: storeModule.createIdentityStore({ activeAccountId: () => "acct-1" }),
           carried: pageCarried,
