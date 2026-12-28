@@ -852,9 +852,10 @@ Lifecycle rules, driven off the ingestion pass:
 
 - **Promotion matches by act identifier.** Every epoch's ingestion
   marks the staged writes whose records landed, in the transaction
-  that writes the epoch to the mirror and moves the cursor, so an
-  act counts either as in flight or as landed, never as both. Every
-  pass also marks any other staged write whose act the mirror holds,
+  that writes the epoch to the mirror and moves the cursor, so no
+  act stands as both in flight and landed. A read that takes the
+  mirror and the staged rows in two statements can miss an act whose
+  epoch commits between them. Every pass also marks any other staged write whose act the mirror holds,
   whatever its epoch. The mirror governs: a record landing after its
   staged write expired still promotes, and one landing after a
   redaction reaped its payload lands reduced, before the reap or past
