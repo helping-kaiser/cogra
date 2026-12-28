@@ -214,7 +214,7 @@ export function SettingsView({
     setAccountFilterLevel(answer.preferences?.contentFilteringSeverityLevel ?? null);
   });
   /** The don't-remember switch: null until this account's own answer. */
-  const [forget, changeForget] = useOwnFact(
+  const [forget, , layForget] = useOwnFact(
     useCallback(() => store.isEphemeral().catch(() => false), [store]),
   );
   // THE PAGE'S ONE SNACKBAR: the page's own confirmations, and the unhide's
@@ -477,18 +477,24 @@ export function SettingsView({
   const [forgetRefused, setForgetRefused] = useOwnFailure<true>();
 
   const onForget = async () => {
-    // The account's own choice is still being read: there is nothing to turn.
-    const press = forget === null ? null : pressedRow();
+    const press = pressedRow();
     if (press === null || press.by === null) return;
     const turn = ++forgetPress.current;
-    const next = !forget;
-    changeForget(press.by, () => next);
+    // Pressed before the account's own choice was read, it turns that choice
+    // and no other's, once read.
+    let chosen = forget;
+    if (chosen === null) {
+      chosen = await store.isEphemeral().catch(() => false);
+      if (turn !== forgetPress.current || !press.mine()) return;
+    }
+    const next = !chosen;
+    layForget(press.by, next);
     setForgetRefused(press.by, null);
     try {
       // The store writes to the account active at the call, just checked.
       await store.setEphemeral(next);
     } catch {
-      changeForget(press.by, () => !next);
+      layForget(press.by, !next);
       return;
     }
     // The switch flips with no dialog and never waits on the network
@@ -511,14 +517,14 @@ export function SettingsView({
     // REFUSED (Settings.md:183): the switch goes back, unless the reader has
     // moved on since (`forgetPress`) or another account is the active one.
     if (turn !== forgetPress.current || !press.mine()) return;
-    changeForget(press.by, () => false);
+    layForget(press.by, false);
     setForgetRefused(press.by, true);
     try {
       await store.setEphemeral(false);
     } catch {
       // Still flagged, so the switch reads on.
       if (turn !== forgetPress.current) return;
-      changeForget(press.by, () => true);
+      layForget(press.by, true);
       setForgetRefused(press.by, null);
     }
   };

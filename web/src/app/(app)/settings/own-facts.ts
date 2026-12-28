@@ -6,23 +6,29 @@
 // anything its press may decide on. So each fact is kept with its account,
 // reads as not known under any other, and is asked for again at the change.
 
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 
 /**
  * One fact of the active account: null until its own answer, or while `read`
  * had none to give. `read` is stable and settles on every fault. `landed` hears
- * each answer. The second value changes the fact, where it is still that
- * account's.
+ * each answer. `change` turns the fact where it is still that account's;
+ * `lay` says it outright, and a read of that account still out no longer does.
  */
 export function useOwnFact<T>(
   read: () => Promise<T | null>,
   landed?: (account: string, value: T | null) => void,
-): [T | null, (account: string | null, change: (value: T) => T) => void] {
+): [
+  fact: T | null,
+  change: (account: string | null, next: (value: T) => T) => void,
+  lay: (account: string, value: T) => void,
+] {
   const tokens = useTokenStore();
   const account = useActiveAccountId();
   const [fact, setFact] = useState<{ readonly account: string; readonly value: T } | null>(null);
+  /** The account a fact was laid for since the read now out began. */
+  const laid = useRef<string | null>(null);
   const onLanded = useEffectEvent((by: string, value: T | null) => landed?.(by, value));
 
   useEffect(() => {
@@ -31,9 +37,10 @@ export function useOwnFact<T>(
     const own = () => tokens.activeAccountId() === account;
     if (account === null || !own()) return;
     let live = true;
+    laid.current = null;
     void read().then((value) => {
       if (!live || !own()) return;
-      if (value !== null) setFact({ account, value });
+      if (value !== null && laid.current !== account) setFact({ account, value });
       onLanded(account, value);
     });
     return () => {
@@ -47,5 +54,15 @@ export function useOwnFact<T>(
     );
   }, []);
 
-  return [fact !== null && fact.account === account ? fact.value : null, change];
+  const lay = useCallback(
+    (by: string, value: T) => {
+      // Said late, under another account: that one's fact stands.
+      if (tokens.activeAccountId() !== by) return change(by, () => value);
+      laid.current = by;
+      setFact({ account: by, value });
+    },
+    [change, tokens],
+  );
+
+  return [fact !== null && fact.account === account ? fact.value : null, change, lay];
 }

@@ -319,6 +319,7 @@ describe("a device lock is issued as the account whose slot it goes into, or not
     const browser = await openSettings();
     click("settings.leaving.leave");
     await screen.findByTestId("settings.dialog.lock");
+    await settle();
     return browser;
   }
 
@@ -595,6 +596,30 @@ describe("Settings reads its facts again when the account changes, and decides o
     bothStand(browser);
     await act(async () => answer());
     expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+  });
+
+  it("a forget press before the next account's own choice is read turns that choice, not the first's", async () => {
+    const browser = await openSettings({ [A]: { forget: false }, [B]: { forget: true } });
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    browser.store.isEphemeral.mockImplementation(async () => {
+      await read;
+      return browser.own[B].isEphemeral();
+    });
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.forget");
+    await settle();
+    expect(browser.store.setEphemeral).not.toHaveBeenCalled();
+    await act(async () => answer());
+    await settle();
+    expect(browser.store.setEphemeral.mock.calls).toEqual([[false]]);
+    expect(await browser.own[B].isEphemeral()).toBe(false);
+    expect(await browser.own[A].isEphemeral()).toBe(false);
+    expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "false");
+    expect(operations()).not.toContain("IssueDeviceLock");
   });
 
   it("the ordinary frozen screen asks for the next account's key too", async () => {
