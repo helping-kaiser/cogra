@@ -78,22 +78,34 @@ impl RunError {
     fn class(&self) -> &'static str {
         match self {
             Self::Address(AddressError::Missing) => "the author has no address",
-            Self::Removal(RemovalError::Redaction(RedactionError::Unarchivable)) => {
-                "a payload fits no archive unit"
-            }
-            Self::Removal(RemovalError::Redaction(RedactionError::Boundary(_))) => "substrate",
-            Self::Removal(
-                RemovalError::Carried(_) | RemovalError::Redaction(RedactionError::Carried(_)),
-            ) => "an act is carried",
-            Self::Removal(
-                RemovalError::NotFound | RemovalError::NotAuthor | RemovalError::OutOfScope(_),
-            ) => "the piece is out of scope",
-            Self::Address(AddressError::Storage(_))
-            | Self::Removal(
-                RemovalError::Storage(_) | RemovalError::Redaction(RedactionError::Storage(_)),
-            )
-            | Self::Storage(_) => "storage",
+            Self::Address(AddressError::Storage(_)) | Self::Storage(_) => STORAGE,
+            Self::Removal(e) => removal_class(e),
         }
+    }
+}
+
+/// The class of a failure of the database.
+pub(crate) const STORAGE: &str = "storage";
+
+/// The class of a failed redaction, as the log names it.
+pub(crate) fn redaction_class(e: &RedactionError) -> &'static str {
+    match e {
+        RedactionError::Unarchivable => "a payload fits no archive unit",
+        RedactionError::Boundary(_) => "substrate",
+        RedactionError::Carried(_) => "an act is carried",
+        RedactionError::Storage(_) => STORAGE,
+    }
+}
+
+/// The class of a failed removal, as the log names it.
+pub(crate) fn removal_class(e: &RemovalError) -> &'static str {
+    match e {
+        RemovalError::Redaction(e) => redaction_class(e),
+        RemovalError::Carried(_) => "an act is carried",
+        RemovalError::NotFound | RemovalError::NotAuthor | RemovalError::OutOfScope(_) => {
+            "the piece is out of scope"
+        }
+        RemovalError::Storage(_) => STORAGE,
     }
 }
 
@@ -206,7 +218,7 @@ pub async fn executor_loop<B: L1Boundary>(
                 }
             }
             Err(_) => tracing::error!(
-                class = "storage",
+                class = STORAGE,
                 "the executor tick of CoGra's removals failed"
             ),
         }

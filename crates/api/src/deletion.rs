@@ -49,6 +49,7 @@ use uuid::Uuid;
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
 use crate::media::areas as media_areas;
+use crate::operator_removal::{STORAGE, redaction_class, removal_class};
 use crate::redaction::{self, Redacted, Redaction, RedactionError, Unsealed};
 use crate::removal::{self, RemovalError, Trigger};
 
@@ -72,6 +73,18 @@ pub enum ExecutionError {
     Removal(#[from] RemovalError),
     #[error("storage: {0}")]
     Storage(#[from] sqlx::Error),
+}
+
+impl ExecutionError {
+    /// The kind of failure, for the log. The error's own text can carry an
+    /// act or a row of the account, which no log line of a deletion names.
+    fn class(&self) -> &'static str {
+        match self {
+            Self::Redaction(e) => redaction_class(e),
+            Self::Removal(e) => removal_class(e),
+            Self::Storage(_) => STORAGE,
+        }
+    }
 }
 
 /// What one tick did.
@@ -109,7 +122,7 @@ pub async fn tick<B: L1Boundary>(
         match finish(boundary, pool, areas, &execution).await {
             Ok(_) => done.resumed.push(execution.user_id),
             Err(e) => {
-                tracing::error!(account = %execution.user_id, error = %e, "resuming an account deletion failed");
+                tracing::error!(class = e.class(), "resuming an account deletion failed");
                 done.failed.push(execution.user_id);
             }
         }
@@ -121,7 +134,10 @@ pub async fn tick<B: L1Boundary>(
         match finish(boundary, pool, areas, &execution).await {
             Ok(_) => done.executed.push(user_id),
             Err(e) => {
-                tracing::error!(account = %user_id, error = %e, "an account deletion stopped part-way; the next tick resumes it");
+                tracing::error!(
+                    class = e.class(),
+                    "an account deletion stopped part-way; the next tick resumes it"
+                );
                 done.failed.push(user_id);
             }
         }
@@ -242,7 +258,7 @@ pub async fn executor_loop<B: L1Boundary>(
                 failed = t.failed.len(),
                 "account deletions executed"
             ),
-            Err(e) => tracing::error!(error = %e, "the account-deletion executor tick failed"),
+            Err(_) => tracing::error!(class = STORAGE, "the account-deletion executor tick failed"),
         }
     }
 }
