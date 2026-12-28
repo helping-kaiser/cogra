@@ -312,7 +312,7 @@ class ExploreScreenTest {
 
     @Test
     fun `a failed read with nothing loaded says the house line with Retry`() {
-        // ExploreSearch.md:87 — the noun form, and NEVER the line says try again.
+        // ExploreSearch.md:89 — the noun form, and NEVER the line says try again.
         render(member.copy(query = "salt", failed = true))
         compose.onNodeWithText("Can't reach the server — results can't load right now.", useUnmergedTree = true)
             .assertExists()

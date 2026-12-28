@@ -11,9 +11,9 @@
 // settles; a new filter asks at once. Two refines in flight never cross: a
 // new ask cancels the last, and only the newest answer reaches the screen.
 // BETWEEN A KEYSTROKE AND ITS ANSWER the rows stay readable; only an ask still
-// unanswered after the loading ladder's 200ms shows `Loading…` (:55-57). A
+// unanswered after the loading ladder's 200ms shows `Loading…` (:81-83). A
 // failed refine keeps the rows under `Couldn't load more` with Retry; a failed
-// read with nothing loaded says the house line with Retry (:59-63).
+// read with nothing loaded says the house line with Retry (:87-91).
 //
 // NOTHING HERE MARKS ANYTHING SEEN (ExploreFilter.md:39): a result counts as
 // seen only once it is opened, on the surface it opens.
