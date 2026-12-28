@@ -305,13 +305,13 @@ async fn every_act_is_archived_as_removed_by_cogra(pool: PgPool) {
 }
 
 /// Readers see an edit from its author's signature on, before the host
-/// seals it. The whole post waits for the seal, and the edit is archived
-/// with the rest at the tick after it.
+/// seals it. It goes with the rest at the first tick, and the archive
+/// keeps it as the other kind of unit.
 ///
-/// A piece with an unsealed edit waits whole and is archived whole once the edit is sealed.
-/// ´claim:operator-removal:an-unsealed-edit-is-waited-for´
+/// An unsealed edit is archived as one and goes with its piece at once.
+/// ´claim:operator-removal:an-unsealed-edit-goes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_removal_by_cogra_waits_for_an_unsealed_edit(pool: PgPool) {
+async fn an_unsealed_edit_goes_with_its_piece_at_once(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     let sol = member(&rig, "sol").await;
     let p = post(&rig, &sol, "One.", &[]).await;
@@ -333,23 +333,15 @@ async fn a_removal_by_cogra_waits_for_an_unsealed_edit(pool: PgPool) {
         .expect("the words are on screen");
     let id = ordered(&rig, "post", &p, "legal").await;
 
-    let first = tick(&rig).await;
-    assert_eq!(first.waiting, [id], "{first:?}");
-    assert_eq!(run_of(&rig, id).await.1, None);
-    assert_eq!(readable_versions(&rig, id).await, 2, "the piece waits whole");
-    assert!(units_of(&rig, sol.id).await.is_empty());
-
-    api::relay::submit_pre_signed(
-        &StandInBoundary(rig.standin.clone()),
-        &rig.pool,
-        staged_id,
-        pre,
-    )
-    .await
-    .expect("seals");
     assert_eq!(tick(&rig).await, finished(&[id]));
     let kept = unit("platform-legal", "cogra");
     assert_eq!(units_of(&rig, sol.id).await, [kept.clone(), kept]);
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT original_type FROM retention_archive ORDER BY original_type")
+            .fetch_all(&rig.pool)
+            .await
+            .expect("kinds");
+    assert_eq!(kinds, ["act_payload", "unsealed_act_payload"]);
     assert_eq!(readable_versions(&rig, id).await, 0);
 }
 
@@ -377,7 +369,7 @@ async fn no_run_ends_while_a_version_reads(pool: PgPool) {
     .await;
 
     let first = tick(&rig).await;
-    assert_eq!(first.waiting, [id], "{first:?}");
+    assert_eq!(first.still_read, [id], "{first:?}");
     assert_eq!(run_of(&rig, id).await.1, None);
     assert_eq!(readable_versions(&rig, id).await, 1);
 
@@ -449,7 +441,7 @@ async fn one_failing_run_blocks_no_other(pool: PgPool) {
         tick(&rig).await,
         Tick {
             finished: vec![good_id],
-            waiting: vec![],
+            still_read: vec![],
             failed: vec![bad_id],
         }
     );

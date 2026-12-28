@@ -13,7 +13,7 @@ use crate::media::MediaAreas;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tick {
     pub finished: Vec<Uuid>,
-    pub waiting: Vec<Uuid>,
+    pub still_read: Vec<Uuid>,
     pub failed: Vec<Uuid>,
 }
 
