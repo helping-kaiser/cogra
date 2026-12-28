@@ -38,7 +38,7 @@
    A POST'S ROW OPENS ITS DRAFT, which stays on the device as it always did:
    the row's body is the door, `StagedReference`'s pressable form, and
    `Retry` stays its own control. A reply and an edit keep no draft, so
-   `Retry` is their way back.
+   `Retry` is their way back, or `Edit` where `Retry` cannot help.
 
    A POST REFUSED FOR A CITATION OR TAG AFTER ITS SEAL WAS CLOSED (jakob
    2026-12-11, A3, "as rec"): its row reads `A citation or tag was refused.

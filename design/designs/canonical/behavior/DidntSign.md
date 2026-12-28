@@ -46,7 +46,7 @@ ALWAYS a post's row reads A citation or tag was refused. Open it to see. in didn
 
 WHEN tap a post's didntSign.unsigned row GIVEN its signing was refused for a staged citation or tag -> the post's draft opens at its seal with the refusal standing as the seal draws it, a refused citation's line under its value (SealFaultRow) or the notice This shouldn't have happened for any other refused act (SealFaultBug) AND the row stays until the post's signing is taken
 
-ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
+ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back, save a row that Retry cannot help, which carries didntSign.unsigned.edit and opens the edit or the reply again (jakob 2026-12-28, answers 142, M)
 
 ALWAYS a row's act keeps its words and pictures on this device, locked with the key, for as long as the row stands and no longer, GIVEN the act keeps no draft (jakob 2026-12-11)
 
