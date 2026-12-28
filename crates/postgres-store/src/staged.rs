@@ -1986,20 +1986,19 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// row is the redaction's. Either way a late landing lands from the row,
 /// whole or reduced. Every other expired row is deleted: a write never
 /// sealed, sealed but never sent, a held approval never relayed, and an
-/// approved empty payload, which carries nothing a landing would need.
+/// approved empty payload, which carries nothing a landing would need. That
+/// last kind can go while its send is still open; nothing rests on the send
+/// being closed: the only write whose approval left that expires is one
+/// behind a dead dependency, which the host can never order, and the write
+/// expiring is already a stop of the server's re-send, whose pass deletes
+/// the approval bytes ([`stop_resending`]) — normally long before this
+/// reap, which comes `gc_after_epochs` epochs after the expiry.
 ///
 /// The delete waits for a removal by CoGra, which archives what an author
 /// signed before it takes it: the acts of a piece whose order is open
 /// ([`crate::content_removal`]) and every write of an account whose
 /// deletion CoGra claimed and has not finished stay until the run is over.
 /// No run waits for a row to be deleted, so none of them stays for good.
-///
-/// That last delete can take a row whose send is still open; nothing rests
-/// on the send being closed: the only write whose approval left that
-/// expires is one behind a dead dependency, which the host can never order,
-/// and the write expiring is already a stop of the server's re-send, whose
-/// pass deletes the approval bytes ([`stop_resending`]) — normally long
-/// before this reap, which comes `gc_after_epochs` epochs after the expiry.
 ///
 /// The keeps and the delete are one transaction. The custody move locks
 /// each staged row `FOR UPDATE` before it writes carriage, the order a

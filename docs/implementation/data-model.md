@@ -745,8 +745,9 @@ carriage row; an act that never lands leaves a carriage row that a
 redaction reduces like any other. A write a redaction reaped before
 the reap is kept the same way, its carriage row already reduced, so
 its late record promotes reduced, as a redacted act's landing does.
-Every other expired row is deleted — a write never sealed, sealed
-but never sent, a held approval never relayed, an approved empty
+Every other expired row is deleted, unless an unfinished removal by
+CoGra still waits for it ("Redacting an act") — a write never sealed,
+sealed but never sent, a held approval never relayed, an approved empty
 payload — and a record landing after its deletion has no staged row
 left to promote from; it stays in the mirror, unpromoted, and the
 failure is logged. An approved empty payload is deleted even while a
