@@ -26,6 +26,7 @@ pub mod media;
 pub mod multipart;
 pub mod nodes;
 pub mod onboarding;
+pub mod operator_cli;
 pub mod operator_removal;
 pub mod prepare;
 pub mod profile;
