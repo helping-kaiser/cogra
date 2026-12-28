@@ -632,7 +632,7 @@ async fn upload_door_refusal(
     match ratelimit::within(
         &uploads.pool,
         ratelimit::scope::UPLOAD_ACCOUNT,
-        &viewer.user_id.to_string(),
+        &ratelimit::LimitKey::id(viewer.user_id),
         uploads.upload_rate_limit,
     )
     .await

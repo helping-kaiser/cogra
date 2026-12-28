@@ -1526,7 +1526,12 @@ spec commits to *which* endpoints are limited; specific
 thresholds are an implementation choice — the defaults are the
 `RATE_LIMIT_*` knobs in [development.md](development.md). Limiter
 state lives in Postgres (one atomic upsert per attempt), so
-limits survive restarts and hold across instances.
+limits survive restarts and hold across instances. A row holds no
+address: a limit counted by a mail or network address is keyed by the
+address's HMAC-SHA-256 under a key derived from the session-signing
+seed, so a copy of the table names nobody and a new seed starts these
+limits afresh. A row idle for a day is deleted, which ends a run of
+consecutive failures; no counted window is longer than that.
 
 - Login attempts — limited per IP, successes included, and per
   submitted address by an exponential backoff on consecutive

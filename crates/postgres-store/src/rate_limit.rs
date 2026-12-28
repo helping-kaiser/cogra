@@ -7,6 +7,9 @@
 //! Counted limits, rate-limit charges, and the login backoff share the
 //! `auth_rate_limits` table; every state change is an atomic upsert, so
 //! concurrent attempts never race.
+//!
+//! A `key` here is stored as it arrives: it is an id or a keyed hash, never
+//! an address, which the api crate hashes before it calls (`LimitKey`).
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -24,9 +27,9 @@ pub async fn count_in_window(
 ) -> Result<i32, sqlx::Error> {
     let row = sqlx::query!(
         r#"
-        INSERT INTO auth_rate_limits AS r (scope, key, window_start, count)
+        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, count)
         VALUES ($1, $2, now(), 1)
-        ON CONFLICT (scope, key) DO UPDATE SET
+        ON CONFLICT (scope, opaque_key) DO UPDATE SET
             count = CASE
                 WHEN r.window_start <= now() - make_interval(secs => $3)
                 THEN 1 ELSE r.count + 1 END,
@@ -70,10 +73,10 @@ pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<
     for charge in ordered {
         let charged = sqlx::query_scalar!(
             r#"
-            INSERT INTO auth_rate_limits AS r (scope, key, window_start, count)
+            INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, count)
             SELECT $1::text, $2::text, now(), $4::int4
             WHERE $4::int4 <= $5::int4
-            ON CONFLICT (scope, key) DO UPDATE SET
+            ON CONFLICT (scope, opaque_key) DO UPDATE SET
                 count = CASE
                     WHEN r.window_start <= now() - make_interval(secs => $3::float8)
                     THEN $4::int4 ELSE r.count + $4::int4 END,
@@ -113,7 +116,7 @@ pub async fn blocked_until(
         r#"
         SELECT blocked_until
         FROM auth_rate_limits
-        WHERE scope = $1 AND key = $2 AND blocked_until > now()
+        WHERE scope = $1 AND opaque_key = $2 AND blocked_until > now()
         "#,
         scope,
         key,
@@ -138,14 +141,14 @@ pub async fn record_failure(
 ) -> Result<i32, sqlx::Error> {
     let row = sqlx::query!(
         r#"
-        INSERT INTO auth_rate_limits AS r (scope, key, window_start, failures, blocked_until)
+        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, failures, blocked_until)
         VALUES (
             $1, $2, now(), 1,
             CASE WHEN 1 >= $3
                 THEN now() + make_interval(secs => least($5, $4 * power(2, (1 - $3)::float8)))
             END
         )
-        ON CONFLICT (scope, key) DO UPDATE SET
+        ON CONFLICT (scope, opaque_key) DO UPDATE SET
             failures = r.failures + 1,
             window_start = now(),
             blocked_until = CASE WHEN r.failures + 1 >= $3
@@ -168,7 +171,7 @@ pub async fn record_failure(
 /// run.
 pub async fn clear(pool: &PgPool, scope: &str, key: &str) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "DELETE FROM auth_rate_limits WHERE scope = $1 AND key = $2",
+        "DELETE FROM auth_rate_limits WHERE scope = $1 AND opaque_key = $2",
         scope,
         key,
     )

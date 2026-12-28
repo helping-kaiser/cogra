@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT blocked_until\n        FROM auth_rate_limits\n        WHERE scope = $1 AND key = $2 AND blocked_until > now()\n        ",
+  "query": "\n        SELECT blocked_until\n        FROM auth_rate_limits\n        WHERE scope = $1 AND opaque_key = $2 AND blocked_until > now()\n        ",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       true
     ]
   },
-  "hash": "28a0b83f5340c81147b4c1abdda100c49bc511577422edecf64e18c56dac5da1"
+  "hash": "71b95836251620267a6106d58994bd2c0f88742c34ad3330cd6fe53692d6e822"
 }

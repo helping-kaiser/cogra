@@ -41,7 +41,7 @@ use crate::media::{self, BlobStore, MediaAreas, MediaConfig, resumable};
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
 use crate::prepare::Staging;
 use crate::profile::ProfileError;
-use crate::ratelimit::{self, RateLimitConfig, RequestIp, Window, scope};
+use crate::ratelimit::{self, LimitKey, RateLimitConfig, RequestIp, Window, scope};
 use crate::references::ReferencesError;
 use crate::relay::{self, RelayError};
 use crate::stance::{self, StanceError};
@@ -144,7 +144,7 @@ async fn refuse_shut_lock(pool: &PgPool, user_id: Uuid, lock: Uuid) -> async_gra
 pub(super) async fn guard_window(
     ctx: &Context<'_>,
     scope: &str,
-    key: &str,
+    key: &LimitKey,
     window: Window,
 ) -> async_graphql::Result<()> {
     let pool = ctx.data::<PgPool>()?;
@@ -163,8 +163,9 @@ async fn actor_pubkey(pool: &PgPool, user_id: Uuid) -> async_graphql::Result<Opt
 }
 
 /// The request's derived client IP as a limiter key.
-pub(super) fn request_ip(ctx: &Context<'_>) -> async_graphql::Result<String> {
-    Ok(ctx.data::<RequestIp>()?.0.to_string())
+pub(super) fn request_ip(ctx: &Context<'_>) -> async_graphql::Result<LimitKey> {
+    let ip = ctx.data::<RequestIp>()?.0.to_string();
+    Ok(ctx.data::<AuthConfig>()?.limit_key(&ip))
 }
 
 /// What a member's prepare stages under: the GC bound its staged writes
@@ -1815,7 +1816,7 @@ impl Mutation {
         guard_window(
             ctx,
             scope::REGISTER_LINK,
-            &input.invite_link.to_string(),
+            &LimitKey::id(input.invite_link),
             limits.register_link,
         )
         .await?;
@@ -1938,8 +1939,15 @@ impl Mutation {
         let mailer = ctx.data::<Arc<dyn Mailer>>()?;
         let web_origin = ctx.data::<WebOrigin>()?;
         let limits = ctx.data::<RateLimitConfig>()?;
+        let auth_cfg = ctx.data::<AuthConfig>()?;
         if let Ok(email) = auth::normalize_email(&input.email)
-            && !ratelimit::within(pool, scope::RESEND_EMAIL, &email, limits.resend_email).await?
+            && !ratelimit::within(
+                pool,
+                scope::RESEND_EMAIL,
+                &auth_cfg.limit_key(&email),
+                limits.resend_email,
+            )
+            .await?
         {
             return Ok(ResendVerificationEmailPayload { ok: true });
         }
@@ -2163,7 +2171,8 @@ impl Mutation {
                 });
             }
         };
-        if ratelimit::login_blocked(pool, &email).await?.is_some() {
+        let limit_key = auth_cfg.limit_key(&email);
+        if ratelimit::login_blocked(pool, &limit_key).await?.is_some() {
             return Err(rate_limited());
         }
         let Some(credentials) = store::credentials_by_email(pool, &email).await? else {
@@ -2171,14 +2180,14 @@ impl Mutation {
                 "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                 &input.password,
             );
-            ratelimit::login_failed(pool, limits, &email).await?;
+            ratelimit::login_failed(pool, limits, &limit_key).await?;
             return refused();
         };
         if !auth::verify_password(&credentials.password_hash, &input.password) {
-            ratelimit::login_failed(pool, limits, &email).await?;
+            ratelimit::login_failed(pool, limits, &limit_key).await?;
             return refused();
         }
-        ratelimit::login_succeeded(pool, &email).await?;
+        ratelimit::login_succeeded(pool, &limit_key).await?;
         let reuse_detected_at = store::take_reuse_detected(pool, credentials.actor_id).await?;
         let issued = auth::issue_session(
             pool,
@@ -2286,9 +2295,16 @@ impl Mutation {
         let pool = ctx.data::<PgPool>()?;
         let mailer = ctx.data::<Arc<dyn Mailer>>()?;
         let limits = ctx.data::<RateLimitConfig>()?;
+        let auth_cfg = ctx.data::<AuthConfig>()?;
         guard_window(ctx, scope::RESET_IP, &request_ip(ctx)?, limits.reset_ip).await?;
         if let Ok(email) = auth::normalize_email(&input.email)
-            && ratelimit::within(pool, scope::RESET_EMAIL, &email, limits.reset_email).await?
+            && ratelimit::within(
+                pool,
+                scope::RESET_EMAIL,
+                &auth_cfg.limit_key(&email),
+                limits.reset_email,
+            )
+            .await?
             && let Some(credentials) = store::credentials_by_email(pool, &email).await?
             && credentials.email_verified_at.is_some()
         {
@@ -3787,7 +3803,7 @@ impl Mutation {
             guard_window(
                 ctx,
                 scope::UPLOAD_ACCOUNT,
-                &v.user_id.to_string(),
+                &LimitKey::id(v.user_id),
                 limits.upload_account,
             )
             .await?;
@@ -3861,7 +3877,7 @@ impl Mutation {
         guard_window(
             ctx,
             scope::UPLOAD_ACCOUNT,
-            &v.user_id.to_string(),
+            &LimitKey::id(v.user_id),
             limits.upload_account,
         )
         .await?;
