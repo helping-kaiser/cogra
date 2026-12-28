@@ -115,8 +115,7 @@ internal suspend fun WriteRepository.whatBecameOf(
 ): ProfileChangeOutcome {
     if (results.all { it is WriteResult.Done }) return ProfileChangeOutcome.Taken
     val answered = outcomeOfUntaken(results)
-    // What stands where the server says nothing this device may believe.
-    val unread = if (results.approvalNeverLeft()) answered else ProfileChangeOutcome.NoWordBack
+    val unread = results.withoutAWord()
     if (!pressing.holds()) return unread
     if (answered == ProfileChangeOutcome.NoWordBack || answered == ProfileChangeOutcome.Expired) return answered
     val silent = results.any { it is WriteResult.Failed }
@@ -134,6 +133,10 @@ internal suspend fun WriteRepository.whatBecameOf(
 /** Whether every write of this signing failed with its approval known never to have left this device. */
 internal fun List<WriteResult>.approvalNeverLeft(): Boolean =
     isNotEmpty() && all { it is WriteResult.Failed && it.approvalNeverLeft }
+
+/** What stands where the server says nothing this device may believe: only its own knowledge decides. */
+private fun List<WriteResult>.withoutAWord(): ProfileChangeOutcome =
+    if (approvalNeverLeft()) outcomeOfUntaken(this) else ProfileChangeOutcome.NoWordBack
 
 /** Whether an approval of this signing may have left with no answer. */
 internal fun List<WriteResult>.approvalMayHaveLeft(): Boolean =

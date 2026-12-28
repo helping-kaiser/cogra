@@ -104,7 +104,7 @@ internal class AvatarChangeSigning(
         val profile = when (val read = profiles.myProfile().faultAsAnswer()) {
             is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
             is Outcome.Refused -> return ProfileChangeOutcome.NotThrough
-            is Outcome.Failed -> return unsent()
+            is Outcome.Failed -> return again.unsent()
         }
         // Read after a switch the profile is another account's: never this row's fields.
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
@@ -128,7 +128,7 @@ internal class AvatarChangeSigning(
         ) {
             is Outcome.Success -> outcome.value
             is Outcome.Refused -> return refusalOf(outcome.errors)
-            is Outcome.Failed -> return unsent()
+            is Outcome.Failed -> return again.unsent()
         }
         // The account may have changed while the upload or the prepare ran.
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
@@ -172,13 +172,6 @@ internal class AvatarChangeSigning(
         val outcome = answered ?: deps.stagedWrites.askedWithoutTheKey(ids, pressing)
         return concluded(outcome, signing, picture, held.attempt.node)
     }
-
-    /**
-     * A press that got no answer before it sent anything of its own: nothing left the
-     * device, unless an earlier press's approval may have (NetworkError.md:97).
-     */
-    private fun unsent(): ProfileChangeOutcome =
-        if (again?.held?.mayHaveLeft == true) ProfileChangeOutcome.Offline else ProfileChangeOutcome.NotSent
 
     /** What a row keeps of this change so far: the framed bytes, and the asset once up. */
     private fun keptNow(asset: KeptAsset?) =
@@ -440,6 +433,13 @@ internal class AvatarSameSigning(
         unheard = null
     }
 }
+
+/**
+ * A press that got no answer before it sent anything of its own: nothing left the
+ * device, unless an earlier press's approval may have (NetworkError.md:97).
+ */
+private fun AvatarSameSigning?.unsent(): ProfileChangeOutcome =
+    if (this?.held?.mayHaveLeft == true) ProfileChangeOutcome.Offline else ProfileChangeOutcome.NotSent
 
 internal const val UNREADABLE = "That file could not be read as a picture."
 
