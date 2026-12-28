@@ -179,9 +179,9 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
             kind.as_str()
         ),
         Refusal::MarkChanged(Some(mark)) => bail!(
-            "nothing changed: already {}, while you read. Parts of it still stand: run the \
-             command again to see which",
-            mark_line(mark)
+            "nothing changed: while you read, its mark changed. Readers now see it as removed {}. \
+             Parts of it still stand: run the command again to see which",
+            remover(mark.by)
         ),
         Refusal::NotFound(not_found) => {
             bail!("nothing changed: {}", not_found_line(kind, *not_found))
@@ -253,8 +253,8 @@ async fn remove(
     match &seen.mark {
         None => println!("Readers see that CoGra removed it. This cannot be undone."),
         Some(mark) => println!(
-            "Readers keep seeing the mark it has: removed {}. CoGra takes what still stands. \
-             This cannot be undone.",
+            "Readers keep seeing the mark it has, for as long as it lasts: removed {}. CoGra \
+             takes what still stands. This cannot be undone.",
             remover(mark.by)
         ),
     }
