@@ -36,18 +36,34 @@ pub const ADULT_BIRTH: &str = "1991-07-23";
 /// An access token for `user_id`, signed with the rig's session key, that
 /// expired an hour ago: well-formed and genuine, refused only for its age.
 pub fn expired_access_token(user_id: uuid::Uuid) -> String {
+    access_token(
+        SESSION_SEED,
+        user_id,
+        uuid::Uuid::new_v4(),
+        chrono::Duration::minutes(75),
+    )
+}
+
+/// An access token of the server's own form for `user_id`'s session, issued
+/// `age` ago and signed with the key of `seed`.
+pub fn access_token(
+    seed: [u8; 32],
+    user_id: uuid::Uuid,
+    session: uuid::Uuid,
+    age: chrono::Duration,
+) -> String {
     use ed25519_dalek::pkcs8::EncodePrivateKey;
     use ed25519_dalek::pkcs8::spki::der::pem::LineEnding;
-    let pem = ed25519_dalek::SigningKey::from_bytes(&SESSION_SEED)
+    let pem = ed25519_dalek::SigningKey::from_bytes(&seed)
         .to_pkcs8_pem(LineEnding::LF)
         .expect("pem");
     let key = jsonwebtoken::EncodingKey::from_ed_pem(pem.as_bytes()).expect("key");
-    let issued = chrono::Utc::now() - chrono::Duration::minutes(75);
+    let issued = chrono::Utc::now() - age;
     let claims = serde_json::json!({
         "sub": user_id,
         "iat": issued.timestamp(),
         "exp": (issued + chrono::Duration::minutes(15)).timestamp(),
-        "jti": uuid::Uuid::new_v4(),
+        "jti": session,
     });
     jsonwebtoken::encode(
         &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::EdDSA),
