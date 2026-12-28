@@ -77,7 +77,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   // second press until the attach answers, and never dims (KeyDecline.md:13).
   const pressing = useRef<ActPress | null>(null);
   // Both questions are their opener's (SignOutConfirm.md:39): another account
-  // finds them closed, and no key or code made under one is the other's.
+  // finds them closed. The code screen is not held, nor is an attach once sent.
   const account = useActiveAccountId();
   const pressedReady = useActSurface(askingReady, { close: () => setAskingReady(false) });
   const pressedDecline = useActSurface(confirmingDecline, {

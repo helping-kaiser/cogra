@@ -51,8 +51,8 @@ function postsRead(client: ApolloClient): string[] {
 }
 
 function io(client: ApolloClient, guard: AuthGuard, store: TokenStore): HiddenIo {
-  // Whose set this is. A hide, an Undo or a queued intent of the last reader's
-  // is never sent as the one another tab has just signed in.
+  // Whose set this is, until `reset` hears of a change: between another tab's
+  // write and that, nothing is sent as the account it signed in.
   let reader = store.activeAccountId();
   return {
     reset: () => {
