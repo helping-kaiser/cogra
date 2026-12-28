@@ -37,7 +37,6 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { saveRow, type Notify } from "@/lib/saved/save-row";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
-import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
@@ -75,7 +74,6 @@ export function ProfileMenu({
 }) {
   const router = useRouter();
   const client = useApolloClient();
-  const guard = useAuthGuard();
   const writes = useSavedWrites();
   const hidden = useHiddenSet();
   // THE READER'S STATE IS THE SESSION'S, not the host's (`reader-state.ts`):
@@ -180,13 +178,15 @@ export function ProfileMenu({
 
   // THE COMMIT SENDS THE MAIL; otherwise the sheet stays with its line and the
   // snackbar never claims a report that did not go out (the post menu's rule).
-  const reportCommit = useReportCommit(
-    () => guard.run(() => sendReport(client, profile.id)),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reportOpen,
+    close: () => setReportOpen(false),
+    send: (press) => press.run(() => sendReport(client, profile.id)),
+    onReported: () => {
       setReportOpen(false);
       notify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReportOpen(false);
     reportCommit.clear();

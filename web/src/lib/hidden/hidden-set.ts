@@ -55,6 +55,8 @@ export type HiddenIo = {
   hide(actor: string, at: string | null): Promise<string | null>;
   /** `unhideActor`: whether it went through. */
   unhide(actor: string): Promise<boolean>;
+  /** The set is another account's from here on: what it sends goes as that one. */
+  reset?(): void;
 };
 
 type Intent = { readonly kind: "hide"; readonly at: string | null } | { readonly kind: "unhide" };
@@ -224,6 +226,7 @@ export class HiddenSet {
 
   /** Signing out or switching accounts: nothing of the last reader's survives. */
   reset(): void {
+    this.io.reset?.();
     this.generation += 1;
     this.server = new Map();
     this.acts.clear();

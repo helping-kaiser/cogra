@@ -24,6 +24,7 @@ import { useEffect, useRef } from "react";
 import { unhidePerson } from "@/lib/hidden/hide-row";
 import type { HiddenEntry, HiddenSet } from "@/lib/hidden/hidden-set";
 import type { Notify } from "@/lib/saved/save-row";
+import { useActSurface } from "@/lib/session/act-surface";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { DIDNT_GO_THROUGH_ROW } from "@/lib/ui/row-line";
 import { ladderAge } from "@/lib/ui/timestamp";
@@ -81,6 +82,7 @@ export function SettingsHiddenSheet({
   onClose: () => void;
 }) {
   const rows = hiddenRows(set);
+  const pressed = useActSurface(open, { close: onClose });
   // FOCUS AFTER A ROW REMOVES ITSELF (SettingsHidden.md:23; readme's focus
   // law): the next row's Unhide, else the previous one's.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -130,7 +132,12 @@ export function SettingsHiddenSheet({
               action={
                 <span {...testAttributes(part(node, "trailing"))}>
                   {failure !== null ? (
-                    <InlineAction onClick={failure.retry} testId={`settings-hidden-${entry.id}-retry`}>
+                    <InlineAction
+                      onClick={() => {
+                        if (pressed() !== null) failure.retry();
+                      }}
+                      testId={`settings-hidden-${entry.id}-retry`}
+                    >
                       Retry
                     </InlineAction>
                   ) : (
@@ -138,6 +145,7 @@ export function SettingsHiddenSheet({
                     // row's title (design digest item 57, F2).
                     <InlineAction
                       onClick={() => {
+                        if (pressed() === null) return;
                         focusAfter.current = {
                           next: rows[index + 1]?.id ?? null,
                           previous: rows[index - 1]?.id ?? null,

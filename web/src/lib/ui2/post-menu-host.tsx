@@ -29,7 +29,6 @@ import { useSavedWrites } from "@/lib/saved/provider";
 import { saveRow, type Notify } from "@/lib/saved/save-row";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
-import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { payloadIsRedacted } from "@/lib/content/body";
@@ -130,7 +129,6 @@ export function PostMenuHost({
 }) {
   const router = useRouter();
   const client = useApolloClient();
-  const guard = useAuthGuard();
   const phase = useAuthPhase();
   const viewerId = useActiveAccountId();
   const applicant = useReaderIsApplicant();
@@ -252,13 +250,15 @@ export function PostMenuHost({
   // THE COMMIT SENDS THE MAIL (ruling 75). Gone through: the sheet closes and
   // the snackbar says so. Otherwise the sheet stays with its line, and the
   // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
-  const reportCommit = useReportCommit(
-    () => (post === null ? null : guard.run(() => sendReport(client, post.id))),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reportOpen,
+    close: () => setReportOpen(false),
+    send: (press) => (post === null ? null : press.run(() => sendReport(client, post.id))),
+    onReported: () => {
       setReportOpen(false);
       notify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReportOpen(false);
     reportCommit.clear();

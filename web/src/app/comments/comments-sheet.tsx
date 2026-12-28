@@ -105,7 +105,6 @@ import { ReportConfirm, useReportCommit } from "@/lib/ui2/report-confirm";
 import { sendReport } from "@/lib/api/report-api";
 import { COMMENT_SETTLING } from "@/lib/compose/comment-edit-door";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
-import { useAuthGuard } from "@/lib/session/runtime";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { commentTarget, ReplyWizard } from "@/app/posts/[id]/reply/reply-wizard-view";
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
@@ -350,7 +349,6 @@ export function CommentsSheet({
   const viewerId = useActiveAccountId();
   const phase = useAuthPhase();
   const applicant = useReaderIsApplicant();
-  const guard = useAuthGuard();
   const guestFace = useBorrowedFace(phase === "signedOut");
 
   // BACK THROUGH ONE OF THE THREAD'S DOORS (design/readme.md: "back from
@@ -1187,13 +1185,15 @@ export function CommentsSheet({
    * otherwise the sheet stays with its line and the snackbar never claims a
    * report.
    */
-  const reportCommit = useReportCommit(
-    () => (reporting === null ? null : guard.run(() => sendReport(client, reporting.id))),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reporting !== null,
+    close: () => setReporting(null),
+    send: (press) => (reporting === null ? null : press.run(() => sendReport(client, reporting.id))),
+    onReported: () => {
       setReporting(null);
       notify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReporting(null);
     reportCommit.clear();

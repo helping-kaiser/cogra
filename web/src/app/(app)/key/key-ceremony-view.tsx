@@ -7,10 +7,12 @@
 // nodes.json, so they keep their own test ids.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { DeclineAnswer, DeclinedKey, PreparedKey } from "@/lib/identity/key-ceremony";
 import { ceremonyBackHref } from "@/lib/identity/key-custody-routes";
+import { type ActPress, useActSurface } from "@/lib/session/act-surface";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useRegistrationFlow, useKeyCeremony, useRegistrationProgress } from "@/lib/signing/provider";
 import { useStanceData } from "@/lib/stance/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
@@ -73,17 +75,39 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   const [declineLine, setDeclineLine] = useState<string | null>(null);
   // A press in flight, read synchronously: `I accept the risk` refuses a
   // second press until the attach answers, and never dims (KeyDecline.md:13).
-  const pressing = useRef(false);
+  const pressing = useRef<ActPress | null>(null);
+  // Both questions are their opener's (SignOutConfirm.md:39): another account
+  // finds them closed. The code screen is not held, nor is an attach once sent.
+  const account = useActiveAccountId();
+  const pressedReady = useActSurface(askingReady, { close: () => setAskingReady(false) });
+  const pressedDecline = useActSurface(confirmingDecline, {
+    close: () => {
+      pressing.current = null;
+      setInProgress(false);
+      setConfirmingDecline(false);
+      setDeclineLine(null);
+    },
+  });
 
   // Whether the account already has a recovery backup, asked once as the
   // ceremony opens so the decline's ending need not wait on it: a declined
-  // key's attach makes none, so the answer stands for the whole ceremony.
+  // key's attach makes none, so the answer stands for the whole ceremony, and
+  // for the account it was asked under.
   const stanceData = useStanceData();
-  const backedUp = useRef<Promise<boolean | null> | null>(null);
-  const backedUpRead = () => (backedUp.current ??= stanceData.keyBackedUp());
+  const backedUp = useRef<{ by: string | null; answer: Promise<boolean | null> } | null>(null);
+  const backedUpRead = useCallback(
+    (by: string | null) => {
+      const kept = backedUp.current;
+      if (kept !== null && (kept.by === null || kept.by === by)) return kept.answer;
+      const answer = stanceData.keyBackedUp();
+      backedUp.current = { by, answer };
+      return answer;
+    },
+    [stanceData],
+  );
   useEffect(() => {
-    backedUp.current ??= stanceData.keyBackedUp();
-  }, [stanceData]);
+    void backedUpRead(account);
+  }, [backedUpRead, account]);
 
   // Already attached and not mid-ceremony: nothing to do here.
   const attached = progress?.kind === "awaitingApproval" && progress.keyAttached;
@@ -117,8 +141,9 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
 
   // The declined offer's key, minted at its first press and held for every
   // retry: an attach whose answer was lost may have landed, and a fresh mint
-  // would replace what may already be the account's only bound key.
-  const declined = useRef<DeclinedKey | null>(null);
+  // would replace what may already be the account's only bound key. Held per
+  // account: no other one's press ever attaches it.
+  const declined = useRef(new Map<string | null, DeclinedKey>());
 
   // `Create my recovery code` asks first (KeyConfirm.md:3): nothing is made
   // and no code shows until `Show my code` answers.
@@ -131,25 +156,42 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   // at the typed-back press (RecoveryCode.md:33, KeyConfirm.md:15).
   const onShowCode = async () => {
     if (inProgress || prepared !== null) return;
+    const press = pressedReady();
+    if (press === null) return;
     setAskingReady(false);
     setInProgress(true);
     const next = await ceremony.prepareBackedKey();
     setInProgress(false);
-    setPrepared(next);
+    if (press.mine()) setPrepared(next);
   };
 
   // `I accept the risk` (KeyDecline.md:13-21): the dialog stays up until the
   // attach answers; a fault keeps it up with its line and `Retry`.
   const onAcceptRisk = async () => {
-    if (pressing.current) return;
-    pressing.current = true;
+    if (pressing.current !== null) return;
+    const press = pressedDecline();
+    if (press === null) return;
+    pressing.current = press;
     setInProgress(true);
     let answer: DeclineAnswer;
     try {
-      declined.current ??= await ceremony.createActorKey();
-      answer = await declined.current.attach();
+      const key = declined.current.get(press.by) ?? (await ceremony.createActorKey());
+      declined.current.set(press.by, key);
+      answer = press.still()
+        ? await key.attach()
+        : { kind: "failed", cause: new Error("the account changed before the act was sent") };
     } catch (cause) {
       answer = { kind: "failed", cause };
+    }
+    const backed = answer.kind === "attached" && (await backedUpRead(press.by)) === true;
+    const ended = answer.kind === "attached" || answer.kind === "approvedMeanwhile";
+    if (ended ? !press.mine() : !press.still()) {
+      // A guest's or another account's by now: nothing of this answer is theirs.
+      if (pressing.current === press) {
+        pressing.current = null;
+        setInProgress(false);
+      }
+      return;
     }
     switch (answer.kind) {
       case "attached":
@@ -158,7 +200,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
         // the ceremony opened, picks the line. A read that did not answer
         // keeps the no-backup line, the declined key being a new one but for
         // the rare key the account already ran on.
-        carrySnackbar((await backedUpRead()) === true ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
+        carrySnackbar(backed ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
         flow.ensureAdvancing();
         router.replace(home);
         return;
@@ -168,14 +210,14 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
       default:
         setDeclineLine(declineFaultLine(answer));
         setInProgress(false);
-        pressing.current = false;
+        pressing.current = null;
     }
   };
 
   // Go back, the scrim, system Back and Escape: closed onto the ceremony with
   // nothing made — refused while the attach is out (KeyDecline.md:3-11).
   const closeDecline = () => {
-    if (pressing.current) return;
+    if (pressing.current !== null) return;
     setConfirmingDecline(false);
     setDeclineLine(null);
   };

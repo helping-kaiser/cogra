@@ -13,7 +13,7 @@
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { revokeSession } from "@/lib/api/settings-api";
@@ -31,8 +31,9 @@ import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { bestEffort } from "@/lib/report-fault";
 import { forgetKeptWords } from "@/lib/report/report-problem";
 import { forgetRecents } from "@/lib/search/recents";
+import { type ActPress, useActPress, useActSurface } from "@/lib/session/act-surface";
 import { useTokenStore } from "@/lib/session/provider";
-import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
+import { useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
 import { carriedExpectationStore, type CarriedExpectationStore } from "@/lib/signing/carried";
 import { forgetConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
@@ -87,8 +88,10 @@ export type SignOut = {
   slow: boolean;
   /** Marks a session end the host runs itself (Settings' erase). */
   begin(): void;
-  /** Gives up the opt-in's lock with the opt-in (sign-out-custody §3.3). */
-  discardLock(): Promise<void>;
+  /** Lets such an end go: the device turned to another account under it. */
+  stop(): void;
+  /** Gives up the opt-in's lock with the opt-in (sign-out-custody §3.3), while the presser is the account. */
+  discardLock(press: ActPress): Promise<void>;
   /** The two questions, drawn over the host. */
   dialogs: ReactNode;
   /** The slot's answer the press reads, for a host that shows it too. */
@@ -116,7 +119,6 @@ export function useSignOut({
   opener: RefObject<HTMLElement | null>;
 }): SignOut {
   const client = useApolloClient();
-  const guard = useAuthGuard();
   const tokens = useTokenStore();
   const router = useRouter();
   const clientLock = useDeviceLock();
@@ -133,14 +135,45 @@ export function useSignOut({
   const [signOutPressed, setSignOutPressed] = useState<SignOutPress | null>(null);
   const signOutSlow = useSlowAnswer(signingOut);
 
+  // A SIGN-OUT IS ITS PRESSER'S (SignOutConfirm.md:39-43). Another tab may turn
+  // the device to another account under it: both questions then close, that
+  // account's session, key and draft are never the ones ended or cleared, and
+  // what is kept under the presser's own name still goes.
+  const flight = useRef<ActPress | null>(null);
+  const start = (press: ActPress) => {
+    flight.current = press;
+    setSigningOut(true);
+  };
+  const release = () => {
+    flight.current = null;
+    setSigningOut(false);
+    setSignOutPressed(null);
+  };
+  const pressedRow = useActPress();
+  const pressedClear = useActSurface(clearOpen, {
+    close: () => {
+      release();
+      setClearOpen(false);
+    },
+    focus: () => opener.current?.focus(),
+  });
+  const pressedConfirm = useActSurface(confirmOpen, {
+    close: () => {
+      release();
+      setLockFault(null);
+      setConfirmOpen(false);
+    },
+    focus: () => opener.current?.focus(),
+  });
+
   /**
    * The opt-in's lock ends with it (sign-out-custody §3.3: discarded when
    * the switch turns off, the slot is erased, or purged). Best effort, and
    * never in the way of what the reader asked for.
    */
-  const discardLock = async () => {
-    const account = tokens.activeAccountId();
-    if (account === null) return;
+  const discardLock = async (press: ActPress) => {
+    const account = press.by;
+    if (account === null || tokens.activeAccountId() !== account) return;
     // An orphaned server half opens nothing, and dies with the account.
     await bestEffort("sign-out: discarding the device lock", () => lock.discard(account));
   };
@@ -148,14 +181,17 @@ export function useSignOut({
   /**
    * The whole custody set of this account on this browser: the key and its
    * material (one IndexedDB transaction, `purgeIfEphemeral`), then the draft.
-   * Both run while the account is still active, and neither ever blocks the
+   * Both run only while no other account is active, and neither ever blocks the
    * exit: a step that fails leaves its line (`bestEffort`) and the next one
    * runs. The kept picks go with the draft (Settings.md:159).
    */
-  const purgeCustody = async () => {
-    // Named before the key goes: the record to drop is this account's, read
-    // while it is still the active one.
-    const accountId = tokens.activeAccountId();
+  const purgeCustody = async (press: ActPress) => {
+    const accountId = press.by;
+    // These stores answer for whichever account is active, so they are never
+    // asked under another one.
+    const own = (step: () => Promise<unknown>) => async () => {
+      if (press.still()) await step();
+    };
     // A SLOT STILL LOCKED IS NOT PURGED. A sign-in made while a legal hold kept
     // its lock shut is signed in over a locked set (`device-lock.ts`, `shut`),
     // and the purge would take the set's lock id, the only way back to the key.
@@ -163,15 +199,15 @@ export function useSignOut({
     // the next sign-in here opens it. A store that cannot answer is not purged.
     await bestEffort("sign-out: purging the key", async () => {
       const locked = accountId !== null && (await store.lockedSet(accountId)) !== null;
-      if (!locked) await store.purgeIfEphemeral();
+      if (!locked && press.still()) await store.purgeIfEphemeral();
     });
-    await bestEffort("sign-out: clearing the draft", () => drafts.clear());
+    await bestEffort("sign-out: clearing the draft", own(() => drafts.clear()));
     // A post's sealed copy is the draft it was written from, held until the
     // write lands or expires — so it goes with the draft (Settings.md:145).
-    await bestEffort("sign-out: dropping the sealed copy", () => seals.forget());
+    await bestEffort("sign-out: dropping the sealed copy", own(() => seals.forget()));
     // A carried write's prepare-time expectation is the draft's tier, and goes
     // with it (signing/carried.ts).
-    await bestEffort("sign-out: dropping the carried expectation", () => carried.forget());
+    await bestEffort("sign-out: dropping the carried expectation", own(() => carried.forget()));
     // The picks kept pending are the draft's tier too (`stance/kept-picks.ts`).
     if (accountId !== null) {
       await bestEffort("sign-out: dropping the kept picks", () => forgetKept(accountId));
@@ -212,29 +248,35 @@ export function useSignOut({
     }
   };
 
-  const endSession = async (purge: boolean) => {
-    setSigningOut(true);
+  /** Answers whether the presser's dialog is still the one that waits on it. */
+  const endSession = async (purge: boolean, press: ActPress): Promise<boolean> => {
+    start(press);
     // Best-effort self-revocation: an unreachable server never blocks signing
     // out (auth.md "Sign-out").
-    if (purge) await discardLock();
-    await guard.run(() => revokeSession(client, null));
-    if (purge) await purgeCustody();
+    if (purge) await discardLock(press);
+    await press.run(() => revokeSession(client, null));
+    if (purge) await purgeCustody(press);
     // THE RECENT SEARCHES GO WITH EVERY SIGN-OUT (Explore.md:31): a shared
     // browser never shows the next reader what this one looked for.
-    forgetRecents(tokens.activeAccountId());
+    forgetRecents(press.by);
+    const waiting = flight.current === press;
     // Clearing the tokens flips the phase; the (app) gate replaces the
     // location with sign-in.
-    tokens.clear();
+    if (press.still()) tokens.clear();
+    else if (waiting) release();
+    return waiting;
   };
 
   const onSignOut = async () => {
     if (signingOut) return;
+    const press = pressedRow();
+    if (press === null) return;
     // A tap before the key check answered waits for the answer, the row busy
     // as any slow sign-out (Settings.md:187): "not known yet" must never read
     // as "no key here", or an unbacked key goes without the dialog.
     let key = keyOnDevice;
     if (forget && key === "resolving") {
-      setSigningOut(true);
+      start(press);
       key = await store.actorKey().then(
         (found): KeyOnDevice => (found === null ? "absent" : "present"),
         (): KeyOnDevice => "unavailable",
@@ -248,9 +290,13 @@ export function useSignOut({
     if (backedUp === null && keyHere) {
       backed = await store.actorSeed().then((seed) => seed === null, () => false);
     }
+    if (!press.still()) {
+      release();
+      return;
+    }
     const path = signOutPath({ forget, key, backed });
     if (path === "ask") {
-      setSigningOut(false);
+      release();
       setLockFault(null);
       setConfirmOpen(true);
       return;
@@ -258,11 +304,11 @@ export function useSignOut({
     // A BACKED KEY ASKS FIRST, every time (SignOutClear.md:3, :5): nothing ends
     // and nothing is cleared before an answer.
     if (path === "clear") {
-      setSigningOut(false);
+      release();
       setClearOpen(true);
       return;
     }
-    await endSession(path === "purge");
+    await endSession(path === "purge", press);
   };
 
   /**
@@ -276,23 +322,31 @@ export function useSignOut({
    */
   const onKeepLocked = async () => {
     if (signingOut) return;
-    const accountId = tokens.activeAccountId();
-    if (accountId === null) return;
-    setSigningOut(true);
+    const press = pressedConfirm();
+    const accountId = press?.by ?? null;
+    if (press === null || accountId === null) return;
+    start(press);
     setSignOutPressed("lock");
     const outcome = await signOutKeepingLocked({
       account: accountId,
       lock,
-      revoke: () => guard.run(() => revokeSession(client, null)),
-      clearTokens: () => tokens.clear(),
+      revoke: () => press.run(() => revokeSession(client, null)),
+      clearTokens: () => {
+        if (press.still()) tokens.clear();
+      },
     });
+    const waiting = flight.current === press;
     if (outcome.kind === "stayed") {
-      setSigningOut(false);
-      setSignOutPressed(null);
-      setLockFault(outcome.fault);
+      if (!waiting) return;
+      release();
+      if (press.still()) setLockFault(outcome.fault);
       return;
     }
-    setConfirmOpen(false);
+    if (waiting) {
+      setConfirmOpen(false);
+      // Another account is signed in, unheard yet: its Sign out row is free.
+      if (!press.still()) release();
+    }
     forgetRecents(accountId);
     // A cache of the server's view log; the sealing is what must not fail.
     await bestEffort("sign-out: dropping the seen record", () => forgetSeenRecord(accountId));
@@ -310,8 +364,11 @@ export function useSignOut({
           // path (`purgeCustody`, `forgetExpiredCards` among it); no line, no
           // Retry, no snackbar. The session's end takes the page away.
           onLeave={() => {
-            if (signingOut) return;
-            void endSession(true).then(() => setClearOpen(false));
+            const press = signingOut ? null : pressedClear();
+            if (press === null) return;
+            void endSession(true, press).then((waiting) => {
+              if (waiting) setClearOpen(false);
+            });
           }}
           // :19-:23: still signed in, nothing cleared, focus back on Sign out.
           onDismiss={() => closeThenFocus(() => setClearOpen(false), opener)}
@@ -333,9 +390,11 @@ export function useSignOut({
             // The dialog holds while the erase signs out, its pressed answer
             // reading `Signing out…` past 200ms (SignOutConfirm.md); the
             // session's end takes the page away.
-            if (signingOut) return;
+            const press = signingOut ? null : pressedConfirm();
+            if (press === null) return;
             setSignOutPressed("erase");
-            void endSession(true).then(() => {
+            void endSession(true, press).then((waiting) => {
+              if (!waiting) return;
               setConfirmOpen(false);
               setSignOutPressed(null);
             });
@@ -353,6 +412,7 @@ export function useSignOut({
     busy: signingOut,
     slow: signOutSlow,
     begin: () => setSigningOut(true),
+    stop: release,
     discardLock,
     dialogs,
     keyOnDevice,
