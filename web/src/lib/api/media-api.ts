@@ -27,6 +27,7 @@ import {
 import { toHex } from "@/lib/crypto/bytes";
 import { graphqlUri } from "@/lib/graphql-uri";
 import { watchFreeze } from "@/lib/session/account-freeze";
+import { guardAs, settledAs } from "@/lib/session/as-owner";
 import { tokenStore } from "@/lib/session/token-store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { RESUMABLE_THRESHOLD_BYTES } from "@/lib/ui2/media/caps";
@@ -192,11 +193,12 @@ export type ResumableDeps = {
   thresholdBytes?: number;
 };
 
-function defaultUploader(guard: AuthGuard): PartUploader {
+function defaultUploader(guard: AuthGuard, owner: string | null): PartUploader {
   return createPartUploader({
     origin: uploadsOrigin(graphqlUri()),
     accessToken: () => tokenStore.accessToken(),
     refresh: (staleAccess) => guard.refresh(staleAccess),
+    ...(owner === null ? {} : { settle: () => settledAs(guard, owner) }),
     watchFreeze: () => {
       const watch = watchFreeze();
       const account = tokenStore.activeAccountId();
@@ -221,6 +223,11 @@ function defaultUploader(guard: AuthGuard): PartUploader {
  * EACH STEP IS GUARDED ON ITS OWN rather than the whole flow: `AuthGuard`
  * replays the block it wraps, and a refresh landing mid-upload must not
  * re-send a file that is most of the way up.
+ *
+ * THE PARTS PATH IS THE ACCOUNT'S THAT BEGAN IT, every step of it: the server
+ * keeps the session under that account, and a tab can change accounts while a
+ * long file goes up. No step leaves as another one, nor with a token past its
+ * life.
  */
 export async function uploadVideo(
   client: ApolloClient,
@@ -237,7 +244,9 @@ export async function uploadVideo(
   // `kind` is VIDEO at every call site: `MediaUploadKind.STILL` is reserved
   // (see media.graphql) and no client names it.
   const kind: MediaUploadKind = "VIDEO";
-  const session = await guard.run(() =>
+  const owner = tokenStore.activeAccountId();
+  const owned = owner === null ? guard : guardAs(guard, owner);
+  const session = await owned.run(() =>
     payloadOutcome(
       () =>
         client.mutate({
@@ -251,7 +260,7 @@ export async function uploadVideo(
   if (session.kind !== "success") return session;
 
   const opened = session.value;
-  const uploader = deps.uploader ?? defaultUploader(guard);
+  const uploader = deps.uploader ?? defaultUploader(guard, owner);
   const failure = await uploader.sendAll(
     opened.id,
     asset.blob,
@@ -262,15 +271,16 @@ export async function uploadVideo(
     // The session is dead the moment the parts are abandoned — a retry from
     // the composer opens a new one — so the parts go back now rather than
     // sitting in the store until the sweep. Android leaves this to a
-    // discarded composer; here the id is already in hand.
-    await abortMediaUpload(client, opened.id);
+    // discarded composer; here the id is already in hand. Another account's
+    // session cannot give them back, and the sweep does.
+    if (tokenStore.activeAccountId() === owner) await abortMediaUpload(client, opened.id);
     return failed(new UploadPartsError(failure));
   }
 
   // Completion is idempotent by contract, so a lost reply is worth asking
   // again for: the session remembers the asset it made and hands back the
   // same one.
-  return guard.run(() =>
+  return owned.run(() =>
     payloadOutcome(
       () =>
         client.mutate({
