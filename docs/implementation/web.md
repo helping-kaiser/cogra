@@ -207,8 +207,8 @@ only a signed-out tab asks, and best-effort reads whose miss shows
 nothing. UNAUTHENTICATED arrives two ways, and the guard handles
 both: a null on any viewer-scoped field — `me`, `viewerStance`,
 every field the backend resolves against the viewer — and an
-errors-array entry with `extensions.code`, the backend's only emission for guarded
-mutations
+errors-array entry with `extensions.code`, the backend's only
+emission for guarded mutations
 ([api-spec.md "Errors are tiered"](api-spec.md#errors-are-tiered--transport-faults-vs-expected-outcomes)),
 which the outcome mapping synthesizes into the same refusal shape.
 
@@ -249,13 +249,14 @@ answer.
 
 **A request stopped for an expired token is not sent as anybody
 else.** Where that refresh leaves another account's session
-standing, or none, the gate stops the request and it fails as one
-that got no answer: a visitor's null would read as the account's
-own. The guard then asks a public read again as the visitor where
-the session ended, and nothing again where another account took
-over. The operations no account asks, the server's open table
-(`OPEN`, `crates/api/src/bearer_gate.rs`), are marked in `lib/api`
-and go either way. A picture or a clip waits out its refresh
+standing, or none, the gate stops the request and it fails: a
+visitor's null would read as the account's own. The guard then
+asks a public read again as the visitor where the session ended,
+and nothing again where another account took over. The operations
+no account asks are marked in `lib/api` and go either way: the
+server's open table (`OPEN`, `crates/api/src/bearer_gate.rs`)
+without the host key, which is read inside an account's signing
+and stops with it. A picture or a clip waits out its refresh
 before the upload is asked, so that the bytes are not sent twice;
 it reaches the gate as a new request of the tab as it then stands.
 
