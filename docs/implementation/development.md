@@ -547,8 +547,8 @@ the mark the piece has.
 `show` says how long an open order has been open. The server runs every open
 order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
 `show` says that the order is not finishing: either no server is running, or
-its run fails each time. The server's log then has a warning at every tick with the
-class of the failure and the number of such orders, and no id.
+its run fails each time. The server's log then has a warning at every tick
+with the class of the failure and the number of such orders, and no id.
 
 **Do not use `remove` before the released web and Android clients know the
 removal agent `PLATFORM`**: an older one tells readers that the author
