@@ -2629,3 +2629,258 @@ async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
         assert!(!said.contains("example.com"), "{account}: {said}");
     }
 }
+
+const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {
+    preparePostEdit(input: $input) {
+        node writes { id canonicalProposal } userErrors { code message }
+    }
+}"#;
+
+/// An act its author signed, on screen, whose seal never reached the
+/// store: where a server that stops between the two leaves it.
+struct Unsealed {
+    staged_id: Uuid,
+    act_id: String,
+    pre: PreSignedParts,
+}
+
+/// Runs the relay's first leg on the one prepared write as far as the
+/// display rows, and stops before the host is asked to seal it.
+async fn left_unsealed(rig: &WireRig, m: &Member, writes: &Value) -> Unsealed {
+    let staged_id: Uuid = writes[0]["id"].as_str().expect("id").parse().expect("uuid");
+    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
+    let pre = PreSignedParts::from(&common::l1::proposal::PreSigned::sign(
+        &m.key,
+        write.proposal.clone(),
+    ));
+    let at = staged::record_pre_signed(&rig.pool, staged_id, &pre)
+        .await
+        .expect("the leg is recorded");
+    api::content::stage_pending(&rig.pool, &write, at)
+        .await
+        .expect("the words are on screen");
+    Unsealed {
+        staged_id,
+        act_id: write.proposal.body.act_id().to_string(),
+        pre,
+    }
+}
+
+/// The relay's retry of the interrupted leg: the host seals the act.
+async fn seal(rig: &WireRig, act: &Unsealed) {
+    api::relay::submit_pre_signed(
+        &StandInBoundary(rig.standin.clone()),
+        &rig.pool,
+        act.staged_id,
+        act.pre.clone(),
+    )
+    .await
+    .expect("seals");
+}
+
+/// An edit of `node` left unsealed.
+async fn unsealed_edit(rig: &WireRig, m: &Member, node: &str, body: &str) -> Unsealed {
+    let prepared = rig
+        .gql(
+            Some(&m.token),
+            PREPARE_POST_EDIT,
+            json!({ "input": { "id": node, "title": "A title", "content": body } }),
+        )
+        .await;
+    no_errors(&prepared["preparePostEdit"]);
+    left_unsealed(rig, m, &prepared["preparePostEdit"]["writes"]).await
+}
+
+/// The archive units of one act: the reason and the remover of each, and
+/// whether it holds `words`.
+async fn units_of(rig: &WireRig, act_id: &str, words: &str) -> Vec<(String, String, bool)> {
+    sqlx::query_as(
+        "SELECT redaction_reason, redacted_by,
+                position($2 IN original_data->>'envelope') > 0
+         FROM retention_archive WHERE original_id = $1",
+    )
+    .bind(act_id)
+    .bind(hex::encode(words))
+    .fetch_all(&rig.pool)
+    .await
+    .expect("units")
+}
+
+async fn keeps_its_bytes(rig: &WireRig, act: &Unsealed) -> bool {
+    sqlx::query_scalar("SELECT payload IS NOT NULL FROM staged_writes WHERE id = $1")
+        .bind(act.staged_id)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("staged row")
+}
+
+/// How many versions of one post still show their words.
+async fn readable_versions(rig: &WireRig, node: &str) -> i64 {
+    count(
+        rig,
+        "SELECT COUNT(*) FROM post_versions WHERE post_id = $1 AND redaction_reason IS NULL",
+        node.parse().expect("uuid"),
+    )
+    .await
+}
+
+/// Readers see an edit from its author's signature on, a moment before the
+/// host seals it, and the archive has no witness for it until then. CoGra
+/// destroys nothing it has not archived, so its deletion leaves such an
+/// act alone and stays open; the tick after the seal archives and removes.
+///
+/// A deletion by CoGra leaves an unsealed act whole, and archives and removes it once it is sealed.
+/// ´claim:deletion:cogras-deletion-waits-for-the-seal´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_deletion_by_cogra_waits_for_an_unsealed_act(pool: PgPool) {
+    let words = "Words before the seal.";
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let edit = unsealed_edit(&rig, &sol, &node, words).await;
+    let claim = claimed_by_cogra(&rig, sol.id, PlatformCause::Legal).await;
+
+    let first = tick(&rig).await;
+    assert_eq!(first.resumed, Vec::<Uuid>::new(), "the run stays open");
+    assert!(
+        keeps_its_bytes(&rig, &edit).await,
+        "nothing is destroyed unarchived"
+    );
+    assert_eq!(units_of(&rig, &edit.act_id, words).await, []);
+
+    seal(&rig, &edit).await;
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    assert_eq!(
+        units_of(&rig, &edit.act_id, words).await,
+        [("platform-legal".to_string(), "cogra".to_string(), true)]
+    );
+    assert!(!keeps_its_bytes(&rig, &edit).await);
+    assert_eq!(readable_versions(&rig, &node).await, 0);
+    let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert_eq!(read["content"]["status"], "REDACTED", "{read}");
+    assert_eq!(read["removal"]["by"], "PLATFORM", "{read}");
+    assert!(
+        instant(&read["removal"]["at"]) >= claim.executed_at,
+        "{read}"
+    );
+}
+
+/// An unsealed act that expires, or whose seal the host refuses, never
+/// reaches Layer 1 and takes its display rows with it. The run it held up
+/// then finishes: there is nothing left to archive or to read, and the
+/// post wears the mark at the moment it was removed.
+///
+/// An unsealed act that expires or fails ends the wait and leaves nothing readable.
+/// ´claim:deletion:a-dead-unsealed-act-ends-the-wait´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_unsealed_act_that_never_seals_ends_the_wait(pool: PgPool) {
+    let words = "Words that never seal.";
+    let rig = WireRig::unlimited(pool);
+    for (handle, expires) in [("sol", true), ("kel", false)] {
+        let m = member(&rig, handle).await;
+        let node = post(&rig, &m, "The tide came in.").await;
+        let edit = unsealed_edit(&rig, &m, &node, words).await;
+        let claim = claimed_by_cogra(&rig, m.id, PlatformCause::Rules).await;
+        assert_eq!(tick(&rig).await.resumed, Vec::<Uuid>::new(), "{handle}");
+        assert_eq!(
+            readable_versions(&rig, &node).await,
+            2,
+            "{handle}: the piece waits whole"
+        );
+
+        if expires {
+            staged::expire_one(&rig.pool, edit.staged_id, 0)
+                .await
+                .expect("expires");
+        } else {
+            staged::revert_to_pre_sign(&rig.pool, edit.staged_id)
+                .await
+                .expect("reverts");
+        }
+        assert_eq!(tick(&rig).await.resumed, vec![m.id], "{handle}");
+
+        assert_eq!(units_of(&rig, &edit.act_id, words).await, [], "{handle}");
+        assert!(!keeps_its_bytes(&rig, &edit).await, "{handle}");
+        assert_eq!(readable_versions(&rig, &node).await, 0, "{handle}");
+        let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+        assert_eq!(read["content"]["status"], "REDACTED", "{read}");
+        assert_eq!(read["removal"]["by"], "PLATFORM", "{read}");
+        assert!(
+            instant(&read["removal"]["at"]) >= claim.executed_at,
+            "{read}"
+        );
+    }
+}
+
+/// One act that waits holds up nothing else: what else the account wrote
+/// is gone at the first tick, and so is the next account. Here the act is
+/// a profile update, which the identity level reaches first.
+///
+/// A deletion waiting for a seal removes everything else and blocks no other deletion.
+/// ´claim:deletion:a-waiting-deletion-blocks-nothing-else´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_waiting_deletion_blocks_nothing_else(pool: PgPool) {
+    let name = "Name before the seal";
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let prepared = rig
+        .gql(
+            Some(&sol.token),
+            PREPARE_PROFILE,
+            json!({ "input": { "displayName": name } }),
+        )
+        .await;
+    no_errors(&prepared["prepareProfileUpdate"]);
+    let update = left_unsealed(&rig, &sol, &prepared["prepareProfileUpdate"]["writes"]).await;
+    let kel = member(&rig, "kel").await;
+    claimed_by_cogra(&rig, sol.id, PlatformCause::Rules).await;
+    claimed_by_cogra(&rig, kel.id, PlatformCause::Rules).await;
+
+    let first = tick(&rig).await;
+    assert_eq!(first.resumed, vec![kel.id]);
+    assert_eq!(first.failed, Vec::<Uuid>::new(), "waiting is no failure");
+    assert!(keeps_its_bytes(&rig, &update).await);
+    assert_eq!(handle_of(&rig, sol.id).await, "sol", "not closed");
+    let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
+    assert_eq!(read["removal"]["by"], "PLATFORM", "{read}");
+
+    seal(&rig, &update).await;
+    assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
+    assert_eq!(
+        units_of(&rig, &update.act_id, name).await,
+        [("platform-rules".to_string(), "cogra".to_string(), true)]
+    );
+    assert_eq!(
+        count(
+            &rig,
+            "SELECT COUNT(*) FROM actor_profile_versions
+             WHERE actor_id = $1 AND (display_name <> '' OR redaction_reason IS NULL)",
+            sol.id
+        )
+        .await,
+        0
+    );
+}
+
+/// The holder's own deletion takes an unsealed act at once, as an author's
+/// own removal does: nothing of it is archived, since it never reached
+/// Layer 1.
+///
+/// A holder's own deletion waits for no seal.
+/// ´claim:deletion:the-holders-deletion-waits-for-no-seal´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_holders_deletion_waits_for_no_seal(pool: PgPool) {
+    let words = "Words before the seal.";
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let node = post(&rig, &sol, "The tide came in.").await;
+    let edit = unsealed_edit(&rig, &sol, &node, words).await;
+    confirmed(&rig, &sol.token, &sol.email, true).await;
+    pass_deadline(&rig, sol.id).await;
+
+    assert_eq!(tick(&rig).await.executed, vec![sol.id]);
+    assert!(!keeps_its_bytes(&rig, &edit).await);
+    assert_eq!(units_of(&rig, &edit.act_id, words).await, []);
+    assert_eq!(readable_versions(&rig, &node).await, 0);
+}
