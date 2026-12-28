@@ -771,7 +771,9 @@ CoGra can freeze an account, in one of two kinds:
 
 - an **ordinary freeze** stops the account from writing;
 - a **legal hold** does the same, and nothing of the account is deleted
-  or unlocked while it stands.
+  or unlocked while it stands. CoGra can still remove a single post or
+  comment of it, since the original stays in the archive
+  ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
 
 A freeze is CoGra's own account state, set by the operator's `account`
 command ([development.md](development.md#the-account-cli)): never a

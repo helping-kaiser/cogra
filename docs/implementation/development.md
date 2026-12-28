@@ -84,7 +84,7 @@ breaking the loop or the bound it sets.
 | `WEB_ORIGIN` | `http://localhost:3000` | The per-environment web origin emailed links ride on ([auth.md "Link URLs"](auth.md#link-urls)) |
 | `ADMISSION_BURN_MICRO` | `100000000000000` | The community-funded admission burn per approved applicant, micro-units — operational until the economics slice wires the subsidy machinery. 10^14 µ buys about 1.99 billion acts at the reference θ (50,186 µ), so no account runs out while the stand-in runs; the genesis cast is burned the same. The once-per-address funding guard means a changed value reaches only addresses funded after it; an existing account's budget is raised by the operator's `l1-dev burn` |
 | `ACCOUNT_REAPER_INTERVAL_SECS` | `600` | Sweep interval of the account reaper — never-verified accounts past their 7-day bound are deleted whole ([auth.md](auth.md#account-lifecycle)) |
-| `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)) |
+| `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)). The executor of CoGra's own removals of a post or comment ticks at the same interval |
 | `RATE_LIMIT_LOGIN_PER_IP` | `30` | Login attempts per IP per 15 min ([auth.md "Rate limiting"](auth.md#rate-limiting)). Every `RATE_LIMIT_*` count, this one and those below, is a positive integer: `0`, a negative number or a word refuses the API's start with the variable named |
 | `RATE_LIMIT_REGISTER_PER_IP` | `5` | Application submits per IP per hour |
 | `RATE_LIMIT_REGISTER_PER_LINK` | `20` | Application submits per invite link per day |
@@ -497,6 +497,71 @@ in its own binary, and refuses with an error when the database is
 behind, is ahead, or has applied another text of a migration; the line
 says which, and what to do. A dev database is migrated first with
 `make migrate`.
+
+### The content CLI
+
+Removes one post or one comment, whoever wrote it, while the author's
+account stands ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
+It writes the order to whatever `DATABASE_URL` names, and the running
+server carries it out within about a minute.
+
+```bash
+cargo run -p api --bin content -- remove <post|comment> <id> --cause <rules|legal> --case <C-2026-1> --by <op1>
+cargo run -p api --bin content -- show   <post|comment> <id>   # the order, whether it is finished, whose mark stands
+```
+
+`<id>` is the id in the address of the post or comment. The cause, the case
+number and the operator are all required, in this order. A case number is
+`C-`, a year and a number, and an operator is `op` and a number: nothing
+about a person fits in either. The file number of a court or an authority
+belongs in the case file kept by hand.
+
+`remove` prints which piece it is, whose, when it was written, how many
+versions and pictures go, and how many of the pictures stay because other
+posts, comments or profiles show them. A video counts among the pictures,
+and its poster counts too. A picture that is itself the problem is gone only
+once every piece that shows it is removed. It says whether the author's
+account is under a legal hold, which forbids nothing here, and whether the
+account has a verified mail address, never the address. It never prints the
+words or the title. Then it asks for the piece's id again and writes the
+order only if that is what was typed; there is no flag that skips it. An
+input that ends before any answer, and five minutes without one, end the
+command with an error and nothing changed. A container needs its input
+attached (`exec -i`).
+
+**The author is not told by CoGra.** Whoever has to be told is written to by
+hand, with the case number of the order.
+
+It refuses, with an error and nothing written, an unknown id, an id of the
+other kind, a piece that was removed before and of which nothing is left,
+and one that still waits with an application. It refuses too when the
+piece's mark is no longer the one it printed, be it a new one or none: run
+the command again. Ordering a piece a second time
+is no error: it answers `unchanged` with the first order's case number.
+There is no way back.
+
+A piece can wear a mark and have parts standing: an author who removes only
+the newest version leaves the older ones and their pictures. `remove` takes
+such a piece. It says whose removal the mark is and how much still stands.
+The rest is removed and archived under CoGra's name, and readers keep seeing
+the mark the piece has. The mark of an edit that never landed stops showing
+when the edit expires while a version under it still reads. If that is
+before the run, readers see CoGra's mark.
+
+`show` says how long an open order has been open. The server runs every open
+order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
+`show` says that the order is not finishing: no server is running, its run
+fails each time, or a part of the piece still stands after each run. A
+running server's log then has a warning at every tick with the class of what
+stops them and the number of such orders, and no id. The command reads the
+interval from its own environment, which must match the server's.
+
+**Do not use `remove` before the released web and Android clients know the
+removal agent `PLATFORM`**: an older one tells readers that the author
+removed the piece.
+
+Like the account CLI, it never migrates, and refuses a database whose
+migrations are not its own, `show` included.
 
 ### Postgres
 

@@ -174,8 +174,8 @@ responding to something else is a new Comment.
 Comment nodes are **never deleted**; removal is payload removal
 to the reduced projection, whole-record, one-way, with the
 immutable structural record as the visible mark
-([layers.md](../primitive/layers.md)). Triggering flows and
-Postgres-side tombstone/archive mechanics:
+([layers.md](../primitive/layers.md)). Triggering flows, CoGra's own
+removal among them, and Postgres-side tombstone/archive mechanics:
 [moderation.md](moderation.md),
 [erasure.md](erasure.md),
 [retention-archive.md](../primitive/retention-archive.md).

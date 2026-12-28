@@ -50,12 +50,17 @@ pub const AUTHOR_REMOVAL: &str = "user-content-removal";
 /// The reason of a removal the author's account deletion swept in.
 pub const ACCOUNT_REMOVAL: &str = "user-account-deletion";
 
-/// Why CoGra deleted an account itself (auth.md "Deletion by CoGra"): the
-/// cause the operator names, recorded with the deletion and in the reason
-/// of everything it removed. Recorded, never served.
+/// Who the archive names as the one who removed, for everything CoGra
+/// removes itself. It never says who ran the command.
+pub const PLATFORM_REMOVER: &str = "cogra";
+
+/// Why CoGra deleted an account (auth.md "Deletion by CoGra") or removed a
+/// single post or comment (erasure.md §5): the cause the operator names,
+/// recorded with the act and in the reason of everything it removed.
+/// Recorded, never served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlatformCause {
-    /// The account broke CoGra's rules.
+    /// The account or the piece broke CoGra's rules.
     Rules,
     /// A legal reason.
     Legal,
@@ -64,7 +69,7 @@ pub enum PlatformCause {
 impl PlatformCause {
     const ALL: [Self; 2] = [Self::Rules, Self::Legal];
 
-    /// The cause as the deletion's row and the operator spell it.
+    /// The cause as the rows and the operator spell it.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Rules => "rules",
@@ -76,7 +81,7 @@ impl PlatformCause {
         Self::ALL.into_iter().find(|c| c.as_str() == s)
     }
 
-    /// The archive and tombstone reason of everything the deletion removes.
+    /// The archive and tombstone reason of everything removed for it.
     pub const fn removal_reason(self) -> &'static str {
         match self {
             Self::Rules => "platform-rules",
@@ -84,8 +89,8 @@ impl PlatformCause {
         }
     }
 
-    /// The cause a reason names; None for every reason that is not a
-    /// deletion CoGra carried out.
+    /// The cause a reason names; None for every reason that is not
+    /// CoGra's own.
     pub fn of_removal_reason(reason: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|c| c.removal_reason() == reason)
     }
@@ -218,7 +223,7 @@ pub async fn lock_unremoved(
         .is_some_and(|v| v.redacted))
 }
 
-async fn current_version(
+pub(crate) async fn current_version(
     conn: &mut PgConnection,
     node: ContentNode,
 ) -> Result<Option<CurrentVersion>, sqlx::Error> {
@@ -397,7 +402,7 @@ fn coordinates(order: Option<LandingOrder>) -> (Option<i64>, Option<i64>) {
 /// The head tombstone: content emptied, never pending, the head's landing
 /// coordinates copied off the head row, and `NOW()`, the removing
 /// transaction's own instant, the same one its carriage reduction stamps.
-async fn append_tombstone(
+pub(crate) async fn append_tombstone(
     conn: &mut PgConnection,
     node: ContentNode,
     head: &CurrentVersion,
@@ -460,7 +465,7 @@ pub struct Removal {
 /// at the removal, after every version the node had, and no version is
 /// written on a removed node after it.
 pub async fn post_removals(
-    pool: &PgPool,
+    db: impl sqlx::PgExecutor<'_>,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Removal>, sqlx::Error> {
     let rows = sqlx::query!(
@@ -480,7 +485,7 @@ pub async fn post_removals(
                  ORDER BY post_id, created_at DESC, version_id DESC) t"#,
         ids,
     )
-    .fetch_all(pool)
+    .fetch_all(db)
     .await?;
     Ok(rows
         .into_iter()
@@ -499,7 +504,7 @@ pub async fn post_removals(
 
 /// The comment side of [`post_removals`].
 pub async fn comment_removals(
-    pool: &PgPool,
+    db: impl sqlx::PgExecutor<'_>,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Removal>, sqlx::Error> {
     let rows = sqlx::query!(
@@ -519,7 +524,7 @@ pub async fn comment_removals(
                  ORDER BY comment_id, created_at DESC, version_id DESC) t"#,
         ids,
     )
-    .fetch_all(pool)
+    .fetch_all(db)
     .await?;
     Ok(rows
         .into_iter()

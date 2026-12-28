@@ -11,7 +11,9 @@ use api::l1::StandInBoundary;
 use api::media::MediaAreas;
 use api::redaction::{self, Redaction};
 use common::l1::client::ActorKey;
+use common::l1::proposal::PreSigned;
 use postgres_store::PgPool;
+use postgres_store::staged::{self, PreSignedParts};
 use serde_json::{Value, json};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
@@ -1218,4 +1220,51 @@ async fn redaction_holds_one_connection_per_act(options: PgPoolOptions, connect:
     );
     left.expect("the first removal finishes");
     right.expect("the second removal finishes");
+}
+
+/// Readers see an edit from its author's signature on, a moment before the
+/// host seals it. An author who removes the post in that moment waits for
+/// nothing: the edit goes at once, and since it never reached Layer 1 it
+/// is not archived.
+///
+/// An author's own removal takes an unsealed edit at once and archives nothing of it.
+/// ´claim:removal:an-authors-removal-waits-for-no-seal´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_authors_removal_waits_for_no_seal(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let ada = member(&rig, "ada").await;
+    let id = post(&rig, &ada, "Settled", "Landed words.", &[]).await;
+    let prepared = prepare_post_edit(&rig, &ada, &id, "Unsealed words.").await;
+    no_errors(&prepared);
+    let staged_id: Uuid = prepared["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("uuid");
+    let write = staged::load(&rig.pool, staged_id).await.expect("loads");
+    let pre = PreSigned::sign(&ada.key, write.proposal.clone());
+    let at = staged::record_pre_signed(&rig.pool, staged_id, &PreSignedParts::from(&pre))
+        .await
+        .expect("the leg is recorded");
+    api::content::stage_pending(&rig.pool, &write, at)
+        .await
+        .expect("the words are on screen");
+    assert_eq!(
+        read_post(&rig, &id).await["content"]["value"],
+        "Unsealed words."
+    );
+
+    remove_post(&rig, &ada, &id).await;
+    assert_eq!(archive_units(&rig.pool).await, 1, "the landed version only");
+    let read = read_post(&rig, &id).await;
+    assert_eq!(read["content"]["status"], "REDACTED", "{read}");
+    assert_eq!(read["removal"]["by"], "AUTHOR");
+    assert_eq!(
+        count(
+            &rig.pool,
+            "SELECT COUNT(*) FROM staged_writes WHERE length(payload) > 0"
+        )
+        .await,
+        0
+    );
 }

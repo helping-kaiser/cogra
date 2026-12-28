@@ -968,13 +968,16 @@ impl std::fmt::Debug for ActPayload {
 }
 
 /// The carriage of one act, if any row holds it.
-pub async fn act_payload(pool: &PgPool, act_id: &str) -> Result<Option<ActPayload>, ContentError> {
+pub async fn act_payload(
+    db: impl sqlx::PgExecutor<'_>,
+    act_id: &str,
+) -> Result<Option<ActPayload>, ContentError> {
     Ok(sqlx::query!(
         "SELECT payload, content_nonce, content_salt, payload_state, reduced_at
          FROM act_payloads WHERE act_id = $1",
         act_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(db)
     .await?
     .map(|row| ActPayload {
         payload: row.payload,

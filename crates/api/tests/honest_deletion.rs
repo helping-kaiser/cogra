@@ -613,6 +613,7 @@ async fn a_redaction_racing_the_ingestion_of_its_act_ends_reduced_in_either_orde
             reason: REASON,
             redacted_by: &by,
         },
+        redaction::Unsealed::Reap,
     )
     .await
     .expect("reduces")
