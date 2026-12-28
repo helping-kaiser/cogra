@@ -232,6 +232,22 @@ describe("a running upload nothing waits on any more", () => {
     expect(FakeXhr.made).toHaveLength(1);
   });
 
+  it("is aborted when the flow is left after a press another account made on the seal", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(myProfileHandler(), preparing(named));
+    const { unmount } = await renderFlow();
+    await next();
+    const running = await upload(0);
+    tokenStore.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "u2" });
+    sign();
+    await screen.findByTestId("avatar-seal-retry");
+    fireEvent.click(screen.getByLabelText("Leave"));
+    unmount();
+    expect(running.aborted).toBe(true);
+    expect(named).toEqual([]);
+  });
+
   it("runs on through the seal's step back to the crop, and is aborted when the crop is left", async () => {
     installEncoder();
     server.use(myProfileHandler());

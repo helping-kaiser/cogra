@@ -6,7 +6,8 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTokenStore } from "@/lib/session/token-store";
+import { listDidntSignRows } from "@/lib/didnt-sign/rows";
+import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -1935,6 +1936,182 @@ describe("the seal's gate over the new picture's upload", () => {
         websiteUrl: "ada.example",
         avatarMediaId: "m-9",
       });
+    });
+  });
+
+  // THE EDIT IS THE ACCOUNT'S THAT OPENED IT (auth.md "Multi-account device
+  // custody"): what was typed as one account is never prepared or signed as
+  // another, nor after an away and back in between.
+  describe("the account changes while the edit stands open", () => {
+    const becomes = (accountId: string) =>
+      tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+    const awayAndBack = () => {
+      becomes("u2");
+      becomes("u1");
+    };
+    /** The active account's own profile, once `answers.up`. */
+    const activeProfile = (answers: { up: boolean }) => {
+      const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+      return gqlLink.query("MyProfile", () => {
+        if (!answers.up) return HttpResponse.error();
+        const id = tokenStore.activeAccountId()!;
+        const mine = { displayName: text(id), bio: text("Old bio"), websiteUrl: text("ada.example"), avatar: null };
+        return HttpResponse.json({ data: { me: { __typename: "User", id, handle: id, ...mine } } });
+      });
+    };
+    /** A preparation that runs `first` before it answers, and gets no answer where that says false. */
+    const preparingAfter = (first: () => void | Promise<boolean>) => {
+      const calls = { count: 0 };
+      const handler = gqlLink.mutation("PrepareProfileUpdate", async () => {
+        calls.count += 1;
+        if ((await first()) === false) return HttpResponse.error();
+        const write = { id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 };
+        return HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [{ __typename: "PreparedWrite", ...write }],
+              userErrors: [],
+            },
+          },
+        });
+      });
+      return { handler, calls };
+    };
+    const typeName = () =>
+      fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "Ada L" } });
+    const save = () => fireEvent.click(screen.getByTestId("profileEdit.save"));
+    /** The edit open as u1, a name typed; `up: false` leaves its profile unread. */
+    async function typedAsU1(answers: { up: boolean }, prepare: ReturnType<typeof preparingAfter>["handler"]) {
+      const signer = fakeWriteSigner();
+      server.use(activeProfile(answers), prepare);
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      if (answers.up) await waitFor(() => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("u1"));
+      else await screen.findByTestId("profile-edit-transport-error");
+      typeName();
+      return signer;
+    }
+    async function savedNothing(signer: ReturnType<typeof fakeWriteSigner>) {
+      expect(await screen.findByTestId("profile-edit-submit-transport")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId("profileEdit.save")).toBeEnabled());
+      expect(screen.queryByTestId("profile-edit-seal-sign")).toBeNull();
+      expect(signer.sign).not.toHaveBeenCalled();
+    }
+
+    it("an_edit_begun_as_one_account_whose_profile_was_unread_is_never_prepared_as_another", async () => {
+      const answers = { up: false };
+      const prepare = preparingAfter(() => {});
+      const signer = await typedAsU1(answers, prepare.handler);
+      becomes("u2");
+      answers.up = true;
+      save();
+      await savedNothing(signer);
+      expect(prepare.calls.count).toBe(0);
+    });
+
+    it.each([
+      ["another account is active", () => becomes("u2")],
+      ["the account went away and back", awayAndBack],
+    ])("save_prepares_nothing_once_%s", async (_when, moves) => {
+      const prepare = preparingAfter(() => {});
+      const signer = await typedAsU1({ up: true }, prepare.handler);
+      moves();
+      save();
+      await savedNothing(signer);
+      expect(prepare.calls.count).toBe(0);
+    });
+
+    it("a_switch_away_and_back_while_save_prepares_opens_no_seal", async () => {
+      const prepare = preparingAfter(awayAndBack);
+      const signer = await typedAsU1({ up: true }, prepare.handler);
+      save();
+      await savedNothing(signer);
+      expect(prepare.calls.count).toBe(1);
+    });
+
+    it("the_open_seal_signs_nothing_after_a_switch_away_and_back", async () => {
+      const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
+      save();
+      const sign = await screen.findByTestId("profile-edit-seal-sign");
+      awayAndBack();
+      fireEvent.click(sign);
+      expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
+      expect(signer.sign).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem("cogra.profileChangePressed.u1")).toBeNull();
+    });
+
+    it("its_own_account_saves_and_signs_through_a_rotation_of_its_tokens", async () => {
+      const prepare = preparingAfter(() => {});
+      const signer = await typedAsU1({ up: true }, prepare.handler);
+      becomes("u1");
+      save();
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      expect(prepare.calls.count).toBe(1);
+    });
+
+    /** The seal over a running upload, pressed. */
+    async function pressedOverAnUpload(answers: { up: boolean }, prepare: ReturnType<typeof preparingAfter>["handler"]) {
+      const upload = heldUpload("m-9");
+      installEncoder();
+      server.use(upload.handler);
+      const signer = await typedAsU1(answers, prepare);
+      await pickThroughCrop();
+      await waitFor(() => expect(upload.calls.count).toBe(1));
+      save();
+      fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+      return { signer, upload };
+    }
+
+    it("a_switch_away_and_back_while_the_picture_goes_up_prepares_nothing", async () => {
+      const prepare = preparingAfter(() => {});
+      const { signer, upload } = await pressedOverAnUpload({ up: true }, prepare.handler);
+      await waitFor(() => expect(screen.getByTestId("profile-edit-seal-back")).toHaveTextContent("Close"));
+      awayAndBack();
+      await upload.answer("up");
+      expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
+      expect(prepare.calls.count).toBe(0);
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
+
+    it("a_switch_away_and_back_while_the_gated_change_is_prepared_signs_nothing", async () => {
+      const prepare = preparingAfter(awayAndBack);
+      const { signer, upload } = await pressedOverAnUpload({ up: true }, prepare.handler);
+      await upload.answer("up");
+      expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
+      expect(prepare.calls.count).toBe(1);
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
+
+    it("a_gated_edit_closed_after_its_profile_was_read_again_keeps_that_profile_in_its_row", async () => {
+      const answers = { up: false };
+      let fail!: () => void;
+      const held = new Promise<boolean>((resolve) => (fail = () => resolve(false)));
+      const prepare = preparingAfter(() => held);
+      const { upload } = await pressedOverAnUpload(answers, prepare.handler);
+      answers.up = true;
+      await upload.answer("up");
+      await waitFor(() => expect(prepare.calls.count).toBe(1));
+      fireEvent.click(screen.getByTestId("profile-edit-seal-back"));
+      fail();
+      await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+      const [row] = await listDidntSignRows("u1");
+      expect(row!.retry).toMatchObject({
+        kind: "unstaged",
+        payload: {
+          data: { profileNode: "u1", fields: { displayName: "Ada L", bio: "Old bio", websiteUrl: "ada.example" } },
+        },
+      });
+    });
+
+    it("a_gated_edit_closed_with_its_profile_never_read_leaves_a_row_without_a_retry", async () => {
+      const { upload } = await pressedOverAnUpload({ up: false }, preparingAfter(() => {}).handler);
+      await waitFor(() => expect(screen.getByTestId("profile-edit-seal-back")).toHaveTextContent("Close"));
+      fireEvent.click(screen.getByTestId("profile-edit-seal-back"));
+      await upload.answer("up");
+      await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+      const [row] = await listDidntSignRows("u1");
+      expect(row!.retry).toEqual({ kind: "none" });
     });
   });
 
