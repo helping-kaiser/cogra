@@ -399,7 +399,7 @@ describe("the stage fits the window", () => {
     const sheet = document.createElement("style");
     sheet.textContent =
       ".flex-col { display: flex; flex-direction: column; } .gap-3 { row-gap: 12px; } " +
-      ".pb-3 { padding-bottom: 12px; } .pt-2 { padding-top: 8px; } .sr-only { position: absolute; }";
+      ".pb-3 { padding-bottom: 12px; } .m-0 { margin: 0; } .pt-2 { padding-top: 8px; } .sr-only { position: absolute; }";
     document.head.append(sheet);
     open({ pictures });
     sheet.remove();

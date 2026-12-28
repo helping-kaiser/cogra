@@ -288,7 +288,7 @@ describe("the stage fits the window", () => {
     page("square", 672, 720);
     // 720 − 328 = 392, and 392 · 390 / 488 = 313.28, in whole pixels.
     expect(standing().width).toBe(313);
-    expect(standing().height).toBeCloseTo(391.66, 2);
+    expect(standing().height).toBeCloseTo(391.65, 2);
     expect(stage().style.aspectRatio).toBe("390 / 488");
     expect(stage()).toHaveClass("mx-auto");
     expect(stage()).not.toHaveClass("-mx-6");

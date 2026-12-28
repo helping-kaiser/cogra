@@ -192,12 +192,13 @@ export function CropFrame({
   );
   /** What the stage takes beyond its parent's content: the column's gutters (`-mx-6`). */
   const bleed = useRef(0);
-  /** The pan target held the focus when its cropper was replaced. */
+  /** The pan target held the focus when a change of size replaced its cropper. */
   const refocus = useRef(false);
   useMeasureEffect(() => {
     if (stage === null) return;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
     const watched = new Set<Element>();
+    let laid = UNMEASURED;
     const measure = () => {
       const next = fitOf(kind, stage, bleed);
       for (const element of next.watch) {
@@ -205,12 +206,10 @@ export function CropFrame({
         watched.add(element);
         observer?.observe(element);
       }
-      refocus.current = stage.querySelector(PAN_TARGET)?.contains(document.activeElement) ?? false;
-      setFit((now) =>
-        now.width === next.width && now.gutter === next.gutter && now.capped === next.capped
-          ? now
-          : { width: next.width, gutter: next.gutter, capped: next.capped },
-      );
+      if (laid.width === next.width && laid.gutter === next.gutter && laid.capped === next.capped) return;
+      laid = { width: next.width, gutter: next.gutter, capped: next.capped };
+      if (stage.querySelector(PAN_TARGET)?.contains(document.activeElement)) refocus.current = true;
+      setFit(laid);
     };
     measure();
     // A line that comes to stand in a column already full resizes nothing that
@@ -224,14 +223,18 @@ export function CropFrame({
       arrivals.disconnect();
     };
   }, [stage, kind]);
-  // A stage of another size gets a fresh cropper (`key` below); the reader's
-  // focus goes to it.
+  // A stage of another size gets a fresh cropper (`key` below), and the focus
+  // its pan target held goes to the new one. The library draws that only once
+  // it has measured the picture, so every render looks until it stands, or
+  // until the reader has moved the focus on.
   useMeasureEffect(() => {
     if (!refocus.current) return;
-    refocus.current = false;
+    const lost = document.activeElement === null || document.activeElement === document.body;
     const target = stage?.querySelector<HTMLElement>(PAN_TARGET);
-    if (document.activeElement !== target) target?.focus({ preventScroll: true });
-  }, [stage, width, gutter]);
+    if (lost && !target) return;
+    refocus.current = false;
+    if (lost) target?.focus({ preventScroll: true });
+  });
 
   // The picture's own pixels, as the library read them on load, kept with the
   // source they belong to so a new picture never borrows the last one's.
@@ -516,7 +519,7 @@ const px = (value: string) => parseFloat(value) || 0;
  * has its place.
  *
  * MEASURED, NOT LEFT TO THE LAYOUT: two of the crops stand in a page that grows
- * with its content (`PINNED_FLOOR`), where no box has a height the stage could
+ * with its content, where no box has a height the stage could
  * be shrunk into. So the room is the window's height, or that of the full-screen
  * layer the crop stands in, less what stands beside the stage in every column
  * around it. `watch` is all it was read from.
