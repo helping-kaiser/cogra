@@ -15226,7 +15226,8 @@ filed. No drawing and no registry path changes.
 
 #### What a row, a seal, an edit and a crop say when something is missing
 
-Offline
+A row on `DidntSign` that `Retry` cannot help carries `Edit` in its place, and
+`Edit` opens the edit or the reply as it was left (`rows` = `edit`). Offline
 is said by name: on the seal in the foot's line over `Retry`
 (`NetworkError`, `answer` = `offline`) and on a card's row
 (`RowSigning`, `failure` = `offline`). Where part of a press landed, the bug
@@ -15236,10 +15237,10 @@ further change until the landed part settles (`part` on `EditCompose`,
 `CommentEdit`, `EditActs` and `CommentEditActs`). A picture an edit already
 holds has its wait and its fault on the crop's stage (`held` on `ReplyCrop`
 and `ComposeCrop`). An address of the web that names no page is
-`PageNotFound`. (jakob 2026-12-28, O, G, P and F.)
+`PageNotFound`. (jakob 2026-12-28, M, O, G, P and F.)
 
-- **Registry:** nothing lost; 276 boards, 11068 board-paths, 2715 distinct
-  paths, 710 rule entries. Added: `loading`,
+- **Registry:** nothing lost; 276 boards, 11069 board-paths, 2716 distinct
+  paths, 710 rule entries. Added: `didntSign.unsigned.edit`; `loading`,
   `fault` and `fault.retry` under `replyCrop` and `composeCrop`; and
   `pageNotFound` with its `header`, `header.back`, `absence` and
   `absence.title`.
@@ -15261,10 +15262,10 @@ draws it there. A next page that did not come ends `Saved`, `History`,
 `YourTopics` and `ExploreSearch` with the feed's quiet row (`load`), and the
 `CitedBy` and `PostOpinions` sheets say a failed read in their rows' place
 (`load`). `CommentEdit` draws the edit opened somewhere else (`opened`).
-Backlog 445 to 447 are filed. (jakob 2026-12-28, B, C, D, E, X7, X10 and
+Backlog 445 to 447 are filed. (jakob 2026-12-28, M, B, C, D, E, X7, X10 and
 W, and the half-signed act.)
 
-- **Registry:** nothing lost; 276 boards, 11093 board-paths, 2736 distinct
+- **Registry:** nothing lost; 276 boards, 11094 board-paths, 2737 distinct
   paths, 720 rule entries. Added: `unfinished`, `drop` and `finish` under
   `feed.card.actionRow.stance.pad`; `didntSign.unsigned.drop`;
   `frozen.keyAbsent`; `moreFault` and its `retry` under `saved`, `history`,

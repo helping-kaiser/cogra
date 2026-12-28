@@ -4081,6 +4081,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 1, find: 'aria-label="Back"', tag: "a" },
     { n: 2, find: ">Retry</button>", tag: "button", all: true },
     { n: 3, find: "border:0;background:none;padding:0", tag: "button", all: true },
+    // An edit's or a reply's row that no Retry can help (jakob 2026-12-28).
+    { n: 4, find: ">Edit</button>", tag: "button", all: true },
     // An opinion's, a walk-back's or a vouch's half-signed row (same day).
     { n: 5, find: ">Drop it</button>", tag: "button", all: true },
   ],
