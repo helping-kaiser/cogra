@@ -3,7 +3,7 @@
 //! what readers see, what the archive keeps, what holds a run open, and
 //! what stands around the piece. Requires a live Postgres (`make up`).
 //!
-//! An order is written here as the row the command writes, and the
+//! An order is written here by the call the command makes, and the
 //! executor runs by calling its tick, the call its supervised loop makes.
 
 use std::time::Duration;
@@ -14,7 +14,7 @@ use api::operator_removal::{self, Tick};
 use chrono::{DateTime, Utc};
 use common::l1::client::ActorKey;
 use common::l1::proposal::PreSigned;
-use postgres_store::content_removal::{self, Run};
+use postgres_store::content_removal::{self, CaseNumber, ContentKind, Operator, Run};
 use postgres_store::removal::PlatformCause;
 use postgres_store::staged::{self, PreSignedParts};
 use postgres_store::{PgPool, deletion, freeze};
@@ -140,24 +140,26 @@ async fn read(rig: &WireRig, query: &str, id: &str) -> Value {
     rig.gql(None, query, json!({ "id": id })).await["node"].clone()
 }
 
-/// The operator's order for one piece, as the command writes it.
+/// The operator's order for one piece, as the command gives it.
 async fn ordered(rig: &WireRig, kind: &str, id: &str, cause: &str) -> Uuid {
     let id: Uuid = id.parse().expect("uuid");
-    let written = sqlx::query(&format!(
-        "INSERT INTO content_removals
-             (id, kind, content_id, node_id, author_id, cause, case_number, operator)
-         SELECT $1, $2, id, l1_node_id, author_id, $3, 'C-2026-1', 'op1'
-         FROM {kind}s WHERE id = $4"
-    ))
-    .bind(Uuid::new_v4())
-    .bind(kind)
-    .bind(cause)
-    .bind(id)
-    .execute(&rig.pool)
+    let kind = ContentKind::parse(kind).expect("a kind");
+    let mut conn = rig.pool.acquire().await.expect("a connection");
+    let seen = content_removal::removable(&mut conn, kind, id)
+        .await
+        .expect("reads")
+        .expect("an order can take it");
+    drop(conn);
+    content_removal::order(
+        &rig.pool,
+        &seen,
+        PlatformCause::parse(cause).expect("a cause"),
+        &CaseNumber::parse("C-2026-1").expect("a case"),
+        &Operator::parse("op1").expect("an operator"),
+    )
     .await
-    .expect("orders")
-    .rows_affected();
-    assert_eq!(written, 1);
+    .expect("writes")
+    .expect("orders");
     id
 }
 
@@ -440,7 +442,7 @@ async fn an_interrupted_run_is_finished_by_the_next_tick(pool: PgPool) {
     let p = post(&rig, &sol, "One.", &[]).await;
     edited(&rig, &sol, &p, "Two.").await;
     let id = ordered(&rig, "post", &p, "rules").await;
-    fail_on(&rig, "Two.").await;
+    fail_on(&rig, "post", "Two.").await;
 
     let first = tick(&rig).await;
     assert_eq!(first.failed, [id], "{first:?}");
@@ -455,13 +457,13 @@ async fn an_interrupted_run_is_finished_by_the_next_tick(pool: PgPool) {
 }
 
 /// Makes the tombstone of the version with these words fail.
-async fn fail_on(rig: &WireRig, words: &str) {
+async fn fail_on(rig: &WireRig, kind: &str, words: &str) {
     sql(
         rig,
         &format!(
             "CREATE FUNCTION fails() RETURNS trigger LANGUAGE plpgsql AS
                  $$ BEGIN RAISE EXCEPTION 'injected'; END $$;
-             CREATE TRIGGER fails BEFORE UPDATE ON post_versions FOR EACH ROW
+             CREATE TRIGGER fails BEFORE UPDATE ON {kind}_versions FOR EACH ROW
                  WHEN (OLD.content = '{words}' AND NEW.redaction_reason IS NOT NULL)
                  EXECUTE FUNCTION fails();"
         ),
@@ -481,7 +483,7 @@ async fn one_failing_run_blocks_no_other(pool: PgPool) {
     let good = post(&rig, &sol, "Goes.", &[]).await;
     let bad_id = ordered(&rig, "post", &bad, "legal").await;
     let good_id = ordered(&rig, "post", &good, "legal").await;
-    fail_on(&rig, "Fails.").await;
+    fail_on(&rig, "post", "Fails.").await;
 
     assert_eq!(
         tick(&rig).await,
@@ -1011,6 +1013,227 @@ async fn an_expiry_during_the_run_keeps_the_authors_mark(pool: PgPool) {
     assert_eq!(read(&rig, READ_POST, &p).await["removal"], mark);
 }
 
+/// An edit its author signed, on screen and not landed; its staged row.
+async fn edit_on_screen(rig: &WireRig, m: &Member, kind: &str, id: &str, words: &str) -> Uuid {
+    let (mutation, input) = match kind {
+        "post" => (
+            PREPARE_POST_EDIT,
+            json!({ "id": id, "title": "T", "content": words }),
+        ),
+        _ => (PREPARE_COMMENT_EDIT, json!({ "id": id, "content": words })),
+    };
+    let edit = prepared(rig, m, mutation, input).await;
+    no_errors(&edit);
+    let staged_id = edit["writes"][0]["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("uuid");
+    on_screen(rig, m, staged_id).await;
+    staged_id
+}
+
+/// The author removes this one edit and no other version.
+async fn edit_removed(rig: &WireRig, m: &Member, edit: Uuid) {
+    let write = staged::load(&rig.pool, edit).await.expect("loads");
+    let act = json!(write.proposal.body.act_id().to_string());
+    removed_by_author(rig, m, &act, false).await;
+}
+
+async fn expired(rig: &WireRig, edit: Uuid) {
+    staged::expire_one(&rig.pool, edit, 0)
+        .await
+        .expect("expires");
+}
+
+/// Runs the order up to the version with these words and no further.
+async fn stopped_at(rig: &WireRig, kind: &str, id: Uuid, words: &str) {
+    fail_on(rig, kind, words).await;
+    assert_eq!(tick(rig).await.failed, [id]);
+    sql(
+        rig,
+        &format!("DROP TRIGGER fails ON {kind}_versions; DROP FUNCTION fails"),
+    )
+    .await;
+}
+
+/// Runs the order over every version and stops before its end.
+async fn stopped_before_the_end(rig: &WireRig, id: Uuid) {
+    sql(
+        rig,
+        "CREATE FUNCTION fails() RETURNS trigger LANGUAGE plpgsql AS
+             $$ BEGIN RAISE EXCEPTION 'injected'; END $$;
+         CREATE TRIGGER fails BEFORE UPDATE ON content_removals FOR EACH ROW
+             EXECUTE FUNCTION fails();",
+    )
+    .await;
+    assert_eq!(tick(rig).await.failed, [id]);
+    assert_eq!(readable_versions(rig, id).await, 0);
+    sql(
+        rig,
+        "DROP TRIGGER fails ON content_removals; DROP FUNCTION fails",
+    )
+    .await;
+}
+
+/// The author's mark went out of sight with the edit it stood over, before
+/// the order. The run takes the first version behind a newer edit, and that
+/// edit expires before the run takes it: for a moment the old mark shows
+/// again. The end gives the piece CoGra's.
+///
+/// A mark the piece no longer wore at the order does not stand in for CoGra's.
+/// ´claim:removal:by-cogra-a-mark-not-worn-at-the-order-does-not-count´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mark_not_worn_at_the_order_does_not_count(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let thread = post(&rig, &sol, "A thread.", &[]).await;
+    for (kind, query) in [("post", READ_POST), ("comment", READ_COMMENT)] {
+        let p = match kind {
+            "post" => post(&rig, &sol, "One.", &[]).await,
+            _ => comment(&rig, &sol, &thread, "One.").await,
+        };
+        let removed = edit_on_screen(&rig, &sol, kind, &p, "Two.").await;
+        edit_removed(&rig, &sol, removed).await;
+        let old = read(&rig, query, &p).await["removal"].clone();
+        assert_eq!(old["by"], "AUTHOR", "{kind}: {old}");
+        expired(&rig, removed).await;
+        assert_eq!(read(&rig, query, &p).await["removal"], Value::Null);
+
+        let late = edit_on_screen(&rig, &sol, kind, &p, "Three.").await;
+        let id = ordered(&rig, kind, &p, "legal").await;
+        stopped_at(&rig, kind, id, "Three.").await;
+        expired(&rig, late).await;
+        assert_eq!(read(&rig, query, &p).await["removal"], old, "{kind}");
+
+        assert_eq!(tick(&rig).await, finished(&[id]), "{kind}");
+        let mark = read(&rig, query, &p).await["removal"].clone();
+        assert_eq!(mark["by"], "PLATFORM", "{kind}: {mark}");
+        let (from, until) = run_of(&rig, id).await;
+        let at = instant(&mark["at"]);
+        assert!(from <= at && Some(at) <= until, "{kind}: {mark}");
+    }
+}
+
+/// The run has taken the first version when the author removes the edit
+/// after it, and then the edit expires.
+///
+/// A mark the author writes while the run works stands.
+/// ´claim:removal:by-cogra-a-mark-written-during-the-run-stands´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mark_the_author_writes_during_the_run_stands(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let edit = edit_on_screen(&rig, &sol, "post", &p, "Two.").await;
+    let id = ordered(&rig, "post", &p, "legal").await;
+    stopped_at(&rig, "post", id, "Two.").await;
+    edit_removed(&rig, &sol, edit).await;
+    let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+    assert_eq!(mark["by"], "AUTHOR", "{mark}");
+    expired(&rig, edit).await;
+
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"], mark);
+}
+
+/// The author's removal begins first and waits while the order is written.
+/// Its mark carries the moment it began, before the order, and is written
+/// after it.
+///
+/// A removal that was under way as the order was written leaves a mark that stands.
+/// ´claim:removal:by-cogra-a-removal-under-way-at-the-order´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_removal_under_way_at_the_order_keeps_its_mark(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    let edit = edit_on_screen(&rig, &sol, "post", &p, "Two.").await;
+    let gate = holding(&rig, edit).await;
+    let ((), id) = tokio::join!(edit_removed(&rig, &sol, edit), async {
+        until_waiting(&rig, 1).await;
+        let id = ordered(&rig, "post", &p, "legal").await;
+        gate.rollback().await.expect("opens the gate");
+        id
+    });
+    let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+    assert_eq!(mark["by"], "AUTHOR", "{mark}");
+    assert!(instant(&mark["at"]) < run_of(&rig, id).await.0, "{mark}");
+    stopped_before_the_end(&rig, id).await;
+    expired(&rig, edit).await;
+
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"], mark);
+}
+
+/// Two versions landed, and the author's mark stands over an edit that did
+/// not. The run takes the first version, the edit expires, and the second
+/// version reads again until the run takes it.
+///
+/// A version that reads again after the author's mark expired is taken under CoGra's mark.
+/// ´claim:removal:by-cogra-a-version-that-reads-again´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_version_that_reads_again_during_the_run_wears_cogras_mark(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let p = post(&rig, &sol, "One.", &[]).await;
+    edited(&rig, &sol, &p, "Two.").await;
+    let edit = edit_on_screen(&rig, &sol, "post", &p, "Three.").await;
+    edit_removed(&rig, &sol, edit).await;
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"]["by"], "AUTHOR");
+    let id = ordered(&rig, "post", &p, "legal").await;
+    stopped_at(&rig, "post", id, "Two.").await;
+    expired(&rig, edit).await;
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"], Value::Null);
+
+    assert_eq!(tick(&rig).await, finished(&[id]));
+    let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+    assert_eq!(mark["by"], "PLATFORM", "{mark}");
+    let (from, until) = run_of(&rig, id).await;
+    let at = instant(&mark["at"]);
+    assert!(from <= at && Some(at) <= until, "{mark}");
+}
+
+/// Two edits signed after the order. The run takes the first behind the
+/// second, and the second expires: the current version is one CoGra
+/// blanked, newer than any mark, and it carries the moment it was written.
+/// In the second round the piece wore the author's mark at the order, and
+/// the edit under that mark expired before the run.
+///
+/// An edit CoGra blanked is no mark, and a mark behind it does not count as worn.
+/// ´claim:removal:by-cogra-a-blanked-edit-is-no-mark´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_blanked_edit_is_no_mark(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    for marked in [false, true] {
+        let p = post(&rig, &sol, "One.", &[]).await;
+        let mut worn = None;
+        if marked {
+            let edit = edit_on_screen(&rig, &sol, "post", &p, "Two.").await;
+            edit_removed(&rig, &sol, edit).await;
+            worn = Some(edit);
+        }
+        let id = ordered(&rig, "post", &p, "legal").await;
+        if let Some(edit) = worn {
+            expired(&rig, edit).await;
+        }
+        edit_on_screen(&rig, &sol, "post", &p, "Three.").await;
+        let last = edit_on_screen(&rig, &sol, "post", &p, "Four.").await;
+        stopped_at(&rig, "post", id, "Four.").await;
+        expired(&rig, last).await;
+        let taken: DateTime<Utc> = sqlx::query_scalar("SELECT NOW()")
+            .fetch_one(&rig.pool)
+            .await
+            .expect("the database's clock");
+
+        assert_eq!(tick(&rig).await, finished(&[id]), "marked {marked}");
+        let mark = read(&rig, READ_POST, &p).await["removal"].clone();
+        assert_eq!(mark["by"], "PLATFORM", "marked {marked}: {mark}");
+        assert!(taken <= instant(&mark["at"]), "marked {marked}: {mark}");
+    }
+}
+
 /// An edit's input, with pictures or without.
 fn edit_input(post: &str, pictures: &[Uuid]) -> Value {
     let field = if pictures.is_empty() {
@@ -1452,7 +1675,7 @@ async fn an_order_that_does_not_finish_is_counted(pool: PgPool) {
     let new = post(&rig, &sol, "Fails.", &[]).await;
     let old_id = ordered(&rig, "post", &old, "legal").await;
     let new_id = ordered(&rig, "post", &new, "legal").await;
-    fail_on(&rig, "Fails.").await;
+    fail_on(&rig, "post", "Fails.").await;
     sqlx::query(
         "UPDATE content_removals SET ordered_at = NOW() - INTERVAL '6 minutes'
          WHERE content_id = $1",
