@@ -234,6 +234,9 @@ class AvatarFlowViewModel @Inject constructor(
                     return@launch
                 }
                 val outcome = changes.sign(seed) { pressing, progress ->
+                    // A change of its own, also where an earlier one was closed on: that one's row
+                    // left at this press, so leaving the seal now closes, or lets go, anew.
+                    handedOver = false
                     again.during { act.sign(pressing, progress) }
                 }
                 _state.update { it.answered(outcome.over(again.approvalMayBeOut), network) }

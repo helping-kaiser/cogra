@@ -677,6 +677,9 @@ class ProfileEditViewModel @Inject constructor(
                 }
                 val preparedFor = changes.active()
                 val outcome = changes.sign(seed) { pressing, progress ->
+                    // A change of its own, also where an earlier one was closed on: that one's row
+                    // left at this press, so leaving the seal now closes, or lets go, anew.
+                    handedOver = false
                     val change = ready ?: run {
                         // THE PRESS WAITS FOR THE PICTURE, then prepares and signs
                         // (ProfileEditSeal.md:23). The change is kept for its row FIRST, the
