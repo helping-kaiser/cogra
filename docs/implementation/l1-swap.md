@@ -14,12 +14,12 @@ repositories state, at these commits:
 
 | Repository | Commit | What it holds for the swap |
 |---|---|---|
-| `peer-network-rs` | `00ab5a91` | the network: act and epoch documents, identity, the host, the public API; it follows the paper v0.40.0 (``def:foundation:specification``) |
-| `elements-oracle` | `2f06f8bb` | the author token, key declarations, burns, the lineage and its markers, the oracle that reads them |
-| `descriptor-wallet` | `43c1cafc` | key custody under descriptors for the network's own chain keys |
-| `pn-transport` | `ba1577d1` | the document transport: bytes, envelopes, schemas |
-| `pn-common` | `2036ca06` | shared support crates |
-| `pn-numerics` | `8bee1ef3` | the checked numerics behind computed values |
+| `peer-network-rs` | `69badaa8` | the network: act and epoch documents, identity, the host, the public API; it follows the paper v0.40.0 (``def:foundation:specification``) |
+| `elements-oracle` | `a35e4446` | the author token, key declarations, burns, the lineage and its markers, the oracle that reads them |
+| `descriptor-wallet` | `ed7b1162` | key custody under descriptors for the network's own chain keys |
+| `pn-transport` | `cd746dd2` | the document libraries the network's documents are written with, and the GraphQL library its public API is planned on; the network takes both at `86a35256` (`peer-network-rs` `adr/007-crate-decomposition.md` ``amend:decomposition:transport-source``) |
+| `pn-common` | `7af12c7d` | shared support crates |
+| `pn-numerics` | `34954413` | the checked numerics behind computed values |
 
 Their statements are cited by repository, file and label, for
 example `peer-network-rs` `docs/design/act-epoch-concept.md`
@@ -199,7 +199,7 @@ change of key ([auth.md "Key recovery"](auth.md#key-recovery)).
 | The key list | Key-document names are declared as 32-byte words in chain outputs on the token's path (`contract.md` ``def:oraclelaw:wire-key``). The keys that count for an Actor at a marker are "the set of words declared in the latest counted window" (``def:oraclelaw:keys``); a window counts when a marker reaches the intersection that ends it and every earlier one (``def:oraclelaw:counted``). Presence on the chain is not authority (`docs/concepts/declaration/README.md` ``cor:keydeclare:window``). Any one listed key signs alone (`docs/concepts/oracle/law/reading.md` ``inv:oracleread:authority``); an act new to the catalogue needs a key of that list (`oracle.md` ``inv:oracle:authority``). |
 | Changing keys | Whoever can spend the token's output arranges later declarations (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:control``); a change supplies "the complete next opaque-identity set" (`docs/concepts/oracle/mutations.md` ``sig:oraclemutate:declare``) and takes effect when a marker counts it (`contract.md` ``tab:oraclelaw:operation-outputs``, "Later declaration"). "Movement or destruction alone revokes no word" (``cor:oraclelaw:key-window``). A closed window not yet counted can still activate later (`elements-oracle` `docs/designs/declaration/windows.md` ``ex:dwindow:pending``). The oracle adds no roles or authorization layer beyond control by the token (`docs/concepts/oracle/mutation-boundaries.md` ``dec:oraclemutate:permissions``). |
 | Control of the token | Control sits with whoever can spend the token's output. The law fixes no signature template for it (`elements-oracle` `docs/designs/author-token/signing.md` ``arg:csigning:profile``), and a movement names an "intended successor control", so control can pass on (`mutations.md` ``sig:oraclemutate:author-continue``). "No recovery of control is promised" (`boundary.md` ``rem:oraclebridge:control``); losing the controlling key "has no recovery mechanism" (``amend:identity:author-token-binding``). Loss erases no recognized token, burned total or declaration window (`elements-oracle` `docs/concepts/author-token/signing.md` ``cor:tokensign:loss``). Their development network's wallet holds its own operation's token-control keys (`peer-network-rs` `adr/019-development-network.md` ``rule:devnet:custody``; `adr/023-cryptographic-base.md` ``amend:crypto:token-control-custody``); that is the custody rule of that operation, not a rule for an application's people. |
-| Accepted acts | A change of an oracle result changes no accepted act's author, identifier, standing, title or settlement consequences (`act-epoch-concept.md` ``open:actepoch:authority-boundary``). A burn target is the token's asset identifier, "never moving burn between addresses" (``amend:identity:author-token-binding``). |
+| Accepted acts | A change of an oracle result changes no accepted act's author, identifier, standing, title or settlement consequences (`act-epoch-concept.md` ``open:actepoch:authority-boundary``). A burn target is the token's asset identifier, and a token move "never moves burn between addresses" (``amend:identity:author-token-binding``). |
 
 **A key change, required for the swap** (jakob, 2026-12-04). A
 person's identity outlives their key: through a change of key they
@@ -533,7 +533,7 @@ member-facing top-up: the admission fund pays
 | Subject | What their design states |
 |---|---|
 | The burn | A chain output of the burn family with a 32-byte opaque target; amount and asset come from the output (`elements-oracle` `docs/concepts/oracle/law/contract.md` ``def:oraclelaw:wire-burn``). The payer supplies the selected burn asset, "the opaque target value, an exact amount in β's minimal units", funding inputs and placement (`docs/concepts/burn/construction.md` ``sig:burnbuild:intent``); the amount is the caller's choice (``arg:burnbuild:amount``). Any party able to fund the inputs may burn, and a burn "neither spends a token by implication nor creates an Actor" (`docs/concepts/burn/README.md` ``def:burnmake:scope``). The contract's argument chooses one burn asset (`docs/concepts/oracle/law/boundary.md` ``rem:oraclebridge:funding``). |
-| The target | Production writes "the caller's literal 32-byte opaque target" (``conv:burnbuild:name``). The reading opens an Actor name to its token's asset, and "only a target byte-equal to that opened asset is attributed to the Actor, and every other target is ignored" (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:frame``). An amount is never "moved, merged or reassigned" (`adr/019-development-network.md` ``model:devnet:burn``). A burn needs no token to exist (`contract.md` ``def:oraclelaw:burn``); "A predicted name does not secure an issuance" (`boundary.md` ``warn:oraclebridge:issuance``). |
+| The target | Production writes "the caller's literal 32-byte opaque target" (`construction.md` ``req:burnbuild:output``). The reading opens an Actor name to its token's asset, and "only a target byte-equal to that opened asset is attributed to the Actor, and every other target is ignored" (`peer-network-rs` `docs/design/oracle.md` ``inv:oracle:frame``). An amount is never "moved, merged or reassigned" (`adr/019-development-network.md` ``model:devnet:burn``). A burn needs no token to exist (`contract.md` ``def:oraclelaw:burn``); "A predicted name does not secure an issuance" (`boundary.md` ``warn:oraclebridge:issuance``). |
 | Placement | "Only a transaction creating a qualified handle can belong to a reach, so a burn needs lineage placement to contribute at all" (`construction.md` ``def:burnbuild:placement``); their constructor refuses an unplaced request (`docs/designs/burn/component.md` ``rule:bcomponent:placement``). |
 | Retry | Only the same signed bytes are a safe retry; there is no "durable payment identifier or exactly-once service" (`docs/concepts/burn/signing.md` ``rule:burnsign:submission``); a second payment after a lost reply burns twice (``warn:burnsign:replacement``). |
 | Counting | A burn counts at the marker movement whose reach first includes it, "once per transaction-identifier/output-index pair" (`contract.md` ``def:oraclelaw:included-total``); the cumulative sum cannot decrease (``cor:oraclelaw:gross-growth``). Marker placement and cadence are open (`adr/019-development-network.md` ``amend:devnet:marker-settlement``); the oracle promises no lead time (`docs/concepts/oracle/summary.md` ``cav:oraclesummary:lead-time``), and open joining can delay the next answers (``warn:oraclesummary:join``). |
@@ -587,7 +587,7 @@ emission are "Computed; any cached copy outside root"
 (`peer-network-rs` `docs/design/act-epoch-concept.md`
 ``tab:actepoch:evidence-reasons``). The numerical work is a checked
 enclosure: two sound supports of one quantity cannot give opposing
-verdicts (`pn-numerics` `docs/concepts/numerics/need.md`
+verdicts (`pn-numerics` `docs/concepts/need.md`
 ``cor:pnnum:soundness``).
 
 **What changes in CoGra.** W2a and W2b can refuse. A pre-check of W2a
