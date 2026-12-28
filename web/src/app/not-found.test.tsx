@@ -20,7 +20,7 @@ import { renderWithProviders } from "@/test/providers";
 import { AccountFrozenGate } from "./account-frozen-gate";
 import NotFound from "./not-found";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/nowhere", useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/nowhere", useRouter: () => ({ replace: vi.fn(), prefetch: vi.fn() }) }));
 vi.mock("next/link", () => import("@/test/mock-link"));
 
 const server = startMswServer();
