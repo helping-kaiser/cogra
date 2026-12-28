@@ -737,12 +737,9 @@ function CommentMediaCopies({ score }) {
   ));
 }
 
-/* `end` is a host's `justifyContent` hole: a list taller than the screen drawn
-   scrolled to its end, for the row a next page that did not come leaves there
-   (`Saved`'s and `History`'s `load` = `more`). */
-function FeedList({ children, end }) {
+function FeedList({ children }) {
   return (
-    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: end, gap: 8, padding: "8px 0 0 0" }}>
+    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", gap: 8, padding: "8px 0 0 0" }}>
       {children}
     </div>
   );
