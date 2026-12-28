@@ -2608,9 +2608,10 @@ async fn resolve_chronicle_cursor(
 /// out ([`Settling::served`]): its record is ordered fact, and the display
 /// row only lags behind it until the landing pass promotes it, after the
 /// epoch is mirrored. Left in, one page would carry the same post twice.
-/// Leaving rows out can cut a batch short, so the branch reads on from where the batch ended until
-/// it has its `limit` or the settling rows run out — a short branch is
-/// what tells the walk to continue into the landed one.
+/// Leaving rows out can cut a batch short, so the branch reads on from
+/// where the batch ended until it has its `limit` or the settling rows run
+/// out — a short branch is what tells the walk to continue into the landed
+/// one.
 async fn chronicle_settling(
     pool: &PgPool,
     author: Uuid,
