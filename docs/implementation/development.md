@@ -534,7 +534,9 @@ hand, with the case number of the order.
 
 It refuses, with an error and nothing written, an unknown id, an id of the
 other kind, a piece that was removed before and of which nothing is left,
-and one that still waits with an application. Ordering a piece a second time
+and one that still waits with an application. It refuses too when the
+piece's mark is no longer the one it printed, be it a new one or none: run
+the command again. Ordering a piece a second time
 is no error: it answers `unchanged` with the first order's case number.
 There is no way back.
 
@@ -542,13 +544,16 @@ A piece can wear a mark and have parts standing: an author who removes only
 the newest version leaves the older ones and their pictures. `remove` takes
 such a piece. It says whose removal the mark is and how much still stands.
 The rest is removed and archived under CoGra's name, and readers keep seeing
-the mark the piece has.
+the mark the piece has. The mark of an edit that never landed goes when the
+edit expires. If that is before the run, readers see CoGra's mark.
 
 `show` says how long an open order has been open. The server runs every open
 order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
-`show` says that the order is not finishing: either no server is running, or
-its run fails each time. The server's log then has a warning at every tick
-with the class of the failure and the number of such orders, and no id.
+`show` says that the order is not finishing: no server is running, its run
+fails each time, or a part of the piece still stands after each run. A
+running server's log then has a warning at every tick with the class of what
+stops them and the number of such orders, and no id. The command reads the
+interval from its own environment, which must match the server's.
 
 **Do not use `remove` before the released web and Android clients know the
 removal agent `PLATFORM`**: an older one tells readers that the author

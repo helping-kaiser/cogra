@@ -468,7 +468,9 @@ A redaction of one act (the erasure engines decide which acts;
    to the stand-in, was handed back or has expired. A draft its author
    never signed was never on screen and is reaped with no unit. Bytes
    that are neither and have no witness fail CoGra's removal, which
-   keeps them and is tried again at the executor's next tick.
+   keeps them and is tried again at the executor's next tick. Until
+   that removal is finished, the staged-write cleanup deletes no act
+   of its piece or account.
 3. **Reduce** the carriage row: `payload`, `content_nonce` and
    `content_salt` to NULL. An act carried so far only in its sealed
    staged copy gets its carriage row recorded `reduced` here, so a

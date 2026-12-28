@@ -319,8 +319,10 @@ the removed piece takes no edit, and nothing restores it.
   version the host sealed is kept as a copy that can be checked against
   the public record. A version its author signed and the host never sealed
   is kept as a second kind of copy, checked against the author's
-  signature alone. A draft its author never signed was never shown and
-  gets no copy. The same holds when CoGra deletes a whole account.
+  signature alone, if the server still has its signed act when CoGra
+  orders the removal. The cleanup of expired acts leaves it alone from
+  then on. A draft its author never signed was never shown and gets no
+  copy. The same holds when CoGra deletes a whole account.
 - **A legal hold on the account does not stop it**: the archive keeps the
   original.
 - **Nothing of the piece is left at the end**: no version that reads, no
