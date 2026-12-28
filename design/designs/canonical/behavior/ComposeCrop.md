@@ -85,3 +85,5 @@ WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that w
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
 
 ALWAYS the line under the zoom slider reads One shape for the whole post.
+
+ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)

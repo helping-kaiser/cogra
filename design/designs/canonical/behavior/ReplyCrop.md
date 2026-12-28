@@ -77,3 +77,7 @@ WHEN move the zoom slider -> the picture zooms in place AND NEVER below the fill
 WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that way AND NEVER past where its edge meets the crop's
 
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
+
+ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)
+
+ALWAYS a picture just added to the comment's edit is framed within the picked original, opened again in the same edit too, its new square taking the earlier export's place as the same added picture and never as a replacement of a published one (jakob 2026-12-28, answers 142, X25)
