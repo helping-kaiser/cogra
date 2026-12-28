@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE staged_writes\n         SET state = 'landed', updated_at = NOW()\n         WHERE state <> 'landed'\n           AND act_id IN (SELECT record_id FROM mirror_records WHERE epoch = $1)\n         RETURNING id, actor_id, act_id, family",
+  "query": "UPDATE staged_writes\n         SET state = 'landed', updated_at = NOW()\n         WHERE state <> 'landed' AND act_id = ANY($1)\n         RETURNING id, actor_id, act_id, family",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "2cf98992baf4beb1631840138e4e0b36250c295dd5d7be5c08766c6fd559ad5d"
+  "hash": "2d165c36d92b59506dde21a1f42c9f0ce641693baca002abb175d69a931cb72c"
 }

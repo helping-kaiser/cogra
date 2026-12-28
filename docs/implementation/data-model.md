@@ -634,7 +634,8 @@ rows appear earlier, at the pre-commitment signature, carrying a
 pending mark ("Content nodes" below); promotion on confirm drops that mark and drives the
 flows built on landing (an applicant's Registration and a
 vouch-Opinion both confirming flip their account to member —
-[auth.md](auth.md)). A landed write whose promotion did not complete
+[auth.md](auth.md)). The landed mark commits with the epoch's mirror write.
+A landed write whose promotion did not complete
 — it failed, or the pass ended before it — is promoted by the next
 ingestion pass, whether its display rows are still pending or, for a
 write that landed with them already gone, missing. Staged state
@@ -850,10 +851,15 @@ CREATE TABLE staged_writes (
 Lifecycle rules, driven off the ingestion pass:
 
 - **Promotion matches by act identifier.** Every epoch's ingestion
-  marks the staged writes whose records landed. The mirror
+  marks the staged writes whose records landed, in the transaction
+  that writes the epoch to the mirror and moves the cursor, so no
+  act stands as both in flight and landed. A read that takes the
+  mirror and the staged rows in two statements can miss an act whose
+  epoch commits between them. Every pass also marks any other staged
+  write whose act the mirror holds, whatever its epoch. The mirror
   governs: a record landing after its staged write expired still
-  promotes, and one landing after a redaction reaped its payload
-  lands reduced, before the reap or past it.
+  promotes, and one landing after a redaction reaped its payload lands
+  reduced, before the reap or past it.
 - **GC is two-phase and epoch-denominated.** A write that has not
   landed within `STAGED_WRITE_GC_EPOCHS` epochs of its
   preparation ([development.md](development.md)) is **expired** —
