@@ -2087,11 +2087,16 @@
         "commentEdit.tags": [],
         "commentEdit.tags.add": [],
         "commentEdit.tags.label": [],
+        "commentEdit.tags.refused": [],
+        "commentEdit.tags.refused.message": [],
+        "commentEdit.tags.refused.remove": [],
         "commentEdit.tags.tag": [
-          "glovebox"
+          "glovebox",
+          "saltmaps"
         ],
         "commentEdit.tags.tag.remove": [
-          "glovebox"
+          "glovebox",
+          "saltmaps"
         ],
         "commentEdit.tags.withdrawn": [],
         "commentEdit.tags.withdrawn.undo": [],
@@ -4080,11 +4085,14 @@
         "composeCrop.pictures.thumb": "the picture's position in the draft's media, counted from 1 (PickedRow)"
       },
       "nodes": {
+        "composeCrop.fault": [],
+        "composeCrop.fault.retry": [],
         "composeCrop.header": [],
         "composeCrop.header.back": [],
         "composeCrop.header.leave": [],
         "composeCrop.header.title": [],
         "composeCrop.howTo": [],
+        "composeCrop.loading": [],
         "composeCrop.next": [],
         "composeCrop.pictures": [],
         "composeCrop.pictures.thumb": [
@@ -5034,6 +5042,9 @@
         "postEdit.tags": [],
         "postEdit.tags.add": [],
         "postEdit.tags.label": [],
+        "postEdit.tags.refused": [],
+        "postEdit.tags.refused.message": [],
+        "postEdit.tags.refused.remove": [],
         "postEdit.tags.tag": [
           "fieldnotes",
           "saltmaps"
@@ -14285,6 +14296,16 @@
         ]
       }
     },
+    "PageNotFound": {
+      "prefix": "pageNotFound",
+      "keys": {},
+      "nodes": {
+        "pageNotFound.absence": [],
+        "pageNotFound.absence.title": [],
+        "pageNotFound.header": [],
+        "pageNotFound.header.back": []
+      }
+    },
     "PostDetail": {
       "prefix": "postDetail",
       "keys": {
@@ -19950,10 +19971,13 @@
         "replyCrop.pictures.thumb": "the picture's position in the draft's media, counted from 1 (PickedRow)"
       },
       "nodes": {
+        "replyCrop.fault": [],
+        "replyCrop.fault.retry": [],
         "replyCrop.header": [],
         "replyCrop.header.back": [],
         "replyCrop.header.leave": [],
         "replyCrop.header.title": [],
+        "replyCrop.loading": [],
         "replyCrop.next": [],
         "replyCrop.pictures": [],
         "replyCrop.pictures.thumb": [

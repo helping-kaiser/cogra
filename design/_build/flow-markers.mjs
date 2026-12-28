@@ -1941,6 +1941,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Retry</button>", tag: "button" },
     ...nav(3),
   ],
+  // The web's alone, with one way on and no bar (jakob 2026-12-28, F).
+  PageNotFound: [{ n: 1, find: 'aria-label="Back to CoGra"', tag: "a" }],
   CommentNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   ProfileUnreachable: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },

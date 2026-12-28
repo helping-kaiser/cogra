@@ -2018,7 +2018,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment
-  doesn't exist.` **Drawn** on `PostNotFound` and `CommentNotFound`. A
+  doesn't exist.` **Drawn** on `PostNotFound` and `CommentNotFound`. An
+  address of the web app that names no page: `This page doesn't exist.`, its
+  arrow named `Back to CoGra` (jakob 2026-12-28, F; review-pending),
+  **drawn** on `PageNotFound`. A
   tag page for a name that cannot be a tag: `This tag doesn't exist.`
   (jakob 2026-11-13, N4, **blessed**), **drawn** on `TagPage`'s
   `notFound`; a legal name nobody has used is the empty page instead.
