@@ -4,6 +4,7 @@
 
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BackupManager, RevealResult } from "@/lib/identity/backup";
@@ -38,12 +39,15 @@ function renderStep({
   identity = undefined as IdentityStore | undefined,
   backup = undefined as BackupManager | undefined,
   unkept = false,
+  absent = undefined as ReactNode,
   tokens = createTokenStore(),
 } = {}) {
   tokens.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const custody = identity ?? fakeIdentityStore({ keyOnDevice, seed });
+  // Handed over only when a test names one: a host without the slot passes nothing.
+  const slot: { absent?: ReactNode } = absent === undefined ? {} : { absent };
   const rendered = renderWithProviders(
-    <KeyStep node={NODE} store={custody} backup={backup} unkept={unkept} />,
+    <KeyStep node={NODE} store={custody} backup={backup} unkept={unkept} {...slot} />,
     { store: tokens },
   );
   return { ...rendered, tokens };
@@ -241,6 +245,49 @@ describe("where there is nothing to show", () => {
     renderStep({ identity: unreadableStorage() });
     await settle();
     expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+  });
+});
+
+// AccountFrozen.md:49: what a host puts in the step's place where this device
+// holds no key.
+describe("the host's slot for a browser with no key", () => {
+  const absent = <p data-testid="slot">No key here</p>;
+
+  it("is drawn where custody was read and holds no key, in the step's place", async () => {
+    renderStep({ keyOnDevice: false, absent });
+    expect(await screen.findByTestId("slot")).toBeInTheDocument();
+    expect(screen.queryByTestId(NODE.path)).not.toBeInTheDocument();
+  });
+
+  it("is not drawn where the storage cannot be read", async () => {
+    renderStep({ identity: unreadableStorage(), absent });
+    await settle();
+    expect(screen.queryByTestId("slot")).not.toBeInTheDocument();
+  });
+
+  it("is not drawn over a sealed key", async () => {
+    renderStep({ backup: fakeReveals(), absent });
+    await screen.findByTestId(at("sealed"));
+    expect(screen.queryByTestId("slot")).not.toBeInTheDocument();
+  });
+
+  it("is not drawn beside a retained key", async () => {
+    renderStep({ seed: TEST_SEED, absent });
+    await screen.findByTestId(at("pem.value"));
+    expect(screen.queryByTestId("slot")).not.toBeInTheDocument();
+  });
+
+  it("is not drawn where the step has a line of its own to show", async () => {
+    renderStep({ identity: seedGoneAtTheRead("none"), absent });
+    await screen.findByTestId(at("fault"));
+    await settle();
+    expect(screen.queryByTestId("slot")).not.toBeInTheDocument();
+  });
+
+  it("a host that passes none draws nothing at all", async () => {
+    const { container } = renderStep({ keyOnDevice: false });
+    await settle();
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
