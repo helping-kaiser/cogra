@@ -4883,6 +4883,11 @@
           "5",
           "6"
         ],
+        "didntSign.unsigned.edit": [
+          "1",
+          "2",
+          "3"
+        ],
         "didntSign.unsigned.kind": [
           "1",
           "2",
@@ -4916,7 +4921,9 @@
           "6"
         ],
         "didntSign.unsigned.state": [
-          "1"
+          "1",
+          "2",
+          "3"
         ]
       }
     },
