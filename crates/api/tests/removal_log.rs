@@ -179,8 +179,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
             .finish(),
     )
     .expect("the only subscriber of this process");
-    // Takes what was logged since the last call.
-    let logged = || {
+    let newly_logged = || {
         let taken = std::mem::take(&mut *buffer.lock().expect("log buffer"));
         String::from_utf8(taken).expect("utf-8 log")
     };
@@ -223,7 +222,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
         .await
         .expect("ticks");
     assert_eq!(run.failed, [piece]);
-    let log = logged();
+    let log = newly_logged();
     let stopped = "a removal by CoGra stopped part-way; the next tick runs it again \
                    class=\"storage\"";
     assert_eq!(log.matches(stopped).count(), 1, "{log}");
@@ -233,7 +232,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
         .await
         .expect("ticks");
     assert_eq!(run.failed, [kel, sol], "the claimed one, then the due one");
-    let log = logged();
+    let log = newly_logged();
     for line in [
         "resuming an account deletion failed class=\"storage\"",
         "an account deletion stopped part-way; the next tick resumes it class=\"storage\"",
@@ -256,7 +255,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
         areas::hold_all(&rig.pool, &refusing, &ids).await,
         [] as [Uuid; 0]
     );
-    let log = logged();
+    let log = newly_logged();
     for line in [
         format!("{unmoved} class=\"the bytes are in neither store\" assets=2"),
         format!("{unmoved} class=\"the media store failed\" assets=1"),
@@ -270,7 +269,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
         areas::hold_all(&rig.pool, &corrupting, &[whole]).await,
         [] as [Uuid; 0]
     );
-    let log = logged();
+    let log = newly_logged();
     for line in [
         "an unverified copy was not removed class=\"the media store failed\"".to_string(),
         format!("{unmoved} class=\"the copy did not read back\" assets=1"),
@@ -306,7 +305,7 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
     ];
     let mut log = String::new();
     for _ in 0..500 {
-        log.push_str(&logged());
+        log.push_str(&newly_logged());
         if last[1..].iter().all(|line| log.contains(line)) {
             break;
         }
