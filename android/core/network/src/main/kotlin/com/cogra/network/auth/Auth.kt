@@ -1,13 +1,11 @@
 // The session-token machinery (android/CLAUDE.md "Auth / tokens"): the
 // access token rides as a Bearer header; an UNAUTHENTICATED refusal
-// triggers a single-flight refresh-and-replay. UNAUTHENTICATED arrives
-// two ways — a null `me` on a viewer read that carried no token, and an
-// errors-array entry with `extensions.code` (api-spec.md "Errors are
-// tiered") on an operation that needs a viewer and on any request whose
-// token does not hold, public reads included (auth.md "Access token";
-// the few operations that lead back in stay open to one) — and the
-// outcome mapping synthesizes both into the same
-// refusal shape, so the retry lives at the repository tier, not in an
+// triggers a single-flight refresh-and-replay. It arrives two ways: a null
+// `me` with no viewer, and an errors-array entry with `extensions.code`
+// (api-spec.md "Errors are tiered") where a viewer is needed or the token
+// does not hold, public reads included and a few open operations excepted
+// (auth.md "Access token"). The outcome mapping synthesizes both into the
+// same refusal shape, so the retry lives at the repository tier, not in an
 // HTTP interceptor.
 
 package com.cogra.network.auth
