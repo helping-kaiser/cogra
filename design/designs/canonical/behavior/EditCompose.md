@@ -198,7 +198,9 @@ WHEN the key is restored GIVEN the restore began at the key-absent seal Sign the
 
 WHEN the signing answers that part of the edit landed and the rest was refused GIVEN the edit stands open -> the edit stays open AND postEdit.acts counts only what is left, as You're signing 1 thing AND what did not land keeps its own line, postEdit.tags.refused under the tags, the refused citation's under its row, or postEdit.fault for the edit's own record AND NEVER the edit closes as a signed edit closes (jakob 2026-12-28, G)
 
-ALWAYS the commit stays Sign the edit GIVEN part of the edit landed and a tag or a citation did not, and postEdit.fault reads That didn't go through. Try again. over Retry in its place GIVEN the edit's own record is what was refused (jakob 2026-12-28, G)
+ALWAYS the commit stays Sign the edit GIVEN the edit's own record landed and a tag or a citation did not (jakob 2026-12-28, G)
+
+ALWAYS postEdit.fault reads That didn't go through. Try again. over Retry in the commit's place GIVEN part of the edit landed and the edit's own record was refused (jakob 2026-12-28, G)
 
 WHEN press Sign the edit, or Retry under postEdit.fault, GIVEN part of the edit landed and nothing was changed since -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
 

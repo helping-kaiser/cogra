@@ -3257,6 +3257,7 @@ Object.assign(FLOW_MARKERS, {
   SealDiscardConfirm: [
     { n: 1, find: ">Discard it</button>", tag: "button" },
     { n: 2, find: ">Keep the draft</button>", tag: "button" },
+    { n: 11, find: 'aria-label="Manage the 2 citations"', tag: "button" },
     { n: 3, find: "background:var(--scrim-dialog)", tag: "div" },
   ],
   PadFailed: [
