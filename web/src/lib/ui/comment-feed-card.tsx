@@ -64,6 +64,7 @@ import { RemovalLine } from "@/lib/removal/removal-line";
 import { postTitle } from "@/lib/content/naming";
 import { REMOVED_BY_AUTHOR, REMOVED_UNDER_RULES } from "@/lib/content/removal";
 import { useSavedWrites } from "@/lib/saved/provider";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -426,14 +427,14 @@ export function CommentFeedCard({
 
   const openCitedBy = (id: string) => {
     setCitedBy({ artifacts: null });
-    void fetchCitingArtifacts(client, id).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, id), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       setCitedBy((current) => (current === null ? current : { artifacts: outcome.value }));
     });
   };
   const openOpinions = (id: string) => {
     setOpinions({ opinions: null });
-    void fetchHeldOpinions(client, id).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, id), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       setOpinions((current) => (current === null ? current : { opinions: outcome.value }));
     });
@@ -457,7 +458,7 @@ export function CommentFeedCard({
         landSignedEdit({
           settleInPlace: () => {
             onNotify(COMMENT_SETTLING);
-            void fetchComment(client, comment.id).then((outcome) => {
+            void guard.run(() => fetchComment(client, comment.id), PUBLIC_READ).then((outcome) => {
               if (outcome.kind === "success" && outcome.value !== null) setReread(outcome.value);
             });
           },

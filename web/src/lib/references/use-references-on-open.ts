@@ -14,6 +14,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchNodeReferences } from "@/lib/api/references-api";
+import { PUBLIC_READ } from "@/lib/session/guard";
+import { useAuthGuard } from "@/lib/session/runtime";
 import type { ReferenceClaimNode } from "./claims";
 
 export type ReferencesOnOpen = {
@@ -43,6 +45,7 @@ export function useReferencesOnOpen({
   held?: readonly ReferenceClaimNode[];
 }): ReferencesOnOpen {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const [attempt, setAttempt] = useState(0);
   // EVERY RISE IS ITS OWN READ: the rise is counted as it happens (React,
   // "adjusting some state when a prop changes"), and an answer is kept under
@@ -62,7 +65,7 @@ export function useReferencesOnOpen({
   useEffect(() => {
     if (!needed) return;
     let cancelled = false;
-    void fetchNodeReferences(client, { kind, id }).then((outcome) => {
+    void guard.run(() => fetchNodeReferences(client, { kind, id }), PUBLIC_READ).then((outcome) => {
       if (cancelled) return;
       // A node gone since the card was drawn has nothing left to list.
       setRead(
@@ -74,7 +77,7 @@ export function useReferencesOnOpen({
     return () => {
       cancelled = true;
     };
-  }, [needed, client, kind, id, key]);
+  }, [needed, client, guard, kind, id, key]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
