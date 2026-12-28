@@ -2327,20 +2327,25 @@ CREATE INDEX auth_account_freezes_user_idx
     ON auth_account_freezes (user_id, began_at);
 
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
--- (scope, key). Counted limits use window_start + count as a fixed
--- window; the login backoff uses failures + blocked_until, with
--- window_start doubling as the last-activity mark the GC sweep reads.
+-- (scope, opaque_key). No row holds an address: for a limit counted by a
+-- mail or network address the key is that address's HMAC-SHA-256 in hex,
+-- under a key derived from the session-signing seed; for the others it is
+-- the id itself, in clear: the account's, or the invite link id the
+-- request named, counted before any link is looked up. Counted limits use
+-- window_start + count as a fixed window; the login backoff uses
+-- failures + blocked_until, with window_start doubling as the
+-- last-activity mark the GC sweep reads; it deletes a row idle for a day.
 -- Postgres rather than a cache tier: auth attempts are low-volume,
 -- every attempt already reaches the store, and a single atomic upsert
 -- makes concurrent attempts race-proof.
 CREATE TABLE auth_rate_limits (
     scope         TEXT        NOT NULL,
-    key           TEXT        NOT NULL,
+    opaque_key    TEXT        NOT NULL,
     window_start  TIMESTAMPTZ NOT NULL,
     count         INTEGER     NOT NULL DEFAULT 0,
     failures      INTEGER     NOT NULL DEFAULT 0,
     blocked_until TIMESTAMPTZ,
-    PRIMARY KEY (scope, key)
+    PRIMARY KEY (scope, opaque_key)
 );
 ```
 

@@ -1052,7 +1052,13 @@ password alongside the new one. An authenticated session is not enough
 on its own — the gesture re-proves the credential: the server
 re-verifies the current hash, applies the breach check, rotates the
 hash, and revokes the account's *other* refresh tokens. The same
-security-event handling as a reset, minus the email round-trip.
+security-event handling as a reset, minus the email round-trip. What
+the server verified first it asks again under the account lock as it
+writes. If the account was deleted meanwhile, or a reset or another
+session's change ended this session, the change answers as a signed-out
+session; under a freeze that has landed it answers `ACCOUNT_FROZEN`; if
+the same session has already replaced the password it answers
+`INVALID_CREDENTIALS`. None of these writes anything.
 
 ### Email change
 
@@ -1527,7 +1533,13 @@ spec commits to *which* endpoints are limited; specific
 thresholds are an implementation choice — the defaults are the
 `RATE_LIMIT_*` knobs in [development.md](development.md). Limiter
 state lives in Postgres (one atomic upsert per attempt), so
-limits survive restarts and hold across instances.
+limits survive restarts and hold across instances. A row holds no
+address: a limit counted by a mail or network address is keyed by the
+address's HMAC-SHA-256 under a key derived from the session-signing
+seed. A new seed starts these limits afresh, and a dev build without one
+draws a new seed at every start. A limit counted by account or by invite
+link holds that id in clear. A row idle for a day is deleted, which ends
+a run of consecutive failures; no counted window is longer than that.
 
 - Login attempts — limited per IP, successes included, and per
   submitted address by an exponential backoff on consecutive

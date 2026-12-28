@@ -15,24 +15,63 @@
 //! (open-questions.md Q58).
 //!
 //! The state is Postgres-held (`postgres_store::rate_limit`), so limits
-//! survive restarts and hold across instances. Auth keys that name an
-//! account use the submitted, normalized email string: an unknown email
-//! counts against the limit exactly like a known one, so the limiter never
-//! becomes an account-existence oracle (auth.md "Password reset" — success
-//! regardless of existence). The upload and signing rate limits are keyed
-//! by the authenticated account itself.
+//! survive restarts and hold across instances. A limit counted by a mail or
+//! network address stores that address only as a hash keyed from the
+//! session-signing seed ([`AddressKeys`]), so a new seed starts it afresh.
+//! The mail address hashed is the submitted, normalized one: an unknown
+//! email counts against the limit exactly like a known one, so the limiter
+//! never becomes an account-existence oracle (auth.md "Password reset" —
+//! success regardless of existence). The upload and signing rate limits are
+//! keyed by the authenticated account itself.
 
 use std::net::IpAddr;
 
 use anyhow::Context;
 use chrono::{DateTime, Utc};
+use hkdf::Hkdf;
+use hkdf::hmac::{Hmac, Mac};
+pub use postgres_store::rate_limit::LimitKey;
 use postgres_store::{PgPool, rate_limit as store};
+use sha2::Sha256;
 use uuid::Uuid;
 
 /// The request's derived client IP, injected by the GraphQL handler
 /// (lib.rs) from the CLIENT_IP_SOURCE-configured extractor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequestIp(pub IpAddr);
+
+/// Binds the derived key to this one use of the session-signing seed.
+const ADDRESS_KEY_INFO: &[u8] = b"cogra:rate-limit-address:v1";
+
+/// Turns a mail or network address into the [`LimitKey`] its limits count
+/// by: HMAC-SHA-256 under a key only the server holds.
+///
+/// Addresses are guessable, so a plain digest would let anyone holding a
+/// copy of the table test candidates against it; without the key a copy
+/// answers nothing. The key is derived with HKDF-SHA-256 from the
+/// session-signing seed, so it is not another secret to keep, and the same
+/// seed keeps every limit across a restart. No salt: the seed is
+/// full-entropy, and the info string separates this use from every other.
+#[derive(Clone)]
+pub struct AddressKeys(Hmac<Sha256>);
+
+impl AddressKeys {
+    pub fn from_session_seed(seed: &[u8; 32]) -> Self {
+        let mut key = [0u8; 32];
+        Hkdf::<Sha256>::new(None, seed)
+            .expand(ADDRESS_KEY_INFO, &mut key)
+            .expect("32 bytes is a valid HKDF-SHA-256 output length");
+        Self(Hmac::new_from_slice(&key).expect("HMAC takes a key of any length"))
+    }
+
+    /// The key of a limit counted by `address`, a normalized mail address
+    /// or a network address.
+    pub fn key(&self, address: &str) -> LimitKey {
+        let mut mac = self.0.clone();
+        mac.update(address.as_bytes());
+        LimitKey::digest(mac.finalize().into_bytes().into())
+    }
+}
 
 pub mod scope {
     //! ´mod:module:scope´
@@ -545,7 +584,7 @@ pub async fn spend_signing_and_funding(
     acts: &[(SigningClass, usize)],
     fresh_fundings: usize,
 ) -> Result<bool, sqlx::Error> {
-    let key = account.to_string();
+    let key = LimitKey::id(account);
     let mut per_class: Vec<(SigningClass, i32)> = Vec::new();
     for &(class, n) in acts {
         let n = i32::try_from(n).unwrap_or(i32::MAX);
@@ -595,7 +634,7 @@ pub async fn spend_account_window(
     account: Uuid,
     window: Window,
 ) -> Result<bool, sqlx::Error> {
-    let key = account.to_string();
+    let key = LimitKey::id(account);
     store::charge_all_within(
         pool,
         &[store::Charge {
@@ -677,9 +716,10 @@ pub async fn spend_key_backup_replace(
 pub async fn within(
     pool: &PgPool,
     scope: &str,
-    key: &str,
+    key: &LimitKey,
     window: Window,
 ) -> Result<bool, sqlx::Error> {
+    debug_assert!(window.window_secs <= IDLE_RETENTION_SECS);
     let count = store::count_in_window(pool, scope, key, window.window_secs).await?;
     Ok(count <= window.limit)
 }
@@ -688,7 +728,7 @@ pub async fn within(
 /// serving a delay.
 pub async fn login_blocked(
     pool: &PgPool,
-    email: &str,
+    email: &LimitKey,
 ) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
     store::blocked_until(pool, scope::LOGIN_EMAIL, email).await
 }
@@ -698,7 +738,7 @@ pub async fn login_blocked(
 pub async fn login_failed(
     pool: &PgPool,
     cfg: &RateLimitConfig,
-    email: &str,
+    email: &LimitKey,
 ) -> Result<(), sqlx::Error> {
     store::record_failure(
         pool,
@@ -713,7 +753,7 @@ pub async fn login_failed(
 }
 
 /// A successful login ends the consecutive-failure run.
-pub async fn login_succeeded(pool: &PgPool, email: &str) -> Result<(), sqlx::Error> {
+pub async fn login_succeeded(pool: &PgPool, email: &LimitKey) -> Result<(), sqlx::Error> {
     store::clear(pool, scope::LOGIN_EMAIL, email).await
 }
 
@@ -724,7 +764,7 @@ pub async fn reauth_blocked(
     pool: &PgPool,
     account: Uuid,
 ) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
-    store::blocked_until(pool, scope::REAUTH_ACCOUNT, &account.to_string()).await
+    store::blocked_until(pool, scope::REAUTH_ACCOUNT, &LimitKey::id(account)).await
 }
 
 /// One consecutive wrong current password for the account; from the
@@ -737,7 +777,7 @@ pub async fn reauth_failed(
     store::record_failure(
         pool,
         scope::REAUTH_ACCOUNT,
-        &account.to_string(),
+        &LimitKey::id(account),
         cfg.reauth_backoff_threshold,
         cfg.reauth_backoff_base_secs,
         cfg.reauth_backoff_cap_secs,
@@ -748,11 +788,13 @@ pub async fn reauth_failed(
 
 /// A right current password ends the consecutive-failure run.
 pub async fn reauth_succeeded(pool: &PgPool, account: Uuid) -> Result<(), sqlx::Error> {
-    store::clear(pool, scope::REAUTH_ACCOUNT, &account.to_string()).await
+    store::clear(pool, scope::REAUTH_ACCOUNT, &LimitKey::id(account)).await
 }
 
-/// Throttle rows idle this long (and not blocking) are swept.
-const IDLE_RETENTION_SECS: f64 = 7.0 * 86_400.0;
+/// Throttle rows idle this long (and not blocking) are swept. No counted
+/// window is longer, so a swept row never still limited anyone; a run of
+/// consecutive failures ends with its row.
+const IDLE_RETENTION_SECS: f64 = 86_400.0;
 
 /// The periodic sweep of idle throttle rows — same shape as the account
 /// reaper (onboarding.rs).
