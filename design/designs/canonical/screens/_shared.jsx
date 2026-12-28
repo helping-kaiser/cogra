@@ -3810,10 +3810,9 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
                 named `sign` under the `last` chip's value (round 83, part c;
                 seam 566, #798) — the path carried no key rule here, so the
                 copy joins it without moving a registered name. */}
+            {/* The one inert copy: `opened` = `elsewhere` shows it too, so the
+                registered `sign` keeps its key, the `last` chip's value. */}
             <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
-              <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
-            </div>
-            <div style={{ display: "{{signElsewhereShown}}" }} {...chipCopy("opened", "elsewhere")}>
               <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>
