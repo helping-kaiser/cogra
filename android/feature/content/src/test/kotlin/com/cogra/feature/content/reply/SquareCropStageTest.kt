@@ -1,9 +1,16 @@
 package com.cogra.feature.content.reply
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -311,11 +319,147 @@ class SquareCropStageTest {
         node("header").assertIsDisplayed()
     }
 
-    private fun near(actual: Dp, expected: Dp, what: String) =
-        assertWithMessage(what).that(actual.value).isWithin(1f).of(expected.value)
+    // -- One framing at every width (ReplyCrop.md:29, :47)
+
+    private fun squares() = listOf(SquareCropPicture("a", "a.webp", 1f), SquareCropPicture("b", "b.webp", 1f))
+
+    /** A 411 column is where a phone stands; the recreation is a theme change or a process death. */
+    @Test
+    @Config(qualifiers = "w411dp-h900dp")
+    fun aPublishedSquareOnlyTouchedIsStillPublishedAfterARecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Stage(squares(), first = 0) }
+        // At the fill nothing moves, but the drag is the author's.
+        drag(80.dp)
+        node("pictures.thumb:2").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        next().forEach {
+            assertWithMessage(it.id).that(it.reframed).isFalse()
+            assertThat(window(it).left).isWithin(EXACT).of(0f)
+            assertThat(window(it).top).isWithin(EXACT).of(0f)
+            assertThat(window(it).right).isWithin(EXACT).of(1f)
+            assertThat(window(it).bottom).isWithin(EXACT).of(1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h900dp")
+    fun aRealFramingSurvivesARecreationExactly() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Stage(squares(), first = 0) }
+        zoomTo(2f)
+        drag(2000.dp)
+        node("pictures.thumb:2").performClick()
+        val before = next()
+        assertThat(window(before[0]).left).isWithin(EXACT).of(0f)
+        assertThat(window(before[0]).right).isWithin(EXACT).of(0.5f)
+        restoration.emulateSavedInstanceStateRestore()
+        assertThat(next()).isEqualTo(before)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1200dp")
+    fun aWidthChangeLeavesAnUntouchedFillAlone() {
+        var width by mutableStateOf(800.dp)
+        compose.setContent { Box(Modifier.width(width)) { Stage(squares(), first = 0) } }
+        drag(80.dp)
+        width = 411.dp
+        compose.waitForIdle()
+        next().forEach {
+            assertWithMessage(it.id).that(it.reframed).isFalse()
+            assertThat(window(it).left).isWithin(EXACT).of(0f)
+            assertThat(window(it).right).isWithin(EXACT).of(1f)
+        }
+    }
+
+    // -- The stage fits the window (ReplyCrop.md:13, :15, :17)
+
+    private fun scrollRange(): Float = compose
+        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
+
+    /** The stage takes what the blocks leave, all of it: 12 from the strip to Next, and nothing scrolls. */
+    private fun assertCappedStage(column: Dp) {
+        val stage = node("viewport").getUnclippedBoundsInRoot()
+        val zoom = node("zoom").getUnclippedBoundsInRoot()
+        val thumb = node("pictures.thumb:1").getUnclippedBoundsInRoot()
+        val next = node("next").getUnclippedBoundsInRoot()
+        println("capped stage in a $column column: ${stage.width} x ${stage.height}, next at ${next.top}")
+        assertThat(stage.width.value).isLessThan(column.value - 1f)
+        assertThat(stage.width.value / stage.height.value).isWithin(5e-3f).of(390f / 488f)
+        near(stage.left + stage.width / 2, column / 2, "the stage's middle")
+        near(zoom.top - stage.bottom, 12.dp, "the stage to the zoom")
+        near(zoom.width, column - 48.dp, "the zoom's width")
+        near(zoom.height, 48.dp, "the zoom's height")
+        near(thumb.top - zoom.bottom, 12.dp, "the zoom to the strip")
+        near(thumb.height, 48.dp, "a thumbnail")
+        near(next.top - thumb.bottom, 14.dp, "the strip to Next, the drawn pill or its 48 target", within = 3f)
+        assertThat(scrollRange()).isEqualTo(0f)
+        listOf("zoom", "pictures.thumb:1", "next").forEach { node(it).assertIsDisplayed() }
+    }
+
+    /** The frame scales with the stage: 342 of the board's 390, its gutters never past 24. */
+    private fun assertFrameScalesWithTheStage() {
+        val stage = node("viewport").getUnclippedBoundsInRoot().width.value
+        val frame = stage - 48f * minOf(1f, stage / 390f)
+        drag((-30).dp)
+        assertThat(window(next()[0]).left).isWithin(NEAR).of(1f / 6f + 30f / (frame * WIDE))
+    }
+
+    /** ComposeCropShort's window. */
+    @Test
+    @Config(qualifiers = "w672dp-h720dp")
+    fun theStageFitsTheBoardsShortWindow() {
+        render(four())
+        assertCappedStage(672.dp)
+        assertFrameScalesWithTheStage()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h640dp")
+    fun theStageFitsAShortPhone() {
+        render(four())
+        assertCappedStage(411.dp)
+        assertFrameScalesWithTheStage()
+    }
+
+    /** Under the floor the page scrolls, and only then. */
+    @Test
+    @Config(qualifiers = "w672dp-h400dp")
+    fun theStageNeverStandsUnderItsFloor() {
+        render(four())
+        near(node("viewport").getUnclippedBoundsInRoot().height, 240.dp, "the floor")
+        assertThat(scrollRange()).isGreaterThan(0f)
+        node("next").assertIsDisplayed()
+        compose.onNodeWithTag("replyCrop.pictures.thumb:1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("replyCrop.zoom.input").performScrollTo().assertIsDisplayed()
+        node("next").assertIsDisplayed()
+    }
+
+    // -- A list that arrives late (ReplyCrop.md:39)
+
+    @Test
+    fun thePictureNamedFirstStandsAlsoWhenTheListArrivesLate() {
+        var pictures by mutableStateOf(emptyList<SquareCropPicture>())
+        compose.setContent { Stage(pictures, first = 2) }
+        compose.waitForIdle()
+        pictures = four()
+        compose.waitForIdle()
+        drag((-50).dp)
+        assertThat(next().filter { it.reframed }.map { it.id }).containsExactly("c")
+        // Once it stands it stays, whoever joins in front of it.
+        pictures = listOf(wide("z")) + four()
+        compose.waitForIdle()
+        drag((-20).dp)
+        assertThat(next().filter { it.reframed }.map { it.id }).containsExactly("c")
+    }
+
+    private fun near(actual: Dp, expected: Dp, what: String, within: Float = 1f) =
+        assertWithMessage(what).that(actual.value).isWithin(within).of(expected.value)
 
     private companion object {
         const val WIDE = 1.5f
         const val NEAR = 2e-3f
+        const val EXACT = 1e-5f
     }
 }
