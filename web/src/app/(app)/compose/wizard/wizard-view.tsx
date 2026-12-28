@@ -932,6 +932,14 @@ export function ComposeWizard({
     // up BEFORE the clear, so a save the reader's last keystroke armed cannot
     // slip in behind it.
     landed.current = true;
+    // UNDER ANOTHER ACCOUNT NOTHING IS SEALED OR CLEARED (SignOutConfirm.md:41):
+    // both reach the draft of whoever is signed in. The author's stays in their
+    // own place, carrying its attempt, so a press there asks this signing again.
+    if (!pressAs(tokens, guard, account).still()) {
+      drafts.abandonPendingSaves();
+      router.push(`/posts/${node}?published=1`);
+      return;
+    }
     // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
     // unlanded epochs from now, and the expiry notice promises the draft is
     // kept then (ComposeExpired.md:3). So the composed state is SEALED — out
@@ -953,10 +961,9 @@ export function ComposeWizard({
       }
     }
     // Still cleared here, after the seal: `clear` is what retires a save
-    // already reading blobs when the post was signed (draft-store.ts). Not
-    // under another account, whose draft this would drop; only those saves go.
+    // already reading blobs when the post was signed (draft-store.ts). Asked
+    // again: the seal was awaited.
     if (pressAs(tokens, guard, account).still()) await drafts.clear();
-    else drafts.abandonPendingSaves();
     // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that.
