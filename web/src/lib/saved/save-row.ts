@@ -24,6 +24,7 @@ import type { DataNode } from "@/lib/ui/data-node";
 import type { MenuItem } from "@/lib/ui2/overflow-menu";
 import { hideCause } from "@/lib/hidden/hidden-set";
 import { useHiddenSet } from "@/lib/hidden/provider";
+import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useSavedWrites } from "./provider";
 import type { Kept, SavedWrites } from "./saved-writes";
 
@@ -41,6 +42,8 @@ export type HostSnack = {
   readonly cause?: string;
   /** Moves with every raise, so a renewed snackbar restarts its 4s. */
   readonly token: number;
+  /** The account signed in as it was raised, whose line it is; null is anybody's. */
+  readonly by: string | null;
 };
 
 export type Notify = (message: string, action?: SnackbarAction, cause?: string) => void;
@@ -51,6 +54,10 @@ let tokens = 0;
  * A host's one snackbar, which clears itself when the comfort that raised it
  * reverts: an unsave that did not go through must not stand announcing a
  * removal that never happened (Saved.md, SG-9).
+ *
+ * IT IS THE LINE OF THE ACCOUNT IT WAS RAISED UNDER (SignOutConfirm.md:41,
+ * :43): it goes when that account signs out or another takes its place, and
+ * its action acts as that account or not at all.
  */
 export function useHostSnack(
   /** A line the host opens already saying (the stream's create landing, Reel.md:13). */
@@ -62,11 +69,22 @@ export function useHostSnack(
 } {
   const writes = useSavedWrites();
   const hidden = useHiddenSet();
+  const store = useTokenStore();
+  const account = useActiveAccountId();
+  const phase = useAuthPhase();
   const [snack, setSnack] = useState<HostSnack | null>(() => {
     if (initial === null) return null;
     tokens += 1;
-    return { message: initial, token: tokens };
+    return { message: initial, token: tokens, by: null };
   });
+  // Adjusted during render, so no frame draws it under the next reader (React,
+  // "You Might Not Need an Effect"). No account while the session still
+  // resolves is no change of account.
+  const gone =
+    snack !== null &&
+    snack.by !== null &&
+    (phase === "signedOut" || (account !== null && account !== snack.by));
+  if (gone) setSnack(null);
   useEffect(
     () => writes.onRevert((node) => setSnack((current) => (current?.cause === node ? null : current))),
     [writes],
@@ -79,12 +97,29 @@ export function useHostSnack(
       ),
     [hidden],
   );
-  const notify = useCallback<Notify>((message, action, cause) => {
-    tokens += 1;
-    setSnack({ message, action, cause, token: tokens });
-  }, []);
+  const notify = useCallback<Notify>(
+    (message, action, cause) => {
+      tokens += 1;
+      const by = store.activeAccountId();
+      setSnack({
+        message,
+        // Asked at the press: another tab's sign-in is in the store before
+        // this tab hears of it.
+        action: action && {
+          ...action,
+          onAction: () => {
+            if (store.activeAccountId() === by) action.onAction();
+          },
+        },
+        cause,
+        token: tokens,
+        by,
+      });
+    },
+    [store],
+  );
   const dismiss = useCallback(() => setSnack(null), []);
-  return { snack, notify, dismiss };
+  return { snack: gone ? null : snack, notify, dismiss };
 }
 
 /** Keeps or drops `node` as the row's tap asks, and says so on the host. */

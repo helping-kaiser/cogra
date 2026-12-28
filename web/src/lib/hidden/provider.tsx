@@ -52,7 +52,9 @@ function postsRead(client: ApolloClient): string[] {
 
 function io(client: ApolloClient, guard: AuthGuard, store: TokenStore): HiddenIo {
   // Whose set this is, until `reset` hears of a change: between another tab's
-  // write and that, nothing is sent as the account it signed in.
+  // write and that, nothing is sent as the account it signed in. After it the
+  // set is the next reader's, and an Undo raised before went with its snackbar
+  // (`useHostSnack`).
   let reader = store.activeAccountId();
   return {
     reset: () => {
