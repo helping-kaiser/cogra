@@ -160,7 +160,7 @@ class AvatarRetryReadsTest : AvatarFlowHarness() {
     }
 
     /** A session that ends takes the key with it: over a signing already sent that is no key notice. */
-
+    @Test
     fun aSessionEndedWithItsKeyInsideAnOrdinaryRetryIsNoWordBack() = runTest(dispatcher) {
         val vm = unansweredOnce()
         onRead = {

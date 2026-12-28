@@ -139,7 +139,7 @@ class ProfileEditRetryReadsTest : ProfileEditHarness() {
     }
 
     /** A session that ends takes the key with it: over a signing already sent that is no key notice. */
-
+    @Test
     fun aSessionEndedWithItsKeyInsideAnOrdinaryRetryIsNoWordBack() = runTest(dispatcher) {
         val vm = pressed(ScriptedApproval.lost(WriteState.AWAITING_APPROVAL))
         assertThat(vm.faultName).isEqualTo("Offline")
