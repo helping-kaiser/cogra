@@ -78,6 +78,21 @@ abstract class AvatarFlowHarness {
 
     /** No read of a staged write is answered while set. */
     protected var readsUnanswered = false
+
+    /** Every read of a staged write. */
+    protected val reads = mutableListOf<String>()
+
+    /** What changes while a read is on its way: run as each one goes out, handed its number, from 1. */
+    protected var onRead: (Int) -> Unit = {}
+
+    /** The next reads' answers, in place of what the server holds. */
+    protected val readAnswers = ArrayDeque<Outcome<StagedWriteView?>>()
+
+    /** Whether the session a read is asked in owns the write: the server answers anyone else with null. */
+    protected var askedAsOwner: () -> Boolean = { true }
+
+    /** An approval hangs until the test lets it through. */
+    protected var approveGate: CompletableDeferred<Unit>? = null
     protected val writes = object : WriteRepository by sealer {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             writesGate?.await()
@@ -90,6 +105,7 @@ abstract class AvatarFlowHarness {
 
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             approves += stagedWriteId
+            approveGate?.await()
             approval?.let { scripted ->
                 scripted.holds?.let(::serverSays)
                 return scripted.answer
@@ -100,7 +116,11 @@ abstract class AvatarFlowHarness {
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             writesGate?.await()
+            reads += id
+            onRead(reads.size)
             if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
+            readAnswers.removeFirstOrNull()?.let { return it }
+            if (!askedAsOwner()) return Outcome.Success(null)
             return sealer.stagedWrite(id)
         }
     }

@@ -90,6 +90,15 @@ abstract class ProfileEditHarness {
         /** Every read of a staged write. */
         val reads = mutableListOf<String>()
 
+        /** What changes while a read is on its way: run as each one goes out, handed its number, from 1. */
+        var onRead: (Int) -> Unit = {}
+
+        /** The next reads' answers, in place of what the server holds. */
+        val readAnswers = ArrayDeque<Outcome<StagedWriteView?>>()
+
+        /** Whether the session a read is asked in owns the write: the server answers anyone else with null. */
+        var askedAsOwner: () -> Boolean = { true }
+
         /** What the server holds of the one staged write now. */
         fun serverSays(state: WriteState) {
             val held = inner.staged.values.single()
@@ -111,7 +120,10 @@ abstract class ProfileEditHarness {
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             reads += id
+            onRead(reads.size)
             if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
+            readAnswers.removeFirstOrNull()?.let { return it }
+            if (!askedAsOwner()) return Outcome.Success(null)
             inner.staged[id]?.let { return Outcome.Success(it) }
             val view = served[id] ?: return Outcome.Success(null)
             return Outcome.Success(
