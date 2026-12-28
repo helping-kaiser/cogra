@@ -11,7 +11,7 @@ import { POST_VIDEO_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { createGuard, type AuthGuard } from "@/lib/session/guard";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { Refresher } from "@/lib/session/refresher";
-import { accessTokenExpiringIn } from "@/test/access-token";
+import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { COMMENT_SCALE, POST_SCALE } from "./pick";
 import { ECHO_MISMATCH, runUpload, runVideoUpload } from "./uploads";
@@ -757,14 +757,14 @@ describe("runVideoUpload", () => {
     async (answer) => {
       encodable();
       const store = createTokenStore();
-      const dead = accessTokenExpiringIn(-60);
-      store.save({ accessToken: dead, refreshToken: "r", accountId: "acct-1" });
+      const dead = longAgo(960, () => accessTokenLasting(900));
+      longAgo(960, () => store.save({ accessToken: dead, refreshToken: "r", accountId: "acct-1" }));
       const refresh = vi.fn<Refresher["refresh"]>(async () => {
         if (answer === "ends") {
           store.clear();
           return false;
         }
-        store.save({ accessToken: accessTokenExpiringIn(900), refreshToken: "r2", accountId: "acct-1" });
+        store.save({ accessToken: accessTokenLasting(900), refreshToken: "r2", accountId: "acct-1" });
         return true;
       });
       const sentAs: (string | null)[] = [];

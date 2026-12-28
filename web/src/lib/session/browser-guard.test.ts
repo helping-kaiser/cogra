@@ -15,7 +15,10 @@ import {
   MeDocument,
   SettingsAccountDocument,
 } from "@/__generated__/graphql";
-import { accessTokenExpiringIn } from "@/test/access-token";
+import { fetchBorrowedView, logIn } from "@/lib/api/auth-api";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { writeFateOf } from "@/lib/didnt-sign/rows";
+import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { createGuardedClient, guardOf } from "./browser-guard";
 import { takeSessionEnded } from "./ended-session";
 import { createTokenStore, type TokenStore } from "./token-store";
@@ -52,6 +55,16 @@ function answerTo(operation: string): unknown {
     };
   }
   if (operation === "BorrowedView") return { borrowedView: null };
+  if (operation === "StagedWrite") return { stagedWrite: null };
+  if (operation === "LogIn") {
+    return {
+      logIn: {
+        auth: { accessToken: "ninth-access", refreshToken: "ninth-refresh", user: { id: "acct-9" } },
+        reuseDetectedAt: null,
+        userErrors: [],
+      },
+    };
+  }
   return { me: null };
 }
 
@@ -216,11 +229,11 @@ describe("the session gate on a page's first requests", () => {
 // A TAB LEFT OPEN PAST ITS TOKEN'S FIFTEEN MINUTES holds a token it can know
 // is dead. Asserted on the wire: what leaves, in which order, as whom.
 describe("the session gate on an old tab's next requests", () => {
-  const DEAD = () => accessTokenExpiringIn(-60);
-
-  function oldTab(accessToken: string): TokenStore {
+  function oldTab(): TokenStore {
     const store = createTokenStore();
-    store.save({ accessToken, refreshToken: "stored-refresh", accountId: "acct-1" });
+    longAgo(960, () =>
+      store.save({ accessToken: accessTokenLasting(900), refreshToken: "stored-refresh", accountId: "acct-1" }),
+    );
     return store;
   }
 
@@ -245,7 +258,7 @@ describe("the session gate on an old tab's next requests", () => {
 
   it("refreshes once for the whole wave, and the dead token goes with none of it", async () => {
     const sent = captureFetch();
-    const client = clientOver(oldTab(DEAD()));
+    const client = clientOver(oldTab());
 
     await Promise.all([
       client.query({ query: MeDocument, fetchPolicy: "network-only" }),
@@ -261,8 +274,8 @@ describe("the session gate on an old tab's next requests", () => {
     expect(sent.slice(1).map((call) => call.authorization)).toEqual(Array(3).fill("Bearer minted-access"));
   });
 
-  it("sends the read as the visitor the tab now is when the refresh ended the session", async () => {
-    const sent = serverAnswering(() =>
+  describe("where the refresh ends the session", () => {
+    const ended = () =>
       json({
         data: {
           refreshSession: {
@@ -270,26 +283,60 @@ describe("the session gate on an old tab's next requests", () => {
             userErrors: [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }],
           },
         },
-      }),
-    );
-    const store = oldTab(DEAD());
-    const client = clientOver(store);
+      });
 
-    // Answered, not refused as an ended account's late answer: it was sent
-    // after the account ended, so the guest is who it was sent as.
-    await expect(
-      client.query({ query: BorrowedViewDocument, fetchPolicy: "network-only" }),
-    ).resolves.toMatchObject({ data: { borrowedView: null } });
+    // A visitor's null would read as the act's fate, "gone", and take the
+    // reader's row with it.
+    it("sends no viewer's own read: a staged write's fate stays unknown", async () => {
+      const sent = serverAnswering(ended);
+      const store = oldTab();
+      const client = clientOver(store);
+      const read = await guardOf(client).run(() => fetchStagedWrite(client, "w-1"));
+      expect(writeFateOf(read)).toBe("unknown");
+      expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+      expect(store.hasSession()).toBe(false);
+    });
 
-    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "BorrowedView"]);
-    expect(sent[1]!.authorization).toBeUndefined();
-    expect(store.hasSession()).toBe(false);
+    it("sends no write", async () => {
+      const sent = serverAnswering(ended);
+      const client = clientOver(oldTab());
+      await expect(
+        client.mutate({ mutation: MarkNotificationReadDocument, variables: { notification: "n-1" } }),
+      ).rejects.toThrow("ended");
+      expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+    });
+
+    it("sends a public read once, as the visitor, and it is answered", async () => {
+      const sent = serverAnswering(ended);
+      const client = clientOver(oldTab());
+      const read = await guardOf(client).run(() => fetchBorrowedView(client), { publicRead: true });
+      expect(read).toEqual({ kind: "success", value: null });
+      expect(sent.slice(1)).toEqual([{ operation: "BorrowedView", authorization: undefined }]);
+    });
+
+    it("sends a sign-in once, and it is answered", async () => {
+      const sent = serverAnswering(ended);
+      const client = clientOver(oldTab());
+      const signedIn = await logIn(client, "a@example.org", "correct horse", null);
+      expect(signedIn).toMatchObject({ kind: "success", value: { auth: { accountId: "acct-9" } } });
+      expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "LogIn"]);
+    });
+  });
+
+  it("sends a sign-in where another account took over meanwhile", async () => {
+    const store = oldTab();
+    const sent = serverAnswering(() => {
+      store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+      return json({ data: answerTo("RefreshSession") });
+    });
+    expect((await logIn(clientOver(store), "a@example.org", "correct horse", null)).kind).toBe("success");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession", "LogIn"]);
   });
 
   it("sends the token it has when the refresh was refused with the session standing", async () => {
     const sent = serverAnswering(() => new Response("", { status: 503 }));
-    const dead = DEAD();
-    const store = oldTab(dead);
+    const store = oldTab();
+    const dead = store.accessToken();
 
     await clientOver(store).query({ query: MeDocument, fetchPolicy: "network-only" });
 
@@ -305,7 +352,7 @@ describe("the session gate on an old tab's next requests", () => {
     ["a write", (client: ApolloClient) => client.mutate({ mutation: MarkNotificationReadDocument, variables: { notification: "n-1" } })],
     ["a read", (client: ApolloClient) => client.query({ query: MeDocument, fetchPolicy: "network-only" })],
   ])("never sends %s of the old account as the one that signed in over it", async (_, ask) => {
-    const store = oldTab(DEAD());
+    const store = oldTab();
     // While the old account's refresh is out, another account signs in here.
     const sent = serverAnswering(() => {
       store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });

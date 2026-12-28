@@ -165,3 +165,28 @@ it("a hide that did not go through re-reads nothing", async () => {
   expect(reads).toEqual([]);
   expect(count("p1")).toBe("5 comments");
 });
+
+it("a count read again with a token that no longer holds is read with the refreshed one", async () => {
+  const counts = { p1: 5, p2: 2 };
+  const log = hiddenLog();
+  server.use(...answers(counts, []), ...hiddenHandlers(log));
+  mount();
+  await waitFor(() => expect(screen.getByTestId("p1-comments")).toBeInTheDocument());
+  counts.p1 = 3;
+  fireEvent.click(screen.getByTestId("hide"));
+  await waitFor(() => expect(log.hides).toHaveLength(1));
+  server.use(
+    gqlLink.query("PostCommentCount", ({ request }) =>
+      request.headers.get("authorization") === "Bearer a"
+        ? HttpResponse.json({ data: null, errors: [{ message: "authentication required", extensions: { code: "UNAUTHENTICATED" } }] })
+        : undefined,
+    ),
+    gqlLink.mutation("RefreshSession", () =>
+      HttpResponse.json({
+        data: { refreshSession: { auth: { accessToken: "minted", refreshToken: "r2", user: { id: "me" } }, userErrors: [] } },
+      }),
+    ),
+  );
+  act(() => intersect(true));
+  await waitFor(() => expect(count("p1")).toBe("3 comments"));
+});

@@ -502,3 +502,35 @@ it("back from a door out of the thread, the comment it was opened at still stand
   await settle();
   expect(standing()).toEqual(["c3", "c2", "b1", "c1"]);
 });
+
+it("the re-read after a hide refreshes a token that no longer holds, thread and branch alike", async () => {
+  world(true, THREAD.map((c) => ({ ...c })));
+  open();
+  await stands("c3", "b2", "c2", "b1", "c1");
+  fireEvent.click(screen.getByTestId("replies-more-c2"));
+  await stands("c3", "b2", "c2", "c2-bob", "c2-cy", "b1", "c1");
+  const asked: { read: string; bearer: string | null }[] = [];
+  const refusedFirst = (read: string) =>
+    gqlLink.query(read, ({ request }) => {
+      const bearer = request.headers.get("authorization");
+      asked.push({ read, bearer });
+      return bearer === "Bearer a"
+        ? HttpResponse.json({ data: null, errors: [{ message: "authentication required", extensions: { code: "UNAUTHENTICATED" } }] })
+        : undefined;
+    });
+  server.use(
+    refusedFirst("PostComments"),
+    refusedFirst("CommentReplies"),
+    gqlLink.mutation("RefreshSession", () =>
+      HttpResponse.json({
+        data: { refreshSession: { auth: { accessToken: "minted", refreshToken: "r2", user: { id: "me" } }, userErrors: [] } },
+      }),
+    ),
+  );
+  fireEvent.click(hideRow("b2"));
+  await waitFor(() => {
+    for (const read of ["PostComments", "CommentReplies"]) {
+      expect(asked.filter((ask) => ask.read === read).map((ask) => ask.bearer)).toEqual(["Bearer a", "Bearer minted"]);
+    }
+  });
+});
