@@ -100,12 +100,17 @@ internal fun SquareCropStage(
     /** Every picture's framing, in the order of [pictures]. */
     onNext: (List<SquareFraming>) -> Unit,
     modifier: Modifier = Modifier,
-    /** The place in [pictures] of the one on the stage when the crop opens. */
+    /** The place in [pictures] of the one on the stage when the crop opens, or when the list arrives. */
     first: Int = 0,
 ) {
     val framings = rememberSquareFramings(pictures)
-    var chosen by rememberSaveable { mutableStateOf(pictures.getOrNull(first)?.id) }
-    val standing = pictures.find { it.id == chosen } ?: pictures.firstOrNull()
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    // Until one is chosen the opening picture is read from the list as it is
+    // now, so a list that arrives late still opens at [first]; once it stands
+    // it is chosen, and a picture joining the list takes nobody's place.
+    val opening = pictures.getOrNull(first)?.id
+    val standing = pictures.find { it.id == (chosen ?: opening) } ?: pictures.firstOrNull()
+    SideEffect { if (chosen == null) chosen = opening }
 
     Column(modifier = modifier.fillMaxSize().dataNodeSurface()) {
         WizardHeader(
