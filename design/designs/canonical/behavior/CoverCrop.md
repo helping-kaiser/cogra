@@ -47,3 +47,5 @@ WHEN move the zoom slider -> the picture zooms in place AND NEVER below the fill
 WHEN press an arrow key GIVEN the crop has focus -> the picture moves 1 % that way AND NEVER past where its edge meets the crop's
 
 WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture moves 10 % that way AND NEVER past where its edge meets the crop's
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)

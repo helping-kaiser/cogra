@@ -87,3 +87,7 @@ WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture 
 ALWAYS the line under the zoom slider reads One shape for the whole post.
 
 ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)
+
+ALWAYS every thumb of the strip is spoken as Picture N of M, the thumb on the stage by the platform's own selected state and no words of its own (round 90, X28, by the form of FeedGallery.md and ViewerPicture.md)
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)

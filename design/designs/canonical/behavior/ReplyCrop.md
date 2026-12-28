@@ -81,3 +81,7 @@ WHEN press an arrow key with Shift held GIVEN the crop has focus -> the picture 
 ALWAYS a re-framed picture keeps its description (jakob 2026-12-28, answers 142, N)
 
 ALWAYS a picture just added to the comment's edit is framed within the picked original, opened again in the same edit too, its new square taking the earlier export's place as the same added picture and never as a replacement of a published one (jakob 2026-12-28, answers 142, X25)
+
+ALWAYS every thumb of the strip is spoken as Picture N of M, the thumb on the stage by the platform's own selected state and no words of its own (round 90, X28, by the form of FeedGallery.md and ViewerPicture.md)
+
+ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)
