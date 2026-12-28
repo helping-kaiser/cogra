@@ -51,7 +51,7 @@ import { licenseName, PUBLIC_DOMAIN, type License } from "@/lib/license";
 import { CONTACT_ADDRESS } from "@/lib/report/report-problem";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { askToInstall, useInstallWay } from "@/lib/session/install-app";
-import { type ActPress, useActPress, useActSurface } from "@/lib/session/act-surface";
+import { type ActPress, useActPress, useActSurface, useOwnFailure } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { RUNNING_VERSION } from "@/lib/release/running-version";
@@ -159,9 +159,6 @@ const CLEARING_FOOTNOTE_MADE =
 const CLEARING_FOOTNOTE_NONE =
   "Your key lives only in this browser, and it has no recovery code yet. Clear CoGra's data here and the key is erased with it — your account is gone for good. Your draft, any kept picks and the choices kept on this device go too, and you're signed out. What you've seen comes back when you sign in.";
 
-/** A write that did not go through, shown under the account that pressed it alone (SignOutConfirm.md:41). */
-type Failed<T> = { readonly value: T; readonly by: string | null };
-
 /** A full load of the sign-in, so nothing this tab held in memory outlives the erase. */
 function hardNavigate(url: string) {
   window.location.replace(url);
@@ -233,7 +230,7 @@ export function SettingsView({
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its presser's Retry. */
-  const [licenseFailure, setLicenseFailure] = useState<Failed<License> | null>(null);
+  const [licenseFailed, setLicenseFailed] = useOwnFailure<License>();
 
   const [theme, setTheme] = themePreference.use();
   const [exactValues, setExactValues] = exactValuesPreference.use();
@@ -373,8 +370,6 @@ export function SettingsView({
 
   const currentLicense: License = account?.preferences?.defaultLicense ?? PUBLIC_DOMAIN;
 
-  const licenseFailed = licenseFailure?.by === readingAccount ? licenseFailure.value : null;
-
   const saveLicense = async (license: License, press: ActPress | null) => {
     if (account === null || press === null) return;
     const before = account;
@@ -387,23 +382,22 @@ export function SettingsView({
         defaultLicense: { ...license },
       },
     });
-    setLicenseFailure((failed) => (failed?.by === press.by ? null : failed));
+    setLicenseFailed(press.by, null);
     const outcome = await press.run(() => setDefaultLicense(client, license));
     if (outcome.kind !== "success") {
       setAccount((current) =>
         current?.id === before.id ? { ...current, preferences: before.preferences } : current,
       );
-      setLicenseFailure({ value: license, by: press.by });
+      setLicenseFailed(press.by, license);
     }
   };
 
   // ------------------------------------------------------- sensitive content
 
-  /** Only the latest flip's failure may put the switch back. */
-  const unveilSave = useRef(0);
+  /** Only an account's latest flip's failure may put its switch back. */
+  const unveilSave = useRef(new Map<string | null, ActPress>());
   /** The value whose write did not go through, kept for its Retry; null while none stands. */
-  const [unveilFailure, setUnveilFailure] = useState<Failed<boolean> | null>(null);
-  const unveilFailed = unveilFailure?.by === readingAccount ? unveilFailure.value : null;
+  const [unveilFailed, setUnveilFailed] = useOwnFailure<boolean>();
   /** Turning the switch on asks first (AlwaysShowConfirm.md); off never does. */
   const [unveilAsking, setUnveilAsking] = useState(false);
   const pressedUnveil = useActSurface(unveilAsking, {
@@ -414,13 +408,13 @@ export function SettingsView({
   const onUnveil = async (on: boolean, press: ActPress | null) => {
     if (press === null) return;
     const before = accountFilterLevel();
-    setUnveilFailure((failed) => (failed?.by === press.by ? null : failed));
+    setUnveilFailed(press.by, null);
     // Saved optimistically (R8; seam 044 K4.1): the switch flips at once and
     // every veil in this tab answers it.
     if (press.mine()) setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
-    const save = ++unveilSave.current;
+    unveilSave.current.set(press.by, press);
     const outcome = await press.run(() => setAlwaysUnveil(client, on));
-    if (save !== unveilSave.current) return;
+    if (unveilSave.current.get(press.by) !== press) return;
     if (outcome.kind === "success") {
       // Otherwise the level in this tab is a guest's or another account's;
       // this one's is kept on the server, and read there.
@@ -430,7 +424,7 @@ export function SettingsView({
     // No answer and an answered refusal alike: the switch goes back and its
     // row's second line says so with Retry, never the snackbar (Settings.md:57).
     if (press.mine()) setAccountFilterLevel(before);
-    setUnveilFailure({ value: on, by: press.by });
+    setUnveilFailed(press.by, on);
   };
 
   // ---------------------------------------------------------------- sign out

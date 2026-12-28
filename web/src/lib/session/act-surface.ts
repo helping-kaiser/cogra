@@ -13,7 +13,7 @@
 // the store at the press, and again before each sending: the guard's replay
 // refreshes first (`guard.ts`), by then with whichever session is stored.
 
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { failed, type Outcome } from "@/lib/api/outcome";
 import type { AuthGuard } from "./guard";
@@ -68,6 +68,25 @@ export function useActPress(): () => ActPress | null {
   const store = useTokenStore();
   const account = useActiveAccountId();
   return () => (store.activeAccountId() === account ? pressAs(store, guard, account) : null);
+}
+
+/**
+ * What did not go through, one for each account: it shows under the account
+ * that pressed alone, and is there again when that one returns
+ * (SignOutConfirm.md:41). Null while the active account has none.
+ */
+export function useOwnFailure<T>(): [T | null, (by: string | null, failure: T | null) => void] {
+  const account = useActiveAccountId();
+  const [failures, setFailures] = useState<ReadonlyMap<string | null, T>>(() => new Map());
+  const put = useCallback((by: string | null, failure: T | null) => {
+    setFailures((current) => {
+      const next = new Map(current);
+      if (failure === null) next.delete(by);
+      else next.set(by, failure);
+      return next;
+    });
+  }, []);
+  return [failures.get(account) ?? null, put];
 }
 
 /**

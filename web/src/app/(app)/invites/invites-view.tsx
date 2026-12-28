@@ -100,7 +100,7 @@ import {
   secondLine,
   type ApplicationGroup,
 } from "@/lib/invites/queue";
-import { type ActPress, useActPress } from "@/lib/session/act-surface";
+import { type ActPress, useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -180,16 +180,11 @@ export function InvitesView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
   const [closing, setClosing] = useState<Closing | null>(null);
-  // Each belongs to the account whose press it was, and shows under it alone
-  // (SignOutConfirm.md:41).
+  // The account's whose press it was, and shown under it alone (SignOutConfirm.md:41).
   const [revokeWait, setRevoking] = useState<{ id: string; slow: boolean; press: ActPress } | null>(null);
   const revoking = revokeWait?.press.by === account ? revokeWait : null;
   // The revoke's fault: its answered line, or undefined for no answer (TransportError's own).
-  const [revokeFailed, setRevokeFault] = useState<{
-    readonly line: string | undefined;
-    readonly by: string | null;
-  } | null>(null);
-  const revokeFault = revokeFailed?.by === account ? revokeFailed : null;
+  const [revokeFault, setRevokeFault] = useOwnFailure<{ readonly line: string | undefined }>();
   // What an ask link handed over on the way here: its snackbar, and the row
   // to stand at (VouchAsk.md:17, :27, :31). Read in the first render, taken
   // once the page stands.
@@ -314,7 +309,7 @@ export function InvitesView({
     if (revoking !== null) return;
     const press = pressed();
     if (press === null) return;
-    setRevokeFault(null);
+    setRevokeFault(press.by, null);
     setRevoking({ id: link.id, slow: false, press });
     const timer = setTimeout(
       () => setRevoking((current) => (current?.press === press ? { ...current, slow: true } : current)),
@@ -333,7 +328,7 @@ export function InvitesView({
     done();
     // The card stays (:59).
     if (outcome.kind !== "success") {
-      setRevokeFault({ line: outcomeFaultLine(outcome) ?? undefined, by: press.by });
+      setRevokeFault(press.by, { line: outcomeFaultLine(outcome) ?? undefined });
     }
   };
 
