@@ -24,9 +24,13 @@ import type { TokenStore } from "./token-store";
 /** One pressed act, held to the account that pressed it. */
 export type ActPress = {
   readonly by: string | null;
-  /** Whether the presser is still this device's account: what a result asks before it shows. */
+  /**
+   * Whether no other account has taken the presser's place: what a result asks
+   * before it shows. A session that ended is no other account: the act then
+   * answers as it always did.
+   */
   still(): boolean;
-  /** `guard.run`, sending only while the presser is the account, its replay included. */
+  /** `guard.run`, sending only while no other account is signed in, its replay included. */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
 
@@ -35,7 +39,10 @@ export function pressAs(
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
-  const still = () => store.activeAccountId() === by;
+  const still = () => {
+    const now = store.activeAccountId();
+    return now === null || now === by;
+  };
   return {
     by,
     still,
