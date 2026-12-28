@@ -646,8 +646,11 @@ describe("Explore searching", () => {
     await waitFor(() => expect(rowNames()).toEqual(["salt maps"]));
     down = true;
     type("salt flats");
-    const line = await screen.findByTestId("explore-refine-failed");
-    const retry = expectQuietMoreFault(line, "explore-retry");
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "explore.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "refine-failed");
+    const retry = expectQuietMoreFault(line, "explore.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "refine-failed");
     expectAfter(line, screen.getByTestId(byNode("explore.result", "1")));
     expect(rowNames()).toEqual(["salt maps"]);
     down = false;
@@ -671,14 +674,17 @@ describe("Explore searching", () => {
     type("salt");
     await waitFor(() => expect(rowNames()).toEqual(["First", "Second"]));
     intersect(true);
-    const line = await screen.findByTestId("explore-more-failed");
-    const retry = expectQuietMoreFault(line, "explore-more-retry");
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "explore.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "more");
+    const retry = expectQuietMoreFault(line, "explore.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "more");
     expect(rowNames()).toEqual(["First", "Second"]);
     expectAfter(screen.getByTestId(byNode("explore.result", "2")), line);
     down = false;
     fireEvent.click(retry);
     await waitFor(() => expect(rowNames()).toEqual(["First", "Second", "Third"]));
-    expect(screen.queryByTestId("explore-more-failed")).toBeNull();
+    expect(screen.queryByTestId("explore.moreFault")).toBeNull();
     expect(asks.map((ask) => ask.after)).toEqual([null, "next", "next"]);
   });
 
@@ -1028,6 +1034,11 @@ describe("every path the registry gives", () => {
     guest.unmount();
     resetExploreMemory();
     await searching(false);
+    worn.push(...wornStepPaths("explore"));
+    // A refine that fails over the rows heads them with the quiet line.
+    serveSearch(() => null);
+    type("salt flats");
+    await screen.findByRole("alert");
     worn.push(...wornStepPaths("explore"));
     expect(missingFrom("ExploreSearch", "explore", worn)).toEqual([]);
   });
