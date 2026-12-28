@@ -241,3 +241,5 @@ WHEN the edit is changed GIVEN part of it landed and has not settled -> the edit
 WHEN the landed part settles GIVEN a changed edit held for it -> commentEdit.settling goes AND the edit stands on the comment as it landed, with the reader's changes on it AND the footer counts only what is left AND Sign the edit signs it as an ordinary new edit AND NEVER it overwrites what landed (jakob 2026-12-28, G)
 
 ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the edit landed (jakob 2026-12-28, G)
+
+ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)

@@ -2956,7 +2956,9 @@ come instead — `This account has no backup, so the key can't be brought
 here yet. Make a recovery code on the device that holds it, then restore
 it here. Until then, anything you sign waits as pending.` Every
 key-absent notice takes that sentence in place of its restore line for
-this reader.
+this reader. Where nothing can wait, at a reply's two notices, a post's and
+a comment's edit and the profile's and the picture's seals, it ends after
+`then restore it here.` (jakob 2026-12-28, answers 142, E).
 
 **The applicant's key elsewhere** (`ApplicantKeyElsewhere`): `Your
 application's key was made on another device. Restore it here with your
