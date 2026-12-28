@@ -21,9 +21,11 @@ import { useApolloClient } from "@apollo/client/react";
 import type { ApolloClient } from "@apollo/client";
 
 import { markAfterRemoval, removeContent } from "@/lib/api/removal-api";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { pressAs } from "@/lib/session/act-surface";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import type { TokenStore } from "@/lib/session/token-store";
 import { outcomeFaultLine } from "@/lib/ui/error-messages";
 import type { RowLineState } from "@/lib/ui/row-line";
 import { useWaitedPast, SLOW_ANSWER_MS } from "@/lib/ui2/waiting-commit";
@@ -31,9 +33,10 @@ import { Removals, type RemovalSender } from "./removals";
 
 const RemovalsContext = createContext<Removals | null>(null);
 
-function sender(client: ApolloClient, guard: AuthGuard): RemovalSender {
+function sender(client: ApolloClient, guard: AuthGuard, store: TokenStore): RemovalSender {
   return async (ask) => {
-    const outcome = await guard.run(() => removeContent(client, ask.record));
+    const press = ask.press ?? pressAs(store, guard, store.activeAccountId());
+    const outcome = await press.run(() => removeContent(client, ask.record));
     if (outcome.kind !== "success") {
       // The answered fault's own line (FeedRemoveConfirm.md:15), else none:
       // the dialog then reads the no-answer line (:13).
@@ -53,8 +56,12 @@ export function RemovalProvider({
 }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const store = useTokenStore();
   const account = useActiveAccountId();
-  const value = useMemo(() => removals ?? new Removals(sender(client, guard)), [removals, client, guard]);
+  const value = useMemo(
+    () => removals ?? new Removals(sender(client, guard, store)),
+    [removals, client, guard, store],
+  );
   const seen = useRef(account);
   useEffect(() => {
     if (seen.current === account) return;
@@ -69,7 +76,8 @@ export function useRemovals(): Removals {
   const shared = useContext(RemovalsContext);
   const client = useApolloClient();
   const guard = useAuthGuard();
-  const [local] = useState(() => new Removals(sender(client, guard)));
+  const store = useTokenStore();
+  const [local] = useState(() => new Removals(sender(client, guard, store)));
   const removals = shared ?? local;
   useSyncExternalStore(removals.subscribe, removals.snapshot, removals.snapshot);
   return removals;

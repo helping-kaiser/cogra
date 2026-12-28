@@ -15,6 +15,7 @@
 // its way, which is also what refuses a second press.
 
 import type { Removal } from "@/lib/api/removal-api";
+import type { ActPress } from "@/lib/session/act-surface";
 
 export type RemoveKind = "post" | "comment";
 
@@ -23,6 +24,8 @@ export type RemovalAsk = {
   readonly kind: RemoveKind;
   readonly node: string;
   readonly record: string;
+  /** Whose removal it is: a Retry, wherever it stands, sends as no other account. */
+  readonly press?: ActPress;
 };
 
 /** A removal's answer: taken with the node's mark, or not, with the dialog's fault line. */

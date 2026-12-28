@@ -43,6 +43,7 @@ import { useEffect, useRef } from "react";
 import type { Removal } from "@/lib/api/removal-api";
 import { useRemovals } from "@/lib/removal/provider";
 import type { RemoveKind } from "@/lib/removal/removals";
+import { useActSurface } from "@/lib/session/act-surface";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
@@ -177,6 +178,7 @@ export function RemoveConfirm({
   // is never `closed` (`reopen` below takes back one left earlier).
   const busy = entry?.phase === "inFlight";
   const failed = entry?.phase === "failed";
+  const pressed = useActSurface(true, { close: onClose });
 
   // RAISED AGAIN over a node whose removal is out, the dialog is its surface
   // again; a failure left on the row is forgotten for a fresh asking. LEFT
@@ -203,7 +205,10 @@ export function RemoveConfirm({
       failedLine={entry?.fault ?? REMOVE_NOT_SENT}
       // REFUSES A SECOND PRESS (RemoveConfirm.md:7): the store sends nothing
       // for a node whose removal is still out, however fast the presses come.
-      onRemove={() => removals.start({ kind, node: nodeId, record }, onRemoved)}
+      onRemove={() => {
+        const press = pressed();
+        if (press !== null) removals.start({ kind, node: nodeId, record, press }, onRemoved);
+      }}
       onClose={() => {
         removals.close(nodeId);
         onClose();
