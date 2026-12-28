@@ -24,6 +24,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
 import java.util.Base64
+import java.util.concurrent.CancellationException
 
 /**
  * A scriptable WriteRepository over the real crypto chain: submit seals
@@ -38,6 +39,17 @@ private class FakeWriteRepository(val actor: ActorKey) : WriteRepository {
     var refuseRead: List<UserError>? = null
     var failSubmit = false
     var failApprove = false
+    var failRead = false
+    var failHostKey = false
+
+    /** Fails the submit of this one write alone. */
+    var failSubmitOf: String? = null
+
+    /** The approval call starts and its caller is cancelled before an answer. */
+    var cutApprove = false
+
+    /** Serves no write at all, whatever was staged. */
+    var vanished = false
     var sealLater = false
     var tamperSeal: ((ByteArray) -> ByteArray)? = null
     var approveCount = 0
@@ -48,7 +60,8 @@ private class FakeWriteRepository(val actor: ActorKey) : WriteRepository {
     /** What the host seals; [testProposalBytes] unless a test serves another. */
     var sealedProposal: ByteArray? = null
 
-    override suspend fun hostPublicKey(): Outcome<ByteArray> = Outcome.Success(host.key.publicKeyBytes())
+    override suspend fun hostPublicKey(): Outcome<ByteArray> =
+        if (failHostKey) Outcome.Failed(IOException("host key lost")) else Outcome.Success(host.key.publicKeyBytes())
 
     override suspend fun prepareStance(targetId: String, pDirected: Double, pInterest: Double) =
         throw UnsupportedOperationException()
@@ -59,7 +72,7 @@ private class FakeWriteRepository(val actor: ActorKey) : WriteRepository {
     override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
         submitted += signatureBase64
         refuseSubmit?.let { return Outcome.Refused(it) }
-        if (failSubmit) return Outcome.Failed(IOException("submit lost"))
+        if (failSubmit || failSubmitOf == stagedWriteId) return Outcome.Failed(IOException("submit lost"))
         val proposal = sealedProposal ?: testProposalBytes(actor)
         val sealed = host.seal(proposal, Base64.getDecoder().decode(signatureBase64), actor.publicKeyBytes())
         val act = tamperSeal?.invoke(sealed) ?: sealed
@@ -82,6 +95,7 @@ private class FakeWriteRepository(val actor: ActorKey) : WriteRepository {
 
     override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
         refuseApprove?.let { return Outcome.Refused(it) }
+        if (cutApprove) throw CancellationException("cut off")
         if (failApprove) return Outcome.Failed(IOException("approve lost"))
         approveCount += 1
         val current = staged.getValue(stagedWriteId).copy(state = WriteState.RELAYING)
@@ -91,6 +105,8 @@ private class FakeWriteRepository(val actor: ActorKey) : WriteRepository {
 
     override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
         refuseRead?.let { return Outcome.Refused(it) }
+        if (failRead) return Outcome.Failed(IOException("read lost"))
+        if (vanished) return Outcome.Success(null)
         return Outcome.Success(staged[id])
     }
 }
@@ -809,5 +825,231 @@ class WriteSignerTest {
                 WriteSigner(FakeWriteRepository(actor), bare).sign(listOf(prepared("w1")), ordered)
             }
         }
+    }
+
+    // ---- whether the approval left (WriteResult.Failed.approvalNeverLeft) --
+
+    private fun neverLeft(result: WriteResult): Boolean = (result as WriteResult.Failed).approvalNeverLeft
+
+    /** The write as the server serves it before its first signature reached it. */
+    private fun unsealed(id: String) = StagedWriteView(
+        id = id,
+        state = WriteState.AWAITING_PRE_SIGN,
+        family = Family.OPINION,
+        canonicalProposal = testProposalBytes(actor),
+        verifiedAct = null,
+        recordId = null,
+    )
+
+    private val bothOrdered =
+        Expectation(listOf(stanceRecord("prof:bob", 0.5, 0.1), stanceRecord("prof:bob", 0.5, 0.1)))
+
+    @Test
+    fun aFailedWriteMayHaveLeftUnlessTheSignerSaysOtherwise() {
+        assertThat(neverLeft(WriteResult.Failed("w1", IOException("down")))).isFalse()
+    }
+
+    @Test
+    fun aFaultInTheFirstStepKnowsTheApprovalNeverLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failSubmit = true }
+        assertThat(neverLeft(WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered).single())).isTrue()
+    }
+
+    // The most important one: a true here would tell a reader to try again
+    // over an act that may land.
+    @Test
+    fun aFaultInTheApprovalCallMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failApprove = true }
+        assertThat(neverLeft(WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered).single())).isFalse()
+    }
+
+    @Test
+    fun aFaultWhileTheSealIsAwaitedKnowsTheApprovalNeverLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply {
+            sealLater = true
+            failRead = true
+        }
+        assertThat(neverLeft(WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered).single())).isTrue()
+    }
+
+    @Test
+    fun aWriteGoneWhileItsSealIsAwaitedKnowsTheApprovalNeverLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply {
+            sealLater = true
+            vanished = true
+        }
+        assertThat(neverLeft(WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered).single())).isTrue()
+    }
+
+    @Test
+    fun aFaultReadingTheHostKeyKnowsTheApprovalNeverLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failHostKey = true }
+        assertThat(neverLeft(WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered).single())).isTrue()
+    }
+
+    @Test
+    fun eachWriteOfABatchSaysItsOwn() = runTest {
+        // The first write's approval went out unanswered; the second never got that far.
+        val lost = FakeWriteRepository(actor).apply {
+            failApprove = true
+            failSubmitOf = "w2"
+        }
+        val unanswered = WriteSigner(lost, identity).sign(listOf(prepared("w1"), prepared("w2")), bothOrdered)
+        assertThat(unanswered.map { it.stagedWriteId to neverLeft(it) })
+            .containsExactly("w1" to false, "w2" to true).inOrder()
+
+        val half = FakeWriteRepository(actor).apply { failSubmitOf = "w4" }
+        val partly = WriteSigner(half, identity).sign(listOf(prepared("w3"), prepared("w4")), bothOrdered)
+        assertThat(partly[0]).isEqualTo(WriteResult.Done("w3", WriteState.RELAYING))
+        assertThat(neverLeft(partly[1])).isTrue()
+    }
+
+    @Test
+    fun aReadBackThatFailsAfterTheApprovalCallMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failApprove = true }
+        val signer = WriteSigner(repo, identity)
+        signer.sign(listOf(prepared("w1")), ordered)
+
+        repo.failRead = true
+        assertThat(neverLeft(signer.resume().single())).isFalse()
+        // Read again, but stopped before a second approval: the first may still land.
+        repo.failRead = false
+        repo.failHostKey = true
+        assertThat(neverLeft(signer.resume().single())).isFalse()
+    }
+
+    @Test
+    fun aRefusedApprovalLeftToo() = runTest {
+        val repo = FakeWriteRepository(actor).apply {
+            refuseApprove = listOf(UserError(ErrorCode.APPROVAL_OUTCOME_UNKNOWN, "no answer recorded"))
+        }
+        val signer = WriteSigner(repo, identity)
+        signer.sign(listOf(prepared("w1")), ordered)
+        repo.failRead = true
+        assertThat(neverLeft(signer.resume().single())).isFalse()
+    }
+
+    @Test
+    fun aResumeInTheSameProcessStillKnowsTheApprovalNeverLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failSubmit = true }
+        val signer = WriteSigner(repo, identity)
+        signer.sign(listOf(prepared("w1")), ordered)
+
+        repo.staged["w1"] = unsealed("w1")
+        assertThat(neverLeft(signer.resume().single())).isTrue()
+        repo.failRead = true
+        assertThat(neverLeft(signer.resume().single())).isTrue()
+    }
+
+    // Material an earlier process stored: whether that one approved is not
+    // this signer's to know, wherever the resume stops.
+    @Test
+    fun aResumeOfAnEarlierProcessesMaterialMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failSubmit = true }
+        WriteSigner(repo, identity).sign(listOf(prepared("w1")), ordered)
+        repo.staged["w1"] = unsealed("w1")
+        assertThat(neverLeft(WriteSigner(repo, identity).resume().single())).isFalse()
+
+        repo.failSubmit = false
+        repo.failHostKey = true
+        assertThat(neverLeft(WriteSigner(repo, identity).resume().single())).isFalse()
+
+        repo.failRead = true
+        assertThat(neverLeft(WriteSigner(repo, identity).resume().single())).isFalse()
+    }
+
+    @Test
+    fun theSameBatchSignedTwiceRemembersTheFirstApproval() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failApprove = true }
+        val signer = WriteSigner(repo, identity)
+        signer.sign(listOf(prepared("w1")), ordered)
+        repo.failSubmit = true
+        assertThat(neverLeft(signer.sign(listOf(prepared("w1")), ordered).single())).isFalse()
+    }
+
+    // Started is enough: the approval call that never returned (its caller was
+    // cancelled) counts as left.
+    @Test
+    fun anApprovalCutOffMidCallMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { cutApprove = true }
+        val signer = WriteSigner(repo, identity)
+        val cut = runCatching { signer.sign(listOf(prepared("w1")), ordered) }
+        assertThat(cut.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+        repo.failSubmit = true
+        assertThat(neverLeft(signer.sign(listOf(prepared("w1")), ordered).single())).isFalse()
+    }
+
+    // Home's Resume may run while a surface is still signing: its approval is
+    // this device's too.
+    @Test
+    fun anApprovalAnotherPassSentMeanwhileCounts() = runTest {
+        val repo = FakeWriteRepository(actor)
+        lateinit var signer: WriteSigner
+        val overtaken = object : WriteRepository by repo {
+            var first = true
+
+            override suspend fun submitProposal(
+                stagedWriteId: String,
+                signatureBase64: String,
+            ): Outcome<StagedWriteView> {
+                if (!first) return repo.submitProposal(stagedWriteId, signatureBase64)
+                first = false
+                repo.staged[stagedWriteId] = unsealed(stagedWriteId)
+                assertThat(signer.resume()).containsExactly(WriteResult.Done(stagedWriteId, WriteState.RELAYING))
+                return Outcome.Failed(IOException("submit lost"))
+            }
+        }
+        signer = WriteSigner(overtaken, identity)
+        assertThat(neverLeft(signer.sign(listOf(prepared("w1")), ordered).single())).isFalse()
+        assertThat(repo.approveCount).isEqualTo(1)
+    }
+
+    @Test
+    fun aStagedWriteSignedForTheFirstTimeKnowsWhetherItsApprovalLeft() = runTest {
+        val unsent = FakeWriteRepository(actor).apply { failSubmit = true }
+        assertThat(neverLeft(WriteSigner(unsent, identity).signStaged(unsealed("reg-1"), ordered))).isTrue()
+        val sent = FakeWriteRepository(actor).apply { failApprove = true }
+        assertThat(neverLeft(WriteSigner(sent, identity).signStaged(unsealed("reg-2"), ordered))).isFalse()
+    }
+
+    @Test
+    fun aStagedWriteWithAnEarlierProcessesMaterialMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor).apply { failSubmit = true }
+        identity.saveHandshake("reg-1", actor.preSign(decodeProposal(testProposalBytes(actor))))
+        assertThat(neverLeft(WriteSigner(repo, identity).signStaged(unsealed("reg-1"), ordered))).isFalse()
+
+        repo.failSubmit = false
+        repo.failApprove = true
+        WriteSigner(repo, identity).signStaged(unsealed("reg-1"), ordered)
+        repo.failHostKey = true
+        val sealed = repo.staged.getValue("reg-1")
+        assertThat(neverLeft(WriteSigner(repo, identity).signStaged(sealed, ordered))).isFalse()
+    }
+
+    @Test
+    fun aCarriedWriteAtItsLandingKnowsWhetherItsApprovalLeft() = runTest {
+        val release = released()
+        identity.saveCarriedExpectation("c1", carriedDigest(decodeProposal(release.canonicalProposal)))
+        val repo = FakeWriteRepository(actor).apply {
+            sealedProposal = release.canonicalProposal
+            failSubmit = true
+        }
+        val signer = WriteSigner(repo, identity)
+        assertThat(neverLeft(signer.signCarriedAtLanding(listOf(release)).single())).isTrue()
+
+        repo.failSubmit = false
+        repo.failApprove = true
+        assertThat(neverLeft(signer.signCarriedAtLanding(listOf(release)).single())).isFalse()
+    }
+
+    // The gate stops a batch before this pass reads anything of its history:
+    // an earlier process may have signed it.
+    @Test
+    fun aBatchTheLandingGateHoldsBackMayHaveLeft() = runTest {
+        val repo = FakeWriteRepository(actor)
+        identity.saveCarriedExpectation("c1", carriedDigest(decodeProposal(released().canonicalProposal)))
+        val gate = CarriedLandingGate { CarriedLandingReadiness.NotReady("the media move is not confirmed yet") }
+        val held = WriteSigner(repo, identity, gate).signCarriedAtLanding(listOf(released())).single()
+        assertThat(neverLeft(held)).isFalse()
     }
 }
