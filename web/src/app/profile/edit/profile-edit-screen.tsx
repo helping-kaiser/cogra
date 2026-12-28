@@ -296,12 +296,15 @@ export function ProfileEditScreen({
   useEffect(() => {
     if (!signedIn) return;
     let cancelled = false;
+    const account = holdAccount();
+    const opener = account.owner === opened.current?.owner;
     void guard
       .run(() => fetchMyProfile(client))
       .then((outcome) => {
         if (cancelled) return;
         setLoading(false);
-        if (outcome.kind === "success" && outcome.value !== null) {
+        // Another account's profile, or one read over a change of it, is unread.
+        if (opener && account.still() && outcome.kind === "success" && outcome.value !== null) {
           setProfileNode(outcome.value.id);
           setDisplayName(outcome.value.displayName.value ?? "");
           setBio(outcome.value.bio.value ?? "");
@@ -312,7 +315,8 @@ export function ProfileEditScreen({
         } else {
           setTransportFailed(true);
         }
-      });
+      })
+      .finally(() => account.release());
     return () => {
       cancelled = true;
     };
@@ -325,11 +329,14 @@ export function ProfileEditScreen({
   useEffect(() => {
     if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
+    const account = holdAccount();
+    const opener = account.owner === opened.current?.owner;
     void guard
       .run(() => fetchMyProfileStanding(client))
       .then((outcome) => {
-        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
-      });
+        if (!cancelled && opener && account.still() && readingOf(outcome) === "settling") holdSettling();
+      })
+      .finally(() => account.release());
     return () => {
       cancelled = true;
     };
