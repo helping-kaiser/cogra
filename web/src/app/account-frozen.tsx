@@ -2,7 +2,8 @@
 
 // THE FROZEN ACCOUNT, BOTH KINDS (design/designs/canonical/screens/
 // AccountFrozen.jsx, AccountFrozenHold.jsx; behavior/AccountFrozen.md,
-// AccountFrozenHold.md). One line, the key step, `Sign out`, and nothing else:
+// AccountFrozenHold.md). One line, the key step (or, on a browser with no key,
+// the line that says so), `Sign out`, and nothing else:
 // no header, no title, no bottom bar. Under a legal hold the same screen
 // stands without the key step, saying nothing of the key or of a reason.
 //
@@ -31,7 +32,7 @@ import { useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignInPrefetched } from "@/lib/session/sign-in-ready";
 import { buttonClassName } from "@/lib/ui/button";
-import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
+import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { KeyStep } from "@/lib/ui2/key-step";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
@@ -97,7 +98,22 @@ function OrdinaryFreeze({ backup, ...stores }: AccountFrozenStores) {
 
   return (
     <>
-      <KeyStep node={part(NODE, "export")} className="mt-8" store={store} backup={backup} />
+      <KeyStep
+        node={part(NODE, "export")}
+        className="mt-8"
+        store={store}
+        backup={backup}
+        absent={
+          // The key step's lead register, never the failure voice (AccountFrozen.md:49, :53).
+          <p
+            role="status"
+            className="m-0 mt-8 text-body-medium text-on-surface-variant"
+            {...testAttributes(instance(NODE, "keyAbsent", "no-key"))}
+          >
+            This browser no longer holds your key.
+          </p>
+        }
+      />
       <SignOutButton busy={busy} slow={slow} onPress={() => void signOut()} buttonRef={button} />
       {dialogs}
     </>
