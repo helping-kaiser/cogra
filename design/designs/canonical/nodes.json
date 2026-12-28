@@ -4909,17 +4909,6 @@
           "5",
           "6"
         ],
-        "didntSign.unsigned.drop": [
-          "4",
-          "1",
-          "2",
-          "3"
-        ],
-        "didntSign.unsigned.edit": [
-          "1",
-          "2",
-          "3"
-        ],
         "didntSign.unsigned.kind": [
           "1",
           "2",
@@ -4953,9 +4942,7 @@
           "6"
         ],
         "didntSign.unsigned.state": [
-          "1",
-          "2",
-          "3"
+          "1"
         ]
       }
     },
@@ -13499,9 +13486,6 @@
         "feed.card.actionRow.stance.pad.cancel": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
-        "feed.card.actionRow.stance.pad.drop": [
-          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ],
         "feed.card.actionRow.stance.pad.field": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
@@ -13527,9 +13511,6 @@
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
         "feed.card.actionRow.stance.pad.field.top": [
-          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ],
-        "feed.card.actionRow.stance.pad.finish": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
         "feed.card.actionRow.stance.pad.help": [
@@ -13578,9 +13559,6 @@
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
         "feed.card.actionRow.stance.pad.standing.pick.label": [
-          "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
-        ],
-        "feed.card.actionRow.stance.pad.unfinished": [
           "7c1e4b2a-3f5d-4a8e-9b6c-1d2e3f4a5b6c"
         ],
         "feed.card.authorChip": [

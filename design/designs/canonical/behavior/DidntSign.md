@@ -46,7 +46,7 @@ ALWAYS a post's row reads A citation or tag was refused. Open it to see. in didn
 
 WHEN tap a post's didntSign.unsigned row GIVEN its signing was refused for a staged citation or tag -> the post's draft opens at its seal with the refusal standing as the seal draws it, a refused citation's line under its value (SealFaultRow) or the notice This shouldn't have happened for any other refused act (SealFaultBug) AND the row stays until the post's signing is taken
 
-ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back, save a row that Retry cannot help, which carries didntSign.unsigned.edit and opens the edit or the reply again (jakob 2026-12-28, answers 142, M)
+ALWAYS a reply's and an edit's row opens nothing, didntSign.unsigned.retry being their way back
 
 ALWAYS a row's act keeps its words and pictures on this device, locked with the key, for as long as the row stands and no longer, GIVEN the act keeps no draft (jakob 2026-12-11)
 
@@ -79,16 +79,6 @@ ALWAYS a row reads Limit reached for now. in didntSign.unsigned.state and carrie
 ALWAYS a comment edit's row reads the edit's first words in didntSign.unsigned.name beside the comment glyph, and its kind and age in didntSign.unsigned.kind, as Edit · 5m (jakob 2026-12-28, answers 142, X13)
 
 WHEN the signing of the next edit of the same thing is pressed -> the older edit's didntSign.unsigned row leaves, whatever it reads AND NEVER it turns into a did-not-land card (jakob 2026-12-28, answers 142, X23)
-
-ALWAYS didntSign.unsigned.edit, Edit, stands in the place and the shape of didntSign.unsigned.retry, and never a Retry beside it, on an edit's or a reply's row GIVEN its surface was closed while it signed and signing it again cannot change the answer: the server refused a picture of it, a tag or a citation of it was refused, or the count the signing prepared differs from the count pressed on (jakob 2026-12-28, M)
-
-ALWAYS didntSign.unsigned.state reads, in the failure voice, the line the open surface would have read GIVEN didntSign.unsigned.edit stands on the row: One picture didn't upload. for a refused picture, That video didn't upload. for a refused clip, This tag didn't land. for a refused tag, This post didn't land, so it can't be cited. for a refused citation, This shouldn't have happened for any other refused act, and The count changed while you were editing — check it, then sign again. for an edit's changed count (jakob 2026-12-28, M)
-
-WHEN tap didntSign.unsigned.edit on an edit's row -> the post's edit or the comment's edit opens again with its changes kept AND the refusal stands as the open edit draws it (EditCompose, CommentEdit) AND the row stays until the edit's signing is taken AND NEVER anything is signed by the tap (jakob 2026-12-28, M)
-
-WHEN tap didntSign.unsigned.edit on a reply's row -> the reply opens again with its words, pictures, tags and citations kept AND the refusal stands as the open reply draws it AND the row stays until the reply's signing is taken AND NEVER anything is signed by the tap (jakob 2026-12-28, M)
-
-ALWAYS an edit's or a reply's row opens by didntSign.unsigned.edit alone, its body opening nothing, and stands about an hour from the press of its act and then turns into its did-not-land card, as any row does, GIVEN didntSign.unsigned.edit stands on it
 
 ALWAYS didntSign.unsigned.drop, Drop it, stands beside didntSign.unsigned.retry, which keeps the row's end, on an opinion's, a walk-back's and a vouch's row GIVEN the act was signed once on this device and its approval never left (jakob 2026-12-28, answers 143)
 

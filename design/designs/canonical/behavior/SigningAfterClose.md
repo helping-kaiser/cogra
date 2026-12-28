@@ -54,7 +54,7 @@ WHEN a profile or picture change is refused by the write rule or for any other r
 
 WHEN the server refuses a picture of the change GIVEN its seal was closed -> the line goes AND the head stands as it was AND the change's row on DidntSign reads One picture didn't upload. with no Retry
 
-ALWAYS a reply or an edit keeps no draft, and after its failure the Retry on its row is the way back, or, where Retry cannot help, the row's Edit, which opens the edit or the reply again (jakob 2026-12-28, answers 142, M)
+ALWAYS a reply or an edit keeps no draft, and after its failure the Retry on its row is the way back
 
 ALWAYS a failure while its surface still stands open keeps that surface's own line and never becomes a row on DidntSign
 

@@ -1345,17 +1345,12 @@ a quick answer never flashes a word.
   2026-12-11). A vouch left behind a taken approval is a row
   of its own kind, `Vouch`, under the applicant's handle (*blessed (jakob
   2026-12-04, question 1 (b))*). A post's row opens its draft; a reply and an
-  edit keep no draft, so `Retry` is their way back, or `Edit` where a
-  `Retry` cannot help (jakob 2026-12-28, M). A picture the server
+  edit keep no draft, so `Retry` is their way back. A picture the server
   refused after `Close` reads `One picture didn't upload.` on the profile
   change's row, with no `Retry`; a post refused for a citation or tag
   after `Close` reads `A citation or tag was refused. Open it to see.` on
   its row, with no `Retry`, the row opening its draft at its seal where
-  the refusal stands (jakob 2026-12-11, A3); an edit or a reply that a
-  `Retry` cannot help, a picture, a tag or a citation refused or a count
-  changed after `Close`, reads the open screen's own line with `Edit` in
-  `Retry`'s place, which opens it again with its changes kept (jakob
-  2026-12-28, M); an opinion's, a walk-back's or a vouch's row whose
+  the refusal stands (jakob 2026-12-11, A3); an opinion's, a walk-back's or a vouch's row whose
   approval never left carries `Drop it` beside `Retry`, which lets the act go
   without a word (jakob 2026-12-28, answers 143; **drawn** as `rows` =
   `drop-it`); an upload the server stopped
