@@ -283,9 +283,15 @@ export function CropFrame({
   // THE FLOOR HOLDS. A picture never framed takes its place at the fill, and a
   // framing below the floor rises to it, once the picture is measured. One
   // counted on another stage is not re-reported: its share has not changed.
+  // One that names no stage takes this one's numbers, its rectangle untouched,
+  // so that a change of shape (`reshape`) starts from where it is drawn.
   useEffect(() => {
-    if (geometry === null || countedElsewhere(crop, geometry.on)) return;
+    if (geometry === null) return;
     const next = held(placeOf(crop, geometry), geometry);
+    if (countedElsewhere(crop, geometry.on)) {
+      if (crop.on === undefined) report({ ...next, on: geometry.on });
+      return;
+    }
     if (next.x === crop.x && next.y === crop.y && next.zoom === crop.zoom) return;
     report({ ...next, ...measured(next, geometry) });
   }, [geometry, crop, report]);

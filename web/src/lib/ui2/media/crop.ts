@@ -320,10 +320,14 @@ export function measuredArea(
   };
 }
 
-/** Whether `crop` counts its place on another stage or frame than `here`, and can be drawn anew from its share. */
+/**
+ * Whether `crop`'s numbers cannot be taken for `here` and its share of the
+ * picture can: they were counted on another stage or frame, or they name none,
+ * as a framing saved before `on` existed does.
+ */
 export function countedElsewhere(crop: Crop, here: CountedOn): boolean {
   const { on, areaPercent } = crop;
-  return on !== undefined && (on.stage !== here.stage || on.frame !== here.frame) && usableArea(areaPercent);
+  return (on === undefined || on.stage !== here.stage || on.frame !== here.frame) && usableArea(areaPercent);
 }
 
 /**
@@ -331,10 +335,10 @@ export function countedElsewhere(crop: Crop, here: CountedOn): boolean {
  * under a frame `here.frame` wide.
  *
  * Counted here, its own numbers are the answer, to the last digit. Counted on
- * another stage, they are derived from the share of the picture the frame
- * showed: the zoom that puts the same share across the frame, and the offset
- * that puts the share's centre under the frame's. A picture never framed
- * stands centred at the fill.
+ * another stage, or on none it names, they are derived from the share of the
+ * picture the frame showed: the zoom that puts the same share across the frame,
+ * and the offset that puts the share's centre under the frame's. A picture
+ * never framed stands centred at the fill.
  */
 export function placeIn(crop: Crop, picture: Size, here: CountedOn, floor: number): Place {
   const { x, y, zoom, area, areaPercent } = crop;
@@ -361,7 +365,9 @@ export function placeIn(crop: Crop, picture: Size, here: CountedOn, floor: numbe
  * least it asks: the zoom rises to the new frame's fill where it stood below
  * it (never further, and never down), and the offset shifts just enough that
  * no edge of the picture comes inside the frame. A framing counted on a stage
- * of another width is drawn on this one first (`placeIn`).
+ * of another width is drawn on this one first (`placeIn`); one that names no
+ * stage has not stood on any since it was saved, and its numbers are taken for
+ * this one's.
  *
  * The old shape's measured rectangle is replaced by the new frame's
  * (`measuredArea`) — the one the library reports once the picture is on the
@@ -383,7 +389,7 @@ export function reshape(crop: Crop, to: number, stageWidth: number | null): Crop
   // The ceiling is the same under every post shape (`zoomBounds`), so holding
   // the zoom can only ever raise it here.
   const on = { stage: stageWidth, frame: frame.width };
-  const place = placeIn(crop, picture, on, bounds.floor);
+  const place = placeIn({ ...crop, on: crop.on ?? on }, picture, on, bounds.floor);
   const zoom = holdZoom(place.zoom, bounds);
   const held = { zoom, ...holdOffset(place, picture, frame, zoom) };
   return { ...held, ...measuredArea(held, picture, frame, source), on };
