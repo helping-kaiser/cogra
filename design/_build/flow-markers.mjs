@@ -4094,6 +4094,8 @@ Object.assign(FLOW_MARKERS, {
   SettingsBackupNone: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
     { n: 2, find: ">Create my recovery code</button>", tag: "button" },
+    // The `keyIs` chip's `elsewhere`: the no-backup notice's "?".
+    { n: 3, find: 'aria-label="Your key"', tag: "button" },
   ],
   SettingsBackupError: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },

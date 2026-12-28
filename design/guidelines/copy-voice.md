@@ -2943,7 +2943,12 @@ browser. Until you make a recovery code, it can't be brought back.` The
 screen is `Make a recovery code`, with KeyDecline's consequence word for
 word, the ceremony's `Create my recovery code`, and last: `The code is
 shown once and never stored. Have somewhere to write it down before you
-go on.`
+go on.` Where this device holds no key and the account has no backup, the
+no-backup notice (below) stands over the heading alone, with no
+consequence, no button and no note; where the key is gone for good the
+standing card's title and sentences stand with no heading under them
+(jakob 2026-12-28, answers 142, D; **drawn** as `SettingsBackupNone`'s
+`keyIs`).
 
 **The key elsewhere, with no backup** (`KeyElsewhereNoBackup`): restore
 cannot work, so the card does not offer it, and says how the key can
