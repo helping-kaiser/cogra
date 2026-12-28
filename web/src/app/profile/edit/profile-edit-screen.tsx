@@ -651,6 +651,8 @@ export function ProfileEditScreen({
       if (current === null || current.choice !== choice) return { kind: "dropped" };
       current.pressed = true;
       const answer = await current.answer;
+      // Answered over a change of the account: its row keeps nothing of it.
+      if (!ownersStill()) return { kind: "offline" };
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
       if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
@@ -660,7 +662,6 @@ export function ProfileEditScreen({
       if (known !== undefined) {
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
-      if (!ownersStill()) return { kind: "offline" };
       const bound = await boundToProfile(fields, ownersStill);
       if (bound.kind === "unread") return bound.line === null ? { kind: "offline" } : { kind: "notThrough", line: bound.line };
       if (!ownersStill()) return { kind: "offline" };
