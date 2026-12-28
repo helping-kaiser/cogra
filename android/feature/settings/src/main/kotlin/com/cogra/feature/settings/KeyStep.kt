@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 /**
  * The step on a host's surface, opened with it and closed with it. [node] is
  * the host's registered `export`; [unkept] draws `This device won't keep it.`
+ * [absent] stands in the step's place where this device holds no key.
  */
 @Composable
 internal fun KeyStepRoute(
@@ -103,10 +104,14 @@ internal fun KeyStep(
     keyGate: KeyGate,
     modifier: Modifier = Modifier,
     unkept: Boolean = false,
-    @Suppress("UnusedParameter") absent: (@Composable () -> Unit)? = null,
+    absent: (@Composable () -> Unit)? = null,
 ) {
     val stand = state.stand
-    if (stand == KeyStepStand.NONE) return
+    // A read that found no key draws the host's own words there, if it has any.
+    if (stand == KeyStepStand.NONE) {
+        if (state.absent) absent?.invoke()
+        return
+    }
     SecureWindow()
     AskUnlockOnOpening(stand == KeyStepStand.ASKING, keyGate, onReveal, onUnlockRefused)
     val hosted = LocalSnackbarHostState.current

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -111,8 +115,22 @@ internal fun FrozenKeyStep(holder: KeyExportViewModel, keyGate: KeyGate = rememb
     )
 }
 
+/**
+ * AccountFrozen.md:49, :53: a resting fact and no failed read, so it is quiet, in
+ * the key step's lead voice, and announced politely when it comes to stand.
+ */
 @Composable
-internal fun FrozenKeyAbsent() = Unit
+internal fun FrozenKeyAbsent() {
+    Text(
+        text = stringResource(R.string.frozen_key_absent),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .padding(top = 32.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .dataNode((FrozenPage / "keyAbsent").keyed("no-key-phone")),
+    )
+}
 
 /**
  * The frozen line, [keyStep] under it, `Sign out`. The key step is a place that
