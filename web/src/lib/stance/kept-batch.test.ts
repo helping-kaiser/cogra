@@ -224,10 +224,15 @@ describe("the kept batch after its seal closed", () => {
 // DidntSign.md:61 (jakob 2026-12-11) and seam 673: a closed batch with no
 // answer is asked after once by its writes' fates.
 describe("a closed batch that ends with no answer", () => {
+  /** The accounts its writes were asked after as. */
+  const owners = new Set<string | undefined>();
+  beforeEach(() => owners.clear());
+
   async function closedOffline(fates: Record<string, WriteFate | Error>) {
     const asked: string[] = [];
-    registerKeptBatchFateReader(async (id) => {
+    registerKeptBatchFateReader(async (id, owner) => {
       asked.push(id);
+      owners.add(owner);
       const fate = fates[id] ?? "open";
       if (fate instanceof Error) throw fate;
       return fate;
@@ -246,6 +251,11 @@ describe("a closed batch that ends with no answer", () => {
   it("an approval sent and unanswered: the row reads no word back", async () => {
     expect(await closedOffline({ "w-1": "unconfirmed", "w-2": "unconfirmed" })).toEqual(["w-1", "w-2"]);
     expect((await listDidntSignRows("u1"))[0]!.state).toBe("noWordBack");
+  });
+
+  it("asks after its writes as the account that pressed", async () => {
+    await closedOffline({});
+    expect([...owners]).toEqual(["u1"]);
   });
 
   it("never sent: the plain row", async () => {

@@ -16,9 +16,13 @@ import {
   SettingsAccountDocument,
 } from "@/__generated__/graphql";
 import { fetchBorrowedView, logIn } from "@/lib/api/auth-api";
-import { fetchStagedWrite, hostPublicKey } from "@/lib/api/writes-api";
+import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
+import { answerLost } from "@/lib/api/outcome";
+import { fetchMyProfile } from "@/lib/api/profile-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, hostPublicKey } from "@/lib/api/writes-api";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
 import { accessTokenLasting, longAgo } from "@/test/access-token";
+import { writeFromAnotherTab } from "@/test/another-tab";
 import { createGuardedClient, guardOf } from "./browser-guard";
 import { takeSessionEnded } from "./ended-session";
 import { createTokenStore, type TokenStore } from "./token-store";
@@ -379,5 +383,143 @@ describe("the session gate on an old tab's next requests", () => {
     expect(store.activeAccountId()).toBe("acct-2");
     await client.query({ query: MeDocument, fetchPolicy: "network-only" });
     expect(sent.at(-1)).toEqual({ operation: "Me", authorization: "Bearer second-access" });
+  });
+});
+
+// A TAB THAT HOLDS NO TOKEN has no expired one to judge a request by, so what
+// is asked after an account's own things says so itself: it leaves with that
+// account's token or not at all. A visitor's null would be read as the
+// account's own answer.
+describe("what is asked as an account, from a tab that holds no token", () => {
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+  function serverAnswering(refresh: () => Response): Sent[] {
+    const sent: Sent[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as { operationName: string };
+        const headers = init.headers as Record<string, string>;
+        sent.push({ operation: body.operationName, authorization: headers.authorization });
+        if (body.operationName === "RefreshSession") return refresh();
+        return json({ data: answerTo(body.operationName) });
+      }),
+    );
+    return sent;
+  }
+
+  const unanswered = () => new Response("", { status: 503 });
+  const ended = () =>
+    json({
+      data: {
+        refreshSession: {
+          auth: null,
+          userErrors: [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }],
+        },
+      },
+    });
+  const overtaken = (store: TokenStore) => () => {
+    store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+    return unanswered();
+  };
+
+  const WAYS: readonly [string, (store: TokenStore) => () => Response][] = [
+    ["got no answer", () => unanswered],
+    ["ended the session", () => ended],
+    ["was overtaken by another account", overtaken],
+  ];
+
+  it.each(WAYS)("a staged write's fate stays unknown where the refresh %s", async (_, answer) => {
+    const store = reloadedTab();
+    const sent = serverAnswering(answer(store));
+    const client = clientOver(store);
+    const read = await guardOf(client).run(() => fetchStagedWrite(client, "w-1"));
+    expect(writeFateOf(read)).toBe("unknown");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+  });
+
+  it.each(WAYS)("the account's own staged writes are not read where the refresh %s", async (_, answer) => {
+    const store = reloadedTab();
+    const sent = serverAnswering(answer(store));
+    const client = clientOver(store);
+    expect((await fetchViewerStagedWrites(client)).kind).toBe("failed");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+  });
+
+  it.each(WAYS)("the own profile is no answered null where the refresh %s", async (_, answer) => {
+    const store = reloadedTab();
+    const sent = serverAnswering(answer(store));
+    const client = clientOver(store);
+    expect((await guardOf(client).run(() => fetchMyProfile(client))).kind).toBe("failed");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+  });
+
+  it.each(WAYS)("nor is its standing where the refresh %s", async (_, answer) => {
+    const store = reloadedTab();
+    const sent = serverAnswering(answer(store));
+    const client = clientOver(store);
+    expect((await guardOf(client).run(() => fetchMyProfileStanding(client))).kind).toBe("failed");
+    expect(sent.map((call) => call.operation)).toEqual(["RefreshSession"]);
+  });
+
+  // The words follow: a surface that reads this failure says no answer came.
+  it("reads as no answer where the refresh got none, the session standing", async () => {
+    serverAnswering(unanswered);
+    const store = reloadedTab();
+    const client = clientOver(store);
+    const read = await guardOf(client).run(() => fetchStagedWrite(client, "w-1"));
+    expect(answerLost(read)).toBe(true);
+    expect(store.hasSession()).toBe(true);
+  });
+
+  it("is not sent once no session stands at all", async () => {
+    const sent = serverAnswering(unanswered);
+    const client = clientOver(createTokenStore());
+    expect(writeFateOf(await fetchStagedWrite(client, "w-1"))).toBe("unknown");
+    expect(sent).toEqual([]);
+  });
+
+  it("goes with the token the refresh minted, and its null is the account's own answer", async () => {
+    const sent = captureFetch();
+    const client = clientOver(reloadedTab());
+    const read = await guardOf(client).run(() => fetchStagedWrite(client, "w-1", "acct-1"));
+    expect(writeFateOf(read)).toBe("expired");
+    expect(sent.at(-1)).toEqual({ operation: "StagedWrite", authorization: "Bearer minted-access" });
+  });
+
+  // The act names its account: another one's session, whole and settled, is
+  // still not the one to ask.
+  it("is not asked as the account that stands when it names another", async () => {
+    const sent = captureFetch();
+    const store = createTokenStore();
+    store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+    const client = clientOver(store);
+    const guard = guardOf(client);
+    expect(writeFateOf(await guard.run(() => fetchStagedWrite(client, "w-1", "acct-1")))).toBe("unknown");
+    expect((await guard.run(() => fetchViewerStagedWrites(client, "acct-1"))).kind).toBe("failed");
+    expect(sent).toEqual([]);
+  });
+
+  // Another tab's sign-in this one has not heard: the token in hand is still
+  // the first account's, the stored session is not.
+  it("is not sent with a token whose account is no longer the stored one", async () => {
+    const sent = captureFetch();
+    const store = createTokenStore();
+    store.save({ accessToken: accessTokenLasting(900), refreshToken: "r", accountId: "acct-1" });
+    const client = clientOver(store);
+    writeFromAnotherTab("acct-2");
+    for (const owner of [undefined, "acct-1", "acct-2"]) {
+      expect(writeFateOf(await fetchStagedWrite(client, "w-1", owner))).toBe("unknown");
+    }
+    expect(sent).toEqual([]);
+  });
+
+  // The start-up reads a visitor gets too are nobody's own.
+  it("a public read still goes where the refresh got no answer", async () => {
+    const sent = serverAnswering(unanswered);
+    const client = clientOver(reloadedTab());
+    expect(await guardOf(client).run(() => fetchBorrowedView(client))).toEqual({ kind: "success", value: null });
+    expect(sent.at(-1)).toEqual({ operation: "BorrowedView", authorization: undefined });
   });
 });

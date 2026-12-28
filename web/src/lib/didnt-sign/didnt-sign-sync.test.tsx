@@ -4,10 +4,16 @@
 // asked and the change is the plain row.
 
 import { HttpResponse } from "msw/http";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { feederOf, hasRetry } from "@/lib/didnt-sign/retry";
-import { listDidntSignRows, type DidntSignRow } from "@/lib/didnt-sign/rows";
+import { readExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import {
+  listDidntSignRows,
+  markDidntSignInFlight,
+  reloadDidntSignForTests,
+  type DidntSignRow,
+} from "@/lib/didnt-sign/rows";
 import {
   closeProfileChangeSeal,
   PROFILE_EDIT_FEEDER,
@@ -21,6 +27,7 @@ import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { refreshOvertaken, refreshUnanswered } from "@/test/no-token-tab";
 import { renderWithProviders } from "@/test/providers";
 
 import { DidntSignSync, resetDidntSignSyncForTests } from "./didnt-sign-sync";
@@ -64,6 +71,13 @@ async function closedOffline(): Promise<void> {
   await profileChangeRowsSettledForTests();
 }
 
+/** `acct-a`'s session as a fresh load finds it: stored, and no token in hand. */
+function withoutToken(): void {
+  tokenStore.clear();
+  window.localStorage.setItem("cogra.activeAccount", "acct-a");
+  window.localStorage.setItem("cogra.refreshToken", "refresh-a");
+}
+
 beforeEach(() => {
   asked.length = 0;
   tokenStore.save({ accessToken: "access-a", refreshToken: "refresh-a", accountId: "acct-a" });
@@ -79,7 +93,7 @@ afterEach(() => {
 
 describe("DidntSignSync's fate read for the profile change", () => {
   it("mounted: the closed change asks once, and an unanswered approval reads no word back", async () => {
-    renderWithProviders(<DidntSignSync />);
+    renderWithProviders(<DidntSignSync />, { store: tokenStore });
     await closedOffline();
     expect(asked).toEqual(["w-1"]);
     const [row] = await listDidntSignRows("acct-a");
@@ -87,7 +101,7 @@ describe("DidntSignSync's fate read for the profile change", () => {
   });
 
   it("unmounted: nothing is asked, the plain row stands", async () => {
-    const { unmount } = renderWithProviders(<DidntSignSync />);
+    const { unmount } = renderWithProviders(<DidntSignSync />, { store: tokenStore });
     unmount();
     await closedOffline();
     expect(asked).toEqual([]);
@@ -141,7 +155,7 @@ describe("DidntSignSync registers the gated edit's feeder", () => {
         });
       }),
     );
-    const { unmount } = renderWithProviders(<DidntSignSync />);
+    const { unmount } = renderWithProviders(<DidntSignSync />, { store: tokenStore });
     expect(hasRetry(row)).toBe(true);
     const answer = await feederOf(row)!.signAfresh(row, { account: "acct-a", staged: async () => {} });
     // Refused for its input: nothing signed, the row's Retry stays (option (i)).
@@ -149,5 +163,61 @@ describe("DidntSignSync registers the gated edit's feeder", () => {
     expect(seen).toEqual([{ ...FIELDS, avatarMediaId: "m-9" }]);
     unmount();
     expect(hasRetry(row)).toBe(false);
+  });
+
+  // The feeder reads the account before it prepares; the session can still
+  // change under the refresh its first request waits on.
+  it.each([
+    ["another account signs in", "acct-b"],
+    ["the refresh gets no answer", "acct-a"],
+  ])("prepares and sends nothing where %s before the request leaves", async (_, stands) => {
+    const sent: string[] = [];
+    server.use(
+      stands === "acct-a" ? refreshUnanswered() : refreshOvertaken(tokenStore, stands),
+      gqlLink.mutation("PrepareProfileUpdate", () => {
+        sent.push("prepare");
+        return HttpResponse.json({ data: { prepareProfileUpdate: { __typename: "PreparePayload", writes: null, userErrors: [] } } });
+      }),
+      gqlLink.mutation("UploadMedia", () => {
+        sent.push("upload");
+        return HttpResponse.json({ data: { uploadMedia: { __typename: "UploadMediaPayload", media: null, userErrors: [] } } });
+      }),
+    );
+    withoutToken();
+    renderWithProviders(<DidntSignSync />, { store: tokenStore });
+    const { payload } = row.retry as Extract<DidntSignRow["retry"], { kind: "unstaged" }>;
+    const notUp: DidntSignRow = {
+      ...row,
+      retry: { kind: "unstaged", payload: { ...payload, data: { ...(payload.data as object), asset: null } } },
+    };
+    for (const asked of [row, notUp]) {
+      withoutToken();
+      expect(await feederOf(asked)!.signAfresh(asked, { account: "acct-a", staged: async () => {} })).toBe("failedAgain");
+    }
+    expect(tokenStore.activeAccountId()).toBe(stands);
+    expect(sent).toEqual([]);
+  });
+});
+
+// The one ask of a load after an act an earlier load left in flight, from a
+// tab whose refresh got no answer: a visitor's null is no word of the act.
+describe("an act left in flight, asked after from a tab with no token", () => {
+  it("stands as a row, and raises no card", async () => {
+    await markDidntSignInFlight("acct-a", {
+      kind: "post",
+      name: "Tide pools",
+      mark: { kind: "cover", url: null },
+      pressedAt: Date.now(),
+      retry: { kind: "staged", writeIds: ["w-1"], expectation: EXPECTED },
+    });
+    reloadDidntSignForTests();
+    withoutToken();
+    server.use(
+      refreshUnanswered(),
+      gqlLink.query("StagedWrite", () => HttpResponse.json({ data: { stagedWrite: null } })),
+    );
+    renderWithProviders(<DidntSignSync />, { store: tokenStore });
+    await vi.waitFor(async () => expect(await listDidntSignRows("acct-a")).toHaveLength(1));
+    expect(await readExpiredCards("acct-a")).toEqual([]);
   });
 });
