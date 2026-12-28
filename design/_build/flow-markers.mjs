@@ -3236,15 +3236,19 @@ Object.assign(FLOW_MARKERS, {
      keep `ComposeSeal`'s numbers — with its three ways out where the commit
      stood, and the discard ask's pair over it, `ComposeDraftDiscard`'s way. */
   SealFaultBug: [
-    { n: 1, find: 'aria-label="Back a step"', tag: "a" },
-    { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
-    { n: 3, find: 'aria-label="How signing works"', tag: "button" },
-    { n: 4, find: ">Change</button>", tag: "button" },
-    { n: 5, find: ">Adjust</button>", tag: "button" },
-    { n: 6, find: ">Mark</button>", tag: "button" },
-    { n: 7, find: ">Try again</button>", tag: "button" },
-    { n: 8, find: ">Report a problem</button>", tag: "button" },
-    { n: 9, find: ">Discard the post</button>", tag: "button" },
+    { n: 1, find: 'aria-label="Back a step"', tag: "a", all: true },
+    { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button", all: true },
+    { n: 3, find: 'aria-label="How signing works"', tag: "button", all: true },
+    { n: 4, find: ">Change</button>", tag: "button", all: true },
+    { n: 5, find: ">Adjust</button>", tag: "button", all: true },
+    { n: 6, find: ">Mark</button>", tag: "button", all: true },
+    { n: 7, find: ">Try again</button>", tag: "button", all: true },
+    { n: 8, find: ">Report a problem</button>", tag: "button", all: true },
+    { n: 9, find: ">Discard the post</button>", tag: "button", all: true },
+    // The `landed` chip's `part` (jakob 2026-12-28, G): the X named Close, and
+    // Close in the discard's place.
+    { n: 2, find: 'aria-label="Close"', tag: "button" },
+    { n: 10, find: ">Close</button>", tag: "button" },
   ],
   SealDiscardConfirm: [
     { n: 1, find: ">Discard it</button>", tag: "button" },

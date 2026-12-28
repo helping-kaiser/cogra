@@ -2158,7 +2158,12 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     the post` under it; the post-scale ask is `Discard this post?` · `The
     draft goes, with its pictures, tags and citations. Nothing was
     signed, so nothing else changes.` · `Discard it` · `Keep the draft`.
-    **Drawn** on `SealFaultBug` and `SealDiscardConfirm`. At comment
+    **Drawn** on `SealFaultBug` and `SealDiscardConfirm`. Where part of the
+    press landed and the rest was refused, the notice drops its claim,
+    `That's a fault on our side, not yours. Telling us helps us fix it.`,
+    the landed rows read `Landed`, and with the post itself out `Close`
+    stands in `Discard the post`'s place (jakob 2026-12-28, G; **drawn** on
+    `SealFaultBug`'s `landed` = `part`). At comment
     scale the way out names what is lost (jakob 2026-10-02): `Discard
     the reply` on a reply's seal, `Discard the edit` on a comment edit —
     never `Discard the post` — and it asks first, one grammar with the

@@ -57,3 +57,13 @@ WHEN tap the header's ? -> the signing text opens AND NEVER a dialog about the b
 WHEN press the header back arrow -> the details stage comes back, one stage behind
 
 WHEN press the header X -> the whole flow is left for where the composer was opened from AND the draft is kept AND NEVER a dialog asks
+
+ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the press landed and the rest was refused (jakob 2026-12-28, G)
+
+ALWAYS each landed row of the acts card reads Landed in its count's slot and the total counts only the rest, as 2 things, signed together, GIVEN the notice stands and part of the press landed (jakob 2026-12-28, G)
+
+WHEN press Try again GIVEN part of the press landed -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
+
+ALWAYS Report a problem and Close stand under the notice, and never Discard the post, and the header's X is named Close, GIVEN the post itself landed and the rest was refused
+
+WHEN press Close GIVEN the notice stands and the post itself landed -> the seal closes AND the rest stands as one row on DidntSign AND NEVER a dialog asks

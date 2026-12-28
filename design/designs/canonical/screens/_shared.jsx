@@ -2456,12 +2456,19 @@ const REPLY_CITATION = "Tide tables and the third headland";
      should have blocked: the commit's place takes `NoticePanel` in the bug's
      words, with Try again, and Report a problem and Discard the post under
      it (`SealFaultBug`).
+   - `bugPartLanded` — `bug` where part of the press landed (jakob
+     2026-12-28, G): `partLanded`'s card over the same notice, its fact
+     without `Nothing was signed`, and `Close` in the discard's place, the
+     post being out (`SealFaultBug`'s `landed` chip).
    - `writeRule` — the write rule's refusal: nothing failed and nothing was
      spent, so the commit's place takes `NoticePanel`, and the way out keeps
      the draft (`WriteRuleFailed`). */
 const SEAL_UNLANDED_CITATION = "This post didn't land, so it can't be cited.";
 const SEAL_BUG_TITLE = "This shouldn't have happened";
 const SEAL_BUG_FACT = "That's a fault on our side, not yours. Nothing was signed, and telling us helps us fix it.";
+/* The same fact where part of the press landed (jakob 2026-12-28, G): its
+   claim that nothing was signed would be false, so it goes. */
+const SEAL_BUG_PART_FACT = "That's a fault on our side, not yours. Telling us helps us fix it.";
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
@@ -2489,7 +2496,7 @@ const SEAL_SLOW_LINE = "Still signing — the network is slow right now.";
    `Close`. `NetworkError`'s `answer` chip, `part-landed`. */
 const LANDED = { count: "Landed", countNoun: undefined };
 function composeSealCard({ cited, tags, state, node }) {
-  if (state === "partLanded") {
+  if (state === "partLanded" || state === "bugPartLanded") {
     return (
       <ActsCard
         node={node}
@@ -2525,7 +2532,7 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
      the wait and the answer stand at the feed's head (`SigningAfterClose`).
      A chipped board draws the signing moment as its `state` chip's
      `signing`, the label swapped past 200ms. */
-  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded";
+  const signing = state === "signing" || state === "slow" || state === "noWordBack" || state === "partLanded" || state === "bugPartLanded";
   /* Named only where `ComposeSeal` draws it (`chipped`, registered under
      `composeSeal`, backlog 220): the overlay boards that stand on this body
      register none of it. Each chip value draws its own copy of the card and
@@ -2592,18 +2599,18 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             </NoticePanel>
             <Button variant="text" style={{ width: "100%" }}>Keep the draft, sign later</Button>
           </>
-        ) : state === "bug" ? (
+        ) : state === "bug" || state === "bugPartLanded" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
                 reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
-              <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
+              <NoticeLine>{state === "bugPartLanded" ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
               <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
             </NoticePanel>
             <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
               <Button variant="text" style={{ width: "100%" }}>Report a problem</Button>
-              <Button variant="text" style={{ width: "100%" }}>Discard the post</Button>
+              <Button variant="text" style={{ width: "100%" }}>{state === "bugPartLanded" ? "Close" : "Discard the post"}</Button>
             </div>
           </>
         ) : chipped ? (

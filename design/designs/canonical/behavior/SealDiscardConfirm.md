@@ -15,3 +15,5 @@ WHEN press Keep the draft -> the dialog closes AND the seal stands as it was, th
 WHEN tap the scrim -> the dialog closes AND the seal stands as it was AND NEVER the draft is discarded
 
 WHEN press the system's Back or Escape -> the dialog closes AND the seal stands as it was AND NEVER the draft is discarded
+
+ALWAYS the dialog Discard this post? never opens GIVEN the post itself landed and only the rest of its press was refused, Close standing in the place of Discard the post under the notice (SealFaultBug) (jakob 2026-12-28, G)
