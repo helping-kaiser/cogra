@@ -13,6 +13,7 @@ use axum::body::Body;
 use axum::http::Request;
 use chrono::Utc;
 use http_body_util::BodyExt;
+use postgres_store::rate_limit::LimitKey;
 use postgres_store::{PgPool, auth as store, rate_limit};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -699,14 +700,15 @@ async fn the_reset_link_checks_share_the_confirmation_rate_limit(pool: PgPool) {
 /// ´claim:ratelimit:a-window-counts-and-resets´
 #[sqlx::test(migrations = "../../migrations")]
 async fn windows_count_and_reset(pool: PgPool) {
+    let [counted, expired] = [1, 2].map(|id| LimitKey::id(Uuid::from_u128(id)));
     for expected in 1..=3 {
-        let count = rate_limit::count_in_window(&pool, "test", "key", 3600.0)
+        let count = rate_limit::count_in_window(&pool, "test", &counted, 3600.0)
             .await
             .expect("count");
         assert_eq!(count, expected);
     }
     for _ in 0..2 {
-        let count = rate_limit::count_in_window(&pool, "test", "expired", 0.0)
+        let count = rate_limit::count_in_window(&pool, "test", &expired, 0.0)
             .await
             .expect("count");
         assert_eq!(count, 1);
@@ -721,8 +723,9 @@ async fn windows_count_and_reset(pool: PgPool) {
 /// ´claim:ratelimit:the-backoff-doubles-under-a-cap´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_backoff_arms_at_the_threshold_doubles_and_caps(pool: PgPool) {
-    let blocked = || rate_limit::blocked_until(&pool, "b", "k");
-    let fail = || rate_limit::record_failure(&pool, "b", "k", 3, 2.0, 5.0);
+    let key = LimitKey::id(Uuid::from_u128(1));
+    let blocked = || rate_limit::blocked_until(&pool, "b", &key);
+    let fail = || rate_limit::record_failure(&pool, "b", &key, 3, 2.0, 5.0);
 
     assert_eq!(fail().await.expect("1st"), 1);
     assert_eq!(fail().await.expect("2nd"), 2);
@@ -733,17 +736,17 @@ async fn the_backoff_arms_at_the_threshold_doubles_and_caps(pool: PgPool) {
     let delay = (until - Utc::now()).num_milliseconds();
     assert!((500..=2500).contains(&delay), "≈2s, got {delay}ms");
 
-    rate_limit::record_failure(&pool, "b", "k", 3, 2.0, 5.0)
+    rate_limit::record_failure(&pool, "b", &key, 3, 2.0, 5.0)
         .await
         .expect("4th");
-    rate_limit::record_failure(&pool, "b", "k", 3, 2.0, 5.0)
+    rate_limit::record_failure(&pool, "b", &key, 3, 2.0, 5.0)
         .await
         .expect("5th");
     let until = blocked().await.expect("query").expect("blocked");
     let delay = (until - Utc::now()).num_milliseconds();
     assert!(delay <= 5500, "capped at 5s, got {delay}ms");
 
-    rate_limit::clear(&pool, "b", "k").await.expect("clear");
+    rate_limit::clear(&pool, "b", &key).await.expect("clear");
     assert_eq!(blocked().await.expect("query"), None, "cleared");
     assert_eq!(fail().await.expect("fresh"), 1, "the run restarted");
 }
@@ -756,11 +759,12 @@ async fn the_backoff_arms_at_the_threshold_doubles_and_caps(pool: PgPool) {
 /// ´claim:ratelimit:a-blocking-row-survives-the-sweep´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_sweep_removes_idle_rows_and_keeps_blocking_ones(pool: PgPool) {
-    rate_limit::count_in_window(&pool, "sweep", "idle", 3600.0)
+    let [idle, blocking] = [1, 2].map(|id| LimitKey::id(Uuid::from_u128(id)));
+    rate_limit::count_in_window(&pool, "sweep", &idle, 3600.0)
         .await
         .expect("row");
     for _ in 0..2 {
-        rate_limit::record_failure(&pool, "sweep", "blocking", 1, 3600.0, 3600.0)
+        rate_limit::record_failure(&pool, "sweep", &blocking, 1, 3600.0, 3600.0)
             .await
             .expect("failure");
     }
@@ -768,7 +772,7 @@ async fn the_sweep_removes_idle_rows_and_keeps_blocking_ones(pool: PgPool) {
     let removed = rate_limit::sweep_idle(&pool, 0.0).await.expect("sweep");
     assert_eq!(removed, 1, "the idle row went");
     assert!(
-        rate_limit::blocked_until(&pool, "sweep", "blocking")
+        rate_limit::blocked_until(&pool, "sweep", &blocking)
             .await
             .expect("query")
             .is_some(),

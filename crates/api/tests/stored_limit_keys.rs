@@ -218,8 +218,9 @@ async fn spellings_of_an_address_share_a_row(pool: PgPool) {
 /// ´claim:ratelimit:an-idle-row-goes-after-one-day´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_idle_row_goes_after_one_day(pool: PgPool) {
+    let key = rate_limit::LimitKey::id(uuid::Uuid::from_u128(1));
     for (scope, hours) in [("older", 25), ("younger", 23)] {
-        rate_limit::count_in_window(&pool, scope, "key", 3600.0)
+        rate_limit::count_in_window(&pool, scope, &key, 3600.0)
             .await
             .expect("row");
         sqlx::query(
