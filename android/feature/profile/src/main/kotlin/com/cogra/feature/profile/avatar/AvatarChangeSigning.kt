@@ -250,7 +250,8 @@ internal class AvatarChangeSigning(
      * Taken, it is landing: framed anew since, the new picture is a change of its
      * own, which the server holds back until this one lands (AvatarCrop.md:27-33),
      * so null, and a fresh prepare may run. With no word back the line stands. Where no
-     * read said anything, or none was made (null), [readLost] tells. Read as the owner's and not taken, the account changed as it was let go.
+     * read said anything, or none was made (null), [readLost] tells. Read as the owner's
+     * and not taken, the account changed as it was let go.
      */
     private suspend fun stoodAs(
         stand: Stand?,
