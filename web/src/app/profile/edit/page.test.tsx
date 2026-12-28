@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -2112,6 +2112,55 @@ describe("the seal's gate over the new picture's upload", () => {
       await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
       const [row] = await listDidntSignRows("u1");
       expect(row!.retry).toEqual({ kind: "none" });
+    });
+
+    it("a_picture_answered_over_an_away_and_back_is_never_kept_in_the_closed_edits_row", async () => {
+      const { upload } = await pressedOverAnUpload({ up: true }, preparingAfter(() => {}).handler);
+      await waitFor(() => expect(screen.getByTestId("profile-edit-seal-back")).toHaveTextContent("Close"));
+      fireEvent.click(screen.getByTestId("profile-edit-seal-back"));
+      awayAndBack();
+      await upload.answer("up");
+      await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+      const [row] = await listDidntSignRows("u1");
+      expect(row!.retry).toMatchObject({
+        kind: "unstaged",
+        payload: { data: { fields: { displayName: "Ada L" }, asset: null } },
+      });
+    });
+
+    it("an_opening_profile_read_over_an_away_and_back_never_fills_the_edit", async () => {
+      const text = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+      const theirs = { displayName: text("Bea"), bio: text("Bea's bio"), websiteUrl: text("bea.example"), avatar: null };
+      server.use(
+        gqlLink.query("MyProfile", () => {
+          awayAndBack();
+          return HttpResponse.json({ data: { me: { __typename: "User", id: "u2", handle: "bea", ...theirs } } });
+        }),
+      );
+      becomes("u1");
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("");
+      expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("");
+      expect(screen.getByTestId("profile-edit-transport-error")).toBeInTheDocument();
+    });
+
+    it("an_opening_standing_read_over_an_away_and_back_never_holds_the_edit", async () => {
+      const reads = { count: 0 };
+      server.use(
+        activeProfile({ up: true }),
+        gqlLink.query("MyProfileStanding", () => {
+          reads.count += 1;
+          awayAndBack();
+          const landing = { __typename: "Landing", state: "PENDING" };
+          return HttpResponse.json({ data: { me: { __typename: "User", id: "u2", landing } } });
+        }),
+      );
+      becomes("u1");
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      await screen.findByTestId("profileEdit.name.input");
+      await waitFor(() => expect(reads.count).toBe(1));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+      expect(screen.queryByTestId("profileEdit.settling.line")).toBeNull();
     });
 
     /** Another tab went away and back before this one was told of either. */

@@ -119,6 +119,42 @@ const REFUSED = JSON.stringify({
   },
 });
 
+/** The server's refusal of an upload whose session has ended. */
+const UPLOAD_UNAUTHENTICATED = JSON.stringify({
+  data: {
+    uploadMedia: {
+      __typename: "UploadMediaPayload",
+      media: null,
+      userErrors: [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }],
+    },
+  },
+});
+
+/** Refreshes the session of whichever account is active by then. */
+function refreshing() {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("RefreshSession", () => {
+    calls.count += 1;
+    const id = tokenStore.activeAccountId()!;
+    const pair = { accessToken: `access-${id}-fresh`, refreshToken: `refresh-${id}-fresh` };
+    const auth = { __typename: "AuthSession", ...pair, user: { __typename: "User", id, accountFreeze: null } };
+    return HttpResponse.json({ data: { refreshSession: { __typename: "AuthPayload", auth, userErrors: [] } } });
+  });
+  return { handler, calls };
+}
+
+/** Preparations refused as UNAUTHENTICATED once `first` has run; counts what was sent. */
+function preparingUnauthenticated(first: () => void) {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("PrepareProfileUpdate", () => {
+    calls.count += 1;
+    first();
+    const userErrors = [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }];
+    return HttpResponse.json({ data: { prepareProfileUpdate: { __typename: "PreparePayload", writes: null, userErrors } } });
+  });
+  return { handler, calls };
+}
+
 /** jsdom has no canvas and no WebP encoder; `held`, the encode waits for its release. */
 function installEncoder({ held = false }: { held?: boolean } = {}) {
   let release: () => void = () => {};
@@ -447,6 +483,52 @@ describe("the account changes while the edit holds a new picture", () => {
     await settle();
     expect(sent()).toBe(1);
     expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+  });
+
+  // A REFRESHED SESSION MAY BE ANOTHER ACCOUNT'S: nothing is sent again as it.
+  it("an_upload_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    server.use(refresh.handler);
+    await openEdit();
+    await pick();
+    const running = await upload(0);
+    act(() => becomes("u2"));
+    running.answer(200, UPLOAD_UNAUTHENTICATED);
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    expect(await screen.findByTestId("profileEdit.uploadError")).toBeInTheDocument();
+    expect(sent()).toBe(1);
+  });
+
+  it("saves_prepare_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    const refresh = refreshing();
+    const prepare = preparingUnauthenticated(() => becomes("u2"));
+    server.use(refresh.handler, prepare.handler);
+    const { signer } = await openEdit();
+    fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "Ada L" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    expect(await screen.findByTestId("profile-edit-submit-transport")).toBeInTheDocument();
+    expect(prepare.calls.count).toBe(1);
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it("the_gated_press_s_prepare_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    const prepare = preparingUnauthenticated(() => becomes("u2"));
+    server.use(refresh.handler, prepare.handler);
+    const { signer } = await openEdit();
+    await pick();
+    const running = await upload(0);
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    running.answer(200, uploaded("m-9"));
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
+    expect(prepare.calls.count).toBe(1);
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 
   /** The seal over a running upload, its press waiting on the key. */

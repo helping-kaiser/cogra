@@ -138,6 +138,42 @@ const REFUSED = JSON.stringify({
   },
 });
 
+/** The server's refusal of an upload whose session has ended. */
+const UPLOAD_UNAUTHENTICATED = JSON.stringify({
+  data: {
+    uploadMedia: {
+      __typename: "UploadMediaPayload",
+      media: null,
+      userErrors: [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }],
+    },
+  },
+});
+
+/** Refreshes the session of whichever account is active by then. */
+function refreshing() {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("RefreshSession", () => {
+    calls.count += 1;
+    const id = tokenStore.activeAccountId()!;
+    const pair = { accessToken: `access-${id}-fresh`, refreshToken: `refresh-${id}-fresh` };
+    const auth = { __typename: "AuthSession", ...pair, user: { __typename: "User", id, accountFreeze: null } };
+    return HttpResponse.json({ data: { refreshSession: { __typename: "AuthPayload", auth, userErrors: [] } } });
+  });
+  return { handler, calls };
+}
+
+/** Preparations refused as UNAUTHENTICATED once `first` has run; counts what was sent. */
+function preparingUnauthenticated(first: () => void) {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("PrepareProfileUpdate", () => {
+    calls.count += 1;
+    first();
+    const userErrors = [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }];
+    return HttpResponse.json({ data: { prepareProfileUpdate: { __typename: "PreparePayload", writes: null, userErrors } } });
+  });
+  return { handler, calls };
+}
+
 /** jsdom has no canvas and no WebP encoder; `held`, the encode waits for its release. */
 function installEncoder({ held = false }: { held?: boolean } = {}) {
   let release: () => void = () => {};
@@ -476,6 +512,55 @@ describe("the account changes while the picture's flow stands open", () => {
     sign();
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     expect(named).toEqual(["m-9"]);
+  });
+
+  // The seal is the change's owner's, whoever was active as it opened.
+  it("its_own_account_back_on_the_seal_another_opened_sends_from_the_gate_and_signs", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    act(() => becomes("u2"));
+    await next();
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    act(() => becomes("u1"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    (await upload(0)).answer(200, uploaded("m-9"));
+    await waitFor(() => expect(gate()).toBeNull());
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  // A REFRESHED SESSION MAY BE ANOTHER ACCOUNT'S: nothing is sent again as it.
+  it("an_upload_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    server.use(activeProfile({ up: true }).handler, refresh.handler);
+    await renderFlow();
+    await next();
+    const running = await upload(0);
+    act(() => becomes("u2"));
+    running.answer(200, UPLOAD_UNAUTHENTICATED);
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    await settle();
+    expect(sent()).toBe(1);
+    expect(gate()).toHaveAttribute("data-testid-key", "upload-failed");
+  });
+
+  it("a_prepare_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    const prepare = preparingUnauthenticated(() => becomes("u2"));
+    server.use(activeProfile({ up: true }).handler, refresh.handler, prepare.handler);
+    const { signer } = await renderFlow();
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+    expect(prepare.calls.count).toBe(1);
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 
   // NOTHING ASKED WHILE ANOTHER ACCOUNT WAS ACTIVE IS USED once the opener is back.

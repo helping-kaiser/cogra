@@ -16,7 +16,8 @@ const mark = { kind: "person", handle: "bea", avatarUrl: null } as const;
 
 function draw(sign: () => Promise<ProfileChangeOutcome>) {
   const handlers = { onTaken: vi.fn(), onBack: vi.fn(), onLeave: vi.fn(), onClosed: vi.fn() };
-  render(<AvatarSeal avatar={<span />} hasKey={async () => true} stillTheirs={() => true} sign={sign} {...handlers} />);
+  const owned = { owner: () => "acct-a", stillTheirs: () => true };
+  render(<AvatarSeal avatar={<span />} hasKey={async () => true} {...owned} sign={sign} {...handlers} />);
   return handlers;
 }
 const press = (part: "sign" | "retry") =>
@@ -68,6 +69,17 @@ describe("the account changes while a profile change's seal stands open", () => 
     expect(sign).not.toHaveBeenCalled();
     expect(window.localStorage.getItem("cogra.profileChangePressed.acct-a")).toBeNull();
     expect(screen.getByTestId("avatar-seal-retry")).toBeInTheDocument();
+  });
+
+  it("a_seal_opened_while_another_account_was_active_signs_for_its_changes_owner_and_says_it_was_taken", async () => {
+    const sign = vi.fn(async (): Promise<ProfileChangeOutcome> => ({ kind: "taken" }));
+    signInAs("acct-b");
+    const handlers = draw(sign);
+    signInAs("acct-a");
+    await press("sign");
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(handlers.onTaken).toHaveBeenCalledTimes(1);
+    expect(handlers.onClosed).not.toHaveBeenCalled();
   });
 
   it("a_change_taken_after_the_switch_is_never_said_to_the_other_account", async () => {
