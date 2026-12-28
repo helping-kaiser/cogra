@@ -18,7 +18,7 @@ import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-nod
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { MediaThumb } from "@/lib/ui2/compose/media-thumb";
-import { CENTERED, sameCrop, type Crop } from "@/lib/ui2/media/crop";
+import type { Crop } from "@/lib/ui2/media/crop";
 import { CropFrame } from "@/lib/ui2/media/crop-frame";
 
 /** The registered ReplyCrop screen (nodes.json), whichever flow opened it. */
@@ -27,36 +27,35 @@ const NODE: DataNode = { path: "replyCrop" };
 /** A comment's one shape. */
 const SQUARE = { ratio: 1 } as const;
 
-/**
- * AN UNTOUCHED PICTURE OPENS AT ITS FILL. `CENTERED` stands at zoom 1, the whole
- * picture in the stage, and the square is narrower than the stage: an upright or
- * a square picture fills it below 1, so left at 1 it would open already cut
- * tighter, and a published square would be re-framed by being looked at
- * (ReplyCrop.md:43-47). A zoom under every fill is what the frame raises to the
- * fill once the picture is measured: the picture lies inside the stage, so its
- * fill is never under the frame's share of the stage's width, 342 of 390.
- */
-const UNDER_EVERY_FILL = 0.5;
-
-function opening(crop: Crop): Crop {
-  return sameCrop(crop, CENTERED) ? { ...CENTERED, zoom: UNDER_EVERY_FILL } : crop;
-}
-
 /** One picture the crop takes. */
 export type SquareCropPicture = {
+  /**
+   * One per FILE, not per place: what this visit framed is kept under it, so a
+   * file put in another's place under the same id would take its framing.
+   */
   readonly id: string;
   /**
    * What the picture is framed from, and so its limits: the zoom runs from
    * this picture's fill of the square to 10×, and no edge of it comes inside
    * the frame. A new picture hands in itself; one framed within an earlier
-   * square hands in that square.
+   * square hands in that square. The same string for as long as the crop
+   * stands: another `src` is another picture to load and measure. An object URL
+   * stays alive until the crop is gone.
    */
   readonly src: string;
   /** The framing it opens with, `CENTERED` where it has none yet. */
   readonly crop: Crop;
 };
 
-/** One picture's framing as `Next` hands it back, measured in its `src`'s pixels. */
+/**
+ * One picture's framing as `Next` hands it back, `crop.area` measured in its
+ * `src`'s pixels.
+ *
+ * `area: null` SAYS THE PICTURE WAS NEVER ON THE STAGE, or never loaded there:
+ * nobody framed it, and it stays what it was. A picture that was on the stage
+ * always comes back measured, left alone or not. To tell a held square nobody
+ * changed, compare its area with the largest centred square of the picture.
+ */
 export type SquareCropFraming = { readonly id: string; readonly crop: Crop };
 
 export type SquareCropProps = {
@@ -66,7 +65,10 @@ export type SquareCropProps = {
   onBack: () => void;
   leaveLabel: string;
   onLeave: () => void;
-  /** In the caller's order, which the strip and `onNext` keep. */
+  /**
+   * In the caller's order, which the strip and `onNext` keep. Never empty: with
+   * no picture nothing is drawn, not even the way out.
+   */
   pictures: readonly SquareCropPicture[];
   /** The id of the picture that stands on the stage when the crop opens. */
   first: string;
@@ -117,7 +119,7 @@ export function SquareCrop({
           key={staged.id}
           src={staged.src}
           shape={SQUARE}
-          crop={opening(cropOf(staged))}
+          crop={cropOf(staged)}
           onChange={(next) => setFramed((now) => ({ ...now, [staged.id]: next }))}
           zoomSlider
           testId="reply-crop-frame"
