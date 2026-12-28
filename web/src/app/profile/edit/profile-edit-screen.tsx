@@ -251,6 +251,9 @@ export function ProfileEditScreen({
   const gatedPrepared = useRef<{ readonly writes: readonly StagedWriteView[]; readonly expected: Expectation } | null>(
     null,
   );
+  // What a gated change's press bound to, the profile read again at it: a
+  // closed change's row is signed from these.
+  const gatedBound = useRef<{ readonly node: string; readonly fields: SentFields } | null>(null);
   // The writes whose last press may have approved them, with no word back.
   const unheard = useRef<readonly StagedWriteView[] | null>(null);
   // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
@@ -411,6 +414,7 @@ export function ProfileEditScreen({
       setSubmitting(false);
       gatedSigned.current = undefined;
       gatedPrepared.current = null;
+      gatedBound.current = null;
       setSealing({ kind: "gated", fields, choice: avatar, summary: changeSummary(staged, avatar) });
       return;
     }
@@ -647,7 +651,8 @@ export function ProfileEditScreen({
       const bound = await boundToProfile(fields, ownersStill);
       if (bound.kind === "unread") return bound.line === null ? { kind: "offline" } : { kind: "notThrough", line: bound.line };
       if (!ownersStill()) return { kind: "offline" };
-      // The next press goes on with what was read.
+      // The next press goes on with what was read, and so does a closed change's row.
+      gatedBound.current = bound;
       setSealing((was) => (was?.kind === "gated" ? { ...was, fields: bound.fields } : was));
       const sent = { ...bound.fields, avatar: answer.selection };
       const answered = await guard.run(() => prepareProfileUpdate(client, sent));
@@ -739,12 +744,16 @@ export function ProfileEditScreen({
           // keeps the fields as pressed WITH the bytes of the attempt the
           // press waits on, and before those bytes are held it keeps nothing
           // and has no Retry (ProfileEditSeal.md:21; DidntSign.md:33, :77).
+          // Nor has one whose profile never was read: nothing could sign it.
           ...(sealing.kind === "gated" && {
             keptEdit: async () => {
               const attempt = pictureUpload.current;
               if (attempt === null || attempt.choice !== sealing.choice || attempt.encoded === null) return null;
               const { blob, uploadDigest } = attempt.encoded;
-              return { profileNode, fields: sealing.fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
+              const node = gatedBound.current?.node ?? profileNode;
+              if (node === null) return null;
+              const fields = gatedBound.current?.fields ?? sealing.fields;
+              return { profileNode: node, fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
             },
           }),
         }}
