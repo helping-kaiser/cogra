@@ -13,9 +13,13 @@
 //!
 //! **An open order is run until it is done.** Every step is idempotent, so
 //! a run a crash or an error cut short is run again from the start at the
-//! next tick. The order ends only once no version of the piece still shows
-//! its words ([`store::finish`]). An act removed before keeps the mark it
-//! has.
+//! next tick. The order ends only once nothing of the piece is left, its
+//! pictures included ([`store::finish`], which holds them itself). An act
+//! removed before keeps the mark it has.
+//!
+//! **An order that does not end is named.** Past [`OVERDUE_INTERVALS`] of
+//! the loop's interval the log warns of it at every tick, by class and
+//! count, and the operator's `show` says so.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -25,11 +29,36 @@ use postgres_store::content_removal::{self as store, Order};
 use postgres_store::removal::PLATFORM_REMOVER;
 use uuid::Uuid;
 
+use crate::boot::env_positive_secs;
 use crate::l1::L1Boundary;
-use crate::media::MediaAreas;
+use crate::media::{MediaAreas, areas as media_areas};
 use crate::nodes::{self, AddressError};
 use crate::redaction::{RedactionError, Unsealed};
 use crate::removal::{self, RemovalError, Trigger};
+
+/// After how many of the loop's intervals an open order is overdue.
+pub const OVERDUE_INTERVALS: u32 = 5;
+
+/// The class of an order whose run did all it could and left something.
+const LEFT_OVER: &str = "a part still stands";
+
+/// The seconds between two ticks, as the server is configured: the
+/// executors of deletions and of orders share it.
+pub fn interval_secs() -> anyhow::Result<u64> {
+    env_positive_secs("ACCOUNT_DELETION_INTERVAL_SECS", 60)
+}
+
+/// How old an open order is before it is overdue.
+pub fn overdue_after(interval_secs: u64) -> Duration {
+    Duration::from_secs(interval_secs).saturating_mul(OVERDUE_INTERVALS)
+}
+
+/// How long an order has been open.
+pub fn open_for(order: &Order) -> Duration {
+    (chrono::Utc::now() - order.ordered_at)
+        .to_std()
+        .unwrap_or_default()
+}
 
 /// Why a run stopped. Its order stays open, and the next tick runs it
 /// again.
@@ -73,8 +102,8 @@ impl RunError {
 pub struct Tick {
     /// Pieces gone, their orders ended.
     pub finished: Vec<Uuid>,
-    /// Pieces a version of which still shows its words after the run; run
-    /// again at the next tick.
+    /// Pieces of which something still stands after the run; run again at
+    /// the next tick.
     pub still_read: Vec<Uuid>,
     /// Pieces whose run failed part-way; run again at the next tick.
     pub failed: Vec<Uuid>,
@@ -84,31 +113,45 @@ pub struct Tick {
 }
 
 /// One executor tick: runs every open order, oldest first. One order's
-/// failure is logged and never blocks the others.
+/// failure is logged and never blocks the others. An order left open that
+/// is older than `overdue_after` is counted.
 pub async fn tick<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
     areas: &MediaAreas,
-    _overdue_after: Duration,
+    overdue_after: Duration,
 ) -> Result<Tick, sqlx::Error> {
     let mut done = Tick::default();
     for order in store::open(pool).await? {
-        match run(boundary, pool, areas, &order).await {
-            Ok(true) => done.finished.push(order.content_id),
-            Ok(false) => done.still_read.push(order.content_id),
+        let class = match run(boundary, pool, areas, &order).await {
+            Ok(true) => {
+                done.finished.push(order.content_id);
+                continue;
+            }
+            Ok(false) => {
+                done.still_read.push(order.content_id);
+                LEFT_OVER
+            }
             Err(e) => {
+                let class = e.class();
                 tracing::error!(
-                    class = e.class(),
+                    class,
                     "a removal by CoGra stopped part-way; the next tick runs it again"
                 );
                 done.failed.push(order.content_id);
+                class
             }
+        };
+        if open_for(&order) > overdue_after {
+            *done.overdue.entry(class).or_default() += 1;
         }
     }
     Ok(done)
 }
 
-/// Runs one order; whether nothing of the piece reads any more.
+/// Runs one order; whether nothing of the piece is left. The bytes of what
+/// the end held move after its commit, and a failed move is the media
+/// reconciler's.
 async fn run<B: L1Boundary>(
     boundary: &B,
     pool: &PgPool,
@@ -132,7 +175,9 @@ async fn run<B: L1Boundary>(
         trigger,
     )
     .await?;
-    Ok(store::finish(pool, order).await?)
+    let end = store::finish(pool, order).await?;
+    media_areas::hold_all(pool, areas, &end.held).await;
+    Ok(end.ended)
 }
 
 /// The executor's loop: one [`tick`] every `interval_secs`.
@@ -142,19 +187,28 @@ pub async fn executor_loop<B: L1Boundary>(
     areas: MediaAreas,
     interval_secs: u64,
 ) {
+    let overdue_after = overdue_after(interval_secs);
     let mut ticker = tokio::time::interval(Duration::from_secs(interval_secs));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         ticker.tick().await;
-        match tick(&boundary, &pool, &areas, Duration::from_secs(interval_secs)).await {
+        match tick(&boundary, &pool, &areas, overdue_after).await {
             Ok(t) if t == Tick::default() => {}
-            Ok(t) => tracing::info!(
-                finished = t.finished.len(),
-                still_read = t.still_read.len(),
-                failed = t.failed.len(),
-                "removals by CoGra executed"
+            Ok(t) => {
+                tracing::info!(
+                    finished = t.finished.len(),
+                    still_read = t.still_read.len(),
+                    failed = t.failed.len(),
+                    "removals by CoGra executed"
+                );
+                for (class, orders) in &t.overdue {
+                    tracing::warn!(class, orders, "removals by CoGra are not finishing");
+                }
+            }
+            Err(_) => tracing::error!(
+                class = "storage",
+                "the executor tick of CoGra's removals failed"
             ),
-            Err(e) => tracing::error!(error = %e, "the executor tick of CoGra's removals failed"),
         }
     }
 }

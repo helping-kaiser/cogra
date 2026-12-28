@@ -173,7 +173,7 @@ async fn main() -> anyhow::Result<()> {
         ),
     );
 
-    let deletion_interval = api::boot::env_positive_secs("ACCOUNT_DELETION_INTERVAL_SECS", 60)?;
+    let deletion_interval = api::operator_removal::interval_secs()?;
     api::boot::spawn_supervised(
         "account-deletion executor",
         api::deletion::executor_loop(

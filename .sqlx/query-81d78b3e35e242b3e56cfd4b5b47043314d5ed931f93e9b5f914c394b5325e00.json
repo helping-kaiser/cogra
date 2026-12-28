@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH placed AS (\n               SELECT a.attachment_id, a.cover_media_id\n               FROM post_attachments a\n               JOIN post_versions v ON v.version_id = a.post_version_id\n               WHERE v.post_id = $1\n               UNION\n               SELECT a.attachment_id, a.cover_media_id\n               FROM comment_attachments a\n               JOIN comment_versions v ON v.version_id = a.comment_version_id\n               WHERE v.comment_id = $1\n           ), acts AS (\n               SELECT s.act_id FROM staged_writes s\n               WHERE s.actor_id = $2 AND s.family = $3 AND s.target = $4\n               UNION\n               SELECT r.record_id FROM mirror_records r\n               JOIN actors a ON a.realization_address = r.author\n               JOIN mirror_record_legs l ON l.record_id = r.record_id\n               WHERE a.id = $2 AND r.family = $3\n                 AND l.leg IN ('binary', 't') AND l.target = $4\n           )\n           SELECT attachment_id AS \"media_id!\" FROM placed\n           UNION\n           SELECT cover_media_id FROM placed WHERE cover_media_id IS NOT NULL\n           UNION\n           SELECT m.media_id FROM acts\n           JOIN retention_archive u ON u.original_id = acts.act_id\n           JOIN retention_archive_media m ON m.archive_id = u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "media_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "81d78b3e35e242b3e56cfd4b5b47043314d5ed931f93e9b5f914c394b5325e00"
+}

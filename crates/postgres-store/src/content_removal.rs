@@ -10,10 +10,19 @@
 //! under the piece's lock ([`crate::removal::lock_node`]), so a removal the
 //! author made in between is seen.
 //!
-//! **A run ends when nothing of the piece reads any more**, not when the
-//! engine reports success: [`finish`] counts the versions that still show
-//! their words under the same lock. An edit whose display row was staged
-//! as the removal ran keeps the run open (open-questions.md Q65).
+//! **One rule says when nothing of a piece is left**, for the refusal and
+//! for the end of a run alike: no version shows its words, no act of its
+//! chain holds bytes, and no picture of it is still public that nothing
+//! else shows. A piece can wear a mark and have parts standing: its author
+//! can remove the newest version alone. [`removable`] lets such a piece be
+//! ordered, and [`finish`] ends no run before the rule holds, whatever the
+//! engine reported. An edit whose display row was staged as the removal ran
+//! keeps the run open (open-questions.md Q65).
+//!
+//! **The end holds the pictures itself.** The engine offers the hold what
+//! the bytes it archived name, so a picture a late row still showed at that
+//! moment is offered once and never again. [`finish`] offers every picture
+//! of the piece.
 
 use common::l1::census::Family;
 use sqlx::PgConnection;
@@ -21,7 +30,8 @@ use uuid::Uuid;
 
 use crate::PgPool;
 use crate::freeze::{self, FreezeKind};
-use crate::removal::{self, ContentNode, PlatformCause, Removal};
+use crate::removal::{self, ACCOUNT_REMOVAL, AUTHOR_REMOVAL, ContentNode, PlatformCause, Removal};
+use crate::retention;
 
 type Timestamp = chrono::DateTime<chrono::Utc>;
 
@@ -166,6 +176,26 @@ pub enum NotFound {
     Carried,
 }
 
+/// Whose removal a mark is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remover {
+    Author,
+    /// The holder deleted the account with everything it wrote.
+    AccountByHolder,
+    /// CoGra deleted the account.
+    AccountByPlatform,
+    /// CoGra removed the piece by itself, on an order.
+    Platform,
+    Moderation,
+}
+
+/// The mark a removed piece wears.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mark {
+    pub by: Remover,
+    pub at: Timestamp,
+}
+
 /// One piece as it stands. Its row can be gone while its order stands: the
 /// cleanup of a write that never landed deletes the piece.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,7 +203,16 @@ pub struct Standing {
     pub piece: Option<Piece>,
     pub order: Option<Order>,
     /// Whose mark it wears; None while readers see it.
-    pub removal: Option<Removal>,
+    pub mark: Option<Mark>,
+}
+
+/// A piece an order can take.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Removable {
+    pub piece: Piece,
+    /// The mark it wears already, when parts of it stand behind one. It
+    /// keeps that mark.
+    pub mark: Option<Mark>,
 }
 
 /// Why a piece is not ordered away. In every case nothing was written.
@@ -182,8 +221,11 @@ pub enum Refusal {
     NotFound(NotFound),
     /// CoGra ordered it before. Asking again is no error.
     Ordered(Order),
-    /// It was removed by its author, or with its author's account.
-    Removed(Removal),
+    /// It was removed before, and nothing of it is left.
+    Removed(Mark),
+    /// It was removed while the operator read, and parts of it stand. What
+    /// they confirmed is not what an order would do now.
+    RemovedMeanwhile(Mark),
 }
 
 /// What an operator is told before they confirm.
@@ -191,7 +233,9 @@ pub enum Refusal {
 pub struct Extent {
     /// Versions that still show their words.
     pub versions: i64,
-    /// The pictures and videos on those versions.
+    /// The pictures, videos and video posters on those versions, and those
+    /// of removed versions that are still public. A video and its poster
+    /// are two.
     pub media: i64,
     /// How many of them something else still shows, so they stay live.
     pub media_elsewhere: i64,
@@ -240,12 +284,16 @@ pub async fn standing(
     let removed = removal::current_version(&mut *conn, node)
         .await?
         .is_some_and(|v| v.redacted);
-    let removal = match (removed, kind) {
+    let removal: Option<Removal> = match (removed, kind) {
         (false, _) => None,
         (true, ContentKind::Post) => removal::post_removals(&mut *conn, &[id]).await?.remove(&id),
         (true, ContentKind::Comment) => removal::comment_removals(&mut *conn, &[id])
             .await?
             .remove(&id),
+    };
+    let mark = match removal {
+        None => None,
+        Some(removal) => Some(mark_of(&mut *conn, id, order.is_some(), removal).await?),
     };
     Ok(Ok(Standing {
         piece: row.map(|r| Piece {
@@ -257,51 +305,256 @@ pub async fn standing(
             written_at: r.written_at,
         }),
         order,
-        removal,
+        mark,
     }))
 }
 
-/// The piece an order would remove, or what refuses it.
+/// Whose removal a tombstone records. A piece CoGra took by itself has an
+/// order, and one that went with an account CoGra deleted can have one too:
+/// the account's deletion came first if it was claimed before the mark.
+async fn mark_of(
+    conn: &mut PgConnection,
+    id: Uuid,
+    ordered: bool,
+    removal: Removal,
+) -> Result<Mark, sqlx::Error> {
+    let by = match removal.reason.as_str() {
+        AUTHOR_REMOVAL => Remover::Author,
+        ACCOUNT_REMOVAL => Remover::AccountByHolder,
+        reason if PlatformCause::of_removal_reason(reason).is_none() => Remover::Moderation,
+        _ => {
+            if ordered && !went_with_its_account(conn, id, removal.at).await? {
+                Remover::Platform
+            } else {
+                Remover::AccountByPlatform
+            }
+        }
+    };
+    Ok(Mark { by, at: removal.at })
+}
+
+/// Whether CoGra had claimed the deletion of the author's account by `at`.
+async fn went_with_its_account(
+    conn: &mut PgConnection,
+    id: Uuid,
+    at: Timestamp,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM auth_account_deletions d
+                          JOIN content_removals r ON r.author_id = d.user_id
+                          WHERE r.content_id = $1 AND d.cause IS NOT NULL
+                            AND d.executed_at <= $2) AS "claimed!""#,
+        id,
+        at,
+    )
+    .fetch_one(conn)
+    .await
+}
+
+/// The piece an order would remove, or what refuses it. One that was
+/// removed before is refused only when nothing of it is left.
 pub async fn removable(
     conn: &mut PgConnection,
     kind: ContentKind,
     id: Uuid,
-) -> Result<Result<Piece, Refusal>, sqlx::Error> {
+) -> Result<Result<Removable, Refusal>, sqlx::Error> {
     let standing = match standing(conn, kind, id).await? {
         Ok(standing) => standing,
         Err(not_found) => return Ok(Err(Refusal::NotFound(not_found))),
     };
-    Ok(match standing {
-        Standing {
-            order: Some(order), ..
-        } => Err(Refusal::Ordered(order)),
-        Standing {
-            removal: Some(removal),
-            ..
-        } => Err(Refusal::Removed(removal)),
-        Standing {
-            piece: Some(piece), ..
-        } => Ok(piece),
-        Standing { piece: None, .. } => Err(Refusal::NotFound(NotFound::Unknown)),
-    })
+    if let Some(order) = standing.order {
+        return Ok(Err(Refusal::Ordered(order)));
+    }
+    let Some(piece) = standing.piece else {
+        return Ok(Err(Refusal::NotFound(NotFound::Unknown)));
+    };
+    if let Some(mark) = &standing.mark {
+        let chain = Chain::of_piece(&piece);
+        let left = still_reads(&mut *conn, id).await?
+            || holds_bytes(&mut *conn, chain).await?
+            || leaves_media_public(&mut *conn, chain).await?;
+        if !left {
+            return Ok(Err(Refusal::Removed(mark.clone())));
+        }
+    }
+    Ok(Ok(Removable {
+        piece,
+        mark: standing.mark,
+    }))
+}
+
+/// What names a piece's acts: its content id, its node, its author and the
+/// family of its acts.
+#[derive(Debug, Clone, Copy)]
+struct Chain<'a> {
+    kind: ContentKind,
+    id: Uuid,
+    node_id: &'a str,
+    author_id: Uuid,
+}
+
+impl<'a> Chain<'a> {
+    fn of_piece(piece: &'a Piece) -> Self {
+        Self {
+            kind: piece.kind,
+            id: piece.id,
+            node_id: &piece.node_id,
+            author_id: piece.author_id,
+        }
+    }
+
+    fn of_order(order: &'a Order) -> Self {
+        Self {
+            kind: order.kind,
+            id: order.content_id,
+            node_id: &order.node_id,
+            author_id: order.author_id,
+        }
+    }
+}
+
+/// Whether a version of the piece still shows its words.
+async fn still_reads(db: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM post_versions
+                          WHERE post_id = $1 AND redaction_reason IS NULL)
+               OR EXISTS (SELECT 1 FROM comment_versions
+                          WHERE comment_id = $1 AND redaction_reason IS NULL) AS "reads!""#,
+        id,
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// Whether an act of the chain still holds its bytes, in its carriage or in
+/// its staged row: the landed acts and the ones in flight, by the rule the
+/// removal finds them by.
+async fn holds_bytes(db: impl sqlx::PgExecutor<'_>, chain: Chain<'_>) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+                      SELECT 1 FROM staged_writes s
+                      LEFT JOIN act_payloads c ON c.act_id = s.act_id
+                      WHERE s.actor_id = $1 AND s.family = $2 AND s.target = $3
+                        AND (length(s.payload) > 0 OR length(c.payload) > 0))
+               OR EXISTS (
+                      SELECT 1 FROM mirror_records r
+                      JOIN actors a ON a.realization_address = r.author
+                      JOIN mirror_record_legs l ON l.record_id = r.record_id
+                      JOIN act_payloads c ON c.act_id = r.record_id
+                      WHERE a.id = $1 AND r.family = $2
+                        AND l.leg IN ('binary', 't') AND l.target = $3
+                        AND length(c.payload) > 0) AS "holds!""#,
+        chain.author_id,
+        chain.kind.family().as_str(),
+        chain.node_id,
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// Every asset of the piece, posters included: what stands on any of its
+/// versions, removed ones too, and what the archive units of its acts name.
+async fn media_of(
+    db: impl sqlx::PgExecutor<'_>,
+    chain: Chain<'_>,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"WITH placed AS (
+               SELECT a.attachment_id, a.cover_media_id
+               FROM post_attachments a
+               JOIN post_versions v ON v.version_id = a.post_version_id
+               WHERE v.post_id = $1
+               UNION
+               SELECT a.attachment_id, a.cover_media_id
+               FROM comment_attachments a
+               JOIN comment_versions v ON v.version_id = a.comment_version_id
+               WHERE v.comment_id = $1
+           ), acts AS (
+               SELECT s.act_id FROM staged_writes s
+               WHERE s.actor_id = $2 AND s.family = $3 AND s.target = $4
+               UNION
+               SELECT r.record_id FROM mirror_records r
+               JOIN actors a ON a.realization_address = r.author
+               JOIN mirror_record_legs l ON l.record_id = r.record_id
+               WHERE a.id = $2 AND r.family = $3
+                 AND l.leg IN ('binary', 't') AND l.target = $4
+           )
+           SELECT attachment_id AS "media_id!" FROM placed
+           UNION
+           SELECT cover_media_id FROM placed WHERE cover_media_id IS NOT NULL
+           UNION
+           SELECT m.media_id FROM acts
+           JOIN retention_archive u ON u.original_id = acts.act_id
+           JOIN retention_archive_media m ON m.archive_id = u.id"#,
+        chain.id,
+        chain.author_id,
+        chain.kind.family().as_str(),
+        chain.node_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Whether an asset of the piece is still public though nothing shows it.
+/// One that another piece shows belongs there and is none.
+async fn leaves_media_public(
+    conn: &mut PgConnection,
+    chain: Chain<'_>,
+) -> Result<bool, sqlx::Error> {
+    let media = media_of(&mut *conn, chain).await?;
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM media_attachments
+                          WHERE id = ANY($1) AND held_at IS NULL
+                            AND NOT media_live_placed(id)) AS "public!""#,
+        &media,
+    )
+    .fetch_one(conn)
+    .await
+}
+
+/// The assets named by any unit CoGra archived of this author. An edit can
+/// be archived and then expire: its rows go, and only its unit, which names
+/// the act and not the piece, still knows its pictures.
+async fn media_archived_by_platform(
+    db: impl sqlx::PgExecutor<'_>,
+    author_id: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT DISTINCT m.media_id
+         FROM actors a
+         JOIN retention_archive u
+           ON starts_with(u.original_id, 'act:' || a.realization_address || ':')
+         JOIN retention_archive_media m ON m.archive_id = u.id
+         WHERE a.id = $1 AND u.redacted_by = $2",
+        author_id,
+        removal::PLATFORM_REMOVER,
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// Writes the order for one piece, or refuses it. The refusals are read
-/// under the piece's lock, which a removal and an edit take too.
+/// under the piece's lock, which a removal and an edit take too. `seen` is
+/// the mark the operator was told of: another one now refuses.
 pub async fn order(
     pool: &PgPool,
-    kind: ContentKind,
-    id: Uuid,
+    seen: &Removable,
     cause: PlatformCause,
     case_number: &CaseNumber,
     operator: &Operator,
 ) -> Result<Result<Order, Refusal>, sqlx::Error> {
+    let Piece { kind, id, .. } = seen.piece;
     let mut tx = pool.begin().await?;
     removal::lock_node(&mut tx, kind.node(id)).await?;
-    let piece = match removable(&mut tx, kind, id).await? {
-        Ok(piece) => piece,
+    let Removable { piece, mark } = match removable(&mut tx, kind, id).await? {
+        Ok(removable) => removable,
         Err(refusal) => return Ok(Err(refusal)),
     };
+    if let Some(mark) = mark
+        && seen.mark.as_ref() != Some(&mark)
+    {
+        return Ok(Err(Refusal::RemovedMeanwhile(mark)));
+    }
     let row = sqlx::query!(
         "INSERT INTO content_removals
              (id, kind, content_id, node_id, author_id, cause, case_number, operator)
@@ -356,49 +609,64 @@ pub async fn open(pool: &PgPool) -> Result<Vec<Order>, sqlx::Error> {
     .collect()
 }
 
-/// Ends an order's run if no version of its piece still shows its words,
-/// read under the piece's lock. False while one does. A piece whose row is
-/// gone shows nothing.
-pub async fn finish(pool: &PgPool, order: &Order) -> Result<bool, sqlx::Error> {
+/// How a run came out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// Nothing of the piece is left and its order ended.
+    pub ended: bool,
+    /// The assets this call moved under hold; their bytes are still to be
+    /// moved.
+    pub held: Vec<Uuid>,
+}
+
+/// Holds every asset of the piece that nothing live shows
+/// ([`retention::hold_unplaced`]), and ends the order's run if nothing of
+/// the piece is left, both under the piece's lock. After the hold each
+/// asset is held or stands in something live, and that is another piece
+/// once no version of this one reads. A piece whose row is gone shows
+/// nothing.
+pub async fn finish(pool: &PgPool, order: &Order) -> Result<Run, sqlx::Error> {
     let mut tx = pool.begin().await?;
     removal::lock_node(&mut tx, order.kind.node(order.content_id)).await?;
-    let still_reads = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM post_versions
-                          WHERE post_id = $1 AND redaction_reason IS NULL)
-               OR EXISTS (SELECT 1 FROM comment_versions
-                          WHERE comment_id = $1 AND redaction_reason IS NULL) AS "reads!""#,
-        order.content_id,
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if still_reads {
-        return Ok(false);
+    let chain = Chain::of_order(order);
+    let mut media = media_of(&mut *tx, chain).await?;
+    media.extend(media_archived_by_platform(&mut *tx, order.author_id).await?);
+    let held = retention::hold_unplaced(&mut tx, &media).await?;
+    let ended =
+        !still_reads(&mut *tx, order.content_id).await? && !holds_bytes(&mut *tx, chain).await?;
+    if ended {
+        sqlx::query!(
+            "UPDATE content_removals SET finished_at = NOW()
+             WHERE id = $1 AND finished_at IS NULL",
+            order.id,
+        )
+        .execute(&mut *tx)
+        .await?;
     }
-    sqlx::query!(
-        "UPDATE content_removals SET finished_at = NOW() WHERE id = $1 AND finished_at IS NULL",
-        order.id,
-    )
-    .execute(&mut *tx)
-    .await?;
     tx.commit().await?;
-    Ok(true)
+    Ok(Run { ended, held })
 }
 
 /// What removing a piece takes, and what of it stays: a picture another
 /// post, comment or profile shows keeps its place there
 /// (`media_live_placed`).
 pub async fn extent(pool: &PgPool, piece: &Piece) -> Result<Extent, sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    let media = media_of(&mut *conn, Chain::of_piece(piece)).await?;
     let counts = sqlx::query!(
         r#"WITH own AS (
-               SELECT DISTINCT a.attachment_id AS media_id
-               FROM post_attachments a
-               JOIN post_versions v ON v.version_id = a.post_version_id
-               WHERE v.post_id = $1 AND v.redaction_reason IS NULL
-               UNION
-               SELECT DISTINCT a.attachment_id
-               FROM comment_attachments a
-               JOIN comment_versions v ON v.version_id = a.comment_version_id
-               WHERE v.comment_id = $1 AND v.redaction_reason IS NULL
+               SELECT m.id AS media_id
+               FROM media_attachments m
+               WHERE m.id = ANY($2)
+                 AND (EXISTS (SELECT 1 FROM post_attachments a
+                              JOIN post_versions v ON v.version_id = a.post_version_id
+                              WHERE m.id IN (a.attachment_id, a.cover_media_id)
+                                AND v.post_id = $1 AND v.redaction_reason IS NULL)
+                   OR EXISTS (SELECT 1 FROM comment_attachments a
+                              JOIN comment_versions v ON v.version_id = a.comment_version_id
+                              WHERE m.id IN (a.attachment_id, a.cover_media_id)
+                                AND v.comment_id = $1 AND v.redaction_reason IS NULL)
+                   OR (m.held_at IS NULL AND NOT media_live_placed(m.id)))
            )
            SELECT (SELECT COUNT(*) FROM post_versions
                    WHERE post_id = $1 AND redaction_reason IS NULL)
@@ -418,9 +686,11 @@ pub async fn extent(pool: &PgPool, piece: &Piece) -> Result<Extent, sqlx::Error>
                                WHERE p.avatar_id = own.media_id
                                  AND p.redaction_reason IS NULL)) AS "elsewhere!""#,
         piece.id,
+        &media,
     )
-    .fetch_one(pool)
+    .fetch_one(&mut *conn)
     .await?;
+    drop(conn);
     let mail_verified = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM user_credentials
                           WHERE actor_id = $1 AND email IS NOT NULL

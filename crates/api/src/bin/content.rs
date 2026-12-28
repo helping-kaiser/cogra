@@ -16,18 +16,22 @@
 //! standard input before it does it; an input that ends, or gives no
 //! answer in time, removes nothing. Asking twice changes nothing and says
 //! so. Neither act ever prints the piece's words, its title or its
-//! author's mail address.
+//! author's mail address. A piece that was removed before is taken as long
+//! as anything of it stands, and keeps the mark it has.
 //!
 //! It never migrates, and refuses a database whose migrations are not the
 //! ones it carries.
 
 use anyhow::bail;
+use std::time::Duration;
+
 use api::operator_cli::{self, ANSWER_WAIT, answer};
+use api::operator_removal::{interval_secs, open_for, overdue_after};
 use postgres_store::PgPool;
 use postgres_store::content_removal::{
-    self as store, CaseNumber, ContentKind, NotFound, Operator, Order, Refusal,
+    self as store, CaseNumber, ContentKind, Mark, NotFound, Operator, Order, Refusal, Remover,
 };
-use postgres_store::removal::{ACCOUNT_REMOVAL, AUTHOR_REMOVAL, PlatformCause, Removal};
+use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
 
 const USAGE: &str = "usage: content remove <post | comment> <id> --cause <rules | legal> \
@@ -109,12 +113,31 @@ fn not_found_line(kind: ContentKind, not_found: NotFound) -> String {
     }
 }
 
-/// One order and how far its run is, in one line.
-fn order_line(order: &Order) -> String {
-    let state = order.finished_at.map_or_else(
-        || "still running, the server finishes it".to_string(),
-        |at| format!("finished {}", at.to_rfc3339()),
-    );
+/// A length of time in one whole unit.
+fn age(open: Duration) -> String {
+    let secs = open.as_secs();
+    match secs {
+        0..120 => format!("{secs} seconds"),
+        120..7200 => format!("{} minutes", secs / 60),
+        7200..172_800 => format!("{} hours", secs / 3600),
+        _ => format!("{} days", secs / 86_400),
+    }
+}
+
+/// One order and how far its run is, in one line. This command cannot see
+/// whether a server runs, so an open order says how long it is open, and
+/// past `overdue` that it is not finishing.
+fn order_line(order: &Order, overdue: Duration) -> String {
+    let open = open_for(order);
+    let state = match order.finished_at {
+        Some(at) => format!("finished {}", at.to_rfc3339()),
+        None if open > overdue => format!(
+            "open for {} and NOT finishing: no server is running, or its run fails each time. \
+             The server's log names the class",
+            age(open)
+        ),
+        None => format!("open for {}, waiting for the server", age(open)),
+    };
     format!(
         "ordered by {} at {}, case {}, cause {}, {state}",
         order.operator,
@@ -124,42 +147,37 @@ fn order_line(order: &Order) -> String {
     )
 }
 
-/// Whose mark a removed piece wears. A piece CoGra removed by itself has
-/// an order; one that went with an account CoGra deleted has none.
-fn remover(removal: &Removal, ordered: bool) -> &'static str {
-    match removal.reason.as_str() {
-        AUTHOR_REMOVAL => "by its author",
-        ACCOUNT_REMOVAL => "with its author's account, which its holder deleted,",
-        reason if PlatformCause::of_removal_reason(reason).is_some() => {
-            if ordered {
-                "by CoGra"
-            } else {
-                "with its author's account, which CoGra deleted,"
-            }
-        }
-        _ => "by moderation",
+/// Whose removal a mark is, as the end of a sentence.
+fn remover(by: Remover) -> &'static str {
+    match by {
+        Remover::Author => "by its author",
+        Remover::AccountByHolder => "with its author's account, which its holder deleted",
+        Remover::AccountByPlatform => "with its author's account, which CoGra deleted",
+        Remover::Platform => "by CoGra",
+        Remover::Moderation => "by moderation",
     }
 }
 
-fn removal_line(removal: &Removal, ordered: bool) -> String {
-    format!(
-        "removed {} at {}",
-        remover(removal, ordered),
-        removal.at.to_rfc3339()
-    )
+fn mark_line(mark: &Mark) -> String {
+    let by = remover(mark.by);
+    let comma = if by.contains(',') { "," } else { "" };
+    format!("removed {by}{comma} at {}", mark.at.to_rfc3339())
 }
 
 /// CoGra's own removal asked for twice is no error: it is running or done,
 /// as asked. Every other refusal is one.
-fn refused(kind: ContentKind, refusal: &Refusal) -> anyhow::Result<()> {
+fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::Result<()> {
     match refusal {
         Refusal::Ordered(order) => {
-            println!("unchanged: {}", order_line(order));
+            println!("unchanged: {}", order_line(order, overdue));
             Ok(())
         }
-        Refusal::Removed(removal) => {
-            bail!("nothing changed: already {}", removal_line(removal, false))
-        }
+        Refusal::Removed(mark) => bail!("nothing changed: already {}", mark_line(mark)),
+        Refusal::RemovedMeanwhile(mark) => bail!(
+            "nothing changed: already {}, while you read. Parts of it still stand: run the \
+             command again to see which",
+            mark_line(mark)
+        ),
         Refusal::NotFound(not_found) => {
             bail!("nothing changed: {}", not_found_line(kind, *not_found))
         }
@@ -177,20 +195,33 @@ async fn remove(
     cause: PlatformCause,
     case_number: &CaseNumber,
     operator: &Operator,
+    overdue: Duration,
 ) -> anyhow::Result<()> {
-    let piece = {
+    let seen = {
         let mut conn = pool.acquire().await?;
         match store::removable(&mut conn, kind, id).await? {
-            Ok(piece) => piece,
-            Err(refusal) => return refused(kind, &refusal),
+            Ok(seen) => seen,
+            Err(refusal) => return refused(kind, &refusal, overdue),
         }
     };
-    let extent = store::extent(pool, &piece).await?;
+    let piece = &seen.piece;
+    let extent = store::extent(pool, piece).await?;
     let word = kind.as_str();
     println!("{word} {id}");
     println!("author: {} ({})", piece.author_handle, piece.author_id);
     println!("written: {}", piece.written_at.to_rfc3339());
-    println!("versions: {}, pictures: {}", extent.versions, extent.media);
+    let standing = format!("versions: {}, pictures: {}", extent.versions, extent.media);
+    match &seen.mark {
+        None => println!("{standing}"),
+        Some(mark) => {
+            println!("already {}", mark_line(mark));
+            if extent.versions == 0 && extent.media == 0 {
+                println!("still standing: no version and no picture, only stored text");
+            } else {
+                println!("still standing: {standing}");
+            }
+        }
+    }
     match extent.media_elsewhere {
         0 => {}
         1 => println!(
@@ -214,7 +245,14 @@ async fn remove(
         "cause: {} (recorded, and shown to no reader)",
         cause.as_str()
     );
-    println!("Readers see that CoGra removed it. This cannot be undone.");
+    match &seen.mark {
+        None => println!("Readers see that CoGra removed it. This cannot be undone."),
+        Some(mark) => println!(
+            "Readers keep seeing the mark it has: removed {}. CoGra takes what still stands. \
+             This cannot be undone.",
+            remover(mark.by)
+        ),
+    }
     println!("The author is not told by CoGra. Anything they must be told is sent by hand.");
     println!(
         "The case number to quote in the mail to the author is {}.",
@@ -225,11 +263,11 @@ async fn remove(
         ANSWER_WAIT.as_secs() / 60
     );
     let typed = answer(std::io::stdin(), ANSWER_WAIT).await?;
-    if typed.trim() != id.to_string() {
+    if typed.trim().parse() != Ok(id) {
         bail!("nothing changed: that is not the {word}'s id");
     }
-    match store::order(pool, kind, id, cause, case_number, operator).await? {
-        Err(refusal) => refused(kind, &refusal),
+    match store::order(pool, &seen, cause, case_number, operator).await? {
+        Err(refusal) => refused(kind, &refusal, overdue),
         Ok(_) => {
             println!("ordered: the server removes it, usually within a minute");
             println!("`show {word} {id}` says when it is finished");
@@ -239,7 +277,7 @@ async fn remove(
 }
 
 /// Carries out `show`.
-async fn show(pool: &PgPool, kind: ContentKind, id: Uuid) -> anyhow::Result<()> {
+async fn show(pool: &PgPool, kind: ContentKind, id: Uuid, overdue: Duration) -> anyhow::Result<()> {
     let mut conn = pool.acquire().await?;
     let standing = match store::standing(&mut conn, kind, id).await? {
         Ok(standing) => standing,
@@ -252,10 +290,10 @@ async fn show(pool: &PgPool, kind: ContentKind, id: Uuid) -> anyhow::Result<()> 
         standing
             .order
             .as_ref()
-            .map_or_else(|| "none".to_string(), order_line)
+            .map_or_else(|| "none".to_string(), |order| order_line(order, overdue))
     );
-    let mark = match (&standing.removal, &standing.piece) {
-        (Some(removal), _) => removal_line(removal, standing.order.is_some()),
+    let mark = match (&standing.mark, &standing.piece) {
+        (Some(mark), _) => mark_line(mark),
         (None, Some(_)) => format!("none, readers see the {word}"),
         (None, None) => format!("none, the {word} never landed and is gone"),
     };
@@ -271,14 +309,15 @@ async fn main() -> anyhow::Result<()> {
         eprintln!("warning: {problem}");
     }
     let (command, kind, id) = parse(std::env::args().skip(1))?;
+    let overdue = overdue_after(interval_secs()?);
     let pool = operator_cli::database().await?;
     match command {
         Command::Remove {
             cause,
             case_number,
             operator,
-        } => remove(&pool, kind, id, cause, &case_number, &operator).await,
-        Command::Show => show(&pool, kind, id).await,
+        } => remove(&pool, kind, id, cause, &case_number, &operator, overdue).await,
+        Command::Show => show(&pool, kind, id, overdue).await,
     }
 }
 
