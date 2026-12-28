@@ -1249,6 +1249,31 @@ describe("ProfileScreen", () => {
     expect(await screen.findByTestId("profile-not-found")).toBeInTheDocument();
   });
 
+  // A refusal is an answer about the asker, never about the profile. It is what
+  // a token that does not hold earns while its refresh gets no answer.
+  it.each([
+    ["a person's", "ada"],
+    ["the reader's own", null],
+  ])("a refused read of %s profile stands on the fault with Retry, never on not-found", async (_, handle) => {
+    const refusal = () =>
+      HttpResponse.json({
+        data: null,
+        errors: [{ message: "authentication required", extensions: { code: "UNAUTHENTICATED" } }],
+      });
+    server.use(
+      gqlLink.query("UserProfile", refusal),
+      gqlLink.query("MyProfile", refusal),
+      gqlLink.query("Me", refusal),
+      gqlLink.mutation("RefreshSession", () => new HttpResponse(null, { status: 503 })),
+    );
+    const store = createTokenStore();
+    store.save({ accessToken: "held", refreshToken: "r", accountId: "u1" });
+    renderWithProviders(<ProfileScreen handle={handle} />, { store });
+    expect(await screen.findByTestId("profile-transport-error")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-not-found")).toBeNull();
+  });
+
   // W-HUSK-COMPARE-ATTACHED (KeyElsewhere.md: the key card stands until the key
   // is restored here): on the own profile, a slot key the account has not
   // attached is no key here, and the restore card stands; the attached key is.

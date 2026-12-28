@@ -31,16 +31,20 @@ import { TraceView } from "./trace/[id]/trace-view";
 import { ProfileScreen } from "./u/[handle]/profile-view";
 import { OpinionsScreen } from "./u/[handle]/opinions/opinions-view";
 
+// One router for the life of the file, as the app's is: a new one per render
+// would run every effect that names it again, and send the read a second time
+// with nobody having asked for it.
+const router = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  back: vi.fn(),
+  forward: vi.fn(),
+  refresh: vi.fn(),
+  prefetch: vi.fn(),
+}));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: vi.fn(),
-    back: vi.fn(),
-    forward: vi.fn(),
-    refresh: vi.fn(),
-    prefetch: vi.fn(),
-  }),
+  useRouter: () => router,
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));

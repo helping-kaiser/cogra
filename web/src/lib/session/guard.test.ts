@@ -296,6 +296,47 @@ describe("a token in hand that its own claim calls expired", () => {
   });
 });
 
+// Another tab switched accounts while this tab's refresh was out: the dead
+// token is dropped, and what stands is the other account's session.
+describe("an account switched elsewhere while the dead token's refresh is out", () => {
+  function switching() {
+    const store = createTokenStore();
+    const dead = accessTokenExpiringIn(-60);
+    store.save({ accessToken: dead, refreshToken: "r", accountId: "acct-1" });
+    const refresh = vi.fn<Refresher["refresh"]>(async (stale) => {
+      if (stale === dead) {
+        window.localStorage.setItem("cogra.activeAccount", "acct-2");
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: "cogra.activeAccount", oldValue: "acct-1", newValue: "acct-2" }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return false;
+      }
+      store.save({ accessToken: "second", refreshToken: "r2", accountId: "acct-2" });
+      return true;
+    });
+    return { store, refresh, dead, guard: createGuard(store, { refresh }) };
+  }
+
+  it("settles the request as the account that stands, never as nobody", async () => {
+    const { store, refresh, dead, guard } = switching();
+    await guard.prime();
+    expect(store.accessToken()).toBe("second");
+    expect(refresh.mock.calls).toEqual([[dead], [null]]);
+  });
+
+  it("asks for the new session's refresh rather than joining the old one's", async () => {
+    const { store, refresh, dead, guard } = switching();
+    const first = guard.prime();
+    // The switch has reached this tab, and the first refresh is still out.
+    expect(store.accessToken()).toBeNull();
+    await guard.prime();
+    expect(store.accessToken()).toBe("second");
+    await first;
+    expect(refresh.mock.calls).toEqual([[dead], [null]]);
+  });
+});
+
 describe("a read replayed as the visitor the tab became", () => {
   /** A tab whose refresh ends its session, or fails and leaves it standing. */
   function tab(ends: boolean) {
@@ -346,6 +387,13 @@ describe("a read replayed as the visitor the tab became", () => {
     expect((await switched.run(again, { publicRead: true })).kind).toBe("refused");
     expect(store.accessToken()).toBeNull();
     expect(again).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not replayed for a visitor, who was asked as one already", async () => {
+    const guard = createGuard(createTokenStore(), { refresh: async () => false });
+    const block = refusedThen(success("no other answer to have"));
+    expect((await guard.run(block, { publicRead: true })).kind).toBe("refused");
+    expect(block).toHaveBeenCalledTimes(1);
   });
 
   it("never replays a call that did not say it is a public read: a write goes out once", async () => {
