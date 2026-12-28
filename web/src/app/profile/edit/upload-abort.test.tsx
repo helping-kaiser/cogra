@@ -14,10 +14,11 @@ import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
+import type { IdentityStore } from "@/lib/identity/store";
 import { resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { FakeXhr } from "@/test/fake-xhr";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -165,11 +166,11 @@ async function upload(nth: number): Promise<FakeXhr> {
 /** Turns enough for a request's answer to reach the screen, were it still heard. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
 
-function renderEdit() {
+function renderEdit(identity: IdentityStore = fakeIdentityStore({ keyOnDevice: true })) {
   const store = createTokenStore();
   store.save(SESSION);
   const signer = fakeWriteSigner();
-  const view = renderWithProviders(<ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} />, {
+  const view = renderWithProviders(<ProfileEditScreen store={identity} />, {
     store,
     writeSigner: signer,
   });
@@ -327,5 +328,164 @@ describe("a pressed change's upload (ProfileEditSeal.md:41)", () => {
     running.answer(200, uploaded("m-9"));
     await waitFor(() => expect(named).toEqual(["m-9"]));
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalled());
+  });
+
+  // ProfileEditSeal.md:41, :81: a pressed change goes on, whatever closes.
+  it("goes on when the edit is gone in the same moment as the press", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(myProfileHandler(), preparing(named));
+    const { unmount, signer } = renderEdit();
+    await pick();
+    const running = await upload(0);
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    unmount();
+
+    expect(running.aborted).toBe(false);
+    running.answer(200, uploaded("m-9"));
+    await waitFor(() => expect(named).toEqual(["m-9"]));
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalled());
+  });
+
+  it("goes on when the edit is gone while the picture is still being encoded", async () => {
+    const encoder = installEncoder({ held: true });
+    const named: unknown[] = [];
+    server.use(myProfileHandler(), preparing(named));
+    const { unmount, signer } = renderEdit();
+    await pick();
+    await waitFor(() => expect(encoder.encoding).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    unmount();
+    encoder.release();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    await waitFor(() => expect(named).toEqual(["m-9"]));
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalled());
+  });
+
+  it("goes on in the same moment with no picture in the change", async () => {
+    server.use(myProfileHandler(), preparing([]));
+    const { unmount, signer } = renderEdit();
+    await waitFor(() => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("Ada"));
+    fireEvent.change(screen.getByTestId("profileEdit.name.input"), { target: { value: "Ada L" } });
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+    unmount();
+    await waitFor(() => expect(signer.signStaged).toHaveBeenCalledTimes(1));
+  });
+});
+
+// THE PICTURE IS THE ACCOUNT'S THE EDIT WAS OPENED AS (SignOutConfirm.md:41,
+// :43): its bytes never go up as another's, whichever control starts them.
+describe("the account changes while the edit holds a new picture", () => {
+  const becomes = (accountId: string) =>
+    tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+  const awayAndBack = () => {
+    becomes("u2");
+    becomes("u1");
+  };
+  const moves = [
+    ["to another account", () => becomes("u2")],
+    ["away and back", awayAndBack],
+  ] as const;
+  const sent = () => FakeXhr.made.filter((xhr) => xhr.sends > 0).length;
+  async function openEdit(store: IdentityStore = fakeIdentityStore({ keyOnDevice: true })) {
+    server.use(myProfileHandler());
+    const view = renderEdit(store);
+    await waitFor(() => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("Ada"));
+    return view;
+  }
+
+  it.each(moves)("a_picture_framed_after_a_switch_%s_is_never_sent", async (_way, move) => {
+    installEncoder();
+    await openEdit();
+    act(move);
+    await pick();
+    await settle();
+    expect(sent()).toBe(0);
+    expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+  });
+
+  it.each(moves)("a_switch_%s_while_the_picture_is_encoded_sends_nothing", async (_way, move) => {
+    const encoder = installEncoder({ held: true });
+    await openEdit();
+    await pick();
+    await waitFor(() => expect(encoder.encoding).toHaveBeenCalled());
+    act(move);
+    encoder.release();
+    await settle();
+    expect(sent()).toBe(0);
+    expect(screen.getByTestId("profileEdit.uploadError")).toBeInTheDocument();
+  });
+
+  it("the_rows_retry_sends_nothing_after_a_switch", async () => {
+    installEncoder();
+    await openEdit();
+    await pick();
+    (await upload(0)).fail();
+    const retry = await screen.findByTestId("profileEdit.uploadError.retry");
+    act(() => becomes("u2"));
+    fireEvent.click(retry);
+    await settle();
+    expect(sent()).toBe(1);
+    expect(screen.getByTestId("profileEdit.uploadError")).toBeInTheDocument();
+  });
+
+  it("the_gates_retry_sends_nothing_after_a_switch", async () => {
+    installEncoder();
+    await openEdit();
+    await pick();
+    (await upload(0)).fail();
+    await screen.findByTestId("profileEdit.uploadError");
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    const retry = await screen.findByTestId("profileEditSeal.gate.retry");
+    act(() => becomes("u2"));
+    fireEvent.click(retry);
+    await settle();
+    expect(sent()).toBe(1);
+    expect(screen.getByTestId("profileEditSeal.gate")).toHaveAttribute("data-testid-key", "upload-failed");
+  });
+
+  /** The seal over a running upload, its press waiting on the key. */
+  async function pressReadingTheKey() {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(preparing(named));
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    const view = await openEdit(store);
+    await pick();
+    const running = await upload(0);
+    fireEvent.click(screen.getByTestId("profileEdit.save"));
+    await screen.findByTestId("profileEditSeal.gate");
+    const key = holdKeyRead(store);
+    fireEvent.click(screen.getByTestId("profile-edit-seal-sign"));
+    await waitFor(() => expect(key.asked()).toBe(1));
+    return { ...view, named, running, key };
+  }
+
+  it.each(moves)("a_switch_%s_while_the_press_reads_the_key_leaves_the_upload_the_edits", async (_way, move) => {
+    const { unmount, signer, named, running, key } = await pressReadingTheKey();
+    act(move);
+    await act(() => key.answer());
+    expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
+    unmount();
+    expect(running.aborted).toBe(true);
+    expect(named).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it("a_press_refused_after_the_edit_is_gone_aborts_the_upload_it_held_and_signs_nothing", async () => {
+    const { unmount, signer, named, running, key } = await pressReadingTheKey();
+    unmount();
+    expect(running.aborted).toBe(false);
+    awayAndBack();
+    await act(() => key.answer());
+    await settle();
+    expect(running.aborted).toBe(true);
+    expect(named).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 });

@@ -1258,6 +1258,46 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
       expect(signer.sign).not.toHaveBeenCalled();
     });
+
+    // An answer given to another account is never read as this change's.
+    it.each([
+      ["its preparation is refused", "prepare"],
+      ["the profile's standing is read after a refusal", "standing"],
+    ])("a_switch_away_and_back_while_%s_neither_holds_the_crop_nor_reads_as_the_bug", async (_when, at) => {
+      installEncoder();
+      holdPicture(face());
+      let refused = false;
+      server.use(
+        myProfileHandler(),
+        uploadHandler("m-9"),
+        gqlLink.query("MyProfileStanding", () => {
+          if (refused && at === "standing") awayAndBack();
+          const state = refused && at === "standing" ? "PENDING" : "LANDED";
+          return HttpResponse.json({
+            data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state } } },
+          });
+        }),
+        gqlLink.mutation("PrepareProfileUpdate", () => {
+          refused = true;
+          if (at === "prepare") awayAndBack();
+          return HttpResponse.json({
+            data: {
+              prepareProfileUpdate: {
+                __typename: "PreparePayload",
+                writes: null,
+                userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "in flight", field: ["input"] }],
+              },
+            },
+          });
+        }),
+      );
+      const signer = draw();
+      fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+      fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
+      expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
   });
 });
 
