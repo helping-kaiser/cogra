@@ -172,7 +172,8 @@ an edit is a new update record the fold reads. The only erasure
 in the system is **payload removal** (full → reduced), reached
 through the moderation flow and the self-service erasure
 mutations — `removeContent` and the account-deletion trio below
-([erasure.md](../instances/erasure.md)) — never through a
+([erasure.md](../instances/erasure.md)) — or CoGra's own removals,
+which no mutation reaches; never through a
 generic delete on ordinary writes
 ([substrate.md §7](../primitive/substrate.md#7-payload-carriage)).
 
@@ -1754,10 +1755,10 @@ type Removal {
 }
 
 "Who removed the payload. AUTHOR: `removeContent`. ACCOUNT: the
- author's account deletion with the content sweep. PLATFORM: CoGra,
- which deleted the author's account (auth.md \"Deletion by CoGra\").
- MODERATION: a passed moderation verdict (the moderation half,
- post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
+ author's account deletion with the content sweep. PLATFORM: CoGra
+ itself, with this piece alone (erasure.md §5) or with the author's
+ whole account (auth.md \"Deletion by CoGra\"). MODERATION: a passed
+ moderation verdict (the moderation half, post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
  the data keeps them distinct."
 enum RemovalAgent { AUTHOR ACCOUNT PLATFORM MODERATION }
 
@@ -4637,7 +4638,7 @@ input PreparePostInput {
  surface stages them beside the edit and seals the whole batch
  under one signature, one act count, all or none. A removed post
  takes no edit: the edit would become its newest version and put
- words back where its author took them away, so it is refused
+ words back where they were removed, so it is refused
  BAD_INPUT at `id` — at prepare, and again at the pre-sign leg
  for an edit prepared while the removal ran. One edit per post and
  author is in flight (substrate.md §9), prepares arriving at the

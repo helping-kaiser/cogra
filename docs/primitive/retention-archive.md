@@ -11,6 +11,9 @@ All current authorization paths use it:
   may need to retain the original as evidence for prosecution, or
   may be required to destroy it (e.g., content illegal to possess
   at all). The hold value is set per case at redaction time.
+- **CoGra's own removals**, of an account or of a single post or
+  comment ([erasure](../instances/erasure.md)), retain the removed
+  originals, whatever the cause.
 - **Self-service erasure** ([erasure](../instances/erasure.md) —
   per-content removal and account deletion) retains the removed
   originals. The hold value follows the data class and the
@@ -64,11 +67,12 @@ Postgres-side redaction writes the prior row contents.
   (`'illegal-content-cascade'`, `'user-content-removal'`,
   `'user-account-deletion'`, `'platform-rules'`,
   `'platform-legal'`, `'court-order'`, etc.). The two platform
-  reasons are the causes of an account deletion by CoGra.
+  reasons are the causes CoGra names when it deletes an account or
+  removes a single post or comment.
 - `redacted_by` identifies the initiator — the requesting User
   for self-service, the authorizing Proposal for moderation
-  cascades, and the fixed word `cogra` for an account deletion by
-  CoGra: no row says who ran it.
+  cascades, and the fixed word `cogra` for everything CoGra itself
+  removes: no archive row says who ran it.
 - `redacted_at` is the timestamp.
 - `legal_hold_until` is the per-row deadline.
 

@@ -2358,6 +2358,30 @@ CREATE UNIQUE INDEX auth_account_freezes_one_standing
 CREATE INDEX auth_account_freezes_user_idx
     ON auth_account_freezes (user_id, began_at);
 
+-- The posts and comments CoGra removed by themselves (erasure.md §5), one
+-- row per piece: what was removed, why, in which case, by which operator
+-- and when. The operator's command writes the row, and the server's
+-- executor finishes it: finished_at is set only once no version of the
+-- piece still shows its words. Never served and never deleted. The case
+-- number and the operator take a number and nothing else, so no text about
+-- a person fits. content_id references no table, because the cleanup of a
+-- write that never landed deletes its post or comment. author_id has no
+-- cascade: the row outlives the account's deletion, which keeps the actor.
+CREATE TABLE content_removals (
+    id          UUID        PRIMARY KEY,
+    kind        TEXT        NOT NULL CHECK (kind IN ('post', 'comment')),
+    content_id  UUID        NOT NULL UNIQUE,
+    node_id     TEXT        NOT NULL,
+    author_id   UUID        NOT NULL REFERENCES actors(id),
+    cause       TEXT        NOT NULL CHECK (cause IN ('rules', 'legal')),
+    case_number TEXT        NOT NULL CHECK (case_number ~ '^C-[0-9]{4}-[0-9]{1,5}$'),
+    operator    TEXT        NOT NULL CHECK (operator ~ '^op[0-9]{1,3}$'),
+    ordered_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    finished_at TIMESTAMPTZ CHECK (finished_at >= ordered_at)
+);
+CREATE INDEX content_removals_open_idx ON content_removals (ordered_at)
+    WHERE finished_at IS NULL;
+
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
 -- (scope, key). Counted limits use window_start + count as a fixed
 -- window; the login backoff uses failures + blocked_until, with

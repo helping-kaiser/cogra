@@ -983,7 +983,9 @@ arises from normal use:
    after that resolution has its staged payload reaped, but its
    display row is not tombstoned: it stays readable as pending until
    the GC expires the write, and stays as a landed version if its act
-   was approved before the reap.
+   was approved before the reap. A removal by CoGra closes this for
+   itself: its run is not finished while a version of the piece still
+   shows its words, and the next tick removes it.
 
 ### The question
 
