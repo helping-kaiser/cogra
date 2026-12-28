@@ -16,6 +16,7 @@ import {
   type RecordFamily,
   type StagedWriteState,
 } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 import { readToEnd } from "./pagination";
 
@@ -66,7 +67,9 @@ const hostKeyCache = new WeakMap<ApolloClient, string>();
 export async function hostPublicKey(client: ApolloClient): Promise<Outcome<string>> {
   const cached = hostKeyCache.get(client);
   if (cached !== undefined) return success(cached);
-  const fetched = await fetchOutcome(() => client.query({ query: HostPublicKeyDocument }));
+  const fetched = await fetchOutcome(() =>
+    client.query({ query: HostPublicKeyDocument, context: { [ASKED_AS_NOBODY]: true } }),
+  );
   if (fetched.kind !== "success") return fetched;
   hostKeyCache.set(client, fetched.value.hostPublicKey);
   return success(fetched.value.hostPublicKey);

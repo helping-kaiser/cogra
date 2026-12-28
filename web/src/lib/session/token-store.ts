@@ -27,6 +27,12 @@ export type TokenStore = {
   save(auth: SessionAuth): void;
   /** Sign-out: forget the tokens and the active account. */
   clear(): void;
+  /**
+   * Drop the token of a session that is no longer stored, as the `storage`
+   * event of the tab that ended it will: for a caller that finds the session
+   * gone before the event has come. Nothing where a session stands.
+   */
+  dropEndedSession(): void;
   subscribe(listener: () => void): () => void;
 };
 
@@ -45,6 +51,10 @@ export function createTokenStore(): TokenStore {
 
   const stored = (key: string) => storage.getItem(key);
 
+  const dropWithoutSession = () => {
+    if (stored(REFRESH_KEY) === null) access = null;
+  };
+
   if (typeof window !== "undefined") {
     // A refresh token stored before custody was account-keyed carries no
     // account id and is treated as absent — one re-login is the accepted
@@ -59,7 +69,7 @@ export function createTokenStore(): TokenStore {
     // Fires only in *other* tabs; key === null means a wholesale clear.
     window.addEventListener("storage", (event) => {
       if (event.key !== REFRESH_KEY && event.key !== ACCOUNT_KEY && event.key !== null) return;
-      if (stored(REFRESH_KEY) === null) access = null;
+      dropWithoutSession();
       // An account switch in another tab: this tab's access token still
       // authenticates the OLD account while everything else resolves to
       // the new one — drop it; the guard refreshes as the new account.
@@ -86,6 +96,11 @@ export function createTokenStore(): TokenStore {
       access = null;
       storage.removeItem(REFRESH_KEY);
       storage.removeItem(ACCOUNT_KEY);
+      notify();
+    },
+    dropEndedSession() {
+      if (access === null || stored(REFRESH_KEY) !== null) return;
+      dropWithoutSession();
       notify();
     },
     subscribe(listener) {

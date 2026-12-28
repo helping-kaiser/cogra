@@ -5,7 +5,7 @@
 // can know is dead before anything is sent with it (Android's SessionGate).
 
 import { hasCode, type Outcome } from "@/lib/api/outcome";
-import { accessExpired } from "./access-expiry";
+import { accessExpired, accountOf } from "./access-expiry";
 import type { Refresher } from "./refresher";
 import type { TokenStore } from "./token-store";
 
@@ -61,13 +61,29 @@ export type AuthGuard = {
 /** The guard as the request chain holds it (`browser-guard.ts`). */
 export type SessionGate = {
   /**
-   * `prime`, for one request about to leave. It rejects where another account
-   * took the old one's place during the refresh that an expired token cost:
-   * what was asked as one account is never sent as another. A session that
-   * simply ended lets the request go, as the visitor's.
+   * `prime`, for one request about to leave. It rejects with `AskerGone` where
+   * the refresh an expired token cost left another session standing than the
+   * asker's, or none: what was asked as an account is sent as that account or
+   * not at all. A visitor's null, taken for the account's own answer, would say
+   * its act is gone. `run` asks a public read again.
+   *
+   * `asNobody` marks an operation no account asks (`ASKED_AS_NOBODY`): it
+   * waits like any other and then goes, whoever stands.
    */
-  ready(): Promise<void>;
+  ready(asNobody?: boolean): Promise<void>;
 };
+
+/** The gate's refusal to send: the account that asked is not the one standing. */
+class AskerGone extends Error {
+  constructor(readonly replaced: boolean) {
+    super(
+      replaced
+        ? "the account this was asked as was replaced before it was sent"
+        : "the session this was asked in ended before it was sent",
+    );
+    this.name = "AskerGone";
+  }
+}
 
 export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard & SessionGate {
   // One refresh for however many callers arrive at once — the page's whole
@@ -99,26 +115,34 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
   return {
     async run(block, { publicRead = false } = {}) {
       const before = store.accessToken();
-      const signedIn = store.hasSession();
+      // The token in hand says so too: storage can already be without the
+      // session while this tab has not heard that another one ended it.
+      const signedIn = before !== null || store.hasSession();
       const first = await block();
-      if (!hasCode(first, "UNAUTHENTICATED")) return first;
-      if (await refresher.refresh(before)) return block();
+      const stopped = first.kind === "failed" && first.cause instanceof AskerGone ? first.cause : null;
+      if (stopped === null) {
+        if (!hasCode(first, "UNAUTHENTICATED")) return first;
+        if (await refresher.refresh(before)) return block();
+      }
       // No session, not merely no token: a tab whose account was switched
       // elsewhere holds none either, and it is no visitor.
-      return publicRead && signedIn && !store.hasSession() ? block() : first;
+      if (!publicRead || !signedIn || stopped?.replaced === true || store.hasSession()) return first;
+      store.dropEndedSession();
+      return block();
     },
 
     prime,
 
-    async ready() {
+    async ready(asNobody = false) {
       const held = store.accessToken();
       const expired = held !== null && accessExpired(held, store.accessReceivedAt());
-      const askedAs = store.activeAccountId();
+      // The token names its account; the stored one can be another tab's change
+      // this tab has not heard yet.
+      const askedAs = held === null ? null : (accountOf(held) ?? store.activeAccountId());
       await prime();
+      if (!expired || asNobody) return;
       const now = store.activeAccountId();
-      if (expired && now !== null && now !== askedAs) {
-        throw new Error("the account this was asked as was replaced before it was sent");
-      }
+      if (now !== askedAs) throw new AskerGone(now !== null);
     },
 
     refresh: (staleAccess) => refresher.refresh(staleAccess),

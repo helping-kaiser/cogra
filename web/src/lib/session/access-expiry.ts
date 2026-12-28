@@ -1,5 +1,5 @@
-// How long this tab's access token holds (auth.md "Access token", a
-// 15-minute JWT).
+// What this tab reads off its access token (auth.md "Access token", a
+// 15-minute JWT): how long it lasts, and whose it is.
 //
 // Read, never verified: the server owns the signature, and this only decides
 // whether sending the token is worth it. A token whose claims do not say
@@ -29,7 +29,13 @@ export function accessExpired(
   return good > 0 && nowMs - receivedAt >= good * 1000;
 }
 
-type Claims = { readonly iat?: unknown; readonly exp?: unknown };
+/** The account the token speaks for; null where it does not say. */
+export function accountOf(accessToken: string): string | null {
+  const { sub } = claimsOf(accessToken);
+  return typeof sub === "string" ? sub : null;
+}
+
+type Claims = { readonly iat?: unknown; readonly exp?: unknown; readonly sub?: unknown };
 
 function claimsOf(accessToken: string): Claims {
   const parts = accessToken.split(".");
@@ -37,7 +43,7 @@ function claimsOf(accessToken: string): Claims {
   try {
     // JWS parts are base64url without padding (RFC 7515 §2). `atob` takes the
     // plain alphabet and does without the padding, and its byte string is
-    // enough for JSON whose two fields read here are numbers.
+    // enough for JSON whose fields read here are numbers and a UUID.
     const claims: unknown = JSON.parse(atob(parts[1].replaceAll("-", "+").replaceAll("_", "/")));
     return typeof claims === "object" && claims !== null ? claims : {};
   } catch {

@@ -18,14 +18,17 @@
 // gate below is the whole tab's version of the rule the uploads already
 // follow: settle the session first, then send.
 //
-// A TOKEN PAST ITS OWN `exp` IS REFRESHED HERE TOO, so an old tab's reads and
+// A TOKEN PAST ITS LIFETIME IS REFRESHED HERE TOO, so an old tab's reads and
 // uploads leave once, with a token that holds, instead of coming back refused.
+// What was asked as its account stops here where that refresh left the account
+// without its session: only an operation no account asks goes on
+// (`ASKED_AS_NOBODY`).
 //
 // SETTLED IS NOT SIGNED IN. `prime` resolves three ways and all three are
 // settlements — a token already in hand, a refresh that produced one, and a
 // refresh that could not run or did not succeed. After the last the request
-// goes out as the tab then stands: anonymous where no session is left, with
-// the old token where the refresh got no answer. A
+// goes out as the tab then stands: anonymous where it held no token, with
+// the old one where the refresh got no answer. A
 // signed-out visitor pays no network for it: priming asks the refresher,
 // which reads the stored refresh token synchronously and answers false, so
 // the gate costs a guest microtasks and nothing more.
@@ -67,16 +70,25 @@ import { ACCOUNT_FROZEN, watchFreeze } from "@/lib/session/account-freeze";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
- * Settle this tab's session — a token in hand that is not past its own `exp`,
+ * Settle this tab's session — a token in hand that is not past its lifetime,
  * or the knowledge that there is none to have; a rejection is a request that
  * must not leave. `SessionGate.ready` is the implementation; the link takes it
  * as a function because the guard refreshes *through* the client whose chain
  * this is (`session/browser-guard.ts` ties the knot).
  */
-export type SessionReadiness = () => Promise<void>;
+export type SessionReadiness = (asNobody: boolean) => Promise<void>;
 
 /** Marks the refresh mutation, the one operation the readiness gate lets by. */
 export const SKIP_SESSION_READINESS = "cograSkipSessionReadiness";
+
+/**
+ * Marks an operation no account asks: the way back in, the steps a mailed or
+ * shared link opens, the documents anybody reads. The server answers these
+ * whatever token rides along (`OPEN`, `crates/api/src/bearer_gate.rs`), so
+ * they wait on the gate and then go whoever stands. No other operation may
+ * carry it.
+ */
+export const ASKED_AS_NOBODY = "cograAskedAsNobody";
 
 /**
  * An access token the operation carries INSTEAD of the tab's — the device
@@ -98,7 +110,9 @@ export function authorizedLink(
     if (typeof explicit === "string") {
       return { headers: { ...prevContext.headers, authorization: `Bearer ${explicit}` } };
     }
-    if (prevContext[SKIP_SESSION_READINESS] !== true) await ready();
+    if (prevContext[SKIP_SESSION_READINESS] !== true) {
+      await ready(prevContext[ASKED_AS_NOBODY] === true);
+    }
     const accessToken = store.accessToken();
     if (accessToken === null) return {};
     return {

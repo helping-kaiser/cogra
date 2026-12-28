@@ -11,6 +11,7 @@
 import type { ApolloClient } from "@apollo/client";
 
 import { AppVersionsDocument } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import type { Release } from "@/lib/release/version-status";
 import { fetchOutcome, success, type Outcome } from "./outcome";
 
@@ -26,6 +27,7 @@ export async function fetchReleases(
         query: AppVersionsDocument,
         variables: { component: "WEB", after },
         fetchPolicy: "network-only",
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     );
     if (fetched.kind !== "success") return fetched;
