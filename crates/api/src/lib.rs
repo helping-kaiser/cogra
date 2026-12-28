@@ -320,7 +320,9 @@ async fn graphql_handler(
 fn client_ip_refusal(rejection: axum_client_ip::Rejection) -> axum::response::Response {
     let (status, code, message) = match rejection {
         axum_client_ip::Rejection::ClientIp(e) => {
-            tracing::warn!(error = %e, "refused a request with no client address in the configured source");
+            // Not the error itself: it quotes the header's value, which can
+            // carry an address. The caller alone is told.
+            tracing::warn!("refused a request with no client address in the configured source");
             (
                 StatusCode::BAD_REQUEST,
                 "BAD_INPUT",
