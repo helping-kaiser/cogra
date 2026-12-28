@@ -2746,7 +2746,7 @@ async fn a_deletion_by_cogra_waits_for_an_unsealed_act(pool: PgPool) {
         keeps_its_bytes(&rig, &edit).await,
         "nothing is destroyed unarchived"
     );
-    assert_eq!(units_of(&rig, &edit.act_id, words).await, []);
+    assert!(units_of(&rig, &edit.act_id, words).await.is_empty());
 
     seal(&rig, &edit).await;
     assert_eq!(tick(&rig).await.resumed, vec![sol.id]);
@@ -2799,7 +2799,10 @@ async fn an_unsealed_act_that_never_seals_ends_the_wait(pool: PgPool) {
         }
         assert_eq!(tick(&rig).await.resumed, vec![m.id], "{handle}");
 
-        assert_eq!(units_of(&rig, &edit.act_id, words).await, [], "{handle}");
+        assert!(
+            units_of(&rig, &edit.act_id, words).await.is_empty(),
+            "{handle}"
+        );
         assert!(!keeps_its_bytes(&rig, &edit).await, "{handle}");
         assert_eq!(readable_versions(&rig, &node).await, 0, "{handle}");
         let read = rig.gql(None, READ_POST, json!({ "id": node })).await["post"].clone();
@@ -2881,6 +2884,6 @@ async fn a_holders_deletion_waits_for_no_seal(pool: PgPool) {
 
     assert_eq!(tick(&rig).await.executed, vec![sol.id]);
     assert!(!keeps_its_bytes(&rig, &edit).await);
-    assert_eq!(units_of(&rig, &edit.act_id, words).await, []);
+    assert!(units_of(&rig, &edit.act_id, words).await.is_empty());
     assert_eq!(readable_versions(&rig, &node).await, 0);
 }
