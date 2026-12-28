@@ -239,7 +239,7 @@ describe("RestoreForm", () => {
       submit();
       await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
       expect(order).toEqual(["hold", "restore"]);
-      expect(lock.hold).toHaveBeenCalledWith("acct-1");
+      expect(lock.hold).toHaveBeenCalledWith("acct-1", "access-1");
       expect(lock.discard).not.toHaveBeenCalled();
     });
 
@@ -292,7 +292,7 @@ describe("RestoreForm", () => {
       await screen.findByRole("alert");
       expectLineAboveTheButton(OWN);
       expect(field().value === CODE).toBe(true);
-      expect(lock.hold).toHaveBeenCalledWith("acct-1");
+      expect(lock.hold).toHaveBeenCalledWith("acct-1", "access-1");
       expect(restoreActor).not.toHaveBeenCalled();
     });
 

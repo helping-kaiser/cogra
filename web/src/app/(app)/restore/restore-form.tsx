@@ -24,12 +24,14 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { answerLost } from "@/lib/api/outcome";
 import { RecoveryCode } from "@/lib/crypto/key-backup";
-import type { DeviceLockEngine, HoldAnswer } from "@/lib/identity/device-lock";
+import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { RESTORE_BACK_HREF, RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { restoreActor, type RestoreResult } from "@/lib/identity/restorer";
+import { useActPress } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
+import { holdOwnLock } from "@/lib/settings/own-lock";
 import { useRegistrationFlow } from "@/lib/signing/provider";
 import { keptOpinions, listKeptPicks } from "@/lib/stance/kept-picks";
 import { keptPicksHref } from "@/lib/stance/kept-picks-route";
@@ -85,6 +87,7 @@ export function RestoreForm({
   const lock = deviceLock ?? clientLock;
   const tokens = useTokenStore();
   const account = useActiveAccountId();
+  const pressed = useActPress();
   const flow = useRegistrationFlow();
   const router = useRouter();
   // WHERE THE RESTORE BEGAN (Restore.md:39, :43; `restore-origin.ts`) — never
@@ -115,11 +118,12 @@ export function RestoreForm({
    * device's own fault, not the lock's answer: its storage threw, or no
    * account, or by now another one, is signed in to hold it for.
    */
-  const takeLock = async (): Promise<HoldAnswer["kind"] | "broken"> => {
-    if (account === null) return "broken";
+  const takeLock = async (): Promise<"held" | "notHeld" | "broken"> => {
+    const press = pressed();
+    if (press === null || press.by === null) return "broken";
     try {
-      const { kind } = await lock.hold(account);
-      return kind === "held" && tokens.activeAccountId() !== account ? "broken" : kind;
+      const { kind } = await holdOwnLock(press, { lock, client, guard, tokens });
+      return kind === "lost" || (kind === "held" && !press.mine()) ? "broken" : kind;
     } catch {
       return "broken";
     }
