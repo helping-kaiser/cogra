@@ -8,8 +8,15 @@
 //! `auth_rate_limits` table; every state change is an atomic upsert, so
 //! concurrent attempts never race.
 //!
-//! A `key` here is stored as it arrives: it is an id or a keyed hash, never
-//! an address, which the api crate hashes before it calls (`LimitKey`).
+//! The compiler refuses a plain string as a key:
+//!
+//! ```compile_fail
+//! use postgres_store::{PgPool, rate_limit};
+//!
+//! fn count(pool: &PgPool) {
+//!     let _ = rate_limit::count_in_window(pool, "login_ip", "203.0.113.7", 900.0);
+//! }
+//! ```
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;

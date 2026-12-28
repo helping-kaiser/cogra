@@ -37,7 +37,7 @@ async fn apply(pool: &PgPool, wanted: impl Fn(&str) -> bool) {
 
 /// A counted row, a blocking one, and one of an account limit.
 ///
-/// The migration to opaque throttle keys leaves no row that was written before it.
+/// The migration to opaque throttle keys leaves no row that was written before it, and the key column carries its new name.
 /// ´claim:migrations:no-plain-throttle-row-survives´
 #[sqlx::test(migrations = false)]
 async fn the_migration_leaves_no_throttle_row(pool: PgPool) {
@@ -58,4 +58,14 @@ async fn the_migration_leaves_no_throttle_row(pool: PgPool) {
         .await
         .expect("count");
     assert_eq!(left, 0, "rows written before the migration are left");
+
+    let key_columns: Vec<String> = sqlx::query_scalar(
+        "SELECT column_name::text FROM information_schema.columns
+         WHERE table_schema = current_schema() AND table_name = 'auth_rate_limits'
+           AND column_name LIKE '%key%'",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("columns");
+    assert_eq!(key_columns, ["opaque_key"]);
 }
