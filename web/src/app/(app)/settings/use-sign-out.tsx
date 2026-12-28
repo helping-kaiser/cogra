@@ -13,7 +13,7 @@
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { revokeSession } from "@/lib/api/settings-api";
@@ -25,7 +25,7 @@ import { seenRecord } from "@/lib/history/seen-record";
 import { forgetSeen } from "@/lib/history/seen-sync";
 import type { DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { type KeyOnDevice, useKeyOnDeviceState } from "@/lib/identity/use-key-on-device";
+import type { KeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { forgetProfileChangePresses } from "@/lib/profile/profile-change";
 import { profileChangeFates } from "@/lib/profile/profile-change-fate";
 import { bestEffort } from "@/lib/report-fault";
@@ -33,14 +33,16 @@ import { forgetKeptWords } from "@/lib/report/report-problem";
 import { forgetRecents } from "@/lib/search/recents";
 import { type ActPress, useActPress, useActSurface } from "@/lib/session/act-surface";
 import { useTokenStore } from "@/lib/session/provider";
-import { useDeviceLock } from "@/lib/session/runtime";
+import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
+import { holdOwnLock } from "@/lib/settings/own-lock";
 import { carriedExpectationStore, type CarriedExpectationStore } from "@/lib/signing/carried";
 import { forgetConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
 import { forgetStanceInputMode } from "@/lib/stance/input-mode";
 import { forgetKeptPicks } from "@/lib/stance/kept-picks";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+import { useOwnFact } from "./own-facts";
 import { signOutPath } from "./settings-logic";
 import { SignOutClear } from "./sign-out-clear";
 import { SignOutConfirm, type SignOutPress } from "./sign-out-confirm";
@@ -111,19 +113,33 @@ export function useSignOut({
   forgetSeenRecord = (account: string) => forgetSeen(seenRecord, account),
   deviceLock,
 }: SignOutStores & {
-  /** The don't-remember switch. */
-  forget: boolean;
+  /** The don't-remember switch; null until the account's own answer. */
+  forget: boolean | null;
   /** Whether the account's own read says it has a backup; null without a read. */
   backedUp: boolean | null;
   /** What was pressed, where focus returns when a dialog closes. */
   opener: RefObject<HTMLElement | null>;
 }): SignOut {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const tokens = useTokenStore();
   const router = useRouter();
   const clientLock = useDeviceLock();
   const lock = deviceLock ?? clientLock;
-  const keyOnDevice = useKeyOnDeviceState(store);
+  /**
+   * The SLOT's answer: whether any key is held for this account, not whether
+   * it is the attached one (`use-key-on-device.ts`, `useKeyOnDeviceState`).
+   */
+  const readKey = useCallback(
+    () =>
+      store.actorKey().then(
+        (found): KeyOnDevice => (found === null ? "absent" : "present"),
+        (): KeyOnDevice => "unavailable",
+      ),
+    [store],
+  );
+  const [slotKey] = useOwnFact(readKey);
+  const keyOnDevice = slotKey ?? "resolving";
 
   const [signingOut, setSigningOut] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -274,13 +290,23 @@ export function useSignOut({
     // A tap before the key check answered waits for the answer, the row busy
     // as any slow sign-out (Settings.md:187): "not known yet" must never read
     // as "no key here", or an unbacked key goes without the dialog.
+    // The switch waits the same way: not known yet is not "remembered".
+    // Each answer is the presser's: the store reads for the account active at
+    // the call, so none is asked for, or acted on, under another one.
     let key = keyOnDevice;
-    if (forget && key === "resolving") {
+    let clears = forget;
+    if (clears === null || (clears && key === "resolving")) {
       start(press);
-      key = await store.actorKey().then(
-        (found): KeyOnDevice => (found === null ? "absent" : "present"),
-        (): KeyOnDevice => "unavailable",
-      );
+      clears ??= await store.isEphemeral().catch(() => false);
+      if (!press.still()) {
+        release();
+        return;
+      }
+      if (clears && key === "resolving") key = await readKey();
+      if (!press.still()) {
+        release();
+        return;
+      }
     }
     const keyHere = key === "present";
     // A backup is positively known from the account's own read; without the
@@ -294,7 +320,7 @@ export function useSignOut({
       release();
       return;
     }
-    const path = signOutPath({ forget, key, backed });
+    const path = signOutPath({ forget: clears, key, backed });
     if (path === "ask") {
       release();
       setLockFault(null);
@@ -328,14 +354,23 @@ export function useSignOut({
     start(press);
     setSignOutPressed("lock");
     const outcome = await signOutKeepingLocked({
-      account: accountId,
+      press,
       lock,
-      revoke: () => press.run(() => revokeSession(client, null)),
+      hold: () => holdOwnLock(press, { lock, client, guard, tokens }),
+      revoke: () => revokeSession(client, null),
       clearTokens: () => {
         if (press.still()) tokens.clear();
       },
     });
     const waiting = flight.current === press;
+    if (outcome.kind === "lost") {
+      // Another account is signed in: the dialog ends as its Close ends, if
+      // the change has not closed it already.
+      if (!waiting) return;
+      release();
+      closeThenFocus(() => setConfirmOpen(false), opener);
+      return;
+    }
     if (outcome.kind === "stayed") {
       if (!waiting) return;
       release();

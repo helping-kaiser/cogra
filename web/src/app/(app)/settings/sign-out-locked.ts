@@ -12,8 +12,16 @@
 // 2. the session is revoked, best effort, while a token still names it (an
 //    unreachable server never blocks a sign-out, auth.md "Sign-out");
 // 3. LOCK: the engine clears the tokens and seals the set in one section.
+//
+// THE PRESSER'S ALONE (SignOutConfirm.md:39-43). Until the revoke has left,
+// another account signed in meanwhile stops it, with nothing sealed and both
+// accounts as they were. Once it has left, the presser's session is ended and
+// the act goes on under them: their set is sealed under their own lock.
 
-import type { DeviceLockEngine, HoldAnswer, HoldFault } from "@/lib/identity/device-lock";
+import type { Outcome } from "@/lib/api/outcome";
+import type { DeviceLockEngine, HoldFault } from "@/lib/identity/device-lock";
+import type { ActPress } from "@/lib/session/act-surface";
+import type { OwnHold } from "@/lib/settings/own-lock";
 
 /**
  * Why the reader is still here (SignOutConfirm.md:27, :29, :31): no answer,
@@ -23,33 +31,47 @@ import type { DeviceLockEngine, HoldAnswer, HoldFault } from "@/lib/identity/dev
  */
 export type LockFault = HoldFault;
 
-/** Whether the reader left: signed out with the set sealed, or still signed in with nothing touched. */
-export type LockedSignOut = { kind: "signedOut" } | { kind: "stayed"; fault: LockFault };
+/**
+ * Whether the reader left: signed out with the set sealed, or still signed in
+ * with nothing touched; `lost` where another account took their place first.
+ */
+export type LockedSignOut = { kind: "signedOut" } | { kind: "stayed"; fault: LockFault } | { kind: "lost" };
 
 export async function signOutKeepingLocked({
-  account,
+  press,
+  hold,
   lock,
   revoke,
   clearTokens,
 }: {
-  account: string;
-  lock: Pick<DeviceLockEngine, "hold" | "lock">;
-  /** The session's own revocation; its failure never stops the sign-out. */
-  revoke: () => Promise<unknown>;
+  press: ActPress;
+  /** The presser's own hold (`lib/settings/own-lock.ts`). */
+  hold: () => Promise<OwnHold>;
+  lock: Pick<DeviceLockEngine, "lock">;
+  /** The session's own revocation, sent as the presser; its failure never stops the sign-out. */
+  revoke: () => Promise<Outcome<unknown>>;
   clearTokens: () => void;
 }): Promise<LockedSignOut> {
-  let held: HoldAnswer;
+  const account = press.by;
+  if (account === null) return { kind: "lost" };
+  let held: OwnHold;
   try {
-    held = await lock.hold(account);
+    held = await hold();
   } catch {
-    return { kind: "stayed", fault: "refused" };
+    return press.still() ? { kind: "stayed", fault: "refused" } : { kind: "lost" };
   }
+  if (held.kind === "lost") return held;
   if (held.kind !== "held") return { kind: "stayed", fault: held.fault };
+  let left = false;
   try {
-    await revoke();
+    await press.run(() => {
+      left = true;
+      return revoke();
+    });
   } catch {
     // best effort, as every sign-out
   }
+  if (!left && !press.still()) return { kind: "lost" };
   let cleared = false;
   try {
     await lock.lock(account, () => {

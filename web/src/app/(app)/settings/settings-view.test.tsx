@@ -1136,7 +1136,7 @@ describe("signing out", () => {
     const { deviceLock } = renderSettings();
     const row = await screen.findByTestId("settings.leaving.forget");
     fireEvent.click(row);
-    await waitFor(() => expect(deviceLock.hold).toHaveBeenCalledWith("acct-1"));
+    await waitFor(() => expect(deviceLock.hold).toHaveBeenCalledWith("acct-1", "access-1"));
     fireEvent.click(row);
     await waitFor(() => expect(deviceLock.discard).toHaveBeenCalledWith("acct-1"));
     // Neither waits in the way: the switch reads its new state at once.

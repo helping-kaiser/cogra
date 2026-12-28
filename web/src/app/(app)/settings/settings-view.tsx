@@ -92,6 +92,7 @@ import { INSTALL_TITLE, InstallHelp } from "./install-help";
 import { SettingsHiddenSheet } from "./settings-hidden-sheet";
 import { SettingsLicenseSheet } from "./settings-license-sheet";
 import { SettingsReadingSheet } from "./settings-reading-sheet";
+import { useOwnFact } from "./own-facts";
 import {
   EMAIL_ROUTES,
   emailDestination,
@@ -193,9 +194,28 @@ export function SettingsView({
   const deletionStatus = useAccountDeletion();
   const refreshDeletion = deletionStatus.refresh;
 
-  const [account, setAccount] = useState<SettingsAccount | null>(null);
-  const [readFailed, setReadFailed] = useState(false);
-  const [forget, setForget] = useState(false);
+  // WHAT THE PAGE READ IS ITS ACCOUNT'S (`own-facts.ts`), and so is what a
+  // press leaves on it: each waits, fails and is retried under its presser
+  // alone (SignOutConfirm.md:41, :43).
+  const [readFailed, setReadFailed] = useOwnFailure<true>();
+  const readAccount = useCallback(async () => {
+    const outcome = await guard.run(() => fetchSettingsAccount(client));
+    return outcome.kind === "success" ? outcome.value : null;
+  }, [client, guard]);
+  const levelRead = useRef(false);
+  const [account, changeAccount] = useOwnFact<SettingsAccount>(readAccount, (by, answer) => {
+    setReadFailed(by, answer === null ? true : null);
+    if (answer === null || levelRead.current) return;
+    // The account's own answer, so a choice made on another device
+    // reads here (Settings.md: it follows the account). A later account's is
+    // read by the tab's own sync (`account-preferences-sync.tsx`).
+    levelRead.current = true;
+    setAccountFilterLevel(answer.preferences?.contentFilteringSeverityLevel ?? null);
+  });
+  /** The don't-remember switch: null until this account's own answer. */
+  const [forget, changeForget] = useOwnFact(
+    useCallback(() => store.isEphemeral().catch(() => false), [store]),
+  );
   // THE PAGE'S ONE SNACKBAR: the page's own confirmations, and the unhide's
   // aftermath with its `Undo` — cleared if the unhide it announced reverts.
   const { snack, notify, dismiss: dismissSnackbar } = useHostSnack();
@@ -214,13 +234,13 @@ export function SettingsView({
     setHiddenOpen(false);
     queueMicrotask(() => hiddenRow.current?.focus());
   }, []);
-  const [revoking, setRevoking] = useState<string | null>(null);
+  const [revoking, setRevoking] = useOwnFailure<string>();
   /** The sessions whose revoke did not go through: each row keeps its line until Retry. */
   const [revokeFailed, setRevokeFailed] = useState<ReadonlySet<string>>(() => new Set());
-  const [elsewhereBusy, setElsewhereBusy] = useState(false);
+  const [elsewhereBusy, setElsewhereBusy] = useOwnFailure<true>();
   // Offline, `That didn't go through.` stands last on the row with Retry
   // (Settings.md:113, round 87 lane G), never the snackbar.
-  const [elsewhereFailed, setElsewhereFailed] = useState(false);
+  const [elsewhereFailed, setElsewhereFailed] = useOwnFailure<true>();
   const [eraseOpen, setEraseOpen] = useState(false);
   // ADD COGRA TO YOUR HOME SCREEN (Settings.md:167-175): how this browser
   // installs the app, and the steps where it installs by hand.
@@ -275,21 +295,6 @@ export function SettingsView({
   /** A press on the page's own rows, whose Retry is the presser's alone (:43). */
   const pressedRow = useActPress();
 
-  useEffect(() => {
-    void guard.run(() => fetchSettingsAccount(client)).then((outcome) => {
-      if (outcome.kind === "success") {
-        setAccount(outcome.value);
-        setReadFailed(false);
-        // The account's own answer, so a choice made on another device
-        // reads here (Settings.md: it follows the account).
-        setAccountFilterLevel(outcome.value.preferences?.contentFilteringSeverityLevel ?? null);
-      } else {
-        setReadFailed(true);
-      }
-    });
-    void store.isEphemeral().then(setForget, () => setForget(false));
-  }, [client, guard, store]);
-
   // The deletion row reads what stands NOW: a link opened in a mail client
   // on another device confirms without this tab hearing of it.
   useEffect(() => {
@@ -299,10 +304,12 @@ export function SettingsView({
   // The subpage's return snackbar, said once — when the fresh read can name
   // it (adjusted during render, React's "adjusting state when a prop
   // changes") — and the `?done=` dropped, so a reload cannot say it again.
+  // It is the word of the account that came back, and no other's.
+  const [returned] = useState(() => tokens.activeAccountId());
   const [noticeSaid, setNoticeSaid] = useState(false);
   if (!noticeSaid && notice !== null && account !== null) {
     setNoticeSaid(true);
-    setSnackbar(noticeMessage(notice, account));
+    if (returned === readingAccount) setSnackbar(noticeMessage(notice, account));
   }
   useEffect(() => {
     if (noticeSaid && notice !== null) router.replace("/settings");
@@ -328,12 +335,13 @@ export function SettingsView({
     });
 
   const onRevoke = async (session: SessionView, index: number) => {
-    if (revoking !== null) return;
+    const press = revoking === null ? pressedRow() : null;
+    if (press === null) return;
     // A Retry asks the same revoke again: its line gives way to Revoke's wait.
     markRevokeFailed(session.id, false);
-    setRevoking(session.id);
-    const outcome = await guard.run(() => revokeSession(client, session.id));
-    setRevoking(null);
+    setRevoking(press.by, session.id);
+    const outcome = await press.run(() => revokeSession(client, session.id));
+    setRevoking(press.by, null);
     if (outcome.kind !== "success") {
       // No answer and an answered refusal alike: the row stays with its own
       // line and Retry, never the snackbar (Settings.md:111).
@@ -341,7 +349,8 @@ export function SettingsView({
       return;
     }
     const remaining = sessions.filter((s) => s.id !== session.id);
-    setAccount((current) => (current === null ? current : { ...current, sessions: remaining }));
+    changeAccount(press.by, (current) => ({ ...current, sessions: remaining }));
+    if (!press.mine()) return;
     setSnackbar(`Signed out of ${sessionLabel(session)}.`);
     // Focus moves to the next row, else the previous.
     const next = remaining[index] ?? remaining[index - 1];
@@ -349,47 +358,68 @@ export function SettingsView({
   };
 
   const onRevokeElsewhere = async () => {
-    if (elsewhereBusy) return;
-    setElsewhereBusy(true);
-    const outcome = await guard.run(() => revokeOtherSessions(client));
-    setElsewhereBusy(false);
+    const press = elsewhereBusy === null ? pressedRow() : null;
+    if (press === null) return;
+    setElsewhereBusy(press.by, true);
+    const outcome = await press.run(() => revokeOtherSessions(client));
+    setElsewhereBusy(press.by, null);
     if (outcome.kind !== "success") {
-      setElsewhereFailed(true);
+      setElsewhereFailed(press.by, true);
       return;
     }
-    setElsewhereFailed(false);
-    setAccount((current) =>
-      current === null
-        ? current
-        : { ...current, sessions: (current.sessions ?? []).filter((s) => s.isCurrent) },
-    );
-    setSnackbar("Signed out everywhere else.");
+    setElsewhereFailed(press.by, null);
+    changeAccount(press.by, (current) => ({
+      ...current,
+      sessions: (current.sessions ?? []).filter((s) => s.isCurrent),
+    }));
+    if (press.mine()) setSnackbar("Signed out everywhere else.");
   };
 
   // --------------------------------------------------------- default license
 
   const currentLicense: License = account?.preferences?.defaultLicense ?? PUBLIC_DOMAIN;
 
+  /**
+   * Each account's saves on their way: the latest press, whose result alone is
+   * laid, and the default the server is known to hold, which a failure puts
+   * back (undefined where the page had not read it).
+   */
+  const licenseSaves = useRef(
+    new Map<string | null, { latest: ActPress; out: number; held: License | null | undefined }>(),
+  );
+
   const saveLicense = async (license: License, press: ActPress | null) => {
-    if (account === null || press === null) return;
-    const before = account;
+    if (press === null) return;
+    const lay = (defaultLicense: License | null) =>
+      changeAccount(press.by, (current) => ({
+        ...current,
+        preferences: {
+          contentFilteringSeverityLevel: current.preferences?.contentFilteringSeverityLevel ?? null,
+          defaultLicense: defaultLicense === null ? null : { ...defaultLicense },
+        },
+      }));
+    const before = licenseSaves.current.get(press.by);
+    const saves =
+      before !== undefined && before.out > 0
+        ? before
+        : { latest: press, out: 0, held: account === null ? undefined : (account.preferences?.defaultLicense ?? null) };
+    saves.latest = press;
+    saves.out += 1;
+    licenseSaves.current.set(press.by, saves);
     // A read-side comfort, saved optimistically (seam 044 K4.1): the row reads
     // the new default at once, and a failure reverts it and says so.
-    setAccount({
-      ...account,
-      preferences: {
-        contentFilteringSeverityLevel: account.preferences?.contentFilteringSeverityLevel ?? null,
-        defaultLicense: { ...license },
-      },
-    });
+    lay(license);
     setLicenseFailed(press.by, null);
     const outcome = await press.run(() => setDefaultLicense(client, license));
-    if (outcome.kind !== "success") {
-      setAccount((current) =>
-        current?.id === before.id ? { ...current, preferences: before.preferences } : current,
-      );
-      setLicenseFailed(press.by, license);
+    saves.out -= 1;
+    if (outcome.kind === "success") saves.held = license;
+    if (saves.latest !== press) return;
+    if (outcome.kind === "success") {
+      lay(license);
+      return;
     }
+    if (saves.held !== undefined) lay(saves.held);
+    setLicenseFailed(press.by, license);
   };
 
   // ------------------------------------------------------- sensitive content
@@ -443,48 +473,52 @@ export function SettingsView({
     [],
   );
   /** The switch went back on a refused lock; its row says so until its next press (Settings.md:183). */
-  const [forgetRefused, setForgetRefused] = useState(false);
+  const [forgetRefused, setForgetRefused] = useOwnFailure<true>();
 
   const onForget = async () => {
-    const press = ++forgetPress.current;
+    // The account's own choice is still being read: there is nothing to turn.
+    const press = forget === null ? null : pressedRow();
+    if (press === null || press.by === null) return;
+    const turn = ++forgetPress.current;
     const next = !forget;
-    setForget(next);
-    setForgetRefused(false);
+    changeForget(press.by, () => next);
+    setForgetRefused(press.by, null);
     try {
+      // The store writes to the account active at the call, just checked.
       await store.setEphemeral(next);
     } catch {
-      setForget(!next);
+      changeForget(press.by, () => !next);
       return;
     }
     // The switch flips with no dialog and never waits on the network
     // (Settings.md:181): the lock follows behind — obtained when on, asked for
     // again at the next start when no answer came (auth.md "Device lock"),
-    // discarded when off (sign-out-custody §3.4).
-    const account = tokens.activeAccountId();
-    if (account === null) return;
+    // discarded when off (sign-out-custody §3.4). It is the presser's lock or
+    // none (SignOutConfirm.md:39-43).
+    if (!press.mine()) return;
     try {
       if (!next) {
-        await lock.discard(account);
+        await lock.discard(press.by);
         return;
       }
-      const answer = await lock.hold(account);
-      if (answer.kind === "held" || answer.fault === "noAnswer") return;
+      const answer = await holdOwnLock(press, { lock, client, guard, tokens });
+      if (answer.kind !== "notHeld" || answer.fault === "noAnswer") return;
     } catch {
       // the next start retries the hold; a stale server half opens nothing
       return;
     }
     // REFUSED (Settings.md:183): the switch goes back, unless the reader has
     // moved on since (`forgetPress`) or another account is the active one.
-    if (press !== forgetPress.current || tokens.activeAccountId() !== account) return;
-    setForget(false);
-    setForgetRefused(true);
+    if (turn !== forgetPress.current || !press.mine()) return;
+    changeForget(press.by, () => false);
+    setForgetRefused(press.by, true);
     try {
       await store.setEphemeral(false);
     } catch {
       // Still flagged, so the switch reads on.
-      if (press !== forgetPress.current) return;
-      setForget(true);
-      setForgetRefused(false);
+      if (turn !== forgetPress.current) return;
+      changeForget(press.by, () => true);
+      setForgetRefused(press.by, null);
     }
   };
 
@@ -551,7 +585,7 @@ export function SettingsView({
         />
       </div>
       <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
-        {readFailed && account === null && <TransportError testId="settings-read-failed" />}
+        {readFailed !== null && account === null && <TransportError testId="settings-read-failed" />}
 
         <SettingsGroup bare label="Theme" node={node("theme")}>
           <div>
@@ -802,7 +836,7 @@ export function SettingsView({
               }}
             />
           ))}
-          {elsewhereFailed ? (
+          {elsewhereFailed !== null ? (
             // While the line stands its Retry is the row's one act, as a
             // session's failed Revoke reads (Settings.md:113).
             <SettingsRow
@@ -811,7 +845,7 @@ export function SettingsView({
               statusTone="error"
               inert
               trailing={
-                <InlineAction size="sm" busy={elsewhereBusy} onClick={() => void onRevokeElsewhere()} testId="settings-elsewhere-retry">
+                <InlineAction size="sm" busy={elsewhereBusy !== null} onClick={() => void onRevokeElsewhere()} testId="settings-elsewhere-retry">
                   Retry
                 </InlineAction>
               }
@@ -821,7 +855,7 @@ export function SettingsView({
             <SettingsRow
               action
               label="Sign out everywhere else"
-              busy={elsewhereBusy}
+              busy={elsewhereBusy !== null}
               onOpen={() => void onRevokeElsewhere()}
               node={node("sessions.elsewhere")}
             />
@@ -904,14 +938,14 @@ export function SettingsView({
           {/* Refused, the row stays a switch the reader can press again; the
               board's is inert only because it is a drawn copy. */}
           <SettingsRow
-            checked={forget}
+            checked={forget === true}
             label="Don't remember this account on this device"
             status={
-              forgetRefused
+              forgetRefused !== null
                 ? NOT_A_RETRY_LIMIT_LINE
                 : "Your key, your draft, any kept picks and what you've seen are cleared from this browser when you sign out."
             }
-            statusTone={forgetRefused ? "error" : "quiet"}
+            statusTone={forgetRefused !== null ? "error" : "quiet"}
             onOpen={() => void onForget()}
             node={node("leaving.forget")}
           />
