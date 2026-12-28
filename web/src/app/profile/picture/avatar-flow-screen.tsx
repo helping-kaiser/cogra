@@ -28,6 +28,8 @@
 // `profile-change.ts` stops a change whose account is no longer active before
 // it runs, and this flow checks again before each of its legs — the prepare
 // and the signing — and that the picture went up under that same account.
+// THE PICTURE IS THE ACCOUNT'S THE FLOW WAS OPENED AS: only while that one is
+// active does it go up, and only that one's press is taken.
 //
 // RETRY ASKS THE SAME SIGNING AGAIN (SealSigning.md:31). The screen remembers
 // the change it signed until that one is taken, or nothing of it can land: a
@@ -47,7 +49,7 @@
 // on `Sign the change` nothing is aborted; neither the seal's step back to the
 // crop nor `Restore the key` on the key-absent notice aborts anything.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -66,6 +68,7 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
+  PICTURE_NOT_UP,
   uploadEncodedPicture,
   type EncodedPicture,
   type PictureUpload,
@@ -150,22 +153,49 @@ export function AvatarFlowScreen({
   // of theirs, so only a member's read holds.
   const applicant = useReaderIsApplicant();
   const changeSigning = useProfileChange()?.kind === "signing";
-  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  // THE PICTURE IS THE ACCOUNT'S THE FLOW WAS OPENED AS (auth.md "Multi-account
+  // device custody"), taken before its first read goes out. The hold's owner
+  // is what is asked, never whether it stayed: the owner back again goes on
+  // with its own picture. What was asked meanwhile is another matter: each
+  // read, upload and press has a hold of its own, and one the account changed
+  // under is used for nothing.
+  const opened = useRef<AccountHold | null>(null);
+  useEffect(() => {
+    if (signedIn && opened.current === null) opened.current = holdAccount();
+  }, [signedIn]);
+  useEffect(
+    () => () => {
+      opened.current?.release();
+      opened.current = null;
+    },
+    [],
+  );
+  const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
+  /** Where the opener's profile stands; no answer where another account was active for any of it. */
+  const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
+    const account = holdAccount();
+    const unread = { kind: "failed", cause: new Error("the profile is another account's") } as const;
+    try {
+      if (account.owner !== opened.current?.owner) return unread;
+      const outcome = await guard.run(() => fetchMyProfileStanding(client));
+      return account.still() ? outcome : unread;
+    } finally {
+      account.release();
+    }
+  }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
   const settlingHeld = settling.held || changeSigning;
   useEffect(() => {
     if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
-    void guard
-      .run(() => fetchMyProfileStanding(client))
-      .then((outcome) => {
-        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
-      });
+    void readStanding().then((outcome) => {
+      if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, applicant, changeSigning, holdSettling]);
 
   const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
@@ -235,15 +265,18 @@ export function AvatarFlowScreen({
   useEffect(() => {
     if (!signedIn || heldFile === null) return;
     let cancelled = false;
+    const account = holdAccount();
     void guard
       .run(() => fetchMyProfile(client))
       .then((outcome) => {
-        if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
+        // Read over a change of the account it is nobody's: the press reads it again.
+        if (cancelled || !account.still() || outcome.kind !== "success" || outcome.value === null) return;
         profileNode.current = outcome.value.id;
         setName(outcome.value.displayName.value ?? outcome.value.handle);
         setHandle(outcome.value.handle);
         setCurrentAvatar(outcome.value.avatar?.url ?? null);
-      });
+      })
+      .finally(() => account.release());
     return () => {
       cancelled = true;
     };
@@ -263,9 +296,17 @@ export function AvatarFlowScreen({
   const startUpload = (bytes: EncodedPicture) => {
     if (upload.current !== null) abortUnlessPressed(upload.current);
     const abort = new AbortController();
+    // The opener's alone, from its first byte to its answer: the asset is
+    // whoever's session sent it. A hold of the upload's own, since a pressed
+    // one outlives the screen.
+    const opener = openersTurn();
+    const account = holdAccount();
+    const theirs = () => opener && account.still();
     const mine: Upload = {
-      by: tokenStore.activeAccountId(),
-      answer: uploadEncodedPicture(client, guard, bytes, abort.signal),
+      by: opened.current?.owner ?? null,
+      answer: uploadEncodedPicture(client, guard, bytes, abort.signal, theirs)
+        .then((answer) => (theirs() ? answer : PICTURE_NOT_UP))
+        .finally(() => account.release()),
       abort,
       pressed: false,
     };
@@ -486,6 +527,8 @@ export function AvatarFlowScreen({
         if (!ownersStill()) return { kind: "offline" };
       }
       const prepared = await guard.run(() => prepareAvatarChange(client, answer.selection));
+      // Answered to another account, whatever it says: none of it is this change's.
+      if (!ownersStill()) return { kind: "offline" };
       if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
         // The last change is still in flight, or the server says otherwise
         // (AvatarSeal.md:83, :89): never the bug notice for a change that settles.
@@ -498,7 +541,6 @@ export function AvatarFlowScreen({
       // An INTERNAL is an answer: the not-through line, never the
       // unreachable one (NetworkError.md:13).
       if (prepared.kind === "failed") return unansweredBy(prepared);
-      if (!ownersStill()) return { kind: "offline" };
       // One profile update on this device's own profile, its payload held to
       // the avatar this device uploaded and no other field.
       const expected = expectation([profileUpdate(avatarExpectation(node, answer.selection, answer.ledger))]);
