@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.NameInText
 import com.cogra.core.designsystem.StancePadField
 import com.cogra.core.designsystem.StancePoint
@@ -50,9 +51,14 @@ import com.cogra.core.designsystem.v2.atom.HelpDot
 import com.cogra.core.designsystem.v2.atom.InlineAction
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
 import com.cogra.core.designsystem.v2.atom.SummaryRow
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
+import com.cogra.core.designsystem.v2.atom.actsCountReading
 import com.cogra.core.designsystem.v2.atom.actsTotal
 import com.cogra.core.designsystem.v2.compose.HelpTopic
 import com.cogra.core.designsystem.v2.compose.UploadGateFailedLine
@@ -70,10 +76,10 @@ import com.cogra.feature.content.tagsCountWords
 import com.cogra.feature.content.wizard.AssetUpload
 import com.cogra.feature.content.wizard.SealBugNotice
 import com.cogra.feature.content.wizard.SealBugTags
-import com.cogra.feature.content.wizard.WRITE_RULE_TITLE
-import com.cogra.feature.content.wizard.actsCountReading
+import com.cogra.feature.content.wizard.SealFaultFoot
 import com.cogra.feature.content.wizard.sealLabel
 import com.cogra.feature.content.wizard.uploadsLimited
+import com.cogra.core.designsystem.R as DesignR
 
 /**
  * `ReplySeal` — every act the reply signs, with its cost, before a
@@ -221,13 +227,7 @@ internal fun ColumnScope.ReplySealActions(
                 testTag = "reply_seal_uploading",
             )
         }
-        CograButton(
-            text = "Sign comment",
-            onClick = onSign,
-            enabled = state.canSign,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "reply_sign",
-        )
+        ReplyCommit(state, onSign)
         CograButton(
             text = "Back",
             onClick = onBack,
@@ -236,6 +236,42 @@ internal fun ColumnScope.ReplySealActions(
             testTag = "reply_seal_back",
         )
     }
+}
+
+/** Sign comment, or in its place the fault line and Retry, Back under either (ReplySeal.md:19). */
+@Composable
+private fun ReplyCommit(state: ReplyWizardState, onSign: () -> Unit) {
+    val faultLine = state.sealFaultLine()
+    if (faultLine != null) {
+        SealFaultFoot(
+            line = faultLine,
+            onRetry = onSign,
+            lineTag = "reply_seal_fault",
+            retryTag = "reply_retry",
+            retryEnabled = state.canSign,
+        )
+    } else {
+        // Nothing was signed, and trying again now cannot help: the line stands and
+        // the commit keeps its word (copy-voice, *Faults by code*, RATE_LIMITED).
+        if (state.limited) {
+            ErrorLine(DesignR.string.limit_reached_for_now, testTag = "reply_seal_limited")
+        }
+        CograButton(
+            text = "Sign comment",
+            onClick = onSign,
+            enabled = state.canSign,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "reply_sign",
+        )
+    }
+}
+
+/** Why the last signing did not go through: an answered no, or no answer (NetworkError.md:5, :7, :43). */
+private fun ReplyWizardState.sealFaultLine(): String? = when {
+    notThrough -> SEAL_NOT_THROUGH_LINE
+    unverifiedEmail -> SEAL_VERIFY_EMAIL_LINE
+    transportFailed || signingFailed -> SEAL_OFFLINE_LINE
+    else -> null
 }
 
 /**

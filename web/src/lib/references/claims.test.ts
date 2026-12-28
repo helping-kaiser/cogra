@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { referenceDrafts, unaddressableClaims, type ReferenceClaimNode } from "./claims";
+import { referenceDrafts, type ReferenceClaimNode } from "./claims";
 
 const typedClaim: ReferenceClaimNode = {
   targetId: "l1-record-1",
@@ -58,12 +58,5 @@ describe("referenceDrafts", () => {
       target: { __typename: "User", handle: "ada" },
     };
     expect(referenceDrafts([idless])).toEqual([]);
-  });
-});
-
-describe("unaddressableClaims", () => {
-  it("counts the claims the editable section cannot stage", () => {
-    expect(unaddressableClaims([typedClaim, untypedClaim])).toBe(1);
-    expect(unaddressableClaims([typedClaim])).toBe(0);
   });
 });

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cogra.core.designsystem.AttachmentReadout
 import com.cogra.core.designsystem.EMPTY_PICK_LABEL
+import com.cogra.core.designsystem.ErrorLine
 import com.cogra.core.designsystem.StancePoint
 import com.cogra.core.designsystem.bundleReadout
 import com.cogra.core.designsystem.pair
@@ -53,9 +54,15 @@ import com.cogra.core.designsystem.v2.atom.InlineSize
 import com.cogra.core.designsystem.v2.atom.NoticeLine
 import com.cogra.core.designsystem.v2.atom.NoticePanel
 import com.cogra.core.designsystem.v2.atom.QuietNote
+import com.cogra.core.designsystem.v2.atom.SEAL_NOT_THROUGH_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_OFFLINE_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_SLOW_LINE
+import com.cogra.core.designsystem.v2.atom.SEAL_VERIFY_EMAIL_LINE
 import com.cogra.core.designsystem.v2.atom.SLOW_SIGNING_MS
 import com.cogra.core.designsystem.v2.atom.SettingRow
 import com.cogra.core.designsystem.v2.atom.SheetTitle
+import com.cogra.core.designsystem.v2.atom.WRITE_RULE_TITLE
+import com.cogra.core.designsystem.v2.atom.actsCountReading
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.core.designsystem.v2.atom.rememberWaitedPast
 import com.cogra.core.designsystem.v2.compose.AttributionTiers
@@ -84,6 +91,7 @@ import com.cogra.feature.content.SealTagsFold
 import com.cogra.feature.content.manageTagsLabel
 import com.cogra.feature.content.stagedName
 import com.cogra.feature.content.tagsCountWords
+import com.cogra.core.designsystem.R as DesignR
 
 /**
  * `ComposeSeal` — every act with its cost, before a single signature
@@ -175,7 +183,10 @@ private fun SealFoot(state: ComposeWizardState, participle: Boolean, actions: Se
         state.keyAbsent -> KeyAbsentFoot(actions)
         fault == SealFault.WriteRule -> WriteRuleFoot(actions)
         fault == SealFault.Bug -> BugFoot(actions)
-        fault == SealFault.Offline -> OfflineFoot(actions)
+        fault == SealFault.Offline -> UnsentFoot(SEAL_OFFLINE_LINE, "wizard_seal_offline", actions)
+        fault == SealFault.NotThrough -> UnsentFoot(SEAL_NOT_THROUGH_LINE, "wizard_seal_not_through", actions)
+        fault == SealFault.UnverifiedEmail ->
+            UnsentFoot(SEAL_VERIFY_EMAIL_LINE, "wizard_seal_unverified_email", actions)
         else -> RestingFoot(state, participle, actions)
     }
 }
@@ -230,25 +241,10 @@ private fun BugFoot(actions: SealActions) {
     )
 }
 
-/** No answer reached the seal: `TransportError`'s line over an outlined Retry and the same way back. */
+/** No answer, or an answered no: `TransportError`'s line over an outlined Retry and the same way back. */
 @Composable
-private fun OfflineFoot(actions: SealActions) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-        Text(
-            text = SEAL_OFFLINE_LINE,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier
-                .testTag("wizard_seal_offline")
-                .semantics { liveRegion = LiveRegionMode.Assertive },
-        )
-        CograButton(
-            text = "Retry",
-            onClick = actions.onSign,
-            kind = ButtonKind.Outlined,
-            modifier = Modifier.fillMaxWidth(),
-            testTag = "wizard_retry",
-        )
+private fun UnsentFoot(line: String, lineTag: String, actions: SealActions) {
+    SealFaultFoot(line, onRetry = actions.onSign, lineTag = lineTag, retryTag = "wizard_retry") {
         WideText("Back", actions.onBack, "wizard_seal_back")
     }
 }
@@ -258,6 +254,11 @@ private fun OfflineFoot(actions: SealActions) {
 private fun RestingFoot(state: ComposeWizardState, participle: Boolean, actions: SealActions) {
     UploadGate(state, actions.onRetryUploads)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
+        // Nothing was signed, and trying again now cannot help: the line stands and
+        // the commit keeps its word (copy-voice, *Faults by code*, RATE_LIMITED).
+        if (state.fault == SealFault.Limited) {
+            ErrorLine(DesignR.string.limit_reached_for_now, testTag = "wizard_seal_limited")
+        }
         CograButton(
             text = if (participle) "Signing and publishing…" else "Sign and publish",
             // Inert from the press and never dimmed: it refuses a second
@@ -562,15 +563,6 @@ private fun ActsTotal(acts: Int, slow: Boolean) {
         }
     }
 }
-
-/**
- * THE COUNT IS SEEN BARE AND HEARD WHOLE (jakob's ruling 2026-09-14, design
- * backlog item 73; `ActsCard.jsx`): the digit is what the board draws, and its
- * node answers with the whole reading — this platform's `SR_ONLY`. The noun
- * comes from the row, never from its label.
- */
-internal fun actsCountReading(count: Int, noun: String): String =
-    if (count == 1) "$count $noun" else "$count ${noun}s"
 
 @Composable
 private fun ActsCount(count: Int, noun: String) {

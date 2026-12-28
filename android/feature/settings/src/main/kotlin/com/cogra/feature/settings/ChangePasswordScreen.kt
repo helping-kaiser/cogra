@@ -28,6 +28,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.MAX_PASSWORD_LENGTH
 import com.cogra.domain.MIN_PASSWORD_LENGTH
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -133,7 +134,7 @@ class ChangePasswordViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val outcome = account.changePassword(s.current, s.newPassword)
+            val outcome = account.changePassword(s.current, s.newPassword).faultAsAnswer()
             _state.update {
                 when {
                     outcome is Outcome.Success -> it.copy(inFlight = false, done = true)
@@ -146,7 +147,7 @@ class ChangePasswordViewModel @Inject constructor(
                         it.copy(inFlight = false, newError = R.string.password_breached)
                     outcome.refusedWith(ErrorCode.RATE_LIMITED) ->
                         it.copy(inFlight = false, fault = R.string.rate_limited)
-                    else -> it.copy(inFlight = false, fault = R.string.settings_save_failed)
+                    else -> it.copy(inFlight = false, fault = R.string.settings_not_through)
                 }
             }
         }

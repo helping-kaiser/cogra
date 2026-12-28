@@ -12,16 +12,15 @@ const DOORS = [
 
 /**
  * The line's three links, checked to be the drawn ones. `node` is the line's
- * registered name; null stands for a screen whose copy of it has none.
+ * registered name.
  */
-export function theLegalDoors(node: string | null): HTMLElement[] {
-  const line = node === null ? screen.getByRole("link", { name: "Imprint" }).parentElement! : screen.getByTestId(node);
+export function theLegalDoors(node: string): HTMLElement[] {
+  const line = screen.getByTestId(node);
   const doors = within(line).getAllByRole("link");
   expect(doors.map((door) => door.textContent)).toEqual(DOORS.map(({ words }) => words));
   expect(doors.map((door) => door.getAttribute("data-testid"))).toEqual(
-    DOORS.map(({ door }) => (node === null ? null : `${node}.${door}`)),
+    DOORS.map(({ door }) => `${node}.${door}`),
   );
-  expect(line.getAttribute("data-testid")).toBe(node);
   return doors;
 }
 

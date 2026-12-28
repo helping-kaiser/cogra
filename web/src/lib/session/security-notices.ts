@@ -26,6 +26,12 @@
 //   it was, and shows only while that account is the active one — the same binding as the reuse notice (auth.md "Multi-account
 //   device custody"), so another account signing in here is never told its
 //   lock was lost.
+//
+// AFTER `Got it` ON THE DEAD LOCK ONE FACT STAYS, that this account's key went
+// with its lock here (FeedLockLost.md:41, YourKeyAbsent.md:31). It is kept for an
+// account with a backup too, so `Your key` says the key is gone only where the
+// server holds none. It is under `cogra.keyGone.<account>`, bound and forgotten
+// as the notices are.
 
 import { safeStorage, type SafeStorage } from "@/lib/safe-storage";
 import { tokenStore, type TokenStore } from "./token-store";
@@ -46,16 +52,21 @@ export type SecurityNotices = {
   lockLost(): boolean;
   /** Holds the dead lock's notice for `account`, the account whose lock it was. */
   postLockLost(account: string): void;
-  /** `Got it`: removes the active account's dead-lock notice. */
+  /** `Got it`: removes the active account's dead-lock notice and keeps that its key went with the lock. */
   dismissLockLost(): void;
+  /** Whether the active account's key went with a dead lock here, its notice put away or not; a backup may still hold it. */
+  keyGone(): boolean;
   subscribe(listener: () => void): () => void;
 };
 
 const PREFIX = "cogra.securityNotice.";
 const LOCK_LOST_PREFIX = "cogra.lockLostNotice.";
+const KEY_GONE_PREFIX = "cogra.keyGone.";
+const PREFIXES = [PREFIX, LOCK_LOST_PREFIX, KEY_GONE_PREFIX];
 
 const keyOf = (account: string) => `${PREFIX}${account}`;
 const lockLostKeyOf = (account: string) => `${LOCK_LOST_PREFIX}${account}`;
+const keyGoneKeyOf = (account: string) => `${KEY_GONE_PREFIX}${account}`;
 
 export function createSecurityNotices({
   storage = safeStorage(),
@@ -88,6 +99,7 @@ export function createSecurityNotices({
     forget(account) {
       storage.removeItem(keyOf(account));
       storage.removeItem(lockLostKeyOf(account));
+      storage.removeItem(keyGoneKeyOf(account));
       notify();
     },
     lockLost() {
@@ -100,17 +112,25 @@ export function createSecurityNotices({
     },
     dismissLockLost() {
       const account = accounts.activeAccountId();
-      if (account !== null) storage.removeItem(lockLostKeyOf(account));
+      if (account !== null) {
+        // The fact first: a tab that dies between the two still knows it.
+        storage.setItem(keyGoneKeyOf(account), "1");
+        storage.removeItem(lockLostKeyOf(account));
+      }
       notify();
+    },
+    keyGone() {
+      const account = accounts.activeAccountId();
+      if (account === null) return false;
+      return storage.getItem(keyGoneKeyOf(account)) !== null || storage.getItem(lockLostKeyOf(account)) !== null;
     },
     subscribe(listener) {
       listeners.add(listener);
       const unsubscribeAccounts = accounts.subscribe(listener);
       // Fires only in the OTHER tabs; a null key is a wholesale clear.
       const onStorage = (event: StorageEvent) => {
-        if (event.key === null || event.key.startsWith(PREFIX) || event.key.startsWith(LOCK_LOST_PREFIX)) {
-          listener();
-        }
+        const { key } = event;
+        if (key === null || PREFIXES.some((prefix) => key.startsWith(prefix))) listener();
       };
       if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
       return () => {

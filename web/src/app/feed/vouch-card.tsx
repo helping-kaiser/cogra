@@ -34,7 +34,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { dismissVouchBack, fetchMe, type MeUser } from "@/lib/api/auth-api";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { MonogramAvatar } from "@/lib/ui/actor-chip";
+import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { nameInText } from "@/lib/ui/names";
 import { StanceControl } from "@/lib/ui/stance-control";
@@ -106,7 +106,8 @@ export function VouchCard({
         <MonogramAvatar
           name={voucher.name}
           src={voucher.avatarUrl}
-          size="lg"
+          size={64}
+          tier="lg"
           node={part(NODE, "avatar")}
         />
         {/* A card's title and body wrap at their spaces; the handle is one

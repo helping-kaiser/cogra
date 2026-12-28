@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -103,7 +104,7 @@ class EmptySignConfirmTest {
     fun inFlightTheActReadsSettingAndTheWaysOutWaitWithoutDimming() {
         compose.mainClock.autoAdvance = false
         show(EmptySignPrompt(working = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS + 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS + 50)
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Setting…").assertIsEnabled()
             .performClick()
         compose.onNodeWithTag("${TAG}_empty_sign_keep").assertIsEnabled().performClick()
@@ -115,7 +116,7 @@ class EmptySignConfirmTest {
     fun aSigningAnsweredWithin200msNeverReadsSetting() {
         compose.mainClock.autoAdvance = false
         show(EmptySignPrompt(working = true))
-        compose.mainClock.advanceTimeBy(SETTING_AFTER_MS - 50)
+        compose.mainClock.advanceTimeBy(PARTICIPLE_DELAY_MS - 50)
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Set it anyway")
     }
 
@@ -125,6 +126,14 @@ class EmptySignConfirmTest {
         compose.onNodeWithTag("${TAG}_empty_sign_failed").assertTextEquals("That didn't send. Try again.")
         compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Retry").performClick()
         assertThat(confirmed).isEqualTo(1)
+    }
+
+    // EmptySignConfirm.md:37.
+    @Test
+    fun aRefusedEmptySignSaysItDidNotGoThrough() {
+        show(EmptySignPrompt(failed = true, refused = true))
+        compose.onNodeWithTag("${TAG}_empty_sign_failed").assertTextEquals("That didn't go through. Try again.")
+        compose.onNodeWithTag("${TAG}_empty_sign_confirm").assertTextEquals("Retry")
     }
 
     // EmptySignConfirm.md:39 (jakob 2026-12-15): the write rule's no — the olive band

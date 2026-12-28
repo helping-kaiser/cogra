@@ -55,3 +55,11 @@ WHEN press system Back -> the screen the header's back arrow links to opens, exa
 ALWAYS Restore the key stands disabled with no line above it and its spoken description reads Waiting for your recovery code GIVEN Recovery code is empty
 
 WHEN the first character is typed in Recovery code -> Restore the key wakes AND its spoken description Waiting for your recovery code goes
+
+WHEN press Restore the key GIVEN the account has no backup on the server -> the field keeps what was typed AND the line There's no backup on the server to open. stands above Restore the key AND NEVER anything is restored (jakob 2026-12-23, answers 137, 5)
+
+WHEN the restore is refused by its rate limit -> the field keeps what was typed AND the line Too many tries. Wait a little, then try again. stands above Restore the key AND NEVER Retry appears (jakob 2026-12-23, answers 137, 6)
+
+WHEN press Restore the key GIVEN Don't remember this account on this device is ticked -> the device lock is asked for first AND the restore runs only once the lock is held AND any answer that is not a held lock, a limit, another refusal or no answer at all, restores nothing, keeps the field as typed and puts the line Limit reached for now. Try again in a little while. above Restore the key AND NEVER Retry appears (jakob 2026-12-23, answers 137, 7)
+
+WHEN the device's own storage fails while the lock is taken GIVEN Don't remember this account on this device is ticked -> nothing is restored AND the field keeps what was typed AND the line That didn't go through. Try again. stands above Restore the key, the fault being the device's and not the lock's answer, AND Restore the key stays, the retry (jakob 2026-12-23, answers 137, 7)

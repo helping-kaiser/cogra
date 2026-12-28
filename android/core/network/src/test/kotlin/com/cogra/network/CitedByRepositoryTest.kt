@@ -6,57 +6,26 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.references.CitingKind
 import com.cogra.domain.references.CitingView
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
 import com.cogra.domain.stance.StancePair
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.CitedByRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import javax.inject.Provider
 
 class CitedByRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = CitedByRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = CitedByRepositoryImpl(api.client, api.guard())
 
     private fun quoted(value: String?): String = if (value == null) "null" else "\"$value\""
 
@@ -86,7 +55,7 @@ class CitedByRepositoryTest {
 
     @Test
     fun theSetIsReadWholeAcrossPagesAndFoldedNewestFirst() = runTest {
-        enqueue(
+        api.enqueue(
             page(
                 listOf(
                     record("r1", "sol", "p1", 0.4, 0.2, 1, post("p1", "Salt maps")),
@@ -97,7 +66,7 @@ class CitedByRepositoryTest {
         )
         // The revision lands on the second page: one row, at the bundle's net,
         // and the newest act moves it to the top.
-        enqueue(page(listOf(record("r3", "sol", "p1", 0.3, 0.3, 3, post("p1", "Salt maps"))), next = null))
+        api.enqueue(page(listOf(record("r3", "sol", "p1", 0.3, 0.3, 3, post("p1", "Salt maps"))), next = null))
 
         val rows = (repo().citedBy("n1") as Outcome.Success).value
 
@@ -108,16 +77,16 @@ class CitedByRepositoryTest {
         )
         // A citing comment opens the thread on the post it answers (CitedBy.md:15).
         assertThat(rows[1].target).isEqualTo(CitingView(CitingKind.COMMENT, "The wax-stick ones", opensPost = "p9"))
-        val first = server.takeRequest().body.readUtf8()
+        val first = api.server.takeRequest().body.readUtf8()
         assertThat(first).containsMatch("terminal:\\s*\\\$id")
         assertThat(first).containsMatch("family:\\s*REFERENCE")
-        assertThat(server.takeRequest().body.readUtf8()).containsMatch("\"after\"\\s*:\\s*\"k1\"")
+        assertThat(api.server.takeRequest().body.readUtf8()).containsMatch("\"after\"\\s*:\\s*\"k1\"")
     }
 
     @Test
     fun aRemovedCitingPostKeepsItsRowUnderItsMark() = runTest {
         val removed = post("p1", "Salt maps", removedBy = "AUTHOR")
-        enqueue(page(listOf(record("r1", "sol", "p1", 0.4, 0.2, 1, removed)), null))
+        api.enqueue(page(listOf(record("r1", "sol", "p1", 0.4, 0.2, 1, removed)), null))
 
         val row = (repo().citedBy("n1") as Outcome.Success).value.single()
 
@@ -128,7 +97,7 @@ class CitedByRepositoryTest {
 
     @Test
     fun aCommentNestedDeeperKeepsItsRowWithNoDestination() = runTest {
-        enqueue(page(listOf(record("r1", "sol", "c2", 0.4, 0.2, 1, comment("c2", "Deeper", null))), null))
+        api.enqueue(page(listOf(record("r1", "sol", "c2", 0.4, 0.2, 1, comment("c2", "Deeper", null))), null))
 
         val row = (repo().citedBy("n1") as Outcome.Success).value.single()
 
@@ -137,7 +106,7 @@ class CitedByRepositoryTest {
 
     @Test
     fun nothingCitingIsAnEmptyList() = runTest {
-        enqueue(page(emptyList(), null))
+        api.enqueue(page(emptyList(), null))
         assertThat((repo().citedBy("n1") as Outcome.Success).value).isEmpty()
     }
 }

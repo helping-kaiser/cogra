@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::WireRig;
+use rig::{WireRig, payload_codes};
 
 const CREATE_INVITE_LINK: &str = "mutation($input: CreateInviteLinkInput!) {
     createInviteLink(input: $input) { inviteLink { id } userErrors { code } }
@@ -253,15 +253,6 @@ async fn approve(rig: &WireRig, token: &str, application: &str) -> Value {
         .clone()
 }
 
-fn codes(payload: &Value) -> Vec<String> {
-    payload["userErrors"]
-        .as_array()
-        .expect("userErrors")
-        .iter()
-        .map(|e| e["code"].as_str().expect("code").to_string())
-        .collect()
-}
-
 async fn open_rows_with(rig: &WireRig, account: Uuid, approver: Uuid) -> i64 {
     sqlx::query_scalar(
         "SELECT COUNT(*) FROM auth_applications
@@ -372,7 +363,11 @@ async fn ask_link_of_a_landed_member_reads_landed(pool: PgPool) {
         );
     }
     let refused = stage(&rig, &kel.token, &noa.ask_link).await;
-    assert_eq!(codes(&refused), vec!["ASK_LINK_UNUSABLE"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["ASK_LINK_UNUSABLE"],
+        "{refused}"
+    );
     assert!(refused["application"].is_null());
 }
 
@@ -449,7 +444,11 @@ async fn stage_applicant_refuses_an_unknown_ask_link(pool: PgPool) {
     let rig = unlimited(pool);
     let kel = member(&rig, "kel").await;
     let refused = stage(&rig, &kel.token, &Uuid::new_v4().to_string()).await;
-    assert_eq!(codes(&refused), vec!["ASK_LINK_UNUSABLE"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["ASK_LINK_UNUSABLE"],
+        "{refused}"
+    );
     assert!(refused["application"].is_null());
     assert!(queue(&rig, &kel.token).await.is_empty());
 }
@@ -471,7 +470,11 @@ async fn stage_applicant_refuses_a_landed_asker(pool: PgPool) {
             .expect("lands")
     );
     let refused = stage(&rig, &kel.token, &noa.ask_link).await;
-    assert_eq!(codes(&refused), vec!["ASK_LINK_UNUSABLE"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["ASK_LINK_UNUSABLE"],
+        "{refused}"
+    );
     assert_eq!(open_rows_with(&rig, noa.id, kel.id).await, 0);
 }
 
@@ -489,11 +492,15 @@ async fn stage_applicant_refuses_an_asker_already_in_my_queue(pool: PgPool) {
     let noa = applicant(&rig, &mira, "noa").await;
     staged(&rig, &kel.token, &noa.ask_link).await;
     let refused = stage(&rig, &kel.token, &noa.ask_link).await;
-    assert_eq!(codes(&refused), vec!["ASK_LINK_UNUSABLE"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["ASK_LINK_UNUSABLE"],
+        "{refused}"
+    );
     assert_eq!(open_rows_with(&rig, noa.id, kel.id).await, 1);
     let issuer = stage(&rig, &mira.token, &noa.ask_link).await;
     assert_eq!(
-        codes(&issuer),
+        payload_codes(&issuer),
         vec!["ASK_LINK_UNUSABLE"],
         "the registration path's issuer holds the asker already: {issuer}"
     );
@@ -555,7 +562,7 @@ async fn staging_an_unverified_or_keyless_asker_writes_the_queue_entry_only(pool
     assert_eq!(funded, 0, "nothing is spent by a stage");
 
     let early = approve(&rig, &kel.token, &id).await;
-    assert_eq!(codes(&early), vec!["BAD_INPUT"], "{early}");
+    assert_eq!(payload_codes(&early), vec!["BAD_INPUT"], "{early}");
     prove(&rig, &noa).await;
     let approved = approve(&rig, &kel.token, &id).await;
     assert_eq!(approved["userErrors"], json!([]), "{approved}");
@@ -582,7 +589,7 @@ async fn an_ask_link_application_is_approved_by_the_member_who_staged_it(pool: P
 
     for other in [&mira, &sol] {
         let refused = approve(&rig, &other.token, &kels).await;
-        assert_eq!(codes(&refused), vec!["BAD_INPUT"], "{refused}");
+        assert_eq!(payload_codes(&refused), vec!["BAD_INPUT"], "{refused}");
         assert_eq!(refused["userErrors"][0]["message"], "unknown application");
         let closed = rig
             .gql(
@@ -684,7 +691,7 @@ async fn one_member_staging_the_same_asker_twice_concurrently_stages_once(pool: 
         .count();
     let refused = attempts
         .iter()
-        .filter(|a| codes(a) == vec!["ASK_LINK_UNUSABLE"])
+        .filter(|a| payload_codes(a) == vec!["ASK_LINK_UNUSABLE"])
         .count();
     assert_eq!((staged, refused), (1, 3), "{attempts:?}");
     assert_eq!(open_rows_with(&rig, noa.id, kel.id).await, 1);
@@ -846,7 +853,7 @@ async fn a_row_whose_applicant_landed_elsewhere_leaves_the_queue(pool: PgPool) {
     assert!(row.approved_at.is_none() && row.rejected_at.is_none() && row.landed_at.is_none());
 
     let refused = approve(&rig, &kel.token, &kels).await;
-    assert_eq!(codes(&refused), vec!["BAD_INPUT"], "{refused}");
+    assert_eq!(payload_codes(&refused), vec!["BAD_INPUT"], "{refused}");
     assert_eq!(
         refused["userErrors"][0]["message"],
         "the applicant has already landed"
@@ -921,7 +928,11 @@ async fn a_vouch_in_flight_holds_the_asker_and_its_lapse_keeps_one_row(pool: PgP
         "WAITING_ON_VIEWER"
     );
     let refused = stage(&rig, &mira.token, &noa.ask_link).await;
-    assert_eq!(codes(&refused), vec!["ASK_LINK_UNUSABLE"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["ASK_LINK_UNUSABLE"],
+        "{refused}"
+    );
 
     sqlx::query("UPDATE auth_application_vouches SET lapsed_at = NOW()")
         .execute(&rig.pool)
@@ -940,7 +951,7 @@ async fn a_vouch_in_flight_holds_the_asker_and_its_lapse_keeps_one_row(pool: PgP
     assert_eq!(ids(&queue(&rig, &mira.token).await), vec![noa.application]);
     assert_eq!(open_rows_with(&rig, noa.id, mira.id).await, 1);
     let again = stage(&rig, &mira.token, &noa.ask_link).await;
-    assert_eq!(codes(&again), vec!["ASK_LINK_UNUSABLE"], "{again}");
+    assert_eq!(payload_codes(&again), vec!["ASK_LINK_UNUSABLE"], "{again}");
 }
 
 /// The approval prepare holds a second attempt back: the mark is set at
@@ -994,7 +1005,7 @@ async fn a_second_approval_while_the_vouch_awaits_approval_is_already_approved(p
     assert_eq!(staged["state"], "AWAITING_APPROVAL", "{sealed}");
 
     let again = approve(&rig, &mira.token, &noa.application).await;
-    assert_eq!(codes(&again), vec!["BAD_INPUT"], "{again}");
+    assert_eq!(payload_codes(&again), vec!["BAD_INPUT"], "{again}");
     assert_eq!(again["userErrors"][0]["message"], "already approved");
     assert!(
         again["writes"].as_array().is_none_or(Vec::is_empty),
@@ -1114,7 +1125,11 @@ async fn an_ask_link_approval_the_approver_cannot_afford_is_write_rule_failed(po
     prove(&rig, &noa).await;
     let pias = staged(&rig, &pia.token, &noa.ask_link).await;
     let refused = approve(&rig, &pia.token, &pias).await;
-    assert_eq!(codes(&refused), vec!["WRITE_RULE_FAILED"], "{refused}");
+    assert_eq!(
+        payload_codes(&refused),
+        vec!["WRITE_RULE_FAILED"],
+        "{refused}"
+    );
     assert!(refused["writes"].is_null());
     assert_eq!(ids(&queue(&rig, &pia.token).await), vec![pias]);
     let _ = (pia.id, pia.key);

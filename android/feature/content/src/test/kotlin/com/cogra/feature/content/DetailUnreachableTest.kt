@@ -2,11 +2,13 @@ package com.cogra.feature.content
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -116,13 +118,27 @@ class DetailUnreachableTest {
         compose.onNodeWithTag("postDetail.header.back").assertContentDescriptionEquals("Back to Saved")
     }
 
-    // What stands while Retry reads is unruled: the fault stays, as before.
+    // PostUnreachable.md:31 — the fault until the read is 200ms late, then Loading… until the answer, no spinner.
     @Test
-    fun theFaultStaysWhileRetryReads() {
+    fun theFaultStandsUntilTheRetryIsLateThenLoading() {
+        compose.mainClock.autoAdvance = false
         render(PostDetailUiState(loading = true, refreshing = true, transportFault = TransportFault.REFRESH))
+        advance(100)
         assertThat(shown("detail_transport_error")).isTrue()
         assertThat(shown("detail_retry")).isTrue()
         assertThat(shown("detail_loading")).isFalse()
+
+        advance(200)
+        assertThat(shown("detail_transport_error")).isFalse()
+        assertThat(shown("detail_retry")).isFalse()
+        compose.onNodeWithTag("detail_loading").assertTextEquals("Loading…")
+        // Nor the pull's own indicator: nothing here was pulled.
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
+    }
+
+    private fun advance(millis: Long) {
+        compose.mainClock.advanceTimeBy(millis)
+        compose.waitForIdle()
     }
 
     private companion object {

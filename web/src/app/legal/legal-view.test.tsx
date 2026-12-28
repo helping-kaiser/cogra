@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,7 +166,8 @@ describe.each([
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(NOT_THROUGH));
   });
 
-  it("the fault stays in place while Retry reads again, which it does once a press", async () => {
+  // Terms.md:85, Privacy.md:87
+  it("the fault stands until Retry's read is late, Loading… then until the answer, one read a press", async () => {
     server.use(gqlLink.query("LegalDocument", () => HttpResponse.error()));
     renderWithProviders(<Page />);
     await screen.findByTestId(`${page}.fault`);
@@ -182,16 +183,15 @@ describe.each([
     );
     fireEvent.click(screen.getByTestId(`${page}.fault.retry`));
     fireEvent.click(screen.getByTestId(`${page}.fault.retry`));
-    await waitFor(() => expect(reads).toBe(1));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
     expect(screen.getByTestId(`${page}.fault`)).toBeInTheDocument();
     expect(screen.queryByTestId(`${page}.loading`)).toBeNull();
+    expect(await screen.findByTestId(`${page}.loading`)).toHaveTextContent(/^Loading…$/);
+    expect(screen.queryByTestId(`${page}.fault`)).toBeNull();
+    expect(reads).toBe(1);
     release();
     // The next press reads again, so this one was answered.
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId(`${page}.fault.retry`));
-      expect(reads).toBeGreaterThan(1);
-    });
+    fireEvent.click(await screen.findByTestId(`${page}.fault.retry`));
+    await waitFor(() => expect(reads).toBe(2));
   });
 
   it("a document with no version in force, or none in English, is a failed read the server answered", async () => {

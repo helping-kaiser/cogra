@@ -22,11 +22,7 @@
 
    REGISTERED under the `vouchAsk` prefix (design ⇄ impl seam 078): the
    landing's heading is `title`, its paragraph `body`. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, at the screen's bottom. */
 export const NODE = "vouchAsk";
-export const PROPS = READER_CHIP;
-export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -57,7 +53,6 @@ export function Screen() {
         >
           Check that the whole link came through, or ask the person who sent it for it again.
         </p>
-        <LegalDoors shown="{{doorsShown}}" />
       </div>
     </>
   );

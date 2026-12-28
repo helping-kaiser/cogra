@@ -38,11 +38,7 @@
    REGISTERED under the `feedEntry` prefix (round 7): the held thing `origin`,
    the path's `trace`, its two facts `adds` and `newest`, `The steps`
    `stepsLabel`, and each step a `step` keyed by its place along the path. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, above the bottom bar. */
 export const NODE = "feedEntry";
-export const PROPS = READER_CHIP;
-export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -79,7 +75,6 @@ export function Screen() {
             nodeKey="2"
           />
         </div>
-        <LegalDoors shown="{{doorsShown}}" />
       </ScoreColumn>
       <BottomNav active="feed" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

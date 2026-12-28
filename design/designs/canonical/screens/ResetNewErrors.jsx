@@ -9,8 +9,6 @@
 
    REGISTERED under the `reset` prefix with `ResetNew`'s names; the repeat
    field's line is `confirm.support`, the path `JoinErrors` gives `join`. */
-/* THE LEGAL DOORS (jakob 2026-12-22): `LegalDoors` ends the page, at the
-   screen's bottom. */
 export const NODE = "reset";
 export function Screen() {
   return (
@@ -59,7 +57,6 @@ export function Screen() {
           recovery code.
         </QuietNote>
       </div>
-      <LegalDoors />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { HashtagDetailDocument } from "@/__generated__/graphql";
 import { query } from "@/lib/apollo-client";
-import { TopicView } from "./topic-view";
+import { TopicRoute } from "./topic-route";
 
 // A topic URL is a shareable surface (web.md "Links unfurl"), so its
 // unfurl metadata renders on the server; the page body stays a client
@@ -33,8 +33,18 @@ export default async function TopicPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { name } = await params;
-  const { from } = await searchParams;
+  const { from, thread, comment } = await searchParams;
   // A History tag card's page reads `Back to History`, a search result's `Back
   // to the search` (the origin-naming table).
-  return <TopicView name={name} from={typeof from === "string" ? from : null} />;
+  return (
+    <TopicRoute
+      // The page opened out of the thread over its own posts, and the way back
+      // to it, are arrivals of their own: Next keeps a page's state when only
+      // its search params change, so what the address says is its key (React,
+      // "Resetting state with a key").
+      key={[from, thread, comment].join(" ")}
+      name={name}
+      from={typeof from === "string" ? from : null}
+    />
+  );
 }

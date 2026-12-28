@@ -75,3 +75,5 @@ WHEN press Sign and publish -> Back reads Close in its place from the press itse
 WHEN press Close, the header back arrow, the header X or the system's Back GIVEN Sign and publish was pressed and has not answered -> the seal closes AND the post goes on, its wait and its answer at the feed's head as SigningAfterClose draws them AND the draft stays on this device until the signature is taken AND NEVER the act is cancelled
 
 ALWAYS the key notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, and never Keep the draft, restore later, GIVEN the account can never sign again
+
+WHEN the server refuses a new post's staged tag for its name or for the cap on tags -> the notice This shouldn't have happened takes the place of Sign and publish, the picker never letting such a tag be staged (jakob 2026-12-28, answers 142, X9)

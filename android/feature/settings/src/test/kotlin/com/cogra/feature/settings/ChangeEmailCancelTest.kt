@@ -87,8 +87,8 @@ class ChangeEmailCancelTest {
     fun `cancel_refused_stands_the_limit_or_the_not_through_line_never_a_snackbar`() = runTest(dispatcher) {
         for ((code, line) in listOf(
             ErrorCode.RATE_LIMITED to DesignR.string.limit_reached_for_now,
-            ErrorCode.NOT_FOUND to R.string.confirm_email_cancel_refused,
-            ErrorCode.INTERNAL to R.string.confirm_email_cancel_refused,
+            ErrorCode.NOT_FOUND to R.string.settings_not_through,
+            ErrorCode.INTERNAL to R.string.settings_not_through,
         )) {
             settings.read = Outcome.Success(account(pendingEmailChange = pending()))
             settings.cancel = refused(code)

@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.cogra.domain.CograLog
+import com.cogra.domain.faultClasses
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.media.GIF_SCAN_BYTES
 import com.cogra.domain.media.GIF_SIGNATURE_BYTES
@@ -102,7 +104,7 @@ class AndroidMediaProcessor(
                 val read = GIF_SIGNATURE_BYTES + stream.readUpTo(head, GIF_SIGNATURE_BYTES)
                 countGifFrames(head.copyOf(read)) > 1
             } ?: false
-        }.getOrDefault(false)
+        }.onFailure { logUnread("looked at for a GIF's frames", it) }.getOrDefault(false)
     }
 
     /** Fills [buffer] from [offset] until it is full or the stream ends; how many bytes came. */
@@ -118,7 +120,12 @@ class AndroidMediaProcessor(
 
     private fun readBytes(uri: String): ByteArray? = runCatching {
         resolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
-    }.getOrNull()
+    }.onFailure { logUnread("read", it) }.getOrNull()
+
+    /** Classes only: a content resolver's message carries the picked file's URI. */
+    private fun logUnread(what: String, fault: Throwable) {
+        CograLog.w("MediaProcessor") { "a picked picture could not be $what: ${fault.faultClasses()}" }
+    }
 
     private companion object {
         /** The four EXIF orientations that swap width and height. */

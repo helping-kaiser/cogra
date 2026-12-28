@@ -109,7 +109,10 @@ data class SettingsUiState(
     val deletion: DeletionStanding? = null,
     /** The band's Cancel is in flight. */
     val cancelingDeletion: Boolean = false,
-    /** The band's Cancel got no answer: its line and Retry stand in Cancel's place (SettingsDeleting.md:17). */
+    /**
+     * The band's Cancel did not go through, with no answer or refused: its line and
+     * Retry stand in Cancel's place (SettingsDeleting.md:17, NetworkError.md:73).
+     */
     val cancelDeletionFailed: Boolean = false,
 ) {
     /** The confirmed deletion in its grace, if one is: the band stands and the row counts down. */
@@ -493,21 +496,18 @@ class SettingsViewModel @Inject constructor(
      * The band's Cancel (SettingsDeleting.md :15, :17): called off with no
      * dialog; the band goes, the row reads `Delete account` again, the
      * footnote returns, and the canceled snackbar — never with Undo. With no
-     * answer the band and the deletion still stand, and the band's own line
-     * stands with Retry in Cancel's place, never the snackbar (:17).
+     * answer, or refused, the band and the deletion still stand, and the band's
+     * own line stands with Retry in Cancel's place, never the snackbar (:17,
+     * :19; NetworkError.md:73, :79).
      */
     fun onCancelDeletion() {
         if (_state.value.cancelingDeletion) return
         _state.update { it.copy(cancelingDeletion = true, cancelDeletionFailed = false) }
         viewModelScope.launch {
             val outcome = deletionState.cancel()
-            _state.update { it.copy(cancelingDeletion = false, cancelDeletionFailed = outcome is Outcome.Failed) }
-            if (outcome is Outcome.Failed) return@launch
-            _events.send(
-                SettingsEvent.Snackbar(
-                    if (outcome is Outcome.Success) R.string.deletion_canceled else checkNotNull(faultOf(outcome)),
-                ),
-            )
+            val landed = outcome is Outcome.Success
+            _state.update { it.copy(cancelingDeletion = false, cancelDeletionFailed = !landed) }
+            if (landed) _events.send(SettingsEvent.Snackbar(R.string.deletion_canceled))
         }
     }
 

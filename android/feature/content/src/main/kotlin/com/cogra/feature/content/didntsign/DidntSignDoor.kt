@@ -32,6 +32,7 @@ import com.cogra.core.designsystem.v2.atom.ButtonSize
 import com.cogra.core.designsystem.v2.atom.CograButton
 import com.cogra.core.designsystem.v2.atom.TaskCard
 import com.cogra.core.designsystem.v2.token.Space
+import com.cogra.domain.CograLog
 import com.cogra.domain.didntsign.DidntLandCard
 import com.cogra.domain.didntsign.DidntSignFeeder
 import com.cogra.domain.didntsign.DidntSignKind
@@ -39,6 +40,7 @@ import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.didntsign.SweepReads
 import com.cogra.domain.didntsign.ViewerStagedWritesRepository
 import com.cogra.domain.didntsign.keptPicksName
+import com.cogra.domain.faultClasses
 import com.cogra.domain.store.TokenStore
 import com.cogra.feature.content.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -122,8 +124,9 @@ class DidntSignDoorViewModel @Inject constructor(
                 // An expired row leaves and raises its card in the store, in one
                 // edit; the cards above follow the store.
                 rows.sweep(account, reads = reads)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // The device's own store did not answer: nothing is known to have left.
+                CograLog.w(TAG) { "the rows were not swept: ${e.faultClasses()}" }
             }
         }
     }
@@ -151,14 +154,16 @@ class DidntSignDoorViewModel @Inject constructor(
             val account = tokens.current()?.accountId ?: return@launch
             try {
                 rows.dismissCard(account, id)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 // The card stands until a Dismiss the store answers.
+                CograLog.w(TAG) { "a dismissed card stays: ${e.faultClasses()}" }
             }
         }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val TAG = "DidntSignDoor"
     }
 }
 

@@ -19,16 +19,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod common;
+use common::root;
 
 /// The registry document, relative to the corpus root.
 const REGISTRY: &str = "crates/cogra-linter/docs/environment-kinds.md";
 
 /// The companion attestation register, relative to the corpus root.
 const COMPANION: &str = "crates/cogra-linter/docs/attestation-register.md";
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 /// A fixture corpus of three files: the adoption data, the registry
 /// document it names, and the companion register the corpus commits.

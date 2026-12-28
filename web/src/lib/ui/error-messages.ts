@@ -23,6 +23,29 @@ export const NOT_THROUGH_LINE = "That didn't go through. Try again.";
  */
 export const NO_ANSWER_LINE = "That didn't send. Try again.";
 
+/**
+ * RATE_LIMITED where nothing was tried again (copy-voice, *Faults by code*):
+ * the one place the wording lives. A surface whose own line is the retry's
+ * says it itself (`RATE_LIMITED_LINE`) and never reaches the tail.
+ */
+export const LIMIT_LINE = "Limit reached for now. Try again in a little while.";
+
+/**
+ * An approval that left and got no word back (NetworkError.md:11, :13;
+ * EditCompose.md:85), and the act's row once its surface closed on it
+ * (DidntSign.md:61).
+ */
+export const NO_WORD_BACK_LINE = "Can't reach the server — this may or may not have gone through.";
+
+/** The next page of a list that did not arrive (copy-voice; Feed.md:25), beside its Retry. */
+export const COULDNT_LOAD_MORE = "Couldn't load more";
+
+/** A code the server or the backup did not take (Restore.md; ChangeEmailConfirm.md), on its field. */
+export const WRONG_CODE_LINE = "That code doesn't check out.";
+
+/** The caller's own sentence for a signed write refused with an empty list ({@link firstRefusalMessage}). */
+export const WRITE_REFUSED_LINE = "The server refused this write.";
+
 /** EMAIL_NOT_VERIFIED, in the same place (NetworkError.md:19; copy-voice, *Faults by code*). */
 export const UNVERIFIED_LINE = "Verify your email first — the link is in your inbox.";
 
@@ -70,11 +93,25 @@ export function outcomeFaultLine(outcome: Outcome<unknown>): string | null {
   return null;
 }
 
+/** The line of a call that failed: answered on the transport tier, or no answer at all. */
+export function failedCallLine(cause: unknown): string {
+  return answeredFaultLine(cause) ?? NO_ANSWER_LINE;
+}
+
+/**
+ * The line a form says above its commit once it has read the refusals it has
+ * words for: EVERY refusal left over is the not-through line, unlike
+ * {@link outcomeFaultLine}, which names it for some codes only.
+ */
+export function formFaultLine(outcome: Exclude<Outcome<unknown>, { kind: "success" }>): string {
+  return outcome.kind === "failed" ? failedCallLine(outcome.cause) : NOT_THROUGH_LINE;
+}
+
 /** The tail arms of every refusal mapper. */
 export function fallbackMessage(code: ErrorCode): string {
   switch (code) {
     case "RATE_LIMITED":
-      return "Too many attempts — wait a moment and try again.";
+      return LIMIT_LINE;
     case "FORBIDDEN":
       return NOT_THROUGH_LINE;
     default:

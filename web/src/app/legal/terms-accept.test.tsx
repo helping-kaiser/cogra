@@ -8,6 +8,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { legalHref, type LegalPage } from "@/lib/legal/pages";
 import { createTokenStore } from "@/lib/session/token-store";
 import { CarriedSnackbar, resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
@@ -172,6 +173,28 @@ describe("who meets Accept", () => {
     expect(screen.queryByTestId("terms.text.consent")).toBeNull();
     expect(reads.count).toBe(0);
     expect(screen.getByTestId("terms.header.back")).toHaveAttribute("href", `/join/${INVITE}?from=door`);
+  });
+
+  // Terms.md:83, TermsAccept.md:53, Join.md:145, Privacy.md:85, Imprint.md:53
+  it.each<{ way: string; through: LegalPage[] }>([
+    { way: "Privacy", through: ["privacy"] },
+    { way: "the Imprint", through: ["imprint"] },
+    { way: "the Terms and Privacy", through: ["terms", "privacy"] },
+    { way: "every page, more than once", through: ["privacy", "terms", "imprint", "privacy", "imprint"] },
+  ])("nobody on the join form's trip by way of $way: the version in force", async ({ through }) => {
+    server.use(
+      gqlLink.query("LegalDocument", () => HttpResponse.json({ data: { legalDocument: document(version(1, OLD)) } })),
+    );
+    const reads = waits(version(2, NEW));
+    let query = `from=join&invite=${INVITE}&door=1`;
+    const next: LegalPage[] = [...through.slice(1), "terms"];
+    through.forEach((here, index) => {
+      query = legalHref(next[index]!, here, query).split("?")[1]!;
+    });
+    openTerms({ query });
+    expect(await text()).toHaveTextContent(OLD);
+    expect(screen.queryByTestId("terms.text.consent")).toBeNull();
+    expect(reads.count).toBe(0);
   });
 
   it("nobody once the version is accepted: the text in force, as before", async () => {

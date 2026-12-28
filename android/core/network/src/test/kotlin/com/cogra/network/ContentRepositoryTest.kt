@@ -5,7 +5,6 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.domain.AttachmentClaim
 import com.cogra.domain.DEFAULT_STANCE
 import com.cogra.domain.ErrorCode
@@ -14,52 +13,22 @@ import com.cogra.domain.Landing
 import com.cogra.domain.LicenseChoice
 import com.cogra.domain.ModerationState
 import com.cogra.domain.Outcome
-import com.cogra.domain.identity.EndLocalSession
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.topics.TagClaim
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.ContentRepositoryImpl
 import com.google.common.truth.Truth.assertThat
-import javax.inject.Provider
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 class ContentRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
-    private fun repo() = ContentRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
-    )
+    private fun repo() = ContentRepositoryImpl(api.client, api.guard())
 
     private fun landingJson(state: String, epoch: Int?) =
         """{"__typename":"Landing","state":"$state","epoch":${epoch ?: "null"}}"""
@@ -148,7 +117,7 @@ class ContentRepositoryTest {
 
     @Test
     fun thePostFieldsMapOntoTheView() = runTest {
-        enqueue(detailOf(postJson("p1", "Hello"), commentCount = 3))
+        api.enqueue(detailOf(postJson("p1", "Hello"), commentCount = 3))
         val post = readPost()
         assertThat(post.id).isEqualTo("p1")
         // The thread's whole size, not the page's — what the card's
@@ -165,14 +134,14 @@ class ContentRepositoryTest {
     fun aVerdictOnANodeSurvivesTheMappingRatherThanBeingDropped() = runTest {
         // Whether a removal was the author's or a passed proposal's is
         // only readable off this field; dropping it collapses the two.
-        enqueue(detailOf(postJson("p1", "Hello", redacted = true, moderationStatus = "ILLEGAL")))
+        api.enqueue(detailOf(postJson("p1", "Hello", redacted = true, moderationStatus = "ILLEGAL")))
         val post = readPost()
         assertThat(post.moderation).isEqualTo(ModerationState.ILLEGAL)
     }
 
     @Test
     fun aPendingNodeCarriesNoEpoch() = runTest {
-        enqueue(detailOf(postJson("p1", "Hello", landing = landingJson("PENDING", null))))
+        api.enqueue(detailOf(postJson("p1", "Hello", landing = landingJson("PENDING", null))))
         val post = readPost()
         assertThat(post.landing).isEqualTo(Landing.Pending)
         assertThat(post.landing.isPending).isTrue()
@@ -181,7 +150,7 @@ class ContentRepositoryTest {
 
     @Test
     fun aRedactedFieldKeepsItsMark() = runTest {
-        enqueue(detailOf(postJson("p1", null, redacted = true)))
+        api.enqueue(detailOf(postJson("p1", null, redacted = true)))
         val post = readPost()
         assertThat(post.content.value).isNull()
         assertThat(post.content.status).isEqualTo(FieldStatus.REDACTED)
@@ -189,7 +158,7 @@ class ContentRepositoryTest {
 
     @Test
     fun theDetailMapsTheThreadAndAnUnknownIdIsNull() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"post":{"__typename":"Post","id":"p1",
                "title":{"__typename":"ModeratedText","value":null,"status":"NORMAL"},
                "description":{"__typename":"ModeratedText","value":null,"status":"NORMAL"},
@@ -248,13 +217,13 @@ class ContentRepositoryTest {
         assertThat(commentMedia.altText).isEqualTo("A salt crust")
         assertThat(commentMedia.aspectRatio).isEqualTo(0.8f)
 
-        enqueue("""{"data":{"post":null}}""")
+        api.enqueue("""{"data":{"post":null}}""")
         assertThat((repo().post("gone", 20, null) as Outcome.Success).value).isNull()
     }
 
     @Test
     fun aGalleryMapsInOrderWithItsStateAndReservedShape() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson(
                     "p1",
@@ -279,7 +248,7 @@ class ContentRepositoryTest {
 
     @Test
     fun aVideoCarriesItsRunningTimeAndTheStillThatCoversIt() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson(
                     "p1",
@@ -311,7 +280,7 @@ class ContentRepositoryTest {
 
     @Test
     fun aCoverRedactedOnItsOwnSaysSoWithoutTouchingTheVideo() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson(
                     "p1",
@@ -338,7 +307,7 @@ class ContentRepositoryTest {
 
     @Test
     fun aStillIsNotAVideo() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson("p1", null, attachments = "[${mediaJson()}]"),
             ),
@@ -352,7 +321,7 @@ class ContentRepositoryTest {
 
     @Test
     fun anUnparsableRatioReservesASquareRatherThanCollapsing() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson("p1", null, attachments = "[${mediaJson(aspectRatio = null)}]"),
             ),
@@ -367,7 +336,7 @@ class ContentRepositoryTest {
 
     @Test
     fun aRedactedAssetKeepsItsMark() = runTest {
-        enqueue(
+        api.enqueue(
             detailOf(
                 postJson(
                     "p1",
@@ -382,7 +351,7 @@ class ContentRepositoryTest {
 
     @Test
     fun preparePostSplitsTheTiers() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePost":{"__typename":"PrepareContentPayload",
                "node":"node-1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -396,7 +365,7 @@ class ContentRepositoryTest {
         assertThat(prepared.writes.single().id).isEqualTo("w1")
         assertThat(prepared.writes.single().canonicalProposal).isEqualTo(byteArrayOf(0, 1, 2, 3))
 
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePost":{"__typename":"PrepareContentPayload",
                "node":null,"writes":null,
                "userErrors":[{"__typename":"UserError","message":"not a member",
@@ -408,7 +377,7 @@ class ContentRepositoryTest {
 
     @Test
     fun anApplicantsCarriedPostComesBackCarriedForTheSignerToKeep() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePost":{"__typename":"PrepareContentPayload",
                "node":"node-1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -422,7 +391,7 @@ class ContentRepositoryTest {
 
     @Test
     fun anEditSendsTheCompleteFieldSet() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -436,7 +405,7 @@ class ContentRepositoryTest {
             content = "B",
             attachments = emptyList(),
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         // The payload is the whole content state: the optional fields
         // ride as explicit nulls rather than absent keys (post.md §4).
         assertThat(body).contains("\"title\":null")
@@ -454,7 +423,7 @@ class ContentRepositoryTest {
     /** PICK-IS-THE-EDGE (seam 233): the record's own value travels, never a delta toward a target. */
     @Test
     fun anEditCarriesTheAuthorsBackingPick() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -469,7 +438,7 @@ class ContentRepositoryTest {
             attachments = emptyList(),
             pDirected = -0.4,
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"pDirected\":-0.4")
         assertThat(body).doesNotContain("pInterest")
     }
@@ -481,7 +450,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun anEditReStatesTheGalleryItLeavesStanding() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -496,7 +465,7 @@ class ContentRepositoryTest {
             content = null,
             attachments = listOf(AttachmentClaim("m1", "A salt crust"), AttachmentClaim("m2")),
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"content\":null")
         assertThat(body).contains("\"mediaId\":\"m1\"")
         assertThat(body).contains("\"altText\":\"A salt crust\"")
@@ -516,7 +485,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun coverTakenRidesOnlyAlongsideACoverMediaId() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -533,7 +502,7 @@ class ContentRepositoryTest {
                 AttachmentClaim("m2"),
             ),
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"coverMediaId\":\"cover-1\"")
         assertThat(body).contains("\"coverTaken\":true")
         // m2 names no cover, so the refused combination never rides.
@@ -549,7 +518,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun anEditReStatesTheAuthorsOwnSensitiveMark() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -565,11 +534,11 @@ class ContentRepositoryTest {
             sensitive = true,
             sensitiveReason = "graphic injury",
         )
-        val marked = server.takeRequest().body.readUtf8()
+        val marked = api.server.takeRequest().body.readUtf8()
         assertThat(marked).contains("\"sensitive\":true")
         assertThat(marked).contains("\"sensitiveReason\":\"graphic injury\"")
 
-        enqueue(
+        api.enqueue(
             """{"data":{"preparePostEdit":{"__typename":"PrepareContentPayload",
                "node":"p1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"PUBLISH",
@@ -587,7 +556,7 @@ class ContentRepositoryTest {
             sensitive = false,
             sensitiveReason = "left over from a cleared switch",
         )
-        val unmarked = server.takeRequest().body.readUtf8()
+        val unmarked = api.server.takeRequest().body.readUtf8()
         assertThat(unmarked).contains("\"sensitive\":false")
         assertThat(unmarked).contains("\"sensitiveReason\":null")
     }
@@ -595,7 +564,7 @@ class ContentRepositoryTest {
     /** The edit form's own read: the author's mark, alone. */
     @Test
     fun theSelfMarkReadServesTheAuthorsMarkAlone() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"post":{"__typename":"Post","id":"p1",
                "sensitiveSelfMark":true,"sensitiveReason":"graphic injury"}}}""",
         )
@@ -603,7 +572,7 @@ class ContentRepositoryTest {
         assertThat(mark?.sensitive).isTrue()
         assertThat(mark?.reason).isEqualTo("graphic injury")
 
-        enqueue("""{"data":{"post":null}}""")
+        api.enqueue("""{"data":{"post":null}}""")
         assertThat((repo().postSelfMark("gone") as Outcome.Success).value).isNull()
     }
 
@@ -614,7 +583,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun aCommentCarriesItsDeclaredTopicsOnTheWire() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareComment":{"__typename":"PrepareContentPayload",
                "node":"c1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"REVIEW",
@@ -631,7 +600,7 @@ class ContentRepositoryTest {
             pInterest = DEFAULT_STANCE,
             tags = listOf(TagClaim("rust", relevance = 0.4, confidence = 0.9)),
         )
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"name\":\"rust\"")
         assertThat(body).contains("\"pDirected\":0.4")
         assertThat(body).contains("\"pInterest\":0.9")
@@ -643,7 +612,7 @@ class ContentRepositoryTest {
     /** No topics declared means no `tags` key at all, not an empty list. */
     @Test
     fun aCommentWithoutTopicsSendsNoTagsKey() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareComment":{"__typename":"PrepareContentPayload",
                "node":"c1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"REVIEW",
@@ -657,13 +626,13 @@ class ContentRepositoryTest {
             pDirected = DEFAULT_STANCE,
             pInterest = DEFAULT_STANCE,
         )
-        assertThat(server.takeRequest().body.readUtf8()).doesNotContain("\"tags\"")
+        assertThat(api.server.takeRequest().body.readUtf8()).doesNotContain("\"tags\"")
     }
 
     /** The server names the offending chip by path, and it survives the mapping (F2). */
     @Test
     fun aRefusedTopicNamesItsChipByPath() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareComment":{"__typename":"PrepareContentPayload",
                "node":null,"writes":null,
                "userErrors":[{"__typename":"UserError",
@@ -692,7 +661,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun aCommentsGalleryRidesInOrderAndNamesNoCover() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareComment":{"__typename":"PrepareContentPayload",
                "node":"c1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"REVIEW",
@@ -708,7 +677,7 @@ class ContentRepositoryTest {
             attachments = listOf(AttachmentClaim("m1"), AttachmentClaim("m2")),
         )
 
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"mediaId\":\"m1\"")
         assertThat(body).contains("\"mediaId\":\"m2\"")
         assertThat(body).contains("\"displayOrder\":0")
@@ -723,7 +692,7 @@ class ContentRepositoryTest {
      */
     @Test
     fun aCommentEditClearingItsGallerySaysSoExplicitly() = runTest {
-        enqueue(
+        api.enqueue(
             """{"data":{"prepareCommentEdit":{"__typename":"PrepareContentPayload",
                "node":"c1",
                "writes":[{"__typename":"PreparedWrite","id":"w1","family":"REVIEW",
@@ -732,7 +701,7 @@ class ContentRepositoryTest {
         )
         repo().prepareCommentEdit(id = "c1", content = "Words only now")
 
-        val body = server.takeRequest().body.readUtf8()
+        val body = api.server.takeRequest().body.readUtf8()
         assertThat(body).contains("\"attachments\":[]")
     }
 }

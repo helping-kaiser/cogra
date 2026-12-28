@@ -17,10 +17,6 @@
    to act on yet. It is drawn cold: `Back to feed`, the detail's own label;
    opened over the app's state, the arrow names that state by the post
    detail's origin-noun table. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, above the bottom bar. */
-export const PROPS = READER_CHIP;
-export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -40,7 +36,6 @@ export function Screen() {
         <Button variant="outline" size="sm" selfStart>
           Retry
         </Button>
-        <LegalDoors shown="{{doorsShown}}" style={{ alignSelf: "center" }} />
       </div>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />
     </>

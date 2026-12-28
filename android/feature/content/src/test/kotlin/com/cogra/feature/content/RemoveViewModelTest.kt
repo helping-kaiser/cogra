@@ -4,6 +4,7 @@ import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.Removal
 import com.cogra.domain.RemovalAgent
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.UserError
 import com.cogra.domain.removal.RemovalKind
 import com.cogra.domain.removal.RemoveContent
@@ -96,6 +97,30 @@ class RemoveViewModelTest {
 
         assertThat(viewModel.state.value.failed).containsExactly("p1", "c1")
         assertThat(viewModel.marks.value).isEmpty()
+    }
+
+    /** RemoveConfirm.md:15: which nodes the server answered, so their dialog can say so. */
+    @Test
+    fun anAnsweredRefusalIsKeptApartFromNoAnswer() = runTest(dispatcher) {
+        repo.answers += Outcome.Failed(ServerFaultException(listOf("boom")))
+        viewModel.remove(RemovalKind.Post, "p1", "rec:p1")
+        advanceUntilIdle()
+        repo.answers += Outcome.Refused(listOf(UserError(ErrorCode.INTERNAL, "no")))
+        viewModel.remove(RemovalKind.Comment, "c1", "rec:c1")
+        advanceUntilIdle()
+        repo.answers += Outcome.Failed(IOException("offline"))
+        viewModel.remove(RemovalKind.Comment, "c2", "rec:c2")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.failed).containsExactly("p1", "c1", "c2")
+        assertThat(viewModel.state.value.refused).containsExactly("p1", "c1")
+
+        // The next try's own answer decides, and keeping the thing forgets it.
+        repo.answers += Outcome.Failed(IOException("offline"))
+        viewModel.remove(RemovalKind.Post, "p1", "rec:p1")
+        advanceUntilIdle()
+        viewModel.dismissed("c1")
+        assertThat(viewModel.state.value.failed).containsExactly("p1", "c2")
+        assertThat(viewModel.state.value.refused).isEmpty()
     }
 
     /** Retry clears the line while it sends, and a taken retry leaves no failure behind. */

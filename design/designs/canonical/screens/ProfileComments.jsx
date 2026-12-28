@@ -42,10 +42,10 @@
    draw it — `2h`, the removal's own moment, never the comment's `4d`.
    `moderated` is the same comment removed under the platform's rules, the
    platform's mark with the same date under it (jakob 2026-12-03, question
-   75 (a)), its second line the passed proposal's; `operator-rules` and
-   `operator-law` are the same comment removed by CoGra itself, the same
-   first line over `CoGra removed it for breaking the rules.` or `CoGra
-   removed it on legal grounds.` (jakob 2026-12-04, R1).
+   75 (a)), its second line the passed proposal's; `operator` is the
+   same comment removed by CoGra itself, the same first line over `CoGra
+   removed it.`, whatever the cause (jakob 2026-12-04, R1; 2026-12-23,
+   answers 139 and 140).
 
    A COMMENT STILL SETTLING IN THE LIST (round 61; jakob 2026-11-19, B2 (a):
    "the profile should not lag behind just because sth is still settling")
@@ -82,12 +82,12 @@ export const NODE = "profile";
 const ADA_COMMENT_ID = "5e8a1c3d-2b4f-4c6a-9d7e-3f1a2b3c4d5e";
 const ADA_SECOND_COMMENT_ID = "c4d2e6f8-1a3b-4d5c-8e9f-6a7b8c9d0e1f";
 export const PROPS = {
-  comments: { editor: "enum", options: ["some", "none", "removed", "moderated", "operator-rules", "operator-law", "settling", "settling-two", "pictures", "clip"], default: "some" },
+  comments: { editor: "enum", options: ["some", "none", "removed", "moderated", "operator", "settling", "settling-two", "pictures", "clip"], default: "some" },
   load: { editor: "enum", options: ["loaded", "loading", "failed", "more", "refresh-failed"], default: "loaded" },
   reader: { editor: "enum", options: ["member", "applicant"], default: "member" },
   target: { editor: "enum", options: ["live", "removed", "deleted", "swept"], default: "live" },
 };
-export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.comments !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.comments === "none" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", secondLive: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "operator-rules" || this.props.comments === "operator-law" || this.props.comments === "settling" || this.props.comments === "settling-two" || this.props.comments === "pictures" || this.props.comments === "clip" ? "none" : "contents", secondPictures: this.props.comments === "pictures" ? "contents" : "none", secondClip: this.props.comments === "clip" ? "contents" : "none", secondRemoved: this.props.comments === "removed" ? "contents" : "none", secondModerated: this.props.comments === "moderated" ? "contents" : "none", secondOperatorRules: this.props.comments === "operator-rules" ? "contents" : "none", secondOperatorLaw: this.props.comments === "operator-law" ? "contents" : "none", secondSettling: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", firstLive: this.props.comments === "settling-two" ? "none" : "contents", firstSettling: this.props.comments === "settling-two" ? "contents" : "none", lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" ? "block" : "none", targetLine: this.props.target === "removed" ? "@sol's removed post" : this.props.target === "deleted" ? "“Salt maps of the coast road” — Deleted account" : this.props.target === "swept" ? "a deleted account's removed post" : "“Salt maps of the coast road” — @sol"`;
+export const VALS = `refreshFailedShown: this.props.load === "refresh-failed" ? "block" : "none", someShown: (this.props.load === "loaded" || this.props.load === "more" || this.props.load === "refresh-failed") && this.props.comments !== "none" ? "flex" : "none", noneShown: (this.props.load === "loaded" || this.props.load === "refresh-failed") && this.props.comments === "none" ? "flex" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none", secondLive: this.props.comments === "removed" || this.props.comments === "moderated" || this.props.comments === "operator" || this.props.comments === "settling" || this.props.comments === "settling-two" || this.props.comments === "pictures" || this.props.comments === "clip" ? "none" : "contents", secondPictures: this.props.comments === "pictures" ? "contents" : "none", secondClip: this.props.comments === "clip" ? "contents" : "none", secondRemoved: this.props.comments === "removed" ? "contents" : "none", secondModerated: this.props.comments === "moderated" ? "contents" : "none", secondOperator: this.props.comments === "operator" ? "contents" : "none", secondSettling: this.props.comments === "settling" || this.props.comments === "settling-two" ? "contents" : "none", firstLive: this.props.comments === "settling-two" ? "none" : "contents", firstSettling: this.props.comments === "settling-two" ? "contents" : "none", lockOpacity: this.props.reader === "applicant" ? "var(--state-disabled)" : "1", lockedLine: this.props.reader === "applicant" ? "block" : "none", targetLine: this.props.target === "removed" ? "@sol's removed post" : this.props.target === "deleted" ? "“Salt maps of the coast road” — Deleted account" : this.props.target === "swept" ? "a deleted account's removed post" : "“Salt maps of the coast road” — @sol"`;
 
 export function Screen() {
   return (
@@ -219,7 +219,7 @@ export function Screen() {
           {/* The same comment removed by its author: the thread's removed
               comment (`CommentRemoved`), the mark in the words' place, author,
               age, reply and pointer kept, the license gone with the payload. */}
-          {[["removed", "secondRemoved", "author"], ["moderated", "secondModerated", "illegal"], ["operator-rules", "secondOperatorRules", "operatorRules"], ["operator-law", "secondOperatorLaw", "operatorLaw"]].map(([value, hole, reason]) => (
+          {[["removed", "secondRemoved", "author"], ["moderated", "secondModerated", "illegal"], ["operator", "secondOperator", "operator"]].map(([value, hole, reason]) => (
             <div key={value} style={{ display: `{{${hole}}}` }} data-node-chip="comments" data-node-key={value}>
               <CommentCard
                 author={ADA}

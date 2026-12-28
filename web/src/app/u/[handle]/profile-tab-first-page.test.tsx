@@ -23,7 +23,8 @@ import { commentsPage, profileComment } from "@/test/profile-comment";
 import { renderWithProviders } from "@/test/providers";
 import { reelPost } from "@/test/reel";
 import { stanceHandlers } from "@/test/stance";
-import { COULDNT_LOAD_MORE, LOADING_AFTER_MS, ProfileScreen, tabFirstPageFault } from "./profile-view";
+import { COULDNT_LOAD_MORE } from "@/lib/ui/error-messages";
+import { LOADING_AFTER_MS, ProfileScreen, tabFirstPageFault } from "./profile-view";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({

@@ -90,14 +90,17 @@ that leads to it, and shows the key at once; the pass is spent by the
 opening and is worth nothing to a later process, so a page the system
 restores asks for its own. A kept key that will not open is said in
 one line, the same on `KeyExport` and in the step, and no unlock is
-asked where the store already says so; the frozen screen draws no step
-then. Without a key here the step draws nothing and `KeyExport` leads
-with the notice to restore it. A store that cannot be read at all draws
-no step, and behind the unlock leaves the button that asks again. One
+asked where the store already says so; `Sign out without a backup?`
+then leaves out the sentence that claims this copy. Without a key here
+the step draws nothing and `KeyExport` leads with the notice to restore
+it, or, once a dead lock's notice told this device that the only key is
+gone, that the account can't sign anymore: `Got it` keeps that one fact
+in the account's own slot. A store that cannot be read at all draws no
+step, and behind the unlock leaves the button that asks again. One
 holder, `KeyExportViewModel`, keeps a shown key in memory only, until
 its surface closes or the active account changes.
-The step reports nothing to the surface it stands on, so none of that
-surface's acts can wait on the unlock or on a copy. The same gate
+The step answers nothing to the surface it stands on, so none of
+that surface's acts can wait on the unlock or on a copy. The same gate
 stands in front of replacing the recovery code, so no single tap
 destroys a backup. A displayed code is dismissed only by being typed
 or pasted back, and the copy button beside it flags its clip sensitive
@@ -478,7 +481,10 @@ The Terms, the Privacy Policy and the Imprint are one reading page
 Settings rows, from each other's text and from the line of doors below. **The text is the API's, never the app's**:
 `Query.legalDocument` ([api-spec.md "Legal texts"](api-spec.md#legal-texts))
 serves it. A read that brings none says why over `Retry`, a server out of
-reach apart from one that answered with an error. The reader gets the version
+reach apart from one that answered with an error. That fault stands until the
+read `Retry` starts is 200 ms late, then `Loading…` stands in its place until
+the answer: what every first read's fault does (`RetriedFault`), on the reset
+link, a post, a profile and a tag page alike. The reader gets the version
 in force, in the app's language where it is published and in English
 otherwise (`core:domain`, `forReader`); one line above the text swaps between
 the German and the English of the same version, with nothing read again. The
@@ -508,18 +514,23 @@ the app through Compose's `LinkAnnotation.Url`. A target the text has no
 section for, and any scheme but `http`, `https` and `mailto`, is plain words.
 
 **The line of three doors** (`Imprint`, `Privacy Policy`, `Terms`;
-`LegalDoors` in `core:designsystem`) stands on the signed-out screens. The
-shell hands it the session and the press through `LocalLegalDoors`; each screen
-says where it stands and when it holds. A page that ends carries it at its foot
-(`LegalDoorsFoot`, `legalDoorsFoot` in a lazy list), a list that never ends as
-the last line of its collapsing top (`LegalDoorsTop`). A legal page opens over
-the screen the line stands on, whose back stack entry keeps its ViewModel and
-its saved state, so Back finds the form and the scroll as they were left. On a
-legal page its own door returns it to its top.
+`LegalDoors` in `core:designsystem`) stands in key places only: at the foot of
+sign in, of About CoGra read signed out and of the three pages themselves
+(`LegalDoorsFoot`), and as the last line of the ask to join or sign in
+(`JoinPrompt`, which stands over any screen). The shell hands it the session
+and the press through `LocalLegalDoors`; each place says where it stands and
+when it holds. A legal page opens over the screen the line stands on, whose
+back stack entry keeps its ViewModel and its saved state, so Back finds the
+form and the scroll as they were left. Opened from the ask, the page closes
+it, and the shell keeps the back stack entry the ask stood over
+(`ShellState.askOver`): the reader's return to that entry, by the arrow or by
+system Back, brings the ask back over it. On a legal page its own door returns
+it to its top.
 
 The route names the door the page was opened from (`LegalDoor`), and the door
 names the back arrow: a plain `Back` over the join form and over the other
-legal page, `Back to settings` over Settings. With nothing beneath it, the
+legal page, `Back to settings` over Settings. A trip that began at the join
+form keeps the form's door on every legal page it goes on to (`onward`). With nothing beneath it, the
 arrow opens the app's root, the feed signed in and the landing signed out. The
 join form's fields, passwords and date of birth included, stay in its own
 ViewModel under the page: in memory, never saved.
@@ -528,8 +539,8 @@ ViewModel under the page: in memory, never saved.
 text the Terms page shows, with `Accept` at its end
 (`design/designs/canonical/behavior/TermsAccept.md`). One query brings the
 text and what waits, so the text never stands without its question; signed
-out, on the Privacy Policy, and from the join form whoever is signed in behind
-it, no account is asked for. The press names the
+out, on the Privacy Policy, and on the whole trip from the join form whoever
+is signed in behind it, no account is asked for. The press names the
 version shown, and an accepted one returns the reader to the page's door,
 whose snackbar reads `Terms accepted.`: Settings takes it as a navigation
 result, the other doors have it on the shell's. A press that fails keeps the

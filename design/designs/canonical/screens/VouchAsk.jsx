@@ -59,11 +59,7 @@
    REGISTERED under the `vouchAsk` prefix (design ⇄ impl seam 078), the ask
    link's landing and its three states: the card is `ask`, its way out
    `later`, its stance control `stance`. */
-/* THE LEGAL DOORS (jakob 2026-12-22): a guest's page (the `reader` chip) ends
-   with `LegalDoors`, at the screen's bottom. */
 export const NODE = "vouchAsk";
-export const PROPS = READER_CHIP;
-export const VALS = READER_DOORS_VALS;
 export function Screen() {
   return (
     <>
@@ -92,7 +88,7 @@ export function Screen() {
             />
           </div>
         </Card>
-        <LegalDoors shown="{{doorsShown}}" style={{ paddingBottom: "32px" }} />
+        <div style={{ flex: 1 }} />
       </div>
     </>
   );

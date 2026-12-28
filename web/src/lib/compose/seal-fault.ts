@@ -30,7 +30,9 @@ export type SealFault =
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "row"; readonly targetId: string }
   | { readonly kind: "bug" }
-  | { readonly kind: "writeRule" };
+  | { readonly kind: "writeRule" }
+  /** A seal's prepare met a rate limit: a line above the commit, which stays. */
+  | { readonly kind: "limited" };
 
 export function sealFaultOf(
   errors: readonly UserError[],
@@ -48,6 +50,18 @@ export function sealFaultOf(
     }
   }
   return { kind: "bug" };
+}
+
+/**
+ * A refusal at a seal's prepare. A rate limit is no bug of ours and no limit
+ * of the write rule's (copy-voice, *Faults by code*, `RATE_LIMITED`).
+ */
+export function sealFaultOfPrepare(
+  errors: readonly UserError[],
+  references: readonly ReferenceDraft[],
+): SealFault {
+  const read = sealFaultOf(errors, references);
+  return read.kind === "bug" && errors.some((error) => error.code === "RATE_LIMITED") ? { kind: "limited" } : read;
 }
 
 /**

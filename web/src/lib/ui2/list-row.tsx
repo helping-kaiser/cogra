@@ -14,6 +14,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CLOSE_PATH } from "@/lib/ui/icons";
+
 export function ListRow({
   mark,
   title,
@@ -107,7 +109,7 @@ export function ListRow({
           className="cg-state cg-focus cg-hit relative flex-none rounded-full text-on-surface-variant"
         >
           <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true">
-            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            <path d={CLOSE_PATH} />
           </svg>
         </button>
       )}

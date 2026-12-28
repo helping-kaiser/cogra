@@ -45,7 +45,6 @@ export const BELL_LABEL_LIT = "Notifications — something new";
 export function CograBand({
   trailing,
   onChats,
-  chatsLabel = "Chats",
   bell,
   children,
   node,
@@ -56,7 +55,6 @@ export function CograBand({
   trailing?: ReactNode;
   /** Omitted until the chat surface exists. */
   onChats?: () => void;
-  chatsLabel?: string;
   /** Omitted for a guest, and while the phase resolves. */
   bell?: BandBell;
   children?: ReactNode;
@@ -87,7 +85,7 @@ export function CograBand({
             <button
               type="button"
               {...testAttributes(part(node, "chats"), "band-chats")}
-              aria-label={chatsLabel}
+              aria-label="Chats"
               onClick={onChats}
               className="cg-state cg-focus cg-hit grid size-10 flex-none place-items-center rounded-full text-on-surface-variant"
             >

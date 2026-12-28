@@ -126,8 +126,9 @@ class ProfileChangeFeeder @Inject constructor(
                 rows.update(account, row.id, state = DidntSignState.UPLOAD_LIMITED)
                 RetryAnswer.WAITING
             }
-            // NO ANSWER: the writes it staged are asked after (DidntSign.md:41, :65; round 88).
-            ProfileChangeOutcome.Offline -> RetryAnswer.UNANSWERED
+            // NO ANSWER, or a fault that decides nothing: the writes it staged are
+            // asked after (DidntSign.md:41, :65; round 88).
+            ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotThrough -> RetryAnswer.UNANSWERED
             else -> RetryAnswer.FAILED_AGAIN
         }
     }
@@ -271,8 +272,9 @@ class ProfileChangeKindHooks @Inject constructor(
         // The rows of changes pressed before this one leave with its landing (jakob 2026-12-15).
         try {
             rows.supersede(account, DidntSignKind.PROFILE_CHANGE, row.pressedAt)
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // The device's own store did not answer: the older rows stay for the next press.
+            logUnanswered("the older changes' rows stay beside a landed one", e)
         }
         val kept = keptOf(row) ?: return
         val profileId = kept.profileId ?: return

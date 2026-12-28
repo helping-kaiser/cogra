@@ -224,7 +224,7 @@ describe("the reply clip's failed re-encode", () => {
 describe("a rate-limited upload", () => {
   const LIMITED = {
     kind: "failed" as const,
-    message: "Too many attempts — wait a moment and try again.",
+    message: "Limit reached for now. Try again in a little while.",
     retryable: true,
     limited: true,
   };

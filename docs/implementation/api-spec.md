@@ -1913,6 +1913,17 @@ type Hashtag {
    not cursor-bounded, and a Relay connection would promise a
    pagination the read cannot honour."
   taggedContent(limit: Int, includePending: Boolean! = true): [TaggedContent!]!
+  "How many things carry this topic: the number of rows
+   `taggedContent` would serve under the same `includePending` for
+   the same viewer if it took no limit. A removed thing counts,
+   since its claim stands. Priced as one field."
+  taggedContentCount(includePending: Boolean! = true): Int!
+  "The newest thing carrying this topic that was not removed, in
+   `taggedContent`'s order and under its view: a post or comment
+   whose `removal` is null, or an account that was not deleted. Null
+   when nothing carries the topic, and when everything carrying it
+   was removed; `taggedContentCount` tells the two apart."
+  newestUnremovedContent(includePending: Boolean! = true): TaggedContent
   "The viewer's own Affinity bundle toward this topic — the follow
    control's read, and with `pick` where a candidate would land it."
   viewerStance(pick: StancePickInput, includePending: Boolean! = true): StanceBundle

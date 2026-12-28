@@ -43,13 +43,13 @@ import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.dataNode
 import com.cogra.core.designsystem.dataNodeSurface
 import com.cogra.core.designsystem.v2.atom.CograTextField
-import com.cogra.core.designsystem.v2.atom.LegalDoorsFoot
 import com.cogra.core.designsystem.v2.atom.PageHeader
 import com.cogra.core.designsystem.v2.atom.QuietNote
 import com.cogra.core.designsystem.v2.atom.WaitingCommit
 import com.cogra.core.designsystem.v2.atom.rememberParticiple
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.has
 import com.cogra.domain.repo.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -99,7 +99,7 @@ class PasswordResetViewModel @Inject constructor(
         if (current.waiting || current.inFlight) return
         _state.update { it.copy(inFlight = true, fault = null) }
         viewModelScope.launch {
-            val outcome = account.requestPasswordReset(current.email.trim())
+            val outcome = account.requestPasswordReset(current.email.trim()).faultAsAnswer()
             _state.update {
                 val settled = it.copy(inFlight = false)
                 when {
@@ -217,7 +217,6 @@ fun PasswordResetScreen(
                 text = stringResource(R.string.reset_note),
                 modifier = Modifier.dataNode(RESET / "note"),
             )
-            LegalDoorsFoot(RESET / "legal", everyReader = true, held = held)
         }
     }
 }

@@ -72,4 +72,4 @@ WHEN the board opens GIVEN User.deletionPath reads BY_LINK and the account has n
 
 WHEN the board opens GIVEN a browser whose storage cannot be read -> deleteAccount.export draws nothing AND NEVER the commitment waits on it (jakob 2026-12-23, M12)
 
-WHEN reading a key this device keeps fails GIVEN deleteAccount.export stands -> under deleteAccount.export.lead stands the line YourKey or YourKeyGate reads for that failure AND NEVER the commitment waits on it (jakob 2026-12-23, M12)
+WHEN deleteAccount.export cannot show the key GIVEN it stands -> a failed read of a key this device keeps puts the line YourKey reads for that failure under deleteAccount.export.lead AND Show my key finding no backup on the server puts There's no backup on the server to open. between deleteAccount.export.current and deleteAccount.export.show, the field keeping what was typed, AND NEVER the commitment waits on either (jakob 2026-12-23, M12; answers 137, 2)

@@ -24,9 +24,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * The three legal doors on About and on the settings' mail link landings, signed out
- * (About.md:31, ChangeEmailLinkedSignedOut.md:21, DeleteAccountConfirmed.md:53, DeleteLinkExpired.md:27).
- * A tall screen, so a page's end is on it.
+ * The three legal doors on About CoGra, signed out (About.md:31). A tall screen, so the page's end is on it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h1700dp")
@@ -69,28 +67,8 @@ class SignedOutDoorsTest {
         }
     }
 
-    private fun drawn(screen: @Composable () -> Unit) = screen
-
-    private fun email(landing: LinkedLanding): @Composable () -> Unit = { ChangeEmailLinkedScreen(landing, {}, {}, {}) }
-
-    private fun deletion(landing: ConfirmedLanding): @Composable () -> Unit = {
-        DeleteAccountConfirmedScreen(
-            DeleteAccountConfirmedUiState(landing = landing, now = NOW),
-            signedIn = !signedOut,
-            onToggleSweep = {},
-            onAdd = {},
-            onRetry = {},
-            onGoToFeed = {},
-            onSignIn = {},
-        )
-    }
-
-    private val pages = mapOf(
-        "About" to drawn { AboutScreen(onBack = {}, plainBack = true) },
-        "ChangeEmailLinkedSignedOut" to email(LinkedLanding.SignedOut("sol@ferreira.studio")),
-        "DeleteAccountConfirmed" to deletion(ConfirmedLanding.Unreachable),
-        "DeleteLinkExpired" to deletion(ConfirmedLanding.Dead),
-    )
+    private val about: @Composable () -> Unit = { AboutScreen(onBack = {}, plainBack = true) }
+    private val pages = mapOf("About" to about)
 
     @Test
     fun everyBoardsDoorsStandAndOpen() = everyDoorStandsAndOpens(pages)

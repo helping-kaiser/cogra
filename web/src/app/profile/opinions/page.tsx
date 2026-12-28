@@ -5,12 +5,11 @@
 // /login. A Client Component page reads its search params through `use`
 // (Next `page.md`, "Reading searchParams and params in Client Components").
 
-import { use, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { use } from "react";
 
 import { OpinionsScreen } from "@/app/u/[handle]/opinions/opinions-view";
 import { directionOf } from "@/lib/profile/opinions-route";
-import { useAuthPhase } from "@/lib/session/provider";
+import { useSignedInOnly } from "@/lib/session/signed-in-only";
 
 export default function OwnOpinionsPage({
   searchParams,
@@ -18,11 +17,7 @@ export default function OwnOpinionsPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { tab } = use(searchParams);
-  const phase = useAuthPhase();
-  const router = useRouter();
-  useEffect(() => {
-    if (phase === "signedOut") router.replace("/login");
-  }, [phase, router]);
-  if (phase !== "signedIn") return null;
+  const signedIn = useSignedInOnly();
+  if (!signedIn) return null;
   return <OpinionsScreen handle={null} tab={directionOf(typeof tab === "string" ? tab : null)} />;
 }

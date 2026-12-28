@@ -2,17 +2,11 @@
 
 // The license sheet's own row anatomy — a radio dot, the reading, and its
 // hint beneath — as `ComposeLicense` draws it
-// (design/designs/canonical/screens/ComposeLicense.jsx:5-11, 35-59), which
-// explicitly refuses `LicenseChooser`'s layout: that fieldset of wrapped
-// native radios is a settings-page form control, where this sheet is the
+// (design/designs/canonical/screens/ComposeLicense.jsx:5-11, 35-59): the
 // author's own decision surface for the one post being signed.
 //
-// The readings and their hints still come off `ATTRIBUTION_TIERS` and
-// `PROVENANCE_TIERS` — the same tables `LicenseChooser` reads — so what a
-// license promises is written once regardless of which layout shows it.
-//
-// `LicenseChooser` itself is untouched: the account-default settings page
-// and any other settings-shaped caller keep its fieldset.
+// The readings and their hints come off `ATTRIBUTION_TIERS` and
+// `PROVENANCE_TIERS`.
 
 import {
   ATTRIBUTION_TIERS,

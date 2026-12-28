@@ -6,31 +6,23 @@
 
 package com.cogra.network
 
-import com.apollographql.apollo.ApolloClient
 import com.cogra.crypto.Family
 import com.cogra.domain.ErrorCode
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
-import com.cogra.domain.identity.EndLocalSession
 import com.cogra.domain.stance.StancePair
 import com.cogra.domain.stance.StanceTarget
-import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ThrowingWriteRepository
-import com.cogra.network.auth.AuthGuard
-import com.cogra.network.auth.SessionRefresher
 import com.cogra.network.repo.StanceRepositoryImpl
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.TimeUnit
-import javax.inject.Provider
 
 private const val REQUEST_WAIT_SECONDS = 5L
 
@@ -38,9 +30,10 @@ private const val TARGET_GRAPH_ID = "mint:act:b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0
 
 class StanceRepositoryTest {
 
-    private lateinit var server: MockWebServer
-    private lateinit var client: ApolloClient
     private val tokenStore = FakeTokenStore()
+
+    @get:Rule
+    val api = GraphQlServerRule(tokenStore)
 
     /** The node-shaped target these tests use, spelled once. */
     private fun node(id: String) = StanceTarget.Node(id)
@@ -75,29 +68,9 @@ class StanceRepositoryTest {
 
     private val writes = RecordingWriteRepository()
 
-    @Before
-    fun setUp() {
-        server = MockWebServer()
-        server.start()
-        client = ApolloClient.Builder().serverUrl(server.url("/graphql").toString()).build()
-    }
-
-    @After
-    fun tearDown() {
-        client.close()
-        server.shutdown()
-    }
-
-    private fun enqueue(json: String) {
-        server.enqueue(MockResponse().setBody(json).addHeader("Content-Type", "application/json"))
-    }
-
     private fun TestScope.repo() = StanceRepositoryImpl(
-        client,
-        AuthGuard(
-            tokenStore,
-            SessionRefresher(tokenStore, EndLocalSession(FakeLockCustodyStore(), tokenStore), Provider { client }),
-        ),
+        api.client,
+        api.guard(),
         writes,
         tokenStore,
         backgroundScope,
@@ -105,13 +78,13 @@ class StanceRepositoryTest {
 
     @Test
     fun theNodeABundleReadNamedIsWhatAGestureTowardItMustName() = runTest {
-        enqueue(pageJson(slot("p1")))
+        api.enqueue(pageJson(slot("p1")))
         val repo = repo()
         repo.standing(node("p1"))
         // Remembered from the read that rendered the control: no second
         // request is made (the server has nothing more enqueued).
         assertThat(repo.targetGraphId(node("p1"))).isEqualTo(Outcome.Success(TARGET_GRAPH_ID))
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     private fun bundleJson(
@@ -158,8 +131,8 @@ class StanceRepositoryTest {
 
     /** A target's first read names its class; [answer] is then its own root's answer. */
     private fun enqueueFirstThen(id: String, answer: String) {
-        enqueue(pageJson(slot(id)))
-        enqueue(answer)
+        api.enqueue(pageJson(slot(id)))
+        api.enqueue(answer)
     }
 
     /**
@@ -179,7 +152,7 @@ class StanceRepositoryTest {
 
     @Test
     fun `standing folds the bundle the backend reports`() = runTest {
-        enqueue(pageJson(slot("t1", bundle = bundleJson(pDirected = 0.4, pInterest = -0.2, recordCount = 5))))
+        api.enqueue(pageJson(slot("t1", bundle = bundleJson(pDirected = 0.4, pInterest = -0.2, recordCount = 5))))
 
         val outcome = repo().standing(node("t1"))
 
@@ -197,7 +170,7 @@ class StanceRepositoryTest {
         // sums past ±1 still carries it, and the two numbers reach the
         // client apart so the pad can fold locally and the severance
         // confirm can quote a price that adds up.
-        enqueue(
+        api.enqueue(
             pageJson(
                 slot(
                     "t1",
@@ -220,7 +193,7 @@ class StanceRepositoryTest {
 
     @Test
     fun `the severance quote carries the raw sums the batch has to walk back`() = runTest {
-        enqueue(
+        api.enqueue(
             pageJson(
                 slot(
                     "t1",
@@ -244,29 +217,29 @@ class StanceRepositoryTest {
     @Test
     fun `the first read pages the node and a later lone read asks only the root it named`() = runTest {
         val repo = repo()
-        enqueue(pageJson(slot("u1", typename = "User")))
-        enqueue(answerJson("user", bundleJson()))
+        api.enqueue(pageJson(slot("u1", typename = "User")))
+        api.enqueue(answerJson("user", bundleJson()))
 
         repo.standing(node("u1"))
         repo.standing(node("u1"))
 
         // No probe: the page slot's class names the root, once.
-        assertThat(server.nextOperation()).isEqualTo("PageStances")
-        assertThat(server.nextOperation()).isEqualTo("ProfileStance")
-        assertThat(server.requestCount).isEqualTo(2)
+        assertThat(api.server.nextOperation()).isEqualTo("PageStances")
+        assertThat(api.server.nextOperation()).isEqualTo("ProfileStance")
+        assertThat(api.server.requestCount).isEqualTo(2)
     }
 
     @Test
     fun `a comment target is remembered as a comment`() = runTest {
         val repo = repo()
-        enqueue(pageJson(slot("c1", typename = "Comment")))
-        enqueue(answerJson("comment", bundleJson()))
+        api.enqueue(pageJson(slot("c1", typename = "Comment")))
+        api.enqueue(answerJson("comment", bundleJson()))
 
         repo.standing(node("c1"))
         repo.standing(node("c1"))
 
-        assertThat(server.nextOperation()).isEqualTo("PageStances")
-        assertThat(server.nextOperation()).isEqualTo("CommentStance")
+        assertThat(api.server.nextOperation()).isEqualTo("PageStances")
+        assertThat(api.server.nextOperation()).isEqualTo("CommentStance")
     }
 
     @Test
@@ -289,8 +262,8 @@ class StanceRepositoryTest {
         assertThat(landing.severance).isFalse()
 
         // The page read named the class; the pick rides the root's own read.
-        assertThat(server.nextOperation()).isEqualTo("PageStances")
-        val body = server.next().body.readUtf8()
+        assertThat(api.server.nextOperation()).isEqualTo("PageStances")
+        val body = api.server.next().body.readUtf8()
         assertThat(body).contains("PostStance")
         assertThat(body).contains("\"pDirected\":0.1")
         assertThat(body).contains("\"pInterest\":-0.5")
@@ -335,7 +308,7 @@ class StanceRepositoryTest {
 
     @Test
     fun `the severance quote carries the batch cost, not the record count`() = runTest {
-        enqueue(
+        api.enqueue(
             firstJson(
                 bundleJson(pDirected = 0.7, pInterest = 0.3, recordCount = 9, severanceCost = 4),
             ),
@@ -351,7 +324,7 @@ class StanceRepositoryTest {
 
     @Test
     fun `an already severed bundle says so`() = runTest {
-        enqueue(
+        api.enqueue(
             firstJson(
                 bundleJson(pDirected = 0.0, pInterest = 0.0, severed = true, severanceCost = 0),
             ),
@@ -367,7 +340,7 @@ class StanceRepositoryTest {
     // false — nothing stands to walk back all the same.
     @Test
     fun `an empty bundle has nothing to walk back though the API says not severed`() = runTest {
-        enqueue(
+        api.enqueue(
             firstJson(
                 bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 0, severed = false, severanceCost = 0),
             ),
@@ -381,7 +354,7 @@ class StanceRepositoryTest {
 
     @Test
     fun `an empty signs standing walks back at its cost of one`() = runTest {
-        enqueue(
+        api.enqueue(
             firstJson(
                 bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 1, severed = false, severanceCost = 1),
             ),
@@ -396,33 +369,33 @@ class StanceRepositoryTest {
 
     @Test
     fun `the standing carries which zero it is`() = runTest {
-        enqueue(firstJson(bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 3, severed = true)))
+        api.enqueue(firstJson(bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 3, severed = true)))
         assertThat((repo().standing(node("t1")) as Outcome.Success).value.severed).isTrue()
-        enqueue(firstJson(bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 1, severed = false)))
+        api.enqueue(firstJson(bundleJson(pDirected = 0.0, pInterest = 0.0, recordCount = 1, severed = false)))
         assertThat((repo().standing(node("t1")) as Outcome.Success).value.severed).isFalse()
     }
 
     @Test
     fun `an id no node answers is refused as not found`() = runTest {
-        enqueue(pageJson("null"))
+        api.enqueue(pageJson("null"))
 
         val outcome = repo().standing(node("ghost"))
 
         assertThat(outcome).isInstanceOf(Outcome.Refused::class.java)
         assertThat((outcome as Outcome.Refused).errors.single().code).isEqualTo(ErrorCode.NOT_FOUND)
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     @Test
     fun `a target its root stops holding is paged again`() = runTest {
         val repo = repo()
-        enqueue(pageJson(slot("t1")))
+        api.enqueue(pageJson(slot("t1")))
         // The remembered root has gone quiet: the memo is dropped…
-        enqueue(missJson("post"))
+        api.enqueue(missJson("post"))
         // …so the next read asks the page again rather than staying on a
         // class that no longer holds the id.
-        enqueue(pageJson(slot("t1", typename = "Comment")))
-        enqueue(answerJson("comment", bundleJson()))
+        api.enqueue(pageJson(slot("t1", typename = "Comment")))
+        api.enqueue(answerJson("comment", bundleJson()))
 
         repo.standing(node("t1"))
         val gone = repo.standing(node("t1"))
@@ -430,13 +403,13 @@ class StanceRepositoryTest {
         repo.standing(node("t1"))
 
         assertThat((gone as Outcome.Refused).errors.single().code).isEqualTo(ErrorCode.NOT_FOUND)
-        assertThat(List(4) { server.nextOperation() })
+        assertThat(List(4) { api.server.nextOperation() })
             .containsExactly("PageStances", "PostStance", "PageStances", "CommentStance").inOrder()
     }
 
     @Test
     fun `a node with no bundle behind it is an unauthenticated refusal`() = runTest {
-        enqueue(pageJson(slot("t1", bundle = null)))
+        api.enqueue(pageJson(slot("t1", bundle = null)))
 
         val outcome = repo().standing(node("t1"))
 
@@ -447,17 +420,17 @@ class StanceRepositoryTest {
 
     @Test
     fun `the L1 view rides the wire when the reader asks for it`() = runTest {
-        enqueue(firstJson(bundleJson()))
+        api.enqueue(firstJson(bundleJson()))
 
         val standing = (repo().standing(node("t1"), includePending = false) as Outcome.Success).value
 
         assertThat(standing.includePending).isFalse()
-        assertThat(server.next().body.readUtf8()).contains("\"includePending\":false")
+        assertThat(api.server.next().body.readUtf8()).contains("\"includePending\":false")
     }
 
     @Test
     fun `severance stages the whole counter-record batch for one signing pass`() = runTest {
-        enqueue(
+        api.enqueue(
             """
             {"data":{"prepareSeverance":{"writes":[
               {"__typename":"PreparedWrite","id":"w1","family":"OPINION",
@@ -474,12 +447,12 @@ class StanceRepositoryTest {
 
         assertThat(staged.map { it.id }).containsExactly("w1", "w2", "w3").inOrder()
         assertThat(staged.map { it.family }).containsExactly(Family.OPINION, Family.OPINION, Family.OPINION)
-        assertThat(server.next().body.readUtf8()).contains("\"target\":\"t1\"")
+        assertThat(api.server.next().body.readUtf8()).contains("\"target\":\"t1\"")
     }
 
     @Test
     fun `a refused severance carries the payload error`() = runTest {
-        enqueue(
+        api.enqueue(
             """
             {"data":{"prepareSeverance":{"writes":null,
              "userErrors":[{"__typename":"UserError","message":"already severed",
@@ -497,7 +470,7 @@ class StanceRepositoryTest {
     fun `the prepare hands the picked pair through untouched`() = runTest {
         // The raw-edge rule: what is staged is what was picked, never a
         // delta against the standing the reads just reported.
-        enqueue(firstJson(bundleJson(pDirected = 0.8, pInterest = 0.8)))
+        api.enqueue(firstJson(bundleJson(pDirected = 0.8, pInterest = 0.8)))
         val repo = repo()
         repo.standing(node("t1"))
 
@@ -516,23 +489,23 @@ class StanceRepositoryTest {
         // and a feed drawing one control per card is exactly why that
         // matters (this file's own note on the priced shape).
         val repo = repo()
-        enqueue(answerJson("hashtag", bundleJson(pDirected = 0.6, pInterest = 0.35, recordCount = 4)))
+        api.enqueue(answerJson("hashtag", bundleJson(pDirected = 0.6, pInterest = 0.35, recordCount = 4)))
 
         val standing = (repo.standing(StanceTarget.Topic("saltmaps")) as Outcome.Success).value
 
         assertThat(standing.target).isEqualTo(StanceTarget.Topic("saltmaps"))
         assertThat(standing.net).isEqualTo(StancePair(0.6, 0.35))
         assertThat(standing.records).isEqualTo(4)
-        val body = server.next().body.readUtf8()
+        val body = api.server.next().body.readUtf8()
         assertThat(body).contains("HashtagStance")
         assertThat(body).contains("\"name\":\"saltmaps\"")
         // Nothing else was asked: a probe would have left requests behind.
-        assertThat(server.requestCount).isEqualTo(1)
+        assertThat(api.server.requestCount).isEqualTo(1)
     }
 
     @Test
     fun `a topic the substrate cannot carry is refused, not read as an empty bundle`() = runTest {
-        enqueue(missJson("hashtag"))
+        api.enqueue(missJson("hashtag"))
 
         val outcome = repo().standing(StanceTarget.Topic("not a name"))
 
@@ -553,11 +526,11 @@ class StanceRepositoryTest {
 
     @Test
     fun `unfollowing sends topicName, and no target rides along`() = runTest {
-        enqueue("""{"data":{"prepareSeverance":{"writes":[],"userErrors":[]}}}""")
+        api.enqueue("""{"data":{"prepareSeverance":{"writes":[],"userErrors":[]}}}""")
 
         repo().prepareSeverance(StanceTarget.Topic("saltmaps"))
 
-        val body = server.next().body.readUtf8()
+        val body = api.server.next().body.readUtf8()
         assertThat(body).contains("\"topicName\":\"saltmaps\"")
         assertThat(body).doesNotContain("\"target\"")
     }

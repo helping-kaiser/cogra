@@ -45,7 +45,9 @@ class ProfileEditSettlingTest : ProfileEditHarness() {
         assertThat(refusalOf(atInput)).isEqualTo(ProfileChangeOutcome.RefusedAtInput)
         assertThat(refusalOf(listOf(UserError(ErrorCode.BAD_INPUT, "x", listOf("input", "bio")))))
             .isEqualTo(ProfileChangeOutcome.Bug)
-        assertThat(refusalOf(listOf(UserError(ErrorCode.BAD_INPUT, "x")))).isEqualTo(ProfileChangeOutcome.Bug)
+        // Naming no field, it refuses the whole act (ProfileEditSeal.md:59).
+        assertThat(refusalOf(listOf(UserError(ErrorCode.BAD_INPUT, "x"))))
+            .isEqualTo(ProfileChangeOutcome.NotThrough)
         assertThat(refusalOf(listOf(UserError(ErrorCode.WRITE_RULE_FAILED, "x", listOf("input")))))
             .isEqualTo(ProfileChangeOutcome.WriteRule)
     }

@@ -18,9 +18,19 @@ import {
 import { buttonClassName } from "@/lib/ui/button";
 import { createTokenStore } from "@/lib/session/token-store";
 import { toBase64 } from "@/lib/crypto/bytes";
+import { tripByTheAsk } from "@/test/ask-trip";
+import { historyUnknown } from "@/test/history-beneath";
+import { settleFetches } from "@/test/fetch";
 import { FAKE_SLOT_PUBLIC_KEY, fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere, meHandler as sharedMeHandler } from "@/test/invites";
-import { expectNoLegalDoors, theLegalDoors } from "@/test/legal-doors";
+import {
+  backupAnswers,
+  forgetTheLostLock,
+  KEY_GONE_LAW,
+  KEY_GONE_LINE_LAW,
+  KEY_GONE_TITLE_LAW,
+  loseTheLock,
+} from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
@@ -351,6 +361,42 @@ describe("FeedView", () => {
     expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
   });
 
+  // GuestGate.md:35, :11: the ask over a thread over the feed.
+  it("brings the thread back over the feed on the way back of the ask raised over it", async () => {
+    let threadReads = 0;
+    server.use(
+      ...rankedFeed([post("p1", "First", false, [], 2)]),
+      gqlLink.query("PostComments", () => {
+        threadReads += 1;
+        return HttpResponse.json({
+          data: {
+            post: {
+              __typename: "Post",
+              id: "p1",
+              comments: {
+                __typename: "CommentConnection",
+                totalCount: 0,
+                edges: [],
+                pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        });
+      }),
+    );
+    const first = renderWithProviders(<FeedView />);
+    fireEvent.click(await screen.findByTestId(byNode("feed.card.actionRow.comments", "p1")));
+    await waitFor(() => expect(screen.queryByTestId("comments-loading")).not.toBeInTheDocument());
+    expect(threadReads).toBe(1);
+    tripByTheAsk("/feed", first.unmount);
+    renderWithProviders(<FeedView />);
+    expect(screen.getByTestId("comments-sheet")).toHaveAttribute("open");
+    expect(screen.getByTestId(byNode("feed.card", "p1"))).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(threadReads).toBe(1);
+    historyUnknown();
+  });
+
   // THE SHEET IS A LAYER, NOT A DESTINATION. The feed is never left, so its
   // pages and the reader's place in them stand through a raise, a dismissal,
   // and the composer the thread opens on top of it.
@@ -664,24 +710,6 @@ describe("FeedView", () => {
     renderWithProviders(<FeedView />);
     fireEvent.click(await screen.findByTestId(byNode("feed.card.actionRow.stance.anchor", "p1")));
     expect(await screen.findByTestId("join-prompt")).toBeInTheDocument();
-  });
-
-  // FeedBare.md:45, Main.md:73, GuestGate.md:33: the last line of the
-  // collapsing top, over no signed-in reader's list.
-  it("ends a guest's collapsing top with the three legal doors, and no member's", async () => {
-    server.use(...rankedFeed([]));
-    const guest = renderWithProviders(<FeedView />);
-    await screen.findByTestId("feed.legal");
-    const line = theLegalDoors("feed.legal")[0]!.parentElement!;
-    const top = screen.getByTestId("collapsing-top");
-    expect(top).toContainElement(line);
-    const links = [...top.querySelectorAll("a, button")];
-    expect(links.at(-1)).toBe(line.lastElementChild);
-    guest.unmount();
-    server.use(meHandler(), borrowedViewHandler(null));
-    renderWithProviders(<FeedView />, { store: signedInStore() });
-    await screen.findByTestId(byNode("feed.band.chats"));
-    expectNoLegalDoors();
   });
 
   // The chats affordance (jakob 2026-09-01). A signed-out tap opens the
@@ -2925,5 +2953,103 @@ describe("another family's did-not-land card", () => {
         expect(within(card).getByTestId(byNode(`feed.didntLand.${tail}`))).toHaveAttribute("data-testid-key", String(index + 1));
       }
     }
+  });
+});
+
+// FeedLockLost.md:27-:35, given an account that can never sign again: its key
+// went with a lock here AND the server holds no backup.
+describe("the standing card of an account that can never sign again", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    searchParams = new URLSearchParams();
+    push.mockClear();
+    forgetFeed();
+  });
+
+  async function keylessFeed(backup: "none" | "one" | "failed", lost = true) {
+    server.use(...rankedFeed([post("p1", "First")]), meHandler(), backupAnswers(backup));
+    if (lost) loseTheLock("acct-1");
+    renderWithProviders(<FeedView store={fakeIdentityStore({})} />, { store: signedInStore() });
+    await screen.findByTestId(byNode("feed.card", "p1"));
+  }
+  const settled = () => act(() => settleFetches());
+
+  it("says it under the notice, in the drawn words, with Delete account alone", async () => {
+    await keylessFeed("none");
+    const card = await screen.findByTestId(byNode("feed.keyCard", "none"));
+    expect(screen.getByTestId(byNode("feed.keyCard.title", "none")).textContent).toBe(KEY_GONE_TITLE_LAW);
+    expect(screen.getByTestId(byNode("feed.keyCard.body", "none")).textContent).toBe(KEY_GONE_LINE_LAW);
+    const controls = [...card.querySelectorAll("a, button")];
+    expect(controls).toEqual([screen.getByTestId(byNode("feed.keyCard.deleteAccount", "none"))]);
+    expect(controls[0]).toHaveTextContent(/^Delete account$/);
+    expect(controls[0]).toHaveAttribute("href", "/settings/delete");
+    // One key card, and never the restore.
+    expect(screen.queryByText("Your key isn't on this browser")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("feed.keyCard.restore")).not.toBeInTheDocument();
+    // FeedLockLost.md:9: the notice first; the post after both.
+    const notice = await screen.findByTestId("feed.lockLostNotice");
+    expect(notice.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const first = screen.getByTestId(byNode("feed.card", "p1"));
+    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the feed card's ground, never the notice's olive", async () => {
+    await keylessFeed("none");
+    const card = await screen.findByTestId(byNode("feed.keyCard", "none"));
+    expect(card.getAttribute("style")).not.toContain("tertiary-container");
+    expect((await screen.findByTestId("feed.lockLostNotice")).getAttribute("style")).toContain("tertiary-container");
+  });
+
+  it("stands after Got it", async () => {
+    await keylessFeed("none");
+    await screen.findByTestId(byNode("feed.keyCard", "none"));
+    fireEvent.click(await screen.findByTestId("feed.lockLostNotice.dismiss"));
+    expect(screen.queryByTestId("feed.lockLostNotice")).not.toBeInTheDocument();
+    expect(screen.getByTestId(byNode("feed.keyCard", "none"))).toHaveTextContent(KEY_GONE_LAW);
+  });
+
+  it("wears every path the registry gives the board's two cards", async () => {
+    await keylessFeed("none");
+    await screen.findByTestId(byNode("feed.keyCard", "none"));
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    const cards = Object.entries(registry.screens.FeedLockLost!.nodes).filter(([path]) =>
+      /^feed\.(keyCard|lockLostNotice)(\.|$)/.test(path),
+    );
+    expect(cards).toHaveLength(8);
+    for (const [path, keys] of cards) {
+      expect(screen.getByTestId(keys.length === 0 ? path : byNode(path, keys[0]))).toBeInTheDocument();
+    }
+  });
+
+  it("offers the restore where the server names a backup", async () => {
+    await keylessFeed("one");
+    await settled();
+    expect(screen.getByTestId("feed.keyCard.restore")).toBeInTheDocument();
+    expect(screen.queryByText(KEY_GONE_TITLE_LAW)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a key gone for good where the backup's read failed", async () => {
+    await keylessFeed("failed");
+    await settled();
+    expect(screen.getByTestId("feed.keyCard.restore")).toBeInTheDocument();
+    expect(screen.queryByText(KEY_GONE_TITLE_LAW)).not.toBeInTheDocument();
+  });
+
+  it("keeps the no-backup card where no lock was lost here", async () => {
+    await keylessFeed("none", false);
+    await settled();
+    expect(screen.getByTestId("feed.keyCard")).toHaveTextContent("This account has no backup");
+    expect(screen.queryByText(KEY_GONE_TITLE_LAW)).not.toBeInTheDocument();
+  });
+
+  // Another account of this browser lost its lock, not this one.
+  it("belongs to the account whose lock it was", async () => {
+    loseTheLock("acct-2");
+    await keylessFeed("none", false);
+    await settled();
+    expect(screen.queryByText(KEY_GONE_TITLE_LAW)).not.toBeInTheDocument();
+    forgetTheLostLock("acct-2");
   });
 });

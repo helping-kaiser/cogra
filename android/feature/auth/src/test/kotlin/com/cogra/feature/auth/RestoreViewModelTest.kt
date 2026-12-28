@@ -14,6 +14,7 @@ import com.cogra.domain.testing.FakeLockCustodyStore
 import com.cogra.domain.testing.FakeTokenStore
 import com.cogra.domain.testing.ThrowingAccountRepository
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -141,6 +142,19 @@ class RestoreViewModelTest {
         assertThat(vm.state.value.inProgress).isTrue()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.restored).isTrue()
+    }
+
+    // Restore.md:59: nothing is restored, and the field keeps what was typed.
+    @Test
+    fun withNoBackupToOpenNothingIsRestoredAndTheCodeStays() = runTest(dispatcher) {
+        answer = Outcome.Success(null)
+        val vm = viewModel()
+        vm.onCodeChange(code.display())
+        press(vm)
+        assertThat(vm.state.value.result).isEqualTo(RestoreResult.NoBackup)
+        assertWithMessage("the field as typed").that(vm.state.value.code == code.display()).isTrue()
+        assertThat(vm.state.value.restored).isFalse()
+        assertWithMessage("a kept key").that(identity.seed == null).isTrue()
     }
 
     // Restore.md:33, 45.

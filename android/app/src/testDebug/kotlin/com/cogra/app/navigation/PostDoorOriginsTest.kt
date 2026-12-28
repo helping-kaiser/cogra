@@ -25,6 +25,7 @@ import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
 import com.cogra.app.HiltTestActivity
 import com.cogra.feature.content.POST_FROM_COMMENTS
+import com.cogra.feature.content.POST_FROM_DRAFT
 import com.cogra.feature.content.POST_FROM_OWN_PROFILE
 import com.cogra.feature.content.POST_FROM_STREAM
 import com.cogra.feature.content.StreamOrigin
@@ -162,6 +163,17 @@ class PostDoorOriginsTest {
             opened = { from -> PostDetail("p1", from = from, commentId = "c1") },
             fromTheThread = true,
         )
+    }
+
+    // PostDetail.md:81, ComposeDetailsReused.md:11, :19 — the composer stands beneath, and the arrow names the draft.
+    @Test
+    fun aPostTheComposersMarkerOpensNamesTheDraft() {
+        host()
+        go { navigate(ComposePost()) }
+        val composer = current().id
+        go { openPublishedPost("p1") }
+        assertThat(current().toRoute<PostDetail>()).isEqualTo(PostDetail("p1", from = POST_FROM_DRAFT))
+        assertThat(navController.previousBackStackEntry?.id).isEqualTo(composer)
     }
 
     // The page the edit was opened from comes back as it was, its own origin kept.

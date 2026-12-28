@@ -1,5 +1,5 @@
 /* IMPRINT, the page behind the door `Imprint`: Settings' About row and the
-   signed-out screens' foot line (jakob 2026-12-22).
+   line of the legal doors a signed-out reader meets (jakob 2026-12-23).
 
    A THIRD PLAIN READING PAGE, beside `Terms` and `Privacy`: the back arrow and
    the title pinned, the text scrolling under them, no "?", no bottom bar. The

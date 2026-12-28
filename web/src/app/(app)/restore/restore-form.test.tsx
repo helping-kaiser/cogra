@@ -68,7 +68,7 @@ function expectFieldLine(line: string) {
 }
 
 /** `line` stands above the button, the field unmarked, the button there to press again. */
-function expectLineAboveTheButton(line: string) {
+function expectLineAboveTheButton(line: string | RegExp) {
   const said = screen.getByRole("alert");
   const commit = screen.getByTestId("restore_submit");
   expect(said).toHaveTextContent(line);
@@ -424,16 +424,18 @@ describe("RestoreForm", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
 
-  // No rule words these two yet; they stand where every line about the whole act stands.
+  // Restore.md:59, :61
   it.each([
-    ["noBackup", "This account has no key backup to restore from."],
-    ["rateLimited", "Too many attempts — wait a moment and try again."],
-  ] as const)("says %s above Restore the key", async (kind, line) => {
+    ["noBackup", /^There's no backup on the server to open\.$/],
+    ["rateLimited", /^Too many tries\. Wait a little, then try again\.$/],
+  ] as const)("says %s above Restore the key, keeps the field and restores nothing", async (kind, line) => {
     restoreResult.value = { kind };
     renderWithProviders(<RestoreForm />, { store: signedInStore() });
     submit();
     await screen.findByRole("alert");
     expectLineAboveTheButton(line);
+    expect(field().value === CODE).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   // Restore.md:7, :49: held from the press itself, not from 200ms after it.

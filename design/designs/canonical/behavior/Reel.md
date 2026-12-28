@@ -295,3 +295,5 @@ ALWAYS reel.stage carries no such action GIVEN the clip's first picture has not 
 WHEN the app is reopened on the stream holding one clip GIVEN that clip's read fails -> the stream opens on that clip AND reel.stage.retry stands as for any clip that cannot load, on its cover or on the stream's black AND NEVER the stream closes onto where its door stood AND NEVER the post's page opens (jakob 2026-12-17)
 
 ALWAYS reel.rail.stance.anchor draws 56 by 44 and answers through an invisible 48dp touch target centred on it, and reel.rail.author, reel.rail.share and reel.rail.menu answer through the same unseen 48dp target, no item of reel.rail moving from its drawn place (jakob 2026-12-21, point 41)
+
+ALWAYS reel.backDisc reads Back to your draft GIVEN the clip was opened from composeDetails.published (jakob 2026-12-23, answers 141, 1)

@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTokenStore } from "@/lib/session/token-store";
 import { PULL_THRESHOLD } from "@/lib/ui/pull-to-refresh";
 import { ScrollHostProvider } from "@/lib/ui/scroll-host";
+import { missingFrom } from "@/test/board-walk";
 import { byNode } from "@/test/data-node";
 import { opinionGiven, opinionRecord, userOpinions } from "@/test/inbound";
+import { wornStepPaths } from "@/test/key-reveal";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { wholeText } from "@/test/text";
@@ -388,6 +390,22 @@ describe("OpinionsScreen", () => {
     const row = await screen.findByTestId(byNode("profileStances.list.redactedRow", DELETED_ID));
     expect(row).toHaveTextContent("Deleted account");
     expect(row.getAttribute("href")).toContain(`/u/${DELETED_ROUTE}?from=`);
+  });
+
+  // nodes.json `ProfileStances`.
+  it("wears every path the registry gives the page", async () => {
+    server.use(
+      theirProfile(),
+      userOpinions("on", [[...theBoardsFive(), deletedHolder(0.2, 0.2)]]),
+      userOpinions("by", [[]]),
+    );
+    renderWithProviders(<OpinionsScreen handle="ada" />);
+    await screen.findByTestId(byNode("profileStances.list"));
+    const worn = wornStepPaths("profileStances");
+    fireEvent.click(screen.getByTestId("profileStances.tabRow.byTab"));
+    await screen.findByTestId("profileStances.empty");
+    worn.push(...wornStepPaths("profileStances"));
+    expect(missingFrom("ProfileStances", "profileStances", worn)).toEqual([]);
   });
 
   it("an address no account fronts keeps a row that opens nothing", async () => {

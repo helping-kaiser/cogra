@@ -46,6 +46,4 @@ WHEN press the header's back arrow GIVEN the screen opened over the signed-in st
 
 ALWAYS the head's drawing and wordmark are hidden from assistive technology (jakob 2026-12-21, N6, L4)
 
-ALWAYS inviteEntry.legal is one quiet line of three doors reading Imprint, Privacy Policy and Terms, and ends the page, at the screen's bottom or after the last line of a longer page, and scrolls with it (jakob 2026-12-22)
-
-WHEN press inviteEntry.legal.imprint, inviteEntry.legal.privacy or inviteEntry.legal.terms -> the page it names opens, its back arrow a plain Back AND that arrow returns this screen with every field as the reader left it (jakob 2026-12-22)
+WHEN an invite link opens the app GIVEN its check gets no answer or is answered with a fault -> InviteEntry stands with the line That didn't send. Try again. above Continue AND Continue is live, both answers alike (jakob 2026-12-28, answers 142, X15)

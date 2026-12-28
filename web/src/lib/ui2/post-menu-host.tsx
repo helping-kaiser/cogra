@@ -32,7 +32,7 @@ import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
-import { payloadIsRedacted } from "@/lib/ui/post-media";
+import { payloadIsRedacted } from "@/lib/content/body";
 import { useNarrowShare } from "@/lib/ui/narrow-share";
 import { LINK_COPIED, shareLink } from "@/lib/ui/share";
 import { useShareCapable } from "@/lib/ui/share-button";

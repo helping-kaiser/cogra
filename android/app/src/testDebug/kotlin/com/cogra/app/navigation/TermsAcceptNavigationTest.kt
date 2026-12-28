@@ -20,6 +20,7 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import com.cogra.app.HiltTestActivity
 import com.cogra.app.di.ScriptedAccountRepository
+import com.cogra.core.designsystem.v2.atom.LegalDoorPage
 import com.cogra.crypto.ActorKey
 import com.cogra.domain.AccountState
 import com.cogra.domain.AuthTokens
@@ -205,6 +206,31 @@ class TermsAcceptNavigationTest {
         compose.onNodeWithTag("terms.text.consent").assertDoesNotExist()
         compose.onNodeWithTag("terms.header.back").assertContentDescriptionEquals("Back").performClick()
         waitForRoute<Join>()
+        assertThat(legal.accepted).isEmpty()
+    }
+
+    // Terms.md:83, Privacy.md:85, Imprint.md:53: the trip that began at the
+    // form is the form's to its end, by a link in the text and by the line of
+    // doors alike, with an account signed in behind it.
+    @Test
+    fun theTripFromTheJoinFormNeverMeetsAccept() {
+        legal.answer = { Outcome.Success(listOf(LegalText("en", "[The Terms](/terms) say more."))) }
+        open(Join("0b54c8ea-9f10-4c4e-8d67-2a1f3f6de901", "mira", "Mira Voss"))
+        waitForTag("join.handle.input")
+        open(PrivacyPolicy(LegalDoor.JOIN))
+        waitForTag("privacy.text")
+        compose.onNode(hasText("The Terms say more."), useUnmergedTree = true).performFirstLinkClick()
+        waitForTag("terms.text")
+        compose.onNodeWithTag("terms.text.consent").assertDoesNotExist()
+
+        compose.waitForIdle()
+        compose.runOnUiThread { navController.openFromLegalDoors(LegalDoorPage.IMPRINT) }
+        waitForTag("imprint.text")
+        compose.waitForIdle()
+        compose.runOnUiThread { navController.openFromLegalDoors(LegalDoorPage.TERMS) }
+        waitForRoute<Terms>()
+        waitForTag("terms.text")
+        compose.onNodeWithTag("terms.text.consent").assertDoesNotExist()
         assertThat(legal.accepted).isEmpty()
     }
 

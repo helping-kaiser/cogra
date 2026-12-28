@@ -267,14 +267,14 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theOpinionRowsAreOneChoiceWithTheHeldLines() {
+    fun theOpinionRowsAreOneChoice() {
         var picked: StanceInputMode? = null
         render(actions = SettingsActions(onStanceInputMode = { picked = it }))
         node("settings.stance.label").assertTextEquals("Giving an opinion")
         node("settings.stance.pad").assertIsSelected()
-        // HELD (stance-pad packet): the shipped, true lines stand.
-        node("settings.stance.pad.status").assertTextEquals("Press and hold, then drift to where you stand.")
-        node("settings.stance.sliders.status").assertTextEquals("One slider per side of the opinion.")
+        // The board's footnote: a tap opens the input, a hold signs (StancePad.kt).
+        node("settings.stance.footnote")
+            .assertTextEquals("Press and hold instead, and a small positive one is signed on the spot.")
         node("settings.stance.typed").performScrollTo().performClick()
         assertThat(picked).isEqualTo(StanceInputMode.ENTRY)
     }

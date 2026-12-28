@@ -25,15 +25,15 @@
 package com.cogra.domain.notifications
 
 import com.cogra.domain.RemovalAgent
-import com.cogra.domain.saved.REMOVED_BY_AUTHOR
-import com.cogra.domain.saved.REMOVED_BY_THE_PLATFORM
+import com.cogra.domain.removal.REMOVED_BY_AUTHOR
+import com.cogra.domain.removal.REMOVED_BY_THE_PLATFORM
+import com.cogra.domain.removal.removalMark
 import com.cogra.domain.saved.SavedNode
 import com.cogra.domain.saved.oneLine
 import com.cogra.domain.saved.postTitle
 import com.cogra.domain.saved.redacted
 import com.cogra.domain.saved.sensitiveReason
 import com.cogra.domain.saved.text
-import com.cogra.domain.stance.removalMark
 
 /** NotificationsEmpty.md:3, verbatim. */
 const val NOTIFICATIONS_EMPTY =

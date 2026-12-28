@@ -36,7 +36,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 mod rig;
-use rig::{TestMailer, photo_with_location};
+use rig::{MEMBER_PASSWORD, TestMailer, photo_with_location};
 
 const BOUNDARY: &str = "cogra-test-boundary";
 
@@ -147,7 +147,7 @@ impl Rig {
             &self.pool,
             id,
             email,
-            &api::auth::hash_password("a strong password").expect("hash"),
+            &api::auth::hash_password(MEMBER_PASSWORD).expect("hash"),
         )
         .await
         .expect("credentials");
@@ -161,7 +161,7 @@ impl Rig {
                 "mutation($input: LogInInput!) {
                    logIn(input: $input) { auth { accessToken } }
                  }",
-                json!({ "input": { "email": email, "password": "a strong password" }}),
+                json!({ "input": { "email": email, "password": MEMBER_PASSWORD }}),
             )
             .await;
         json["data"]["logIn"]["auth"]["accessToken"]

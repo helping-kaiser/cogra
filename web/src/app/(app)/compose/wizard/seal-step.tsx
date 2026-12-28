@@ -47,16 +47,17 @@ import { CitedSheet } from "@/lib/ui2/compose/cited-sheet";
 import { TagsSheet } from "@/lib/ui2/compose/tags-sheet";
 import { manageTagsLabel, useSealTagsFold } from "@/lib/ui2/compose/seal-tags";
 import { ParkedPad } from "@/lib/ui2/compose/parked-pad";
+import { StagedStance } from "@/lib/ui2/compose/staged-stance";
 import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
 import { UnreachableConfirm } from "@/lib/ui2/compose/unreachable-confirm";
 import { AttachmentReadout, AttachmentStanding } from "@/lib/ui/attachment-readout";
+import { LIMIT_LINE, NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
+import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
-import { bundleReadout, EMPTY_PICK_LABEL } from "@/lib/stance/anchors";
-import type { StancePair } from "@/lib/stance/model";
-import { formatStancePair, formatStanceWords } from "@/lib/ui/stance-format";
 import { licenseName, type License } from "@/lib/license";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
@@ -75,7 +76,6 @@ const SEAL_BUG_FACT =
 const WRITE_RULE_TITLE = "You've reached the signing limit";
 const WRITE_RULE_FACT =
   "Only so much can be signed in a short time. Nothing was signed — your draft is kept.";
-const OFFLINE_LINE = "That didn't send. Try again.";
 export const DISCARD_POST_TITLE = "Discard this post?";
 export const DISCARD_POST_BODY =
   "The draft goes, with its pictures, tags and citations. Nothing was signed, so nothing else changes.";
@@ -256,7 +256,7 @@ export function SealStep({
       value: (
         <span className="flex min-w-0 flex-col py-1.5">
           <span className="truncate">{only.target.label}</span>
-          <StanceReadout pair={{ pDirected: only.relevance, pInterest: only.support }} />
+          <StagedStance pair={{ pDirected: only.relevance, pInterest: only.support }} />
         </span>
       ),
       count: 1,
@@ -338,27 +338,37 @@ export function SealStep({
       {keyOnDevice === false ? (
         // The key notice takes the commit's place: signing is not something
         // this browser can do, and nothing is staged or signed without it.
-        <>
-          <NoticePanel
-            title="Your key isn't on this browser"
-            help={{ label: "Your key", onOpen: onKeyHelp, testId: "wizard-key-help" }}
-            testId="wizard-key-absent"
-          >
-            <PillButton testId="wizard-restore-key" variant="inverse" full onClick={onRestoreKey}>
-              Restore the key
-            </PillButton>
-          </NoticePanel>
-          <PillButton testId="wizard-keep-draft" variant="text" full onClick={onKeepDraft}>
-            Keep the draft, restore later
-          </PillButton>
-        </>
+        // An account that can never sign again keeps no draft for later: the
+        // header is its way out (ComposeKeyAbsent.md:23, :25).
+        <KeyGoneOr gone={<KeyGonePanel testId="wizard-key-absent" />}>
+          {(noBackup) => (
+            <>
+              <NoticePanel
+                title="Your key isn't on this browser"
+                help={{ label: "Your key", onOpen: onKeyHelp, testId: "wizard-key-help" }}
+                testId="wizard-key-absent"
+              >
+                {noBackup ? (
+                  <NoticeLine>{NO_BACKUP_LINE}</NoticeLine>
+                ) : (
+                  <PillButton testId="wizard-restore-key" variant="inverse" full onClick={onRestoreKey}>
+                    Restore the key
+                  </PillButton>
+                )}
+              </NoticePanel>
+              <PillButton testId="wizard-keep-draft" variant="text" full onClick={onKeepDraft}>
+                Keep the draft, restore later
+              </PillButton>
+            </>
+          )}
+        </KeyGoneOr>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // No answer, or an answered fault of the whole act: the same foot, its own
         // line (NetworkError.md:3, :13-19) — never the no-answer line for an answer.
         <div className="flex flex-col gap-2">
           <TransportError
             testId="wizard-transport-error"
-            message={fault.kind === "offline" ? OFFLINE_LINE : fault.line}
+            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
           />
           <PillButton testId="wizard-retry" variant="outlined" full onClick={onRetry}>
             Retry
@@ -437,6 +447,9 @@ export function SealStep({
               testId="wizard-seal-blocked"
             />
           ) : null}
+          {/* The limit's line over the commit, which stays, no Retry beside it
+              (copy-voice, *Faults by code*, `RATE_LIMITED`). */}
+          {fault?.kind === "limited" && <TransportError testId="wizard-limited" message={LIMIT_LINE} />}
           {/* SealFooter: the commit names what it signs; inert from the press,
               its participle past 200ms, never dimmed and no spinner. */}
           <PillButton
@@ -455,7 +468,7 @@ export function SealStep({
         </div>
       )}
 
-      <LicenseSheet
+      <LicenseEditSheet
         open={sheet === "license"}
         license={state.license}
         onDone={(license) => {
@@ -578,7 +591,7 @@ export function SealStep({
  * STAGE and Done commits (the sheet law, readme §4); the scrim, a swipe down,
  * system Back and Escape discard, and the post's terms are what they were.
  */
-function LicenseSheet({
+function LicenseEditSheet({
   open,
   license,
   onDone,
@@ -629,28 +642,5 @@ function LicenseSheet({
         <LicenseRows value={staged} onChange={setStaged} testIdPrefix="wizard" flat />
       </div>
     </BottomSheet>
-  );
-}
-
-/**
- * The face and the exact pair (design.md §8.3), the reading a staged citation
- * wears on the acts card: the digits are the geek reading, drawn in a
- * `cg-exact` span, painted only in exact mode, and spoken in both.
- */
-function StanceReadout({ pair }: { pair: StancePair }) {
-  // A pick being staged: its face follows its value (seam 243).
-  const anchor = bundleReadout(pair, EMPTY_PICK_LABEL);
-  return (
-    <span className="inline-flex items-baseline gap-1">
-      <span aria-hidden="true" className="text-body-medium">
-        {anchor.emoji}
-      </span>
-      <span aria-hidden="true" className="cg-exact text-body-small text-on-surface-variant">
-        {formatStancePair(pair)}
-      </span>
-      <span className="sr-only">
-        {anchor.label}, {formatStanceWords(pair)}
-      </span>
-    </span>
   );
 }

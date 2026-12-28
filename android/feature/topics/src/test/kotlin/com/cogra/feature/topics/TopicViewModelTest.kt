@@ -27,6 +27,7 @@ import com.cogra.domain.testing.testHashtag
 import com.cogra.domain.testing.testPost
 import com.cogra.domain.testing.testSeenRecord
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -50,13 +51,19 @@ class TopicViewModelTest {
         var hashtagOutcome: Outcome<HashtagView?> = Outcome.Success(testHashtag(NAME))
         var contentOutcome: Outcome<List<TaggedContentView>> = Outcome.Success(emptyList())
 
+        /** Runs before the content's answer is given. */
+        var beforeContent: suspend () -> Unit = {}
+
         override suspend fun hashtag(name: String): Outcome<HashtagView?> = hashtagOutcome
 
         override suspend fun taggedContent(
             name: String,
             limit: Int?,
             includePending: Boolean,
-        ): Outcome<List<TaggedContentView>> = contentOutcome
+        ): Outcome<List<TaggedContentView>> {
+            beforeContent()
+            return contentOutcome
+        }
     }
 
     // Signed out: the tracker holds nothing and sends nothing, which no
@@ -170,7 +177,7 @@ class TopicViewModelTest {
         assertThat(viewModel().shareUrl(NAME)).isEqualTo("https://cogra.test/topics/rust")
     }
 
-    // -- The feed's Removed switch (TagPage.md:19-21) --
+    // -- The feed's Removed switch (TagPage.md:59-61) --
 
     private val removedRow = taggedPost("p-removed", removed = true)
     private val liveRow = taggedPost("p-live", removed = false)
@@ -183,7 +190,7 @@ class TopicViewModelTest {
         return vm.state.value.content.map { it.id }
     }
 
-    // TagPage.md:21 — with the feed's filter keeping Removed off (CoGra's own
+    // TagPage.md:61 — with the feed's filter keeping Removed off (CoGra's own
     // default), a removed tagged post is not listed; the rest stand.
     @Test
     fun aRemovedTaggedPostIsNotListedWithTheFeedsRemovedOff() = runTest(dispatcher) {
@@ -191,7 +198,7 @@ class TopicViewModelTest {
         assertThat(derived()).containsExactly("p-live", "c1").inOrder()
     }
 
-    // TagPage.md:61, :63 — the read counts what the filter left out; with
+    // TagPage.md:63, :65 — the read counts what the filter left out; with
     // Removed on nothing is left out, and an all-removed read is the
     // all-removed page, not an empty tag.
     @Test
@@ -224,7 +231,7 @@ class TopicViewModelTest {
         assertThat(vm.state.value.leftOut).isEqualTo(0)
     }
 
-    // TagPage.md:19 — the filter a feed's Done committed on this device has
+    // TagPage.md:59 — the filter a feed's Done committed on this device has
     // Removed on: the removed tagged post stands in its row.
     @Test
     fun aRemovedTaggedPostStandsWithTheFeedsCommittedRemovedOn() = runTest(dispatcher) {
@@ -233,7 +240,7 @@ class TopicViewModelTest {
         assertThat(derived()).containsExactly("p-removed", "p-live", "c1").inOrder()
     }
 
-    // TagPage.md:19 — with nothing committed, the feed opens with the reader's
+    // TagPage.md:59 — with nothing committed, the feed opens with the reader's
     // saved default, and so does the page.
     @Test
     fun withNothingCommittedThePageReadsTheReadersSavedDefault() = runTest(dispatcher) {
@@ -251,7 +258,7 @@ class TopicViewModelTest {
         assertThat(derived()).isEmpty()
     }
 
-    // TagPage.md:19-21 "WHEN the tag page is next derived" — the switch is read
+    // TagPage.md:59-61 "WHEN the tag page is next derived" — the switch is read
     // at each derivation, never held from the first.
     @Test
     fun theSwitchIsReadEachTimeThePageIsDerived() = runTest(dispatcher) {
@@ -267,7 +274,7 @@ class TopicViewModelTest {
         assertThat(vm.state.value.content.map { it.id }).containsExactly("p-removed")
     }
 
-    // TagPage.md:25 — a removed tagged comment is cut as a removed post is,
+    // TagPage.md:61 — a removed tagged comment is cut as a removed post is,
     // with the feed's filter keeping Removed off.
     @Test
     fun aRemovedTaggedCommentIsNotListedWithTheFeedsRemovedOff() = runTest(dispatcher) {
@@ -275,7 +282,7 @@ class TopicViewModelTest {
         assertThat(derived()).containsExactly("p-live")
     }
 
-    // TagPage.md:23 — with Removed on, the removed tagged comment stands in its row.
+    // TagPage.md:59 — with Removed on, the removed tagged comment stands in its row.
     @Test
     fun aRemovedTaggedCommentStandsWithTheFeedsRemovedOn() = runTest(dispatcher) {
         committedFilters.stored["u1"] = FeedFilter(showRemoved = true)
@@ -283,7 +290,7 @@ class TopicViewModelTest {
         assertThat(derived()).containsExactly("c-removed", "p-live").inOrder()
     }
 
-    // TagPage.md:65, :73 — the first read of what carries the tag getting no
+    // TagPage.md:109, :117 — the first read of what carries the tag getting no
     // answer is the page's fault, never the empty tag's line.
     @Test
     fun aFirstContentReadWithNoAnswerIsTheFault() = runTest(dispatcher) {
@@ -294,7 +301,7 @@ class TopicViewModelTest {
         assertThat(vm.state.value.transportFailed).isTrue()
     }
 
-    // TagPage.md:67 — Retry reads the page again and it answers as the read does.
+    // TagPage.md:111 — Retry reads the page again and it answers as the read does.
     @Test
     fun retryReadsThePageAgainAndAnswersAsTheReadDoes() = runTest(dispatcher) {
         topics.contentOutcome = Outcome.Failed(IllegalStateException("no route to host"))
@@ -305,6 +312,33 @@ class TopicViewModelTest {
         vm.refresh()
         dispatcher.scheduler.advanceUntilIdle()
         assertThat(vm.state.value.transportFailed).isFalse()
+        assertThat(vm.state.value.content.map { it.id }).containsExactly("p-live")
+    }
+
+    // TagPage.md:121 — the page is one read: the fault stands over a Retry until both halves have answered.
+    @Test
+    fun aRetryKeepsTheFaultUntilTheWholePageHasAnswered() = runTest(dispatcher) {
+        topics.contentOutcome = Outcome.Failed(IllegalStateException("no route to host"))
+        val vm = viewModel()
+        vm.start(NAME)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.unread).isTrue()
+        assertThat(vm.state.value.retrying).isFalse()
+
+        val answer = CompletableDeferred<Unit>()
+        topics.beforeContent = { answer.await() }
+        topics.contentOutcome = Outcome.Success(listOf(liveRow))
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        // The name has answered, what carries it has not.
+        assertThat(vm.state.value.contentLoading).isTrue()
+        assertThat(vm.state.value.unread).isTrue()
+        assertThat(vm.state.value.retrying).isTrue()
+
+        answer.complete(Unit)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(vm.state.value.unread).isFalse()
+        assertThat(vm.state.value.retrying).isFalse()
         assertThat(vm.state.value.content.map { it.id }).containsExactly("p-live")
     }
 

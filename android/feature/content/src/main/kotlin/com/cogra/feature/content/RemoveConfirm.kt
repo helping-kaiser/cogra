@@ -14,9 +14,8 @@
 // reads `Removing…`, never a spinner (K4.2, [rememberParticiple]). A removal
 // that does not go through keeps the dialog up with its pair, the fault line
 // above it — `That didn't send. Try again.`, SeveranceConfirm's placement — and
-// `Remove` reading `Retry`. Any non-success is that one state: the client never
-// sends a refusable removal of its own content, so a refusal and a lost answer
-// are told apart by nothing a reader could act on (the packet's residual flag).
+// `Remove` reading `Retry`. A removal the server answered with a refusal says so
+// in its own words, `That didn't go through. Try again.` (RemoveConfirm.md:15).
 // The comment's confirm carries the line too — RM-G7's build word, the
 // nouns-swap rule over its sidecar's silence.
 //
@@ -27,6 +26,7 @@
 
 package com.cogra.feature.content
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +60,7 @@ import com.cogra.core.designsystem.v2.media.CoversSurface
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
 import com.cogra.domain.Removal
+import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.removal.RemovalKind
 import com.cogra.domain.removal.RemoveContent
 import com.cogra.domain.removal.RemovedMarks
@@ -78,6 +79,8 @@ data class RemoveUiState(
     val working: String? = null,
     /** Nodes whose last removal did not go through: their dialog reads the line and Retry. */
     val failed: Set<String> = emptySet(),
+    /** Of [failed], the nodes whose removal the server answered with a refusal (RemoveConfirm.md:15). */
+    val refused: Set<String> = emptySet(),
     /** The node whose removal was just taken — the UI consumes it (UI events as state). */
     val taken: String? = null,
     /**
@@ -138,9 +141,11 @@ class RemoveViewModel @Inject constructor(
             return
         }
         asks[nodeId] = kind to record
-        _state.update { it.copy(working = nodeId, failed = it.failed - nodeId) }
+        _state.update { it.copy(working = nodeId, failed = it.failed - nodeId, refused = it.refused - nodeId) }
         viewModelScope.launch {
-            val taken = removeContent(kind, nodeId, record) is Outcome.Success
+            val answer = removeContent(kind, nodeId, record).faultAsAnswer()
+            val taken = answer is Outcome.Success
+            val refused = answer is Outcome.Refused
             _state.update {
                 when {
                     // Its dialog is gone: the node goes to its mark where it
@@ -149,7 +154,12 @@ class RemoveViewModel @Inject constructor(
                         it.copy(working = null, closed = it.closed - nodeId, waitAtOnce = it.waitAtOnce - nodeId)
                     taken -> it.copy(working = null, taken = nodeId)
                     // Closed, its failure stays on the node's row with Retry (:27).
-                    else -> it.copy(working = null, failed = it.failed + nodeId, waitAtOnce = it.waitAtOnce - nodeId)
+                    else -> it.copy(
+                        working = null,
+                        failed = it.failed + nodeId,
+                        refused = if (refused) it.refused + nodeId else it.refused,
+                        waitAtOnce = it.waitAtOnce - nodeId,
+                    )
                 }
             }
         }
@@ -168,7 +178,7 @@ class RemoveViewModel @Inject constructor(
         if (it.working == nodeId) {
             it.copy(closed = it.closed + nodeId, waitAtOnce = it.waitAtOnce + nodeId)
         } else {
-            it.copy(failed = it.failed - nodeId, closed = it.closed - nodeId)
+            it.copy(failed = it.failed - nodeId, refused = it.refused - nodeId, closed = it.closed - nodeId)
         }
     }
 
@@ -187,7 +197,8 @@ class RemoveViewModel @Inject constructor(
     fun reopened(nodeId: String) = _state.update {
         when {
             it.working == nodeId -> it.copy(closed = it.closed - nodeId, waitAtOnce = it.waitAtOnce - nodeId)
-            nodeId in it.closed -> it.copy(closed = it.closed - nodeId, failed = it.failed - nodeId)
+            nodeId in it.closed ->
+                it.copy(closed = it.closed - nodeId, failed = it.failed - nodeId, refused = it.refused - nodeId)
             else -> it
         }
     }
@@ -242,6 +253,7 @@ private fun RemovalKind.bodyRes() = when (this) {
  *   `Removing…` stands from the first frame (:35).
  * @param failed the last removal did not go through: the line stands above the
  *   pair and Remove reads Retry.
+ * @param refused that removal was answered with a refusal, which has its own line (:15).
  * @param node the dialog's node: `postDetail.dialog` (RemoveConfirm and the
  *   thread's CommentRemoveConfirm) or `feed.dialog` (FeedRemoveConfirm), its
  *   `title`, `body`, `keep` and `remove`, and the failed answer's `line`.
@@ -255,26 +267,28 @@ internal fun RemoveDialog(
     onKeep: () -> Unit,
     testTag: String,
     node: DataNode? = null,
-    /** The board draws the dialog once per answer, keyed by it (`postDetail.dialog`: `asking`, `failed`). */
+    /** The board draws the dialog once per answer, keyed by it (`postDetail.dialog`: `asking`, `failed`, `refused`). */
     answerKeyed: Boolean = false,
     waitShown: Boolean = false,
+    refused: Boolean = false,
 ) {
     val slow = rememberParticiple(busy) || (busy && waitShown)
     // A dialog over a surface suspends its stage (Feed.md:31).
     CoversSurface(open = true, kind = CoverKind.Suspend)
     val keep = onKeep
+    val answer = removeAnswer(failed = failed && !busy, refused = refused)
     DialogSurface(
         title = stringResource(kind.titleRes()),
         paragraphs = listOf(stringResource(kind.bodyRes()), stringResource(R.string.content_remove_permanent)),
         onScrimPress = keep,
         testTag = testTag,
-        node = if (answerKeyed) node?.keyed(if (failed && !busy) "failed" else "asking") else node,
+        node = if (answerKeyed) node?.keyed(answer.key) else node,
         // ABOVE THE PAIR, where SeveranceConfirm stands its fault line — the
         // failure voice, announced.
         extra = {
-            if (failed && !busy) {
+            answer.line?.let { line ->
                 Text(
-                    text = stringResource(R.string.content_remove_not_sent),
+                    text = stringResource(line),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -288,7 +302,7 @@ internal fun RemoveDialog(
                 text = stringResource(
                     when {
                         slow -> R.string.content_remove_removing
-                        failed && !busy -> R.string.content_retry
+                        answer.line != null -> R.string.content_retry
                         else -> R.string.content_remove_confirm
                     },
                 ),
@@ -304,6 +318,19 @@ internal fun RemoveDialog(
             )
         },
     )
+}
+
+/** The dialog's drawn answers: the board's node key, and the fault line of the two that did not go through. */
+private enum class RemoveAnswer(val key: String, @StringRes val line: Int?) {
+    Asking("asking", null),
+    Failed("failed", R.string.content_remove_not_sent),
+    Refused("refused", R.string.content_remove_not_through),
+}
+
+private fun removeAnswer(failed: Boolean, refused: Boolean): RemoveAnswer = when {
+    !failed -> RemoveAnswer.Asking
+    refused -> RemoveAnswer.Refused
+    else -> RemoveAnswer.Failed
 }
 
 /** A part's registered tag inside a registered dialog, else the [fallback] the tests bind to. */
@@ -359,6 +386,7 @@ internal fun RemoveConfirm(
         node = node,
         answerKeyed = answerKeyed,
         waitShown = wasOut,
+        refused = nodeId in state.refused,
     )
 }
 

@@ -27,13 +27,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
+import com.cogra.domain.UserError
 import com.cogra.domain.repo.StanceRepository
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.SameSigning
 import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
+import com.cogra.domain.signing.answeredNo
 import com.cogra.domain.signing.joinExpectations
+import com.cogra.domain.signing.refusesWholeAct
 import com.cogra.domain.signing.stanceRecord
 import com.cogra.domain.stance.KeptFamily
 import com.cogra.domain.stance.KeptPick
@@ -55,6 +58,7 @@ import com.cogra.feature.stance.Slotted
 import com.cogra.feature.stance.SlottedSigning
 import com.cogra.feature.stance.Staging
 import com.cogra.feature.stance.StancePress
+import com.cogra.feature.stance.orStop
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,6 +82,9 @@ enum class KeptStage { REVIEW, SEAL }
 enum class KeptSealFault {
     /** No answer reached the seal: the fault line and Retry. */
     OFFLINE,
+
+    /** The server answered no to the whole batch: its own line and Retry (NetworkError.md:37-41). */
+    NOT_THROUGH,
 
     /** The write rule refused the batch: the notice, and `Not now` back to the review. */
     WRITE_RULE,
@@ -321,11 +328,7 @@ class KeptPicksViewModel @Inject constructor(
             // and only the picks it held are counted and dropped
             // (KeptPicksSeal.md:31).
             is Slotted.Landing -> return BatchSigned.Taken(slotted.first.entries ?: batch)
-            is Slotted.Refused -> if (slotted.errors.any { it.code in WRITE_RULE_CODES }) {
-                KeptSealFault.WRITE_RULE
-            } else {
-                KeptSealFault.BUG
-            }
+            is Slotted.Refused -> refusalOf(slotted.errors)
             Slotted.Unreachable -> KeptSealFault.OFFLINE
             Slotted.Stood -> return BatchSigned.Stood
             Slotted.NoKey -> {
@@ -347,14 +350,9 @@ class KeptPicksViewModel @Inject constructor(
         val nodes = mutableListOf<String>()
         for (pick in batch) {
             if (!press.holds()) return Staging.Stood
-            val graphId = (stances.targetGraphId(pick.target) as? Outcome.Success)?.value
-                ?: return Staging.Unreachable
+            val graphId = stances.targetGraphId(pick.target).orStop { return it }
             if (!press.holds()) return Staging.Stood
-            when (val outcome = stances.prepareStance(pick.target, pick.pick)) {
-                is Outcome.Success -> prepared += outcome.value
-                is Outcome.Refused -> return Staging.Refused(outcome.errors)
-                is Outcome.Failed -> return Staging.Unreachable
-            }
+            prepared += stances.prepareStance(pick.target, pick.pick).orStop { return it }
             nodes += graphId
             expected += Expectation(listOf(stanceRecord(graphId, pick.pick.pDirected, pick.pick.pInterest)))
         }
@@ -362,11 +360,20 @@ class KeptPicksViewModel @Inject constructor(
     }
 
     /** What a signing pass's answers make of the seal; null when the batch was taken. */
-    private fun faultOf(results: List<WriteResult>): KeptSealFault? = when {
-        WriteResult.allDone(results) -> null
-        results.any { it is WriteResult.Refused && it.errors.any { e -> e.code in WRITE_RULE_CODES } } ->
-            KeptSealFault.WRITE_RULE
-        results.any { it is WriteResult.Refused || it is WriteResult.RejectedByDevice } -> KeptSealFault.BUG
-        else -> KeptSealFault.OFFLINE
+    private fun faultOf(results: List<WriteResult>): KeptSealFault? {
+        val refusals = results.filterIsInstance<WriteResult.Refused>().flatMap { it.errors }
+        return when {
+            WriteResult.allDone(results) -> null
+            refusals.isNotEmpty() -> refusalOf(refusals)
+            results.answeredNo() -> KeptSealFault.NOT_THROUGH
+            else -> KeptSealFault.OFFLINE
+        }
+    }
+
+    /** The write rule's notice, the whole batch refused, or the bug notice (NetworkError.md:37-41). */
+    private fun refusalOf(errors: List<UserError>): KeptSealFault = when {
+        errors.any { it.code in WRITE_RULE_CODES } -> KeptSealFault.WRITE_RULE
+        refusesWholeAct(errors) -> KeptSealFault.NOT_THROUGH
+        else -> KeptSealFault.BUG
     }
 }

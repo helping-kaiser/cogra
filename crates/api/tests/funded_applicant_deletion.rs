@@ -10,7 +10,7 @@
 
 use api::l1::StandInBoundary;
 use api::onboarding::{self, Approval, OnboardingConfig};
-use api::ratelimit::{RateLimitConfig, SigningRateLimit};
+use api::ratelimit::SigningRateLimit;
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
 use common::l1::proposal::PreSigned;
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 mod rig;
-use rig::{MEMBER_PASSWORD, WireRig};
+use rig::{MEMBER_PASSWORD, WireRig, transport_code};
 
 const DELETE_APPLICANT: &str = "mutation {
     deleteApplicantAccount { ok userErrors { code field } }
@@ -29,14 +29,6 @@ const REQUEST: &str = "mutation($input: RequestAccountDeletionInput!) {
     requestAccountDeletion(input: $input) { userErrors { code field } }
 }";
 const PATH: &str = "query { me { deletionPath } }";
-
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
-fn transport_code(response: &Value) -> Option<&str> {
-    response["errors"][0]["extensions"]["code"].as_str()
-}
 
 struct Member {
     id: Uuid,
@@ -200,19 +192,6 @@ async fn seal(rig: &WireRig, key: &ActorKey, staged_id: Uuid) -> Vec<u8> {
         .approval_signature
 }
 
-/// Both legs, through the relay.
-async fn sign(rig: &WireRig, key: &ActorKey, staged_id: Uuid) {
-    let signature = seal(rig, key, staged_id).await;
-    api::relay::submit_approval(
-        &StandInBoundary(rig.standin.clone()),
-        &rig.pool,
-        staged_id,
-        signature,
-    )
-    .await
-    .expect("relays");
-}
-
 async fn deletion_path(rig: &WireRig, token: &str) -> String {
     let data = rig.gql(Some(token), PATH, json!({})).await;
     data["me"]["deletionPath"]
@@ -277,7 +256,7 @@ async fn host_status(rig: &WireRig, act_id: &str) -> Option<String> {
 /// ´claim:deletion:an-unsent-funded-applicant-deletes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_unsent_funded_applicant_deletes_at_once_and_the_funding_stays(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let address = noa.key.address();
@@ -355,7 +334,7 @@ async fn an_unsent_funded_applicant_deletes_at_once_and_the_funding_stays(pool: 
 /// ´claim:deletion:the-voucher-cannot-sign-an-expired-opinion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_voucher_cannot_sign_the_expired_opinion(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let vouch = approve(&rig, &mira, &noa).await;
@@ -386,7 +365,7 @@ async fn the_voucher_cannot_sign_the_expired_opinion(pool: PgPool) {
 /// ´claim:deletion:a-funded-address-is-never-funded-twice-after-deletion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_funded_address_is_never_funded_twice(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let address = noa.key.address();
@@ -435,7 +414,7 @@ async fn a_deleted_funded_address_is_never_funded_twice(pool: PgPool) {
 /// ´claim:deletion:a-sealed-unapproved-registration-deletes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_sealed_unapproved_registration_deletes_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -457,7 +436,7 @@ async fn a_sealed_unapproved_registration_deletes_at_once(pool: PgPool) {
 /// ´claim:deletion:a-held-approval-is-not-sent´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_held_approval_is_not_sent(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let address = noa.key.address();
@@ -523,7 +502,7 @@ async fn a_held_approval_is_not_sent(pool: PgPool) {
 /// ´claim:deletion:a-marked-send-locks-the-deletion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_marked_send_locks_the_deletion(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -563,12 +542,12 @@ async fn a_marked_send_locks_the_deletion(pool: PgPool) {
 /// ´claim:deletion:a-relayed-registration-locks-until-it-lands´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_relayed_registration_locks_until_it_lands(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
     let reg = registration(&rig, noa.id).await;
-    sign(&rig, &noa.key, reg.id).await;
+    rig.sign_staged(&noa.key, reg.id).await;
     assert_eq!(deletion_path(&rig, &noa.token).await, "LOCKED");
     let answer = delete(&rig, &noa.token).await;
     assert_eq!(transport_code(&answer), Some("FORBIDDEN"), "{answer}");
@@ -585,7 +564,7 @@ async fn a_relayed_registration_locks_until_it_lands(pool: PgPool) {
 /// ´claim:deletion:a-send-marked-while-the-deletion-waits-locks-it´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_send_marked_while_the_deletion_waits_locks_it(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -623,7 +602,7 @@ async fn a_send_marked_while_the_deletion_waits_locks_it(pool: PgPool) {
 /// ´claim:deletion:after-the-deletion-no-relay-entry-sends´
 #[sqlx::test(migrations = "../../migrations")]
 async fn after_the_deletion_no_relay_entry_sends(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;
@@ -669,7 +648,7 @@ async fn after_the_deletion_no_relay_entry_sends(pool: PgPool) {
 /// ´claim:deletion:an-approval-racing-the-deletion-leaves-nothing-in-flight´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_approval_racing_the_deletion_leaves_nothing_in_flight(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let address = noa.key.address();
@@ -713,7 +692,7 @@ async fn an_approval_racing_the_deletion_leaves_nothing_in_flight(pool: PgPool) 
 /// ´claim:deletion:two-deletions-at-once-delete-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn two_deletions_at_once_delete_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     let vouch = approve(&rig, &mira, &noa).await;
@@ -733,7 +712,7 @@ async fn two_deletions_at_once_delete_once(pool: PgPool) {
 /// ´claim:deletion:a-collected-unsent-registration-deletes-at-once´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_collected_unsent_registration_deletes_at_once(pool: PgPool) {
-    let rig = rig(pool);
+    let rig = WireRig::unlimited(pool);
     let mira = member(&rig, "mira").await;
     let noa = applicant(&rig, &mira, "noa").await;
     approve(&rig, &mira, &noa).await;

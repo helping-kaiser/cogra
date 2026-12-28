@@ -11,8 +11,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -153,14 +151,5 @@ class VideoStageReactivityTest {
 
     private companion object {
         val POSTER = 64.dp
-    }
-
-    private class FakeLifecycleOwner : LifecycleOwner {
-        // `createUnsafe` is the registry's own documented testing
-        // constructor: it drops the main-thread assertions a real owner
-        // relies on.
-        val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
-
-        override val lifecycle: Lifecycle get() = registry
     }
 }

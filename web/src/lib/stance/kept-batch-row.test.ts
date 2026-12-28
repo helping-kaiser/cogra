@@ -74,6 +74,17 @@ describe("the kept batch's fresh signing from its row", () => {
     expect(await refused.feeder.signAfresh(row(), { account: "u1", staged: async () => {} })).toBe("failedAgain");
   });
 
+  it("a commit that throws is unanswered, and leaves one line without its words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const feeder = keptBatchFeeder({
+      activeAccount: () => "u1",
+      commit: () => Promise.reject(new TypeError("secret-words")),
+    });
+    expect(await feeder.signAfresh(row(), { account: "u1", staged: async () => {} })).toBe("unanswered");
+    expect(warn.mock.calls).toEqual([["cogra: a kept batch's fresh signing failed (TypeError)"]]);
+    warn.mockRestore();
+  });
+
   it("never signs under another account, or a row whose picks this build cannot read", async () => {
     const other = feederWith({ kind: "success", value: { records: 2 } }, "u2");
     expect(await other.feeder.signAfresh(row(), { account: "u1", staged: async () => {} })).toBe("failedAgain");

@@ -12,7 +12,7 @@ use tower::ServiceExt;
 
 mod rig;
 use l1_standin::{StandIn, StandInConfig};
-use rig::body_json;
+use rig::{MEMBER_PASSWORD, body_json};
 
 /// The full router over a test pool.
 fn test_app(pool: PgPool) -> axum::Router {
@@ -1301,7 +1301,7 @@ async fn seed_reset(
     .await
     .expect("actor");
     drop(conn);
-    let hash = api::auth::hash_password("a strong password").expect("hash");
+    let hash = api::auth::hash_password(MEMBER_PASSWORD).expect("hash");
     postgres_store::genesis::insert_credentials(
         pool,
         user,

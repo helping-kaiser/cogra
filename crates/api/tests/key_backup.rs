@@ -20,6 +20,7 @@ use uuid::Uuid;
 use api::ratelimit::RateLimitConfig;
 
 mod rig;
+use rig::MEMBER_PASSWORD;
 
 const EMAIL: &str = "a@example.com";
 const NOTICE_SUBJECT: &str = "Your CoGra recovery code was replaced";
@@ -86,7 +87,7 @@ impl Rig {
         .await
         .expect("actor");
         drop(conn);
-        let hash = api::auth::hash_password("a strong password").expect("hash");
+        let hash = api::auth::hash_password(MEMBER_PASSWORD).expect("hash");
         postgres_store::genesis::insert_credentials(&self.pool, id, EMAIL, &hash)
             .await
             .expect("credentials");
@@ -96,7 +97,7 @@ impl Rig {
                 "mutation($input: LogInInput!) {
                     logIn(input: $input) { auth { accessToken } userErrors { code } }
                 }",
-                json!({ "input": { "email": EMAIL, "password": "a strong password" } }),
+                json!({ "input": { "email": EMAIL, "password": MEMBER_PASSWORD } }),
             )
             .await;
         Account {

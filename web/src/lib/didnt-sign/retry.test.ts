@@ -70,6 +70,22 @@ const UNSTAGED: DidntSignRetry = { kind: "unstaged", payload: { feeder: "fake", 
 
 afterEach(() => resetDidntSignRetryForTests());
 
+describe("a signing that throws", () => {
+  it("leaves one line naming the step and the error's class, never its words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const d = deps();
+    d.signAgain.mockRejectedValueOnce(new Error("secret-words"));
+    await retryDidntSignRow(rowWith({ kind: "staged", writeIds: ["w-1"], expectation: EXPECTATION }), d.value);
+    registerDidntSignFeeder(fakeFeeder({ signAfresh: () => Promise.reject(new TypeError("secret-words")) }).feeder);
+    await retryDidntSignRow(rowWith(UNSTAGED), d.value);
+    expect(warn.mock.calls).toEqual([
+      ["cogra: a row's signing asked again failed (Error)"],
+      ["cogra: a row's fresh signing failed (TypeError)"],
+    ]);
+    warn.mockRestore();
+  });
+});
+
 describe("a staged row's Retry (DidntSign.md:33, :63)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 
@@ -167,6 +183,31 @@ describe("a Retry that ends with no answer (DidntSign.md:61, seam 671)", () => {
     ]);
     expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("failedAgain");
     expect(f.asked).toEqual([]);
+  });
+
+  // DidntSign.md:41: the server's own word that the approval got no answer.
+  const unknownOutcome = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+  });
+  const refusedFor = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "WRITE_RULE_FAILED", message: "limit", field: null }],
+  });
+
+  it.each([
+    ["alone", [unknownOutcome("w-1"), unknownOutcome("w-2")]],
+    ["beside a write taken", [done("w-1"), unknownOutcome("w-2")]],
+    ["beside a write with no answer", [lost("w-1"), unknownOutcome("w-2")]],
+    ["beside a write refused", [refusedFor("w-1"), unknownOutcome("w-2")]],
+  ] as const)("its approval answered as unknown, %s: no word back, from any row", async (_beside, results) => {
+    for (const state of ["failed", "failedAgain", "noWordBack"] as const) {
+      const d = deps();
+      d.signAgain.mockResolvedValueOnce([...results]);
+      expect(await retryDidntSignRow({ ...rowWith(staged), state }, d.value)).toBe("noWordBack");
+    }
   });
 
   it("a feeder's fresh signing with no answer is asked after by the writes it staged", async () => {

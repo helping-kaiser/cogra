@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import com.cogra.domain.ServerFaultException
 import com.cogra.domain.identity.RestoreResult
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -117,6 +118,18 @@ class RestoreFormTest {
         RestoreResult.Failed(IllegalStateException("refused")),
         "That didn't go through. Try again.",
     )
+
+    // Restore.md:35: the fault the network layer hands over is an answer too.
+    @Test
+    fun anAnsweredFaultStandsAboveTheButtonAsTheRefusalDoes() = aLineAboveTheButton(
+        RestoreResult.Failed(ServerFaultException(listOf("boom"))),
+        "That didn't go through. Try again.",
+    )
+
+    // Restore.md:59.
+    @Test
+    fun anAccountWithoutABackupReadsSoAboveTheButton() =
+        aLineAboveTheButton(RestoreResult.NoBackup, "There's no backup on the server to open.")
 
     // Restore.md:23, 25, 47.
     @Test

@@ -10,10 +10,9 @@
 
 mod rig;
 
-use api::ratelimit::RateLimitConfig;
-use postgres_store::content::{self, LandingOrder};
-use postgres_store::genesis;
+use postgres_store::content;
 use rig::WireRig;
+use rig::rows::{at, landed, person_named};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -45,40 +44,6 @@ const USER: &str = r#"query($id: UUID!) {
   }
 }"#;
 
-fn rig(pool: PgPool) -> WireRig {
-    WireRig::new(pool, RateLimitConfig::unlimited())
-}
-
-fn at(secs: i64) -> chrono::DateTime<chrono::Utc> {
-    chrono::DateTime::from_timestamp(1_800_000_000 + secs, 0).expect("in range")
-}
-
-fn landed() -> LandingOrder {
-    LandingOrder {
-        landed_epoch: 5,
-        position: 1,
-    }
-}
-
-async fn person(pool: &PgPool, handle: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let mut conn = pool.acquire().await.expect("conn");
-    genesis::insert_actor(
-        &mut conn,
-        id,
-        "user",
-        handle,
-        format!("pk-{handle}").as_bytes(),
-        &format!("addr-{handle}"),
-    )
-    .await
-    .expect("actor");
-    genesis::insert_profile_version(&mut conn, id, handle, None)
-        .await
-        .expect("profile");
-    id
-}
-
 async fn post(pool: &PgPool, author: Uuid, title: &str) -> Uuid {
     let id = Uuid::new_v4();
     let mut tx = pool.begin().await.expect("tx");
@@ -88,7 +53,7 @@ async fn post(pool: &PgPool, author: Uuid, title: &str) -> Uuid {
         author,
         &format!("mint:act:{id}:0:publish"),
         "a=0;o=0",
-        Some(landed()),
+        Some(landed(4)),
         at(1),
         Some(title),
         None,
@@ -112,7 +77,7 @@ async fn comment(pool: &PgPool, author: Uuid, target: Uuid) -> Uuid {
         author,
         &format!("mint:act:{id}:0:review"),
         "a=0;o=0",
-        Some(landed()),
+        Some(landed(4)),
         at(2),
         "a comment",
         None,
@@ -135,8 +100,8 @@ async fn nodes(rig: &WireRig, ids: &[Uuid]) -> Vec<Value> {
 /// ´claim:nodes:nodes-resolves-every-node-type-in-order´
 #[sqlx::test(migrations = "../../migrations")]
 async fn nodes_answers_each_type_in_the_order_asked(pool: PgPool) {
-    let rig = rig(pool);
-    let author = person(&rig.pool, "author").await;
+    let rig = WireRig::unlimited(pool);
+    let author = person_named(&rig.pool, "author").await;
     let the_post = post(&rig.pool, author, "Hello").await;
     let the_comment = comment(&rig.pool, author, the_post).await;
     let unknown = Uuid::new_v4();
@@ -160,8 +125,8 @@ async fn nodes_answers_each_type_in_the_order_asked(pool: PgPool) {
 /// ´claim:nodes:a-repeated-id-fills-each-of-its-slots´
 #[sqlx::test(migrations = "../../migrations")]
 async fn nodes_serves_a_repeated_id_in_each_slot(pool: PgPool) {
-    let rig = rig(pool);
-    let author = person(&rig.pool, "author").await;
+    let rig = WireRig::unlimited(pool);
+    let author = person_named(&rig.pool, "author").await;
     let the_post = post(&rig.pool, author, "Hello").await;
 
     let got = nodes(&rig, &[author, the_post, author]).await;
@@ -175,8 +140,8 @@ async fn nodes_serves_a_repeated_id_in_each_slot(pool: PgPool) {
 /// ´claim:nodes:node-resolves-a-user´
 #[sqlx::test(migrations = "../../migrations")]
 async fn node_resolves_a_user(pool: PgPool) {
-    let rig = rig(pool);
-    let author = person(&rig.pool, "author").await;
+    let rig = WireRig::unlimited(pool);
+    let author = person_named(&rig.pool, "author").await;
 
     let got = rig.gql(None, NODE, json!({ "id": author })).await;
     assert_eq!(got["node"]["__typename"], "User");
@@ -192,8 +157,8 @@ async fn node_resolves_a_user(pool: PgPool) {
 /// ´claim:nodes:a-deleted-user-reads-as-its-husk-through-node´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_deleted_user_reads_as_its_husk_through_node(pool: PgPool) {
-    let rig = rig(pool);
-    let gone = person(&rig.pool, "gone").await;
+    let rig = WireRig::unlimited(pool);
+    let gone = person_named(&rig.pool, "gone").await;
     rig.execute_deletion(gone).await;
 
     let via_user = rig.gql(None, USER, json!({ "id": gone })).await["user"].clone();

@@ -6,6 +6,7 @@ import {
   REFERENCE_BATCH_CAP,
   snippet,
   targetView,
+  type ReferenceTargetNode,
   untypedTargetView,
 } from "./normalize";
 
@@ -113,37 +114,21 @@ describe("targetView", () => {
     expect(view.label).toBe("@ada: the body");
   });
 
-  it("opens a referenced comment on the post carrying it", () => {
+  // RefsSheet.md:29: "the comment opens in its thread".
+  it("opens a referenced comment in its thread, landed on it", () => {
     const view = targetView(
       {
         __typename: "Comment",
         id: "c1",
         content: { value: "a reply" },
         author: { handle: "bob" },
-        target: { __typename: "Post", id: "p1" },
-      },
+        post: { id: "p1" },
+      } as ReferenceTargetNode,
       "c1",
     );
     expect(view.kind).toBe("Comment");
     expect(view.label).toBe("@bob: a reply");
-    expect(view.href).toBe("/posts/p1");
-  });
-
-  it("walks a nested reply up to the post it reads on", () => {
-    const view = targetView(
-      {
-        __typename: "Comment",
-        id: "c2",
-        content: { value: "deep" },
-        author: { handle: "bob" },
-        target: {
-          __typename: "Comment",
-          target: { __typename: "Post", id: "p9" },
-        },
-      },
-      "c2",
-    );
-    expect(view.href).toBe("/posts/p9");
+    expect(view.href).toBe("/posts/p1?comment=c1");
   });
 
   it("navigates nowhere when no post is reachable from the comment", () => {
@@ -153,8 +138,8 @@ describe("targetView", () => {
         id: "c1",
         content: { value: "orphan" },
         author: null,
-        target: null,
-      },
+        post: null,
+      } as ReferenceTargetNode,
       "c1",
     );
     expect(view.href).toBeNull();
@@ -169,17 +154,23 @@ describe("targetView", () => {
   });
 });
 
-// RefsSheet.md:11, EditCompose.md:55, RefPairEdit.md:21: a cited post or
-// comment since removed is read by its removal mark, never by its name, and
-// opens nothing; AUTHOR and ACCOUNT read alike.
+// RefsSheet.md:11-13, EditCompose.md:55-57, CommentEdit.md:69-71,
+// RefPairEdit.md:21: a cited post or comment since removed is read by its
+// removal mark, never by its name, and stays a door: the removed post's page
+// (RefsSheet.md:31), the removed comment's place in its thread (:33).
 describe("targetView — a removed target", () => {
+  const AUTHORS = "Removed by its author";
+  const PLATFORMS = "Removed under the platform's rules";
   it.each([
-    ["Post", "AUTHOR"],
-    ["Post", "ACCOUNT"],
-    ["Comment", "AUTHOR"],
-    ["Post", "MODERATION"],
-    ["Comment", "MODERATION"],
-  ])("reads a removed %s (%s) by the mark, with no destination, keeping the agent", (typename, by) => {
+    ["Post", "AUTHOR", AUTHORS, "/posts/n1"],
+    ["Post", "ACCOUNT", AUTHORS, "/posts/n1"],
+    ["Post", "PLATFORM", PLATFORMS, "/posts/n1"],
+    ["Post", "MODERATION", PLATFORMS, "/posts/n1"],
+    ["Comment", "AUTHOR", AUTHORS, "/posts/p1?comment=n1"],
+    ["Comment", "ACCOUNT", AUTHORS, "/posts/p1?comment=n1"],
+    ["Comment", "PLATFORM", PLATFORMS, "/posts/p1?comment=n1"],
+    ["Comment", "MODERATION", PLATFORMS, "/posts/p1?comment=n1"],
+  ])("reads a removed %s (%s) by its mark and keeps its door and its agent", (typename, by, label, href) => {
     const view = targetView(
       {
         __typename: typename,
@@ -187,25 +178,20 @@ describe("targetView — a removed target", () => {
         title: { value: "Sunday at the tide market" },
         content: { value: "What the tide left" },
         author: { handle: "mira" },
-        target: { __typename: "Post", id: "p1" },
+        post: { id: "p1" },
         removal: { by },
-      },
+      } as ReferenceTargetNode,
       "l1-n1",
     );
-    // `label` is the staged row's line; the reference row reads `removedBy`.
-    expect(view).toEqual({ kind: typename, label: "Removed by its author", href: null, removed: true, removedBy: by });
+    expect(view).toEqual({ kind: typename, label, href, removed: true, removedBy: by });
   });
 
-  // EditCompose.md:57, CommentEdit.md:71: CoGra's own removal is never the author's.
-  it.each(["Post", "Comment"])("reads a %s CoGra removed by the platform's line", (typename) => {
-    const view = targetView({ __typename: typename, id: "n1", removal: { by: "PLATFORM" } }, "l1-n1");
-    expect(view).toEqual({
-      kind: typename,
-      label: "Removed under the platform's rules",
-      href: null,
-      removed: true,
-      removedBy: "PLATFORM",
-    });
+  it("keeps a removed comment's row without a door where no post carries it", () => {
+    const view = targetView(
+      { __typename: "Comment", id: "n1", post: null, removal: { by: "AUTHOR" } } as ReferenceTargetNode,
+      "l1-n1",
+    );
+    expect(view.href).toBeNull();
   });
 
   it("reads a target with no removal as it always has", () => {

@@ -7,6 +7,7 @@ package com.cogra.network.repo
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
 import com.cogra.domain.CograLog
+import com.cogra.domain.FieldStatus
 import com.cogra.domain.ModeratedField
 import com.cogra.domain.Outcome
 import com.cogra.domain.PostView
@@ -20,9 +21,9 @@ import com.cogra.domain.feed.MAX_FEED_WINDOW
 import com.cogra.domain.feed.PeopleMark
 import com.cogra.domain.feed.RankedEntry
 import com.cogra.domain.feed.SettlingRow
-import com.cogra.domain.history.TAG_GLIMPSE_LIMIT
 import com.cogra.domain.history.TagCardTopic
 import com.cogra.domain.history.TaggedGlimpse
+import com.cogra.domain.history.TaggedMark
 import com.cogra.domain.history.taggedComment
 import com.cogra.domain.history.taggedPost
 import com.cogra.domain.map
@@ -32,6 +33,9 @@ import com.cogra.network.graphql.FeedCardsQuery
 import com.cogra.network.graphql.FeedRankingQuery
 import com.cogra.network.graphql.FeedWindowQuery
 import com.cogra.network.graphql.fragment.TagCardFields
+import com.cogra.network.graphql.fragment.TagCoverFields
+import com.cogra.network.graphql.fragment.TagMarkFields
+import com.cogra.network.graphql.fragment.TagNamedFields
 import com.cogra.network.graphql.type.NodeKind
 import com.cogra.network.toDomain
 import javax.inject.Inject
@@ -146,30 +150,25 @@ private fun FeedCardsQuery.Node.toCard(): FeedCard? {
 
 private const val REDACTED_STATUS = "REDACTED"
 
-/** A topic as the tag card draws it: its name and the newest things carrying it. */
+/** A topic as the tag card draws it: the server's word on the whole tag, and the newest things' marks. */
 internal fun TagCardFields.toTopic(): TagCardTopic = TagCardTopic(
     id = id,
     name = ModeratedField(name.value, name.status.toDomain()),
-    tagged = taggedContent.mapNotNull { glimpseOf(it.node) }.take(TAG_GLIMPSE_LIMIT),
+    count = taggedContentCount,
+    newest = newestUnremovedContent?.tagNamedFields?.toGlimpse(),
+    allRemoved = taggedContentCount > 0 && newestUnremovedContent == null,
+    tagged = taggedContent.mapNotNull { it.tagMarkFields.toMark() },
 )
 
-/** A tagged thing as the tag card's glimpse names it. */
-private fun glimpseOf(node: TagCardFields.Node): TaggedGlimpse? {
+/** The newest standing thing as the glimpse names it; a kind the card does not read names nothing. */
+private fun TagNamedFields.toGlimpse(): TaggedGlimpse? {
     node.onPost?.let { post ->
-        val lead = post.attachments.firstOrNull()?.takeIf { it.status.rawValue != REDACTED_STATUS }
-        // The mark: a picture's own frame, or a clip's still.
-        val cover = when {
-            lead == null -> null
-            lead.mimeType.startsWith("video/") ->
-                lead.coverMedia?.takeIf { it.status.rawValue != REDACTED_STATUS }?.url
-            else -> lead.url
-        }
         return taggedPost(
             id = post.id,
             title = ModeratedField(post.title.value, post.title.status.toDomain()),
             content = ModeratedField(post.content.value, post.content.status.toDomain()),
-            mimeTypes = post.attachments.map { it.mimeType },
-            coverUrl = cover,
+            mimeTypes = post.attachments.map { it.tagCoverFields.mimeType },
+            coverUrl = coverOf(post.attachments.map { it.tagCoverFields }),
             authorHandle = post.author?.handle,
             createdAt = post.createdAt,
         )
@@ -183,4 +182,25 @@ private fun glimpseOf(node: TagCardFields.Node): TaggedGlimpse? {
         )
     }
     return null
+}
+
+/** A tagged thing as the glimpse marks it: a removed one keeps an empty tile. */
+private fun TagMarkFields.toMark(): TaggedMark? {
+    node.onPost?.let { post ->
+        val removed = listOf(post.title.status, post.content.status).any { it.toDomain() == FieldStatus.REDACTED }
+        val cover = coverOf(post.attachments.map { it.tagCoverFields })
+        return TaggedMark(post.id, comment = false, coverUrl = cover.takeUnless { removed }, removed = removed)
+    }
+    node.onComment?.let { comment ->
+        val removed = comment.content.status.toDomain() == FieldStatus.REDACTED
+        return TaggedMark(comment.id, comment = true, coverUrl = null, removed = removed)
+    }
+    return null
+}
+
+/** The lead picture's own frame, or a clip's still. */
+private fun coverOf(attachments: List<TagCoverFields>): String? {
+    val lead = attachments.firstOrNull()?.takeIf { it.status.rawValue != REDACTED_STATUS } ?: return null
+    if (!lead.mimeType.startsWith("video/")) return lead.url
+    return lead.coverMedia?.takeIf { it.status.rawValue != REDACTED_STATUS }?.url
 }

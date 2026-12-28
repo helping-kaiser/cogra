@@ -19,19 +19,19 @@ import com.cogra.core.designsystem.v2.atom.BorrowedViewBand
 import com.cogra.core.designsystem.v2.atom.bleedHorizontally
 import com.cogra.domain.AccountState
 import com.cogra.domain.ActorRef
-import com.cogra.domain.Outcome
 import com.cogra.domain.deletion.AccountDeletionState
 import com.cogra.domain.deletion.bandDeletion
 import com.cogra.domain.repo.AccountRepository
 import com.cogra.domain.signing.RegistrationFlow
 import com.cogra.domain.signing.RegistrationProgress
 import com.cogra.domain.stance.StanceSignals
+import com.cogra.domain.valueOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 import com.cogra.core.designsystem.R as DesignSystemR
 
 /**
@@ -162,8 +162,6 @@ internal fun readingFor(signedIn: Boolean, accountState: AccountState?): Borrowe
     accountState == AccountState.MEMBER -> BorrowedViewReading.MEMBER
     else -> BorrowedViewReading.APPLICANT
 }
-
-private fun <T> Outcome<T>.valueOrNull(): T? = (this as? Outcome.Success)?.value
 
 /**
  * The band as a read surface's collapsing top wears it.

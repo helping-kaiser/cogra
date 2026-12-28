@@ -91,9 +91,11 @@ internal fun CloseDialog(closing: ClosingState, onConfirm: () -> Unit, onKeep: (
         node = DIALOG,
         extra = {
             if (closing.failed && !closing.working) {
-                // The failure voice inside the dialog, never a snackbar (:23).
+                // The failure voice inside the dialog, never a snackbar (:23, :25).
                 Text(
-                    text = stringResource(R.string.reject_didnt_send),
+                    text = stringResource(
+                        if (closing.refused) R.string.reject_not_through else R.string.reject_didnt_send,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier

@@ -25,7 +25,8 @@
     <string name="restore_note">This is the only way to restore your key. If the code is gone too, the key can\'t be brought back — your sign-in still works.</string>
     <string name="restore_malformed">A recovery code is 26 characters.</string>
     <string name="restore_wrong_code">That code doesn\'t check out.</string>
-    <string name="restore_no_backup">This account has no key backup. Without one, the actor can\'t be restored.</string>
+    <!-- Restore.md:59: the account has no backup to open; the code stays as typed. -->
+    <string name="restore_no_backup">There\'s no backup on the server to open.</string>
     <!-- Restore.md:33: no answer reached the device; Restore the key is the retry. -->
     <string name="restore_no_answer">That didn\'t send. Try again.</string>
     <!-- Restore.md:35. -->

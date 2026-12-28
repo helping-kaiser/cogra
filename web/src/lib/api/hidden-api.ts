@@ -12,6 +12,7 @@ import {
 } from "@/__generated__/graphql";
 import type { HiddenEntry } from "@/lib/hidden/hidden-set";
 import { payloadOutcome, success, viewerField, type Outcome } from "./outcome";
+import { readToEnd } from "./pagination";
 
 type HiddenEdge = NonNullable<
   NonNullable<HiddenActorsPageQuery["me"]>["hiddenActors"]
@@ -35,19 +36,14 @@ function entryOf(edge: HiddenEdge): HiddenEntry {
   };
 }
 
-/** How many pages the whole set may take before the read gives up (100 apiece). */
-const MAX_PAGES = 50;
-
 /**
  * The reader's whole hidden set, newest first. A null `me` is the shared
  * UNAUTHENTICATED refusal, so the auth guard refreshes a stale token and
  * replays.
  */
 export async function fetchHiddenActors(client: ApolloClient): Promise<Outcome<HiddenEntry[]>> {
-  const entries: HiddenEntry[] = [];
-  let after: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const fetched = await viewerField(
+  const read = await readToEnd((after) =>
+    viewerField(
       () =>
         client.query({
           query: HiddenActorsPageDocument,
@@ -55,14 +51,10 @@ export async function fetchHiddenActors(client: ApolloClient): Promise<Outcome<H
           fetchPolicy: "network-only",
         }),
       (data) => data.me?.hiddenActors,
-    );
-    if (fetched.kind !== "success") return fetched;
-    entries.push(...fetched.value.edges.map(entryOf));
-    if (!fetched.value.pageInfo.hasNextPage) break;
-    after = fetched.value.pageInfo.endCursor ?? null;
-    if (after === null) break;
-  }
-  return success(entries);
+    ),
+  );
+  if (read.kind !== "success") return read;
+  return success(read.value.map(entryOf));
 }
 
 /**

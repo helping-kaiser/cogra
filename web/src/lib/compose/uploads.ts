@@ -28,9 +28,9 @@ import {
 import type { Outcome, UserError } from "@/lib/api/outcome";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
-import { compressVideo } from "@/lib/ui2/media/compress-video";
-import { encodeForUpload } from "@/lib/ui2/media/encode-image";
-import { stripVideoMetadata } from "@/lib/ui2/media/strip-video";
+import { compressVideo } from "@/lib/media/compress-video";
+import { encodeForUpload } from "@/lib/media/encode-image";
+import { stripVideoMetadata } from "@/lib/media/strip-video";
 import type { PickScale } from "./pick";
 import { SERVER_REFUSED, type AssetUpload, type CoverAsset, type PickedAsset } from "./wizard";
 
@@ -264,11 +264,6 @@ export async function runUpload(
     return;
   }
   step({ kind: "failed", message: "Couldn't reach the server.", retryable: true });
-}
-
-/** Which assets an effect should start right now. */
-export function waitingAssets(assets: readonly PickedAsset[]): readonly PickedAsset[] {
-  return assets.filter((asset) => asset.upload.kind === "waiting");
 }
 
 /**

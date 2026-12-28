@@ -9,7 +9,7 @@
 import { Kind, visit, type DocumentNode, type SelectionSetNode } from "graphql";
 import { describe, expect, it } from "vitest";
 
-import { ReferenceClaimFieldsFragmentDoc } from "@/__generated__/graphql";
+import { CitingRecordsDocument, ReferenceClaimFieldsFragmentDoc } from "@/__generated__/graphql";
 
 function branchSelects(document: DocumentNode, typename: string, field: string): boolean {
   let target: SelectionSetNode | undefined;
@@ -33,5 +33,16 @@ function branchSelects(document: DocumentNode, typename: string, field: string):
 describe("a citation's target as ReferenceClaimFields reads it", () => {
   it.each(["Post", "Comment"])("selects a %s target's removal", (typename) => {
     expect(branchSelects(ReferenceClaimFieldsFragmentDoc as DocumentNode, typename, "removal")).toBe(true);
+  });
+
+  // RefsSheet.md:29, :33: a comment's row opens its thread, landed on it. The
+  // thread's post is the comment's own field, at any depth of reply.
+  it("selects the post a Comment target's thread hangs under", () => {
+    expect(branchSelects(ReferenceClaimFieldsFragmentDoc as DocumentNode, "Comment", "post")).toBe(true);
+  });
+
+  // CitedBy.md:21, :25, the same from the other end.
+  it("selects it for a citing comment too", () => {
+    expect(branchSelects(CitingRecordsDocument as DocumentNode, "Comment", "post")).toBe(true);
   });
 });

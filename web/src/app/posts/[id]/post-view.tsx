@@ -11,7 +11,7 @@
 // So what is left here is the post: its card, its media, its own menu and the
 // sheets that menu raises, and the read behind all of it.
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 
@@ -25,19 +25,18 @@ import type { ReferenceClaimNode } from "@/lib/references/claims";
 import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api";
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { useLeftScreen } from "@/lib/legal/left-screen";
+import { sheetBeneathAsk, useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { Button } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { PageHeader } from "@/lib/ui/page-header";
 import { usePullToRefresh } from "@/lib/ui/pull-to-refresh";
 import { useScrollHost } from "@/lib/ui/scroll-host";
+import { bodyIsSensitive, payloadIsRedacted } from "@/lib/content/body";
 import {
   BodyRegion,
-  bodyIsSensitive,
   galleryItems,
   hasVideo,
-  payloadIsRedacted,
   sensitiveSignature,
 } from "@/lib/ui/post-media";
 import { MediaViewer } from "@/lib/ui2/media/media-viewer";
@@ -45,19 +44,20 @@ import { DetailClip } from "@/lib/ui2/media/detail-clip";
 import { PostCard } from "@/lib/ui/post-card";
 import { LINK_COPIED } from "@/lib/ui/share";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
-import { GuestLegalDoors } from "@/lib/ui2/legal-doors";
 import { OpinionsSheet } from "@/lib/ui2/opinions-sheet";
 import { OverflowTrigger } from "@/lib/ui2/overflow-menu";
 import { PostMenuHost } from "@/lib/ui2/post-menu-host";
+import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 import { CommentsSheet } from "@/app/comments/comments-sheet";
-import { recallThread, spendThread } from "@/app/comments/thread-memory";
+import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-closed";
+import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { onAccountChange } from "@/lib/session/account-change";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
-import { backFor, postOrigin } from "@/lib/ui/back-origin";
+import { backFor, parseDraftOrigin, postOrigin, postPageHref } from "@/lib/ui/back-origin";
 import { isStreamClip } from "@/lib/reel/stream-clip";
 import { streamDoorHref } from "@/lib/reel/stream-door";
 import { hasHeldReply } from "@/lib/compose/reply-hold";
@@ -84,9 +84,9 @@ export function PostView({
   postId,
   store = identityStore,
   from = null,
-  landOn = null,
+  landOn: named = null,
   headRow = false,
-  resumeEdit = null,
+  resumeEdit: namedEdit = null,
   aimReply = false,
   published = null,
   edited = null,
@@ -145,8 +145,13 @@ export function PostView({
     (apollo): Freeze<Post> => ({ post: readCachedPost(apollo, postId), newer: null }),
   );
   const [loading, setLoading] = useState(post === null);
-  // Back from a legal page stands the reader where they were (PostDetail.md:79).
+  // The nothing-loaded page's own Retry: its fault stands until the read is late.
+  const [retrying, setRetrying] = useState(false);
+  const retryLate = useSlowAnswer(retrying);
+  // Back from a legal page the guest's ask opened stands the reader where they were
+  // (GuestGate.md:35).
   const { leave } = useLeftScreen<null>("post", !loading);
+  useHoldBeneathAsk(() => leave(null));
   // The read in flight while the post is already on screen — distinct
   // from `loading`, which gates the nothing-loaded page. A pull-to-
   // refresh must not fall back to that blank page over content the
@@ -168,7 +173,24 @@ export function PostView({
   // BACK THROUGH ONE OF THE THREAD'S DOORS (`thread-memory.ts`): the thread
   // the reader left rises at once, as they left it — no landing, no read.
   const viewerId = useActiveAccountId();
-  const [resumed] = useState(() => recallThread({ reader: viewerId, postId, landOn, from }));
+  // So does the way back of the guest's ask raised over it (GuestGate.md:35).
+  const [beneathAsk] = useState(() => {
+    const sheet = sheetBeneathAsk<ThreadBeneathAsk>();
+    return sheet?.post.id === postId ? sheet : null;
+  });
+  // A thread the reader closed here is no longer on the page, though the address
+  // still names its comment or edit (`thread-closed.ts`).
+  const closedHere = useThreadClosedHere(postId);
+  // A ROW OF THIS PAGE NAMING THAT SAME COMMENT ASKS FOR THE THREAD AGAIN
+  // (CitedBy.md:21, RefsSheet.md:29): only its origin is new in the address, so
+  // the page stays, and the press is what says it. The entry the row opens is
+  // none the thread was closed at.
+  const [asksAgain, setAsksAgain] = useState(0);
+  const landOn = closedHere && asksAgain === 0 ? null : named;
+  const resumeEdit = closedHere ? null : namedEdit;
+  const [resumed] = useState(
+    () => beneathAsk?.thread ?? recallThread({ reader: viewerId, postId, landOn, from }),
+  );
   // Spent by the thread this page raises; a post handed on to the stream
   // leaves it for the stream's own thread to rise as it was left (Reel.md).
   const handsOn = post !== null && isStreamClip(post);
@@ -177,7 +199,7 @@ export function PostView({
   }, [resumed, handsOn]);
   // The post's own id is the thread itself, no comment to land on
   // (`commentsOrigin`): it rises at its top.
-  const landTo = resumed === null && landOn !== postId ? landOn : null;
+  const landTo = (resumed === null || asksAgain > 0) && landOn !== postId ? landOn : null;
   const [landing, setLanding] = useState<"none" | "asking" | "resolves" | "missing" | "unread">(
     landTo === null ? "none" : "asking",
   );
@@ -185,8 +207,28 @@ export function PostView({
   // up with the reply's wizard over it, whatever page the thread was raised
   // over (Restore.md:39, ReplySealKeyAbsent.md:7; jakob 2026-12-16).
   const [commentsOpen, setCommentsOpen] = useState(
-    resumed !== null || landOn === postId || hasHeldReply(viewerId, postId) || resumeEdit !== null,
+    resumed !== null ||
+      beneathAsk !== null ||
+      landOn === postId ||
+      hasHeldReply(viewerId, postId) ||
+      resumeEdit !== null,
   );
+  const changeComments = useCallback(
+    (open: boolean) => {
+      setCommentsOpen(open);
+      if (open) noteThreadClosed(postId, false);
+    },
+    [postId],
+  );
+  const onRowPressed = (event: MouseEvent) => {
+    if (commentsOpen || named === null || named === postId) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+    if (link === null) return;
+    const door = new URL(link.href);
+    if (door.origin !== window.location.origin || door.pathname !== postPageHref(postId)) return;
+    if (door.searchParams.get("comment") === named) setAsksAgain((n) => n + 1);
+  };
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
@@ -199,7 +241,7 @@ export function PostView({
     return () => {
       cancelled = true;
     };
-  }, [client, landTo]);
+  }, [client, landTo, asksAgain]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -243,6 +285,7 @@ export function PostView({
     void fetchPostDetail(client, postId).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
+      setRetrying(false);
       setRefreshing(false);
       // Over a cached paint a failed read is a failed refresh — the card stays
       // and the banner says so (HT-10's shared rule); with nothing painted it
@@ -373,7 +416,9 @@ export function PostView({
     // the address at once (above), and the stream must still know it.
     router.replace(
       streamDoorHref(postId, {
-        from,
+        // No rule names the stream's way back to a draft: it opens as from no
+        // origin (ComposeDetailsReused.md:19 names the post's arrow alone).
+        from: parseDraftOrigin(from) === null ? from : null,
         comment: headRow ? null : landOn,
         reply: headRow ? false : aimReply,
         editing: resumeEdit,
@@ -434,12 +479,11 @@ export function PostView({
   // shell's. A removed post or comment never reaches here: it resolves, and
   // stands as its mark.
   const nothingHere = (title: string, node: string) => (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+    <main className="mx-auto flex w-full max-w-2xl flex-col">
       {header(false)}
       <div className="flex flex-col px-6 py-2">
         <EmptyState title={title} testId={node} node={{ path: node }} />
       </div>
-      <GuestLegalDoors onLeave={() => leave(null)} />
     </main>
   );
   if (toStream) return null;
@@ -448,14 +492,13 @@ export function PostView({
   }
   // While the comment's answer is out, a post answered no waits with it: the
   // link named a comment, and its answer is the one the screen gives.
-  if (loading || (notFound && landing === "asking")) {
+  if (loading || retryLate || (notFound && landing === "asking")) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-6">
         {header(false)}
         <p className="px-6" data-testid="post-loading">
           Loading…
         </p>
-        <GuestLegalDoors onLeave={() => leave(null)} />
       </main>
     );
   }
@@ -464,10 +507,11 @@ export function PostView({
   }
   // THE POST'S FIRST READ REACHED NO SERVER (PostUnreachable.md:3,
   // PostUnreachable.jsx): the house line's noun form in the failure voice, an
-  // outlined Retry under it, in the page's 16px 24px column.
+  // outlined Retry under it, in the page's 16px 24px column. A press leaves
+  // it standing until the read is 200ms late (PostUnreachable.md:31).
   if (post === null) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-col pb-6">
         {header(false)}
         <div className="flex flex-col items-start gap-3 px-6 py-4">
           <TransportError testId="post-transport-error" message={POST_UNREACHABLE} />
@@ -477,14 +521,14 @@ export function PostView({
             size="sm"
             selfStart
             onClick={() => {
-              setLoading(true);
+              if (retrying) return;
+              setRetrying(true);
               refresh();
             }}
           >
             Retry
           </Button>
         </div>
-        <GuestLegalDoors onLeave={() => leave(null)} />
       </main>
     );
   }
@@ -516,7 +560,7 @@ export function PostView({
     // THE DETAIL'S COLUMN (`DetailColumn`): the post stands directly under the
     // header and the column ends 8px above the bar. No gap of its own between
     // the header and the post: PostDetail draws the card at y 48.
-    <main ref={pageRef} className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-2">
+    <main ref={pageRef} onClickCapture={onRowPressed} className="mx-auto flex w-full max-w-2xl flex-col pb-2">
       {/* A REMOVED POST KEEPS THE HEADER'S ⋮ (Removed.md:11, RemovedOther.md:5):
           the reader's post menu whole, or the author's less Edit, Mark as
           sensitive and Remove — `postMenuItems`' `removed`, which the host
@@ -644,7 +688,7 @@ export function PostView({
           // THE COUNT RAISES THE THREAD (graph.json: every `comment count`
           // edge advances to `ReplyEntry`), here as on every other board that
           // carries it.
-          onOpenComments={() => setCommentsOpen(true)}
+          onOpenComments={() => changeComments(true)}
           onLinkCopied={() => notify(LINK_COPIED)}
           opinions={opinions?.length ?? 0}
           onOpenOpinions={() => setOpinionsOpen(true)}
@@ -652,21 +696,21 @@ export function PostView({
           onOpenCitedBy={() => setCitedByOpen(true)}
         />
       </div>
-      {/* A guest's page ends with the doors to the legal pages, on a removed post
-          too (PostDetail.md:77, PostDetailVideo.md:87, RemovedOther.md:17). */}
-      <GuestLegalDoors node={{ path: "postDetail.legal" }} onLeave={() => leave(null)} />
       {/* THE ONE COMMENTS SURFACE, raised over this page by the card's count.
           It owns its own read, its expansions and both composers, so the same
           thread stands whether it was raised from here or from a feed card. */}
       <CommentsSheet
         open={commentsOpen}
-        onOpenChange={setCommentsOpen}
+        onOpenChange={changeComments}
+        onClosed={() => noteThreadClosed(postId, true)}
         post={post}
         store={store}
         onCount={setLiveComments}
         refreshToken={threadToken}
         landOn={landTo}
-        aimReply={aimReply}
+        landAgain={asksAgain}
+        // A row's door aims no reply.
+        aimReply={aimReply && asksAgain === 0}
         node={{ path: "postDetail.threadSheet" }}
         // Its doors return here, opened with this detail's own origin, the
         // thread up as the reader left it (TagPage.md:91, ProfileOther.md:113).
