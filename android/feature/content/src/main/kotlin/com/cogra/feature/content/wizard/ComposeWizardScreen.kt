@@ -389,7 +389,7 @@ internal fun ComposeWizardScreen(
                     )
 
                     WizardStep.Crop -> {
-                        WizardBody(scrollable = true, bottom = 0.dp) {
+                        WizardBody(fitsWindow = true, bottom = 0.dp) {
                             CropStepBody(
                                 state = state,
                                 onShapeChange = onShapeChange,
@@ -397,12 +397,9 @@ internal fun ComposeWizardScreen(
                                 onCropsChanged = onCropsChanged,
                             )
                         }
-                        // `ComposeCrop` ends on the pill. It sits below the
-                        // scrolling body rather than inside it: the stage
-                        // scrolls so the crop's required non-drag route stays
-                        // reachable (D17), and a weighted spacer cannot push
-                        // anything to the bottom of a column of unbounded
-                        // height. Where the stage fits, this is the board.
+                        // `ComposeCrop` ends on the pill, pinned below the
+                        // body rather than inside it: under the crop stage's
+                        // floor the body scrolls, and the pill stays put.
                         WizardFooter {
                             CograButton(
                                 text = "Next",
