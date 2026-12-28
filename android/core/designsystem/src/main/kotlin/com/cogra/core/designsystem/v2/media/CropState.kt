@@ -62,12 +62,14 @@ enum class NudgeDirection(val x: Int, val y: Int) {
  * the frame stands still at its shape and the picture is moved and zoomed
  * under it ([CropGeometry]).
  *
- * **What it holds.** The placement — zoom and the picture's offset from the
- * stage's centre — once the author has moved anything, with the offset kept
- * as a share of the stage's width so a rotation or a wider screen keeps the
- * picture where it was. Before that, the window it was opened with
- * ([framing] reports it back verbatim, so re-entering a crop never reads as a
- * change), or nothing: the picture at rest, centred at the frame's fill.
+ * **What it holds.** A window, or nothing: the picture at rest, centred at
+ * the frame's fill. The window it was opened with comes back verbatim from
+ * [framing], so re-entering a crop never reads as a change. A move is held as
+ * a placement — zoom and the picture's offset — but only while the stage
+ * keeps the measure it was made in: the cover's and the circle's frames stand
+ * between gutters of a FIXED width, so the same zoom shows another section on
+ * a stage of another width. A new measure and a recreation therefore both
+ * carry the window the frame showed, which means the same on every stage.
  *
  * **What it reports.** [framing], the window the frame shows as fractions of
  * the upright picture: the crop's output, and what a return to the crop
@@ -84,7 +86,6 @@ class CropState internal constructor(
     sourceRatio: Float?,
     kind: CropKind,
     frameRatio: Float,
-    edited: CropPlacement? = null,
 ) {
 
     /** Which crop this is: its stage and its frame's construction. */
@@ -99,17 +100,20 @@ class CropState internal constructor(
     var sourceRatio: Float? by mutableStateOf(sourceRatio?.takeIf { it.isFinite() && it > 0f })
         private set
 
-    /** The window this framing was opened with, until the author moves the picture. */
+    /** The window the picture stands at until the author moves it: the one it opened with, or the last measure's. */
     private var given: CropFraming? by mutableStateOf(initial?.takeUnless { it == CropFraming.Whole })
 
-    /** The author's placement, the offset as shares of the stage's width; null until moved. */
-    private var edited: CropPlacement? by mutableStateOf(edited)
+    /** The author's placement in [stage]'s measure, the offset as shares of its width; null until moved. */
+    private var edited: CropPlacement? by mutableStateOf(null)
 
     /** The stage on screen, in pixels, and the gutter the cover's and the circle's frames stand between. */
     private var stage: StageMeasure? by mutableStateOf(null)
 
     /** Whether the stage has been laid out, so the geometry is in its pixels. */
     internal val isMeasured: Boolean get() = stage != null
+
+    /** The gutter the frame on screen stands between, in pixels; null before layout. */
+    internal val gutter: Float? get() = stage?.gutter
 
     /** The geometry the picture is framed in: the real stage, or the board's 390 before layout. */
     internal fun geometry(): CropLayout? {
@@ -163,12 +167,23 @@ class CropState internal constructor(
         if (sourceRatio == null && ratio.isFinite() && ratio > 0f) sourceRatio = ratio
     }
 
-    /** The stage was laid out [widthPx] wide, the column's gutter [gutterPx]. */
+    /**
+     * The stage was laid out [widthPx] wide, the frame's gutter [gutterPx].
+     * A placement made in another measure becomes the window it showed there,
+     * read before the measure moves.
+     */
     internal fun onStage(widthPx: Float, gutterPx: Float) {
         if (widthPx <= 0f) return
         val next = StageMeasure(widthPx, gutterPx)
-        if (stage != next) stage = next
+        if (stage == next) return
+        given = held()
+        edited = null
+        stage = next
     }
+
+    /** The window that carries this framing to another measure; null for the picture at rest. */
+    private fun held(): CropFraming? =
+        if (edited == null) given else framing.takeUnless { it == CropFraming.Whole }
 
     /**
      * A shape chip: the frame changes to [ratio] around the picture, which
@@ -280,19 +295,15 @@ class CropState internal constructor(
     }
 
     internal fun saved(): List<Float?> {
-        val opened = given
-        val moved = edited
+        val window = held()
         return listOf(
             kind.ordinal.toFloat(),
             frameRatio,
             sourceRatio,
-            opened?.left,
-            opened?.top,
-            opened?.right,
-            opened?.bottom,
-            moved?.zoom,
-            moved?.x,
-            moved?.y,
+            window?.left,
+            window?.top,
+            window?.right,
+            window?.bottom,
         )
     }
 
@@ -326,14 +337,11 @@ class CropState internal constructor(
             fun at(index: Int): Float? = values.getOrNull(index)
             val window = (3..6).mapNotNull(::at).takeIf { it.size == 4 }
                 ?.let { edges -> CropFraming(edges[0], edges[1], edges[2], edges[3]) }
-            val moved = (7..9).mapNotNull(::at).takeIf { it.size == 3 }
-                ?.let { (zoom, x, y) -> CropPlacement(zoom, x, y) }
             return CropState(
                 initial = window,
                 sourceRatio = at(2),
                 kind = CropKind.entries.getOrElse(at(0)?.toInt() ?: 0) { CropKind.Post },
                 frameRatio = at(1) ?: CropGeometry.TALL_RATIO,
-                edited = moved,
             )
         }
     }
