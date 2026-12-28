@@ -3426,6 +3426,8 @@ Object.assign(FLOW_MARKERS, {
   PostOpinions: [
     { n: 1, find: "min-height:56px;border:0;background:none;padding:6px 16px", tag: "button", all: true },
     { n: 2, find: `class="cg-scrim-in"`, tag: "div", all: true },
+    // The rows not coming (jakob 2026-12-28, X10).
+    { n: 3, find: ">Retry</button>", tag: "button" },
   ],
   CommentOpinionsEmpty: [
     { n: 1, find: `class="cg-scrim-in"`, tag: "div", all: true },
@@ -3435,6 +3437,8 @@ Object.assign(FLOW_MARKERS, {
   CitedBy: [
     { n: 1, find: "min-height:var(--touch-target-min);width:100%;border:0", tag: "button", all: true },
     { n: 2, find: `class="cg-scrim-in"`, tag: "div", all: true },
+    // The rows not coming (jakob 2026-12-28, X10).
+    { n: 3, find: ">Retry</button>", tag: "button" },
   ],
   CommentCitedByEmpty: [
     { n: 1, find: `class="cg-scrim-in"`, tag: "div", all: true },

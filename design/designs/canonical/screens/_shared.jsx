@@ -7393,10 +7393,12 @@ function ProfileTabRefreshFault({ pad = "0 16px" }) {
      references can't load right now.` over an outlined `Retry`, in the
      rows' place, the sheet's title standing over it.
    Drawn on `RefsSheet` and `CommentRefsSheet` by the `load` chip; named
-   under the sheet, `loading`, `fault` and its `retry`. */
+   under the sheet, `loading`, `fault` and its `retry`. `CitedBy` and
+   `PostOpinions` draw the same place with their own `noun` (jakob
+   2026-12-28, answers 142, X10). */
 const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
 const REFS_LOAD_VALS = `refsRowsVisible: this.props.load === "loaded" ? "visible" : "hidden", refsLoadingShown: this.props.load === "loading" ? "block" : "none", refsFailedShown: this.props.load === "failed" ? "block" : "none"`;
-function RefsSheetRows({ children }) {
+function RefsSheetRows({ children, noun = "references" }) {
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <div style={{ visibility: "{{refsRowsVisible}}", display: "flex", flexDirection: "column" }}>{children}</div>
@@ -7407,7 +7409,7 @@ function RefsSheetRows({ children }) {
       </div>
       <div style={{ display: "{{refsFailedShown}}", position: "absolute", top: 0, left: 0, right: 0, padding: "12px 24px 0" }} data-node-chip="load" data-node-key="failed">
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
-          <TransportError message="Can't reach the server — references can't load right now." />
+          <TransportError message={`Can't reach the server — ${noun} can't load right now.`} />
           <Button variant="outline" size="sm" selfStart node="retry">
             Retry
           </Button>

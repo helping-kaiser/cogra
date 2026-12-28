@@ -41,10 +41,16 @@
    at any count (jakob 2026-11-13, M1), so a reader meets this sheet empty
    from that row on a post nobody holds an opinion on — or past a count line
    gone stale — and it says so in the comment sheet's words
-   (`CommentOpinionsEmpty`): `No opinions yet`, the line alone, as `empty`. */
+   (`CommentOpinionsEmpty`): `No opinions yet`, the line alone, as `empty`.
+
+   THE `load` CHIP IS `RefsSheet`'s (jakob 2026-12-28, answers 142, X10): the
+   rows not yet in, `Loading…`, or not coming, `Can't reach the server —
+   opinions can't load right now.` over an outlined `Retry`, in the rows' place,
+   the sheet at its final height. From every door, a comment's sheet too.
+   Named `loading`, `fault` and its `retry`. */
 export const NODE = "postDetail";
-export const PROPS = { list: { editor: "enum", options: ["rows", "empty"], default: "rows" } };
-export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none"`;
+export const PROPS = { list: { editor: "enum", options: ["rows", "empty"], default: "rows" }, ...REFS_LOAD_CHIP };
+export const VALS = `${REFS_LOAD_VALS}, rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -57,13 +63,15 @@ export function Screen() {
       <BottomSheet open ariaLabel="Opinions on this post" maxHeight="88%" node="opinionsSheet">
         <SheetTitle node="title">Opinions on this post</SheetTitle>
         <div style={{ display: "{{rowsShown}}", flexDirection: "column", overflow: "hidden" }}>
-          {POST_OPINION_HOLDERS.map(({ actorId, ...holder }) =>
-            holder.redacted ? (
-              <StanceRow key={actorId} {...holder} onOpen={() => {}} node="redactedOpinion" nodeKey={actorId} />
-            ) : (
-              <StanceRow key={holder.handle} {...holder} onOpen={() => {}} node="opinion" nodeKey={holder.id} />
-            ),
-          )}
+          <RefsSheetRows noun="opinions">
+            {POST_OPINION_HOLDERS.map(({ actorId, ...holder }) =>
+              holder.redacted ? (
+                <StanceRow key={actorId} {...holder} onOpen={() => {}} node="redactedOpinion" nodeKey={actorId} />
+              ) : (
+                <StanceRow key={holder.handle} {...holder} onOpen={() => {}} node="opinion" nodeKey={holder.id} />
+              ),
+            )}
+          </RefsSheetRows>
         </div>
         <div style={{ display: "{{emptyShown}}", padding: "0 24px 8px" }} data-node-chip="list" data-node-key="empty">
           <EmptyState title="No opinions yet" node="empty" />

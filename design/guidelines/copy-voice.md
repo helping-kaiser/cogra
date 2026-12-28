@@ -1905,7 +1905,10 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
   the post's own page's `this post` (`PostUnreachable`), the references
   sheet's `references` in its rows' place as the pickers set theirs
-  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), the crop's
+  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), the cited-by sheet's
+  `citations` and the opinions sheet's `opinions` the same way (`CitedBy`'s
+  and `PostOpinions`' `load`; jakob 2026-12-28, answers 142, X10; the nouns
+  review-pending), the crop's
   `this picture`, centred on its stage, for a picture an edit already holds
   (`ReplyCrop`'s and `ComposeCrop`'s `held`; jakob 2026-12-28, P; the noun
   review-pending), and the feed's
