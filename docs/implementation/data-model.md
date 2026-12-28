@@ -461,15 +461,14 @@ A redaction of one act (the erasure engines decide which acts;
    anything is reaped, so nothing is erased without an archive unit.
 2. **Archive** the unit (below) — from the carriage while it is full,
    else from a sealed staged copy of an act that has not landed. A
-   copy never sealed has no witness and is not archived. When the
-   author removes, or the holder deletes the account, it is reaped as
-   it is. When CoGra removes, a copy its author signed and the stand-in
-   has not sealed yet (state `sealing`) is not redacted: a removal by
-   CoGra destroys nothing it has not archived. The removal stays open
-   and is tried again at the executor's next tick. By then the copy is
-   sealed and archived, or it failed or expired and took its display
-   rows with it. Until then the whole post or comment it belongs to
-   stays as it is, and everything else the removal covers goes.
+   copy never sealed has no witness. When the author removes, or the
+   holder deletes the account, it is reaped with no unit. When CoGra
+   removes, a copy that carries its author's first signature is
+   archived as an **unsealed unit** (below), whether it is on its way
+   to the stand-in, was handed back or has expired. A draft its author
+   never signed was never on screen and is reaped with no unit. Bytes
+   that are neither and have no witness fail CoGra's removal, which
+   keeps them and is tried again at the executor's next tick.
 3. **Reduce** the carriage row: `payload`, `content_nonce` and
    `content_salt` to NULL. An act carried so far only in its sealed
    staged copy gets its carriage row recorded `reduced` here, so a
@@ -557,7 +556,38 @@ The unit re-verifies against the public record on its own: the
 envelope and the content nonce reproduce the content pre-digest, the
 salt with it opens the content commitment over the act identifier
 and the record's pre-commitment, and each media entry names the
-bytes by both manifest digests. A unit **references** media; it never copies blob
+bytes by both manifest digests.
+
+An act CoGra removed before the stand-in sealed it is a second kind,
+`original_type = 'unsealed_act_payload'`, with its own format number:
+
+```json
+{
+  "unit": 1,
+  "act_id": "act:<author>:<seq>:<family>",
+  "envelope": "<the full payload>",
+  "proposal": "<the wire encoding of the proposal: body, payload, dependencies>",
+  "author_pubkey": "<hex>",
+  "content_nonce": "<hex>",
+  "dependency_nonce": "<hex>",
+  "pre_signature": "<hex>",
+  "pre_signed_at": "<the authoring instant>",
+  "found_in": "<sealing | awaiting_pre_sign | expired>",
+  "signature_check": "<valid | invalid | uncheckable>",
+  "media": []
+}
+```
+
+It has no witness and no salt, and no public record names the act. The
+proposal and both nonces reproduce the pre-commitment, and the
+signature is checked over it under the author's key.
+`signature_check` is what that check gave at the removal: `invalid`
+when the signature does not verify, `uncheckable` when the key does not
+parse or is not the author's. The words are on screen before the
+stand-in makes that check, so an unsealed copy can hold a signature
+nobody had verified. `media` is the same list as above.
+
+A unit **references** media; it never copies blob
 bytes. One asset can sit in several placements, so it is held
 (`media_attachments.held_at`) only when its **last** live placement
 is redacted, and until then it keeps serving the others. A live

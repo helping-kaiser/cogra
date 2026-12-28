@@ -45,7 +45,10 @@ One Postgres table, one row per redacted entity. A graph-side
 redaction writes one row per redacted **act**, holding it as one
 unit: its envelope, the content nonce and content salt its
 witness was formed over, and a reference list of the media the
-envelope names — held together and hard-deleted together. A
+envelope names — held together and hard-deleted together. An act
+CoGra removes after its author signed it and before the host sealed
+it has no witness; its unit holds the signed proposal, the author's
+key and signature and both nonces instead. A
 Postgres-side redaction writes the prior row contents.
 
 - `original_id` + `original_type` identify what was redacted.
@@ -74,7 +77,11 @@ record**: the redacted record's structural part and witness are
 permanent on the shared graph, and the archived payload, content
 nonce and content salt reproduce that commitment — so an archive row can
 be proven to hold exactly the content that was removed, and
-nothing can be substituted into it after the fact. The unit is
+nothing can be substituted into it after the fact. A copy the
+host never sealed has no public record. It is checked against its
+author's signature: that shows the author's key signed exactly these
+words, not that they were ever on Layer 1. The unit records whether
+the signature held when the act was removed. Every unit is
 written in the same transaction that removes the payload from
 carriage, so neither ever exists without the other.
 

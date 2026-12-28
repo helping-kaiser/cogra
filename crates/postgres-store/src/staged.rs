@@ -347,7 +347,13 @@ pub async fn insert(
 /// write: the row it left is the act's structure for a late landing
 /// ([`reap_expired`]), nothing to sign, relay or list.
 pub async fn load(pool: &PgPool, id: Uuid) -> Result<StagedWrite, StagedError> {
-    let (promotable, kept) = load_row(pool, id).await?;
+    let mut conn = pool.acquire().await?;
+    load_in(&mut conn, id).await
+}
+
+/// [`load`] on the caller's connection, for a caller that holds the row.
+pub async fn load_in(conn: &mut PgConnection, id: Uuid) -> Result<StagedWrite, StagedError> {
+    let (promotable, kept) = load_row(conn, id).await?;
     if kept {
         return Err(StagedError::NotFound(id));
     }
@@ -450,11 +456,15 @@ pub struct ReapedWrite {
 /// write lands from its carriage row: whole while the row is full,
 /// reduced once a redaction reduced it.
 pub async fn load_promotable(pool: &PgPool, id: Uuid) -> Result<Promotable, StagedError> {
-    Ok(load_row(pool, id).await?.0)
+    let mut conn = pool.acquire().await?;
+    Ok(load_row(&mut conn, id).await?.0)
 }
 
 /// The row as its landing reads it, and whether the GC kept it.
-async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedError> {
+async fn load_row(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<(Promotable, bool), StagedError> {
     let row = sqlx::query!(
         "SELECT id, actor_id, act_id, author, seq, family, middle,
                 target, p_d, p_i, settlement_ref, license, asserted_parents,
@@ -467,7 +477,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
          FROM staged_writes WHERE id = $1",
         id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(&mut *conn)
     .await?
     .ok_or(StagedError::NotFound(id))?;
     let kept = row.kept;
@@ -517,7 +527,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
             return Ok((Promotable::Reaped(Box::new(reaped)), kept));
         }
         (None, None, Some(_)) => {
-            let carriage = crate::content::act_payload(pool, &row.act_id)
+            let carriage = crate::content::act_payload(&mut *conn, &row.act_id)
                 .await?
                 .ok_or_else(|| corrupt("custodied pair missing from carriage"))?;
             let custodied = LandingWrite {

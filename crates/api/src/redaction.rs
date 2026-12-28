@@ -25,6 +25,8 @@
 //! Postgres side is ever undone by it.
 
 use common::envelope::{CograContent, CograProfile, MediaAsset};
+use common::l1::proposal::SubmissionError;
+use common::l1::wire::encode_proposal;
 use postgres_store::retention::{self, NewUnit};
 use postgres_store::{PgPool, content as content_store, media as media_store, mirror, staged};
 use serde_json::json;
@@ -43,11 +45,11 @@ pub enum RedactionError {
     /// archived or reaped.
     #[error("act {0} is carried with an application; it is deleted, not redacted")]
     Carried(String),
-    /// The act's author signed it and the host has not sealed it yet, and
-    /// the redaction was asked to wait ([`Unsealed::Wait`]). Nothing was
-    /// changed; asked again after the seal, the act is archived.
-    #[error("act {0} is not sealed yet; it is redacted once it is")]
-    Unsealed(String),
+    /// Under [`Unsealed::Archive`], a payload that fits neither kind of
+    /// unit: nothing witnesses it, it carries no signature, and it is no
+    /// draft either. Nothing was changed. No path writes such a row.
+    #[error("a payload has neither a witness nor a signature, so it was kept")]
+    Unarchivable,
     #[error("substrate: {0}")]
     Boundary(#[from] BoundaryError),
     #[error("storage: {0}")]
@@ -90,19 +92,18 @@ pub struct Redaction<'a> {
     pub redacted_by: &'a str,
 }
 
-/// What a redaction does with an act its author signed and the host has
-/// not sealed yet. Its words can be on screen already, and it has no
-/// witness, so no unit can be archived for it.
+/// What a redaction does with an act its author signed and the host never
+/// sealed. Its words can have been on screen, and it has no witness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unsealed {
     /// Reap it unarchived: it never reached Layer 1 and never lands. What
     /// an author's own removal does, and a holder's own deletion.
     Reap,
-    /// Leave it whole and answer [`RedactionError::Unsealed`]. What every
-    /// removal by CoGra does, so that it destroys nothing it did not
-    /// archive: the act is sealed a moment later, or it fails or expires
-    /// and takes its display rows with it.
-    Wait,
+    /// Archive it as an unsealed unit, held by its author's signature,
+    /// before it is reaped, and refuse a payload that fits neither kind of
+    /// unit. What every removal by CoGra does. A draft nobody signed was
+    /// never on screen and is reaped unarchived here too.
+    Archive,
 }
 
 /// What one act's redaction did, for the caller's log and its
@@ -228,8 +229,8 @@ impl Reduced {
 ///    that has not landed is archived from its staged copy once sealed,
 ///    since it can still land later; a copy never sealed has no witness,
 ///    never reached Layer 1 and can never land, so it is not archived.
-///    Under [`Unsealed::Wait`] a signed act the host has not sealed is
-///    refused whole instead, decided under the staged row's lock.
+///    Under [`Unsealed::Archive`] one its author signed is archived as an
+///    unsealed unit, decided under the staged row's lock.
 ///    An act already reduced, or one that never carried bytes, archives
 ///    nothing.
 /// 3. **Reduce** the carriage row: payload, content nonce and salt to
@@ -267,9 +268,6 @@ pub async fn reduce_in(
         && copy.state == staged::StagedState::Carried.as_str()
     {
         return Err(RedactionError::Carried(r.act_id.to_string()));
-    }
-    if unsealed == Unsealed::Wait && carriage.is_none() && copy.as_ref().is_some_and(awaits_seal) {
-        return Err(RedactionError::Unsealed(r.act_id.to_string()));
     }
 
     let mut done = Redacted::default();
@@ -326,6 +324,17 @@ pub async fn reduce_in(
     };
     let mut media_ids = Vec::new();
     let carries_bytes = source.as_ref().is_some_and(|s| !s.envelope.is_empty());
+    if carries_bytes && witness.is_none() && unsealed == Unsealed::Archive {
+        match &copy {
+            Some(copy) if holds_signed_bytes(copy) => {
+                let (unit, media) = archive_unsealed(tx, r, copy).await?;
+                done.archived = unit;
+                media_ids = media;
+            }
+            Some(copy) if carriage.is_none() && is_draft(copy) => {}
+            _ => return Err(RedactionError::Unarchivable),
+        }
+    }
     if let (Some(source), Some(witness)) = (source, witness) {
         let media = unit_media(tx, r.actor_id, &source.envelope).await?;
         media_ids = media.iter().map(|m| m.media_id).collect();
@@ -367,11 +376,85 @@ pub async fn reduce_in(
     })
 }
 
-/// Whether a staged copy is signed, not sealed, and carries bytes. An
-/// empty payload shows a reader nothing, so nothing waits for it.
-fn awaits_seal(copy: &staged::StagedCopy) -> bool {
-    copy.state == staged::StagedState::Sealing.as_str()
-        && copy.payload.as_ref().is_some_and(|p| !p.is_empty())
+/// Whether a staged copy holds its payload and its author's first
+/// signature. The content nonce comes with the signature and leaves with
+/// the payload (the `staged_writes_pre_signed_leg_whole` constraint).
+fn holds_signed_bytes(copy: &staged::StagedCopy) -> bool {
+    copy.payload.is_some() && copy.content_nonce.is_some()
+}
+
+/// Whether a staged copy is a draft its author never signed: prepared, or
+/// expired before any signature came.
+fn is_draft(copy: &staged::StagedCopy) -> bool {
+    copy.content_nonce.is_none()
+        && [
+            staged::StagedState::AwaitingPreSign,
+            staged::StagedState::Expired,
+        ]
+        .iter()
+        .any(|state| copy.state == state.as_str())
+}
+
+/// Archives an act its author signed and the host never sealed, on the
+/// redaction's transaction, returning the unit and the media it
+/// references. The unit holds the proposal in its wire encoding with the
+/// whole signature leg, so the pre-commitment recomputes from the unit
+/// alone, and what checking the signature gave.
+///
+/// The row is held by [`staged::lock_copy`], so what is read here is what
+/// the reap takes.
+async fn archive_unsealed(
+    tx: &mut Transaction<'_, Postgres>,
+    r: &Redaction<'_>,
+    copy: &staged::StagedCopy,
+) -> Result<(Option<Uuid>, Vec<Uuid>), RedactionError> {
+    let write = staged::load_in(tx, copy.id).await?;
+    let (Some(leg), Some(signed_at)) = (&write.pre_signed, write.pre_signed_at) else {
+        return Err(RedactionError::Unarchivable);
+    };
+    let signed = leg.pre_signed(&write.proposal);
+    let check = signature_check(signed.submission().verify_pre_commitment());
+    let media = unit_media(tx, r.actor_id, &write.proposal.payload).await?;
+    let media_ids: Vec<Uuid> = media.iter().map(|m| m.media_id).collect();
+    let data = json!({
+        "unit": UNSEALED_UNIT_FORMAT,
+        "act_id": r.act_id,
+        "envelope": hex::encode(&write.proposal.payload),
+        "proposal": hex::encode(encode_proposal(&write.proposal)),
+        "author_pubkey": hex::encode(&leg.author_pubkey),
+        "content_nonce": hex::encode(&leg.content_nonce),
+        "dependency_nonce": hex::encode(&leg.dependency_nonce),
+        "pre_signature": hex::encode(&leg.pre_signature),
+        "pre_signed_at": signed_at,
+        "found_in": copy.state,
+        "signature_check": check,
+        "media": media.iter().map(UnitMedia::to_json).collect::<Vec<_>>(),
+    });
+    let unit = retention::insert_unit(
+        tx,
+        &NewUnit {
+            original_id: r.act_id,
+            original_type: retention::UNSEALED_ACT_PAYLOAD,
+            original_data: data,
+            redaction_reason: r.reason,
+            redacted_by: r.redacted_by,
+            media: &media_ids,
+        },
+    )
+    .await?;
+    Ok((unit, media_ids))
+}
+
+/// The word an unsealed unit records for the check of its signature. A key
+/// that does not parse or is not the author's leaves nothing to check the
+/// signature under. The pre-commitment is formed here from the same
+/// fields, so its own mismatch cannot come up.
+fn signature_check(checked: Result<(), SubmissionError>) -> &'static str {
+    match checked {
+        Ok(()) => "valid",
+        Err(SubmissionError::PreSignature) => "invalid",
+        Err(SubmissionError::AuthorKey | SubmissionError::PreCommitment) => "uncheckable",
+    }
 }
 
 /// The archive unit's format version (data-model.md "The retention
@@ -380,6 +463,10 @@ fn awaits_seal(copy: &staged::StagedCopy) -> bool {
 /// pre-digest, and the salt with it opens the witness over the act
 /// identifier and the record's pre-commitment.
 pub const UNIT_FORMAT: u64 = 2;
+
+/// The format version of an unsealed act's unit, counted for its own
+/// `original_type` ([`retention::UNSEALED_ACT_PAYLOAD`]).
+pub const UNSEALED_UNIT_FORMAT: u64 = 1;
 
 /// What a unit is archived from: the carriage while it is full, else the
 /// staged copy.
