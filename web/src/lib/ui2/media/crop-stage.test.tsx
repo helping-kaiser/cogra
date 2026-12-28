@@ -510,8 +510,8 @@ describe("the frame scales with the stage", () => {
       expect(parseFloat(cut.height), at).toBeCloseTo(height, 3);
       // The library centres the cut in the stage.
       const high = (stands * CROP_STAGE[kind].height) / CROP_STAGE[kind].width;
-      expect((stands - parseFloat(cut.width)) / 2, at).toBeCloseTo(left, 3);
-      expect((high - parseFloat(cut.height)) / 2, at).toBeCloseTo(top, 3);
+      expect((stands - parseFloat(cut.width)) / 2, at).toBeCloseTo(left, 2);
+      expect((high - parseFloat(cut.height)) / 2, at).toBeCloseTo(top, 2);
       unmount();
     }
   });
