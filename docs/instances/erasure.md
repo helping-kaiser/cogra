@@ -333,11 +333,11 @@ the removed piece takes no edit, and nothing restores it.
 - **The first removal's mark stands.** A piece of which an earlier removal
   left nothing is not removed again. Where parts still stand behind a
   mark, because its author removed only the newest version, CoGra removes
-  those parts and the mark stays. Only the mark of an edit that never
-  landed can go: with the edit, if that expires before the run. If the
-  author removes the piece between the order and its execution, the
-  author's mark stands. A later deletion of the account changes neither
-  the mark nor the record of the removal.
+  those parts and the mark stays. A mark over an edit that never landed
+  stops showing when the edit expires; a version that reads again is then
+  removed under CoGra's mark. If the author removes the piece between the
+  order and its execution, the author's mark stands. A later deletion of
+  the account changes neither the mark nor the record of the removal.
 - **The author is not told by the platform.** Whoever has to be told is
   written to by hand.
 

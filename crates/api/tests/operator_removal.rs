@@ -978,7 +978,7 @@ async fn the_mark_carries_the_moment_of_the_removal(pool: PgPool) {
 /// the edit expires; the next run ends. The piece had the author's mark all
 /// along and keeps it.
 ///
-/// A mark the author's removal left is never covered by CoGra's, also when the edit under it expires during the run.
+/// The mark a piece wore at the order stays when the edit under it expires after the run took every version.
 /// ´claim:removal:by-cogra-an-expiry-during-the-run-keeps-the-mark´
 #[sqlx::test(migrations = "../../migrations")]
 async fn an_expiry_during_the_run_keeps_the_authors_mark(pool: PgPool) {
