@@ -87,7 +87,12 @@ describe("every stage and frame at the board's 390", () => {
     // 412 · 488 / 390.
     expect(stageOf("post", 412).height).toBeCloseTo(515.528, 3);
     expect(frameOf("post", ratio.square, 412)).toMatchObject({ width: 412, height: 412 });
-    expect(frameOf("cover", 1, 412)).toMatchObject({ width: 364, height: 364, left: 24 });
+    // CoverCrop.md:15: "its 390 × 488 and the frame inside it being the figures
+    // at a 390 column", so the gutter grows with the stage: 412 · 342 / 390.
+    const cover = frameOf("cover", 1, 412);
+    expect(cover.width).toBeCloseTo(361.292, 3);
+    expect(cover.height).toBeCloseTo(361.292, 3);
+    expect(cover.left).toBeCloseTo(25.354, 3);
   });
 
   it("never lets a frame stand taller than its stage", () => {

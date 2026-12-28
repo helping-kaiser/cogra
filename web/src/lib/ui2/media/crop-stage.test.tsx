@@ -166,7 +166,6 @@ describe("a picture opens at the frame's fill", () => {
 });
 
 describe("a framing means the same at every stage width", () => {
-  // The frame's share of the stage is not the same at 672 (624) and 390 (342).
   it.each([
     ["the square cover", { ratio: 1 }, 1080, 1080],
     ["the circle", "avatar", 1080, 1080],
@@ -312,8 +311,8 @@ describe("the stage fits the window", () => {
   it("keeps the circle's stage square", () => {
     page("avatar", 672, 720);
     expect(standing()).toEqual({ width: 392, height: 392 });
-    // 392 − 2 · 24: the gutter is never wider than the column's own.
-    expect(frame().width).toBe("344px");
+    // AvatarCrop.md:15: "the circle and the picture scaling with it": 392 · 342 / 390.
+    expect(parseFloat(frame().width)).toBeCloseTo(343.754, 3);
   });
 
   it("never stands under 240 high", () => {
@@ -339,7 +338,8 @@ describe("the stage fits the window", () => {
     vi.stubGlobal("innerHeight", 1400);
     resizeTo(672);
     expect(stage().style.width).toBe("");
-    expect(frame().width).toBe("624px");
+    // CoverCrop.md:15: 672 · 342 / 390.
+    expect(parseFloat(frame().width)).toBeCloseTo(589.292, 3);
     expect(held.area).toEqual({ x: 0, y: 0, width: 1000, height: 1000 });
   });
 });
@@ -420,6 +420,124 @@ describe("a stage the window caps stands centred in the bled column", () => {
     expect(stage().style.width).toBe("");
     expect(stage().style.marginLeft).toBe("");
     expect(stage()).toHaveClass("-mx-6");
+  });
+});
+
+// CoverCrop.md:15, :17 (ReplyCrop.md:13, :15; ComposeCrop.md:75, :77;
+// AvatarCrop.md:13, :15): the frame's figures are those at a 390 column, and
+// the frame scales with the stage, whether the window caps it or not.
+describe("the frame scales with the stage", () => {
+  // Each stage as [the column, the room in height, the stage's width]: the
+  // least a stage may be, the board's, a 524 one capped and not, and the widest
+  // column. 192 · 488 / 390 is the first at least 240 high.
+  const TALL_STAGES = [
+    [390, 240, 192],
+    [390, 2000, 390],
+    [672, 656, 524],
+    [524, 2000, 524],
+    [672, 2000, 672],
+  ] as const;
+  const SQUARE_STAGES = [
+    [390, 240, 240],
+    [390, 2000, 390],
+    [672, 524, 524],
+    [524, 2000, 524],
+    [672, 2000, 672],
+  ] as const;
+
+  // [width, height, left, top] of the frame at each of the five stages.
+  it.each([
+    [
+      "the post's Square, which spans the stage",
+      "square",
+      TALL_STAGES,
+      [
+        [192, 192, 0, 24.123],
+        [390, 390, 0, 49],
+        [524, 524, 0, 65.836],
+        [524, 524, 0, 65.836],
+        [672, 672, 0, 84.431],
+      ],
+    ],
+    [
+      "a 16:9 cover's",
+      { ratio: 16 / 9 },
+      TALL_STAGES,
+      [
+        [168.369, 94.708, 11.815, 72.769],
+        [342, 192.375, 24, 147.8125],
+        [459.508, 258.473, 32.246, 198.599],
+        [459.508, 258.473, 32.246, 198.599],
+        [589.292, 331.477, 41.354, 254.692],
+      ],
+    ],
+    [
+      "the comment's square",
+      { ratio: 1 },
+      TALL_STAGES,
+      [
+        [168.369, 168.369, 11.815, 35.938],
+        [342, 342, 24, 73],
+        [459.508, 459.508, 32.246, 98.082],
+        [459.508, 459.508, 32.246, 98.082],
+        [589.292, 589.292, 41.354, 125.785],
+      ],
+    ],
+    [
+      "the profile picture's circle",
+      "avatar",
+      SQUARE_STAGES,
+      [
+        [210.462, 210.462, 14.769, 14.769],
+        [342, 342, 24, 24],
+        [459.508, 459.508, 32.246, 32.246],
+        [459.508, 459.508, 32.246, 32.246],
+        [589.292, 589.292, 41.354, 41.354],
+      ],
+    ],
+  ] as const)("%s", (_name, shape, stages, frames) => {
+    for (const [index, [inColumn, room, stands]] of stages.entries()) {
+      vi.stubGlobal("innerHeight", room);
+      const { unmount } = open(shape, { width: 1000, height: 1000 }, inColumn);
+      outOfFlow();
+      resizeTo(inColumn);
+      const at = `${stands} in ${inColumn}`;
+      expect(widthOf(stage()), at).toBe(stands);
+      expect(stage().style.width, at).toBe(stands < inColumn ? `${stands}px` : "");
+      const [width, height, left, top] = frames[index]!;
+      const cut = screen.getByTestId("cropper").style;
+      expect(parseFloat(cut.width), at).toBeCloseTo(width, 3);
+      expect(parseFloat(cut.height), at).toBeCloseTo(height, 3);
+      // The library centres the cut in the stage.
+      const high = (stands * CROP_STAGE[kind].height) / CROP_STAGE[kind].width;
+      expect((stands - parseFloat(cut.width)) / 2, at).toBeCloseTo(left, 3);
+      expect((high - parseFloat(cut.height)) / 2, at).toBeCloseTo(top, 3);
+      unmount();
+    }
+  });
+
+  // What is kept is the share of the picture, never the frame's own pixels.
+  it("shows a framing made under a 624 frame on a 672 stage as it was", () => {
+    // 1000 × 1000 at twice the fill there: 1248 across, moved a tenth of it right.
+    const made: Crop = {
+      x: 124.8,
+      y: 0,
+      zoom: 1248 / 672,
+      area: { x: 150, y: 250, width: 500, height: 500 },
+      areaPercent: { x: 15, y: 25, width: 50, height: 50 },
+      on: { stage: 672, frame: 624 },
+    };
+    for (const width of [672, 390]) {
+      const { unmount } = open({ ratio: 1 }, { width: 1000, height: 1000 }, width, made);
+      expect(held.area, `at ${width}`).toEqual(made.area);
+      expect(Number(slider().value), `at ${width}`).toBeCloseTo(2, 6);
+      // Drawn at the frame's size there: half the picture across it.
+      const across = parseFloat(screen.getByTestId("cropper").style.width);
+      expect(across, `at ${width}`).toBeCloseTo((width * 342) / 390, 3);
+      const [, scale] = /scale\(([\d.]+)\)/.exec(stage().querySelector("img")!.style.transform)!;
+      expect(Number(scale) * width, `at ${width}`).toBeCloseTo(2 * across, 2);
+      unmount();
+    }
   });
 });
 

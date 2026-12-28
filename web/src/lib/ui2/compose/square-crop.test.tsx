@@ -415,9 +415,9 @@ describe("the stage fits the window", () => {
   ] as const)("in a %i × %i window with %s", (width, height, _strip, pictures, stands) => {
     openIn(width, height, [...pictures]);
     expect(node("replyCrop.viewport").style.width).toBe(`${stands}px`);
-    // The frame between the gutters, scaled with the stage up to the column's own 24.
+    // The frame between the gutters, both scaled with the stage (ReplyCrop.md:13, :15).
     const frame = within(node("replyCrop.viewport")).getByTestId("cropper");
-    expect(parseFloat(frame.style.width)).toBeCloseTo(stands - 48 * Math.min(1, stands / 390), 2);
+    expect(parseFloat(frame.style.width)).toBeCloseTo((stands * 342) / 390, 2);
   });
 
   // ReplyCrop.md:15: "stands centred in the column", which is the window here:
