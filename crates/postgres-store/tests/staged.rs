@@ -338,8 +338,9 @@ async fn out_of_order_transitions_are_refused_with_the_actual_state(pool: PgPool
 }
 
 /// Promotion lands exactly the staged writes whose records arrived in the
-/// epoch and leaves the rest where they were; the repair of missed marks
-/// then finds nothing left to promote.
+/// epoch and leaves the rest where they were. A second pass over the same
+/// epoch, as a mirror rebuild runs it, and the repair of missed marks both
+/// find nothing left to promote.
 ///
 /// Promotion lands exactly the writes whose records arrived, and a second pass over one epoch promotes nothing further.
 /// ´claim:staged:promotion-lands-what-arrived-and-nothing-twice´
@@ -349,17 +350,13 @@ async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: Pg
     let landed = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let waiting = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
 
-    let promoted = mirror::ingest_epoch(
-        &pool,
-        &EpochPackage {
-            epoch: 1,
-            asserted_at: chrono::Utc::now(),
-            records: vec![published("alice", 0, Family::Opinion, 1, 1)],
-            closure: Default::default(),
-        },
-    )
-    .await
-    .expect("ingest");
+    let package = EpochPackage {
+        epoch: 1,
+        asserted_at: chrono::Utc::now(),
+        records: vec![published("alice", 0, Family::Opinion, 1, 1)],
+        closure: Default::default(),
+    };
+    let promoted = mirror::ingest_epoch(&pool, &package).await.expect("ingest");
 
     assert_eq!(promoted.len(), 1);
     assert_eq!(promoted[0].id, landed);
@@ -376,6 +373,11 @@ async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: Pg
     );
 
     assert!(staged::promote_mirrored(&pool).await.expect("p").is_empty());
+    mirror::reset(&pool).await.expect("reset");
+    let again = mirror::ingest_epoch(&pool, &package)
+        .await
+        .expect("ingests the epoch again");
+    assert!(again.is_empty(), "a second pass promotes nothing further");
 }
 
 /// The two-phase GC: a write past its bound expires while a fresher one
