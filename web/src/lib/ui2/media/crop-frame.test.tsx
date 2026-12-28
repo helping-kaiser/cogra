@@ -197,7 +197,7 @@ describe("the fixed frame", () => {
   });
 
   // The library scales a kept offset by the cut's growth when its cut changes
-  // (6.2.4 `recomputeCropPosition`, a window resize's rule); on a shape change
+  // (6.2.5 `recomputeCropPosition`, a window resize's rule); on a shape change
   // that would move the picture the host kept in place (`reshape`), so each
   // frame gets a fresh cropper — and anything else keeps the one it has.
   it("hands each shape a fresh cropper, and keeps it through anything else", () => {

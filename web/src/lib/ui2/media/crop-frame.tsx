@@ -20,7 +20,7 @@
 // view under the scrim. The zoom's floor is the frame's fill and its ceiling
 // 10× (`zoomBounds`). A picture never framed (`CENTERED`) opens at the fill; a
 // framing handed in below the floor rises to it the moment the picture is
-// measured. (react-easy-crop 6.2.4 README: `cropSize`,
+// measured. (react-easy-crop 6.2.5 README: `cropSize`,
 // `minZoom` / `maxZoom`, `objectFit`, `style` / `classes`.)
 //
 // THE NON-DRAG ROUTE IS OURS TO FINISH (design.md §10: a non-drag equivalent
@@ -403,7 +403,7 @@ export function CropFrame({
       >
         {/* ONE CROPPER PER FRAME (`key`), and per size of it. On a change of its
             cut the library scales the offset by the cut's growth (react-easy-crop
-            6.2.4 `recomputeCropPosition`), which would move a picture already
+            6.2.5 `recomputeCropPosition`), which would move a picture already
             drawn in its place, and where the zoom changes with the cut it never
             takes the new cut at all (`componentDidUpdate`). A fresh cropper takes
             what it is handed, bounded only. */}

@@ -131,7 +131,7 @@ export type Size = { readonly width: number; readonly height: number };
 
 /**
  * The picture as the library lays it at 1× in the stage — react-easy-crop
- * 6.2.4 `computeSizes`, `objectFit: "contain"`: fitted whole into the box, and never
+ * 6.2.5 `computeSizes`, `objectFit: "contain"`: fitted whole into the box, and never
  * scaled past its own pixels (a picture smaller than the box stands at its own
  * size).
  */
@@ -282,7 +282,7 @@ export function sourceOf(crop: Crop): Size | null {
  * What the frame shows for a framing, in both units — the rectangle the
  * library reports through `onCropComplete` for it.
  *
- * react-easy-crop 6.2.4 `computeCroppedArea` at rotation 0 with the position
+ * react-easy-crop 6.2.5 `computeCroppedArea` at rotation 0 with the position
  * restricted, line for line: the library does not export it, and a picture
  * that is not on the stage has no cropper to ask. Its `aspect` is the frame's
  * own (`getAspect()` takes the `cropSize`'s when one is given, as the frame

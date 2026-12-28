@@ -208,7 +208,7 @@ describe("reshape", () => {
   it("measures the new shape's rectangle where the picture was kept, in both units", () => {
     // The portrait at 1.5×, moved (20, −30), Tall → Square on the 390 stage:
     // laid 549 × 732 under a 390 square frame — 10.84 % / 27.46 % in, 71.04 %
-    // across (react-easy-crop 6.2.4 `computeCroppedArea`).
+    // across (react-easy-crop 6.2.5 `computeCroppedArea`).
     const next = reshape(measured(PORTRAIT, { zoom: 1.5, x: 20, y: -30 }), ratio.square, W);
     expect(next.area).toEqual({ x: 325, y: 1098, width: 2131, height: 2131 });
     expect(next.areaPercent!.x).toBeCloseTo((59.5 / 549) * 100, 9);
