@@ -243,3 +243,5 @@ WHEN the landed part settles GIVEN a changed edit held for it -> commentEdit.set
 ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the edit landed (jakob 2026-12-28, G)
 
 ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)
+
+ALWAYS commentEdit.elsewhere.line stands in the footer's place, and no count and no fault line beside it, GIVEN the edit was opened somewhere else

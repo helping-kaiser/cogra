@@ -3370,7 +3370,8 @@ function editFootCount({ unchanged, faultHoles }) {
    another tab or on another device. The settling line's shape, in the
    footer's place and its quiet voice, announced as a status; `Sign the edit`
    stands inert beside it (the settling copy), and the fields keep what was
-   typed for copying. `EditCompose`'s `opened` chip draws it; named
+   typed for copying. The `opened` chip of `EditCompose` and `CommentEdit`
+   draws it; named
    `elsewhere` and its `line`. */
 function EditElsewhereLine() {
   return (
@@ -3795,6 +3796,7 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
             </div>
             {editFootPart()}
             <EditSettlingLine />
+            <EditElsewhereLine />
           </>
         ) : (
           <ActsFooter count={5} node="acts" />
@@ -3809,6 +3811,9 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
                 seam 566, #798) — the path carried no key rule here, so the
                 copy joins it without moving a registered name. */}
             <div style={{ display: "{{signSettlingShown}}" }} {...chipCopy("last", "settling")}>
+              <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
+            </div>
+            <div style={{ display: "{{signElsewhereShown}}" }} {...chipCopy("opened", "elsewhere")}>
               <Button style={{ width: "100%" }} disabled node="sign">Sign the edit</Button>
             </div>
             <div style={{ display: "{{signBusyShown}}" }}>

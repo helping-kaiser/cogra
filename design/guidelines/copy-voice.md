@@ -5014,7 +5014,7 @@ master itself recorded as unruled:
   voice, `Sign the edit` visible and inert, no `Retry`, and the fields
   keeping what was typed for copying; never the did-not-land card's
   words (*blessed (jakob 2026-12-03, question 45)*; **drawn** on
-  `EditCompose`'s `opened` chip).
+  `EditCompose`'s and `CommentEdit`'s `opened` chip).
 
 ## Invites
 
