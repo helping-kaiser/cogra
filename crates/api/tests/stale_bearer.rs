@@ -96,12 +96,7 @@ async fn dead_tokens(rig: &WireRig, user: Uuid, email: &str) -> Vec<(&'static st
         ),
         (
             "expired",
-            rig::access_token(
-                rig::SESSION_SEED,
-                user,
-                live,
-                chrono::Duration::minutes(75),
-            ),
+            rig::access_token(rig::SESSION_SEED, user, live, chrono::Duration::minutes(75)),
         ),
         ("ended session", ended),
     ]
@@ -392,13 +387,7 @@ async fn public_reads_answer(rig: &WireRig, dead: Option<&str>, link: Uuid, case
 }
 
 /// An application made and its address verified.
-async fn joining_answers(
-    rig: &WireRig,
-    dead: Option<&str>,
-    link: Uuid,
-    handle: &str,
-    case: &str,
-) {
+async fn joining_answers(rig: &WireRig, dead: Option<&str>, link: Uuid, handle: &str, case: &str) {
     let email = format!("{handle}@example.com");
     let joined = rig
         .gql(
