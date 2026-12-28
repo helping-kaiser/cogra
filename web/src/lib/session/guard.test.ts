@@ -318,12 +318,15 @@ describe("an account switched elsewhere while the dead token's refresh is out", 
     return { store, refresh, dead, guard: createGuard(store, { refresh }) };
   }
 
-  it("refuses the request the old account made, and settles for whoever only asks to", async () => {
+  it("refuses the request the old account made", async () => {
     const { refresh, dead, guard } = switching();
-    const settling = guard.prime();
     await expect(guard.ready()).rejects.toThrow("was replaced");
-    await expect(settling).resolves.toBeUndefined();
     expect(refresh.mock.calls).toEqual([[dead]]);
+  });
+
+  it("still settles for a caller that has nothing to send yet", async () => {
+    const { guard } = switching();
+    await expect(guard.prime()).resolves.toBeUndefined();
   });
 
   it("asks for the new session's refresh rather than joining the old one's", async () => {
