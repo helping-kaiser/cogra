@@ -15,6 +15,7 @@ import {
   type LegalDocumentKind,
   type LegalVersionFieldsFragment,
 } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import { inLanguage, legalTexts, type LegalLanguage, type LegalTexts } from "@/lib/legal/language";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 
@@ -35,7 +36,12 @@ function readingOf(version: LegalVersionFieldsFragment | null | undefined, toAcc
 /** A document's version in force, for a reader with nothing to accept. */
 export async function fetchLegalText(client: ApolloClient, kind: LegalDocumentKind): Promise<Outcome<LegalReading>> {
   const fetched = await fetchOutcome(() =>
-    client.query({ query: LegalDocumentDocument, variables: { kind }, fetchPolicy: "network-only" }),
+    client.query({
+      query: LegalDocumentDocument,
+      variables: { kind },
+      fetchPolicy: "network-only",
+      context: { [ASKED_AS_NOBODY]: true },
+    }),
   );
   if (fetched.kind !== "success") return fetched;
   return readingOf(fetched.value.legalDocument.inForce, null);
@@ -53,7 +59,12 @@ export type ImprintReading = {
  */
 export async function fetchImprint(client: ApolloClient): Promise<Outcome<ImprintReading>> {
   const fetched = await fetchOutcome(() =>
-    client.query({ query: LegalDocumentDocument, variables: { kind: "IMPRINT" }, fetchPolicy: "network-only" }),
+    client.query({
+      query: LegalDocumentDocument,
+      variables: { kind: "IMPRINT" },
+      fetchPolicy: "network-only",
+      context: { [ASKED_AS_NOBODY]: true },
+    }),
   );
   if (fetched.kind !== "success") return fetched;
   const inForce = fetched.value.legalDocument.inForce;

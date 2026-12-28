@@ -90,7 +90,9 @@ import { beginTrace, traceHref } from "@/lib/score/trace-session";
 import { useScoreReader, useStanding } from "@/lib/score/use-standing";
 import { useHostSnack, type Notify } from "@/lib/saved/save-row";
 import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -254,6 +256,7 @@ export function ReelView({
   store?: IdentityStore;
 }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const router = useRouter();
   // THE STREAM THE READER IS IN: the held one carrying this clip — the tap
   // that opened it, or a return from a page it opened — or, cold, a stream of
@@ -278,7 +281,7 @@ export function ReelView({
   useEffect(() => {
     if (session !== null) return;
     let cancelled = false;
-    void fetchFeedWindow(client, [postId], ["POST"]).then((read) => {
+    void guard.run(() => fetchFeedWindow(client, [postId], ["POST"]), PUBLIC_READ).then((read) => {
       if (cancelled) return;
       if (read.kind !== "success") {
         setColdFailed(true);
@@ -293,7 +296,7 @@ export function ReelView({
     return () => {
       cancelled = true;
     };
-  }, [client, door, open, postId, router, session, coldAsk]);
+  }, [client, guard, door, open, postId, router, session, coldAsk]);
 
   // THE STRIP SHOWS THE STREAM'S GROUND while the stream stands, cold load and
   // held session alike, and the app theme's again on any way out: the
@@ -351,6 +354,7 @@ function Ground({ children }: { children?: ReactNode }) {
 
 function Stream({ session, store }: { session: StreamSession; store: IdentityStore }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const state = useSyncExternalStore(session.subscribe, () => session.snapshot, () => session.snapshot);
   const held = onScreen(state);
   // A removal the cache learned since the stream took the clip — the detail's
@@ -517,16 +521,16 @@ function Stream({ session, store }: { session: StreamSession; store: IdentitySto
         return { ...base, [part]: count };
       });
     };
-    void fetchHeldOpinions(client, clipId).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, clipId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind === "success") land("opinions", outcome.value.length);
     });
-    void fetchCitingArtifacts(client, clipId).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, clipId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind === "success") land("citedBy", outcome.value.length);
     });
     return () => {
       cancelled = true;
     };
-  }, [client, clipId]);
+  }, [client, guard, clipId]);
   const counts = readings !== null && readings.id === clipId ? readings : undefined;
 
   // THE READER'S HIDDEN SET TAKES CLIPS OUT AT ONCE (ReelMenu.md: "that

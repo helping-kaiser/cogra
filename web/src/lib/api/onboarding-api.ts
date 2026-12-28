@@ -15,6 +15,7 @@ import {
   type ApplicationStatusQuery,
   type InviteLinkCheckQuery,
 } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import {
   fetchOutcome,
   payloadOutcome,
@@ -53,7 +54,12 @@ export async function checkInviteLink(
   id: string,
 ): Promise<Outcome<InviteCheck | null>> {
   const fetched = await fetchOutcome(() =>
-    client.query({ query: InviteLinkCheckDocument, variables: { id }, fetchPolicy: "network-only" }),
+    client.query({
+      query: InviteLinkCheckDocument,
+      variables: { id },
+      fetchPolicy: "network-only",
+      context: { [ASKED_AS_NOBODY]: true },
+    }),
   );
   if (fetched.kind !== "success") return fetched;
   return success(fetched.value.inviteLinkCheck);
@@ -74,7 +80,12 @@ export function register(
   input: RegisterInputFields,
 ): Promise<Outcome<SessionAuth>> {
   return payloadOutcome(
-    () => client.mutate({ mutation: RegisterDocument, variables: { input } }),
+    () =>
+      client.mutate({
+        mutation: RegisterDocument,
+        variables: { input },
+        context: { [ASKED_AS_NOBODY]: true },
+      }),
     (data) => data.register.userErrors,
     (data) => sessionAuthOf(data.register.auth),
   );
@@ -86,7 +97,11 @@ export function verifyEmail(
 ): Promise<Outcome<true>> {
   return payloadOutcome(
     () =>
-      client.mutate({ mutation: VerifyEmailDocument, variables: { input: { verificationToken } } }),
+      client.mutate({
+        mutation: VerifyEmailDocument,
+        variables: { input: { verificationToken } },
+        context: { [ASKED_AS_NOBODY]: true },
+      }),
     (data) => data.verifyEmail.userErrors,
     (data) => (data.verifyEmail.ok === true ? true : null),
   );
@@ -102,6 +117,7 @@ export function resendVerificationEmail(
       client.mutate({
         mutation: ResendVerificationEmailDocument,
         variables: { input: { email } },
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     () => [],
     (data) => data.resendVerificationEmail.ok,

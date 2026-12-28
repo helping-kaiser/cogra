@@ -11,6 +11,7 @@ import { POST_VIDEO_MAX_BYTES } from "@/lib/ui2/media/caps";
 import { createGuard, type AuthGuard } from "@/lib/session/guard";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { Refresher } from "@/lib/session/refresher";
+import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { COMMENT_SCALE, POST_SCALE } from "./pick";
 import { ECHO_MISMATCH, runUpload, runVideoUpload } from "./uploads";
@@ -130,8 +131,8 @@ const unauthenticatedError = () =>
  * scenario rather than the prime's. A tab holding nothing never reaches the
  * replay any more: `prime` fetches a token before the bytes go, precisely so a
  * body is not sent once to be refused and once to land. What still reaches the
- * replay is a token that was in hand and had EXPIRED — which cannot be known
- * before the server says so, and is what these two pin.
+ * replay is a token in hand that the server alone knows to be dead, one whose
+ * session was ended elsewhere, and is what these two pin.
  */
 function guardThatRefreshes() {
   const refresh = vi.fn<Refresher["refresh"]>().mockResolvedValue(true);
@@ -748,6 +749,42 @@ describe("runVideoUpload", () => {
 
     expect(order).toEqual(["prime", "upload"]);
   });
+
+  // The token's own claim says it is dead, so the refusal that would cost the
+  // whole clip is known before its first byte goes.
+  it.each(["rotates", "ends"] as const)(
+    "sends a clip's bytes once from a tab whose token has expired, where the refresh %s the session",
+    async (answer) => {
+      encodable();
+      const store = createTokenStore();
+      const dead = longAgo(960, () => accessTokenLasting(900));
+      longAgo(960, () => store.save({ accessToken: dead, refreshToken: "r", accountId: "acct-1" }));
+      const refresh = vi.fn<Refresher["refresh"]>(async () => {
+        if (answer === "ends") {
+          store.clear();
+          return false;
+        }
+        store.save({ accessToken: accessTokenLasting(900), refreshToken: "r2", accountId: "acct-1" });
+        return true;
+      });
+      const sentAs: (string | null)[] = [];
+      const client = {
+        mutate: vi.fn(async ({ variables }) => {
+          const token = store.accessToken();
+          sentAs.push(token);
+          if (token === null || token === dead) throw unauthenticatedError();
+          return { data: { uploadMedia: { media: await echoed("media-video", variables), userErrors: [] } } };
+        }),
+      } as unknown as ApolloClient;
+      const { seen, step } = steps();
+
+      await runVideoUpload(client, createGuard(store, { refresh }), clip, null, step, steps().step, SCALE);
+
+      expect(sentAs).toHaveLength(1);
+      expect(sentAs[0]).not.toBe(dead);
+      expect(seen.at(-1)?.kind).toBe(answer === "rotates" ? "done" : "failed");
+    },
+  );
 
   it("still strips a faceless clip before it goes", async () => {
     encodable();

@@ -27,7 +27,7 @@ import { fetchCommentCount } from "@/lib/api/content-api";
 import { fetchHiddenActors, hideActor, unhideActor } from "@/lib/api/hidden-api";
 import { pressAs } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
-import type { AuthGuard } from "@/lib/session/guard";
+import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { TokenStore } from "@/lib/session/token-store";
 import { CommentCounts } from "./comment-counts";
@@ -36,9 +36,9 @@ import { HiddenSet, type HiddenIo } from "./hidden-set";
 const HiddenContext = createContext<HiddenSet | null>(null);
 const CountsContext = createContext<CommentCounts | null>(null);
 
-function countsOver(client: ApolloClient): CommentCounts {
+function countsOver(client: ApolloClient, guard: AuthGuard): CommentCounts {
   return new CommentCounts(async (post) => {
-    const outcome = await fetchCommentCount(client, post);
+    const outcome = await guard.run(() => fetchCommentCount(client, post), PUBLIC_READ);
     return outcome.kind === "success" ? outcome.value : null;
   });
 }
@@ -87,7 +87,7 @@ export function HiddenProvider({
   const account = useActiveAccountId();
   const phase = useAuthPhase();
   const value = useMemo(() => set ?? new HiddenSet(io(client, guard, store)), [set, client, guard, store]);
-  const counts = useMemo(() => countsOver(client), [client]);
+  const counts = useMemo(() => countsOver(client, guard), [client, guard]);
   const seen = useRef(account);
   useEffect(() => {
     if (seen.current === account) return;
@@ -128,7 +128,8 @@ export function HiddenProvider({
 export function useCommentCounts(): CommentCounts {
   const shared = useContext(CountsContext);
   const client = useApolloClient();
-  const [local] = useState(() => countsOver(client));
+  const guard = useAuthGuard();
+  const [local] = useState(() => countsOver(client, guard));
   const counts = shared ?? local;
   useSyncExternalStore(counts.subscribe, counts.snapshot, counts.snapshot);
   return counts;

@@ -23,7 +23,7 @@ import { forgetSeen } from "@/lib/history/seen-sync";
 import { createDeviceLockEngine, type DeviceLockEngine } from "@/lib/identity/device-lock";
 import { identityStore } from "@/lib/identity/store";
 import { forgetAccountFreeze } from "./account-freeze";
-import { createGuard, type AuthGuard } from "./guard";
+import { createGuard, type AuthGuard, type SessionGate } from "./guard";
 import { markSessionEnded } from "./ended-session";
 import { createRefresher } from "./refresher";
 import type { TokenStore } from "./token-store";
@@ -46,8 +46,8 @@ export function createGuardedClient<T extends ApolloClient>(
 ): T {
   // Assigned on the next line. Nothing can send an operation in between, so
   // the null branch answers the type system rather than a race.
-  let guard: AuthGuard | null = null;
-  const client = make(authorizedLink(store, uri, () => guard?.prime() ?? Promise.resolve()));
+  let guard: (AuthGuard & SessionGate) | null = null;
+  const client = make(authorizedLink(store, uri, (asNobody) => guard?.ready(asNobody) ?? Promise.resolve()));
   // A call with no token of its own rides the tab's session, refreshed and
   // replayed by the guard like any other; one with a token carries it.
   const guarded = <T,>(accessToken: string | undefined, call: () => Promise<Outcome<T>>) =>
@@ -97,8 +97,9 @@ export function createGuardedClient<T extends ApolloClient>(
  * The reset is the cache's own, the step Apollo's `clearStore` ends with,
  * without the step it begins with: `clearStore` also rejects every read
  * still in the chain, and that includes the reads parked on the session gate
- * while a refused refresh signs the tab out — reads that then go out, and
- * must be answered, as the guest the tab now is. Nothing refetches, as with
+ * while a refused refresh signs the tab out. Of those, the ones asked with no
+ * token in hand and the ones no account asks (`ASKED_AS_NOBODY`) then go out,
+ * and must be answered, as the guest the tab now is. Nothing refetches, as with
  * `clearStore`: the app keeps no watched query, and its `watchFragment`s
  * pass over an incomplete read. A late answer the old account earned is
  * refused by the chain instead (`answeredAsSender`, `apollo-link.ts`).

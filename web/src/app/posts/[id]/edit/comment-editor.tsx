@@ -67,6 +67,7 @@ import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/referenc
 import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import { commentEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/intent";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { signedValues, tagChanges, type TagDraft } from "@/lib/topics/draft";
@@ -355,7 +356,7 @@ function LoadedCommentEditor({
   // THE HOLD (CommentEdit.md:161-171): the comment as the edit opens on it
   // says whether its last change landed — an unlanded edit, or a comment not
   // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
-  const readStanding = () => fetchEditStanding(client, "comment", comment.id);
+  const readStanding = () => guard.run(() => fetchEditStanding(client, "comment", comment.id), PUBLIC_READ);
   const settling = useSettlingHold({
     initiallyHeld: isPending(comment),
     read: readStanding,

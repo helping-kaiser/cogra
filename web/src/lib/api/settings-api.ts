@@ -23,6 +23,7 @@ import {
   type PendingEmailChangeFieldsFragment,
   type SettingsAccountQuery,
 } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import type { License } from "@/lib/license";
 import {
   fetchOutcome,
@@ -252,6 +253,7 @@ export async function emailChangeLinkCheck(
       query: EmailChangeLinkCheckDocument,
       variables: { token },
       fetchPolicy: "network-only",
+      context: { [ASKED_AS_NOBODY]: true },
     }),
   );
   if (outcome.kind !== "success") return outcome;

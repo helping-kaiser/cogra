@@ -27,6 +27,7 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { saveRow, type Notify } from "@/lib/saved/save-row";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import type { DataNode } from "@/lib/ui/data-node";
@@ -160,7 +161,7 @@ export function PostMenuHost({
 
   const openCitedBy = (nodeId: string) => {
     setCitedBy({ node: nodeId, artifacts: null });
-    void fetchCitingArtifacts(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       // Another card's row may have raised another post's list meanwhile.
       setCitedBy((current) =>
@@ -170,7 +171,7 @@ export function PostMenuHost({
   };
   const openOpinions = (nodeId: string) => {
     setOpinions({ node: nodeId, opinions: null });
-    void fetchHeldOpinions(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       setOpinions((current) =>
         current?.node === nodeId ? { node: nodeId, opinions: outcome.value } : current,

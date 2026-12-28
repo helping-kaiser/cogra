@@ -17,6 +17,8 @@ export type TokenStore = {
   refreshToken(): string | null;
   /** This tab's in-memory access token; null until a save or refresh. */
   accessToken(): string | null;
+  /** When this tab received that token, by its own clock; null without one. In memory, as the token is. */
+  accessReceivedAt(): number | null;
   /** The signed-in account's id; null when signed out. */
   activeAccountId(): string | null;
   /** Token presence — what the auth phase derives from (provider.tsx). */
@@ -25,6 +27,12 @@ export type TokenStore = {
   save(auth: SessionAuth): void;
   /** Sign-out: forget the tokens and the active account. */
   clear(): void;
+  /**
+   * Drop the token of a session that is no longer stored, as the `storage`
+   * event of the tab that ended it will: for a caller that finds the session
+   * gone before the event has come. Nothing where a session stands.
+   */
+  dropEndedSession(): void;
   subscribe(listener: () => void): () => void;
 };
 
@@ -36,12 +44,16 @@ const ACCOUNT_KEY = "cogra.activeAccount";
 const storage = safeStorage();
 
 export function createTokenStore(): TokenStore {
-  let accessToken: string | null = null;
+  let access: { readonly token: string; readonly receivedAt: number } | null = null;
   const listeners = new Set<() => void>();
 
   const notify = () => listeners.forEach((listener) => listener());
 
   const stored = (key: string) => storage.getItem(key);
+
+  const dropWithoutSession = () => {
+    if (stored(REFRESH_KEY) === null) access = null;
+  };
 
   if (typeof window !== "undefined") {
     // A refresh token stored before custody was account-keyed carries no
@@ -57,22 +69,23 @@ export function createTokenStore(): TokenStore {
     // Fires only in *other* tabs; key === null means a wholesale clear.
     window.addEventListener("storage", (event) => {
       if (event.key !== REFRESH_KEY && event.key !== ACCOUNT_KEY && event.key !== null) return;
-      if (stored(REFRESH_KEY) === null) accessToken = null;
+      dropWithoutSession();
       // An account switch in another tab: this tab's access token still
       // authenticates the OLD account while everything else resolves to
       // the new one — drop it; the guard refreshes as the new account.
-      if (event.key === ACCOUNT_KEY && event.oldValue !== event.newValue) accessToken = null;
+      if (event.key === ACCOUNT_KEY && event.oldValue !== event.newValue) access = null;
       notify();
     });
   }
 
   return {
     refreshToken: () => stored(REFRESH_KEY),
-    accessToken: () => accessToken,
+    accessToken: () => access?.token ?? null,
+    accessReceivedAt: () => access?.receivedAt ?? null,
     activeAccountId: () => stored(ACCOUNT_KEY),
     hasSession: () => stored(REFRESH_KEY) !== null,
     save(auth) {
-      accessToken = auth.accessToken;
+      access = { token: auth.accessToken, receivedAt: Date.now() };
       // Account first: no observer window ever sees a refresh token
       // without the account it belongs to.
       storage.setItem(ACCOUNT_KEY, auth.accountId);
@@ -80,9 +93,14 @@ export function createTokenStore(): TokenStore {
       notify();
     },
     clear() {
-      accessToken = null;
+      access = null;
       storage.removeItem(REFRESH_KEY);
       storage.removeItem(ACCOUNT_KEY);
+      notify();
+    },
+    dropEndedSession() {
+      if (access === null || stored(REFRESH_KEY) !== null) return;
+      dropWithoutSession();
       notify();
     },
     subscribe(listener) {

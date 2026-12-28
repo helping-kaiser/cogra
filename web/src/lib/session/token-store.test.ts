@@ -111,6 +111,50 @@ describe("token store", () => {
     expect(store.refreshToken()).toBe("refresh-2");
   });
 
+  it("knows when it received the token it holds, for as long as it holds it", () => {
+    const store = createTokenStore();
+    expect(store.accessReceivedAt()).toBeNull();
+    const before = Date.now();
+    store.save(auth);
+    expect(store.accessReceivedAt()).toBeGreaterThanOrEqual(before);
+    expect(store.accessReceivedAt()).toBeLessThanOrEqual(Date.now());
+    store.clear();
+    expect(store.accessReceivedAt()).toBeNull();
+
+    store.save(auth);
+    window.localStorage.setItem(ACCOUNT_KEY, "acct-2");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: ACCOUNT_KEY, oldValue: "acct-1", newValue: "acct-2" }),
+    );
+    expect(store.accessReceivedAt()).toBeNull();
+    // In memory alone: storage holds the two keys it always held.
+    expect(Object.keys(window.localStorage).sort()).toEqual([ACCOUNT_KEY, REFRESH_KEY]);
+  });
+
+  it("drops the token of a session that is no longer stored, before the event says so", () => {
+    const store = createTokenStore();
+    store.save(auth);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.dropEndedSession();
+    expect(store.accessToken()).toBe("access-1");
+    expect(listener).not.toHaveBeenCalled();
+
+    window.localStorage.removeItem(REFRESH_KEY);
+    window.localStorage.removeItem(ACCOUNT_KEY);
+    const written = [vi.spyOn(Storage.prototype, "setItem"), vi.spyOn(Storage.prototype, "removeItem")];
+    store.dropEndedSession();
+    expect(store.accessToken()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.dropEndedSession();
+    expect(listener).toHaveBeenCalledTimes(1);
+    for (const spy of written) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+  });
+
   it("ignores storage events for unrelated keys", () => {
     const store = createTokenStore();
     store.save(auth);
