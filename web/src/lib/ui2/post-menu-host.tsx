@@ -30,6 +30,7 @@ import { saveRow, type Notify } from "@/lib/saved/save-row";
 import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
+import { useAuthGuard } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
 import { JoinPrompt } from "@/lib/ui/join-prompt";
 import { payloadIsRedacted } from "@/lib/content/body";
@@ -130,6 +131,7 @@ export function PostMenuHost({
 }) {
   const router = useRouter();
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const phase = useAuthPhase();
   const viewerId = useActiveAccountId();
   const applicant = useReaderIsApplicant();
