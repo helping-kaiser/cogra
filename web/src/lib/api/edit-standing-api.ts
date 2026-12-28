@@ -7,6 +7,7 @@ import {
   MyProfileStandingDocument,
   PostEditStandingDocument,
 } from "@/__generated__/graphql";
+import { ASKED_AS_ACCOUNT } from "@/lib/apollo-link";
 import { fetchOutcome, success, type Outcome } from "./outcome";
 import type { Removal } from "./removal-api";
 
@@ -56,7 +57,11 @@ export async function fetchEditStanding(
 /** The viewer's own profile's standing; null without a session's profile. A profile is never removed. */
 export async function fetchMyProfileStanding(client: ApolloClient): Promise<Outcome<EditStanding | null>> {
   const fetched = await fetchOutcome(() =>
-    client.query({ query: MyProfileStandingDocument, fetchPolicy: "network-only" }),
+    client.query({
+      query: MyProfileStandingDocument,
+      fetchPolicy: "network-only",
+      context: { [ASKED_AS_ACCOUNT]: true },
+    }),
   );
   if (fetched.kind !== "success") return fetched;
   const me = fetched.value.me;

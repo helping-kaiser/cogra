@@ -501,6 +501,20 @@ describe("what is asked as an account, from a tab that holds no token", () => {
     expect(sent).toEqual([]);
   });
 
+  // Apollo joins two reads of one write whoever asks: the second account's
+  // null must not come back as the first one's answer.
+  it("does not share the request another account's read has out", async () => {
+    const sent = captureFetch();
+    const store = createTokenStore();
+    store.save({ accessToken: "second-access", refreshToken: "second-refresh", accountId: "acct-2" });
+    const client = clientOver(store);
+    const theirs = fetchStagedWrite(client, "w-1");
+    const mine = fetchStagedWrite(client, "w-1", "acct-1");
+    expect(writeFateOf(await theirs)).toBe("expired");
+    expect(writeFateOf(await mine)).toBe("unknown");
+    expect(sent.map((call) => call.operation)).toEqual(["StagedWrite"]);
+  });
+
   // Another tab's sign-in this one has not heard: the token in hand is still
   // the first account's, the stored session is not.
   it("is not sent with a token whose account is no longer the stored one", async () => {
