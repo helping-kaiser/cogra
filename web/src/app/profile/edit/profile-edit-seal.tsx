@@ -48,6 +48,8 @@ export function ProfileEditSeal({
   /** What the change holds, the acts row's value. */
   change: string;
   hasKey: () => Promise<boolean>;
+  /** Whether the account the edit was opened as stayed the active one since. */
+  stillTheirs: () => boolean;
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
   row?: ProfileChangeRowSeed;

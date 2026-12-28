@@ -131,6 +131,7 @@ export function ChangeSeal({
   reading,
   avatar,
   hasKey,
+  stillTheirs,
   sign,
   signed,
   onTaken,
@@ -150,6 +151,8 @@ export function ChangeSeal({
   avatar: ReactNode;
   /** Whether the signing key is on this browser, asked at the press. */
   hasKey: () => Promise<boolean>;
+  /** Whether what the seal holds is still its account's to sign, where the act began before the seal opened. */
+  stillTheirs?: () => boolean;
   /** One signing of the change; it tells the store its upload and its prepare as they answer. */
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
@@ -203,7 +206,7 @@ export function ChangeSeal({
     // ANOTHER ACCOUNT'S PRESS IS NOT THIS CHANGE'S, and stops before anything
     // is marked, dropped or signed: a press supersedes the older changes of
     // the account active at it. The line on the seal stays or is the fault's.
-    if (tokenStore.activeAccountId() !== openedBy) {
+    if (tokenStore.activeAccountId() !== openedBy || stillTheirs?.() === false) {
       setFoot(mayHaveLeft ? foot : { kind: "offline" });
       return;
     }
