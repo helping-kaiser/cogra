@@ -378,6 +378,14 @@ class SquareCropStageTest {
         .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
 
+    /** The page to its end: a thumbnail's own nearest scroll is the strip's, sideways. */
+    private fun scrollPageToItsEnd() {
+        val end = scrollRange()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, end) }
+        compose.waitForIdle()
+    }
+
     /** The stage takes what the blocks leave, all of it: 12 from the strip to Next, and nothing scrolls. */
     private fun assertCappedStage(column: Dp) {
         val stage = node("viewport").getUnclippedBoundsInRoot()
@@ -431,7 +439,8 @@ class SquareCropStageTest {
         near(node("viewport").getUnclippedBoundsInRoot().height, 240.dp, "the floor")
         assertThat(scrollRange()).isGreaterThan(0f)
         node("next").assertIsDisplayed()
-        compose.onNodeWithTag("replyCrop.pictures.thumb:1").performScrollTo().assertIsDisplayed()
+        scrollPageToItsEnd()
+        compose.onNodeWithTag("replyCrop.pictures.thumb:1").assertIsDisplayed()
         compose.onNodeWithTag("replyCrop.zoom.input").performScrollTo().assertIsDisplayed()
         node("next").assertIsDisplayed()
     }

@@ -17,7 +17,6 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -181,6 +180,14 @@ class EditCropFitTest {
         .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
 
+    /** The page to its end: a thumbnail's own nearest scroll is the strip's, sideways. */
+    private fun scrollPageToItsEnd() {
+        val end = scrollRange()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, end) }
+        compose.waitForIdle()
+    }
+
     private fun assertCapped(prefix: String, column: Dp, last: String) {
         val stage = bounds("$prefix.viewport")
         println("$prefix stage in a $column column: ${stage.width} x ${stage.height}")
@@ -234,7 +241,8 @@ class EditCropFitTest {
         compose.setContent { Post() }
         near(bounds("composeCrop.viewport").height, 240.dp, "the floor")
         assertThat(scrollRange()).isGreaterThan(0f)
-        compose.onNodeWithTag("composeCrop.pictures.thumb:1").performScrollTo().assertIsDisplayed()
+        scrollPageToItsEnd()
+        compose.onNodeWithTag("composeCrop.pictures.thumb:1").assertIsDisplayed()
         node("composeCrop.next").assertIsDisplayed()
     }
 
