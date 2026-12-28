@@ -1455,12 +1455,25 @@ pub struct PromotedWrite {
 
 /// Confirm: marks every staged write among an epoch's acts as `landed`,
 /// returning the promoted rows. Runs inside the ingestion's transaction
-/// ([`crate::mirror::ingest_epoch`]), so no read and no crash finds an act
-/// in the mirror while its staged write still counts as in flight, and
-/// before anything else that transaction writes: it takes each staged row
-/// once, at the lock it ends on, ahead of the carriage and mirror rows —
-/// the order every other flow takes them in. Matching is by the act
-/// identifier — a record landing after its staged write expired still
+/// ([`crate::mirror::ingest_epoch`]), so no
+/// committed state holds an act in the mirror while its staged write still
+/// counts as in flight. It is that transaction's first write, so each
+/// staged row is taken once, at the lock it ends on, rather than shared by
+/// the carriage step and then upgraded.
+///
+/// It cannot deadlock with a redaction, though the two take their rows in
+/// opposite orders: the redaction locks the act's carriage row first and
+/// the staged row second (`redaction::reduce_in`), and this transaction
+/// comes to the carriage row holding the staged one. That rests on two
+/// facts. The carriage step is an `INSERT ... ON CONFLICT DO NOTHING`,
+/// which does not wait on a committed row that is only locked, and a
+/// redaction changes the carriage row only once it holds the staged row.
+/// And a redaction's transaction takes one act, so it never waits for a
+/// second staged row while holding a first. A statement in the ingestion
+/// that updates or locks an existing carriage row, or a redaction of
+/// several acts in one transaction, would break it.
+///
+/// Matching is by the act identifier — a record landing after its staged write expired still
 /// promotes, display rows and all (the mirror governs; late landing
 /// wins). The payload it needs is still on the expired row: expiry stops
 /// serving the content. Past the reap, the row of a write whose approval
