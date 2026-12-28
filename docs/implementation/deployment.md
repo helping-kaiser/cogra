@@ -878,7 +878,8 @@ prints its question and ends with `nothing changed: no answer could be
 read`. The question waits five minutes for its answer, then the command
 ends with nothing changed. The line is pasted alone: a line pasted with
 it is read as the answer. `show` with the id that `delete` prints
-says when the server has finished; the handle then finds no account.
+says when the server has finished. Every later act uses that id: the
+handle is free then, and finds no account or whoever has taken it since.
 
 The command and the API are one image. `delete` is run only once
 both clients are of a release that knows the removal agent
