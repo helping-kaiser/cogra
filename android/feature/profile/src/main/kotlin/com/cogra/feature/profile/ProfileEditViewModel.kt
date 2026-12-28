@@ -563,6 +563,31 @@ class ProfileEditViewModel @Inject constructor(
     private var prepared: ProfileChangeSigning? = null
 
     /**
+     * Some approval of this edit may have left this device. Kept for as long as the
+     * edit stands, not per Save: a second Save makes a new change that knows nothing of
+     * the first, and changed or not it is the same edit, whose first approval may land.
+     */
+    private var approvalMayBeOut = false
+
+    /** The change closed on: its row signs it from here on, so nothing of it is ever let go. */
+    private var handedOver = false
+
+    /**
+     * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
+     * and the change goes on as its row's. Free, what it staged is let go
+     * (NetworkError.md:87), and the edit stays as it is. A press whose answer is known
+     * but not yet drawn closes nothing, so it is a free seal's too.
+     */
+    private fun leaveSeal() {
+        if (handedOver) return
+        if (_state.value.locked && changes.close()) {
+            handedOver = true
+            return
+        }
+        appScope.letGo(prepared?.leftBehind(), identity, changes::active)
+    }
+
+    /**
      * Save: the form's checks, then the server is asked to prepare the change,
      * and the change's seal opens once the preparation passes — nothing is
      * signed before the seal's own commit (ProfileEdit.md:55). A refusal there
@@ -606,7 +631,7 @@ class ProfileEditViewModel @Inject constructor(
                 return@launch
             }
             if (refused.opensTheSeal()) prepared = change
-            _state.update { it.atSave(refused, network) }
+            _state.update { it.atSave(refused?.over(approvalMayBeOut), network) }
         }
     }
 
@@ -667,7 +692,11 @@ class ProfileEditViewModel @Inject constructor(
                     }
                     change.sign(pressing, deps, progress)
                 }
-                _state.update { it.answered(settledReading(outcome), network) }
+                approvalMayBeOut = approvalMayBeOut || prepared?.approvalMayHaveLeft == true
+                val read = settledReading(outcome).over(approvalMayBeOut)
+                _state.update { it.answered(read, network) }
+                // The answer itself may lead back to the form: the seal is left all the same.
+                if (_state.value.stage == ProfileEditStage.Form) leaveSeal()
             }
         }
 
@@ -681,10 +710,11 @@ class ProfileEditViewModel @Inject constructor(
             val s = _state.value
             return when {
                 s.locked -> {
-                    changes.close()
+                    leaveSeal()
                     false
                 }
                 s.stage == ProfileEditStage.Seal -> {
+                    leaveSeal()
                     _state.update { it.copy(stage = ProfileEditStage.Form, fault = null, gated = false) }
                     true
                 }
@@ -693,21 +723,22 @@ class ProfileEditViewModel @Inject constructor(
         }
 
         /** The header X: the flow is left (:77), or, from the press, the seal closes and the change goes on (:81). */
-        fun onLeave() {
-            if (_state.value.locked) changes.close()
-        }
+        fun onLeave() = leaveSeal()
 
         /**
          * A notice's `Not now`: the write rule's brings the seal back as it stood
          * before the press (:57); the bug's returns the profile edit as it was
          * left (:65).
          */
-        fun onNotNow() = _state.update {
-            when (it.fault) {
-                ProfileSealFault.Bug -> it.copy(stage = ProfileEditStage.Form, fault = null)
-                // No notice stands, and nothing here frees a change that may land.
-                ProfileSealFault.NoWordBack -> it
-                else -> it.copy(fault = null)
+        fun onNotNow() {
+            if (_state.value.fault == ProfileSealFault.Bug) leaveSeal()
+            _state.update {
+                when (it.fault) {
+                    ProfileSealFault.Bug -> it.copy(stage = ProfileEditStage.Form, fault = null)
+                    // No notice stands, and nothing here frees a change that may land.
+                    ProfileSealFault.NoWordBack -> it
+                    else -> it.copy(fault = null)
+                }
             }
         }
     }
@@ -719,13 +750,10 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        if (_state.value.locked) {
-            // A held press goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
-            changes.close()
-        } else {
-            // Unpressed, the picture's upload has nobody to answer and stops with the edit.
-            dropPictureUpload()
-        }
+        // Unpressed, the picture's upload has nobody to answer and stops with the edit. A held press
+        // goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
+        if (!_state.value.locked) dropPictureUpload()
+        leaveSeal()
     }
 
     internal companion object {

@@ -138,9 +138,10 @@ internal fun List<WriteResult>.approvalNeverLeft(): Boolean =
 private fun List<WriteResult>.withoutAWord(): ProfileChangeOutcome =
     if (approvalNeverLeft()) outcomeOfUntaken(this) else ProfileChangeOutcome.NoWordBack
 
-/** Whether an approval of this signing may have left with no answer. */
+/** Whether an approval of this signing may have left with no word back: silent, or answered as unknown. */
 internal fun List<WriteResult>.approvalMayHaveLeft(): Boolean =
-    any { it is WriteResult.Failed && !it.approvalNeverLeft }
+    any { it is WriteResult.Failed && !it.approvalNeverLeft } ||
+        outcomeOfUntaken(this) == ProfileChangeOutcome.NoWordBack
 
 /** Whether some answer of this signing was lost, so an approval of it may be out, or arrive late. */
 internal fun List<WriteResult>.lostAnAnswer(): Boolean =

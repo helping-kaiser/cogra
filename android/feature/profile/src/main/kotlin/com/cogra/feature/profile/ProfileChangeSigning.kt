@@ -91,6 +91,19 @@ internal class ProfileChangeSigning(
     /** Some press of it lost an answer: its approval may be out, or arrive late, whatever a later press is told. */
     @Volatile private var answerLost = false
 
+    /** Some approval of it may have left this device with no word back, whatever was read since. */
+    @Volatile var approvalMayHaveLeft = false
+        private set
+
+    /** A press of it is under way. */
+    @Volatile private var underWay = false
+
+    /** What the seal leaves behind once it is left free; null while an approval of it may still land. */
+    fun leftBehind(): LeftBehind? {
+        val staged = batch?.takeUnless { unheard } ?: return null
+        return LeftBehind(preparedFor, staged.map { it.id }) { !underWay && !unheard }
+    }
+
     /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
     suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
         val outcome = repository.prepareProfileUpdate(
@@ -109,6 +122,19 @@ internal class ProfileChangeSigning(
     }
 
     suspend fun sign(
+        pressing: StillPressing,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
+        underWay = true
+        return try {
+            pressed(pressing, deps, progress)
+        } finally {
+            underWay = false
+        }
+    }
+
+    private suspend fun pressed(
         pressing: StillPressing,
         deps: ProfileChangeDeps,
         progress: ProfileChangeProgress,
@@ -156,6 +182,7 @@ internal class ProfileChangeSigning(
             val results = if (signedOnce) again() else deps.signer.sign(prepared, expected).also { signedOnce = true }
             val lostBefore = unheard || answerLost
             answerLost = answerLost || results.lostAnAnswer()
+            approvalMayHaveLeft = approvalMayHaveLeft || results.approvalMayHaveLeft()
             deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing, again.takeIf { unheard })
         } catch (_: NoActorKeyException) {
             // The key went between the press and the signing: nothing was signed now, and a
@@ -189,6 +216,7 @@ internal class ProfileChangeSigning(
         deps: ProfileChangeDeps,
     ): ProfileChangeOutcome {
         unheard = outcome == ProfileChangeOutcome.NoWordBack
+        approvalMayHaveLeft = approvalMayHaveLeft || unheard
         // Taken: the profile shows the change from the return's first frame
         // (ProfileEditSeal.md:45) — exactly the fields it set.
         if (outcome == ProfileChangeOutcome.Taken) deps.head.lay(signing, profileId, fields)

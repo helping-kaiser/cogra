@@ -18,6 +18,8 @@ import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeSeed
 import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
+import com.cogra.feature.profile.letGo
+import com.cogra.feature.profile.over
 import com.cogra.feature.profile.seed
 import com.cogra.feature.profile.standingSeed
 import com.cogra.feature.profile.unansweredFault
@@ -87,6 +89,24 @@ class AvatarFlowViewModel @Inject constructor(
     /** The signing this seal started, which its Retry asks again (SealSigning.md:31). */
     private val again = AvatarSameSigning(signer, stagedWrites, identity, changes::active)
 
+    /** The change closed on: its row signs it from here on, so nothing of it is ever let go. */
+    private var handedOver = false
+
+    /**
+     * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
+     * and the change goes on as its row's. Free, what it staged is let go
+     * (NetworkError.md:87), and the framing stays as it is. A press whose answer is
+     * known but not yet drawn closes nothing, so it is a free seal's too.
+     */
+    private fun leaveSeal() {
+        if (handedOver) return
+        if (_state.value.locked && changes.close()) {
+            handedOver = true
+            return
+        }
+        appScope.letGo(again.leftBehind(), identity, changes::active)
+    }
+
     /**
      * A new pick starts the flow afresh. The route hands its pick in again
      * each time the destination re-enters composition — back from the report
@@ -99,6 +119,7 @@ class AvatarFlowViewModel @Inject constructor(
         // No newer picture beside a change that may still land (NetworkError.md:19).
         if (_state.value.fault == ProfileSealFault.NoWordBack) return
         dropUpload()
+        if (!_state.value.locked) leaveSeal()
         _state.value = AvatarFlowState(uri = uri)
     }
 
@@ -172,10 +193,9 @@ class AvatarFlowViewModel @Inject constructor(
      * on (:69): "not handled", so the route leaves.
      */
     fun onBack(): Boolean {
-        if (_state.value.locked) {
-            changes.close()
-            return false
-        }
+        val locked = _state.value.locked
+        leaveSeal()
+        if (locked) return false
         val back = _state.value.retreated() ?: return false
         _state.value = back
         return true
@@ -198,7 +218,7 @@ class AvatarFlowViewModel @Inject constructor(
             val act = AvatarChangeSigning(
                 upload = { pending.await() },
                 framed = { framed },
-                deps = AvatarSigningDeps(profiles, signer, stagedWrites, signedProfile, identity),
+                deps = AvatarSigningDeps(profiles, signer, again.reads, signedProfile, identity),
                 again = again,
             )
             val profiles = profiles
@@ -209,26 +229,31 @@ class AvatarFlowViewModel @Inject constructor(
                     _state.update { it.copy(signing = false) }
                     return@launch
                 }
-                val outcome = changes.sign(seed, act::sign)
-                _state.update { it.answered(outcome, network) }
+                val outcome = changes.sign(seed) { pressing, progress ->
+                    again.during { act.sign(pressing, progress) }
+                }
+                _state.update { it.answered(outcome.over(again.approvalMayBeOut), network) }
+                // The answer itself may lead back to the crop: the seal is left all the same.
+                if (_state.value.step == AvatarStep.Crop) leaveSeal()
             }
         }
 
         /** The header X: the flow is left (:65), or, from the press, the seal closes and the change goes on (:69). */
-        fun onLeave() {
-            if (_state.value.locked) changes.close()
-        }
+        fun onLeave() = leaveSeal()
 
         /** The upload gate's Retry: the upload again, the gate running, nothing signed until a press (:23). */
         fun onRetryUpload() = startUpload()
 
         /** A notice's `Not now`: the seal as it stood before the press (:47, :55); the bug's, the crop (:51). */
-        fun onNotNow() = _state.update {
-            when (it.fault) {
-                ProfileSealFault.Bug -> it.copy(step = AvatarStep.Crop, fault = null)
-                // No notice stands, and nothing here frees a change that may land.
-                ProfileSealFault.NoWordBack -> it
-                else -> it.copy(fault = null)
+        fun onNotNow() {
+            if (_state.value.fault == ProfileSealFault.Bug) leaveSeal()
+            _state.update {
+                when (it.fault) {
+                    ProfileSealFault.Bug -> it.copy(step = AvatarStep.Crop, fault = null)
+                    // No notice stands, and nothing here frees a change that may land.
+                    ProfileSealFault.NoWordBack -> it
+                    else -> it.copy(fault = null)
+                }
             }
         }
     }
@@ -289,7 +314,8 @@ class AvatarFlowViewModel @Inject constructor(
      * with the seal.
      */
     override fun onCleared() {
-        if (_state.value.locked) changes.close() else dropUpload()
+        dropUpload()
+        leaveSeal()
     }
 }
 

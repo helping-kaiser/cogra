@@ -11,6 +11,8 @@ import com.cogra.domain.MediaFieldUpdate
 import com.cogra.domain.Outcome
 import com.cogra.domain.PreparedWriteView
 import com.cogra.domain.ProfileView
+import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
 import com.cogra.domain.faultAsAnswer
 import com.cogra.domain.has
 import com.cogra.domain.media.CropSpec
@@ -38,6 +40,7 @@ import com.cogra.domain.signing.profileUpdate
 import com.cogra.domain.store.IdentityStore
 import com.cogra.feature.profile.AttemptReading
 import com.cogra.feature.profile.KeptAsset
+import com.cogra.feature.profile.LeftBehind
 import com.cogra.feature.profile.ProfileChangeKept
 import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeProgress
@@ -78,7 +81,10 @@ internal class AvatarChangeSigning(
     suspend fun sign(pressing: StillPressing, progress: ProfileChangeProgress): ProfileChangeOutcome = with(deps) {
         // NO WORD BACK STANDS: the server is asked first, before any upload, profile
         // read or prepare that could stand a second change beside the first (NetworkError.md:15).
-        again?.unheard?.let { return askedAfter(it, pressing, progress) }
+        again?.unheard?.let { first ->
+            if (!first.letGo) return askedAfter(first, pressing, progress)
+            if (again.stillUnheard(first, pressing, progress)) return ProfileChangeOutcome.NoWordBack
+        }
         if (!pressing.holds()) return ProfileChangeOutcome.Foreign
         progress.kept(keptNow(asset = null))
         // Pressed GIVEN the key is not on this device: the notice, and nothing
@@ -100,7 +106,8 @@ internal class AvatarChangeSigning(
         progress.kept(kept)
         // This picture's signing is staged already: closed from here on, the
         // change's row asks that one again too, until this device retires it.
-        again?.heldFor(picture.mediaId)?.let { progress.staged(it.attempt.writes, it.kept) }
+        again?.heldFor(picture.mediaId)?.takeUnless { it.spent }
+            ?.let { progress.staged(it.attempt.writes, it.kept) }
         val profile = when (val read = profiles.myProfile().faultAsAnswer()) {
             is Outcome.Success -> read.value ?: return ProfileChangeOutcome.Offline
             is Outcome.Refused -> return ProfileChangeOutcome.NotThrough
@@ -220,10 +227,12 @@ internal class AvatarChangeSigning(
             return if (pressing.holds()) ProfileChangeOutcome.KeyAbsent else memory.noWordBack()
         }
         return when (asked) {
-            AskedAgain.Foreign -> stoodAs(reading.stand, held, signing, picture)
+            AskedAgain.Foreign -> when (reading.stand) {
+                Stand.Unread, null -> memory.readLost(held, pressing)
+                else -> stoodAs(reading.stand, held, signing, picture)
+            }
             AskedAgain.Unchecked -> ProfileChangeOutcome.Foreign
-            // The first signing left, and no read says what became of it.
-            is AskedAgain.Unread -> memory.noWordBack()
+            is AskedAgain.Unread -> memory.readLost(held, pressing)
             is AskedAgain.Signed -> answered(asked.results, pressing, signing, picture, profileId)
             // Read as approved, or as sent with no answer: only the first is landing.
             AskedAgain.Landing ->
@@ -332,6 +341,12 @@ internal class AvatarChangeSigning(
  * The signing the picture's seal started, kept from press to press while the flow
  * stands ([SameSigning]): in memory only, as the picked picture itself is. A seal
  * closed on leaves it to the change's row on `Didn't sign`.
+ *
+ * NO PRESS SIGNS ANOTHER PICTURE THAN THE ONE THE SEAL SHOWS (NetworkError.md:31). The
+ * shown picture changes only once the seal was left, and a seal left free lets its
+ * attempt go ([Held.letGo]). From then on that attempt is only READ, never handed to
+ * the signer, so its picture is never signed under another and nothing is prepared
+ * beside an approval that may land.
  */
 internal class AvatarSameSigning(
     private val signer: WriteSigner,
@@ -348,9 +363,58 @@ internal class AvatarSameSigning(
         @Volatile
         var answerLost = false
 
-        /** Some press's approval of it may have left this device with no word back since. */
+        /**
+         * Some approval of it may have left this device: the signer's own word, or a state
+         * of the server's that only an approval brings. A read that got no answer never sets it.
+         */
         @Volatile
         var mayHaveLeft = false
+
+        /** The seal was left free over it (NetworkError.md:87): only read from here on, never signed. */
+        @Volatile
+        var letGo = false
+
+        /** Let go, and known never to have left: nothing of it can land. */
+        val spent: Boolean get() = letGo && !mayHaveLeft
+    }
+
+    /** The staged writes as every reading of this flow reads them: an approved state is remembered. */
+    val reads: WriteRepository = object : WriteRepository by writes {
+        override suspend fun stagedWrite(id: String) = writes.stagedWrite(id).also { read ->
+            val state = (read as? Outcome.Success<StagedWriteView?>)?.value?.state
+            if (state in ONCE_APPROVED) held?.takeIf { id in it.attempt.writes }?.let(::approvedOnce)
+        }
+    }
+
+    /** Some approval of this flow may have left, whichever picture it was for: kept while the flow stands. */
+    @Volatile
+    var approvalMayBeOut = false
+        private set
+
+    /** A press is under way. */
+    @Volatile
+    private var underWay = false
+
+    /** One press of the seal, from its start to its answer. */
+    suspend fun <T> during(press: suspend () -> T): T {
+        underWay = true
+        return try {
+            press()
+        } finally {
+            underWay = false
+        }
+    }
+
+    /** What the seal leaves behind once it is left free; null while an approval of it may still land. */
+    fun leftBehind(): LeftBehind? {
+        val left = held?.takeUnless { unheard != null || underWay } ?: return null
+        left.letGo = true
+        return LeftBehind(left.attempt.owner, left.attempt.writes) { !underWay && unheard == null }
+    }
+
+    private fun approvedOnce(attempt: Held) {
+        attempt.mayHaveLeft = true
+        approvalMayBeOut = true
     }
 
     @Volatile
@@ -364,9 +428,13 @@ internal class AvatarSameSigning(
 
     private fun sameSigning(retiring: suspend () -> Boolean) = SameSigning(
         signAgain = { ids, expected ->
-            signer.signAgain(ids, expected).also { ranOut = outcomeOfUntaken(it) == ProfileChangeOutcome.Expired }
+            signer.signAgain(ids, expected).also {
+                ranOut = outcomeOfUntaken(it) == ProfileChangeOutcome.Expired
+                // Remembered here too: an answer after the account changed is handed to nobody.
+                if (it.approvalMayHaveLeft()) held?.let(::approvedOnce)
+            }
         },
-        read = writes::stagedWrite,
+        read = reads::stagedWrite,
         // Custody is the active account's: read again after the wait on the row
         // ([ProfileChangeProgress.retired]), so no other account's is touched.
         retire = { id -> if (retiring()) identity.clearHandshake(id) },
@@ -377,18 +445,15 @@ internal class AvatarSameSigning(
     var unheard: Held? = null
         private set
 
-    /** The attempt may still land: the line stands, and the next press asks it first. */
-    fun noWordBack(): ProfileChangeOutcome = ProfileChangeOutcome.NoWordBack.also(::heard)
-
     /** What the last asking of the attempt came to: whether it still waits for a word. */
     fun heard(outcome: ProfileChangeOutcome) {
-        unheard = held.takeIf { outcome == ProfileChangeOutcome.NoWordBack }?.also { it.mayHaveLeft = true }
+        unheard = held.takeIf { outcome == ProfileChangeOutcome.NoWordBack }
     }
 
     /** Whether the attempt lost an answer before [results], which are remembered with it. */
     fun lostBefore(results: List<WriteResult>): Boolean {
         val asked = held ?: return false
-        asked.mayHaveLeft = asked.mayHaveLeft || results.approvalMayHaveLeft()
+        if (results.approvalMayHaveLeft()) approvedOnce(asked)
         return asked.answerLost.also { asked.answerLost = it || results.lostAnAnswer() }
     }
 
@@ -423,7 +488,9 @@ internal class AvatarSameSigning(
         if (!owns(held)) return AskedAgain.Foreign
         var letGo = true
         val signing = sameSigning { retiring().also { letGo = letGo && it } }
-        val asked = signing.askAgain(held.attempt, intentOf(sent), expected, pressing::holds)
+        // Let go, it is asked as for a changed gesture: read, and retired or landing, never signed.
+        val intent = if (held.letGo) LET_GO else intentOf(sent)
+        val asked = signing.askAgain(held.attempt, intent, expected, pressing::holds)
         // Its material stands: the attempt is not retired, and its own account asks it again.
         return if (letGo) asked else AskedAgain.Foreign
     }
@@ -439,7 +506,43 @@ internal class AvatarSameSigning(
  * device, unless an earlier press's approval may have (NetworkError.md:97).
  */
 private fun AvatarSameSigning?.unsent(): ProfileChangeOutcome =
-    if (this?.held?.mayHaveLeft == true) ProfileChangeOutcome.Offline else ProfileChangeOutcome.NotSent
+    if (this?.approvalMayBeOut == true) ProfileChangeOutcome.Offline else ProfileChangeOutcome.NotSent
+
+/**
+ * The read that decides whether [held] may be let go got no answer. An attempt whose
+ * approval may have left may still land: the line stands. One this device knows never
+ * left did not work, whatever no read says (NetworkError.md:11): the seal stays free
+ * and Retry reads again. Only over the very picture it was made for does a session that
+ * ended meanwhile keep the line: the read was then a guest's.
+ */
+private suspend fun AvatarSameSigning.readLost(
+    held: AvatarSameSigning.Held,
+    pressing: StillPressing,
+): ProfileChangeOutcome =
+    if (held.spent || (!held.mayHaveLeft && pressing.holds())) unsent() else noWordBack()
+
+/** Whether [first], let go but perhaps approved, still has no word; one that came frees the press to go on. */
+private suspend fun AvatarSameSigning.stillUnheard(
+    first: AvatarSameSigning.Held,
+    pressing: StillPressing,
+    progress: ProfileChangeProgress,
+): Boolean {
+    val stand = if (owns(first)) reads.standOf(first.attempt.writes, pressing) else Stand.Unread
+    val silent = stand == Stand.Unheard || stand == Stand.Unread
+    // A row written now asks after the attempt that may land; with a word, none is owed.
+    if (silent) progress.staged(first.attempt.writes, first.kept) else heard(ProfileChangeOutcome.Offline)
+    return silent
+}
+
+/** The attempt may still land: the line stands, and the next press asks it first. */
+private fun AvatarSameSigning.noWordBack(): ProfileChangeOutcome = ProfileChangeOutcome.NoWordBack.also(::heard)
+
+/** The states only an approval brings, one this build does not know included. */
+private val ONCE_APPROVED =
+    setOf(WriteState.APPROVAL_UNCONFIRMED, WriteState.RELAYING, WriteState.LANDED, WriteState.UNKNOWN)
+
+/** No gesture's intent: an attempt let go matches none. */
+private const val LET_GO = ""
 
 internal const val UNREADABLE = "That file could not be read as a picture."
 

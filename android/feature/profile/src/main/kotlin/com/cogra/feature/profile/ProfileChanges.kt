@@ -427,12 +427,13 @@ class ProfileChanges @Inject constructor(
      *
      * Closed over no word back, the change is written down as the row that reads
      * so, with the Retry that asks its staged writes (DidntSign.md:65). Asked
-     * twice (Close, then the seal's clearing) it writes the one row.
+     * twice (Close, then the seal's clearing) it writes the one row. Answers whether
+     * it closed a change: false where none signs and none waits for a word.
      */
-    fun close() {
+    fun close(): Boolean {
         val (signing, answered) = synchronized(lock) {
             val running = latest?.takeIf { held.value?.line == ProfileChangeLine.Signing && !it.closed }
-            val closing = running ?: unheard ?: return
+            val closing = running ?: unheard ?: return false
             unheard = null
             closing.closed = true
             closing to (running == null)
@@ -440,6 +441,7 @@ class ProfileChanges @Inject constructor(
         scope.launch {
             if (answered) signing.settle(ProfileChangeOutcome.NoWordBack, closed = true) else signing.writeDown()
         }
+        return true
     }
 
     /** One signing of a change, and what is known of it for its row. */
