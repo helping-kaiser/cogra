@@ -402,10 +402,7 @@ async fn an_interrupted_run_is_finished_by_the_next_tick(pool: PgPool) {
     sql(&rig, "DROP TRIGGER fails ON post_versions").await;
     assert_eq!(tick(&rig).await, finished(&[id]));
     assert_eq!(units_of(&rig, sol.id).await, [kept.clone(), kept]);
-    assert_eq!(
-        read(&rig, READ_POST, &p).await["removal"]["by"],
-        "PLATFORM"
-    );
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"]["by"], "PLATFORM");
 }
 
 /// Makes the tombstone of the version with these words fail.
@@ -586,10 +583,7 @@ async fn an_older_version_removed_earlier_keeps_its_remover(pool: PgPool) {
     let id = ordered(&rig, "post", &p, "legal").await;
 
     assert_eq!(tick(&rig).await, finished(&[id]));
-    assert_eq!(
-        read(&rig, READ_POST, &p).await["removal"]["by"],
-        "PLATFORM"
-    );
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"]["by"], "PLATFORM");
     assert_eq!(
         units_of(&rig, sol.id).await,
         [
@@ -660,10 +654,7 @@ async fn a_piece_of_a_deleted_account_can_be_removed(pool: PgPool) {
     let id = ordered(&rig, "post", &p, "legal").await;
 
     assert_eq!(tick(&rig).await, finished(&[id]));
-    assert_eq!(
-        read(&rig, READ_POST, &p).await["removal"]["by"],
-        "PLATFORM"
-    );
+    assert_eq!(read(&rig, READ_POST, &p).await["removal"]["by"], "PLATFORM");
     assert_eq!(
         units_of(&rig, sol.id).await,
         [unit("platform-legal", "cogra")]
@@ -729,10 +720,7 @@ async fn pictures_are_held_unless_another_piece_shows_them(pool: PgPool) {
     .await
     .expect("assets");
     assert_eq!(held, [true, false]);
-    assert_eq!(
-        read(&rig, READ_POST, &p).await["attachments"],
-        json!([])
-    );
+    assert_eq!(read(&rig, READ_POST, &p).await["attachments"], json!([]));
     assert_eq!(
         read(&rig, READ_POST, &other).await["attachments"][0]["id"],
         shared.to_string()

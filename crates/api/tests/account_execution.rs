@@ -2861,8 +2861,7 @@ async fn an_unsealed_unit_says_what_its_signature_is(pool: PgPool) {
             if check == "invalid" {
                 pre.pre_signature[0] ^= 1;
             } else {
-                pre.author_pubkey =
-                    PreSigned::sign(&other.key, pre.proposal.clone()).author_pubkey;
+                pre.author_pubkey = PreSigned::sign(&other.key, pre.proposal.clone()).author_pubkey;
             }
         })
         .await;
@@ -3094,19 +3093,20 @@ async fn a_late_seal_changes_nothing(pool: PgPool) {
     assert!(
         matches!(
             retried,
-            Err(api::relay::RelayError::Staged(
-                staged::StagedError::Reaped(_)
-            ))
+            Err(api::relay::RelayError::Staged(staged::StagedError::Reaped(
+                _
+            )))
         ),
         "{retried:?}"
     );
 
     rig.close_and_ingest().await;
-    let landed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mirror_records WHERE record_id = $1")
-        .bind(&edit.act_id)
-        .fetch_one(&rig.pool)
-        .await
-        .expect("counts");
+    let landed: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM mirror_records WHERE record_id = $1")
+            .bind(&edit.act_id)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("counts");
     assert_eq!(landed, 0);
     unsealed_unit(&rig, &edit, "platform-rules").await;
     assert!(!keeps_its_bytes(&rig, &edit).await);

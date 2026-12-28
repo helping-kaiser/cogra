@@ -300,7 +300,15 @@ async fn an_order_leaves_out_what_does_not_apply(pool: PgPool) {
         .expect("unverifies");
 
     let args = [
-        "remove", "comment", &c, "--cause", "rules", "--case", "C-2026-20", "--by", "op12",
+        "remove",
+        "comment",
+        &c,
+        "--cause",
+        "rules",
+        "--case",
+        "C-2026-20",
+        "--by",
+        "op12",
     ];
     let (succeeded, said) = operate(&rig.pool, &args, &format!("{c}\n")).await;
     assert!(succeeded, "{said}");
