@@ -68,8 +68,10 @@ enum class NudgeDirection(val x: Int, val y: Int) {
  * a placement — zoom and the picture's offset — but only while the stage
  * keeps the measure it was made in: the cover's and the circle's frames stand
  * between gutters of a FIXED width, so the same zoom shows another section on
- * a stage of another width. A new measure and a recreation therefore both
- * carry the window the frame showed, which means the same on every stage.
+ * a stage of another width. A new measure there, and a recreation of any
+ * crop, therefore carry the window the frame showed, which means the same on
+ * every stage. The post's frame is the stage's whole width, so its placement
+ * holds at every measure as it is.
  *
  * **What it reports.** [framing], the window the frame shows as fractions of
  * the upright picture: the crop's output, and what a return to the crop
@@ -103,7 +105,7 @@ class CropState internal constructor(
     /** The window the picture stands at until the author moves it: the one it opened with, or the last measure's. */
     private var given: CropFraming? by mutableStateOf(initial?.takeUnless { it == CropFraming.Whole })
 
-    /** The author's placement in [stage]'s measure, the offset as shares of its width; null until moved. */
+    /** The author's placement, the offset as shares of the [stage]'s width; null until moved. */
     private var edited: CropPlacement? by mutableStateOf(null)
 
     /** The stage on screen, in pixels, and the gutter the cover's and the circle's frames stand between. */
@@ -169,15 +171,17 @@ class CropState internal constructor(
 
     /**
      * The stage was laid out [widthPx] wide, the frame's gutter [gutterPx].
-     * A placement made in another measure becomes the window it showed there,
-     * read before the measure moves.
+     * A placement that would show another section in the new measure becomes
+     * the window it showed in the old one, read before the measure moves.
      */
     internal fun onStage(widthPx: Float, gutterPx: Float) {
         if (widthPx <= 0f) return
         val next = StageMeasure(widthPx, gutterPx)
         if (stage == next) return
-        given = held()
-        edited = null
+        if (kind != CropKind.Post) {
+            given = held()
+            edited = null
+        }
         stage = next
     }
 
