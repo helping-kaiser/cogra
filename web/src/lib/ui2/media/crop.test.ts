@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { emptyWizard, wizardReducer, type WizardAction } from "@/lib/compose/wizard";
 import { POST_SHAPES } from "./aspect";
 import {
   CENTERED,
@@ -199,11 +200,12 @@ describe("placeIn, for a framing that names no stage", () => {
 // the board's 390 stage and the two pictures a camera hands over.
 describe("reshape", () => {
   const W = 390;
-  /** A framing the frame has measured: the whole source, in both units. */
+  /** A framing the frame has measured on this stage: the whole source, in both units. */
   const measured = (source: { width: number; height: number }, over: Partial<Crop> = {}): Crop => ({
     ...CENTERED,
     area: { x: 0, y: 0, width: source.width, height: source.height },
     areaPercent: { x: 0, y: 0, width: 100, height: 100 },
+    on: { stage: W, frame: W },
     ...over,
   });
   const LANDSCAPE = { width: 4000, height: 3000 };
@@ -269,6 +271,56 @@ describe("reshape", () => {
     expect(tallAgain.y).toBeCloseTo(-60, 6);
     const squareAgain = reshape(onNarrow, ratio.square, 2 * W);
     expect(squareAgain.area).toEqual({ x: 325, y: 1098, width: 2131, height: 2131 });
+  });
+
+  // A post's draft saved on a 390 stage before a framing named its stage, and
+  // opened on a 672 one: Square, twice the fill, moved right by a tenth of the
+  // frame, so its share starts a fifth in. A tap on Tall keeps
+  // each picture's scale and its position (ComposeCrop.md:19), whether or not
+  // the reader has looked at it.
+  const drafted = (side: number): Crop => ({
+    x: 39,
+    y: 0,
+    zoom: 2,
+    area: { x: 0.2 * side, y: 0.25 * side, width: side / 2, height: side / 2 },
+    areaPercent: { x: 20, y: 25, width: 50, height: 50 },
+  });
+  // The 600 picture is scaled down on the 390 stage and stands at its own
+  // pixels on the 672 one, so its zoom does not carry over either.
+  it.each([
+    [1000, 2],
+    [600, 2.24],
+  ])("keeps the place of a framing that names no stage: a picture %i square", (side, zoom) => {
+    const next = reshape(drafted(side), ratio.tall, 672);
+    expect(next.area).toMatchObject({ x: 0.2 * side, width: side / 2, height: 0.625 * side });
+    expect(next.areaPercent!.y).toBeCloseTo(18.75, 6);
+    expect(next.x).toBeCloseTo(67.2, 6);
+    expect(next.zoom).toBeCloseTo(zoom, 6);
+    expect(next.on).toEqual({ stage: 672, frame: 672 });
+  });
+
+  it("keeps it for the wizard's unvisited picture too", () => {
+    const pick = { type: "pick", assets: ["a0", "a1"].map((id) => ({ id, file: new Blob(["x"]) })) } as const;
+    const state = [
+      pick,
+      { type: "shape", shape: "square", stageWidth: 672 },
+      { type: "crop", id: "a1", crop: drafted(1000) },
+      { type: "focus", index: 0 },
+      { type: "shape", shape: "tall", stageWidth: 672 },
+    ].reduce((before, action) => wizardReducer(before, action as WizardAction), emptyWizard());
+    expect(state.shape).toBe("tall");
+    expect(state.assets[1]!.crop.area).toMatchObject({ x: 200, width: 500, height: 625 });
+  });
+
+  // THE SHARE WINS. An older build stored a drag's last move after it had
+  // measured the share, so such a draft's offset can stand one move ahead: here
+  // 7.8, a hundredth of the picture. The share is what that draft would have
+  // published untouched, and what the opened crop draws, so a tap follows it
+  // and lets that move go, at the draft's own width as at any other.
+  it.each([390, 672])("follows the share where the offset ran ahead of it, at %i", (width) => {
+    const next = reshape({ ...drafted(1000), x: 46.8 }, ratio.tall, width);
+    expect(next.area).toMatchObject({ x: 200, width: 500, height: 625 });
+    expect(next.x).toBeCloseTo((39 * width) / 390, 6);
   });
 
   it("drops the old shape's rectangle where there is no stage to measure against", () => {
