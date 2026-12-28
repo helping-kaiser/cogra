@@ -50,6 +50,8 @@ export function ProfileEditSeal({
   hasKey: () => Promise<boolean>;
   /** Whether the account the edit was opened as stayed the active one since. */
   stillTheirs: () => boolean;
+  /** A press stands, or was refused after all: whose the picture's upload is meanwhile. */
+  onPress?: (stands: boolean) => void;
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
   row?: ProfileChangeRowSeed;

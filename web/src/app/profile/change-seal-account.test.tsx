@@ -16,7 +16,7 @@ const mark = { kind: "person", handle: "bea", avatarUrl: null } as const;
 
 function draw(sign: () => Promise<ProfileChangeOutcome>) {
   const handlers = { onTaken: vi.fn(), onBack: vi.fn(), onLeave: vi.fn(), onClosed: vi.fn() };
-  render(<AvatarSeal avatar={<span />} hasKey={async () => true} sign={sign} {...handlers} />);
+  render(<AvatarSeal avatar={<span />} hasKey={async () => true} stillTheirs={() => true} sign={sign} {...handlers} />);
   return handlers;
 }
 const press = (part: "sign" | "retry") =>

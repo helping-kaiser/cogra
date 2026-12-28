@@ -749,6 +749,15 @@ export function ProfileEditScreen({
         gate={gate}
         hasKey={keyHere}
         stillTheirs={openedStill}
+        onPress={(stands) => {
+          // The press waits on the picture's upload, so it is the change's
+          // from here on (ProfileEditSeal.md:41).
+          const attempt = pictureUpload.current;
+          if (attempt === null || sealing.kind !== "gated" || attempt.choice !== sealing.choice) return;
+          attempt.pressed = stands;
+          // Refused once the edit is gone: nothing waits on the upload any more.
+          if (!stands && opened.current === null) abortUnlessPressed(attempt);
+        }}
         sign={signHeld}
         signed={sealing.kind === "prepared" ? sealing.signed : () => gatedSigned.current}
         row={{

@@ -70,6 +70,7 @@ import {
   type SignedChange,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
+import { holdAccount } from "@/lib/profile/account-hold";
 import { tokenStore } from "@/lib/session/token-store";
 
 /** The reader's own profile, where every profile change is begun. */
@@ -132,6 +133,7 @@ export function ChangeSeal({
   avatar,
   hasKey,
   stillTheirs,
+  onPress,
   sign,
   signed,
   onTaken,
@@ -151,8 +153,16 @@ export function ChangeSeal({
   avatar: ReactNode;
   /** Whether the signing key is on this browser, asked at the press. */
   hasKey: () => Promise<boolean>;
-  /** Whether what the seal holds is still its account's to sign, where the act began before the seal opened. */
-  stillTheirs?: () => boolean;
+  /**
+   * Whether what the seal holds is the active account's to sign: the act began
+   * before the seal opened, so only its screen knows whose it is.
+   */
+  stillTheirs: () => boolean;
+  /**
+   * A press stands from here on, and what it waits on is the change's; false
+   * once the seal refused it, in the same turn, and that is the screen's again.
+   */
+  onPress?: (stands: boolean) => void;
   /** One signing of the change; it tells the store its upload and its prepare as they answer. */
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
@@ -202,17 +212,35 @@ export function ChangeSeal({
   };
   const signOnce = async () => {
     const mayHaveLeft = foot.kind === "offline" && foot.noWordBack === true;
-    const keyHere = await hasKey();
     // ANOTHER ACCOUNT'S PRESS IS NOT THIS CHANGE'S, and stops before anything
     // is marked, dropped or signed: a press supersedes the older changes of
     // the account active at it. The line on the seal stays or is the fault's.
-    if (tokenStore.activeAccountId() !== openedBy || stillTheirs?.() === false) {
-      setFoot(mayHaveLeft ? foot : { kind: "offline" });
+    const refuse = () => setFoot(mayHaveLeft ? foot : { kind: "offline" });
+    if (tokenStore.activeAccountId() !== openedBy || !stillTheirs()) {
+      refuse();
       return;
     }
-    if (!keyHere && !mayHaveLeft) {
-      setFoot({ kind: "keyAbsent" });
-      return;
+    // FROM HERE THE PRESS DECIDES BY ITS OWN HOLD: the change goes on when the
+    // screen is gone, and the screen's hold with it, while the key is read
+    // (ProfileEditSeal.md:41, :81; AvatarSeal.md:73).
+    const account = holdAccount();
+    let stands = false;
+    let keyHere: boolean;
+    onPress?.(true);
+    try {
+      keyHere = await hasKey();
+      if (!account.still()) {
+        refuse();
+        return;
+      }
+      if (!keyHere && !mayHaveLeft) {
+        setFoot({ kind: "keyAbsent" });
+        return;
+      }
+      stands = true;
+    } finally {
+      account.release();
+      if (!stands) onPress?.(false);
     }
     setFoot({ kind: "signing" });
     const outcome = await signProfileChange(sign, { signed, row });

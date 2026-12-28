@@ -576,15 +576,13 @@ export function AvatarFlowScreen({
             ? null
             : { reading: gate, limited: gateLimited, onRetry: () => startUpload(encoded), node: "avatarSeal.gate" }
         }
-        hasKey={async () => {
-          // The press's first question, so the upload is the change's from here
-          // on; without the key, or as another account, nothing signs, and it
-          // is the screen's again.
-          const asked = upload.current;
-          if (asked !== null) asked.pressed = true;
-          const has = await keyHere();
-          if (asked !== null) asked.pressed = has && tokenStore.activeAccountId() === asked.by;
-          return has;
+        hasKey={keyHere}
+        stillTheirs={openersTurn}
+        onPress={(stands) => {
+          if (upload.current === null) return;
+          upload.current.pressed = stands;
+          // Refused once the flow is gone: nothing waits on the upload any more.
+          if (!stands && left.current && !restoring.current) abortUnlessPressed(upload.current);
         }}
         sign={run}
         signed={() => signedRef.current}
