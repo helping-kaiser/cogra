@@ -97,8 +97,9 @@ export function createGuardedClient<T extends ApolloClient>(
  * The reset is the cache's own, the step Apollo's `clearStore` ends with,
  * without the step it begins with: `clearStore` also rejects every read
  * still in the chain, and that includes the reads parked on the session gate
- * while a refused refresh signs the tab out — reads that then go out, and
- * must be answered, as the guest the tab now is. Nothing refetches, as with
+ * while a refused refresh signs the tab out. Of those, the ones asked with no
+ * token in hand and the ones no account asks (`ASKED_AS_NOBODY`) then go out,
+ * and must be answered, as the guest the tab now is. Nothing refetches, as with
  * `clearStore`: the app keeps no watched query, and its `watchFragment`s
  * pass over an incomplete read. A late answer the old account earned is
  * refused by the chain instead (`answeredAsSender`, `apollo-link.ts`).

@@ -86,7 +86,8 @@ export const SKIP_SESSION_READINESS = "cograSkipSessionReadiness";
  * shared link opens, the documents anybody reads. The server answers these
  * whatever token rides along (`OPEN`, `crates/api/src/bearer_gate.rs`), so
  * they wait on the gate and then go whoever stands. No other operation may
- * carry it.
+ * carry it, nor an open one that an account's act depends on: the host key is
+ * read inside a signing, which has to stop with its account.
  */
 export const ASKED_AS_NOBODY = "cograAskedAsNobody";
 
@@ -187,9 +188,9 @@ function freezeWitness(store: TokenStore): ApolloLink {
  * account's answer back. So a query answered after the active account moved
  * is refused here, before the cache sees it — the same refusal Apollo's own
  * `clearStore` gives a read in flight. It sits after the session gate, so a
- * read parked there through a refused refresh is sent, and answered, as the
- * guest it then is. Mutations pass: an act the server took is the caller's
- * to hear.
+ * read the gate lets go through a refused refresh, from a tab that held no
+ * token or marked `ASKED_AS_NOBODY`, is sent, and answered, as the guest it
+ * then is. Mutations pass: an act the server took is the caller's to hear.
  */
 function answeredAsSender(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {

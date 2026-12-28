@@ -30,6 +30,15 @@ const OPEN = [
   "verifyEmail",
 ];
 
+/** Open, and never marked. */
+const UNMARKED = [
+  // Asked inside an account's signing, so it stops with its asker.
+  "hostPublicKey",
+  // Skips the gate altogether (`SKIP_SESSION_READINESS`).
+  "refreshSession",
+];
+const MARKED = OPEN.filter((name) => !UNMARKED.includes(name));
+
 /** The root fields of a generated document. */
 function roots(name: string): string[] {
   const document = (generated as unknown as Record<string, DocumentNode>)[name];
@@ -58,17 +67,15 @@ const calls = files.flatMap((file) => {
 describe("the operations no account asks", () => {
   it("are marked, and nothing else is", () => {
     const marked = new Set(calls.filter((call) => call.marked).flatMap((call) => roots(call.document)));
-    // The refresh skips the gate altogether (`SKIP_SESSION_READINESS`).
-    expect([...marked].sort()).toEqual(OPEN.filter((name) => name !== "refreshSession"));
+    expect([...marked].sort()).toEqual(MARKED);
   });
 
   it("are marked at every call the browser makes of them", () => {
     const bare = calls.filter(
       (call) =>
         call.file.startsWith("lib/api/") &&
-        call.document !== "RefreshSessionDocument" &&
         !call.marked &&
-        roots(call.document).every((name) => OPEN.includes(name)),
+        roots(call.document).every((name) => MARKED.includes(name)),
     );
     expect(bare).toEqual([]);
   });
