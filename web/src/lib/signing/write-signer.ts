@@ -59,11 +59,22 @@ export type WriteResult =
       id: string;
       cause: unknown;
       /**
-       * True only where this device knows that no approval of this write has
-       * left it: the call that hands the approval to the server was never
-       * started for it, answered or not. ABSENT MEANS THE APPROVAL MAY HAVE
-       * LEFT, and every doubt leaves it absent. It says nothing of what comes
-       * later: the material is kept, and a resume() may still approve.
+       * True only where this browser, at the moment the result is built, knows
+       * of no approval of this write having left it: no tab has said that it
+       * started the call that hands one to the server, answered or not.
+       * ABSENT MEANS THE APPROVAL MAY HAVE LEFT, and every doubt leaves it
+       * absent.
+       *
+       * What it cannot know: a tab that started its approval in this same
+       * instant, whose word is still on its way here (the standard gives no
+       * bound for that delivery), and another DEVICE of the account, which may
+       * have approved a write both can sign (a Registration each finds by its
+       * status poll). Nor does it say what comes later: the material is kept,
+       * and a resume() in any tab may still approve.
+       *
+       * SO IT IS NEVER, BY ITSELF, LICENCE to prepare the act afresh or to
+       * promise that nothing will happen. A consumer asks the same signing
+       * again, or reads the write from the server first.
        */
       approvalNeverLeft?: boolean;
     };
@@ -185,12 +196,63 @@ export const TERMINAL_REFUSALS: ReadonlySet<UserError["code"]> = new Set([
 const UNSEALED: ReadonlySet<StagedWriteState> = new Set(["CARRIED", "AWAITING_PRE_SIGN", "SEALING"]);
 
 /**
- * What this page has done, by staged-write id: the writes it has taken up at
- * all, and those whose approval call it has started. Shared by every signer
- * of the page, and never cleared: an approval that left stays left.
+ * What this page knows, by staged-write id: the writes it has taken up at
+ * all, and those whose approval call it, or another tab of this browser, has
+ * started. Shared by every signer of the page, and never cleared: an approval
+ * that left stays left.
  */
 const takenUp = new Set<string>();
 const approvalStarted = new Set<string>();
+
+/**
+ * Where the browser's tabs tell each other that an approval call is about to
+ * start. The stored material is every tab's to resume, so this page's own
+ * memory is not enough. A message is the staged-write id and nothing else.
+ */
+const APPROVALS_CHANNEL = "cogra.approvalStarted";
+
+/** Undefined until the first signer opens it; null where this browser has none. */
+let approvals: BroadcastChannel | null | undefined;
+
+/**
+ * This page may have missed what the others said: only a fully active page is
+ * sent messages (HTML, "eligible for messaging"), and a frozen one gets them
+ * late. Nothing is claimed any more of a write it had taken up by then.
+ */
+function wentDeaf(): void {
+  for (const id of takenUp) approvalStarted.add(id);
+}
+
+/** Joins the channel, once per page. Never throws: a browser without one signs as ever. */
+function openApprovals(): void {
+  if (approvals !== undefined) return;
+  approvals = null;
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel: BroadcastChannel & { unref?: () => void } = new BroadcastChannel(APPROVALS_CHANNEL);
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (typeof event.data === "string") approvalStarted.add(event.data);
+    };
+    channel.onmessageerror = wentDeaf;
+    // Server rendering makes a signer too, and Node's channel would hold the process open.
+    channel.unref?.();
+    if (typeof addEventListener === "function") addEventListener("pagehide", wentDeaf);
+    if (typeof document !== "undefined") document.addEventListener("freeze", wentDeaf);
+    approvals = channel;
+  } catch {
+    // Refused: as if there were none.
+  }
+}
+
+/** Marks an approval call about to start, here and in the browser's other tabs. */
+function startApproval(id: string): void {
+  approvalStarted.add(id);
+  try {
+    approvals?.postMessage(id);
+  } catch {
+    // The other tabs go untold; the signing does not wait on them.
+  }
+}
 
 /**
  * The ids of `writes` no approval can have left for, by the state each view
@@ -209,11 +271,21 @@ function unapprovedOf(writes: readonly StagedWriteView[], readNow: boolean): Rea
 
 /**
  * A write that failed before its own approval call. `unapproved` is what was
- * known when this pass began; a pass running beside it may have started the
- * approval since.
+ * known when this pass began; a pass running beside it, in this tab or
+ * another, may have started the approval since.
+ *
+ * Where the tabs cannot hear each other, any of them may have resumed stored
+ * material unheard. The field then needs `noMaterial`: this device holds none
+ * for the write, so no tab can have approved it.
  */
-function failedBeforeApproval(id: string, cause: unknown, unapproved: boolean): WriteResult {
-  return unapproved && !approvalStarted.has(id)
+function failedBeforeApproval(
+  id: string,
+  cause: unknown,
+  unapproved: boolean,
+  noMaterial = false,
+): WriteResult {
+  const othersHeard = approvals !== undefined && approvals !== null;
+  return unapproved && (othersHeard || noMaterial) && !approvalStarted.has(id)
     ? { kind: "failed", id, cause, approvalNeverLeft: true }
     : { kind: "failed", id, cause };
 }
@@ -233,6 +305,7 @@ export function createWriteSigner(deps: {
   /** Injectable for tests; production uses the real timer. */
   sleep?: (ms: number) => Promise<void>;
 }): WriteSigner {
+  openApprovals();
   const { client, guard, store, carried } = deps;
   const carriedGate = deps.carriedGate ?? CARRIED_LANDING_ALWAYS_READY;
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -321,7 +394,7 @@ export function createWriteSigner(deps: {
     }
 
     // From here on the approval may have left, whatever comes back.
-    approvalStarted.add(id);
+    startApproval(id);
     const approved = await guard.run(() => approveAct(client, id, approvalSignature));
     if (approved.kind === "refused") return refuse(id, approved.errors);
     if (approved.kind === "failed") return { kind: "failed", id, cause: approved.cause };
@@ -354,7 +427,7 @@ export function createWriteSigner(deps: {
         try {
           fresh = await key.preSign(decodeProposal(fromBase64(staged.canonicalProposal)));
         } catch (e) {
-          if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved);
+          if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved, true);
           if (e instanceof WireError || e instanceof HandshakeError) return reject(id, e.message);
           throw e;
         }
@@ -416,6 +489,8 @@ export function createWriteSigner(deps: {
   }
 
   async function resumeOne(key: ActorKey, id: string): Promise<WriteResult> {
+    // Taken up before the read: a page that goes deaf while it waits must count it.
+    takenUp.add(id);
     const pre = await store.handshake(id);
     if (pre === null) {
       return { kind: "failed", id, cause: new Error("no handshake material for this id") };
@@ -543,7 +618,7 @@ export function createWriteSigner(deps: {
       // The check already decoded these bytes, so what is left is the
       // environment or custody failing — not a verdict on the write. The
       // write stays carried server-side either way.
-      return failedBeforeApproval(staged.id, e, unapproved);
+      return failedBeforeApproval(staged.id, e, unapproved, true);
     }
     return { kind: "carried", id: staged.id };
   }
@@ -688,6 +763,7 @@ export function createWriteSigner(deps: {
     },
 
     async signAgain(ids, expected) {
+      for (const id of ids) takenUp.add(id);
       const reads: Awaited<ReturnType<typeof current>>[] = [];
       for (const id of ids) reads.push(await current(id));
       const staged: StagedWriteView[] = [];
