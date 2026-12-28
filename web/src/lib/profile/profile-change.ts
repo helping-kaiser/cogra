@@ -77,6 +77,7 @@ import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { holdAccount } from "./account-hold";
 import { profileChangeFates } from "./profile-change-fate";
 import { laySignedProfile, type SignedProfileChange } from "./signed-profile";
 
@@ -90,7 +91,15 @@ export type ProfileChangeOutcome =
        */
       readonly unlanded?: readonly string[];
     }
-  | { readonly kind: "offline" }
+  | {
+      readonly kind: "offline";
+      /**
+       * The approval left, or may have, and got no word back: nothing may say
+       * that it did not go (NetworkError.md:11, :13), and the closed change's
+       * row reads so (DidntSign.md:61, :65).
+       */
+      readonly noWordBack?: true;
+    }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "writeRule" }
   | { readonly kind: "bug" }
@@ -120,13 +129,22 @@ export type ProfileChangeOutcome =
       readonly limited?: boolean;
     };
 
+/** The approval left, or may have, with no answer that settles it. */
+export const NO_WORD_BACK = { kind: "offline", noWordBack: true } as const satisfies ProfileChangeOutcome;
+
+/** The host's own word that an approval left and its answer is not recorded (api-spec.md `approveActs`). */
+export const approvalUnknown = (result: WriteResult): boolean =>
+  result.kind === "refused" && result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN");
+
 /**
  * What one signing came to, for the seals' states: every write taken is the
  * change taken; a refusal reads by the failure pack (`sealFaultOf`: the write
  * rule, an answered fault of the whole act, else a bug); a device's own
  * refusal of the bytes is not through (seam 355); no answer — a transport failure, a seal still
  * out — is the fault line, and a transport fault the server did answer (an
- * INTERNAL) the not-through one (NetworkError.md:3, :13-19).
+ * INTERNAL) the not-through one (NetworkError.md:3, :13-19). An approval whose
+ * outcome the host does not know is no word back, never the notice whose words
+ * are `Nothing was signed` (NetworkError.md:11).
  */
 export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome {
   if (results.every((result) => result.kind === "done" || result.kind === "carried")) {
@@ -140,10 +158,63 @@ export function outcomeOf(results: readonly WriteResult[]): ProfileChangeOutcome
   // EXPIRED IS THE WHOLE CHANGE'S ANSWER only once no write of it is still
   // undecided (`expiredWhole`); beside one that is, it reads as that write.
   if (expiredWhole(results)) return { kind: "expired" };
+  if (results.some(approvalUnknown)) return NO_WORD_BACK;
   const refused = faultReading(results).flatMap((result) => (result.kind === "refused" ? result.errors : []));
   if (refused.length > 0) return refusalOutcomeOf(refused);
   const failed = sealFaultOfResults(results, []);
   return failed.kind === "notThrough" ? failed : { kind: "offline" };
+}
+
+/**
+ * What the server holds of a signing's writes: every one `taken`; an approval
+ * that `mayHaveLeft`; `expired`; `unsent`; or `unread`, where it was not asked
+ * as the signing account or did not answer. Only an answer for every write
+ * reads `unsent`.
+ */
+export async function approvalOf(
+  writes: readonly string[],
+  read: (id: string) => Promise<WriteFate>,
+  stillTheirs: () => boolean,
+): Promise<"taken" | "mayHaveLeft" | "expired" | "unsent" | "unread"> {
+  const fates = await readFates(read, writes);
+  if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
+  if (!stillTheirs() || fates.includes("unknown")) return "unread";
+  if (fates.includes("unconfirmed") || fates.includes("taken")) return "mayHaveLeft";
+  return fates.includes("expired") ? "expired" : "unsent";
+}
+
+/**
+ * A signing that threw, a fault of this device's own, ended with no answer:
+ * its approval may be out, so its writes are asked after as a silent one's are.
+ */
+export const orUnanswered = (writes: readonly string[], signing: Promise<WriteResult[]>): Promise<WriteResult[]> =>
+  signing.catch((cause: unknown) => {
+    reportFault("a profile change", cause);
+    return writes.map((id): WriteResult => ({ kind: "failed", id, cause }));
+  });
+
+/**
+ * `outcomeOf`, asked after where the signing itself does not say whether its
+ * approval left: `That didn't send.` is for one known never to have left
+ * (NetworkError.md:11). `standing`: an earlier press of this same signing got
+ * no word back already, so no refusal of this one settles it; nor does one
+ * answered after the account changed, which was answered to the other account.
+ */
+export async function outcomeAskedAfter(
+  results: readonly WriteResult[],
+  read: (id: string) => Promise<WriteFate>,
+  stillTheirs: () => boolean,
+  standing: boolean,
+): Promise<ProfileChangeOutcome> {
+  const outcome = outcomeOf(results);
+  if (outcome.kind === "taken" || outcome.kind === "expired" || outcome === NO_WORD_BACK) return outcome;
+  const silent = outcome.kind === "offline" && results.some((result) => result.kind === "failed");
+  const theirs = outcome.kind === "offline" || stillTheirs();
+  if (!standing && !silent && theirs) return outcome;
+  const writes = results.map((result) => result.id);
+  const held = await approvalOf(writes, read, stillTheirs);
+  if (held === "taken") return { kind: "taken", unlanded: writes };
+  return held === "mayHaveLeft" || held === "unread" ? NO_WORD_BACK : outcome;
 }
 
 /**
@@ -293,13 +364,33 @@ export function registerProfileChangeFateReader(read: (writeId: string) => Promi
  * reopen path asks (DidntSign.md:61, jakob 2026-12-11): its staged writes'
  * fates decide whether its approval left with no word back. Nothing is
  * signed or sent; a change never staged was never sent, and is a plain row.
+ *
+ * ASKED AS THE SIGNING ACCOUNT ALONE: a staged write is read as the active
+ * account's (query.rs, `stagedWrite`), so another account's answer says
+ * nothing of this change. Then nothing is decided: the row keeps the same
+ * signing, and its Retry or its own account's next feed finds the truth.
+ *
+ * `approvalLeft`: the signing already said its approval got no word back. A
+ * lookup that says nothing new leaves that known (DidntSign.md:65).
  */
 async function closedOfflineAnswer(
+  by: string,
   writeIds: readonly string[] | null,
+  approvalLeft: boolean,
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
   const read = readFate;
-  if (writeIds === null || writeIds.length === 0 || read === null) return "failed";
-  return closedOfflineVerdict(await readFates(read, writeIds));
+  const unasked = approvalLeft ? "noWordBack" : "failed";
+  if (writeIds === null || writeIds.length === 0 || read === null) return unasked;
+  const account = holdAccount();
+  try {
+    if (account.owner !== by) return unasked;
+    const fates = await readFates(read, writeIds);
+    if (!account.still()) return unasked;
+    const verdict = closedOfflineVerdict(fates);
+    return verdict === "failed" && fates.every((fate) => fate === "unknown" || fate === "taken") ? unasked : verdict;
+  } finally {
+    account.release();
+  }
 }
 const listeners = new Set<() => void>();
 
@@ -472,7 +563,7 @@ export async function signProfileChange(
   // own answer stays what the signing said (it is closed and reads nothing).
   const asked =
     outcome.kind === "offline" && signing.closed && by !== null
-      ? await closedOfflineAnswer(signing.staged?.writeIds ?? null)
+      ? await closedOfflineAnswer(by, signing.staged?.writeIds ?? null, outcome.noWordBack === true)
       : null;
   const answered: ProfileChangeOutcome =
     asked === "taken"

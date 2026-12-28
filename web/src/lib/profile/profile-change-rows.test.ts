@@ -29,6 +29,7 @@ import {
   closeProfileChangeSeal,
   noteProfileChangeTakenFromRow,
   noteProfileEditSignedAfresh,
+  outcomeOf,
   PROFILE_CHANGE_FEEDER,
   PROFILE_EDIT_FEEDER,
   PROFILE_EDIT_KEPT_VERSION,
@@ -273,6 +274,20 @@ describe("a closed change that ends with no answer", () => {
     expect(asked).toEqual(["w-1", "w-2"]);
     const [row] = await listDidntSignRows("acct-a");
     expect(row.state).toBe("failed");
+  });
+
+  // DidntSign.md:61, :65: known to have left with no word back, the row reads
+  // so even where the server cannot be asked.
+  it("known to have got no word back, the fates unreadable: the row still reads no word back", async () => {
+    lend({ "w-1": "unknown", "w-2": "unknown" });
+    await closedWith(
+      outcomeOf([
+        { kind: "refused", id: "w-1", errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }] },
+      ]),
+    );
+    expect(asked).toEqual(["w-1", "w-2"]);
+    const [row] = await listDidntSignRows("acct-a");
+    expect(row).toMatchObject({ state: "noWordBack", retry: { kind: "staged", writeIds: ["w-1", "w-2"] } });
   });
 
   it("taken after all: no row, and its writes kept for the feed's card", async () => {

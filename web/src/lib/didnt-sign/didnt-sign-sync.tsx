@@ -75,7 +75,7 @@ export function DidntSignSync() {
     const feeder = registerDidntSignFeeder(
       profileChangeFeeder({
         activeAccount: () => tokenStore.activeAccountId(),
-        upload: (picture) => uploadEncodedPicture(client, guard, picture),
+        upload: (picture) => uploadEncodedPicture(client, guard, picture, () => true),
         prepare: (mediaId) => guard.run(() => prepareAvatarChange(client, { mediaId })),
         sign: (writes, expected) => signer.sign(writes, expected),
         keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
@@ -87,7 +87,7 @@ export function DidntSignSync() {
     const editFeeder = registerDidntSignFeeder(
       profileEditFeeder({
         activeAccount: () => tokenStore.activeAccountId(),
-        upload: (picture) => uploadEncodedPicture(client, guard, picture),
+        upload: (picture) => uploadEncodedPicture(client, guard, picture, () => true),
         prepare: (sent) => guard.run(() => prepareProfileUpdate(client, sent)),
         sign: (writes, expected) => signer.sign(writes, expected),
         keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),

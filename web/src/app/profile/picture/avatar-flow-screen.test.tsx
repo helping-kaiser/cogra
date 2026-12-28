@@ -6,23 +6,24 @@ import { createHash } from "node:crypto";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { UserError } from "@/lib/api/outcome";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
-import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
-import { readSignedProfile } from "@/lib/profile/signed-profile";
-import { createTokenStore } from "@/lib/session/token-store";
+import { PROFILE_SIGNED, resetProfileChangeForTests } from "@/lib/profile/profile-change";
+import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
+import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
-import { stagedWriteState } from "@/test/staged-edits";
+import { stagedEdit, stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
@@ -640,6 +641,62 @@ describe("the crop holds while the last change settles", () => {
     expect(screen.queryByTestId("avatarCrop.settling")).toBeNull();
     expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
   });
+
+  // A standing another account was answered says nothing of this one's.
+  describe("the account changes while the standing is read", () => {
+    const becomes = (accountId: string) =>
+      tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+    const standing = (state: () => string, reads: { count: number }) =>
+      gqlLink.query("MyProfileStanding", () => {
+        reads.count += 1;
+        const landing = { __typename: "Landing", state: state() };
+        return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", landing } } });
+      });
+    const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    const open = () => {
+      holdPicture(face());
+      installEncoder();
+      renderWithProviders(<AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={5} />, {
+        store: signedInStore(),
+        writeSigner: fakeWriteSigner(),
+      });
+    };
+
+    it("an_opening_read_over_an_away_and_back_holds_nothing", async () => {
+      const reads = { count: 0 };
+      server.use(
+        myProfileHandler(),
+        standing(() => {
+          becomes("u2");
+          becomes("u1");
+          return "PENDING";
+        }, reads),
+      );
+      open();
+      await screen.findByTestId("avatarCrop.next");
+      await waitFor(() => expect(reads.count).toBeGreaterThan(0));
+      await settled();
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+    });
+
+    it("a_held_crop_is_never_let_go_by_another_accounts_standing", async () => {
+      const reads = { count: 0 };
+      let theirs = "PENDING";
+      server.use(
+        myProfileHandler(),
+        standing(() => (tokenStore.activeAccountId() === "u1" ? theirs : "LANDED"), reads),
+      );
+      open();
+      await screen.findByTestId("avatarCrop.settling.line");
+      act(() => becomes("u2"));
+      await settled();
+      expect(screen.getByTestId("avatarCrop.settling.line")).toBeInTheDocument();
+      // The owner back, its own landing lets the crop go.
+      act(() => becomes("u1"));
+      theirs = "LANDED";
+      await waitFor(() => expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull());
+    });
+  });
 });
 
 // SealSigning.md:31, SigningAfterClose.md:27: Retry asks the same signing
@@ -682,8 +739,8 @@ describe("the seal's Retry asks the same signing again", () => {
     return named;
   }
 
-  /** The seal over m-9, its first signing left with no answer: the fault line stands. */
-  async function atTheFault(again: Answer, handshakeIds: string[] = []) {
+  /** The seal over m-9, its first signing left as `first` says, with no answer by default: the fault line stands. */
+  async function atTheFault(again: Answer, handshakeIds: string[] = [], first: Answer = lost) {
     installEncoder();
     holdPicture(face());
     server.use(myProfileHandler(), uploadHandler("m-9"));
@@ -695,7 +752,7 @@ describe("the seal's Retry asks the same signing again", () => {
       fakeWriteSigner({
         signStaged: vi.fn(async (staged) => {
           signed.push(staged.id);
-          return signed.length === 1 ? lost([staged.id])[0]! : done([staged.id])[0]!;
+          return signed.length === 1 ? first([staged.id])[0]! : done([staged.id])[0]!;
         }),
         signAgain,
       }),
@@ -720,6 +777,105 @@ describe("the seal's Retry asks the same signing again", () => {
     expect(named).toEqual(["m-9"]);
     expect(signed).toEqual(["w1"]);
     expect(readSignedProfile("u1")).toEqual({ avatar: { id: "m-9", url: "https://media.test/m-9.webp" } });
+  });
+
+  // NetworkError.md:11, :13: the approval left, so the notice whose words are
+  // `Nothing was signed` never answers it, and Retry asks the same signing.
+  it("a_first_press_whose_approval_got_no_word_back_never_reads_nothing_was_signed", async () => {
+    const { named, signed, signAgain } = await atTheFault(done, [], refusedAs("APPROVAL_OUTCOME_UNKNOWN"));
+    expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+    retry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+    expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"]]);
+    expect(named).toEqual(["m-9"]);
+    expect(signed).toEqual(["w1"]);
+  });
+
+  // NetworkError.md:11: `That didn't send.` is for an approval known never to
+  // have left; where the server cannot say, it may have (seam 887).
+  describe("an approval that may have left", () => {
+    const line = () => screen.getByTestId("avatar-seal-offline");
+
+    it("reads_that_it_may_have_gone_through_when_its_state_cannot_be_read", async () => {
+      server.use(gqlLink.query("StagedWrite", () => HttpResponse.error()));
+      await atTheFault(lost);
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    it("known_never_to_have_left_it_reads_that_it_did_not_send", async () => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      await atTheFault(lost);
+      expect(line()).toHaveTextContent("That didn't send. Try again.");
+    });
+
+    it("a_signing_that_threw_is_asked_after_and_never_reads_that_it_did_not_send_unless_known", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { signAgain } = await atTheFault(done, [], () => {
+        throw new Error("storage");
+      });
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      signAgain.mockRejectedValueOnce(new Error("storage"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    it("a_first_press_refused_as_another_account_never_reads_nothing_was_signed", async () => {
+      const { named } = await atTheFault(done, [], (ids) => {
+        tokenStore.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "u2" });
+        return refusedAs("NOT_FOUND")(ids);
+      });
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      expect(screen.queryByTestId("avatar-seal-bug")).toBeNull();
+      expect(named).toEqual(["m-9"]);
+    });
+
+    it("reads_so_when_the_host_says_its_answer_was_not_recorded_and_after_a_retry_that_found_it_unconfirmed", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { signAgain } = await atTheFault(
+        refusedAs("APPROVAL_OUTCOME_UNKNOWN"),
+        [],
+        refusedAs("APPROVAL_OUTCOME_UNKNOWN"),
+      );
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+    });
+
+    // NetworkError.md:17, :19: the asking needs no key.
+    it("a_retry_without_the_key_asks_the_server_first_and_finishes_as_taken", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { named, signed, signAgain, store } = await atTheFault(done);
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      server.use(stagedWriteState("RELAYING"));
+      retry();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_retry_without_the_key_keeps_the_line_until_the_server_says_it_was_not_taken", async () => {
+      server.use(stagedWriteState("APPROVAL_UNCONFIRMED"));
+      const { named, signed, signAgain, store } = await atTheFault(done);
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      const cleared = vi.spyOn(store, "clearHandshake");
+      retry();
+      await settled();
+      expect(line()).toHaveTextContent(NO_WORD_BACK_LINE);
+      expect(screen.queryByTestId("avatar-seal-key-absent")).toBeNull();
+      server.use(stagedWriteState("AWAITING_APPROVAL"));
+      retry();
+      expect(await screen.findByTestId("avatar-seal-key-absent")).toBeInTheDocument();
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(cleared).not.toHaveBeenCalled();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
   });
 
   it("a_retry_with_no_answer_keeps_the_same_signing_for_the_next_retry", async () => {
@@ -979,8 +1135,8 @@ describe("the seal's Retry asks the same signing again", () => {
     });
 
     it("a_switch_while_a_refused_ask_reads_the_state_says_nothing_of_the_change", async () => {
-      server.use(notTheirs(() => becomes("u2")));
       const { named, signed, signAgain } = await atTheFault(refusedAs("RATE_LIMITED"));
+      server.use(notTheirs(() => becomes("u2")));
       retry();
       await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
       await nothingWasDecided(named);
@@ -1020,6 +1176,183 @@ describe("the seal's Retry asks the same signing again", () => {
       expect(named).toEqual(["m-9"]);
       expect(signed).toEqual(["w1"]);
       expect(signAgain).not.toHaveBeenCalled();
+    });
+
+    /** The writes kept for `account`, whose landing its feed asks after. */
+    const watched = (account: string) =>
+      (JSON.parse(window.localStorage.getItem(`cogra.profileChangeFate.${account}`) ?? "{}") as { watching?: unknown })
+        .watching;
+    /** The change was taken for u1 alone: kept for its feed, and no word or picture of it for u2. */
+    async function takenForItsAccountAlone(named: unknown[], signed: string[]) {
+      await waitFor(() => expect(watched("u1")).toEqual([["w1"]]));
+      await settled();
+      expect(watched("u2")).toBeUndefined();
+      expect(screen.queryByText(PROFILE_SIGNED)).toBeNull();
+      expect(readSignedProfile("u1")).toBeNull();
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    }
+
+    it("a_change_the_re_ask_brought_back_done_is_taken_for_its_account_after_a_switch", async () => {
+      resetSignedProfileForTests();
+      const { named, signed, signAgain } = await atTheFault((ids) => {
+        becomes("u2");
+        return done(ids);
+      });
+      retry();
+      await takenForItsAccountAlone(named, signed);
+      expect(signAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("a_landing_read_as_its_own_account_is_taken_for_it_after_a_switch", async () => {
+      resetSignedProfileForTests();
+      // The switch falls between the read's answer and what is made of it.
+      let moved = false;
+      const active = vi.spyOn(tokenStore, "activeAccountId").mockImplementation(() => (moved ? "u2" : "u1"));
+      onTestFinished(() => active.mockRestore());
+      const { named, signed, signAgain } = await atTheFault((ids) =>
+        ids.map((id) => ({ kind: "rejectedByDevice", id, reason: "" })),
+      );
+      server.use(
+        gqlLink.query("StagedWrite", ({ variables }) => {
+          moved = true;
+          return HttpResponse.json({
+            data: { stagedWrite: stagedEdit({ id: variables.id as string, state: "RELAYING", seq: 4 }) },
+          });
+        }),
+      );
+      retry();
+      await takenForItsAccountAlone(named, signed);
+      expect(signAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("a_closed_seal_whose_account_changes_as_the_change_is_let_go_keeps_a_row_asking_the_same_writes", async () => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      const { named, signAgain, store } = await atTheFault(refusedAs("FORBIDDEN"));
+      let answer!: () => void;
+      const out = new Promise<void>((resolve) => (answer = resolve));
+      signAgain.mockImplementation(async (ids) => {
+        await out;
+        return refusedAs("FORBIDDEN")(ids);
+      });
+      vi.spyOn(store, "clearHandshake").mockImplementationOnce(async () => becomes("u2"));
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByTestId("avatar-seal-back"));
+      answer();
+      await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+      const [row] = await listDidntSignRows("u1");
+      expect(row!.retry).toMatchObject({ kind: "staged", writeIds: ["w1"] });
+      expect(await listDidntSignRows("u2")).toEqual([]);
+      expect(named).toEqual(["m-9"]);
+    });
+
+    // AWAY AND BACK: what was asked in between was asked as the other account,
+    // though the owner is the active one again when it is read.
+    const awayAndBack = () => {
+      const as = (accountId: string) =>
+        tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+      as("u2");
+      as("u1");
+    };
+    /** Another tab went away and back before this one was told of either. */
+    const awayAndBackElsewhere = () => {
+      for (const [oldValue, newValue] of [
+        ["u1", "u2"],
+        ["u2", "u1"],
+      ])
+        window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue }));
+    };
+
+    it.each([
+      ["in this tab", awayAndBack],
+      ["in another tab", awayAndBackElsewhere],
+    ])("a_switch_away_and_back_%s_while_it_is_signed_again_clears_and_forgets_nothing", async (_where, moves) => {
+      server.use(stagedWriteState("AWAITING_PRE_SIGN"));
+      const { named, signed, signAgain, store } = await atTheFault((ids) => {
+        moves();
+        return refusedAs("NOT_FOUND")(ids);
+      });
+      const cleared = vi.spyOn(store, "clearHandshake");
+      retry();
+      await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+      await nothingWasDecided(named);
+      expect(cleared).not.toHaveBeenCalled();
+      // The next press asks the same signing: it was remembered.
+      signAgain.mockImplementation(async (ids) => done(ids));
+      retry();
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/profile", { scroll: false }));
+      expect(signAgain.mock.calls.map(([ids]) => ids)).toEqual([["w1"], ["w1"]]);
+      expect(named).toEqual(["m-9"]);
+      expect(signed).toEqual(["w1"]);
+    });
+
+    it("a_switch_away_and_back_while_the_change_is_prepared_signs_nothing", async () => {
+      installEncoder();
+      holdPicture(face());
+      server.use(
+        myProfileHandler(),
+        uploadHandler("m-9"),
+        gqlLink.mutation("PrepareProfileUpdate", () => {
+          awayAndBack();
+          return HttpResponse.json({
+            data: {
+              prepareProfileUpdate: {
+                __typename: "PreparePayload",
+                writes: [
+                  { __typename: "PreparedWrite", id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 },
+                ],
+                userErrors: [],
+              },
+            },
+          });
+        }),
+      );
+      const signer = draw();
+      fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+      fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
+      expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+      expect(signer.sign).not.toHaveBeenCalled();
+    });
+
+    // An answer given to another account is never read as this change's.
+    it.each([
+      ["its preparation is refused", "prepare"],
+      ["the profile's standing is read after a refusal", "standing"],
+    ])("a_switch_away_and_back_while_%s_neither_holds_the_crop_nor_reads_as_the_bug", async (_when, at) => {
+      installEncoder();
+      holdPicture(face());
+      let refused = false;
+      server.use(
+        myProfileHandler(),
+        uploadHandler("m-9"),
+        gqlLink.query("MyProfileStanding", () => {
+          if (refused && at === "standing") awayAndBack();
+          const state = refused && at === "standing" ? "PENDING" : "LANDED";
+          return HttpResponse.json({
+            data: { me: { __typename: "User", id: "u1", landing: { __typename: "Landing", state } } },
+          });
+        }),
+        gqlLink.mutation("PrepareProfileUpdate", () => {
+          refused = true;
+          if (at === "prepare") awayAndBack();
+          return HttpResponse.json({
+            data: {
+              prepareProfileUpdate: {
+                __typename: "PreparePayload",
+                writes: null,
+                userErrors: [{ __typename: "UserError", code: "BAD_INPUT", message: "in flight", field: ["input"] }],
+              },
+            },
+          });
+        }),
+      );
+      const signer = draw();
+      fireEvent.click(await screen.findByTestId("avatarCrop.next"));
+      fireEvent.click(await screen.findByTestId("avatar-seal-sign"));
+      expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+      expect(signer.sign).not.toHaveBeenCalled();
     });
   });
 });

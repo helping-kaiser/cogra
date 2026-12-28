@@ -19,6 +19,7 @@ import type { MediaSelection } from "@/lib/api/profile-api";
 import type { MediaLedger } from "@/lib/compose/payload-expectation";
 import { ECHO_MISMATCH } from "@/lib/compose/uploads";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
+import { sentAsTheirs } from "@/lib/profile/account-hold";
 import type { AuthGuard } from "@/lib/session/guard";
 import { mediaRefusalMessage } from "@/lib/ui/error-messages";
 import { AVATAR_RATIO } from "@/lib/ui2/media/aspect";
@@ -52,6 +53,9 @@ export type PictureProblem = {
    */
   readonly limited?: boolean;
 };
+
+/** The picture did not go up, and may be sent again. */
+export const PICTURE_NOT_UP: PictureProblem = { kind: "problem", message: UNREACHABLE_UPLOAD, refused: false };
 
 /** What one picture's way up came to. */
 export type PictureUpload =
@@ -108,14 +112,18 @@ export async function encodeProfilePicture(picked: {
  * The network's leg: uploads the encoded picture and answers the asset's id
  * with the ledger the intent check holds the signed payload to. Aborting
  * `signal` ends the request; what this then answers is nobody's to read.
+ *
+ * `theirs` is asked before each sending, the replay after a refreshed session
+ * included; a picture it stops reads as one that did not go up.
  */
 export async function uploadEncodedPicture(
   client: ApolloClient,
   guard: AuthGuard,
   encoded: EncodedPicture,
+  theirs: () => boolean,
   signal?: AbortSignal,
 ): Promise<PictureUpload> {
-  const result = await guard.run(() => uploadMedia(client, { blob: encoded.blob }, signal));
+  const result = await guard.run(() => sentAsTheirs(theirs, () => uploadMedia(client, { blob: encoded.blob }, signal)));
   if (result.kind === "success") {
     // The echo first: an avatar whose recorded bytes are not the ones sent is
     // never named (uploads.ts). Sending them again may land them whole, so it
@@ -141,5 +149,5 @@ export async function uploadEncodedPicture(
       refused: true,
     };
   }
-  return { kind: "problem", message: UNREACHABLE_UPLOAD, refused: false };
+  return PICTURE_NOT_UP;
 }

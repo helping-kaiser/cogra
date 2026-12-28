@@ -11,7 +11,8 @@ import { AvatarSeal } from "./avatar-seal";
 
 function draw(sign: () => Promise<ProfileChangeOutcome> = async () => ({ kind: "taken" })) {
   const handlers = { onTaken: vi.fn(), onBack: vi.fn(), onLeave: vi.fn(), onClosed: vi.fn() };
-  render(<AvatarSeal avatar={<span data-testid="disc" />} hasKey={async () => true} sign={sign} {...handlers} />);
+  const owned = { owner: () => null, stillTheirs: () => true };
+  render(<AvatarSeal avatar={<span data-testid="disc" />} hasKey={async () => true} {...owned} sign={sign} {...handlers} />);
   return handlers;
 }
 
