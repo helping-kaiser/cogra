@@ -26,10 +26,10 @@
 //
 // BETWEEN A KEYSTROKE AND ITS ANSWER the rows on screen stay readable; only a
 // refine still unanswered 200ms after it was asked shows `Loading…`, by the
-// loading ladder (ExploreSearch.md:79-81). A failed refine keeps the rows
+// loading ladder (ExploreSearch.md:81-83). A failed refine keeps the rows
 // under `Couldn't load more` with Retry at their head; a failed read with
 // nothing loaded says the house line with Retry in the results' place
-// (:85-89). Two refines in flight never cross: only the newest one's answer
+// (:87-91). Two refines in flight never cross: only the newest one's answer
 // reaches the screen.
 
 import { useApolloClient } from "@apollo/client/react";
@@ -119,7 +119,7 @@ export const WHAT_THE_SEARCH_SHOWS = "What the search shows";
 export const HOW_SEARCHING_WORKS = "How searching works";
 export const HOW_THE_FILTER_WORKS = "How the filter works";
 
-/** A read with nothing loaded: the house line's noun form (ExploreSearch.md:87; copy-voice, round 25). */
+/** A read with nothing loaded: the house line's noun form (ExploreSearch.md:89; copy-voice, round 25). */
 export const RESULTS_FAULT = "Can't reach the server — results can't load right now.";
 
 /** The door's second line (Explore.jsx `5 held`; copy-voice, *The list is `Your topics`*). */
@@ -230,7 +230,7 @@ export function ExploreView({
 
   // WHOSE FILTER THIS IS. The phase resolves after the first paint, and with
   // it the filter: the account's committed one, or a guest's — newest
-  // (ExploreSearch.md:91; ExploreFilter.md:41). A filter the
+  // (ExploreSearch.md:93; ExploreFilter.md:41). A filter the
   // reader chose here belongs to whoever chose it, so a change of reader
   // falls back to that reader's own (React's "adjusting state when a prop
   // changes", derived rather than synced in an effect).
@@ -418,7 +418,7 @@ export function ExploreView({
 
   // THE NEXT PAGE OF THE SAME ASK: the content loads more in place, one
   // continuous list, never a second caption, a door or a page control
-  // (ExploreSearch.md:83).
+  // (ExploreSearch.md:85).
   const loadMore = useCallback(async () => {
     if (results === null || loadingMore || !results.hasNextPage || results.endCursor === null) return;
     const mine = request.current;
@@ -651,7 +651,7 @@ export function ExploreView({
               <MoreFault node={instance({ path: NODE }, "moreFault", "refine-failed")} onRetry={() => read(asked, filter)} />
             </div>
           ) : (
-            // ExploreSearch.md:87 — nothing loaded: the house line's noun form
+            // ExploreSearch.md:89 — nothing loaded: the house line's noun form
             // over an outlined Retry in the results' place, the fault family's
             // one shape (copy-voice *Faults by code*, round 25).
             <div className="flex flex-col items-start gap-3 px-6 py-2">
@@ -1004,7 +1004,7 @@ function FilterSheet({
           </Chip>
         ))}
       </FilterSection>
-      {/* A GUEST HAS NO VIEWPOINT TO RANK FROM (ExploreSearch.md:91; ExploreFilter.md:41):
+      {/* A GUEST HAS NO VIEWPOINT TO RANK FROM (ExploreSearch.md:93; ExploreFilter.md:41):
           their search reads newest, so no order stands to pick. The section draws no
           seen toggle for anyone: search never looks at the seen-list (seam 296). */}
       {!guest && (
