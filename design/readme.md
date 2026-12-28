@@ -15181,7 +15181,8 @@ session. Backlog 432 and 434 are closed.
 
 **The draft's arrow, the mark before "who" is known, and no cause for a
 removal (jakob 2026-12-23, answers 139 and 140).** A post opened from the
-composer's already-published marker reads `Back to your draft`. A deleted
+composer's already-published marker reads `Back to your draft`, and so does
+the stream's back disc where the marker opened a clip (answers 141). A deleted
 account's mark stands with its two body sentences alone, no first line and no
 moment, while the server has not yet said who deleted it (`ProfileDeleted`,
 `deletedBy` = `unknown`). Every removal CoGra made reads `Removed under the
@@ -15191,6 +15192,16 @@ platform's rules` over `CoGra removed it.`, and no cause is stated:
 
 - **Registry:** unchanged, nothing lost; 275 boards, 11052 board-paths, 2705
   distinct paths, 710 rule entries.
+
+**Rule corrections after the builds (2026-12-23).** The author's words stand
+only where the author removed the piece or the person deleted their own
+account: ProfileDeleted, CitedBy, RefsSheet and RefPairEdit say so, and
+content swept with an account CoGra ended reads the platform's line there too.
+The pair sheet names a cited post a passed proposal or CoGra removed
+`Post, Removed under the platform's rules`. The Your key gate refused by its
+rate limit reads `Too many tries. Wait a little, then try again.` Every way
+back from a post opened over a draft returns the draft as it was left. No
+drawing and no registry change.
 
 ## 14. The canvases
 
