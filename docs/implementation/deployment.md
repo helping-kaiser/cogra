@@ -235,7 +235,7 @@ table alone. The rules:
 
 | Image | Built from | Contents |
 |---|---|---|
-| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release`, `account` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
+| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release`, `account`, `content` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
 | `cogra-web` | [`deploy/Containerfile.web`](../../deploy/Containerfile.web) | the `next build` output and production dependencies on Node 24.18.0 (`web/.nvmrc`); user `node` |
 | `cogra-ranker` | [`crates/ranker-server/Containerfile`](../../crates/ranker-server/Containerfile) | `cogra-ranker` on Debian slim; user `ranker` |
 
@@ -958,9 +958,9 @@ The operator's acts on an account are the image's `account` binary
 instance's API container, whose environment names the database:
 
 ```bash
-sudo podman exec cogra-prod-api account show <handle|id>
-sudo podman exec cogra-prod-api account freeze <handle|id>
-sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|legal>
+sudo podman exec cogra-prod-api account show <id>
+sudo podman exec cogra-prod-api account freeze <id>
+sudo podman exec -i cogra-prod-api account delete <id> --cause <rules|legal>
 ```
 
 `delete` reads the account's full handle from standard input, so the
@@ -976,13 +976,45 @@ The command and the API are one image. `delete` is run only once
 both clients are of a release that knows the removal agent
 ([development.md](development.md#the-account-cli)).
 
-The handle or id and the cause are on the command line, which stays in
-the operator's shell history, sudo's journal entry and sudo's audit
-record. The handle typed as the answer is in none of them.
+The lines name the account by id, never by handle, because the command
+line stays in the operator's shell history, sudo's journal entry and
+sudo's audit record. The handle typed as the answer is in none of them.
+`show` also takes a handle and prints its id, and then the handle is in
+all three.
 
 A restore from a snapshot older than a deletion brings the account
 back, content and login included, in the freeze the snapshot holds. It
 has to be deleted again.
+
+## Removing one post or comment
+
+CoGra's own removal of one post or comment is the image's `content`
+binary ([development.md](development.md#the-content-cli)), run like
+`account`:
+
+```bash
+sudo podman exec cogra-prod-api content show <post|comment> <id>
+sudo podman exec -i cogra-prod-api content remove <post|comment> <id> --cause <rules|legal> --case <C-2026-1> --by <op1>
+```
+
+`remove` reads the id again from standard input, so the container needs
+its input attached (`-i`). Without it the command prints its question
+and ends with `nothing changed: no answer could be read`. As with
+`account delete`, the line is pasted alone and the question waits five
+minutes.
+
+`ordered` means that the order is written, not that the piece is gone:
+its words and pictures stay public until the server has run the order,
+up to about a minute. `show` then says `finished`, and the address of a
+picture that nothing else shows answers 404. `remove` is run only once
+both clients know the removal agent, as `account delete` is.
+
+The id, the cause, the case number and the operator's number stay on
+the host, in the same three places as an `account` line.
+
+A restore from a snapshot older than a removal brings the piece back,
+its words and pictures public again, and the database holds no order
+for it. It has to be removed again.
 
 ## Postgres upgrades
 
