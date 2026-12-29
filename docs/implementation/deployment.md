@@ -785,6 +785,26 @@ The backups are encrypted. The working copy each is made from,
 `<data root>/cogra/backup`, is not: it holds the last backup's dump
 and media until the next one overwrites them.
 
+### A spare copy
+
+The operator may take a copy of the store off the server; nothing makes
+one unasked, and it is what is left when the server is not. In bash,
+while no backup or deploy runs:
+
+```bash
+ssh <host> 'sudo tar -C <data root>/backups -cf - restic' > cogra-spare.tar
+mkdir spare && tar -xf cogra-spare.tar -C spare && rm cogra-spare.tar
+R="podman run --rm -it --network none -v $PWD/spare/restic:/repo docker.io/restic/restic:0.18.1 -r /repo"
+$R forget --host cogra-<i> --keep-last 1 --prune --max-unused 0   # only the newest snapshot stays
+$R check --read-data                                              # "no errors were found": the copy is whole
+$R snapshots
+```
+
+restic asks for the password each time, so this also shows that the one
+in the password manager opens the backups. The server's retention does
+not reach a spare: it holds what it held on its day until the operator
+deletes it.
+
 ### Restore drill
 
 `restore.sh drill [snapshot]` restores a snapshot into a scratch
