@@ -1941,7 +1941,8 @@ describe("the seal's gate over the new picture's upload", () => {
 
   // THE EDIT IS THE ACCOUNT'S THAT OPENED IT (auth.md "Multi-account device
   // custody"): what was typed as one account is never prepared or signed as
-  // another, nor after an away and back in between.
+  // another. The account back again goes on with it (SignOutConfirm.md:75); an
+  // act already on its way when the account changed does not.
   describe("the account changes while the edit stands open", () => {
     const becomes = (accountId: string) =>
       tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
@@ -2009,13 +2010,10 @@ describe("the seal's gate over the new picture's upload", () => {
       expect(prepare.calls.count).toBe(0);
     });
 
-    it.each([
-      ["another account is active", () => becomes("u2")],
-      ["the account went away and back", awayAndBack],
-    ])("save_prepares_nothing_once_%s", async (_when, moves) => {
+    it("save_prepares_nothing_once_another_account_is_active", async () => {
       const prepare = preparingAfter(() => {});
       const signer = await typedAsU1({ up: true }, prepare.handler);
-      moves();
+      becomes("u2");
       save();
       await savedNothing(signer);
       expect(prepare.calls.count).toBe(0);
@@ -2029,15 +2027,19 @@ describe("the seal's gate over the new picture's upload", () => {
       expect(prepare.calls.count).toBe(1);
     });
 
-    it("the_open_seal_signs_nothing_after_a_switch_away_and_back", async () => {
+    it("the_open_seal_signs_nothing_while_another_account_is_active_and_signs_once_its_own_is_back", async () => {
       const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
       save();
       const sign = await screen.findByTestId("profile-edit-seal-sign");
-      awayAndBack();
+      becomes("u2");
       fireEvent.click(sign);
       expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
       expect(signer.sign).not.toHaveBeenCalled();
       expect(window.localStorage.getItem("cogra.profileChangePressed.u1")).toBeNull();
+      expect(window.localStorage.getItem("cogra.profileChangePressed.u2")).toBeNull();
+      becomes("u1");
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     });
 
     it("its_own_account_saves_and_signs_through_a_rotation_of_its_tokens", async () => {
@@ -2172,23 +2174,55 @@ describe("the seal's gate over the new picture's upload", () => {
         window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue }));
     };
 
-    it("save_prepares_nothing_once_another_tab_went_away_and_back", async () => {
-      const prepare = preparingAfter(() => {});
-      const signer = await typedAsU1({ up: true }, prepare.handler);
-      awayAndBackElsewhere();
-      save();
-      await savedNothing(signer);
-      expect(prepare.calls.count).toBe(0);
+    describe.each([
+      ["in this tab", awayAndBack],
+      ["in another tab", awayAndBackElsewhere],
+    ])("away and back %s before a press (SignOutConfirm.md:75)", (_where, moves) => {
+      it("save_prepares_what_was_typed_and_its_seal_signs_it", async () => {
+        const prepare = preparingAfter(() => {});
+        const signer = await typedAsU1({ up: true }, prepare.handler);
+        moves();
+        save();
+        fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+        await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+        expect(prepare.calls.count).toBe(1);
+      });
+
+      it("the_open_seal_signs_the_change_it_holds", async () => {
+        const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
+        save();
+        const sign = await screen.findByTestId("profile-edit-seal-sign");
+        moves();
+        fireEvent.click(sign);
+        await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      });
     });
 
-    it("the_open_seal_signs_nothing_once_another_tab_went_away_and_back", async () => {
-      const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
-      save();
-      const sign = await screen.findByTestId("profile-edit-seal-sign");
-      awayAndBackElsewhere();
-      fireEvent.click(sign);
-      expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
-      expect(signer.sign).not.toHaveBeenCalled();
+    // The other account's profile has landed, which says nothing of this one's.
+    it("another_accounts_standing_never_lets_go_of_a_change_still_settling", async () => {
+      const asked: (string | null)[] = [];
+      server.use(
+        activeProfile({ up: true }),
+        gqlLink.query("MyProfileStanding", () => {
+          const id = tokenStore.activeAccountId();
+          asked.push(id);
+          const landing = { __typename: "Landing", state: id === "u1" ? "PENDING" : "LANDED" };
+          return HttpResponse.json({ data: { me: { __typename: "User", id, landing } } });
+        }),
+      );
+      becomes("u1");
+      renderWithProviders(
+        <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={20} />,
+        { store: signedInStore(), writeSigner: fakeWriteSigner() },
+      );
+      await screen.findByTestId("profileEdit.settling.line");
+      becomes("u2");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      becomes("u1");
+      expect(screen.getByTestId("profileEdit.settling.line")).toBeInTheDocument();
+      const before = asked.length;
+      await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+      expect(screen.getByTestId("profileEdit.settling.line")).toBeInTheDocument();
     });
 
     /** The next profile read answers, the account gone away and back on its way. */

@@ -23,6 +23,7 @@ import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
+import { switchInAnotherTab } from "@/test/another-tab";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
@@ -4062,5 +4063,192 @@ describe("PostEditRoute — a signing that throws", () => {
     await screen.findByText("Can't reach the server — this may or may not have gone through.");
     expect(screen.getByTestId("postEdit.header.leave")).toHaveAttribute("aria-label", "Close");
     expect(screen.getByTestId("post-edit-fields")).toHaveAttribute("inert");
+  });
+});
+
+// THE EDIT IS THE ACCOUNT'S THAT OPENED IT, and stands while another tab's
+// change comes and goes (SignOutConfirm.md:75, :79). What was on its way when
+// the account changed is not gone on with; what the opener presses after is.
+describe("PostEditRoute — the account changes while the edit stands open", () => {
+  const A = "acct-1";
+  const B = "acct-2";
+  const activeNow = () => window.localStorage.getItem("cogra.activeAccount");
+  const awayAndBack = () => {
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+  };
+  const settled = (ms = 60) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const typeTitle = async () =>
+    fireEvent.change(await screen.findByTestId("postEdit.title.input"), { target: { value: "Titled by its author" } });
+
+  /** Every edit prepared, by the account active as it was asked for. */
+  let prepared: (string | null)[] = [];
+  /** Runs once, before the next preparation answers. */
+  let meanwhile: (() => void) | null = null;
+  beforeEach(() => {
+    push.mockClear();
+    installEncoder();
+    prepared = [];
+    meanwhile = null;
+    server.use(
+      gqlLink.mutation("RefreshSession", () =>
+        HttpResponse.json({
+          data: {
+            refreshSession: {
+              __typename: "AuthPayload",
+              auth: {
+                __typename: "AuthSession",
+                accessToken: `access-${activeNow()}`,
+                refreshToken: `refresh-${activeNow()}`,
+                user: { __typename: "User", id: activeNow(), accountFreeze: null },
+              },
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+      gqlLink.mutation("PreparePostEdit", () => {
+        prepared.push(activeNow());
+        meanwhile?.();
+        meanwhile = null;
+        return HttpResponse.json({ data: editPrepared() });
+      }),
+    );
+  });
+
+  /** The edit with one picture more, still going up. */
+  async function pictureGoingUp() {
+    serve(editablePost({ attachments: [attachment("m-1")] }));
+    const bytes = uploads();
+    const signer = draw();
+    await cropOneMore();
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await waitFor(() => expect(bytes.calls()).toBe(1));
+    return { bytes, signer };
+  }
+
+  it("signs_what_was_typed_once_its_author_is_active_again", async () => {
+    serve(editablePost());
+    const signer = draw();
+    await typeTitle();
+    awayAndBack();
+    expect(screen.getByTestId("postEdit.title.input")).toHaveValue("Titled by its author");
+    fireEvent.click(sign());
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(prepared).toEqual([A]);
+  });
+
+  it("a_press_while_another_account_is_active_prepares_and_signs_nothing", async () => {
+    serve(editablePost());
+    const signer = draw();
+    await typeTitle();
+    switchInAnotherTab(B);
+    fireEvent.click(sign());
+    await settled();
+    expect(prepared).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    fireEvent.click(sign());
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(prepared).toEqual([A]);
+  });
+
+  it("a_change_away_and_back_while_the_edit_is_prepared_signs_nothing_and_retry_does", async () => {
+    serve(editablePost());
+    const signer = draw();
+    await typeTitle();
+    meanwhile = awayAndBack;
+    fireEvent.click(sign());
+    const retry = await screen.findByText("Retry");
+    expect(signer.sign).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(prepared).toEqual([A, A]);
+  });
+
+  it.each([
+    ["to_another_account", () => switchInAnotherTab(B)],
+    ["away_and_back", awayAndBack],
+  ])("a_press_held_for_a_picture_is_let_go_by_a_change_%s", async (_way, moves) => {
+    const { bytes, signer } = await pictureGoingUp();
+    fireEvent.click(sign());
+    await screen.findByLabelText("Close");
+    moves();
+    await bytes.answer("land");
+    await settled();
+    expect(prepared).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    // The picture goes up again as its author's, and the edit waits for a press.
+    await waitFor(() => expect(bytes.calls()).toBe(2));
+    await bytes.answer("land");
+    await waitFor(() => expect(gate()).toBeNull());
+    await settled();
+    expect(prepared).toEqual([]);
+    fireEvent.click(sign());
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(prepared).toEqual([A]);
+  });
+
+  it("a_picture_framed_while_another_account_is_active_goes_up_once_its_author_is_back", async () => {
+    serve(editablePost({ attachments: [attachment("m-1")] }));
+    const bytes = uploads();
+    draw();
+    await cropOneMore();
+    switchInAnotherTab(B);
+    fireEvent.click(screen.getByTestId("composeCrop.next"));
+    await settled();
+    expect(bytes.calls()).toBe(0);
+    switchInAnotherTab(A);
+    await waitFor(() => expect(bytes.calls()).toBe(1));
+    await bytes.answer("land");
+    await waitFor(() => expect(gate()).toBeNull());
+  });
+
+  it.each([
+    ["to_another_account_and_later_back", () => switchInAnotherTab(B)],
+    ["away_and_back", awayAndBack],
+  ])("a_post_read_over_a_change_%s_is_read_again_for_its_author", async (_way, moves) => {
+    serve(editablePost());
+    const reads: (string | null)[] = [];
+    server.use(
+      gqlLink.query("PostDetail", () => {
+        reads.push(activeNow());
+        if (reads.length === 1) moves();
+        const data = editablePost();
+        data.post.title.value = `read ${reads.length}`;
+        return HttpResponse.json({ data });
+      }),
+    );
+    draw();
+    await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await settled();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("postEdit.title.input")).toHaveValue("read 2");
+    expect(reads).toEqual([A, A]);
+  });
+
+  it("another_accounts_read_never_lets_go_of_a_change_still_settling", async () => {
+    const post = editablePost();
+    post.post.landing.state = "PENDING";
+    serve(post);
+    const asked: (string | null)[] = [];
+    server.use(
+      gqlLink.query("PostEditStanding", () => {
+        asked.push(activeNow());
+        const state = activeNow() === A ? "PENDING" : "LANDED";
+        return HttpResponse.json({
+          data: { post: { __typename: "Post", id: "p1", landing: { __typename: "Landing", state }, removal: null } },
+        });
+      }),
+    );
+    draw({ settlingPollMs: 20 });
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    const line = "Your last change is still settling.";
+    expect(screen.getByText(line)).toBeInTheDocument();
+    switchInAnotherTab(B);
+    await settled(100);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(asked).not.toContain(B);
   });
 });

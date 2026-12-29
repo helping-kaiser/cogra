@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ComposeRoute } from "@/app/(app)/compose/compose-route";
 import { ComposeWizard } from "@/app/(app)/compose/wizard/wizard-view";
 import { ChangeHandleView } from "@/app/(app)/settings/handle/change-handle-view";
 import { ChangePasswordView } from "@/app/(app)/settings/password/change-password-view";
@@ -31,6 +32,7 @@ import {
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import { watchFreeze } from "@/lib/session/account-freeze";
 import { tokenStore } from "@/lib/session/token-store";
+import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
@@ -85,6 +87,34 @@ function arrive(href: string) {
 
 const active = () => tokenStore.activeAccountId();
 const words = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+
+const POST = {
+  __typename: "Post",
+  id: "p1",
+  title: words("Old title"),
+  description: words(null),
+  content: words("Old body"),
+  attachments: [],
+  attachmentsStatus: "NORMAL",
+  author: { __typename: "User", id: "u1", handle: "sol" },
+  createdAt: "2026-08-12T10:00:00Z",
+  updatedAt: "2026-08-12T10:00:00Z",
+  landing: { __typename: "Landing", state: "LANDED" },
+  moderationStatus: "NORMAL",
+  removal: null,
+  genesisRecordId: "rec-genesis",
+  license: { __typename: "License", attribution: 0, provenance: 0 },
+  sensitiveSelfMark: false,
+  sensitiveReason: null,
+  topics: [],
+  references: [],
+  comments: {
+    __typename: "CommentConnection",
+    totalCount: 0,
+    edges: [],
+    pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+  },
+};
 
 const server = startMswServer(
   viewerStagedWrites(),
@@ -156,8 +186,30 @@ const server = startMswServer(
   gqlLink.query("TagNames", () =>
     HttpResponse.json({ data: { search: { __typename: "SearchConnection", edges: [] } } }),
   ),
+  gqlLink.query("Me", () =>
+    HttpResponse.json({
+      data: {
+        me: {
+          __typename: "User",
+          id: active(),
+          handle: "sol",
+          displayName: words("Sol"),
+          actorPubkey: null,
+          accountState: "MEMBER",
+          hasReciprocated: true,
+          vouchBackDismissed: false,
+          invitedBy: null,
+          preferences: null,
+        },
+      },
+    }),
+  ),
+  gqlLink.query("PostDetail", () => HttpResponse.json({ data: { post: POST } })),
+  gqlLink.query("PostBacking", () =>
+    HttpResponse.json({ data: { post: { __typename: "Post", id: "p1", viewerBacking: null } } }),
+  ),
   // No act here is answered: what matters is whether it left, and as whom.
-  ...["PrepareComment", "PrepareTag", "PrepareProfileUpdate", "ChangeHandle", "ChangePassword", "ResendVerificationEmail"].map(
+  ...["PreparePostEdit", "PrepareComment", "PrepareTag", "PrepareProfileUpdate", "ChangeHandle", "ChangePassword", "ResendVerificationEmail"].map(
     (operation) => gqlLink.mutation(operation, () => HttpResponse.error()),
   ),
 );
@@ -201,6 +253,8 @@ function press(target: Element) {
 type Form = {
   readonly name: string;
   readonly path: string;
+  /** The address's query, where the page reads one. */
+  readonly query?: string;
   readonly page: () => ReactNode;
   /** Types into the form and leaves it one press from its act. */
   readonly fill: () => Promise<void>;
@@ -211,8 +265,6 @@ type Form = {
   readonly sends: string;
   /** Closed by a switch as its Close closes it, so its act is asked for again. */
   readonly dialog?: true;
-  /** Its own hold on the account outlives an away and back (`profile/account-hold.ts`). */
-  readonly heldForGood?: true;
 };
 
 const COMMENT = {
@@ -316,7 +368,6 @@ const FORMS: readonly Form[] = [
     stands: () => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("Sol of the first"),
     commit: () => screen.getByTestId("profileEdit.save"),
     sends: "PrepareProfileUpdate",
-    heldForGood: true,
   },
   {
     name: "the password's form",
@@ -332,7 +383,33 @@ const FORMS: readonly Form[] = [
     commit: () => screen.getByTestId("changePassword.commit.action"),
     sends: "ChangePassword",
   },
+  {
+    // The door in front of it waits for the reader's account to be read, which
+    // a change of account starts anew.
+    name: "a post's edit",
+    path: "/compose",
+    query: "post=p1",
+    page: () => (
+      <>
+        <AccountPreferencesSync />
+        <ComposeRoute store={fakeIdentityStore({ keyOnDevice: true })} />
+      </>
+    ),
+    fill: async () => {
+      fireEvent.change(await screen.findByTestId("postEdit.title.input"), {
+        target: { value: "titled by the first account" },
+      });
+    },
+    typed: "titled by the first account",
+    stands: () => expect(screen.getByTestId("postEdit.title.input")).toHaveValue("titled by the first account"),
+    commit: () => screen.getByTestId("postEdit.sign"),
+    sends: "PreparePostEdit",
+  },
 ];
+
+/** The address a form opens at. */
+const addressOf = (form: Pick<Form, "path" | "query">) =>
+  form.query === undefined ? form.path : `${form.path}?${form.query}`;
 
 /** The app in front of `page`, which stands at `path`; every other address shows its own name. */
 function App({ path, children }: { path: string; children: ReactNode }) {
@@ -359,9 +436,9 @@ function Routes({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-async function open(form: Pick<Form, "path" | "page" | "fill">) {
+async function open(form: Pick<Form, "path" | "query" | "page" | "fill">) {
   pressed.mockReset();
-  arrive(form.path);
+  arrive(addressOf(form));
   renderWithProviders(<App path={form.path}>{form.page()}</App>, { store: tokenStore, writeSigner: fakeWriteSigner() });
   await screen.findByTestId("the-form");
   await form.fill();
@@ -388,7 +465,7 @@ function pageHolds(typed: string): boolean {
 }
 
 /** The tab opens where app-open lands for `B`, and nothing of the form is left anywhere. */
-async function landsAsB(form: Pick<Form, "path" | "typed">) {
+async function landsAsB(form: Pick<Form, "path" | "query" | "typed">) {
   expect(router.replace).toHaveBeenCalledWith("/");
   expect(screen.queryByTestId("the-form")).toBeNull();
   expect(pageHolds(form.typed)).toBe(false);
@@ -402,7 +479,7 @@ async function landsAsB(form: Pick<Form, "path" | "typed">) {
   expect(tokenStore.accessToken()).not.toBe(`access-${A}`);
   expect(await listDidntSignRows(B)).toEqual([]);
   // The form opened again is B's own, and empty.
-  arrive(form.path);
+  arrive(addressOf(form));
   expect(await screen.findByTestId("the-form")).toBeInTheDocument();
   expect(pageHolds(form.typed)).toBe(false);
   fireEvent.focus(window);
@@ -441,10 +518,8 @@ describe.each(FORMS.map((form) => [form.name, form] as const))("%s", (_name, for
     expect(router.replace).not.toHaveBeenCalled();
     press(form.commit());
     if (form.dialog) press(form.commit());
-    await settle();
+    await waitFor(() => expect(sent.map((one) => one.operation)).toContain(form.sends));
     expect(router.replace).not.toHaveBeenCalled();
-    if (form.heldForGood) return form.stands();
-    expect(sent.map((one) => one.operation)).toContain(form.sends);
     expect(sent[0]?.body).toContain(form.typed);
     expect(sent[0]?.as).toBe(`Bearer access-${A}`);
   });
