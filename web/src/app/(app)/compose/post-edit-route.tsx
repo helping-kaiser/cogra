@@ -21,11 +21,18 @@
 // `CoverCrop` locked to the clip's for its face. Their back arrow returns to
 // the edit with the picture unused; their X is the edit's own X, asking first
 // where the batch holds an act (ComposeCrop.md, CoverCrop.md).
+//
+// THE EDIT IS THE ACCOUNT'S THAT OPENED IT, and stands while another tab's
+// change of account comes and goes (SignOutConfirm.md:75, :79). While another
+// account is active nothing is read, sent up or signed for it; the opener back
+// again goes on with what was typed. Each read, upload and press has a hold of
+// its own (`account-hold.ts`), and what the account changed under is not gone on
+// with: a read is asked again, an upload starts again, a press is let go.
 
 import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 import { backFor, parsePostOrigin, postPageHref } from "@/lib/ui/back-origin";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -55,6 +62,7 @@ import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { fetchKnownMedia } from "@/lib/api/media-api";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import { postEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/intent";
@@ -73,8 +81,9 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
-import { PUBLIC_READ } from "@/lib/session/guard";
+import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
 import { useReportProblem } from "@/lib/report/report-problem-layer";
@@ -222,9 +231,42 @@ export function PostEditRoute({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  // The account it opened for is what a press asks, never whether it stayed.
+  const opened = useRef<AccountHold | null>(null);
+  /** The press that stands, from its key's read to its signing's end; `waits` while an upload holds it. */
+  const standingPress = useRef<{ readonly hold: AccountHold; waits: boolean } | null>(null);
+  useEffect(() => {
+    if (opened.current === null) opened.current = holdAccount();
+    return () => {
+      opened.current?.release();
+      opened.current = null;
+      // One that signs goes on when the edit is gone, and lets go itself.
+      if (standingPress.current?.waits === true) standingPress.current.hold.release();
+    };
+  }, []);
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
+    [],
+  );
+  /** Whether the press that stands is still its account's to go on with. */
+  const pressStill = () => standingPress.current?.hold.still() === true;
+  /** One sending of the press that stands. */
+  const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
+    guard.run(() => sentAsTheirs(pressStill, send), options);
   // THE HOLD (EditCompose.md:151-161): while the post or its last edit has not
   // landed, the edit stands open and nothing signs (`settling-hold.ts`).
-  const readStanding = () => guard.run(() => fetchEditStanding(client, "post", postId), PUBLIC_READ);
+  // Its read answers nothing where another account was active for any of it.
+  const readStanding = useCallback(async (): ReturnType<typeof fetchEditStanding> => {
+    const hold = holdAccount();
+    const unread = { kind: "failed", cause: new Error("another account is active") } as const;
+    try {
+      if (opened.current !== null && hold.owner !== opened.current.owner) return unread;
+      const outcome = await guard.run(() => fetchEditStanding(client, "post", postId), PUBLIC_READ);
+      return hold.still() ? outcome : unread;
+    } finally {
+      hold.release();
+    }
+  }, [client, guard, postId]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
   // The batch this edit prepared and that did not answer: what Retry asks
@@ -236,6 +278,9 @@ export function PostEditRoute({
   const keyOnDevice = useKeyOnDevice(store);
 
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  // The post whose read has answered its opener; until then it is asked again.
+  const answeredFor = useRef<string | null>(null);
+  const [readAgain, setReadAgain] = useState(0);
   const [state, dispatch] = useReducer(reducer, null);
   const [busy, setBusy] = useState(false);
   // A press made while the edit's uploads still run is HELD and signs the
@@ -319,7 +364,9 @@ export function PostEditRoute({
   const started = useRef(new Set<string>());
 
   useEffect(() => {
+    if (answeredFor.current === postId || !openersTurn()) return;
     let cancelled = false;
+    const hold = holdAccount();
     // The backing is read beside the post and the edit opens once both have
     // answered, so the readouts never flash unread while the read is in
     // flight. It never stands in the edit's way: a backing read that fails or
@@ -327,10 +374,17 @@ export function PostEditRoute({
     // Viewer-scoped, so it rides the guard: a token that expired mid-session
     // refreshes and replays instead of reading as no backing at all.
     void Promise.all([
-      guard.run(() => fetchPostDetail(client, postId), PUBLIC_READ),
-      guard.run(() => fetchPostBacking(client, postId)),
+      guard.run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
+      guard.run(() => sentAsTheirs(hold.still, () => fetchPostBacking(client, postId))),
     ]).then(([outcome, backing]) => {
+      const theirs = hold.still();
+      hold.release();
       if (cancelled) return;
+      if (!theirs) {
+        setReadAgain((times) => times + 1);
+        return;
+      }
+      answeredFor.current = postId;
       if (outcome.kind !== "success") setLoaded({ kind: "failed" });
       else if (outcome.value === null) setLoaded({ kind: "missing" });
       else {
@@ -359,7 +413,8 @@ export function PostEditRoute({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, postId, holdSettling, resume]);
+    // Asked again as the opener becomes the active account once more.
+  }, [client, guard, postId, holdSettling, resume, openersTurn, account, readAgain]);
 
   const rows = useMemo(
     () =>
@@ -395,15 +450,29 @@ export function PostEditRoute({
   );
 
   useEffect(() => {
-    if (state === null) return;
+    if (state === null || !openersTurn()) return;
     for (const asset of uploads) {
       if (asset.upload.kind !== "waiting" || started.current.has(asset.id)) continue;
       started.current.add(asset.id);
-      void runUpload(client, guard, asset, uploadRatio(state, asset.id), (upload) =>
-        dispatch({ type: "upload", id: asset.id, upload }),
-      );
+      const hold = holdAccount();
+      const asOpener: AuthGuard = {
+        ...guard,
+        run: (send, options) => guard.run(() => sentAsTheirs(hold.still, send), options),
+      };
+      void runUpload(client, asOpener, asset, uploadRatio(state, asset.id), (upload) => {
+        if (hold.still()) dispatch({ type: "upload", id: asset.id, upload });
+      }).finally(() => {
+        const theirs = hold.still();
+        hold.release();
+        if (theirs) return;
+        // The bytes may be another account's upload, or none: they go up again
+        // as the opener's, and the press that waited on them is let go.
+        started.current.delete(asset.id);
+        dispatch({ type: "upload", id: asset.id, upload: { kind: "waiting" } });
+        if (standingPress.current?.waits === true && !standingPress.current.hold.still()) setHeld(false);
+      });
     }
-  }, [uploads, state, client, guard]);
+  }, [uploads, state, client, guard, openersTurn, account]);
 
   const pendingUploads = state === null ? 0 : uploadsPending(state.gallery);
   const failedUploads = state === null ? 0 : uploadsFailed(state.gallery);
@@ -489,7 +558,7 @@ export function PostEditRoute({
 
   const end = () => setBusy(false);
 
-  const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+  const fateOf = async (id: string) => writeFateOf(await asPressed(() => fetchStagedWrite(client, id)));
 
   // A step that did not answer with what the edit needed: an answered fault
   // of the whole edit says its own line (NetworkError.md:13-19), anything
@@ -499,16 +568,25 @@ export function PostEditRoute({
     if (!noWord.current) setFault(outcomeFaultLine(outcome) ?? NO_ANSWER_LINE);
   };
 
+  /** Whether the press may sign; where its account changed under it, the edit reads that nothing went out. */
+  const maySign = () => {
+    if (pressStill()) return true;
+    end();
+    if (!noWord.current) setFault(NO_ANSWER_LINE);
+    return false;
+  };
+
   /**
    * Asks what became of a remembered batch, and signs that same one again.
    * True only where the batch is retired, nothing of it able to land, so a
    * fresh prepare may run; otherwise the edit already reads the answer.
    */
   const retired = async (remembered: SigningAttempt, intent: string, expected: Expectation): Promise<boolean> => {
+    if (!maySign()) return false;
     const asked = await askAgain(
       {
         signer,
-        read: (id) => guard.run(() => fetchStagedWrite(client, id)),
+        read: (id) => asPressed(() => fetchStagedWrite(client, id)),
         retire: (id) => store.clearHandshake(id),
       },
       remembered,
@@ -561,7 +639,7 @@ export function PostEditRoute({
     setUnheard(false);
     const record = pressed.current?.record ?? null;
     if (record !== null) {
-      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const listed = await asPressed(() => fetchViewerStagedWrites(client));
       if (listed.kind !== "success") {
         end();
         unanswered(listed);
@@ -616,7 +694,7 @@ export function PostEditRoute({
       references: state.references,
     });
     const cited = touched.references.flatMap((change) => (change.kind === "reference" ? [change.reference] : []));
-    const graphIds = await guard.run(() =>
+    const graphIds = await asPressed(() =>
       fetchGraphIds(client, [
         postId,
         ...touched.references.map((change) => change.reference.targetId),
@@ -636,7 +714,7 @@ export function PostEditRoute({
     // the digests this device computed (payload-expectation.ts).
     let record: ExpectedWrite | null = null;
     if (state.recordStaged) {
-      const known = await guard.run(() => fetchKnownMedia(client, keptMediaIds(state.gallery)));
+      const known = await asPressed(() => fetchKnownMedia(client, keptMediaIds(state.gallery)));
       if (known.kind !== "success") {
         end();
         unanswered(known);
@@ -679,7 +757,7 @@ export function PostEditRoute({
     // tag or citation is staged for an edit the server will not take.
     let recordRefused = false;
     if (state.recordStaged) {
-      const prepared = await guard.run(() => preparePostEdit(client, sent));
+      const prepared = await asPressed(() => preparePostEdit(client, sent));
       if (prepared.kind === "failed") {
         end();
         unanswered(prepared);
@@ -722,7 +800,7 @@ export function PostEditRoute({
     }
 
     for (const change of recordRefused ? [] : touched.tags) {
-      const prepared = await guard.run(() =>
+      const prepared = await asPressed(() =>
         prepareTag(client, {
           target: postId,
           name: change.tag.name,
@@ -748,7 +826,7 @@ export function PostEditRoute({
       }
     }
     for (const change of recordRefused ? [] : touched.references) {
-      const prepared = await guard.run(() =>
+      const prepared = await asPressed(() =>
         change.kind === "reference"
           ? prepareReference(client, {
               artifact: postId,
@@ -817,10 +895,17 @@ export function PostEditRoute({
       return;
     }
 
+    if (!maySign()) return;
+
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: postId, writes: writes.map((write) => write.id), intent };
-    pressed.current = pressedNow({ record: recordId, cited: citations, expected, account });
+    pressed.current = pressedNow({
+      record: recordId,
+      cited: citations,
+      expected,
+      account: standingPress.current?.hold.owner ?? null,
+    });
     await settle(await signer.sign(writes, expected));
   };
 
@@ -843,7 +928,7 @@ export function PostEditRoute({
    */
   const openWithTheEdit = async () => {
     await bestEffort("post edit: reading the post again", () =>
-      guard.run(() => fetchPostDetail(client, postId), PUBLIC_READ),
+      asPressed(() => fetchPostDetail(client, postId), PUBLIC_READ),
     );
     // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
     // left, on that clip, the score settling: no second stream, never a
@@ -857,7 +942,7 @@ export function PostEditRoute({
     attempt.current = null;
   };
 
-  const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
+  const readGraphIds = (ids: readonly string[]) => asPressed(() => fetchGraphIds(client, ids));
 
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
@@ -885,7 +970,7 @@ export function PostEditRoute({
     if (batch?.record && recordExpired(results, batch.record)) {
       // A read that does not answer proves nothing: the line below stands, and
       // its Retry asks again before anything is prepared.
-      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const listed = await asPressed(() => fetchViewerStagedWrites(client));
       const mine = attempt.current?.writes ?? [];
       if (listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
         setElsewhere(true);
@@ -958,7 +1043,14 @@ export function PostEditRoute({
     end();
   };
 
+  /** The press is over: signed, refused, or let go before it signed. */
+  const endPress = () => {
+    standingPress.current?.hold.release();
+    standingPress.current = null;
+  };
+
   const submit = async () => {
+    if (standingPress.current !== null) standingPress.current.waits = false;
     try {
       await signTheEdit();
     } catch (cause) {
@@ -970,6 +1062,8 @@ export function PostEditRoute({
         setUnheard(true);
         end();
       }
+    } finally {
+      endPress();
     }
   };
 
@@ -977,10 +1071,18 @@ export function PostEditRoute({
   // press into `submit`, which takes it over as `busy` (it clears `held`). It
   // starts as a task of its own, as the network answer it waits on is. A crop
   // standing open holds it too: its pictures are the author's until Next sends
-  // them up, and the arrow drops the press (`leaveCrop`).
+  // them up, and the arrow drops the press (`leaveCrop`). A change of the account
+  // lets a held press go at once: nothing signs for it once its presser is back.
   useEffect(() => {
-    if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
+    if (!held) return;
+    const letGo = standingPress.current?.hold.still() !== true;
+    if (!letGo && (cropping !== null || pendingUploads > 0 || failedUploads > 0)) return;
     const release = setTimeout(() => {
+      if (standingPress.current?.hold.still() !== true) {
+        endPress();
+        setHeld(false);
+        return;
+      }
       const counted = count === pressedCount.current;
       if (counted && pressable) {
         void submit();
@@ -997,7 +1099,7 @@ export function PostEditRoute({
     // trigger, the upload counts and the crop are what release it, and the
     // count and what a press takes are what it is held to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
+  }, [held, cropping, pendingUploads, failedUploads, count, pressable, account]);
 
   if (loaded.kind === "loading" || state === null) {
     if (loaded.kind === "failed") {
@@ -1028,6 +1130,8 @@ export function PostEditRoute({
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && !pressable) return;
+    // Another account's press is not this edit's (SignOutConfirm.md:79).
+    if (!openersTurn()) return;
     pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
@@ -1039,16 +1143,24 @@ export function PostEditRoute({
     // THE KEY-ABSENT SEAL: nothing is staged or signed without the key.
     pressing.current = true;
     setAsking(true);
+    endPress();
+    const mine = { hold: holdAccount(), waits: false };
+    standingPress.current = mine;
     try {
-      if (keyOnDevice === false || (await store.actorKey()) === null) {
+      const keyHere = keyOnDevice !== false && (await store.actorKey()) !== null;
+      if (!maySign()) return;
+      if (!keyHere) {
         setKeyAbsent(true);
         return;
       }
       // NOTHING SIGNS BEFORE THE LAST BYTE LANDS: the press is held, and the
       // effect above releases it (EditCompose.md).
-      if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) setHeld(true);
-      else await submit();
+      if (!noWord.current && (uploadsPending(state.gallery) > 0 || editClaims(state.gallery) === null)) {
+        mine.waits = true;
+        setHeld(true);
+      } else await submit();
     } finally {
+      if (!mine.waits && standingPress.current === mine) endPress();
       pressing.current = false;
       setAsking(false);
     }
