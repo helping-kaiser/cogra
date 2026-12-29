@@ -25,6 +25,10 @@ import type { Outcome } from "@/lib/api/outcome";
 import type { SeenPage } from "@/lib/api/history-api";
 import type { SeenRecord } from "./seen-record";
 
+/**
+ * One page of the synced account's own list, or a failure: a page is filed
+ * under that account as it comes, so it must never be answered as another.
+ */
 export type FetchSeenPage = (after: string | null) => Promise<Outcome<SeenPage>>;
 
 /** What a sync came to. `pages` is how many reads it made. */
