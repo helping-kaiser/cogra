@@ -46,6 +46,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$hash" ] || usage
 if [ -n "$restore_snapshot" ] && [ "$rollback" = no ]; then usage; fi
+if [ "$rollback" = no ] && instance_held; then
+  die "$COGRA_INSTANCE was restored and waits for its check: start it first with deploy.sh --rollback-to <commit>, the line the restore printed, then deploy. No such line, because the restore was cut off: run the same restore again (deployment.md \"Rollback\")"
+fi
 mkdir -p "$COGRA_STATE"
 total_start=$SECONDS
 
@@ -138,6 +141,8 @@ on_exit() {
   [ "$rc" -eq 0 ] && return
   if [ -n "$restore_snapshot" ]; then
     log "the rollback to $hash did not finish and nothing was switched to it; restore.sh says above what it left and what to do"
+  elif instance_held; then
+    log "the start on $hash failed; $COGRA_INSTANCE stays stopped on its restored data: fix the cause and run the same command again"
   elif [ "$switched" = no ]; then
     log "the deploy failed before the switch to $hash: starting $COGRA_INSTANCE again on its previous images"
     systemctl start "$(unit api)" "$(unit ranker)" "$(unit web)" "$(unit proxy)" \
@@ -179,6 +184,9 @@ for c in "${components[@]}"; do
   podman tag "localhost/cogra-$c:$hash" "$(deployed_image "$c")"
 done
 
+# After a restore the units are held (lib.sh hold_instance); this command
+# is the operator's start.
+if instance_held; then release_instance; fi
 # Notify=healthy: the start returns once the API is healthy, migrations
 # included.
 timed "api start (migrations)" systemctl start "$(unit api)"

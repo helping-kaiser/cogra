@@ -60,6 +60,15 @@ unit() { printf '%s-%s.service' "$P" "$1"; }
 ctr() { printf '%s-%s' "$P" "$1"; }
 deployed_image() { printf 'localhost/cogra-%s:deployed-%s' "$1" "$COGRA_INSTANCE"; }
 
+# A restored instance stays stopped until the operator has checked it and
+# starts it (deploy.sh). A stop alone does not keep it so: the units start
+# at every boot (the host reboots by itself after an OS update), and
+# starting the proxy starts web and API (Wants=). Masked, they cannot be
+# started by anything (systemctl(1), "mask"); --now stops what runs.
+hold_instance() { systemctl mask --now "$(unit web)" "$(unit ranker)" "$(unit api)"; }
+release_instance() { systemctl unmask "$(unit api)" "$(unit ranker)" "$(unit web)"; }
+instance_held() { [ "$(systemctl is-enabled "$(unit api)" 2>/dev/null || true)" = masked ]; }
+
 # What every helper container a script starts shares with the units: the
 # service account's subordinate range (SubUIDMap=/SubGIDMap=) and the
 # instance's slice, so neither the account boundary nor the resource

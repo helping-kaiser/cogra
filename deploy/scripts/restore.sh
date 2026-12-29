@@ -108,6 +108,10 @@ to_mapped_root "$work"
 # changed), exchanging (the server knows whether it was committed),
 # replaced (the database is), finished.
 phase=checking
+# Held already: an earlier restore's data waits for the operator, so a
+# failure of this one leaves it held.
+was_held=no
+if instance_held; then was_held=yes; fi
 production_failed() {
   local side=1
   # The server knows whether the exchange was committed; a psql that failed
@@ -128,6 +132,11 @@ production_failed() {
     return
   fi
   drop_side || log "the side database could not be removed; the next restore removes it"
+  if [ "$was_held" = yes ]; then
+    log "the database and media of $COGRA_INSTANCE are as the earlier restore left them; its api, web and ranker stay stopped until deploy.sh --rollback-to starts them"
+    return
+  fi
+  if [ "$phase" = exchanging ]; then release_instance; fi
   log "the live database and media of $COGRA_INSTANCE were not changed; its api, web and ranker are stopped. To go on without the restore: systemctl start $(unit api) $(unit ranker) $(unit web)"
 }
 cleanup() {
@@ -216,6 +225,7 @@ if [ "$mode" = production ]; then
   log "$snapshot's database is loaded: $migrations migrations"
 
   phase=exchanging
+  hold_instance
   # shellcheck disable=SC2317 # called through timed
   exchange() {
     # One transaction, so there is no moment with no live database, however

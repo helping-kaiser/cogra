@@ -874,9 +874,10 @@ this order:
 3. fetch the snapshot and load its dump into a side database,
    `<database>_restore_new`; a dump that does not load, or holds no
    applied migration, ends the restore here;
-4. end whatever is still connected to the live database, naming it in
-   the log, and exchange the two databases by renaming both in one
-   transaction;
+4. mask the three units, so nothing but the operator's own command
+   starts them on the restored data; end whatever is still connected to
+   the live database, naming it in the log, and exchange the two
+   databases by renaming both in one transaction;
 5. drop the replaced database, `<database>_restore_old`: no copy of it
    is kept;
 6. mirror the snapshot's buckets into the stores.
@@ -920,7 +921,9 @@ echo "UPDATE auth_account_deletions SET cancelled_at = now() WHERE user_id = '<a
 ```
 
 The restore's last line is the start:
-`deploy.sh --rollback-to <commit>`, without `--restore`.
+`deploy.sh --rollback-to <commit>`, without `--restore`. Until then the
+three units are masked, so neither a reboot nor a start of the proxy
+starts them, and `deploy.sh <commit>` refuses.
 
 ## Release publish
 
