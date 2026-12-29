@@ -5,6 +5,7 @@
 
 import { act as run, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { useReducer } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
@@ -337,6 +338,31 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
       const lands = page === REQUEST ? mailRoute(false) : "/settings?done=deletionCanceled";
       expect(nav.router.push).toHaveBeenCalledWith(lands);
     }
+  });
+
+  it("signoutconfirm_md_79_is_not_sent_with_the_second_account_s_where_the_page_alone_is_drawn_again", async () => {
+    const { sentAs, handler } = recorded(page.operation);
+    server.use(handler);
+    let drawAgain = () => {};
+    /** Draws the page again and nothing above it, as a tick of its own box does. */
+    function Redrawn() {
+      const [, again] = useReducer((count: number) => count + 1, 0);
+      drawAgain = again;
+      return page.draw();
+    }
+    const { store } = await open({ ...page, draw: () => <Redrawn /> });
+    // The second account signs in here, and its standing is read.
+    run(() => store.save(session(SECOND)));
+    await settled();
+    // The first is stored again, unheard: the page finds it, the shell does not.
+    writeFromAnotherTab(FIRST);
+    run(() => drawAgain());
+    expect(store.accessToken()).toBe(tokenOf(SECOND));
+    fireEvent.click(screen.getByTestId(page.commit));
+    await settled();
+    expect(sentAs).toEqual([]);
+    expect(screen.getByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
+    movesNowhere();
   });
 
   it("goes_out_with_the_presser_s_own", async () => {
