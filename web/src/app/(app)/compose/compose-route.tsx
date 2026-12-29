@@ -10,11 +10,12 @@
 //
 // THE DOOR IS THE TAB'S OWN ACCOUNT'S (`useTabOpener`). Another tab's change of
 // account is read anew by every tab, and is this tab's only once its reader
-// comes back to it (SignOutConfirm.md:75, :77): an edit that stands is not taken down for the
-// reading, since it keeps no draft to come back from. An answer counts only
-// where it was settled for the opener; another account's moves nothing and is
-// told to nobody, and still stands as the opener comes back, until its own is
-// read. The wizard does go: what was written stands in its own account's draft.
+// comes back to it (SignOutConfirm.md:75, :77): an edit that stands is not
+// taken down for the reading, since it keeps no draft to come back from. An
+// answer counts only where it was settled for the opener; another account's
+// moves nothing and is told to nobody, and still stands as the opener comes
+// back, until its own is read. The wizard does go: what was written stands in
+// its own account's draft.
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
