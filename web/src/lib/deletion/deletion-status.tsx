@@ -34,7 +34,17 @@
 // deadline for any other reason lands here too.
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -74,6 +84,8 @@ export type AccountDeletionStatus = {
   setDeletion(deletion: AccountDeletion | null): void;
   /** Calls the presser's deletion off; on success the band and the row clear everywhere. */
   cancel(press: ActPress): Promise<Outcome<true>>;
+  /** Where each account's Cancel on the band stands. */
+  readonly bandCancels: BandCancels;
   /** Says one line in the shell's snackbar, over whatever surface stands. */
   announce(message: string): void;
   /**
@@ -86,6 +98,46 @@ export type AccountDeletionStatus = {
   /** True from `leaveDeleted` until the bare view is reached. */
   readonly leaving: boolean;
 };
+
+type BandCancel = "waiting" | "failed";
+
+/**
+ * THE BAND'S CANCEL, ONE FOR EACH ACCOUNT (SignOutConfirm.md:41): its wait and
+ * its fault show under the account that pressed alone, and are there again when
+ * that one returns, though the band stood down meanwhile. The provider keeps
+ * them, and only a band renders on them: a render of the provider under an
+ * account this tab has not heard of yet would read that one's standing with the
+ * token of the last (`setDeletion`).
+ */
+type BandCancels = {
+  subscribe(listener: () => void): () => void;
+  of(account: string | null): BandCancel | null;
+  set(account: string | null, stands: BandCancel | null): void;
+  /** The deletion that Cancel was about no longer stands. */
+  forgetFault(account: string | null): void;
+};
+
+function createBandCancels(): BandCancels {
+  const cancels = new Map<string | null, BandCancel>();
+  const listeners = new Set<() => void>();
+  const of = (account: string | null) => cancels.get(account) ?? null;
+  const set = (account: string | null, stands: BandCancel | null) => {
+    if (stands === null) cancels.delete(account);
+    else cancels.set(account, stands);
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    of,
+    set,
+    forgetFault(account) {
+      if (of(account) === "failed") set(account, null);
+    },
+  };
+}
 
 const StatusContext = createContext<AccountDeletionStatus | null>(null);
 
@@ -107,6 +159,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   /** The account on its way out, null while none is. */
   const [leaver, setLeaver] = useState<{ readonly account: string | null } | null>(null);
   const leaving = leaver !== null;
+  const [bandCancels] = useState(createBandCancels);
   /** The latest write wins: a read that left before a mutation answered must not undo it. */
   const generation = useRef(0);
 
@@ -122,11 +175,12 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     const reading = account;
     const outcome = await guard.run(() => fetchDeletionStanding(client));
     if (outcome.kind === "success" && asked === generation.current) {
+      if (outcome.value.deletion === null) bandCancels.forgetFault(reading);
       setRead({ account: reading, standing: outcome.value });
       setNow(Date.now());
     }
     return outcome;
-  }, [phase, account, client, guard]);
+  }, [phase, account, client, guard, bandCancels]);
 
   useEffect(() => {
     if (phase !== "signedIn") return;
@@ -186,6 +240,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       const stored = tokens.activeAccountId();
       if (stored !== null && stored !== account) return;
       if (stored === account) generation.current += 1;
+      if (deletion === null) bandCancels.forgetFault(account);
       setRead((current) =>
         current === null || current.account !== account
           ? current
@@ -193,7 +248,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       );
       setNow(Date.now());
     },
-    [account, tokens],
+    [account, tokens, bandCancels],
   );
 
   const cancel = useCallback(
@@ -252,8 +307,8 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   }, [leaving, phase, router]);
 
   const value = useMemo<AccountDeletionStatus>(
-    () => ({ standing, now, refresh, setDeletion, cancel, announce, leaveDeleted, leaving }),
-    [standing, now, refresh, setDeletion, cancel, announce, leaveDeleted, leaving],
+    () => ({ standing, now, refresh, setDeletion, cancel, bandCancels, announce, leaveDeleted, leaving }),
+    [standing, now, refresh, setDeletion, cancel, bandCancels, announce, leaveDeleted, leaving],
   );
 
   return (
@@ -310,11 +365,7 @@ export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; ble
   return <StandingBand status={status} deletion={deletion} node={node} bleed={bleed} />;
 }
 
-/**
- * The band while it stands. Its Cancel's own state goes with it: an account's
- * standing is null for any other until that one's is read, so the next
- * account's band never opens on this one's failed Cancel.
- */
+/** The band while it stands, with its own account's Cancel. */
 function StandingBand({
   status,
   deletion,
@@ -327,17 +378,17 @@ function StandingBand({
   bleed: boolean;
 }) {
   const pressed = useActPress();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const account = useActiveAccountId();
+  const { bandCancels } = status;
+  const read = () => bandCancels.of(account);
+  const stands = useSyncExternalStore(bandCancels.subscribe, read, read);
 
   const onCancel = async () => {
-    if (busy) return;
     const press = pressed();
-    if (press === null) return;
-    setBusy(true);
+    if (press === null || bandCancels.of(press.by) === "waiting") return;
+    bandCancels.set(press.by, "waiting");
     const outcome = await status.cancel(press);
-    setBusy(false);
-    setFailed(outcome.kind !== "success");
+    bandCancels.set(press.by, outcome.kind === "success" ? null : "failed");
     // The answer is the account's that pressed; whoever is here now hears nothing of it.
     if (outcome.kind === "success" && press.mine()) status.announce(CANCELED);
   };
@@ -345,8 +396,8 @@ function StandingBand({
   return (
     <DeletionBand
       line={bandLine(deletion, status.now)}
-      busy={busy}
-      failed={failed}
+      busy={stands === "waiting"}
+      failed={stands === "failed"}
       onCancel={() => void onCancel()}
       node={node}
       className={bleed ? "-mx-6" : undefined}
