@@ -28,8 +28,9 @@
 //! reads the account's full handle from standard input before it does it;
 //! an input that ends, or gives no answer in time, deletes nothing.
 //!
-//! `cancel-deletion` is the holder's own `cancelAccountDeletion`: the same
-//! store function, refused where the write gate refuses the holder.
+//! `cancel-deletion` ends what the holder's own `cancelAccountDeletion`
+//! ends, and is refused under a freeze as the holder is. It asks for the
+//! account's full handle as `delete` does.
 //!
 //! `show` takes no handle as an argument. A command line stays in the
 //! shell's history and the host's logs; an answer typed at a question does
@@ -40,11 +41,10 @@
 
 use anyhow::{Context, bail};
 use api::operator_cli::{self, ANSWER_WAIT, answer};
-use api::write_gate;
 use common::l1::census::Family;
 use postgres_store::PgPool;
 use postgres_store::auth::{self as store, ActorIdentity};
-use postgres_store::deletion::{self, ExecutedDeletion, PlatformRefusal};
+use postgres_store::deletion::{self, ExecutedDeletion, OperatorCancel, PlatformRefusal};
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
 use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
@@ -261,42 +261,60 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
     bail!("nothing changed: {line}")
 }
 
-/// Carries out `cancel-deletion`. With nothing pending it changes nothing,
-/// which is no error; a deletion that was carried out is past cancelling,
-/// which is one. That is asked last, so a deletion the server claimed
-/// meanwhile is seen, and before the freeze, which an account CoGra deleted
-/// keeps for a while.
-async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
-    let frozen = write_gate::standing_refusal(pool, user).await?.is_some();
-    let due = store::confirmed_account_deletion(pool, user)
-        .await?
-        .and_then(|d| d.scheduled_for);
-    if !frozen && store::cancel_account_deletion(pool, user).await? {
-        match due {
-            Some(at) => println!(
-                "cancelled: the deletion its holder confirmed, due {}",
-                at.to_rfc3339()
-            ),
-            None => println!("cancelled: the deletion its holder requested and had not confirmed"),
-        }
-        println!("Its mailed link no longer works. The holder is not told by CoGra.");
+/// Carries out `cancel-deletion`: refuses, or says what is pending, asks
+/// for the full handle, and only then ends it. What stands is asked again
+/// at the cancel, under the account lock, so what changed while the
+/// operator read is seen, and the last line says what was ended.
+async fn cancel_deletion(pool: &PgPool, account: &ActorIdentity) -> anyhow::Result<()> {
+    let Some(pending) = pending_line(&deletion::operator_cancel(pool, account.id).await?)? else {
         return Ok(());
+    };
+    println!("pending: {pending}");
+    println!(
+        "This ends it: the account stays, and the mailed link no longer works. The holder is not \
+         told by CoGra."
+    );
+    println!(
+        "Type the account's full handle to cancel the deletion of {} ({}), within {} minutes:",
+        account.handle,
+        account.id,
+        ANSWER_WAIT.as_secs() / 60
+    );
+    let typed = answer(std::io::stdin(), ANSWER_WAIT).await?;
+    if plain(&typed) != account.handle {
+        bail!("nothing changed: that is not the account's handle");
     }
-    if let Some(deletion) = deletion::executed(pool, user).await? {
-        bail!(
+    if let Some(ended) = pending_line(&deletion::cancel_for_operator(pool, account.id).await?)? {
+        println!("cancelled: {ended}");
+    }
+    Ok(())
+}
+
+/// The pending deletion in words. None when there is none, which is said
+/// and is no error; a deleted or frozen account is one.
+fn pending_line(found: &OperatorCancel) -> anyhow::Result<Option<String>> {
+    match found {
+        OperatorCancel::Confirmed { due } => Ok(Some(format!(
+            "the deletion its holder confirmed, due {}",
+            due.to_rfc3339()
+        ))),
+        OperatorCancel::Requested => Ok(Some(
+            "the deletion its holder requested and had not confirmed".to_string(),
+        )),
+        OperatorCancel::NothingPending => {
+            println!("unchanged: no deletion is pending");
+            Ok(None)
+        }
+        OperatorCancel::Deleted(deletion) => bail!(
             "nothing changed: already deleted {}",
-            deletion_line(&deletion)
-        );
-    }
-    if frozen {
-        bail!(
+            deletion_line(deletion)
+        ),
+        OperatorCancel::Frozen(freeze) => bail!(
             "nothing changed: {}. While a freeze stands the holder cannot cancel the deletion, \
              and neither can this command",
-            since(freeze::standing(pool, user).await?)
-        );
+            since(Some(*freeze))
+        ),
     }
-    println!("unchanged: no deletion is pending");
-    Ok(())
 }
 
 /// The handle `show` was not given.
@@ -345,7 +363,7 @@ async fn main() -> anyhow::Result<()> {
             Outcome::NoAccount => bail!("no account with a login: a deleted one is not frozen"),
         },
         Command::Delete(cause) => return delete(&pool, &account, cause).await,
-        Command::CancelDeletion => return cancel_deletion(&pool, account.id).await,
+        Command::CancelDeletion => return cancel_deletion(&pool, &account).await,
         Command::Show => {
             println!("now: {}", since(freeze::standing(&pool, account.id).await?));
             for f in freeze::history(&pool, account.id).await? {
