@@ -283,7 +283,7 @@ if [ "$mode" = production ]; then
   # Everything the restore needs up, before anything is changed.
   for c in "$(ctr postgres)" "$(ctr media)" "$(ctr media-held)"; do
     [ "$(podman container inspect --format '{{.State.Running}}' "$c" 2>/dev/null)" = true ] \
-      || die "$c is not running: start $c.service first; nothing was changed"
+      || die "$c is not running: first systemctl start $P-postgres $P-media-init $P-media-held-init (a new media store is never healthy without its init); nothing was changed"
   done
   # What a cut-off restore loaded is a copy of a snapshot that never
   # served, and goes. What one replaced stays, for the operator to drop.

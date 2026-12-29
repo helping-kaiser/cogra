@@ -209,7 +209,7 @@ require_store() {
     [ "$kind" = directory ] \
       || die "the backup store's folder $dir is not there. If it held backups, find it first; install.sh makes an empty one"
     { [ "$owner" = "$want" ] && [ $((8#$mode & 077)) -eq 0 ]; } \
-      || die "the backup store's folder $dir belongs to uid $owner with mode $mode, not to uid $want with mode 700: find out who changed it, then install.sh sets it right"
+      || die "the backup store's folder $dir belongs to uid $owner with mode $mode, not to uid $want with mode 700: find out who changed it, then install.sh sets the folder right, not the files in it; after a spare was unpacked there: chown -R $MAPPED_UID:$MAPPED_GID $BACKUP_STORE && chmod -R go= $BACKUP_STORE"
   done
 }
 

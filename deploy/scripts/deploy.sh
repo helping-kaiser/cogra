@@ -157,7 +157,7 @@ timed "postgres up" systemctl start "$(unit postgres)"
 if [ -z "$restore_snapshot" ]; then
   actors=$(genesis_actors) || die "cannot read the actors table from $(ctr postgres)"
   [ "$actors" -eq 3 ] \
-    || die "$COGRA_INSTANCE is not bootstrapped ($actors of 3 system actors): run $COGRA_LIB/bootstrap.sh $hash first (over ssh -t), then this deploy. Starting the API before the bootstrap would leave a database the bootstrap can no longer use."
+    || die "$COGRA_INSTANCE is not bootstrapped ($actors of 3 system actors): run $COGRA_LIB/bootstrap.sh $hash first (over ssh -t), then this deploy; an instance that comes back from a backup needs restore.sh production instead (deployment.md \"Back from a spare\"), never the bootstrap. Starting the API before the bootstrap would leave a database the bootstrap can no longer use."
 fi
 expected=$(migrations_in "localhost/cogra-api:$hash") || die "cannot count the migrations localhost/cogra-api:$hash carries"
 # A database ahead of the image refuses the binary at start (sqlx finds an
