@@ -1370,9 +1370,9 @@ a quick answer never flashes a word.
   the Handle row after `Close`, the dialog's and the hidden-accounts
   row's own words. **Drawn** on `Settings`' `handle` chip.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
-  wait and failure after `Close`, under the removed post's or comment's
-  words; on a card, in its row-line slot under the action row (jakob
-  2026-12-04, question 19 (a); a comment card's, 2026-12-07, point 5 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  wait and failure after `Close`, in the row-line slot under the action row
+  of the post's or the comment's card (jakob 2026-12-04, questions 18 and 19
+  (a); a comment card's, 2026-12-07, point 5 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s,
   `RemoveConfirm`'s and `CommentRemoveConfirm`'s `closedRemoving` and
