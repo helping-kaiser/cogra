@@ -628,6 +628,18 @@ default `ERROR`); it carries placeholders, because the statements pass their
 values as bind parameters, and bind values stay out of the log
 (`log_parameter_max_length_on_error`, default `0`).
 
+Two more records on the host keep what an operator typed, both bounded by
+size, not by time: a shell's history keeps the last 1000 commands
+([`deploy/host/history-cogra.sh`](../../deploy/host/history-cogra.sh)),
+and the audit log five files of 8 MB, the oldest deleted first
+(`max_log_file`, `num_logs` and `max_log_file_action` in
+`/etc/audit/auditd.conf`). These are the distribution's own figures. The
+administrator sets them all the same
+([deploy/README.md](../../deploy/README.md)), because the privacy policy
+states them: an OS update replaces a file in `/etc` that was never
+changed, and `auditd.conf` takes no drop-in, so its pinned lines carry a
+comment that makes the file a changed one.
+
 The proxy writes no access log: no site in
 [`deploy/proxy/Caddyfile`](../../deploy/proxy/Caddyfile) has a `log`
 directive. It writes about a request on its own in two cases: the error
@@ -1123,7 +1135,7 @@ budget, written into [Budgets](#budgets).
 | # | Step | Done when |
 |---|---|---|
 | B-1 | The host (D-1): Fedora CoreOS; per instance a service account with one subordinate range, a slice, and a data filesystem at its data root, owned by the account | ssh as the administrator works with a key; `podman --version` is 6.2.x |
-| B-2 | ssh key-only, time sync; the host firewall: `deploy/host/nftables.conf` as `/etc/sysconfig/nftables.conf`, `nftables-own-table.conf` as a drop-in of `nftables.service`, then a reload | `nft list tables` shows `inet host`; an external scan shows 22 only |
+| B-2 | ssh key-only, time sync; the host firewall: `deploy/host/nftables.conf` as `/etc/sysconfig/nftables.conf`, `nftables-own-table.conf` as a drop-in of `nftables.service`, then a reload; the limits of the shell history and the audit log ([Logs](#logs)) | `nft list tables` shows `inet host`; an external scan shows 22 only; a new login shell's `echo $HISTSIZE $HISTFILESIZE` prints `1000 1000` |
 | B-3 | Each data filesystem wanted, not required, by `local-fs.target`; each instance's address on the host's interface | `systemctl show local-fs.target -p Wants` lists the data mounts; `ip -6 addr` shows both addresses |
 | B-4 | DNS (D-2): an `AAAA` record per instance on its address; mail DNS per D-3 (SPF, DKIM, DMARC) | `dig` resolves from outside |
 | B-5 | The instance file into `/etc/cogra/<i>/instance.env`; `install.sh <i>` from the carried tree; fill the env files; `secret.sh --generate-missing`, then `smtp-url` and `genesis-password` | `install.sh` warns of nothing; `podman secret ls` lists the instance's secrets |

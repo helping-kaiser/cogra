@@ -25,6 +25,7 @@ the 12-hex commit tag of the images.
 | `scripts/` | `/usr/local/libexec/cogra/<i>/` | install, secrets, bootstrap, deploy, backup, restore, downloads, alerts |
 | `systemd/` | `/etc/systemd/system/cogra-<i>-*` | the backup, restore-drill, disk-watch, log-alert and media-cleanup timers; the stores' provisioning; the data check; the drill's cleanup at boot; the alert hook |
 | `host/journald-cogra.conf` | `/etc/systemd/journald.conf.d/cogra.conf` | the journal's retention and size cap, one for the host |
+| `host/history-cogra.sh` | `/etc/profile.d/cogra-history.sh`, by the administrator | how many typed commands a shell's history keeps |
 | `host/nftables.conf` | `/etc/sysconfig/nftables.conf`, by the administrator | the host firewall, beside podman's tables |
 | `host/nftables-own-table.conf` | `/etc/systemd/system/nftables.service.d/10-own-table.conf`, by the administrator | a reload or stop of `nftables.service` touches only the host's table |
 
@@ -49,6 +50,12 @@ sudo install -d /etc/systemd/system/nftables.service.d
 sudo install -m 0644 ~/cogra-<c>/deploy/host/nftables-own-table.conf /etc/systemd/system/nftables.service.d/10-own-table.conf
 sudo restorecon -R /etc/sysconfig/nftables.conf /etc/systemd/system/nftables.service.d
 sudo systemctl daemon-reload && sudo systemctl reload nftables
+sudo install -m 0644 ~/cogra-<c>/deploy/host/history-cogra.sh /etc/profile.d/cogra-history.sh
+sudo sed -i -e '1{/^# CoGra/!s/^/# CoGra pins the three limits of the log files (deployment.md "Logs").\n/}' \
+  -e 's/^max_log_file = .*/max_log_file = 8/' -e 's/^num_logs = .*/num_logs = 5/' \
+  -e 's/^max_log_file_action = .*/max_log_file_action = ROTATE/' /etc/audit/auditd.conf
+sudo restorecon /etc/profile.d/cogra-history.sh /etc/audit/auditd.conf
+sudo auditctl --signal reload
 sudo systemctl disable var-srv-prod.mount var-srv-test.mount              # the data filesystems: wanted,
 sudo systemctl add-wants local-fs.target var-srv-prod.mount var-srv-test.mount  # never required
 sudo podman pull docker.io/library/postgres:19-alpine docker.io/dxflrs/garage:v2.6.0 \
