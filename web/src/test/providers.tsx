@@ -62,7 +62,7 @@ export function renderWithProviders(
     stanceData?: StanceData;
   } = {},
 ) {
-  if (reader !== undefined) settleReaderState(reader);
+  if (reader !== undefined) settleReaderState(reader, store.activeAccountId());
   // The same chain the browser builds, over the injected store: which reads
   // carry the viewer's token — and whether they wait for the session to
   // settle before they go at all — is part of what a surface does.

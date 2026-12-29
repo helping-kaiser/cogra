@@ -31,9 +31,10 @@ import {
 } from "@/lib/deletion/deletion-status";
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import { watchFreeze } from "@/lib/session/account-freeze";
-import { readerState } from "@/lib/session/reader-state";
+import { readerState, settleReaderState } from "@/lib/session/reader-state";
 import { tokenStore } from "@/lib/session/token-store";
 import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
+import { accountRead } from "@/test/account-read";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
@@ -613,10 +614,13 @@ describe("the other account is an applicant", () => {
 // came to stand while another one was active is the tab's own too.
 describe("a form that comes to stand while another account is active", () => {
   /** A's tab, its form opened only once B is active; nobody has come back to the tab yet. */
-  async function openWhileAway({ path, query, page }: Pick<Form, "path" | "query" | "page">) {
+  async function openWhileAway(
+    { path, query, page }: Pick<Form, "path" | "query" | "page">,
+    writeSigner = fakeWriteSigner(),
+  ) {
     pressed.mockReset();
     arrive("/feed");
-    renderWithProviders(<App path={path}>{page()}</App>, { store: tokenStore, writeSigner: fakeWriteSigner() });
+    renderWithProviders(<App path={path}>{page()}</App>, { store: tokenStore, writeSigner });
     await screen.findByTestId("elsewhere");
     switchInAnotherTab(B);
     arrive(addressOf({ path, query }));
@@ -694,11 +698,170 @@ describe("a form that comes to stand while another account is active", () => {
         return HttpResponse.json({ data: { me: { __typename: "User", id: active(), landing } } });
       }),
     );
-    await openWhileAway(PROFILE);
+    await openWhileAway({
+      ...PROFILE,
+      page: () => (
+        <>
+          <AccountPreferencesSync />
+          {PROFILE.page()}
+        </>
+      ),
+    });
     expect(asked).toEqual([]);
     switchInAnotherTab(A);
     expect(await screen.findByTestId("profileEdit.settling.line")).toBeInTheDocument();
     expect(new Set(asked)).toEqual(new Set([A]));
+  });
+
+  // The key asked after is the tab's own account's, never that of whoever was
+  // active as the form came to stand.
+  it.each([
+    ["has_no_key_here", (account: string | null) => account === A],
+    ["has_a_key_here_too", () => true],
+  ])("a_profiles_edit_signs_with_the_tabs_own_key_where_the_other_account_%s", async (_how, keyOf) => {
+    const me = accountRead(() => "MEMBER");
+    const asked: (string | null)[] = [];
+    const write = { id: "w1", family: "REGISTRATION", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 };
+    server.use(
+      me.handler,
+      ownProfile(asked),
+      gqlLink.mutation("PrepareProfileUpdate", () =>
+        HttpResponse.json({
+          data: {
+            prepareProfileUpdate: {
+              __typename: "PreparePayload",
+              writes: [{ __typename: "PreparedWrite", ...write }],
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner();
+    const store = fakeIdentityStore({ keyOf });
+    await openWhileAway({ path: PROFILE.path, page: () => <ProfileEditScreen store={store} /> }, signer);
+    // What it shows while it waits.
+    expect(screen.getByTestId("profile-edit-loading")).toHaveTextContent("Loading…");
+    expect(asked).toEqual([]);
+    expect(me.asked).toEqual([]);
+    switchInAnotherTab(A);
+    await screen.findByTestId("profileEdit.name.input");
+    type("profileEdit.name.input", "Named by the tab's own");
+    press(screen.getByTestId("profileEdit.save"));
+    press(await screen.findByTestId("profile-edit-seal-sign"));
+    await settle();
+    expect(screen.queryByTestId("profile-edit-seal-key-absent")).toBeNull();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(new Set(me.asked)).toEqual(new Set([A]));
+  });
+});
+
+// SignOutConfirm.md:75, the plain case beside the ones above.
+it("a_profiles_edit_that_stood_in_its_own_turn_is_never_taken_down_by_a_switch", async () => {
+  const form = FORMS.find((one) => one.name === "the profile's edit")!;
+  await open(form);
+  const field = screen.getByTestId("profileEdit.name.input");
+  switchInAnotherTab(B);
+  await settle();
+  expect(screen.getByTestId("profileEdit.name.input")).toBe(field);
+  form.stands();
+  switchInAnotherTab(A);
+  await settle();
+  expect(screen.getByTestId("profileEdit.name.input")).toBe(field);
+  form.stands();
+});
+
+// Profile.md:131: the hold is the reader's own last change's, "never at whether
+// their Registration has landed". An applicant's profile reads PENDING until
+// then, and may say so before the account's own state is read.
+describe("where the profile stands, answered before the account's own state is read", () => {
+  const EDIT = FORMS.find((one) => one.name === "the profile's edit")!;
+  const standing = { state: "LANDED", asked: 0 };
+  /** A's profile edit opened over the app's one account read, a name typed. */
+  async function openOver(me: ReturnType<typeof accountRead>, before: () => Promise<void> = async () => {}) {
+    standing.state = "LANDED";
+    standing.asked = 0;
+    server.use(
+      me.handler,
+      gqlLink.query("MyProfileStanding", () => {
+        standing.asked += 1;
+        const landing = { __typename: "Landing", state: standing.state };
+        return HttpResponse.json({ data: { me: { __typename: "User", id: active(), landing } } });
+      }),
+    );
+    arrive("/feed");
+    renderWithProviders(
+      <>
+        <AccountPreferencesSync />
+        <App path={EDIT.path}>{EDIT.page()}</App>
+      </>,
+      { store: tokenStore, writeSigner: fakeWriteSigner() },
+    );
+    await screen.findByTestId("elsewhere");
+    await before();
+    arrive(EDIT.path);
+    await EDIT.fill();
+  }
+  const readFor = (account: string, state: string) =>
+    waitFor(() => expect(readerState()).toEqual({ settled: true, account, accountState: state }));
+  /** Another tab to B and back to A, whose own state is read only after everything else was answered. */
+  async function awayAndBackReadLate(me: ReturnType<typeof accountRead>, state: "APPLICANT" | "MEMBER") {
+    switchInAnotherTab(B);
+    await readFor(B, "MEMBER");
+    await settle();
+    me.hold();
+    standing.state = "PENDING";
+    switchInAnotherTab(A);
+    await settle(120);
+    act(() => me.answer());
+    await readFor(A, state);
+    await settle();
+  }
+  const notHeld = () => {
+    expect(screen.queryByTestId("profileEdit.settling.line")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+    EDIT.stands();
+  };
+
+  it("never_holds_an_applicants_edit_once_its_account_is_back", async () => {
+    const me = accountRead((account) => (account === A ? "APPLICANT" : "MEMBER"));
+    await openOver(me, () => readFor(A, "APPLICANT"));
+    await awayAndBackReadLate(me, "APPLICANT");
+    notHeld();
+  });
+
+  it("never_holds_an_applicants_edit_opened_by_its_address", async () => {
+    const me = accountRead(() => "APPLICANT");
+    me.hold();
+    await openOver(me, async () => void (standing.state = "PENDING"));
+    await settle();
+    act(() => me.answer());
+    await readFor(A, "APPLICANT");
+    await settle();
+    notHeld();
+  });
+
+  // No answer says neither that the reader is a member nor an applicant.
+  it("never_holds_an_edit_whose_account_was_not_read", async () => {
+    const me = accountRead(() => "APPLICANT");
+    await openOver(me, async () => {
+      standing.state = "PENDING";
+      await readFor(A, "APPLICANT");
+      act(() => settleReaderState(null, A));
+    });
+    await settle();
+    notHeld();
+  });
+
+  it("holds_a_members_edit_whose_change_is_settling_once_its_account_is_back", async () => {
+    const me = accountRead(() => "MEMBER");
+    await openOver(me, () => readFor(A, "MEMBER"));
+    await waitFor(() => expect(standing.asked).toBe(1));
+    notHeld();
+    await awayAndBackReadLate(me, "MEMBER");
+    expect(await screen.findByTestId("profileEdit.settling.line")).toBeInTheDocument();
+    expect(screen.getByTestId("profileEdit.save")).toBeDisabled();
+    EDIT.stands();
   });
 });
 

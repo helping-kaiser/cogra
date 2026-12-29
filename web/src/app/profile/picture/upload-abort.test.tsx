@@ -17,11 +17,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountFrozenGate } from "@/app/account-frozen-gate";
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
+import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import type { IdentityStore } from "@/lib/identity/store";
 import { holdPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { resetSignedProfileForTests } from "@/lib/profile/signed-profile";
+import { readerState } from "@/lib/session/reader-state";
 import { createTokenStore, tokenStore } from "@/lib/session/token-store";
+import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
+import { accountRead } from "@/test/account-read";
 import { FakeXhr } from "@/test/fake-xhr";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -471,46 +475,157 @@ describe("the account changes while the picture's flow stands open", () => {
     await neverSent(named, signer);
   });
 
-  // SignOutConfirm.md:75: the picture is the tab's own account's, whichever was
-  // active as its page came to stand.
-  it("a_flow_opened_while_another_account_is_active_signs_as_the_tabs_own_once_it_is_back", async () => {
-    installEncoder();
-    const named: unknown[] = [];
-    const answers = { up: true };
-    const profile = activeProfile(answers);
-    server.use(profile.handler, preparing(named), refreshing().handler);
-    const identity = fakeIdentityStore({ keyOnDevice: true });
+  const arrive = (path: string) =>
+    act(() => {
+      place.path = path;
+      place.listeners.forEach((listener) => listener());
+    });
+  /** The tab on the profile, u1's, the app's gate and its one account read in front. */
+  function openTab(identity: IdentityStore, read: "read" | "unread" = "unread") {
     const signer = fakeWriteSigner();
     function Tab() {
       const at = usePathname();
       return <AccountFrozenGate>{at === "/profile/picture" && <AvatarFlowScreen store={identity} />}</AccountFrozenGate>;
     }
-    const arrive = (path: string) =>
-      act(() => {
-        place.path = path;
-        place.listeners.forEach((listener) => listener());
-      });
     arrive("/profile");
-    renderWithProviders(<Tab />, { store: tokenStore, writeSigner: signer });
-    await settle();
-    act(() => becomes("u2"));
-    // Picked in a file dialog that stood over the change: an earlier pick is let go by it.
+    renderWithProviders(
+      <>
+        {read === "read" && <AccountPreferencesSync />}
+        <Tab />
+      </>,
+      { store: tokenStore, writeSigner: signer },
+    );
+    return signer;
+  }
+  /** The badge's pick, made in a file dialog, and the flow it opens. */
+  const pickAndArrive = () => {
     holdPicture(new File([new Uint8Array([1, 2, 3])], "face.jpg", { type: "image/jpeg" }));
     arrive("/profile/picture");
-    await screen.findByTestId("avatarCrop.next");
+  };
+
+  // SignOutConfirm.md:75: the picture is the tab's own account's, whichever was
+  // active as its page came to stand, and so is the key asked after.
+  it.each([
+    ["has_no_key_here", (account: string | null) => account === "u1"],
+    ["has_a_key_here_too", () => true],
+  ])("a_flow_opened_while_another_account_that_%s_is_active_signs_as_the_tabs_own_once_it_is_back", async (_how, keyOf) => {
+    installEncoder();
+    const named: unknown[] = [];
+    const answers = { up: true };
+    const profile = activeProfile(answers);
+    const me = accountRead(() => "MEMBER");
+    server.use(profile.handler, preparing(named), refreshing().handler, me.handler);
+    const signer = openTab(fakeIdentityStore({ keyOf }));
+    await settle();
+    act(() => becomes("u2"));
+    // The dialog stood over the change: an earlier pick is let go by it.
+    pickAndArrive();
     await settle();
     expect(profile.reads.count).toBe(0);
+    expect(me.asked).toEqual([]);
     act(() => becomes("u1"));
     await waitFor(() => expect(profile.reads.count).toBe(1));
     await next();
     (await upload(0)).answer(200, uploaded("m-9"));
     await waitFor(() => expect(gate()).toBeNull());
     sign();
+    await settle();
+    expect(screen.queryByTestId("avatar-seal-key-absent")).toBeNull();
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     expect(named).toEqual(["m-9"]);
     const expected = JSON.stringify(vi.mocked(signer.sign).mock.calls[0]![1]);
     expect(expected).toContain('"u1"');
     expect(expected).not.toContain('"u2"');
+    expect(new Set(me.asked)).toEqual(new Set(["u1"]));
+  });
+
+  // The plain case: what stood in its own turn is never taken down by a switch.
+  it("a_flow_that_stood_in_its_own_turn_stands_as_framed_across_a_switch_and_back", async () => {
+    installEncoder();
+    server.use(activeProfile({ up: true }).handler, refreshing().handler);
+    openTab(fakeIdentityStore({ keyOnDevice: true }));
+    pickAndArrive();
+    await next();
+    await upload(0);
+    const seal = screen.getByTestId("avatar-seal");
+    act(() => becomes("u2"));
+    await settle();
+    expect(screen.getByTestId("avatar-seal")).toBe(seal);
+    act(() => becomes("u1"));
+    await settle();
+    expect(screen.getByTestId("avatar-seal")).toBe(seal);
+    expect(FakeXhr.made).toHaveLength(1);
+  });
+
+  // Profile.md:131: the hold looks "never at whether their Registration has
+  // landed". An applicant's profile reads PENDING until then, and may say so
+  // before the account's own state is read.
+  describe("where the profile stands, answered before the account's own state is read", () => {
+    const standing = { state: "LANDED", asked: 0 };
+    const answersStanding = () => {
+      standing.state = "LANDED";
+      standing.asked = 0;
+      return gqlLink.query("MyProfileStanding", () => {
+        standing.asked += 1;
+        const landing = { __typename: "Landing", state: standing.state };
+        return HttpResponse.json({ data: { me: { __typename: "User", id: tokenStore.activeAccountId(), landing } } });
+      });
+    };
+    const readFor = (account: string, state: string) =>
+      waitFor(() => expect(readerState()).toEqual({ settled: true, account, accountState: state }));
+    /** u1's crop open over its own account read; another tab goes to u2 and back, u1's state read last. */
+    async function awayAndBackReadLate(state: "APPLICANT" | "MEMBER") {
+      installEncoder();
+      const me = accountRead((account) => (account === "u1" ? state : "MEMBER"));
+      server.use(activeProfile({ up: true }).handler, refreshing().handler, me.handler, answersStanding());
+      openTab(fakeIdentityStore({ keyOnDevice: true }), "read");
+      await readFor("u1", state);
+      pickAndArrive();
+      await screen.findByTestId("avatarCrop.next");
+      await settle();
+      expect(standing.asked).toBe(state === "MEMBER" ? 1 : 0);
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+      act(() => becomes("u2"));
+      await readFor("u2", "MEMBER");
+      await settle();
+      me.hold();
+      standing.state = "PENDING";
+      act(() => becomes("u1"));
+      await settle();
+      await settle();
+      act(() => me.answer());
+      await readFor("u1", state);
+      await settle();
+    }
+
+    it("never_holds_an_applicants_crop_once_its_account_is_back", async () => {
+      await awayAndBackReadLate("APPLICANT");
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+      expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+    });
+
+    it("never_holds_an_applicants_crop_opened_before_its_account_was_read", async () => {
+      installEncoder();
+      const me = accountRead(() => "APPLICANT");
+      me.hold();
+      server.use(activeProfile({ up: true }).handler, me.handler, answersStanding());
+      standing.state = "PENDING";
+      openTab(fakeIdentityStore({ keyOnDevice: true }), "read");
+      pickAndArrive();
+      await screen.findByTestId("avatarCrop.next");
+      await settle();
+      act(() => me.answer());
+      await readFor("u1", "APPLICANT");
+      await settle();
+      expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+      expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+    });
+
+    it("holds_a_members_crop_whose_change_is_settling_once_its_account_is_back", async () => {
+      await awayAndBackReadLate("MEMBER");
+      expect(await screen.findByTestId("avatarCrop.settling.line")).toBeInTheDocument();
+      expect(screen.getByTestId("avatarCrop.next")).toBeDisabled();
+    });
   });
 
   it("a_switch_while_the_picture_is_encoded_sends_nothing", async () => {
@@ -640,7 +755,9 @@ describe("the account changes while the picture's flow stands open", () => {
     expect(named).toEqual(["m-9"]);
   });
 
-  it("a_profile_read_answered_over_an_away_and_back_is_read_again_at_the_press", async () => {
+  // The change is closed on while it signs and does not go through: its row
+  // names the person as that second read had them.
+  it("a_profile_read_answered_over_an_away_and_back_is_read_again_before_the_press", async () => {
     installEncoder();
     const reads: string[] = [];
     const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
@@ -650,17 +767,27 @@ describe("the account changes while the picture's flow stands open", () => {
         const id = reads.length === 0 ? "u2" : "u1";
         reads.push(id);
         if (id === "u2") awayAndBack();
-        const mine = { displayName: text(id), bio: text(null), websiteUrl: text(null), avatar: null };
+        const mine = { displayName: text(`Name of ${id}`), bio: text(null), websiteUrl: text(null), avatar: null };
         return HttpResponse.json({ data: { me: { __typename: "User", id, handle: id, ...mine } } });
       }),
     );
     const { signer } = await renderFlow();
-    await waitFor(() => expect(reads).toEqual(["u2"]));
+    await waitFor(() => expect(reads).toEqual(["u2", "u1"]));
     await settle();
     await next();
     (await upload(0)).answer(200, uploaded("m-9"));
+    let answer: () => void = () => {};
+    vi.mocked(signer.sign).mockImplementation(async (writes) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return writes.map(({ id }) => ({ kind: "failed" as const, id, cause: new Error("no answer") }));
+    });
     sign();
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    answer();
+    await waitFor(async () => expect(await listDidntSignRows("u1")).toHaveLength(1));
+    const [row] = await listDidntSignRows("u1");
+    expect(row).toMatchObject({ name: "Name of u1", mark: { kind: "person", handle: "u1" } });
     expect(reads).toEqual(["u2", "u1"]);
     const expected = JSON.stringify(vi.mocked(signer.sign).mock.calls[0]![1]);
     expect(expected).toContain('"u1"');

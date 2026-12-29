@@ -14,6 +14,7 @@ import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
 import { stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
+import { settleReaderState } from "@/lib/session/reader-state";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
@@ -1216,9 +1217,21 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
   function draw(settlingPollMs?: number) {
     renderWithProviders(
       <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={settlingPollMs} />,
-      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: "MEMBER" },
     );
   }
+
+  // Profile.md:131: the hold looks "never at whether their Registration has
+  // landed", which is what an applicant's PENDING says.
+  it("a_hold_already_taken_never_holds_an_account_that_turns_out_an_applicant", async () => {
+    server.use(myProfileHandler(), standing(() => "PENDING"));
+    draw();
+    await screen.findByTestId("profileEdit.settling.line");
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    act(() => settleReaderState("APPLICANT", "u1"));
+    expect(screen.queryByTestId("profileEdit.settling.line")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
 
   it("opens held while the last change has not landed: Save inert under the line, the seal never opens", async () => {
     const seen: { input?: Record<string, unknown> } = {};
@@ -1986,7 +1999,7 @@ describe("the seal's gate over the new picture's upload", () => {
     async function typedAsU1(answers: { up: boolean }, prepare: ReturnType<typeof preparingAfter>["handler"]) {
       const signer = fakeWriteSigner();
       server.use(activeProfile(answers), prepare);
-      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer, reader: "MEMBER" });
       if (answers.up) await waitFor(() => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("u1"));
       else await screen.findByTestId("profile-edit-transport-error");
       typeName();
@@ -2168,7 +2181,11 @@ describe("the seal's gate over the new picture's upload", () => {
         }),
       );
       becomes("u1");
-      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      renderWithProviders(<ProfileEditPage />, {
+        store: signedInStore(),
+        writeSigner: fakeWriteSigner(),
+        reader: "MEMBER",
+      });
       await screen.findByTestId("profileEdit.name.input");
       await waitFor(() => expect(reads.count).toBe(1));
       await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
@@ -2231,7 +2248,7 @@ describe("the seal's gate over the new picture's upload", () => {
       becomes("u1");
       renderWithProviders(
         <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={20} />,
-        { store: signedInStore(), writeSigner: fakeWriteSigner() },
+        { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: "MEMBER" },
       );
       await screen.findByTestId("profileEdit.settling.line");
       becomes("u2");

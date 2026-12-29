@@ -5,6 +5,7 @@
 import type { ActorKey } from "@/lib/crypto/actor-key";
 import type { PreSignedProposal } from "@/lib/crypto/handshake";
 import type { IdentityStore } from "@/lib/identity/store";
+import { tokenStore } from "@/lib/session/token-store";
 
 /** The fake slot key's public half unless a test names its own (32 bytes, never a real key). */
 export const FAKE_SLOT_PUBLIC_KEY = new Uint8Array(32).fill(0x5a);
@@ -32,6 +33,11 @@ export function holdKeyRead(store: IdentityStore) {
 
 export function fakeIdentityStore(initial: {
   keyOnDevice?: boolean;
+  /**
+   * Whose key is here, for a test of two accounts: `actorKey` then answers for
+   * whoever is active as it is asked, as the real store does.
+   */
+  keyOf?: (account: string | null) => boolean;
   seed?: Uint8Array | null;
   handshakeIds?: string[];
   ephemeral?: boolean;
@@ -52,7 +58,8 @@ export function fakeIdentityStore(initial: {
   const keyMarker = { publicKeyBytes: () => publicKey } as unknown as ActorKey;
 
   return {
-    actorKey: () => Promise.resolve(keyOnDevice ? keyMarker : null),
+    actorKey: () =>
+      Promise.resolve((initial.keyOf?.(tokenStore.activeAccountId()) ?? keyOnDevice) ? keyMarker : null),
     actorSeed: () => Promise.resolve(seed),
     saveActor(newSeed, retainSeed) {
       keyOnDevice = true;
