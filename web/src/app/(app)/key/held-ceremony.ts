@@ -49,13 +49,18 @@ export type HeldCeremony = {
    * slot is not a replaced key.
    */
   replaced(): Promise<boolean>;
+  /** Whether any press over this ceremony has saved its key. */
+  kept(): boolean;
 };
 
 /**
  * The store as one press takes its steps: each refused unless the presser is
  * the account signed in, but for the rest of a keep already begun.
  */
-function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStore; replaced: () => Promise<boolean> } {
+function heldStore(
+  store: IdentityStore,
+  press: ActPress,
+): { store: IdentityStore } & Pick<HeldCeremony, "replaced" | "kept"> {
   const held =
     <Args extends unknown[], T>(step: (...args: Args) => Promise<T>) =>
     async (...args: Args): Promise<T> => {
@@ -78,12 +83,14 @@ function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStor
     await clear();
   };
   return {
-    // Under another account nothing is said, so nothing is looked at. A slot
-    // that cannot be read leaves what was last seen.
+    // Under another account nothing is said, so nothing is looked at. A look
+    // that fails is taken once more, since the store opens a lost connection
+    // again; a slot still unreadable leaves what was last seen.
     replaced: async () => {
-      if (press.mine()) await look(own).catch(() => null);
+      if (press.mine()) await look(own).catch(() => look(own)).catch(() => null);
       return replaced;
     },
+    kept: () => saved !== null,
     store: {
       ...store,
       actorKey: held(() => look(store)),
@@ -114,9 +121,9 @@ export function useHeldCeremony(): (press: ActPress) => HeldCeremony {
   const guard = useAuthGuard();
   const scripted = useContext(ScriptedCeremony);
   return (press) => {
-    if (scripted !== null) return { ceremony: scripted, replaced: async () => false };
-    const { store, replaced } = heldStore(identityStore, press);
+    if (scripted !== null) return { ceremony: scripted, replaced: async () => false, kept: () => false };
+    const { store, replaced, kept } = heldStore(identityStore, press);
     const ceremony = createKeyCeremony({ client, guard: { ...guard, run: (send) => press.run(send) }, store });
-    return { ceremony, replaced };
+    return { ceremony, replaced, kept };
   };
 }
