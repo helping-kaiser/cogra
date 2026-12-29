@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { writeFromAnotherTab } from "@/test/another-tab";
 import { createTokenStore } from "./token-store";
 
 const REFRESH_KEY = "cogra.refreshToken";
@@ -97,6 +98,22 @@ describe("token store", () => {
     // the guard refreshes with account B's refresh token instead.
     expect(store.accessToken()).toBeNull();
     expect(store.hasSession()).toBe(true);
+  });
+
+  // The other tab signed out and in as the second account before this one heard
+  // anything: the first event is the refresh key's, and the store names the
+  // second account by then. Whoever is told must not find the first one's token.
+  it("holds no other account's token as it tells of a switch, whichever event comes first", () => {
+    const store = createTokenStore();
+    store.save(auth);
+    const found: (string | null)[] = [];
+    store.subscribe(() => found.push(store.accessToken()));
+    const hear = writeFromAnotherTab("acct-2", { signedOutFirst: true });
+    hear(1);
+    expect(store.activeAccountId()).toBe("acct-2");
+    expect(found).toEqual([null]);
+    hear();
+    expect(found).toEqual([null, null, null, null]);
   });
 
   it("keeps the access token when another tab only rotates the refresh token", () => {

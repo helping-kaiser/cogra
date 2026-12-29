@@ -20,6 +20,7 @@ import { issueDeviceLock } from "./api/device-lock-api";
 import { fetchOutcome } from "./api/outcome";
 import { hostPublicKey } from "./api/writes-api";
 import { ASKED_AS_ACCOUNT, ASKED_AS_NOBODY, EXPLICIT_ACCESS_TOKEN } from "./apollo-link";
+import { readAccountFreeze } from "./session/account-freeze";
 import { createGuardedClient, guardOf } from "./session/browser-guard";
 import { PUBLIC_READ } from "./session/guard";
 import { createTokenStore } from "./session/token-store";
@@ -48,18 +49,23 @@ const ACTS = {
   revokeOtherSessions: { __typename: "RevokeSessionsPayload", revokedCount: null, userErrors: refusal },
 };
 
+const FROZEN = { message: "frozen", extensions: { code: "ACCOUNT_FROZEN", accountFreeze: "HOLD" } };
+
 type Sent = readonly [operation: string, as: string];
 let sent: Sent[];
 /** What the refresh answers: `B`'s pair, or a server fault. */
 let refreshes: "rotates" | "fails";
 /** Runs as a request arrives, before it is answered. */
 let meanwhile: () => void;
+/** Whether an act is refused for a frozen account. */
+let frozen: boolean;
 
 beforeEach(() => {
   window.localStorage.clear();
   sent = [];
   refreshes = "rotates";
   meanwhile = () => {};
+  frozen = false;
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubGlobal(
     "fetch",
@@ -83,6 +89,7 @@ beforeEach(() => {
           },
         });
       }
+      if (frozen) return answer({ data: null, errors: [FROZEN] });
       return json({ me: as === "guest" ? null : { __typename: "User", id: as, handle: `handle-${as}` }, ...ACTS });
     }),
   );
@@ -93,8 +100,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function json(data: Record<string, unknown>): Response {
-  return new Response(JSON.stringify({ data }), {
+const json = (data: Record<string, unknown>) => answer({ data });
+
+function answer(body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
   });
@@ -294,5 +303,28 @@ describe("where the token names the account that stands", () => {
     store.clear();
     expect((await fetchOutcome(() => read())).kind).toBe("success");
     expect(sent).toEqual([["Own", "guest"]]);
+  });
+});
+
+// auth.md "A frozen account": the refusal is about the account the act went out as.
+describe("an act refused for a frozen account", () => {
+  const act = (client: ApolloClient) =>
+    fetchOutcome(() => client.mutate({ mutation: RevokeOtherSessionsDocument }));
+
+  it("says nothing of the account that stands, where the first one's token carried it", async () => {
+    const { client } = tabOfA();
+    frozen = true;
+    writeFromAnotherTab(B);
+    expect((await act(client)).kind).toBe("failed");
+    expect(sent).toEqual([["RevokeOtherSessions", A]]);
+    expect(readAccountFreeze(B)).toBeNull();
+    expect(readAccountFreeze(A)).toBeNull();
+  });
+
+  it("is heard in the account's own turn", async () => {
+    const { client } = tabOfA();
+    frozen = true;
+    expect((await act(client)).kind).toBe("failed");
+    expect(readAccountFreeze(A)).toBe("HOLD");
   });
 });
