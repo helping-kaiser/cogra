@@ -8582,3 +8582,16 @@ landed, both are untrue: that part stands and cannot be discarded.
 Open, a question for jakob: what the question and its line read then.
 Closed (jakob 2026-12-29, answers 147, point 9): it asks `Discard the rest?` over `What landed stays. The rest
 isn't kept.`, drawn as `DiscardConfirm`'s `over`.
+
+### 448 · A refused citation beside the edit's own refused record · *design* · **filed 2026-12-29**
+
+Where a picked tag and the edit's own record are both refused, the tag's line stands alone and `Sign the edit`
+stays (jakob 2026-12-29, answers 147, point 8). Nothing says the same of a picked citation that never landed.
+Open, a question for jakob: whether the citation's line stands alone there as the tag's does.
+Waits for: his answer.
+
+### 449 · The comment edit's refused tag is not counted · *design* · **filed 2026-12-29**
+
+`CommentEdit`'s `tag` = `refused` draws a second picked tag, `#saltmaps`, beside `#glovebox`, and its footer still
+reads five things; `CommentEditActs` counts five with `#glovebox` alone, so the drawn acts come to six.
+Open: the count on that state, drawn again as six.
