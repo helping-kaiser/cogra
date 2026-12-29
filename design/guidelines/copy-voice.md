@@ -2076,7 +2076,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
 - `INVITE_UNUSABLE` — the surface: `This invite can't be used anymore`
   (`JoinInvalid`).
 - `ASK_LINK_UNUSABLE` — the surface, in `JoinInvalid`'s construction.
-  Its words are owed.
+  Its words stand under *An ask that can't be taken up* (`VouchAskUnusable`).
 - `VERIFICATION_TOKEN_INVALID` — the surface: `This link doesn't work
   anymore` (`VerifyExpired`).
 - `RESET_TOKEN_INVALID` — the surface, in `VerifyExpired`'s
@@ -3681,7 +3681,7 @@ taken`. The non-drag route, hidden until focused beside the strip, is
 one track, its swap reading `Type an exact value` and back `Use a
 slider`. (*`Current backing`, `Backing after` and `Walk it all back` are
 the ruling's own words, jakob 2026-10-16; the cap line drafted
-2026-10-16, its wording jakob's at review; `No side taken` and the
+2026-10-16 and blessed (jakob 2026-10-16); `No side taken` and the
 non-drag route's three blessed, jakob 2026-10-20.*)
 
 **What one signature commits is counted in things.** The footer reads
