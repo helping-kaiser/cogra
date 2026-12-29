@@ -208,6 +208,9 @@ const server = startMswServer(
   gqlLink.query("PostBacking", () =>
     HttpResponse.json({ data: { post: { __typename: "Post", id: "p1", viewerBacking: null } } }),
   ),
+  gqlLink.query("ContentGraphIds", () =>
+    HttpResponse.json({ data: { nodes: [{ __typename: "Post", id: "p1", graphId: "l1-p1" }] } }),
+  ),
   // No act here is answered: what matters is whether it left, and as whom.
   ...["PreparePostEdit", "PrepareComment", "PrepareTag", "PrepareProfileUpdate", "ChangeHandle", "ChangePassword", "ResendVerificationEmail"].map(
     (operation) => gqlLink.mutation(operation, () => HttpResponse.error()),

@@ -12,7 +12,18 @@
 // `RouterQueue`.
 
 import { act } from "@testing-library/react";
-import { createContext, startTransition, use, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  startTransition,
+  use,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useState,
+  type ReactNode,
+} from "react";
+import { flushSync } from "react-dom";
 
 type Place = { readonly path: string; readonly search: string };
 
@@ -26,7 +37,8 @@ const queue: {
   pending: { readonly href: string; readonly commit: (place: Place) => void } | null;
   asked: string[];
   show: (next: Place | Promise<Place>) => void;
-} = { place: placeOf("/"), pending: null, asked: [], show: () => {} };
+  drawAgain: () => void;
+} = { place: placeOf("/"), pending: null, asked: [], show: () => {}, drawAgain: () => {} };
 
 function go(href: string): void {
   queue.asked.push(href);
@@ -56,19 +68,33 @@ export const askedFor = (): readonly string[] => queue.asked;
 /** The address still on its way, or null. */
 export const onItsWay = (): string | null => queue.pending?.href ?? null;
 
+/**
+ * Runs `move` and draws it. A transition begun inside a synchronous `act`, as
+ * every `fireEvent` is one, and waiting on a promise as that `act` ends is not
+ * taken up again when the promise answers (React warns: "the `act` call was not
+ * awaited"). A drawing of its own has React look at what still waits; outside
+ * of tests there is no `act` and nothing to wake.
+ */
+const drawn = (move: () => void) =>
+  act(async () => {
+    move();
+    await null;
+    flushSync(queue.drawAgain);
+  });
+
 /** The last navigation asked for arrives. */
 export async function arrives(): Promise<void> {
   const next = queue.pending;
   if (next === null) throw new Error("no navigation is on its way");
   queue.pending = null;
   queue.place = placeOf(next.href);
-  await act(async () => next.commit(queue.place));
+  await drawn(() => next.commit(queue.place));
 }
 
 /** Next's own answer to a `pageshow` out of the back/forward cache: the address shown, restored at once. */
-export function restores(): void {
+export async function restores(): Promise<void> {
   queue.pending = null;
-  act(() => startTransition(() => queue.show({ ...queue.place })));
+  await drawn(() => startTransition(() => queue.show({ ...queue.place })));
 }
 
 const PathContext = createContext("/");
@@ -76,9 +102,11 @@ const SearchContext = createContext("");
 
 export function RouterQueue({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Place | Promise<Place>>(() => queue.place);
+  const [, drawAgain] = useReducer((times: number) => times + 1, 0);
   // Ahead of every page's own effect, which may navigate as it mounts.
   useLayoutEffect(() => {
     queue.show = setState;
+    queue.drawAgain = drawAgain;
   }, []);
   const place = state instanceof Promise ? use(state) : state;
   return (

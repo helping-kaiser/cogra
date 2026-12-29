@@ -159,7 +159,7 @@ describe("the root sends the reader on until it is left", () => {
 
   it("a_restore_out_of_the_back_forward_cache_leaves_no_empty_page", async () => {
     open("/");
-    restores();
+    await restores();
     await waitFor(() => expect(onItsWay()).toBe("/feed"), SOON);
     await arrives();
     standsAt("/feed");
@@ -199,7 +199,7 @@ describe("a landing discarded without a change of address", () => {
   // own restore, at the second, discards it.
   it("is_asked_for_again_as_the_page_shows_out_of_the_back_forward_cache", async () => {
     await landing();
-    restores();
+    await restores();
     act(() => void window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })));
     expect(onItsWay()).toBe("/");
     await landsOnTheFeed();
@@ -220,7 +220,7 @@ describe("a landing discarded without a change of address", () => {
     await landing();
     press(document.body);
     expect(askedFor()).toEqual(["/"]);
-    restores();
+    await restores();
     expect(onItsWay()).toBeNull();
     press(document.body);
     expect(onItsWay()).toBe("/");
