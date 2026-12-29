@@ -203,13 +203,20 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     }
     const held = declined.current.get(press.by)?.held;
     // The slot's own key says whether it has a backup (KeyDecline.md:15, :17):
-    // the account's may be of an earlier key. Where the slot does not say, a
-    // key this ceremony kept has none, and for any other the account's answers.
+    // the account's may be of an earlier key. A yes stands unless the account,
+    // asked now, has no backup at all, for then this key has none either; an
+    // opening read that said so may be older than the backup. Where the slot
+    // does not say, a key this ceremony kept has none, and for any other the
+    // account's answers.
     let backed: boolean | null = false;
     if (answer.kind === "attached") {
       backed = (await held?.backedUp()) ?? null;
-      if (backed === null && held?.kept() !== true && press.mine()) {
-        backed = (await askBackedUp()) ?? (press.mine() && (await backedUpRead(press.by)));
+      if (press.mine()) {
+        if (backed === true) {
+          backed = (await askBackedUp()) !== false;
+        } else if (backed === null && held?.kept() !== true) {
+          backed = (await askBackedUp()) ?? (press.mine() && (await backedUpRead(press.by)));
+        }
       }
     }
     // Another tab's key stands in this one's place, whether the account has it
