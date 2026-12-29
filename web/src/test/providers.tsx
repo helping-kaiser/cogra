@@ -7,6 +7,7 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 
+import { ScriptedCeremony } from "@/app/(app)/key/held-ceremony";
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { CommentEditDoor } from "@/lib/compose/comment-edit-door";
 import { createGuardedClient } from "@/lib/session/browser-guard";
@@ -80,7 +81,9 @@ export function renderWithProviders(
                 <HiddenProvider>
                   <RemovalProvider>
                     {/* The shell's door to a comment's edit off its thread (`shell.tsx`). */}
-                    <CommentEditDoor editor={CommentEditor}>{ui}</CommentEditDoor>
+                    <CommentEditDoor editor={CommentEditor}>
+                      <ScriptedCeremony value={ceremony ?? null}>{ui}</ScriptedCeremony>
+                    </CommentEditDoor>
                   </RemovalProvider>
                 </HiddenProvider>
               </SavedProvider>
