@@ -23,11 +23,12 @@ import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
-import { KEY_MADE_AND_BACKED_UP, KeyCeremonyView, VOID_RECOVERY_CODE } from "./key-ceremony-view";
+import { KEY_MADE_AND_BACKED_UP, KEY_MADE_NO_BACKUP, KeyCeremonyView, VOID_RECOVERY_CODE } from "./key-ceremony-view";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
@@ -84,6 +85,8 @@ async function place(account: string, mark: number) {
   return held(account);
 }
 
+type Answered = "lost" | "INTERNAL" | "SIGNATURE_INVALID" | void;
+
 /** The server's side of A's account. */
 let server: {
   attached: string | null;
@@ -92,10 +95,23 @@ let server: {
   offline: boolean;
   attaches: string[];
   uploads: string[];
-  /** What happens while an upload is out; a `lost` one reaches nobody. */
-  whileUploading: (() => Promise<"lost" | void>) | null;
+  /** What happens while an upload is out; a `lost` one reaches nobody, any other word is the refusal's code. */
+  whileUploading: (() => Promise<Answered>) | null;
+  /** The same for an attach, which the server took before this but for a refused one. */
+  whileAttaching: (() => Promise<Answered>) | null;
+  refusesAttach: boolean;
   askedBy: Set<string>;
 };
+
+const refusal = (field: string, payload: string, nothing: object, code: string) => ({
+  data: {
+    [field]: {
+      __typename: payload,
+      ...nothing,
+      userErrors: [{ __typename: "UserError", message: "no", code, field: null }],
+    },
+  },
+});
 
 const asked = (request: Request) => server.askedBy.add(request.headers.get("authorization") ?? "nobody");
 
@@ -141,12 +157,15 @@ startMswServer(
       },
     });
   }),
-  gqlLink.mutation("AttachActorKey", ({ request, variables }) => {
+  gqlLink.mutation("AttachActorKey", async ({ request, variables }) => {
     asked(request);
     if (server.offline) return HttpResponse.error();
     const key = (variables as { input: { actorPubkey: string } }).input.actorPubkey;
     server.attaches.push(key);
-    if (!server.approved) server.attached = key;
+    if (!server.approved && !server.refusesAttach) server.attached = key;
+    const said = await server.whileAttaching?.();
+    if (said === "lost") return HttpResponse.error();
+    if (said !== undefined) return HttpResponse.json(refusal("attachActorKey", "AttachActorKeyPayload", { user: null }, said));
     return HttpResponse.json({
       data: {
         attachActorKey: {
@@ -173,7 +192,9 @@ startMswServer(
   }),
   gqlLink.mutation("UploadKeyBackup", async ({ request, variables }) => {
     asked(request);
-    if ((await server.whileUploading?.()) === "lost") return HttpResponse.error();
+    const said = await server.whileUploading?.();
+    if (said === "lost") return HttpResponse.error();
+    if (said !== undefined) return HttpResponse.json(refusal("uploadKeyBackup", "UploadKeyBackupPayload", { ok: null }, said));
     server.uploads.push((variables as { input: { blob: string } }).input.blob);
     return HttpResponse.json({
       data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
@@ -247,6 +268,8 @@ beforeEach(async () => {
     attaches: [],
     uploads: [],
     whileUploading: null,
+    whileAttaching: null,
+    refusesAttach: false,
     askedBy: new Set(),
   };
   plan = null;
@@ -666,4 +689,215 @@ it.each([
   expect(server.attached).toBe(key);
   expect(await sealedUnder(server.uploads[0]!, code)).toBe(key);
   await waitFor(async () => expect(await held(A)).toEqual({ key, seedOf: null, blob: null, handshakes: [] }));
+});
+
+// WHAT THE READER IS TOLD IS READ OFF THE SLOT AS IT STANDS AT THE ANSWER. The
+// ceremony's own steps look at it no more once the key is attached, so the
+// other tab's key may have come since.
+const emptied = () =>
+  custodyOf(A).restoreKeyMaterial({ account: A, actor: undefined, blob: undefined, handshakes: [] });
+
+/** Nothing said and nowhere gone: no snackbar, no fault line on either road. */
+function saidNothing() {
+  expect(replace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  expect(screen.queryByTestId("backup_code_fault")).toBeNull();
+  expect(screen.queryByTestId("key_decline_line")).toBeNull();
+}
+
+describe("the code road's answer once the key was attached", () => {
+  /** The code road's press, with `during` while its upload is out. */
+  async function pressedWithUpload(during: () => Promise<Answered>, from: string | null = null) {
+    server.whileUploading = during;
+    open(from);
+    await codeTypedBack();
+    pressDone();
+  }
+
+  /** `endsVoid`, whatever was uploaded: the other key stands, and no line or Retry. */
+  async function isToldVoid(home = "/") {
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    const said = (await screen.findByTestId("carried-snackbar")).textContent;
+    expect(said).toContain("That code doesn't work for this account. You can make a new one in settings.");
+    expect(said).not.toContain(KEY_MADE_AND_BACKED_UP);
+    expect(screen.queryByTestId("backup_code_fault")).toBeNull();
+    expect(screen.queryByText("Retry")).toBeNull();
+  }
+
+  it.each([
+    ["attached", true, null, "/"],
+    ["not attached yet", false, null, "/"],
+    ["attached, opened from settings", true, "settings", "/settings"],
+  ])("RecoveryCode.md:37 a backup that landed over another tab's key ends void, that key %s", async (_, attached, from, home) => {
+    let theirs: Slot | null = null;
+    await pressedWithUpload(async () => {
+      theirs = await replaced(attached);
+    }, from);
+    await isToldVoid(home);
+    expect(server.uploads).toHaveLength(1);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each(["SIGNATURE_INVALID", "INTERNAL", "lost"] as const)(
+    "RecoveryCode.md:37 an upload answered %s over another tab's key ends void at that press",
+    async (answered) => {
+      let theirs: Slot | null = null;
+      await pressedWithUpload(async () => {
+        theirs = await replaced();
+        return answered;
+      });
+      await isToldVoid();
+      expect(await held(A)).toEqual(theirs);
+    },
+  );
+
+  it("RecoveryCode.md:37 a key replaced after a fault: the retry the server refuses for good ends void", async () => {
+    await pressedWithUpload(async () => "lost");
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NO_ANSWER_LINE);
+    const theirs = await replaced();
+    server.whileUploading = async () => "SIGNATURE_INVALID";
+    pressDone();
+    await isToldVoid();
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("RecoveryCode.md:45 a refused upload over %s keeps its line, and the press stays the retry", async (_, meanwhile) => {
+    await pressedWithUpload(async () => {
+      await meanwhile();
+      return "SIGNATURE_INVALID";
+    });
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+
+    server.whileUploading = null;
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("RecoveryCode.md:33 a backup that landed over an emptied slot reads as before", async () => {
+    await pressedWithUpload(emptied);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it.each(["SIGNATURE_INVALID", undefined] as const)(
+    "SignOutConfirm.md:41 another account in by the answer (%s) is told nothing of it",
+    async (answered) => {
+      let hear = () => {};
+      let theirs: Slot | null = null;
+      await pressedWithUpload(async () => {
+        theirs = await replaced();
+        hear = writeFromAnotherTab(B);
+        return answered;
+      });
+      await waitFor(() => expect(theirs).not.toBeNull());
+      await settle();
+      hear();
+      saidNothing();
+      expect(await held(A)).toEqual(theirs);
+      await bUntouched();
+    },
+  );
+
+  it("SignOutConfirm.md:41 another account signing in while the slot is looked at is told nothing", async () => {
+    let hear = () => {};
+    await pressedWithUpload(async () => {
+      await replaced();
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+      return "SIGNATURE_INVALID";
+    });
+    await waitFor(() => expect(server.attaches).toHaveLength(1));
+    await settle();
+    // The slot was looked at once the refusal was in, and the other account came in then.
+    expect(plan).toBeNull();
+    hear();
+    saidNothing();
+    await bUntouched();
+  });
+});
+
+describe("the declined road's answer", () => {
+  /** The declined road's press, with `during` while its attach is out. */
+  function pressedWithAttach(during: () => Promise<Answered>, { refused = false, from = null as string | null } = {}) {
+    server.refusesAttach = refused;
+    server.whileAttaching = during;
+    open(from);
+    decline();
+  }
+
+  it.each([
+    ["attached", true, null, "/"],
+    ["not attached yet", false, null, "/"],
+    ["attached, opened from settings", true, "settings", "/settings"],
+  ])("KeyDecline.md:25 an attach that landed under another tab's key ends without a word, that key %s", async (_, attached, from, home) => {
+    let theirs: Slot | null = null;
+    pressedWithAttach(async () => {
+      theirs = await replaced(attached);
+    }, { from });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    await endsSilently(theirs as unknown as Slot, home);
+  });
+
+  it.each(["INTERNAL", "lost"] as const)(
+    "KeyDecline.md:25 an attach answered %s over another tab's key ends without a word",
+    async (answered) => {
+      let theirs: Slot | null = null;
+      pressedWithAttach(
+        async () => {
+          theirs = await replaced();
+          return answered;
+        },
+        { refused: true },
+      );
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+      await endsSilently(theirs as unknown as Slot);
+      expect(screen.queryByTestId("key_decline_line")).toBeNull();
+      expect(screen.queryByText("Retry")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("KeyDecline.md:21 a refused attach over %s keeps its line and Retry", async (_, meanwhile) => {
+    pressedWithAttach(
+      async () => {
+        await meanwhile();
+        return "INTERNAL";
+      },
+      { refused: true },
+    );
+    expect((await screen.findByTestId("key_decline_line")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  });
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("KeyDecline.md:15 an attach that landed over %s says so as before", async (_, meanwhile) => {
+    pressedWithAttach(meanwhile);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the slot is looked at is told nothing", async () => {
+    let hear = () => {};
+    pressedWithAttach(async () => {
+      await replaced();
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+    });
+    await waitFor(() => expect(server.attaches).toHaveLength(1));
+    await settle();
+    expect(plan).toBeNull();
+    hear();
+    saidNothing();
+    await bUntouched();
+  });
 });
