@@ -900,6 +900,13 @@ happened since the snapshot. The restore lists it, by id, and
 `restore.sh changes` lists it again; a replaced database that cannot be
 read says so, and then the operator's own record is what there is.
 
+After the loss of the whole server the replaced database is the empty one
+of the instance installed anew. It knows nothing of the time between the
+snapshot and the loss: `none` in its list does not mean that nothing
+happened, and a deletion request or an applicant it lacks is listed as
+cancelled or deleted though nobody did that. The script says so with a
+`WARNING`, and only the operator's own record counts.
+
 What CoGra did, and what a holder cancelled:
 
 - an account put under a legal hold since gets its hold back before the

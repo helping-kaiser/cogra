@@ -117,6 +117,24 @@ KINDS=(
   "deletion requests holders made or confirmed, not carried out yet"
   "posts and comments their author removed"
 )
+#
+# A database made after the snapshot is not the one the snapshot was taken
+# from: an instance installed anew after its server was lost. It knows
+# nothing of what happened since, and its list would read as if nothing
+# had. The sign is exact: the first migration's row carries the moment it
+# was applied, a dump carries the row along, and no snapshot of a database
+# is older than that. A database never migrated is new as well.
+made_since() {
+  db_admin "$1" <<'SQL'
+SELECT to_regclass('_sqlx_migrations') IS NULL AS never_migrated
+\gset
+\if :never_migrated
+SELECT 'yes';
+\else
+SELECT 'yes' FROM _sqlx_migrations HAVING coalesce(min(installed_on), 'infinity') > :'since'::timestamptz + interval '1 second';
+\endif
+SQL
+}
 changes() {
   local kept db note live restored found of i rc=0
   kept=$(db_admin <<<"SELECT datname, coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database
@@ -128,6 +146,9 @@ changes() {
   live=$(db_admin <<<"SELECT :'live'") || return 1
   while IFS='|' read -r db note; do
     since=${note%% *}
+    if [ -n "$since" ] && [ "$(made_since "$db")" = yes ]; then
+      log "WARNING: $db was made after the snapshot ${note#* } (its dump began $since): it does not know what happened since, and nobody can tell from here. Go by the operator's own record, not by the list from it (deployment.md \"Rollback\")"
+    fi
     if [ -z "$since" ] || ! restored=$(db_admin "$live" <<'SQL'
 SELECT jsonb_build_object(
   'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'user_id', user_id, 'scheduled_for', scheduled_for,
