@@ -2635,11 +2635,12 @@ async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
 /// The cancel as the operator runs it, for an account a restore brought
 /// back with its deletion pending. It ends a confirmed deletion and one
 /// only requested, on the row the holder's own cancel ends; the mailed link
-/// is dead and nothing is carried out at the deadline. A second time there
-/// is nothing left to end, which is no error. It takes the id alone, and a
-/// refused handle is not printed back.
+/// is dead and nothing is carried out at the deadline. It says what it ends
+/// and ends it only once the account's full handle is typed. A second time
+/// there is nothing left to end, which is no error and no question. It
+/// takes the id alone, and a refused handle is not printed back.
 ///
-/// The operator's cancel ends a pending deletion as the holder's own does, and repeats harmlessly.
+/// The operator's cancel ends a pending deletion once the full handle is typed, and repeats harmlessly.
 /// ´claim:deletion:the-command-cancels-a-pending-deletion´
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_cancel_command_ends_a_pending_deletion(pool: PgPool) {
@@ -2670,23 +2671,44 @@ async fn the_cancel_command_ends_a_pending_deletion(pool: PgPool) {
     assert!(!said.contains("sol_brine"), "{said}");
     assert_eq!(standing_state(&rig, sol.id).await, before);
 
-    for (account, says) in [
-        (
-            id.clone(),
-            format!(
-                "cancelled: the deletion its holder confirmed, due {}",
-                due.to_rfc3339()
-            ),
-        ),
+    let its = format!("the deletion its holder confirmed, due {}", due.to_rfc3339());
+    let asks = format!(
+        "Type the account's full handle to cancel the deletion of sol_brine ({id}), within 5 \
+         minutes:"
+    );
+    for (typed, says) in [
+        ("", "nothing changed: no answer could be read"),
+        ("\n", "nothing changed: that is not the account's handle"),
+        ("sol\n", "nothing changed: that is not the account's handle"),
+        ("kel\n", "nothing changed: that is not the account's handle"),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], typed).await;
+        assert!(!succeeded, "{typed:?}: {said}");
+        for line in [&format!("pending: {its}"), &asks] {
+            assert!(said.lines().any(|l| l == line), "{line:?}: {said}");
+        }
+        assert!(said.contains(says), "{typed:?}: {said}");
+        assert!(!said.contains("example.com"), "{said}");
+        assert_eq!(
+            standing_state(&rig, sol.id).await,
+            before,
+            "{typed:?}: {said}"
+        );
+    }
+
+    for (account, typed, says) in [
+        (id.clone(), "@Sol_Brine\n", format!("cancelled: {its}")),
         (
             kel.id.to_string(),
+            "kel\n",
             "cancelled: the deletion its holder requested and had not confirmed".to_string(),
         ),
-        (id, "unchanged: no deletion is pending".to_string()),
+        (id, "", "unchanged: no deletion is pending".to_string()),
     ] {
-        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &account], "").await;
+        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &account], typed).await;
         assert!(succeeded, "{says:?}: {said}");
         assert!(said.contains(&says), "{says:?}: {said}");
+        assert_eq!(said.contains("Type the"), !typed.is_empty(), "{said}");
         assert!(!said.contains("example.com"), "{said}");
         assert!(!said.contains("note: the holder confirmed"), "{said}");
     }
@@ -2737,7 +2759,7 @@ async fn the_cancel_command_refuses_as_the_holders_does(pool: PgPool) {
         assert_eq!(standing_state(&rig, sol.id).await, before, "{says}");
     }
     freeze_with(&rig, sol.id, freeze::Act::Unfreeze).await;
-    let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], "").await;
+    let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], "sol\n").await;
     assert!(succeeded, "{said}");
 
     let gone = executed_member(&rig, "gone", false).await;
@@ -2762,6 +2784,186 @@ async fn the_cancel_command_refuses_as_the_holders_does(pool: PgPool) {
         assert!(said.contains(says), "{says}: {said}");
         assert_eq!(standing_state(&rig, user).await, before, "{says}");
     }
+}
+
+/// A request can end up beside an execution: one that read the account as
+/// standing and was written behind the claim. Nothing carries that row out
+/// a second time, and ending it would bring nobody back.
+///
+/// Of a deleted account the operator's cancel says that it is deleted, whatever row stands beside the deletion.
+/// ´claim:deletion:the-cancel-command-never-cancels-an-executed-deletion´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cancel_command_never_cancels_an_executed_deletion(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = executed_member(&rig, "sol", false).await;
+    tick(&rig).await;
+    sqlx::query(
+        "INSERT INTO auth_account_deletions
+             (id, user_id, deletion_token_hash, include_content, token_expires_at)
+         VALUES ($1, $2, $3, FALSE, NOW() + INTERVAL '1 hour')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(sol.id)
+    .bind(sol.id.as_bytes().to_vec())
+    .execute(&rig.pool)
+    .await
+    .expect("the stray request");
+    let before = standing_state(&rig, sol.id).await;
+    let id = sol.id.to_string();
+    let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], "").await;
+    assert!(!said.contains("cancelled"), "{said}");
+    assert!(!succeeded, "{said}");
+    assert!(
+        said.contains("nothing changed: already deleted by its holder at "),
+        "{said}"
+    );
+    assert_eq!(standing_state(&rig, sol.id).await, before);
+}
+
+/// Runs the cancel until it asks, lets `meanwhile` happen, and types the
+/// handle: whether it succeeded, and what it printed after its question.
+async fn cancel_after<F: Future<Output = ()>>(
+    rig: &WireRig,
+    m: &Member,
+    handle: &str,
+    meanwhile: F,
+) -> (bool, String) {
+    use sqlx::ConnectOptions;
+    use std::process::Stdio;
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
+        .args(["cancel-deletion", &m.id.to_string()])
+        .env(
+            "DATABASE_URL",
+            rig.pool.connect_options().to_url_lossy().as_str(),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("runs");
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut out = BufReader::new(child.stdout.take().expect("stdout"));
+    let mut line = String::new();
+    while !line.starts_with("Type the account's full handle") {
+        line.clear();
+        assert!(
+            out.read_line(&mut line).await.expect("reads") > 0,
+            "the command never asked"
+        );
+    }
+    meanwhile.await;
+    stdin
+        .write_all(format!("{handle}\n").as_bytes())
+        .await
+        .expect("types");
+    let mut said = String::new();
+    out.read_to_string(&mut said).await.expect("reads");
+    let ran = child.wait_with_output().await.expect("ends");
+    said.push_str(&String::from_utf8_lossy(&ran.stderr));
+    (ran.status.success(), said)
+}
+
+/// What stands is asked again once the handle is typed. A hold or the
+/// server's claim that came while the operator read is found, and nothing
+/// is written. A request that was confirmed meanwhile is still a pending
+/// deletion: it ends, and the answer says that it was confirmed.
+///
+/// The operator's cancel decides on what stands after the answer, not on what it printed before.
+/// ´claim:deletion:the-cancel-command-asks-again-after-the-answer´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cancel_command_asks_again_after_the_answer(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let held = member(&rig, "held").await;
+    confirmed(&rig, &held.token, &held.email, false).await;
+    let hold = freeze_with(&rig, held.id, freeze::Act::Hold);
+    let (succeeded, said) = cancel_after(&rig, &held, "held", hold).await;
+    assert!(!succeeded, "{said}");
+    assert!(said.contains("nothing changed: legal hold since "), "{said}");
+
+    let due = member(&rig, "due").await;
+    confirmed(&rig, &due.token, &due.email, false).await;
+    let claimed = async {
+        pass_deadline(&rig, due.id).await;
+        store::claim(&rig.pool, due.id)
+            .await
+            .expect("asks")
+            .expect("claims");
+    };
+    let (succeeded, said) = cancel_after(&rig, &due, "due", claimed).await;
+    assert!(!succeeded, "{said}");
+    assert!(
+        said.contains("nothing changed: already deleted by its holder at "),
+        "{said}"
+    );
+    let ended = "SELECT COUNT(*) FROM auth_account_deletions
+                 WHERE user_id = $1 AND cancelled_at IS NOT NULL";
+    for user in [held.id, due.id] {
+        assert_eq!(count(&rig, ended, user).await, 0);
+    }
+
+    let late = member(&rig, "late").await;
+    let requested = rig
+        .gql(
+            Some(&late.token),
+            REQUEST,
+            json!({ "input": { "includeContent": false } }),
+        )
+        .await;
+    no_errors(&requested["requestAccountDeletion"]);
+    let link = rig.mailer.latest_token_for(&late.email);
+    let confirms = async {
+        no_errors(&confirm(&rig, &link).await["confirmAccountDeletion"]);
+    };
+    let (succeeded, said) = cancel_after(&rig, &late, "late", confirms).await;
+    assert!(succeeded, "{said}");
+    assert!(
+        said.contains("cancelled: the deletion its holder confirmed, due "),
+        "{said}"
+    );
+    assert_eq!(count(&rig, ended, late.id).await, 1);
+}
+
+/// A hold being written holds the account's lock. The cancel waits for it
+/// and then finds the hold.
+///
+/// The operator's cancel that waits behind a legal hold is refused by it.
+/// ´claim:deletion:a-hold-first-refuses-the-operators-cancel´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hold_first_refuses_the_operators_cancel(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    let user = sol.id;
+    let mut writer = None;
+    let holds = async {
+        let mut holding = rig.pool.begin().await.expect("begin");
+        assert!(
+            auth_store::lock_account(&mut holding, user)
+                .await
+                .expect("locks")
+        );
+        writer = Some(tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            sqlx::query(
+                "INSERT INTO auth_account_freezes (id, user_id, kind, began_at)
+                 VALUES ($1, $2, 'hold', NOW())",
+            )
+            .bind(Uuid::new_v4())
+            .bind(user)
+            .execute(&mut *holding)
+            .await
+            .expect("holds");
+            holding.commit().await.expect("commits");
+        }));
+    };
+    let (succeeded, said) = cancel_after(&rig, &sol, "sol", holds).await;
+    writer.expect("started").await.expect("joins");
+    assert!(!succeeded, "{said}");
+    assert!(said.contains("nothing changed: legal hold since "), "{said}");
+    let pending = "SELECT COUNT(*) FROM auth_account_deletions
+                   WHERE user_id = $1 AND cancelled_at IS NULL";
+    assert_eq!(count(&rig, pending, sol.id).await, 1);
 }
 
 const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {

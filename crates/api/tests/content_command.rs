@@ -909,7 +909,9 @@ async fn partly_removed(rig: &WireRig, m: &Member, fill: u8) -> (String, Uuid) {
 /// The piece wears a mark and its first version stands behind it, once per
 /// mark a piece can wear. The command says so, says that the mark stays,
 /// and orders the rest. Asked again when nothing is left, it has nothing
-/// to do.
+/// to do. Whose removal it was is what the operator is told of the mark;
+/// what readers see is the mark as it is served, which does not say
+/// whether the account went with the piece.
 ///
 /// Only a piece of which nothing is left is refused as already removed.
 /// ´claim:removal:command-what-still-stands-can-be-removed´
@@ -928,13 +930,13 @@ async fn what_still_stands_behind_a_mark_can_be_removed(pool: PgPool) {
             0x42,
             "user-account-deletion",
             "with its author's account, which its holder deleted,",
-            "removed with its author's account, which its holder deleted",
+            "removed by its author",
         ),
         (
             0x43,
             "platform-rules",
             "with its author's account, which CoGra deleted,",
-            "removed with its author's account, which CoGra deleted",
+            "removed by CoGra",
         ),
         (0x44, "a-verdict", "by moderation", "removed by moderation"),
     ] {
@@ -1094,10 +1096,11 @@ async fn claimed_by_holder(rig: &WireRig, m: &Member, include_content: bool) {
 }
 
 /// The author's account is being deleted while the operator orders one of
-/// its posts away. CoGra's deletion marks every piece with the account's
-/// removal, whichever run comes first. The holder's marks only what it
-/// takes, and there the first removal's mark stands. A deletion that
-/// leaves the posts alone changes nothing about CoGra's mark.
+/// its posts away. Readers are told that CoGra removed a piece, never
+/// whether it went with its account, so CoGra's deletion changes nothing
+/// for them. The holder's reads as the author's removal, and there the
+/// first removal's mark stands. A deletion that leaves the posts alone
+/// changes nothing either. `show` still tells the operator which it was.
 ///
 /// The command says whose mark readers will see on a piece of an account whose deletion is running.
 /// ´claim:removal:command-a-running-deletion-changes-what-readers-see´
@@ -1122,16 +1125,12 @@ async fn a_running_deletion_changes_what_readers_see(pool: PgPool) {
 
     let alone = "Readers see that CoGra removed it. This cannot be undone.";
     for (id, line) in [
-        (
-            &with_cogra,
-            "Its author's account is being deleted. Readers see it as removed with its author's \
-             account, which CoGra deleted. This cannot be undone.",
-        ),
+        (&with_cogra, alone),
         (
             &with_holder,
             "Its author's account is being deleted with everything it wrote. The first removal's \
-             mark stands: readers see it as removed with its author's account, which its holder \
-             deleted, or by CoGra. This cannot be undone.",
+             mark stands: readers see it as removed by its author, or by CoGra. This cannot be \
+             undone.",
         ),
         (&left_alone, alone),
     ] {
@@ -1154,5 +1153,13 @@ async fn a_running_deletion_changes_what_readers_see(pool: PgPool) {
     ] {
         let (_, said) = operate(&rig.pool, &["show", "post", id], "").await;
         assert!(said.contains(mark), "{mark:?}: {said}");
+        let read = rig
+            .gql(
+                None,
+                "query($id: UUID!) { post(id: $id) { removal { by } } }",
+                json!({ "id": id }),
+            )
+            .await;
+        assert_eq!(read["post"]["removal"]["by"], "PLATFORM", "{mark}");
     }
 }

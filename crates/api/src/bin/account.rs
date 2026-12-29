@@ -388,7 +388,8 @@ mod tests {
     /// The command and the account are both required, a handle may carry
     /// its at-sign, and an id is told apart from a handle. `show` alone
     /// asks for the handle. It refuses one as an argument, and so does
-    /// `cancel-deletion`; neither prints it.
+    /// `cancel-deletion`; neither prints it. A handle where the command
+    /// belongs is not printed either.
     ///
     /// The operator names an account by handle or id; the show and the cancel take no handle as an argument.
     /// ´claim:freeze:the-operator-names-an-account-by-handle-or-id´
@@ -416,6 +417,8 @@ mod tests {
             let refused = parsed(&[command, "Noa_1"]).expect_err("no handle");
             assert!(!refused.to_string().contains("Noa"), "{refused}");
         }
+        let swapped = parsed(&["Noa_1", "show"]).expect_err("no command");
+        assert!(!swapped.to_string().contains("Noa"), "{swapped}");
         for bad in [
             &["freeze"][..],
             &["thaw", "noa"],

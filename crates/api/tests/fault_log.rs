@@ -31,6 +31,10 @@ const BEGIN_UPLOAD: &str = "mutation($input: BeginMediaUploadInput!) {
     beginMediaUpload(input: $input) { upload { id } userErrors { code message field } }
 }";
 
+const EDIT_COMMENT: &str = "mutation($input: PrepareCommentEditInput!) {
+    prepareCommentEdit(input: $input) { node userErrors { code message } }
+}";
+
 struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for CaptureWriter {
@@ -53,7 +57,8 @@ fn two_entries(list: &str) -> Value {
 /// The staged writes cannot be read, so every entry of both handshake
 /// legs faults. Each entry has its own log line, told apart by its index;
 /// the answers stay the plain internal error. An upload whose row is
-/// refused faults with that row in the error, and the log has the class.
+/// refused faults with that row in the error, and the log has the class. A
+/// comment that cannot be read is a storage fault through the content path.
 ///
 /// A mutation's server fault logs the mutation's name, the entry's index and the fault's class, and nothing the caller sent.
 /// ´claim:server:a-mutation-fault-names-its-mutation-and-entry´
@@ -66,6 +71,10 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
         .execute(&rig.pool)
         .await
         .expect("the table moves away");
+    sqlx::query("ALTER TABLE comments RENAME TO comments_away")
+        .execute(&rig.pool)
+        .await
+        .expect("the comments move away");
     sqlx::raw_sql(&format!(
         "CREATE FUNCTION break_it() RETURNS trigger LANGUAGE plpgsql AS
              $$ BEGIN RAISE EXCEPTION '{PRIVATE} %', to_jsonb(NEW); END $$;
@@ -107,6 +116,18 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
         "INTERNAL"
     );
 
+    let edited = rig
+        .gql(
+            Some(&access),
+            EDIT_COMMENT,
+            json!({ "input": { "id": Uuid::new_v4(), "content": "words" } }),
+        )
+        .await;
+    assert_eq!(
+        edited["prepareCommentEdit"]["userErrors"][0]["code"],
+        "INTERNAL"
+    );
+
     let log = String::from_utf8(buffer.lock().expect("log buffer").clone()).expect("utf-8 log");
     for sent in [
         SENT_SIGNATURE,
@@ -123,6 +144,10 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
             assert_eq!(log.matches(&named).count(), 1, "no line for {named}");
         }
     }
-    let named = "operation=\"beginMediaUpload\" class=\"internal\"";
-    assert_eq!(log.matches(named).count(), 1, "no line for {named}");
+    for named in [
+        "operation=\"beginMediaUpload\" class=\"internal\"",
+        "operation=\"prepareCommentEdit\" class=\"storage\"",
+    ] {
+        assert_eq!(log.matches(named).count(), 1, "no line for {named}");
+    }
 }
