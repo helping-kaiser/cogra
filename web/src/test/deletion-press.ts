@@ -5,7 +5,9 @@
 
 import { act } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { onTestFinished } from "vitest";
 
+import { accountOf as namedBy } from "@/lib/session/access-expiry";
 import { createTokenStore } from "@/lib/session/token-store";
 
 import { writeFromAnotherTab } from "./another-tab";
@@ -40,8 +42,16 @@ export const CONFIRMED_MEANWHILE = {
   },
 };
 
-const accountOf = (request: Request) =>
-  request.headers.get("authorization")?.replace(/^Bearer access-/, "") ?? null;
+/** An access token that says whose it is, as the server's do (`access-expiry.ts`). */
+export function tokenOf(account: string): string {
+  const iat = Math.floor(Date.now() / 1000);
+  return `e30.${btoa(JSON.stringify({ sub: account, iat, exp: iat + 900 })).replaceAll("=", "")}.x`;
+}
+
+const accountOf = (request: Request) => {
+  const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
+  return token === null ? null : (namedBy(token) ?? token.replace(/^access-/, ""));
+};
 
 const says = (data: Record<string, unknown>) => HttpResponse.json<{ data: Record<string, unknown> }>({ data });
 const refuses = (code: string) =>
@@ -115,6 +125,59 @@ export function heldAct(operation: DeletionAct) {
       await settled();
     },
   };
+}
+
+/** `operation`, done for any account and refused without a token, each sending recorded. */
+export function recorded(operation: DeletionAct) {
+  const sentAs: (string | null)[] = [];
+  const handler = gqlLink.mutation(operation, ({ request }) => {
+    const account = accountOf(request);
+    sentAs.push(account);
+    return account === null ? refuses("UNAUTHENTICATED") : says(DONE[operation]);
+  });
+  return { sentAs, handler };
+}
+
+/**
+ * The next `times` refreshes bring no session and end none, the later ones
+ * going on to `refreshes`. Answered with a fault, which the refresher takes as
+ * it takes a lost answer once its own retries are spent, without their wait.
+ */
+export function failedRefreshes(times: number) {
+  let left = times;
+  return gqlLink.mutation("RefreshSession", () => {
+    if (left === 0) return undefined;
+    left -= 1;
+    return refuses("INTERNAL");
+  });
+}
+
+/**
+ * This tab's token goes while its account stands: another tab signed the
+ * second account in and the first back before either was heard here.
+ */
+export function losesItsToken(): void {
+  const second = writeFromAnotherTab(SECOND);
+  const first = writeFromAnotherTab(FIRST);
+  second();
+  first();
+}
+
+/** The lock every tab's refresh waits for: `waits[n]` runs while the nth refresh from here on does. */
+export function refreshLock(...waits: (() => void)[]): void {
+  let asked = 0;
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: async (name: string, ...rest: unknown[]) => {
+        if (name === "cogra-session-refresh") waits[asked++]?.();
+        return (rest.at(-1) as (lock: { name: string }) => unknown)({ name });
+      },
+    },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, "locks");
+  });
 }
 
 /** Long enough for what must not happen to show. */

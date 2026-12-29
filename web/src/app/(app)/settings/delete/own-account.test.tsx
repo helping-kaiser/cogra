@@ -3,7 +3,7 @@
 // the cancel. Another tab signs a second account in while one is out; nothing
 // is sent, said, moved or ended as that account.
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act as run, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,14 +13,19 @@ import { byNode } from "@/test/data-node";
 import {
   CONFIRMED_MEANWHILE,
   DONE,
+  failedRefreshes,
   FIRST,
   heldAct,
+  losesItsToken,
+  recorded,
   refreshes,
+  refreshLock,
   refusedOnce,
   SECOND,
   settled,
   signedInAsFirst,
   storedSession,
+  tokenOf,
   type Answer,
   type DeletionAct,
 } from "@/test/deletion-press";
@@ -240,6 +245,118 @@ describe.each(PAGES)("%s", (_name, page) => {
     expect(sentAs).toEqual([FIRST, FIRST]);
   });
 });
+
+const DIDNT_SEND = /^That didn't send\. Try again\.$/;
+
+// SignOutConfirm.md:77, :79: the token a press goes out with is the presser's,
+// or it does not go out.
+describe.each(PAGES)("%s, pressed with no token in hand", (_name, page) => {
+  /** The page drawn for the first account, its token gone, `failing` refreshes ahead. */
+  async function pressed(failing: number, ...waits: (() => void)[]) {
+    const act = recorded(page.operation);
+    server.use(act.handler, failedRefreshes(failing));
+    const { store } = await open(page);
+    losesItsToken();
+    expect(store.accessToken()).toBeNull();
+    refreshLock(...waits);
+    fireEvent.click(screen.getByTestId(page.commit));
+    return { store, sentAs: act.sentAs };
+  }
+  const secondSignsIn = () => void writeFromAnotherTab(SECOND);
+
+  it("signoutconfirm_md_79_a_second_account_signed_in_behind_the_first_refresh_is_sent_nothing", async () => {
+    const { store, sentAs } = await pressed(1, () => {}, secondSignsIn);
+    await waitFor(() => expect(store.accessToken()).toBe(`access-${SECOND}`));
+    await settled();
+    expect(sentAs).toEqual([]);
+    expect(storedSession()).toEqual([SECOND, `refresh-${SECOND}`]);
+    saysNothing();
+    movesNowhere();
+  });
+
+  it("signoutconfirm_md_41_what_was_not_sent_is_said_once_the_first_account_returns", async () => {
+    const { store } = await pressed(1, () => {}, secondSignsIn);
+    await waitFor(() => expect(store.accessToken()).toBe(`access-${SECOND}`));
+    await settled();
+    switchInAnotherTab(FIRST);
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
+    expect(screen.getByTestId(page.commit)).not.toHaveAttribute("aria-busy");
+  });
+
+  it("with_no_answer_to_two_refreshes_nothing_is_sent_and_the_page_says_so", async () => {
+    const { sentAs } = await pressed(Infinity);
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
+    expect(screen.getByTestId(page.commit)).not.toHaveAttribute("aria-busy");
+    expect(sentAs).toEqual([]);
+  });
+
+  it("goes_out_as_the_presser_once_the_second_refresh_answers", async () => {
+    const { sentAs } = await pressed(1);
+    await waitFor(() => expect(sentAs).toEqual([FIRST]));
+    await settled();
+    expect(sentAs).toEqual([FIRST]);
+    expect(screen.queryByTestId("commit-fault")).toBeNull();
+  });
+
+  it("a_refresh_that_throws_ends_the_wait_with_its_line", async () => {
+    const { sentAs } = await pressed(0, () => {
+      throw new DOMException("no", "SecurityError");
+    });
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
+    expect(screen.getByTestId(page.commit)).not.toHaveAttribute("aria-busy");
+    expect(sentAs).toEqual([]);
+  });
+});
+
+describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, page) => {
+  const session = (account: string) => ({
+    accessToken: tokenOf(account),
+    refreshToken: `refresh-${account}`,
+    accountId: account,
+  });
+
+  it("signoutconfirm_md_79_is_not_sent_with_the_second_account_s_under_the_first", async () => {
+    const { sentAs, handler } = recorded(page.operation);
+    server.use(handler);
+    const { store } = await open(page);
+    // The second account's refresh lands here; the first is stored again, unheard.
+    run(() => {
+      store.save(session(SECOND));
+      writeFromAnotherTab(FIRST);
+    });
+    fireEvent.click(await screen.findByTestId(page.commit));
+    await settled();
+    expect.soft(sentAs).toEqual([]);
+    expect(screen.getByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
+    movesNowhere();
+  });
+
+  it("goes_out_with_the_presser_s_own", async () => {
+    const { sentAs, handler } = recorded(page.operation);
+    server.use(handler);
+    const { store } = await open(page);
+    run(() => store.save(session(FIRST)));
+    fireEvent.click(screen.getByTestId(page.commit));
+    await waitFor(() => expect(sentAs).toEqual([FIRST]));
+    await settled();
+    expect(screen.queryByTestId("commit-fault")).toBeNull();
+  });
+});
+
+it("the applicant's deletion is not sent where two refreshes are lost on the way", async () => {
+  const { sentAs, handler } = recorded("DeleteApplicantAccount");
+  server.use(
+    handler,
+    gqlLink.mutation("RefreshSession", () => HttpResponse.error()),
+  );
+  const { store } = await open(DELETE);
+  losesItsToken();
+  fireEvent.click(screen.getByTestId(DELETE.commit));
+  // Each refresh spends its own retries first (`refresher.ts`).
+  expect(await screen.findByTestId("commit-fault", {}, { timeout: 8_000 })).toHaveTextContent(DIDNT_SEND);
+  expect(sentAs).toEqual([]);
+  expect(store.hasSession()).toBe(true);
+}, 15_000);
 
 it.each([
   ["the confirmation link", REQUEST],
