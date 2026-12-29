@@ -1,8 +1,10 @@
 // THE CEREMONY'S PRESSES BELONG TO THE ACCOUNT THAT OPENED IT
 // (SignOutConfirm.md:39-43): another tab can sign a second account in between
-// any two steps of a press, and from then on nothing more is written to this
-// device or sent. Driven through the real ceremony engine over a device whose
-// slots resolve the active account per call, as the custody store does.
+// any two steps of a press, and from then on nothing more is sent, and nothing
+// written to this device but the rest of a keep already begun, in the opener's
+// own slot (:39; key-ceremony-keep.test.tsx). Driven through the real ceremony
+// engine over a device whose slots resolve the account per call, as the custody
+// store does.
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -21,6 +23,16 @@ import { KeyCeremonyView } from "./key-ceremony-view";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("@/lib/identity/store", async (load) => {
+  const actual = await load<typeof import("@/lib/identity/store")>();
+  return {
+    ...actual,
+    createIdentityStore: ({ activeAccountId }: { activeAccountId: () => string | null }) => ({
+      ...actual.identityStore,
+      ...deviceOf(activeAccountId),
+    }),
+  };
+});
 
 const A = "acct-a";
 const B = "acct-b";
@@ -43,6 +55,10 @@ type Step = (typeof CODE_ROAD)[number];
 /** The declined offer's press ends at its attach. */
 const DECLINE_ROAD = CODE_ROAD.slice(0, CODE_ROAD.indexOf("AttachActorKey") + 1);
 
+/** Keeping the key is one act: a change of account anywhere in it stops the press at its end. */
+const KEEP: readonly Step[] = ["saveActor", "clearPendingBackupBlob", "clearHandshakes"];
+const stopsAfter = (step: Step): Step => (KEEP.includes(step) ? "clearHandshakes" : step);
+
 type Slot = { key: ActorKey | null; seed: Uint8Array | null; blob: string | null; handshakes: number };
 
 let slots: Map<string, Slot>;
@@ -61,8 +77,8 @@ function took(name: Step, slot?: string | null) {
 
 const steps = () => taken.map(({ step }) => step);
 
-function device() {
-  const account = () => tokenStore.activeAccountId();
+/** The custody steps over the slot `account` names at each call. */
+function deviceOf(account: () => string | null) {
   const mine = () => {
     const slot = slots.get(account() ?? "");
     if (slot === undefined) throw new Error("custody write without an active account");
@@ -72,34 +88,38 @@ function device() {
     change(mine());
     took(step, account());
   };
-  vi.spyOn(identityStore, "actorKey").mockImplementation(async () => {
-    const key = slots.get(account() ?? "")?.key ?? null;
-    took("actorKey", account());
-    return key;
-  });
-  vi.spyOn(identityStore, "keyMaterial").mockImplementation(async () => {
-    mine();
-    took("keyMaterial", account());
-    return {} as KeyMaterial;
-  });
-  vi.spyOn(identityStore, "saveActor").mockImplementation(async (seed) => {
-    const slot = mine();
-    const by = account();
-    const key = await ActorKey.fromSeed(seed);
-    slot.key = key;
-    slot.seed = seed;
-    took("saveActor", by);
-    return key;
-  });
-  vi.spyOn(identityStore, "clearPendingBackupBlob").mockImplementation(() =>
-    write("clearPendingBackupBlob", (slot) => (slot.blob = null)),
-  );
-  vi.spyOn(identityStore, "clearHandshakes").mockImplementation(() =>
-    write("clearHandshakes", (slot) => (slot.handshakes = 0)),
-  );
-  vi.spyOn(identityStore, "clearActorSeed").mockImplementation(() =>
-    write("clearActorSeed", (slot) => (slot.seed = null)),
-  );
+  return {
+    actorKey: async () => {
+      const key = slots.get(account() ?? "")?.key ?? null;
+      took("actorKey", account());
+      return key;
+    },
+    keyMaterial: async () => {
+      mine();
+      took("keyMaterial", account());
+      return {} as KeyMaterial;
+    },
+    saveActor: async (seed: Uint8Array) => {
+      const slot = mine();
+      const by = account();
+      const key = await ActorKey.fromSeed(seed);
+      slot.key = key;
+      slot.seed = seed;
+      took("saveActor", by);
+      return key;
+    },
+    clearPendingBackupBlob: () => write("clearPendingBackupBlob", (slot) => (slot.blob = null)),
+    clearHandshakes: () => write("clearHandshakes", (slot) => (slot.handshakes = 0)),
+    clearActorSeed: () => write("clearActorSeed", (slot) => (slot.seed = null)),
+  };
+}
+
+/** The page's own store resolves the account signed in, per call. */
+function device() {
+  const here = deviceOf(() => tokenStore.activeAccountId());
+  vi.spyOn(identityStore, "actorKey").mockImplementation(here.actorKey);
+  vi.spyOn(identityStore, "keyMaterial").mockImplementation(here.keyMaterial);
+  vi.spyOn(identityStore, "clearActorSeed").mockImplementation(here.clearActorSeed);
   vi.spyOn(identityStore, "restoreKeyMaterial").mockRejectedValue(new Error("nothing here is rolled back"));
 }
 
@@ -269,7 +289,7 @@ describe.each(ROADS)("$road", ({ steps: road, start }) => {
     await start();
     await waitFor(() => expect(steps()).toContain(step));
     await settle();
-    expect(steps()).toEqual(road.slice(0, road.indexOf(step) + 1));
+    expect(steps()).toEqual(road.slice(0, road.indexOf(stopsAfter(step)) + 1));
     bUntouched();
   });
 
@@ -278,7 +298,7 @@ describe.each(ROADS)("$road", ({ steps: road, start }) => {
     await start();
     await waitFor(() => expect(steps()).toContain("saveActor"));
     await settle();
-    expect(steps()).toEqual(road.slice(0, road.indexOf("saveActor") + 1));
+    expect(steps()).toEqual(road.slice(0, road.indexOf(stopsAfter("saveActor")) + 1));
     bUntouched();
   });
 

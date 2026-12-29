@@ -12,16 +12,27 @@
 // THE QUESTION AND THE STEP SHARE ONE SYNCHRONOUS RUN: the store reads the
 // active account before its first `await`, and stays on it, so nothing awaited
 // stands between the two.
+//
+// KEEPING THE KEY IS ONE ACT, asked for once, as its key is written. The old
+// key's parked backup and its handshakes then go from that same slot whoever is
+// signed in by now: "the act goes on under the account that pressed it"
+// (SignOutConfirm.md:39). Refused halfway, the engine would not know of a key
+// this device already holds, and would answer the presser's next press as if
+// the code had never sealed it. So these three steps take a store pinned to the
+// presser, which no change of account can turn to another slot.
 
 import { useApolloClient } from "@apollo/client/react";
 import { createContext, useContext } from "react";
 
 import { createKeyCeremony, type KeyCeremony } from "@/lib/identity/key-ceremony";
-import { identityStore, type IdentityStore, type KeyMaterial } from "@/lib/identity/store";
+import { createIdentityStore, identityStore, type IdentityStore, type KeyMaterial } from "@/lib/identity/store";
 import type { ActPress } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 
-/** Every store step the ceremony takes, refused unless the presser is the account signed in. */
+/**
+ * The store as one press takes its steps: each refused unless the presser is
+ * the account signed in, but for the rest of a keep already begun.
+ */
 function heldStore(store: IdentityStore, press: ActPress): IdentityStore {
   const held =
     <Args extends unknown[], T>(step: (...args: Args) => Promise<T>) =>
@@ -29,13 +40,14 @@ function heldStore(store: IdentityStore, press: ActPress): IdentityStore {
       if (!press.mine()) throw new Error("the account changed before the step was taken");
       return step(...args);
     };
+  const own = createIdentityStore({ activeAccountId: () => press.by });
   return {
     ...store,
     actorKey: held(() => store.actorKey()),
     keyMaterial: held(() => store.keyMaterial()),
-    saveActor: held((seed: Uint8Array, retainSeed: boolean) => store.saveActor(seed, retainSeed)),
-    clearPendingBackupBlob: held(() => store.clearPendingBackupBlob()),
-    clearHandshakes: held(() => store.clearHandshakes()),
+    saveActor: held((seed: Uint8Array, retainSeed: boolean) => own.saveActor(seed, retainSeed)),
+    clearPendingBackupBlob: () => own.clearPendingBackupBlob(),
+    clearHandshakes: () => own.clearHandshakes(),
     restoreKeyMaterial: held((material: KeyMaterial) => store.restoreKeyMaterial(material)),
     clearActorSeed: held(() => store.clearActorSeed()),
   };

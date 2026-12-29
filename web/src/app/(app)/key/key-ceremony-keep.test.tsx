@@ -44,8 +44,8 @@ const publicOf = (key: ActorKey) => toBase64(key.publicKeyBytes());
 /**
  * A slot in what may be printed: public halves, a mark for the parked backup,
  * the handshakes by key. The keys are read raw, not through `handshakeIds`:
- * that listing leaves out a record it does not recognise, and jsdom's own byte
- * arrays are one.
+ * that listing leaves out a record it does not recognise, and here it answered
+ * none for a record that stands.
  */
 async function held(account: string) {
   const custody = custodyOf(account);
