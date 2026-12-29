@@ -949,6 +949,10 @@ both clients know the removal agent, as `account delete` is.
 The id, the cause, the case number and the operator's number stay on
 the host, in the same three places as an `account` line.
 
+A restore from a snapshot older than a removal brings the piece back,
+its words and pictures public again, and the database holds no order
+for it. It has to be removed again.
+
 ## Postgres upgrades
 
 The pin is `postgres:19-alpine`. A major upgrade is a dump and
