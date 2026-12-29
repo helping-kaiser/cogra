@@ -68,4 +68,4 @@ WHEN the write rule refuses the signing -> the notice You've reached the signing
 
 WHEN the app opens again GIVEN it was closed while a signing was in flight -> the server is asked once what became of the signing, as SigningAfterClose draws it AND NEVER the seal sends it again by itself
 
-ALWAYS the acts on a seal land together or none of them lands
+ALWAYS the acts on a seal are signed together by one press of its commit, and a batch that landed in part reads as NetworkError and SealFaultBug rule it (jakob 2026-12-28, G)
