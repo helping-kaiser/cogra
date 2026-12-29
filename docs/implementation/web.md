@@ -286,6 +286,18 @@ and stops with it. A picture or a clip waits out its refresh
 before the upload is asked, so that the bytes are not sent twice;
 it reaches the gate as a new request of the tab as it then stands.
 
+**A query goes with a token of the active account.** Another tab's
+switch or sign-out is in the session store before this tab hears of it,
+and until then the tab holds a token of the account before. The server
+answers as whoever the token names, so the request chain
+(`lib/apollo-link.ts`) does not send a query whose token names another
+account than the store does. It fails as the one stopped for an expired
+token does, with no wait and no refresh, and nothing asks it again by
+itself. Its answer is held to the account the token named too. A
+mutation goes with the token the tab holds: binding it to the account
+that pressed is its surface's part. The operations no account asks go
+either way, and a token that names nobody is sent as it is.
+
 **An account's own things are asked after as that account.** A tab
 that holds no token cannot be told from a visitor's by its request,
 and some of the nulls a visitor is given would be read as facts: a

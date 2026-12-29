@@ -26,6 +26,11 @@
 // by, so a read whose null would be taken for a fact about the account carries
 // `ASKED_AS_ACCOUNT`, and goes as that account or not at all.
 //
+// THE TOKEN IN HAND CAN BE ANOTHER ACCOUNT'S. Another tab's switch is in the
+// store before this tab hears of it and drops its token, and the server answers
+// as whoever the token names. So a query whose token names another account than
+// the store does is not sent (`answeredAsSender`).
+//
 // SETTLED IS NOT SIGNED IN. `prime` resolves three ways and all three are
 // settlements — a token already in hand, a refresh that produced one, and a
 // refresh that could not run or did not succeed. After the last the request
@@ -65,10 +70,12 @@ import { ApolloLink } from "@apollo/client";
 import { SetContextLink } from "@apollo/client/link/context";
 import UploadHttpLink from "apollo-upload-client/UploadHttpLink.mjs";
 import { OperationTypeNode } from "graphql";
-import { map, tap } from "rxjs";
+import { map, tap, throwError } from "rxjs";
 
 import { boundedFetch } from "@/lib/api/bounded-fetch";
+import { accountOf } from "@/lib/session/access-expiry";
 import { ACCOUNT_FROZEN, watchFreeze } from "@/lib/session/account-freeze";
+import { AskerGone } from "@/lib/session/guard";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
@@ -112,6 +119,14 @@ export const ASKED_AS_ACCOUNT = "cograAskedAsAccount";
  */
 export const EXPLICIT_ACCESS_TOKEN = "cograExplicitAccessToken";
 
+/**
+ * The account the attached token names, left by `authorizedLink` for
+ * `answeredAsSender` and `freezeWitness`. Absent where nobody asks it of the
+ * token: an operation without the tab's own, or one no account asks; null where
+ * it does not say.
+ */
+const TOKEN_ACCOUNT = "cograTokenAccount";
+
 export function authorizedLink(
   store: TokenStore,
   uri: string,
@@ -122,10 +137,11 @@ export function authorizedLink(
     if (typeof explicit === "string") {
       return { headers: { ...prevContext.headers, authorization: `Bearer ${explicit}` } };
     }
+    const asNobody = prevContext[ASKED_AS_NOBODY] === true;
     if (prevContext[SKIP_SESSION_READINESS] !== true) {
       const askedBy: unknown = prevContext[ASKED_AS_ACCOUNT];
       await ready(
-        prevContext[ASKED_AS_NOBODY] === true,
+        asNobody,
         askedBy === true || typeof askedBy === "string" ? askedBy : null,
       );
     }
@@ -133,6 +149,7 @@ export function authorizedLink(
     if (accessToken === null) return {};
     return {
       headers: { ...prevContext.headers, authorization: `Bearer ${accessToken}` },
+      ...(asNobody ? {} : { [TOKEN_ACCOUNT]: accountOf(accessToken) }),
     };
   });
   return ApolloLink.from([
@@ -156,8 +173,9 @@ type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined
  * THE ONE PLACE THAT HEARS A FREEZE OVER GRAPHQL. Every answer passes here, so
  * no surface asks: a user of the viewer's own carrying `accountFreeze` says
  * what stands, and an ACCOUNT_FROZEN refuses the account the request went out
- * as. The answer itself goes on untouched — the write that met the refusal
- * fails as it would have, keeping what it keeps.
+ * as: the one its token names, or the active one where the token does not say.
+ * The answer itself goes on untouched — the write that met the refusal fails as
+ * it would have, keeping what it keeps.
  *
  * What lands after the account's session ended here says nothing either: a
  * late read is refused below (`answeredAsSender`), a late write is asked. Only
@@ -166,11 +184,13 @@ type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined
 function freezeWitness(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {
     const watch = watchFreeze();
+    const { [EXPLICIT_ACCESS_TOKEN]: explicit, [TOKEN_ACCOUNT]: named } = operation.getContext();
     const sentAs =
-      typeof operation.getContext()[EXPLICIT_ACCESS_TOKEN] === "string" ||
-      MAILED_LINK_WRITES.has(operation.operationName ?? "")
+      typeof explicit === "string" || MAILED_LINK_WRITES.has(operation.operationName ?? "")
         ? null
-        : store.activeAccountId();
+        : typeof named === "string"
+          ? named
+          : store.activeAccountId();
     return forward(operation).pipe(
       tap((result) => {
         const data = result.data as
@@ -197,7 +217,14 @@ function freezeWitness(store: TokenStore): ApolloLink {
 }
 
 /**
- * A READ'S ANSWER BELONGS TO THE ACCOUNT IT WAS SENT AS. The account boundary
+ * A READ'S ANSWER BELONGS TO THE ACCOUNT IT WAS SENT AS: the one its token
+ * names, or the active one where the token does not say or none rides along.
+ * While the store names another, or nobody, the read is not sent. It is refused
+ * as the gate refuses one whose account was replaced behind an expired token
+ * (`guard.ts`), and not sent as the account that stands: whoever asked may be
+ * the first account's page, and would file the answer under it.
+ *
+ * It is asked again as the answer comes. The account boundary
  * empties the cache (`session/browser-guard.ts`), and a read already on the
  * wire when it does would otherwise land afterwards and write the ended
  * account's answer back. So a query answered after the active account moved
@@ -210,7 +237,10 @@ function freezeWitness(store: TokenStore): ApolloLink {
 function answeredAsSender(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {
     if (operation.operationType !== OperationTypeNode.QUERY) return forward(operation);
-    const sentAs = store.activeAccountId();
+    const standing = store.activeAccountId();
+    const named: unknown = operation.getContext()[TOKEN_ACCOUNT];
+    const sentAs = typeof named === "string" ? named : standing;
+    if (sentAs !== standing) return throwError(() => new AskerGone(standing !== null));
     return forward(operation).pipe(
       map((result) => {
         if (store.activeAccountId() !== sentAs) {

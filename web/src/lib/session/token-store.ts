@@ -80,6 +80,9 @@ export function createTokenStore(): TokenStore {
       // authenticates the OLD account while everything else resolves to
       // the new one — drop it; the guard refreshes as the new account.
       if (event.key === ACCOUNT_KEY && event.oldValue !== event.newValue) access = null;
+      // Any key's event can be the first to find the store naming another
+      // account, and whoever is told now reads as that one.
+      if (access !== null && access.account !== stored(ACCOUNT_KEY)) access = null;
       notify();
     });
   }
