@@ -38,10 +38,13 @@ const accountOf = (request: Request) =>
   (request.headers.get("authorization") ?? "").replace(/^Bearer ?/, "").replace(/^(access|fresh)-/, "") || null;
 
 const refusedToken = () =>
-  HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
+  HttpResponse.json<{ data: null; errors: { message: string; extensions: Record<string, unknown> }[] }>({
+    data: null,
+    errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }],
+  });
 
 const unmarked = (id: unknown) =>
-  HttpResponse.json({
+  HttpResponse.json<{ data: Record<string, unknown> }>({
     data: { comment: { __typename: "Comment", id, sensitiveSelfMark: false, sensitiveReason: null } },
   });
 
