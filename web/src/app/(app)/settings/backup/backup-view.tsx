@@ -21,7 +21,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
@@ -67,6 +67,8 @@ type BackupMode = "create" | "rekey" | "none";
 
 const CODE_LENGTH = "A recovery code is 26 characters.";
 const NO_BACKUP = "There's no backup on the server to replace.";
+/** Settings, saying that the key is backed up with the new code. */
+const BACKED_UP = "/settings?done=backup";
 const READ_FAULT = "Can't reach the server — your recovery code can't load right now.";
 
 /** The replace screen's lead, naming the day the current code was made once it is read. */
@@ -125,6 +127,12 @@ function onceThere<T>(
   });
 }
 
+/**
+ * The recovery-code pages standing in this tab. Each is told the account whose
+ * upload landed once the page that pressed was over; nothing is kept here.
+ */
+const standingViews = new Set<(account: string) => void>();
+
 type BackupViewProps = {
   /** Test injection. */
   store?: IdentityStore;
@@ -136,14 +144,40 @@ export function BackupView(props: BackupViewProps = {}) {
   // page starts over when the active account changes and keeps nothing of the
   // one before, as `Your key` does.
   const account = useActiveAccountId();
-  return <AccountBackup key={account ?? ""} account={account} {...props} />;
+  // The one thing that outlives that: whose upload landed with its own page
+  // over. It is said once that account is the one here (SignOutConfirm.md:41),
+  // and gone when it has been, or when the reader leaves the recovery code.
+  const [landed, setLanded] = useState<ReadonlySet<string>>(() => new Set());
+  useLayoutEffect(() => {
+    const tell = (by: string) => setLanded((current) => new Set(current).add(by));
+    standingViews.add(tell);
+    return () => void standingViews.delete(tell);
+  }, []);
+  const onTaken = () => setLanded((current) => new Set([...current].filter((by) => by !== account)));
+  return (
+    <AccountBackup
+      key={account ?? ""}
+      account={account}
+      landed={account !== null && landed.has(account)}
+      onTaken={onTaken}
+      {...props}
+    />
+  );
 }
 
 function AccountBackup({
   account,
+  landed,
+  onTaken,
   store: injectedStore,
   backup: injectedBackup,
-}: BackupViewProps & { account: string | null }) {
+}: BackupViewProps & {
+  account: string | null;
+  /** An upload of this account's landed once the page that pressed it was over. */
+  landed: boolean;
+  /** That word has been taken up here, and is let go. */
+  onTaken: () => void;
+}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const session = useTokenStore();
@@ -220,6 +254,21 @@ function AccountBackup({
       }
     });
   }, [client, guard, session, account, attempt]);
+
+  // What the page that pressed would have done, had it still stood. A code
+  // shown or being made here is not torn away for it: custody alone is read
+  // again, since the seed went as the upload landed.
+  const takeLanded = useEffectEvent(() => {
+    onTaken();
+    if (newCode !== null || busy) void readCustody();
+    else router.push(BACKED_UP);
+  });
+  useEffect(() => {
+    if (!landed) return;
+    const standing = new AbortController();
+    void onceThere(session, standing.signal, () => session.activeAccountId() === account, () => takeLanded());
+    return () => standing.abort();
+  }, [landed, session, account]);
 
   const onRetry = () => {
     if (retrying || !pressAs(session, guard, account).still()) return;
@@ -305,7 +354,9 @@ function AccountBackup({
           // Nothing is said or moved but for the presser, on the page that
           // showed this code. Until then the press stays unanswered, so a
           // second one sends nothing.
-          return given(uploaded.kind === "uploaded" ? press.mine : press.still, () => {
+          let said = false;
+          const line = await given(uploaded.kind === "uploaded" ? press.mine : press.still, () => {
+            said = true;
             // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
             // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
             // point 28): the not-a-retry limit line above I've written it down,
@@ -315,9 +366,14 @@ function AccountBackup({
             }
             if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
             setNewCode(null);
-            router.push("/settings?done=backup");
+            router.push(BACKED_UP);
             return null;
           });
+          // This page is over: a landed upload is left to the one standing.
+          if (!said && uploaded.kind === "uploaded" && account !== null) {
+            for (const tell of standingViews) tell(account);
+          }
+          return line;
         }}
       />
     );
