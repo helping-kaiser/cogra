@@ -10,6 +10,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -333,11 +334,12 @@ function App({ path, children }: { path: string; children: ReactNode }) {
 
 const pressed = vi.fn();
 function Routes({ path, children }: { path: string; children: ReactNode }) {
-  return place.path === path ? (
+  const at = usePathname();
+  return at === path ? (
     <div data-testid="the-form">{children}</div>
   ) : (
     <button data-testid="elsewhere" onClick={pressed}>
-      {place.path}
+      {at}
     </button>
   );
 }
