@@ -1,9 +1,12 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore } from "@/lib/session/token-store";
+import { accessTokenLasting } from "@/test/access-token";
+import { writeFromAnotherTab } from "@/test/another-tab";
+import { settleFetches } from "@/test/fetch";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { ChangePasswordView } from "./change-password-view";
@@ -13,15 +16,15 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }
 
 const server = startMswServer();
 
-function account() {
-  return gqlLink.query("SettingsAccount", () =>
+function account(email: (request: Request) => string = () => "sol@solferreira.art") {
+  return gqlLink.query("SettingsAccount", ({ request }) =>
     HttpResponse.json({
       data: {
         me: {
           __typename: "User",
           id: "u1",
           handle: "sol",
-          email: "sol@solferreira.art",
+          email: email(request),
           emailVerified: true,
           accountState: "MEMBER",
           actorPubkey: "pk",
@@ -184,6 +187,51 @@ describe("ChangePassword", () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId("hidden-username")).toHaveValue("sol@solferreira.art"));
     expect(screen.getByTestId("hidden-username")).toHaveAttribute("autocomplete", "username");
+  });
+
+  // The page opens between another tab's switch and this tab's hearing of it, its
+  // token still the first account's: that one's address is not this form's.
+  it("names_no_other_account_where_another_tabs_switch_is_not_heard_yet", async () => {
+    const mine = accessTokenLasting(900);
+    const theirs = accessTokenLasting(900, { sub: "acct-2" });
+    server.use(
+      account((request) =>
+        request.headers.get("authorization") === `Bearer ${mine}` ? "first@example.test" : "second@example.test",
+      ),
+      gqlLink.mutation("RefreshSession", () =>
+        HttpResponse.json({
+          data: {
+            refreshSession: {
+              __typename: "RefreshSessionPayload",
+              auth: {
+                __typename: "AuthSession",
+                accessToken: theirs,
+                refreshToken: "refresh-acct-2",
+                user: { __typename: "User", id: "acct-2", accountFreeze: null },
+              },
+              userErrors: [],
+            },
+          },
+        }),
+      ),
+    );
+    const store = createTokenStore();
+    store.save({ accessToken: mine, refreshToken: "refresh-acct-1", accountId: "acct-1" });
+    const hear = writeFromAnotherTab("acct-2");
+    const page = renderWithProviders(<ChangePasswordView />, { store });
+    // The read leaves a few ticks after the page mounts, and is answered.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settleFetches();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.queryByTestId("hidden-username")).not.toBeInTheDocument();
+
+    // Opened again once the tab has heard, it names the account that stands.
+    page.unmount();
+    hear();
+    renderWithProviders(<ChangePasswordView />, { store });
+    await waitFor(() => expect(screen.getByTestId("hidden-username")).toHaveValue("second@example.test"));
   });
 
   // ChangePassword.md: "ALWAYS Change password stands disabled with no line
