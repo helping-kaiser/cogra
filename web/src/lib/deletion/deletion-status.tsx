@@ -219,6 +219,9 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     // A signed-out reader has no account to ask about (a mail link opened
     // without a session); nothing goes out.
     if (phase !== "signedIn") return unauthenticated();
+    // Kept from before a switch, it would undo the read of the account there now.
+    const stored = tokens.activeAccountId();
+    if (stored !== null && stored !== account) return failed(new Error("the account changed before the read was sent"));
     const asked = ++generation.current;
     const reading = account;
     latestFor.current = reading;
