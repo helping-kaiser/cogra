@@ -8,7 +8,7 @@
 import { useApolloClient } from "@apollo/client/react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RestoreForm } from "@/app/(app)/restore/restore-form";
@@ -22,6 +22,7 @@ import { restoreActor } from "@/lib/identity/restorer";
 import type { HeldLock, IdentityStore, LockedRecord } from "@/lib/identity/store";
 import { licenseName, type License } from "@/lib/license";
 import { guardOf } from "@/lib/session/browser-guard";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
@@ -259,9 +260,11 @@ type Extra = {
   erase?: () => Promise<void>;
   leave?: (url: string) => void;
   forgetKept?: (account: string) => Promise<void>;
+  /** Drawn beside the page. */
+  beside?: ReactNode;
 };
 
-function Settings({ store, ...extra }: { store: IdentityStore } & Extra) {
+function Settings({ store, ...extra }: { store: IdentityStore } & Omit<Extra, "beside">) {
   return <SettingsView {...kept} {...extra} store={store} deviceLock={useEngine(store)} />;
 }
 
@@ -269,12 +272,13 @@ function TickedRestore({ store }: { store: IdentityStore }) {
   return <RestoreForm store={store} deviceLock={useEngine(store)} />;
 }
 
-function renderSettings(slots: Record<string, Slot>, extra: Extra = {}) {
+function renderSettings(slots: Record<string, Slot>, { beside, ...extra }: Extra = {}) {
   const tokens = signedIn();
   const browser = browserOf(tokens, slots);
   const { unmount } = renderWithProviders(
     <AccountDeletionProvider>
       <Settings store={browser.store} {...extra} />
+      {beside}
     </AccountDeletionProvider>,
     { store: tokens },
   );
@@ -1014,6 +1018,142 @@ describe("a license save that did not go through keeps its line and Retry until 
     expect(screen.queryByTestId("settings-license-retry")).toBeNull();
     switchInAnotherTab(A);
     expect(await screen.findByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+});
+
+// ---- a pick that cannot be sent is its sheet's opener's ----------------------------------------
+
+describe("a license picked in one account's sheet is filed under that account alone", () => {
+  const LOGGED: License = { attribution: 0.5, provenance: 1 };
+  const CREDITED: License = { attribution: 0.5, provenance: 0 };
+  const pick = ({ attribution, provenance }: License) => {
+    for (const [axis, value] of [["credit", attribution], ["record", provenance]] as const) {
+      fireEvent.click(
+        screen
+          .getByTestId(byNode(`settings.licenseSheet.${axis}.tier`, String(value * 2 + 1)))
+          .querySelector("input") as HTMLInputElement,
+      );
+    }
+  };
+
+  /** Every license that arrived, with its sender; the first `out` of them answered by the test. */
+  function licenses(out = 0) {
+    const arrived: (readonly [as: string | null, license: License])[] = [];
+    const answers: ((reply: "taken" | "lost") => Promise<void>)[] = [];
+    server.use(
+      gqlLink.mutation("SetPreferences", async ({ request, variables }) => {
+        const { attribution, provenance } = (variables.input as { defaultLicense: License }).defaultLicense;
+        arrived.push([accountOf(request), { attribution, provenance }]);
+        const reply =
+          arrived.length > out
+            ? "taken"
+            : await new Promise<"taken" | "lost">((resolve) => {
+                answers.push(async (as) => {
+                  resolve(as);
+                  await settle();
+                });
+              });
+        if (reply === "lost") return HttpResponse.error();
+        return says({
+          setPreferences: {
+            __typename: "SetPreferencesPayload",
+            preferences: { __typename: "UserPreferences", contentFilteringSeverityLevel: null, defaultLicense: null },
+            userErrors: [],
+          },
+        });
+      }),
+    );
+    return { arrived, answers };
+  }
+
+  /** Nothing stands under the account signed in now; A returns, and its Retry sends `license` as A. */
+  async function standsUnderA(arrived: ReturnType<typeof licenses>["arrived"], license: License) {
+    const before = arrived.length;
+    await settle();
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    switchInAnotherTab(A);
+    await screen.findByTestId("settings-license-retry");
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+    click("settings-license-retry");
+    await waitFor(() => expect(arrived.slice(before)).toEqual([[A, license]]));
+  }
+
+  /**
+   * Presses Done after the page has drawn B and before the change has closed
+   * A's sheet. A real click may not reach that gap, since React may run both in
+   * one step; the filing must be its opener's either way.
+   */
+  function DoneAsBIsDrawn() {
+    const account = useActiveAccountId();
+    useLayoutEffect(() => {
+      if (account === B) screen.queryByTestId("settings.licenseSheet.foot.done")?.click();
+    }, [account]);
+    return null;
+  }
+
+  it("a Done as the next account is drawn is never that account's Retry", async () => {
+    const { arrived } = licenses();
+    await openSettings(undefined, { beside: <DoneAsBIsDrawn /> });
+    click("settings.writing.license");
+    pick(CREDITED);
+    switchInAnotherTab(B);
+    await standsUnderA(arrived, CREDITED);
+  });
+
+  it("a Done after the opener's session ended, the next account unheard, is not lost", async () => {
+    const { arrived } = licenses();
+    await openSettings();
+    click("settings.writing.license");
+    pick(CREDITED);
+    signOutInAnotherTab();
+    const hear = writeFromAnotherTab(B);
+    click("settings.licenseSheet.foot.done");
+    hear();
+    await standsUnderA(arrived, CREDITED);
+  });
+
+  it("a sheet pressed open as the next account is heard keeps its opener's default, and never saves as the next", async () => {
+    facts[A] = factsOf(A, {
+      preferences: {
+        __typename: "UserPreferences",
+        defaultLicense: { __typename: "License", ...LOGGED },
+        contentFilteringSeverityLevel: null,
+      },
+    });
+    const { arrived } = licenses();
+    await openSettings();
+    const hear = writeFromAnotherTab(B);
+    act(() => {
+      screen.getByTestId("settings.writing.license").click();
+      hear();
+    });
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${B}@`));
+    expect(screen.getByTestId("settings.licenseSheet.foot.summary")).toHaveTextContent(licenseName(LOGGED));
+    click("settings.licenseSheet.foot.done");
+    await settle();
+    expect(arrived).toEqual([]);
+    expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
+    await standsUnderA(arrived, LOGGED);
+  });
+
+  it.each(["lost", "taken"] as const)("an older save %s after a later pick was filed leaves that pick its line", async (reply) => {
+    const { arrived, answers } = licenses(1);
+    await openSettings();
+    click("settings.writing.license");
+    pick(LOGGED);
+    click("settings.licenseSheet.foot.done");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    click("settings.writing.license");
+    pick(CREDITED);
+    const hear = writeFromAnotherTab(B);
+    click("settings.licenseSheet.foot.done");
+    await answers[0](reply);
+    // What the server holds now: the older save, or what stood before it.
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(
+      reply === "taken" ? licenseName(LOGGED) : "Public domain",
+    );
+    hear();
+    await standsUnderA(arrived, CREDITED);
   });
 });
 
