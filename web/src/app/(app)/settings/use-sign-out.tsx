@@ -42,6 +42,7 @@ import { forgetStanceInputMode } from "@/lib/stance/input-mode";
 import { forgetKeptPicks } from "@/lib/stance/kept-picks";
 import { useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+import { type ForgetPresses, forgetWaitEnd, withinForgetWait } from "./forget-presses";
 import { useOwnFact } from "./own-facts";
 import { signOutPath } from "./settings-logic";
 import { SignOutClear } from "./sign-out-clear";
@@ -66,25 +67,6 @@ export type SignOutStores = {
   forgetSeenRecord?: (account: string) => Promise<void>;
   deviceLock?: Pick<DeviceLockEngine, "ensureHeld" | "hold" | "discard" | "lock">;
 };
-
-/**
- * How long a sign-out waits for this browser to say whether it is to forget
- * the account: storage that never answers must not keep the reader signed in.
- */
-const FORGET_CHOICE_WAIT_MS = 3_000;
-
-/** `answer`, or `otherwise` once the wait for the forget choice is over. */
-export async function withinForgetWait<T>(answer: Promise<T>, otherwise: T): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const over = new Promise<T>((resolve) => {
-    timer = setTimeout(() => resolve(otherwise), FORGET_CHOICE_WAIT_MS);
-  });
-  try {
-    return await Promise.race([answer, over]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * Close a dialog, THEN hand focus back to the row that raised it. Under an open
@@ -123,7 +105,7 @@ export type SignOut = {
 
 export function useSignOut({
   forget,
-  earlyForget,
+  forgetPresses,
   backedUp,
   opener,
   store = identityStore,
@@ -137,8 +119,8 @@ export function useSignOut({
 }: SignOutStores & {
   /** The don't-remember switch; null until the account's own answer. */
   forget: boolean | null;
-  /** A press of that switch still on its way to the store; null while there is none. */
-  earlyForget?: RefObject<Promise<void> | null>;
+  /** That switch's presses still on their way, where the host has the switch. */
+  forgetPresses?: ForgetPresses;
   /** Whether the account's own read says it has a backup; null without a read. */
   backedUp: boolean | null;
   /** What was pressed, where focus returns when a dialog closes. */
@@ -301,12 +283,23 @@ export function useSignOut({
     }
   };
 
-  /** Answers whether the presser's dialog is still the one that waits on it. */
-  const endSession = async (purge: boolean, press: ActPress): Promise<boolean> => {
+  /**
+   * Answers whether the presser's dialog is still the one that waits on it.
+   * `end` is when its wait for the forget switch's presses is over: a purge
+   * waits for them, and for the lock behind each, so that none is taken after
+   * the slot is gone.
+   */
+  const endSession = async (purge: boolean, press: ActPress, end = forgetWaitEnd()): Promise<boolean> => {
     start(press);
-    if (purge) await discardLock(press);
+    if (purge) {
+      await forgetPresses?.close(press.by, end);
+      await discardLock(press);
+    }
     await revokeOwn(press);
-    if (purge) await purgeCustody(press);
+    if (purge) {
+      await purgeCustody(press);
+      forgetPresses?.open(press.by);
+    }
     // THE RECENT SEARCHES GO WITH EVERY SIGN-OUT (Explore.md:31): a shared
     // browser never shows the next reader what this one looked for.
     forgetRecents(press.by);
@@ -332,17 +325,22 @@ export function useSignOut({
     // then no answer either: nothing is decided on what was read.
     let key = keyOnDevice;
     let clears = forget ?? false;
-    const awaited = forget === null || (clears && key === "resolving");
+    // So does a press of the switch made before its choice was read, whatever
+    // the page has read since: it is the reader's last word on it.
+    const early = forgetPresses?.early(press.by) ?? null;
+    const end = forgetWaitEnd();
+    const awaited = forget === null || early !== null || (clears && key === "resolving");
     if (awaited) {
       start(press);
-      if (forget === null) {
+      if (forget === null || early !== null) {
         const choice = async () => {
-          await earlyForget?.current;
+          const pressed = await early;
+          if (pressed !== null) return pressed;
           return press.mine() && (await store.isEphemeral());
         };
         // Past the wait the choice is unknown: the session ends and nothing
         // is cleared.
-        clears = await withinForgetWait(choice().catch(() => false), false);
+        clears = await withinForgetWait(choice().catch(() => forget ?? false), false, end);
       }
       if (!press.mine()) {
         release();
@@ -381,7 +379,7 @@ export function useSignOut({
       setClearOpen(true);
       return;
     }
-    await endSession(path === "purge", press);
+    await endSession(path === "purge", press, end);
   };
 
   /**

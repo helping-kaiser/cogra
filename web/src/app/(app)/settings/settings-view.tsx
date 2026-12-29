@@ -94,6 +94,7 @@ import { INSTALL_TITLE, InstallHelp } from "./install-help";
 import { SettingsHiddenSheet } from "./settings-hidden-sheet";
 import { SettingsLicenseSheet } from "./settings-license-sheet";
 import { SettingsReadingSheet } from "./settings-reading-sheet";
+import { createForgetPresses, forgetWaitEnd } from "./forget-presses";
 import { useOwnFact } from "./own-facts";
 import {
   EMAIL_ROUTES,
@@ -105,7 +106,7 @@ import {
   settingsNoticeOf,
 } from "./settings-logic";
 import { SIGNING_OUT } from "./sign-out-confirm";
-import { closeThenFocus, type SignOutStores, useSignOut, withinForgetWait } from "./use-sign-out";
+import { closeThenFocus, type SignOutStores, useSignOut } from "./use-sign-out";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -302,11 +303,11 @@ export function SettingsView({
   const eraseRow = useRef<HTMLButtonElement | null>(null);
   const licenseRow = useRef<HTMLButtonElement | null>(null);
   const unveilRow = useRef<HTMLElement | null>(null);
-  /** The switch's presses made before its choice was read, until the store holds them; null while none is on its way. */
-  const earlyForget = useRef<Promise<void> | null>(null);
+  /** The don't-remember switch's presses still on their way. */
+  const [forgetPresses] = useState(createForgetPresses);
   const signOut = useSignOut({
     forget,
-    earlyForget,
+    forgetPresses,
     backedUp: account === null ? null : account.keyBackupCreatedAt != null,
     opener: signOutRow,
     store,
@@ -602,30 +603,26 @@ export function SettingsView({
   };
 
   const onForget = async () => {
-    const press = pressedRow();
-    if (press === null || press.by === null) return;
+    const pressed = pressedRow();
+    if (pressed === null || pressed.by === null) return;
+    const { by } = pressed;
     const turn = ++forgetPress.current;
-    if (forget !== null) {
-      if (await writeForget(press.by, !forget)) await lockForget(press, press.by, turn, !forget);
-      return;
-    }
-    // Pressed before the account's own choice was read, it turns that choice
-    // and no other's, once read. What the reader does next does not take the
-    // press back: a Sign out waits for it, and so does another press.
-    const { by } = press;
-    const before = earlyForget.current;
-    const turned = (async () => {
-      await before;
-      if (!press.mine()) return null;
-      const next = !(await store.isEphemeral().catch(() => false));
-      return press.mine() && (await writeForget(by, next)) ? next : null;
-    })();
-    const landed = turned.then(() => {
-      if (earlyForget.current === landed) earlyForget.current = null;
+    await forgetPresses.run(pressed, async (press) => {
+      if (forget !== null && forgetPresses.early(by) === null) {
+        if (await writeForget(by, !forget)) await lockForget(press, by, turn, !forget);
+        return;
+      }
+      // Pressed before the account's own choice was read, or behind such a
+      // press, it turns that choice and no other's, once read. What the reader
+      // does next does not take the press back: a Sign out waits for it, and so
+      // does another press.
+      const next = await forgetPresses.queue(by, async () => {
+        if (!press.mine()) return null;
+        const turned = !(await store.isEphemeral().catch(() => false));
+        return press.mine() && (await writeForget(by, turned)) ? turned : null;
+      });
+      if (next !== null) await lockForget(press, by, turn, next);
     });
-    earlyForget.current = landed;
-    const next = await turned;
-    if (next !== null) await lockForget(press, by, turn, next);
   };
 
   /**
@@ -641,9 +638,13 @@ export function SettingsView({
     setEraseOpen(false);
     forgetPress.current += 1;
     signOut.begin();
-    // A press of the switch still on its way is written first, never behind
-    // the erase.
-    if (earlyForget.current !== null) await withinForgetWait(earlyForget.current, undefined);
+    const stop = () => {
+      forgetPresses.open(press.by);
+      signOut.stop();
+    };
+    // A press of the switch still on its way is written first, its lock with
+    // it, and none behind the erase.
+    await forgetPresses.close(press.by, forgetWaitEnd());
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
     await signOut.discardLock(press);
@@ -651,7 +652,7 @@ export function SettingsView({
     // The browser and its session are another account's by now: neither is this
     // reader's to clear.
     if (!press.still()) {
-      signOut.stop();
+      stop();
       return;
     }
     try {
@@ -660,10 +661,11 @@ export function SettingsView({
       // the session ends regardless
     }
     if (!press.still()) {
-      signOut.stop();
+      stop();
       return;
     }
     tokens.clear();
+    forgetPresses.open(press.by);
     leave("/login");
   };
 
