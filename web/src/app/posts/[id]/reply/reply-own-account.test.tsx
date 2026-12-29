@@ -96,7 +96,10 @@ const CHANGES = [
 ] as const;
 
 const refusedToken = () =>
-  HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
+  HttpResponse.json<{ data: null; errors: { message: string; extensions: { code: string } }[] }>({
+    data: null,
+    errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }],
+  });
 
 /** Answers the prepare, and says as whom each one was asked. */
 function prepares({ before = () => Promise.resolve(), refuse = () => false }: {
@@ -109,7 +112,7 @@ function prepares({ before = () => Promise.resolve(), refuse = () => false }: {
       askedAs.push(accountOf(request));
       if (refuse()) return refusedToken();
       await before();
-      return HttpResponse.json({
+      return HttpResponse.json<{ data: Record<string, unknown> }>({
         data: {
           prepareComment: {
             __typename: "PrepareContentPayload",
@@ -137,7 +140,7 @@ function uploads({ before = () => Promise.resolve(), refuse = () => false }: {
       sentAs.push(accountOf(request));
       if (refuse()) return refusedToken();
       await before();
-      return HttpResponse.json({
+      return HttpResponse.json<{ data: Record<string, unknown> }>({
         data: {
           uploadMedia: { __typename: "UploadMediaPayload", media: echoedMedia(`m${sentAs.length}`), userErrors: [] },
         },
