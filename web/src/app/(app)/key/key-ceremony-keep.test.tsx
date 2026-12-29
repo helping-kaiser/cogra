@@ -288,13 +288,13 @@ afterEach(() => {
   act(() => tokenStore.clear());
 });
 
-function open(from: string | null = null) {
+function open(from: string | null = null, stanceData = createStubStanceData({ noBackup: true })) {
   return renderWithProviders(
     <>
       <KeyCeremonyView from={from} />
       <CarriedSnackbar />
     </>,
-    { store: tokenStore, flow: fakeFlow().flow, stanceData: createStubStanceData({ noBackup: true }) },
+    { store: tokenStore, flow: fakeFlow().flow, stanceData },
   );
 }
 
@@ -899,5 +899,138 @@ describe("the declined road's answer", () => {
     hear();
     saidNothing();
     await bUntouched();
+  });
+});
+
+// A LOOK THAT CANNOT READ THE SLOT IS TAKEN ONCE MORE: a dropped connection is
+// opened again by the next read.
+describe("the slot cannot be read as the answer is in", () => {
+  /** The next `times` reads of the key fail. */
+  function readsFail(times: number) {
+    plan = {
+      at: { write: "actor", when: "starts", reads: true },
+      act: () => {
+        if (times > 1) readsFail(times - 1);
+        throw new DOMException("the connection is gone", "InvalidStateError");
+      },
+    };
+  }
+
+  it.each([
+    ["refused", "SIGNATURE_INVALID", 1],
+    // The look before the wipe reads first, and fails too.
+    ["landed", undefined, 2],
+  ] as const)("RecoveryCode.md:37 an upload that was %s over another tab's key still ends void", async (_, answered, fails) => {
+    let theirs: Slot | null = null;
+    server.whileUploading = async () => {
+      theirs = await replaced();
+      readsFail(fails);
+      return answered;
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
+    expect(plan).toBeNull();
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["landed", undefined],
+    ["was refused", "INTERNAL"],
+  ] as const)("KeyDecline.md:25 an attach that %s under another tab's key still ends without a word", async (_, answered) => {
+    let theirs: Slot | null = null;
+    server.refusesAttach = answered !== undefined;
+    server.whileAttaching = async () => {
+      theirs = await replaced();
+      readsFail(1);
+      return answered;
+    };
+    open();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await endsSilently(theirs as unknown as Slot);
+    expect(plan).toBeNull();
+  });
+
+  it("RecoveryCode.md:37 unreadable twice, the line stands and the next press ends void", async () => {
+    server.whileUploading = async () => {
+      await replaced();
+      readsFail(2);
+      return "SIGNATURE_INVALID";
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NOT_THROUGH_LINE);
+    server.whileUploading = async () => "SIGNATURE_INVALID";
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
+  });
+});
+
+// "GIVEN THE KEY THIS DEVICE HOLDS ALREADY HAS A BACKUP" (KeyDecline.md:17).
+describe("which line a taken decline says", () => {
+  /** The account's backup as the ceremony opens, and as it is asked again. */
+  function backupReads(opening: boolean | null, again: () => boolean | null) {
+    const stanceData = createStubStanceData();
+    let asks = 0;
+    stanceData.keyBackedUp = async () => (asks++ === 0 ? opening : again());
+    return stanceData;
+  }
+
+  /** Another tab's key attached since the ceremony opened: the decline keeps nothing over it. */
+  async function declinedOverTheirs(opening: boolean | null, again: () => boolean | null) {
+    open(null, backupReads(opening, again));
+    await settle();
+    const theirs = await replaced();
+    decline();
+    return theirs;
+  }
+
+  it.each([
+    ["is there by now", false, true, KEY_MADE_AND_BACKED_UP],
+    ["was there at the opening and the read does not answer", true, null, KEY_MADE_AND_BACKED_UP],
+    ["was not there and the read does not answer", false, null, KEY_MADE_NO_BACKUP],
+    ["is still not there", false, false, KEY_MADE_NO_BACKUP],
+  ])("KeyDecline.md:17 a decline that kept no key, whose account's backup %s", async (_, opening, again, line) => {
+    const theirs = await declinedOverTheirs(opening, () => again);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(line);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the backup is asked is told nothing", async () => {
+    let hear: (() => void) | null = null;
+    await declinedOverTheirs(false, () => {
+      hear = writeFromAnotherTab(B);
+      return true;
+    });
+    await settle();
+    expect(hear).not.toBeNull();
+    (hear as unknown as () => void)();
+    saidNothing();
+    await bUntouched();
+  });
+
+  it("KeyDecline.md:15 a key this decline kept has no backup, whatever an earlier key's says", async () => {
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(server.attached).toBe((await held(A)).key);
+  });
+
+  it("KeyDecline.md:15 the same at the retry of an attach that reached nobody", async () => {
+    server.offline = true;
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await screen.findByTestId("key_decline_line");
+    server.offline = false;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
   });
 });
