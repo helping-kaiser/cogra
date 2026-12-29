@@ -79,8 +79,12 @@ export type SessionGate = {
   ready(asNobody?: boolean, askedBy?: string | true | null): Promise<void>;
 };
 
-/** The gate's refusal to send: the account that asked is not the one standing. */
-class AskerGone extends Error {
+/**
+ * The refusal to send: the account that asked is not the one standing. The gate's,
+ * and the request chain's for a query whose token names another account
+ * (`answeredAsSender`, `apollo-link.ts`).
+ */
+export class AskerGone extends Error {
   constructor(readonly replaced: boolean) {
     super(
       replaced
