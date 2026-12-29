@@ -53,7 +53,7 @@ import {
   type AccountDeletion,
   type DeletionStanding,
 } from "@/lib/api/deletion-api";
-import { unauthenticated, type Outcome } from "@/lib/api/outcome";
+import { failed, unauthenticated, type Outcome } from "@/lib/api/outcome";
 import { pressAs, useActPress, type ActPress } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
@@ -391,7 +391,8 @@ function StandingBand({
     const stood = bandCancels.of(press.by);
     if (stood === "waiting" || stood === "retrying") return;
     bandCancels.set(press.by, stood === "failed" ? "retrying" : "waiting");
-    const outcome = await status.cancel(press);
+    // Settled whatever breaks: a wait left standing would refuse every later press.
+    const outcome = await status.cancel(press).catch(failed);
     bandCancels.set(press.by, outcome.kind === "success" ? null : "failed");
     // The answer is the account's that pressed; whoever is here now hears nothing of it.
     if (outcome.kind === "success" && press.mine()) status.announce(CANCELED);
