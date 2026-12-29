@@ -126,7 +126,7 @@ function AccountBackup({
     // Sent for this account alone, and drawn under it alone: the store can
     // name another before this tab hears of it (`act-surface.ts`).
     const read = pressAs(session, guard, account);
-    void read.run(() => fetchSettingsAccount(client)).then((outcome) => {
+    void read.run(() => fetchSettingsAccount(client, { own: true })).then((outcome) => {
       if (!read.mine()) return;
       setRetrying(false);
       if (outcome.kind === "success") setAnswer({ madeAt: outcome.value.keyBackupCreatedAt ?? null });
