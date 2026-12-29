@@ -1079,25 +1079,37 @@ describe("a license picked in one account's sheet is filed under that account al
   }
 
   /**
-   * Presses Done after the page has drawn B and before the change has closed
-   * A's sheet. A real click may not reach that gap, since React may run both in
-   * one step; the filing must be its opener's either way.
+   * Presses Done in the very commit that draws B, and tells whether one stood
+   * there. A layout effect runs before any effect could close the sheet, so
+   * finding none proves that A's sheet leaves in that same commit.
    */
-  function DoneAsBIsDrawn() {
+  function DoneAsBIsDrawn({ found }: { found: (done: boolean) => void }) {
     const account = useActiveAccountId();
     useLayoutEffect(() => {
-      if (account === B) screen.queryByTestId("settings.licenseSheet.foot.done")?.click();
-    }, [account]);
+      if (account !== B) return;
+      const done = screen.queryByTestId("settings.licenseSheet.foot.done");
+      found(done !== null);
+      done?.click();
+    }, [account, found]);
     return null;
   }
 
-  it("a Done as the next account is drawn is never that account's Retry", async () => {
+  it("SignOutConfirm.md:39 no Done stands as the next account is drawn, and the pick goes with its sheet", async () => {
     const { arrived } = licenses();
-    await openSettings(undefined, { beside: <DoneAsBIsDrawn /> });
+    const found = vi.fn<(done: boolean) => void>();
+    await openSettings(undefined, { beside: <DoneAsBIsDrawn found={found} /> });
     click("settings.writing.license");
     pick(CREDITED);
     switchInAnotherTab(B);
-    await standsUnderA(arrived, CREDITED);
+    await settle();
+    expect(found.mock.calls).toEqual([[false]]);
+    expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    switchInAnotherTab(A);
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+    await settle();
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    expect(arrived).toEqual([]);
   });
 
   it("a Done after the opener's session ended, the next account unheard, is not lost", async () => {
@@ -1112,7 +1124,7 @@ describe("a license picked in one account's sheet is filed under that account al
     await standsUnderA(arrived, CREDITED);
   });
 
-  it("a sheet pressed open as the next account is heard keeps its opener's default, and never saves as the next", async () => {
+  it("SignOutConfirm.md:39 a sheet pressed open as the next account is heard is not drawn over that account's page", async () => {
     facts[A] = factsOf(A, {
       preferences: {
         __typename: "UserPreferences",
@@ -1128,12 +1140,19 @@ describe("a license picked in one account's sheet is filed under that account al
       hear();
     });
     await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${B}@`));
-    expect(screen.getByTestId("settings.licenseSheet.foot.summary")).toHaveTextContent(licenseName(LOGGED));
-    click("settings.licenseSheet.foot.done");
     await settle();
-    expect(arrived).toEqual([]);
     expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
-    await standsUnderA(arrived, LOGGED);
+    expect(screen.getByTestId("settings.writing.license")).toHaveFocus();
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    switchInAnotherTab(A);
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+    await settle();
+    expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(licenseName(LOGGED));
+    click("settings.writing.license");
+    expect(screen.getByTestId("settings.licenseSheet.foot.summary")).toHaveTextContent(licenseName(LOGGED));
+    expect(arrived).toEqual([]);
   });
 
   it.each([
