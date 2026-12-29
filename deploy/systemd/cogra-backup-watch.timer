@@ -1,0 +1,14 @@
+# A timer of its own, not the disk watch's: each run starts a container, too
+# much for every 15 minutes. install.sh enables it, so switching the backup's
+# timer off does not switch this off.
+[Unit]
+Description=CoGra backup watch (@INST@), every six hours
+
+[Timer]
+# Clear of the nightly backup (03:30), the drill (05:00) and the media
+# cleanup (06:20).
+OnCalendar=*-*-* 00/6:50:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

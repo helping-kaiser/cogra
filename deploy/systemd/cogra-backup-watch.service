@@ -1,0 +1,10 @@
+# The backup watch (backup-watch.sh; deployment.md "Monitoring"). Rendered
+# per instance by install.sh.
+[Unit]
+Description=CoGra backup watch (@INST@): is the newest backup younger than two days
+OnFailure=cogra-@INST@-alert@%n.service
+
+[Service]
+Type=oneshot
+Slice=@SLICE@
+ExecStart=@LIB@/backup-watch.sh

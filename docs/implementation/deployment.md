@@ -40,7 +40,7 @@ One instance:
             │└──► cogra-postgres     the one store, l1_* included
             ├───► cogra-ranker       its own pod; slice reads via :8081
             └───► SMTP submission    egress only
-   host timers: backup pair, restore drill, disk watch, log alert; data check at boot; off-box probe
+   host timers: backup pair, backup watch, restore drill, disk watch, log alert; data check at boot; off-box probe
 ```
 
 The boxes carry the containers' short names: each container answers
@@ -666,6 +666,11 @@ posts to the topic in its `alert.env`:
 - **the backup pair** — a failed run alerts through `OnFailure=`, and
   a nightly run alerts while a restore's database is still there
   ([Rollback](#rollback));
+- **the backup watch**, every six hours, enabled by `install.sh`: the
+  newest backup in the repository is two days old or older, whatever
+  the reason, or there is none. It asks the repository, so a
+  switched-off timer shows. An instance without a backup target gets no
+  alert;
 - **the disk watch**, every 15 minutes — the data filesystem missing
   or below 15% free, or the live media past a set size (media is the
   growth term: uploads are rate-limited, not priced);
@@ -680,7 +685,8 @@ cursors) under `/var/lib/cogra/<i>` on the root filesystem, so an
 alert about a missing data filesystem can still be sent, and the
 alert hook waits for the network, since a unit can fail early in the
 boot. A disk condition repeats at most every six hours, the media
-size daily, a failed unit hourly. The topic URL is secret-grade:
+size and an old backup daily, a failed unit hourly. The topic URL is
+secret-grade:
 `alert.sh` hands it to curl on standard input, never as an argument,
 and refuses to post while `alert.env` holds the template's topic.
 
@@ -755,8 +761,8 @@ count back from the latest snapshot, so nights without a backup keep
 no older ones: the first backup after them removes what is past the
 window. The clean-up is the last step of a backup. While no backup
 succeeds nothing is removed, and the snapshots there grow older than
-30 days; the failed run's alert is what says so, and a disabled timer
-says nothing.
+30 days. A failed run alerts; when none runs at all, the
+[backup watch](#monitoring) does after two days.
 
 ### The store
 

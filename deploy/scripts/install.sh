@@ -199,7 +199,7 @@ done
 #    service without a policy of its own.
 install -d -m 0755 /usr/local/libexec/cogra "$lib"
 place "$src/scripts/lib.sh" "$lib/lib.sh" 0644
-for script in alert backup bootstrap deploy disk-watch download drill-cleanup log-alert restore secret; do
+for script in alert backup backup-watch bootstrap deploy disk-watch download drill-cleanup log-alert restore secret; do
   place "$src/scripts/$script.sh" "$lib/$script.sh" 0755
 done
 # The stores' provisioning runs on the host beside lib.sh, which it sources.
@@ -264,6 +264,8 @@ systemctl enable "cogra-$inst-drill-cleanup.service"
 # from now on.
 systemctl enable "cogra-$inst-media-init.service" "cogra-$inst-media-held-init.service"
 systemctl enable --now "cogra-$inst-media-cleanup.timer"
+# Silent until a backup target exists.
+systemctl enable --now "cogra-$inst-backup-watch.timer"
 # The monthly drill follows the nightly backup: wherever the backup timer
 # is enabled (a target exists), the drill's timer is enabled too, at every
 # install. Masking the drill's timer (step 5 leaves a masked unit as it
