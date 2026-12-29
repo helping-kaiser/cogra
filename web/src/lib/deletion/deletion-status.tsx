@@ -241,15 +241,19 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   }, [phase, account, tokens, client, guard, bandCancels, calledOff]);
 
   useEffect(() => {
-    // Read once a token of this account's can be had, not before.
-    if (phase !== "signedIn" || unheard) return;
+    if (phase !== "signedIn") return;
+    // The switch is heard here, since its event may never come; then it is read.
+    if (unheard) {
+      tokens.hearSwitch();
+      return;
+    }
     void refresh();
     const onVisible = () => {
       if (document.visibilityState !== "hidden") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [phase, unheard, refresh]);
+  }, [phase, unheard, tokens, refresh]);
 
   const standingDeletion = standing?.deletion ?? null;
   useEffect(() => {
