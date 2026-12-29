@@ -22,10 +22,13 @@
 // presser, which no change of account can turn to another slot.
 //
 // ANOTHER TAB OF THE SAME ACCOUNT MAY PUT ITS OWN KEY THERE. That key stands
-// (KeyCeremony.md:35): what is parked beside it is no leftover, so a clear is
-// taken only while the slot holds the key this press saved, and this press's
-// key is never saved over it. The check and the clear are two transactions; a
-// key put there between them still loses what it parked.
+// (KeyCeremony.md:35): what is parked beside it is no leftover and its seed has
+// no backup, so a clear, the seed's wipe after the upload included, is taken
+// only while the slot holds the key this press saved. A key seen in that one's
+// place is not saved over. Windows stay open: a save rests on the slot as the
+// press last read it, so a key put there since is written over; and a check and
+// the clear or put-back it allows are two transactions, so a key put there
+// between them still loses what is its own.
 
 import { useApolloClient } from "@apollo/client/react";
 import { createContext, useContext } from "react";
@@ -85,7 +88,10 @@ function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStor
       clearPendingBackupBlob: clearing(() => own.clearPendingBackupBlob()),
       clearHandshakes: clearing(() => own.clearHandshakes()),
       restoreKeyMaterial: held((material: KeyMaterial) => store.restoreKeyMaterial(material)),
-      clearActorSeed: held(() => store.clearActorSeed()),
+      // The upload before it was signed by the key saved here, on a retry too:
+      // one store serves every press over one code. The look awaits, so who is
+      // signed in is asked after it.
+      clearActorSeed: clearing(held(() => store.clearActorSeed())),
     },
   };
 }
