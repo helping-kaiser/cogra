@@ -52,7 +52,7 @@ export function AccountFrozenGate({
     if (leaving) router.replace(SIGN_IN_ROUTE);
   }, [leaving, router]);
 
-  if (following) return <TabLanding />;
+  if (following !== null) return <TabLanding presses={following.presses} />;
   if (frozen) return <AccountFrozen freeze={freeze} {...stores} />;
   if (leaving) return null;
   return <>{children}</>;
