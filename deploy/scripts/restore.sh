@@ -1,6 +1,6 @@
 #!/bin/bash
 # restore.sh drill [SNAPSHOT]
-# restore.sh production SNAPSHOT --overwrite-production
+# restore.sh production SNAPSHOT --overwrite-production [COMMIT]
 #
 # For the instance this copy belongs to.
 # drill       (deployment.md "Restore drill") restores a snapshot into
@@ -10,11 +10,15 @@
 #             backup whose drill was never run counts as no backup.
 # production  replaces the instance's live database and media with a
 #             snapshot: the rollback across a migration and the disaster
-#             restore. The dump is loaded into a side database while the
-#             instance runs on; only once it has loaded are the API, web and
-#             ranker stopped and the two databases exchanged. They are left
-#             stopped; deploy.sh or systemctl starts them on the image that
-#             matches the data.
+#             restore. Web, ranker and API are stopped before anything is
+#             loaded, so nothing is written that the operator does not know
+#             of. The dump goes into a side database, which is exchanged
+#             with the live one once it has loaded. The three are left
+#             stopped: a restored database carries out its due deletion
+#             requests as soon as the API starts, so the operator
+#             checks first what happened since the snapshot. The last line
+#             says how to start it: on COMMIT's images (deploy.sh names it),
+#             without COMMIT on the deployed ones.
 # Every scratch container runs under the instance's id map, named
 # cogra-<instance>-drill-*, so two instances' drills never meet.
 set -euo pipefail
@@ -22,7 +26,7 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 lock_instance
 
-usage() { die "usage: restore.sh drill [SNAPSHOT] | restore.sh production SNAPSHOT --overwrite-production"; }
+usage() { die "usage: restore.sh drill [SNAPSHOT] | restore.sh production SNAPSHOT --overwrite-production [COMMIT]"; }
 mode=${1:-}
 snapshot=${2:-latest}
 case $mode in
@@ -100,30 +104,31 @@ fi
 work=$(mktemp -d "$COGRA_DATA/restore.XXXXXX")
 to_mapped_root "$work"
 # How far a production restore came, for the line its failure ends with:
-# loading (nothing live touched), stopped (the units are), replaced (the
-# database is), finished.
-phase=loading
+# checking (nothing touched), stopped (the units are, nothing live is
+# changed), exchanging (the server knows whether it was committed),
+# replaced (the database is), finished.
+phase=checking
 production_failed() {
   local side=1
   # The server knows whether the exchange was committed; a psql that failed
   # may not.
-  if [ "$phase" = stopped ]; then
+  if [ "$phase" = exchanging ]; then
     side=$(db_admin <<<"SELECT count(*) FROM pg_database WHERE datname = :'side'") || side=unknown
   fi
   case $phase:$side in
-    replaced:*|stopped:0)
+    replaced:*|exchanging:0)
       log "the database is $snapshot's, the media may not be yet; the api, web and ranker of $COGRA_INSTANCE stay stopped: run the same command again"
       return ;;
-    stopped:unknown)
+    exchanging:unknown)
       log "$(ctr postgres) does not answer: the live database is whole, either as it was or as $snapshot has it; the api, web and ranker stay stopped: start $(unit postgres), then run the same command again"
       return ;;
   esac
-  drop_side || log "the side database could not be removed; the next restore removes it"
-  if [ "$phase" = loading ]; then
-    log "the live database and media of $COGRA_INSTANCE were not changed; this restore stopped no unit"
-  else
-    log "the live database and media of $COGRA_INSTANCE were not changed; its api, web and ranker are stopped: run the same command again, or systemctl start $(unit api) $(unit ranker) $(unit web)"
+  if [ "$phase" = checking ]; then
+    log "nothing of $COGRA_INSTANCE was changed; this restore stopped no unit"
+    return
   fi
+  drop_side || log "the side database could not be removed; the next restore removes it"
+  log "the live database and media of $COGRA_INSTANCE were not changed; its api, web and ranker are stopped. To go on without the restore: systemctl start $(unit api) $(unit ranker) $(unit web)"
 }
 cleanup() {
   if [ "$mode" = drill ]; then
@@ -173,6 +178,19 @@ need=$((2 * size + 2 * db + margin))
 [ "$free" -ge "$need" ] \
   || die "the $mode restore needs $((need >> 20)) MiB free on $DATA_ROOT (twice the snapshot's $((size >> 20)) MiB, twice the live database's $((db >> 20)) MiB, plus $((margin >> 20)) MiB), it has $((free >> 20)) MiB; nothing was restored"
 log "room: $((free >> 20)) MiB free, $((need >> 20)) MiB needed"
+if [ "$mode" = production ]; then
+  # Before the snapshot is fetched, not only before the exchange: an account
+  # deleted or a post removed while the load runs would be on no list the
+  # operator made. The API is the one writer of the database and the stores
+  # (its uploads, its background loops, and the operator's commands, which
+  # run in its container); web and ranker reach both only through it, and
+  # starting either would start it again (Wants=). The proxy stays up and
+  # answers 502. The timers that write (backup, drill) wait for the lock;
+  # the upload clean-up only aborts what was never finished.
+  phase=stopped
+  log "stopping $(unit web), $(unit ranker) and $(unit api)"
+  timed "stop" systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
+fi
 timed "restic restore" restic_run -v "$work:/restore:z" -- restore --quiet "${select[@]}" --target /restore
 restored=$work/backup
 [ -s "$restored/db/cogra.dump" ] || die "snapshot $snapshot holds no database dump"
@@ -190,17 +208,14 @@ if [ "$mode" = production ]; then
       'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restore_new"' \
       <"$restored/db/cogra.dump"
   }
-  timed "database load, beside the live one" load_side \
+  timed "database load, beside the old one" load_side \
     || die "the dump of $snapshot does not load; if it is damaged, restore another snapshot"
   migrations=$(printf '%s\n' '\connect :side' 'SELECT count(*) FROM _sqlx_migrations WHERE success' | db_admin) \
     || die "the dump of $snapshot holds no migrations table: not an instance's database"
   [ "$migrations" -gt 0 ] || die "the dump of $snapshot has no migration applied: not an instance's database"
   log "$snapshot's database is loaded: $migrations migrations"
 
-  # Only now: a dump that does not load costs no time away.
-  phase=stopped
-  log "stopping $(unit web), $(unit ranker) and $(unit api)"
-  systemctl stop "$(unit web)" "$(unit ranker)" "$(unit api)"
+  phase=exchanging
   # shellcheck disable=SC2317 # called through timed
   exchange() {
     # One transaction, so there is no moment with no live database, however
@@ -232,7 +247,10 @@ SQL
   timed "carried bucket restore" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
   timed "held bucket restore" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
   phase=finished
-  log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker are stopped"
+  log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker stay stopped"
+  commit=${4:-$(revision_of "$(deployed_image api)" || true)}
+  log "check first what happened since the snapshot: accounts deleted and pieces removed by CoGra, legal holds set, deletion requests cancelled. A deletion request that is due is carried out as soon as it starts (deployment.md \"Rollback\")"
+  log "then start it: sudo $COGRA_LIB/deploy.sh --rollback-to ${commit:0:12}"
   exit 0
 fi
 

@@ -866,10 +866,12 @@ this order:
 1. check the room: the restore drill's figure
    ([Restore drill](#restore-drill)), whose last 1 GiB is
    `COGRA_RESTORE_MARGIN`, in bytes;
-2. load the dump into a side database, `<database>_restore_new`,
-   while the instance serves on; a dump that does not load, or holds
-   no applied migration, ends the restore here;
-3. stop web, ranker and API;
+2. stop web, ranker and API: every write to the database and the
+   stores goes through the API, the operator's commands included, so
+   nothing changes from here on;
+3. fetch the snapshot and load its dump into a side database,
+   `<database>_restore_new`; a dump that does not load, or holds no
+   applied migration, ends the restore here;
 4. end whatever is still connected to the live database, naming it in
    the log, and exchange the two databases by renaming both in one
    transaction;
@@ -879,12 +881,44 @@ this order:
 
 A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
-restore came and whether the units are stopped. A restore cut off at
+restore came, whether the units are stopped, and how to start them
+again without the restore. A restore cut off at
 any point is repeated with the same command, which removes the two
 named databases first; the lock refuses it while the cut-off run's
-last statement still runs in the container. What the instance writes
-during the load is lost: to stop it earlier, stop its web, ranker and
-API by hand first.
+last statement still runs in the container.
+
+**Before the start.** The restored database does not know what happened
+after its snapshot, and the API carries out a due deletion request as
+soon as it starts. So the operator first goes through what
+happened since the snapshot:
+
+- an account put under a legal hold since gets its hold back before the
+  start: under a hold no due request is carried out
+  ([auth.md](auth.md#a-frozen-account));
+- a deletion request its holder cancelled since is cancelled again before
+  the start, in the restored database;
+- an account CoGra deleted and a piece CoGra removed since are there
+  again, and are deleted and removed again after the start, by the same
+  commands as the first time.
+
+The API's container is not there to run a command in while the instance
+is stopped, so the hold is set from a container of its own, from the
+image whose migrations are the restored database's. No command cancels
+a request for its holder; the statement is the one the API runs, and
+answers `UPDATE 1`:
+
+```bash
+sudo podman run --rm --pull=never --subuidname <account> --subgidname <account> \
+  --network cogra-<i>-internal --env-file /etc/cogra/<i>/api.env \
+  --secret cogra-<i>-postgres-password,type=env,target=PGPASSWORD \
+  --entrypoint /usr/local/bin/account localhost/cogra-api:<commit> hold <account id>
+echo "UPDATE auth_account_deletions SET cancelled_at = now() WHERE user_id = '<account id>'
+  AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL" |
+  sudo podman exec -i cogra-<i>-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+The restore's last line is the start:
+`deploy.sh --rollback-to <commit>`, without `--restore`.
 
 ## Release publish
 
@@ -1013,7 +1047,7 @@ host's figures replace the others as each step first runs there.
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
 | Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
 | Restore drill | 17–20 s; 26–35 s with a 163 MB snapshot (one 150 MB object) in the VM | grows with media; re-measured at B-16 |
-| Production restore | 10–18 s, 29 s on a busy machine; the units stopped for 4–20 s of it | grows with rows and media |
+| Production restore | 10–18 s, 29 s on a busy machine; the units are stopped from its first seconds until the operator starts them | grows with rows and media |
 | Reboot to every unit of both instances active | 63 s from the kernel's start | 2 min |
 
 ---
