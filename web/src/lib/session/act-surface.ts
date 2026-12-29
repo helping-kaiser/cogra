@@ -16,7 +16,9 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { failed, type Outcome } from "@/lib/api/outcome";
-import type { AuthGuard } from "./guard";
+import { accountOf } from "./access-expiry";
+import { settledAs, type Standing } from "./as-owner";
+import { NoTokenToAskWith, type AuthGuard } from "./guard";
 import { useActiveAccountId, useTokenStore } from "./provider";
 import { useAuthGuard } from "./runtime";
 import type { TokenStore } from "./token-store";
@@ -35,12 +37,22 @@ export type ActPress = {
    * is said or laid where a guest or another account would read it.
    */
   mine(): boolean;
-  /** `guard.run`, sending only while no other account is signed in, its replay included. */
+  /** `guard.run`, sending with the presser's own token or not at all, its replay included. */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
 
+/**
+ * One act, pressed as `by`. `run` settles the session and sends with a token of
+ * the presser's, however many tabs change the account: the stored account can
+ * read right while the token in hand is another's, of a switch this tab heard
+ * and a return it did not. That token is dropped and the session settled once
+ * more. Still without one of the presser's, nothing is sent and `run` answers
+ * `failed`: as no answer where only the token is wanting. The presser's own old
+ * token goes where its refresh gets no answer: the server decides (`guard.ts`).
+ * With nobody signed in the act goes out with no token at all.
+ */
 export function pressAs(
-  store: Pick<TokenStore, "activeAccountId">,
+  store: TokenStore,
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
@@ -48,16 +60,38 @@ export function pressAs(
     const now = store.activeAccountId();
     return now === null || now === by;
   };
+  const settle = async (): Promise<Standing> => {
+    if (by === null) await guard.prime();
+    else {
+      const standing = await settledAs(guard, by, store);
+      if (standing !== "gone") return standing;
+    }
+    if (store.activeAccountId() !== null) return "gone";
+    // A sign-out this tab has not heard yet leaves its token in hand.
+    store.dropEndedSession();
+    return "ready";
+  };
+  /** Whose token is in hand, one that does not say taken for the presser's; null without one. */
+  const inHand = () => {
+    const token = store.accessToken();
+    return token === null ? null : (accountOf(token) ?? by);
+  };
   return {
     by,
     still,
     mine: () => by !== null && store.activeAccountId() === by,
     run: (send) =>
       guard.run(async () => {
-        // The session settles first, so no refresh stands between the check
-        // and the request reading its token.
-        await guard.prime();
-        return still() ? send() : failed(new Error("the account changed before the act was sent"));
+        let standing = await settle();
+        if (standing === "unsettled" && inHand() !== by) {
+          if (inHand() !== null) store.hearSwitch();
+          standing = await settle();
+        }
+        // Nothing is awaited from here to the sending.
+        if (standing === "gone" || !still()) {
+          return failed(new Error("the account changed before the act was sent"));
+        }
+        return standing === "unsettled" && inHand() !== by ? failed(new NoTokenToAskWith()) : send();
       }),
   };
 }
