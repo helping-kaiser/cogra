@@ -228,9 +228,14 @@ function AccountBackup({
         testId="settings_backup_code"
         code={newCode.code}
         onConfirmed={async () => {
+          const press = pressAs(session, guard, account);
           // The upload is THIS press (SettingsBackup.md:31): until it is
           // answered, the old backup and the seed stand as they were.
           const uploaded = await newCode.upload();
+          // The answer is the presser's (SignOutConfirm.md:41): with another
+          // account active no line is said and nothing moves, and the code
+          // stays for a press of the presser's own.
+          if (!press.still()) return null;
           // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
           // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
           // point 28): the not-a-retry limit line above I've written it down,
@@ -239,8 +244,10 @@ function AccountBackup({
             return NOT_A_RETRY_LIMIT_LINE;
           }
           if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
-          setNewCode(null);
-          router.push("/settings?done=backup");
+          if (press.mine()) {
+            setNewCode(null);
+            router.push("/settings?done=backup");
+          }
           return null;
         }}
       />
