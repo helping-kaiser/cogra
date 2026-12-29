@@ -176,8 +176,8 @@ function withLicense(account: SettingsAccount, license: License | null): Setting
 
 /** One account's saves of its default license, counted in the order they were sent. */
 type LicenseSaves = {
-  /** The latest press, whose result alone is laid. */
-  latest: ActPress;
+  /** The latest press, whose result alone is laid; null once a later pick was filed unsent. */
+  latest: ActPress | null;
   latestFailed: boolean;
   sent: number;
   /** How many are still out. */
@@ -288,7 +288,8 @@ export function SettingsView({
   const installWay = useInstallWay();
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const installRow = useRef<HTMLButtonElement | null>(null);
-  const [licenseOpen, setLicenseOpen] = useState(false);
+  /** The account that opened the sheet and the default it opened on; null while closed. */
+  const [licenseOpen, setLicenseOpen] = useState<{ readonly by: string; readonly license: License } | null>(null);
   const [introOpen, setIntroOpen] = useState(false);
   /** A default-license save that did not go through, kept for its presser's Retry. */
   const [licenseFailed, setLicenseFailed] = useOwnFailure<License>();
@@ -328,8 +329,8 @@ export function SettingsView({
     close: () => setReadingOpen(false),
     focus: () => readingRow.current?.focus(),
   });
-  const pressedLicense = useActSurface(licenseOpen, {
-    close: () => setLicenseOpen(false),
+  const pressedLicense = useActSurface(licenseOpen !== null, {
+    close: () => setLicenseOpen(null),
     focus: () => licenseRow.current?.focus(),
   });
   const pressedErase = useActSurface(eraseOpen, {
@@ -430,11 +431,21 @@ export function SettingsView({
 
   const currentLicense: License = account?.preferences?.defaultLicense ?? PUBLIC_DOMAIN;
 
+  /** Keeps a pick that was not sent for `by`'s Retry; a save of theirs still out is older. */
+  const fileLicense = (by: string | null, license: License) => {
+    const saves = licenseSaves.current.get(by);
+    if (saves !== undefined) {
+      saves.latest = null;
+      saves.latestFailed = true;
+    }
+    setLicenseFailed(by, license);
+  };
+
   /** Saves `license` over what `own`, the presser's own read, says the account holds. */
   const saveLicense = async (license: License, press: ActPress, own: SettingsAccount | null) => {
     // A default nobody read is never saved over: the press did not go through.
     if (own === null) {
-      setLicenseFailed(press.by, license);
+      fileLicense(press.by, license);
       return;
     }
     const lay = (held: License | null) => changeAccount(press.by, (current) => withLicense(current, held));
@@ -474,7 +485,12 @@ export function SettingsView({
       if (saves.latest === press || saves.latestFailed) lay(license);
       return;
     }
-    if (saves.latest !== press) return;
+    if (saves.latest !== press) {
+      // Where the later pick did not go through either, the row lets go of
+      // this one, and the line stays the later pick's.
+      if (saves.latestFailed) lay(saves.held);
+      return;
+    }
     saves.latestFailed = true;
     lay(saves.held);
     setLicenseFailed(press.by, license);
@@ -739,7 +755,11 @@ export function SettingsView({
               label="Default license"
               value={account === null ? undefined : licenseName(currentLicense)}
               // The sheet opens on the account's own default (SettingsLicense.md:13), so not before it is read.
-              onOpen={account === null ? undefined : () => setLicenseOpen(true)}
+              onOpen={
+                account === null || readingAccount === null
+                  ? undefined
+                  : () => setLicenseOpen({ by: readingAccount, license: currentLicense })
+              }
               rowRef={licenseRow}
               node={node("writing.license")}
             />
@@ -1122,23 +1142,22 @@ export function SettingsView({
       {/* The intro over Settings; Skip and Start reading bring Settings back. */}
       {introOpen && <ReplayIntro onLeave={() => setIntroOpen(false)} />}
 
-      {licenseOpen && (
+      {licenseOpen !== null && (
         <SettingsLicenseSheet
-          license={currentLicense}
+          license={licenseOpen.license}
           onDone={(license) => {
             const press = pressedLicense();
-            if (press === null) {
-              // Another account is signed in, unheard yet: the sheet closes with
-              // the change, and what was picked waits for its presser's Retry.
-              setLicenseFailed(readingAccount, license);
-              return;
-            }
-            setLicenseOpen(false);
+            // Another account is signed in, unheard yet: the sheet closes with
+            // the change, and what was picked waits for its opener's Retry.
+            if (press === null) return fileLicense(licenseOpen.by, license);
+            setLicenseOpen(null);
             licenseRow.current?.focus();
+            // The account changed as the sheet opened: the press is not its opener's.
+            if (press.by !== licenseOpen.by) return fileLicense(licenseOpen.by, license);
             void saveLicense(license, press, account);
           }}
           onDiscard={() => {
-            setLicenseOpen(false);
+            setLicenseOpen(null);
             licenseRow.current?.focus();
           }}
         />
