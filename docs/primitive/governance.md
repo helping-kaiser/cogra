@@ -747,13 +747,16 @@ classification), but the Proposal itself is an ordinary moderation
 Proposal ([moderation.md](../instances/moderation.md)); the
 mod-gate and the community-tally gate both still apply.
 
-**The operator keeps one path: ending an account.** For a legal
-case or a rules case CoGra can delete a whole account itself, with
-everything it wrote
-([auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra)).
-The account and every piece it removes carry a public mark saying
-that CoGra did it. The path takes no single piece out of a standing
-account, gives no verdict, and leaves every record on the graph.
+**The operator keeps two paths: ending an account, and removing a
+single post or comment.** For a legal case or a rules case CoGra can
+delete a whole account itself, with everything it wrote
+([auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra)),
+or remove one post or comment of a standing account
+([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
+The account and every piece removed carry a public mark saying that
+CoGra did it; a piece that already wears a mark keeps it. Neither path
+can be undone or gives a verdict, and both leave every record on the
+graph.
 
 The platform commits to this *because* it is the property that
 makes the transparency story load-bearing: every removal leaves a
