@@ -156,7 +156,11 @@ export class SeenQueue {
    */
   flush(send: SendSeen): Promise<void> {
     if (this.flushing !== null) return this.flushing;
-    this.flushing = (async () => {
+    // The body runs at once up to its first wait, and may end there: nothing
+    // pending, or a send that threw. It is under way only if it has not ended,
+    // or every later flush would join one that is over.
+    let ended = false;
+    const run = (async () => {
       try {
         while (this.pending.length > 0) {
           const era = this.era;
@@ -183,10 +187,12 @@ export class SeenQueue {
           }
         }
       } finally {
+        ended = true;
         this.flushing = null;
       }
     })();
-    return this.flushing;
+    if (!ended) this.flushing = run;
+    return run;
   }
 }
 
