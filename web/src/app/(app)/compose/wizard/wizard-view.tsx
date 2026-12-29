@@ -42,8 +42,9 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
-import { pressAs, useActSurface } from "@/lib/session/act-surface";
-import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
+import { holdAccount } from "@/lib/profile/account-hold";
+import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
+import { useTokenStore } from "@/lib/session/provider";
 import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -162,9 +163,13 @@ export function ComposeWizard({
   const router = useRouter();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
-  /** The account whose post this is: its did-not-land card stands under it alone (SignOutConfirm.md:41). */
-  const account = useActiveAccountId();
   const tokens = useTokenStore();
+  /**
+   * The account this composer opened for: every press here, the draft and what
+   * comes of the post are its own alone (SignOutConfirm.md:41, :79). Taken
+   * once, so nothing written here follows another tab's change of account.
+   */
+  const [account] = useState(() => tokens.activeAccountId());
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
@@ -213,8 +218,6 @@ export function ComposeWizard({
 
   /** A draft found on this device, offered before it is adopted. */
   const [offered, setOffered] = useState<WizardState | null>(null);
-  /** Whose draft it is: the account signed in as it was read. */
-  const offeredBy = useRef<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [sheet, setSheet] = useState<SealSheet>("none");
   // The pad's own pick, staged until Set — Cancel and the wash stage nothing.
@@ -531,12 +534,11 @@ export function ComposeWizard({
   useEffect(() => {
     let cancelled = false;
     void seals
-      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id))))
+      // Asked as the copies' owner: another account is answered null, which
+      // would read as expired (`fateOf`).
+      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id, account ?? undefined))))
       .catch(() => {})
-      .then(() => {
-        offeredBy.current = tokens.activeAccountId();
-        return drafts.load();
-      })
+      .then(() => drafts.load(account))
       .then((draft) => {
         if (cancelled) return;
         if (draft !== null && draftIsWorthKeeping(draft)) {
@@ -549,7 +551,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [drafts, seals, client, guard, tokens]);
+  }, [drafts, seals, client, guard, account]);
 
   // THE DRAFT IS KEPT CONTINUOUSLY. Every meaningful change is written, and
   // leaving never discards — the only way a draft goes is the offer's Discard.
@@ -576,17 +578,17 @@ export function ComposeWizard({
 
   const keep = useCallback(() => {
     if (landed.current || !loaded || offered !== null || !draftIsWorthKeeping(latest.current)) return;
-    void drafts.save(latest.current);
-  }, [loaded, offered, drafts]);
+    void drafts.save(latest.current, account);
+  }, [loaded, offered, drafts, account]);
 
   useEffect(() => {
     if (!loaded || offered !== null || !draftIsWorthKeeping(state)) return;
     const timer = setTimeout(() => {
       if (landed.current) return;
-      void drafts.save(state);
+      void drafts.save(state, account);
     }, 200);
     return () => clearTimeout(timer);
-  }, [state, loaded, offered, drafts]);
+  }, [state, loaded, offered, drafts, account]);
 
   // Closing the tab, reloading, or switching away. `beforeunload` is not used:
   // it is unreliable on mobile, where a tab is far more often discarded than
@@ -818,9 +820,30 @@ export function ComposeWizard({
     setTagErrors({});
     setReferenceErrors({});
 
+    // ONE PRESS, THE COMPOSER'S OWN ACCOUNT'S, from here to its last word
+    // (SignOutConfirm.md:41, :79). Every request goes out through it, never
+    // sent again as another account; the hold also knows an account that went
+    // away and came back, which the press alone cannot.
+    const press = pressAs(tokens, guard, account);
+    const hold = holdAccount();
+    try {
+      await signAs(press, () => press.mine() && hold.still());
+    } finally {
+      hold.release();
+    }
+  };
+
+  /** `unmoved`: the press's account is the active one, and was all along. */
+  const signAs = async (press: ActPress, unmoved: () => boolean) => {
+    // Signs nothing: the seal reads what it reads of any step without an answer.
+    const unsigned = () => {
+      setBusy(false);
+      setFault({ kind: "offline" });
+    };
+
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
-    const graphIds = await guard.run(() =>
+    const graphIds = await press.run(() =>
       fetchGraphIds(
         client,
         state.references.map((reference) => reference.targetId),
@@ -849,11 +872,15 @@ export function ComposeWizard({
     let draft = state;
     if (state.attempt !== null) {
       const attempt = state.attempt;
+      // An unchanged gesture is signed again in there, so it is asked before.
+      if (!unmoved()) return unsigned();
       const asked = await askAgain(
         {
           signer,
-          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
-          retire: (id) => store.clearHandshake(id),
+          read: (id) => press.run(() => fetchStagedWrite(client, id, account ?? undefined)),
+          retire: async (id) => {
+            if (unmoved()) await store.clearHandshake(id);
+          },
         },
         attempt,
         intent,
@@ -873,20 +900,23 @@ export function ComposeWizard({
         setBusy(false);
         const kept = { ...state, attempt: null };
         setState(kept);
-        await drafts.save(kept).catch(() => {});
-        router.push(`/posts/${attempt.node}?published=1`);
+        await drafts.save(kept, account).catch(() => {});
+        if (press.mine()) router.push(`/posts/${attempt.node}?published=1`);
         return;
       }
       if (asked.kind === "signed") {
-        await finish(attempt, asked.results);
+        await finish(press, attempt, asked.results);
         return;
       }
+      // A signing given up on another account's answer may still land: the
+      // attempt is kept, and Retry asks it again.
+      if (!unmoved()) return unsigned();
       // Retired: nothing of it can land, and the fresh prepare below may run.
       draft = { ...state, attempt: null };
       setState((current) => ({ ...current, attempt: null }));
     }
 
-    const prepared = await guard.run(() => preparePost(client, sent));
+    const prepared = await press.run(() => preparePost(client, sent));
 
     if (prepared.kind === "failed") {
       setBusy(false);
@@ -898,7 +928,7 @@ export function ComposeWizard({
       // stands — on the refused citation's row, or in the commit's place —
       // never by walking the reader back a stage (SealFaultRow.md).
       const dead = await askUnlandedCitation(
-        (ids) => guard.run(() => fetchGraphIds(client, ids)),
+        (ids) => press.run(() => fetchGraphIds(client, ids)),
         refusedTargets(prepared.errors, state.references),
       );
       setBusy(false);
@@ -918,8 +948,11 @@ export function ComposeWizard({
     setState((current) => ({ ...current, attempt }));
     // Awaited, so the save has settled before the first pre-signature; a save
     // that fails does not hold the signing back.
-    await drafts.save(draft).catch(() => {});
-    await finish(attempt, await signer.sign(prepared.value.writes, expectedFor(node)));
+    await drafts.save(draft, account).catch(() => {});
+    // In the same run as the signing: the signer takes the key of whoever is
+    // active, and one account's words are never signed with another's.
+    if (!unmoved()) return unsigned();
+    await finish(press, attempt, await signer.sign(prepared.value.writes, expectedFor(node)));
   };
 
   /**
@@ -927,7 +960,7 @@ export function ComposeWizard({
    * own page opens. `landed` says the whole batch has already landed, so no
    * fate is left open and no copy is needed.
    */
-  const taken = async (node: string, writes: readonly string[], landedAlready: boolean) => {
+  const taken = async (press: ActPress, node: string, writes: readonly string[], landedAlready: boolean) => {
     // The draft has become a post, so it stops being a draft. The latch goes
     // up BEFORE the clear, so a save the reader's last keystroke armed cannot
     // slip in behind it.
@@ -935,7 +968,7 @@ export function ComposeWizard({
     // UNDER ANOTHER ACCOUNT NOTHING IS SEALED OR CLEARED (SignOutConfirm.md:41):
     // both reach the draft of whoever is signed in. The author's stays in their
     // own place, carrying its attempt, so a press there asks this signing again.
-    if (!pressAs(tokens, guard, account).still()) {
+    if (!press.still()) {
       drafts.abandonPendingSaves();
       router.push(`/posts/${node}?published=1`);
       return;
@@ -955,26 +988,28 @@ export function ComposeWizard({
         // either (one transaction). It is written current and LEFT: a draft
         // offered while its post settles is the lesser fault next to one
         // the expiry would find gone.
-        await drafts.save({ ...state, attempt: null }).catch(() => {});
-        router.push(`/posts/${node}?published=1`);
+        await drafts.save({ ...state, attempt: null }, account).catch(() => {});
+        if (press.mine()) router.push(`/posts/${node}?published=1`);
         return;
       }
     }
     // Still cleared here, after the seal: `clear` is what retires a save
     // already reading blobs when the post was signed (draft-store.ts). Asked
     // again: the seal was awaited.
-    if (pressAs(tokens, guard, account).still()) await drafts.clear();
+    if (press.still()) await drafts.clear(account);
     // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
     // feed carrying a card: what an author wants after publishing is to see
-    // the thing they published, and the board draws exactly that.
-    router.push(`/posts/${node}?published=1`);
+    // the thing they published, and the board draws exactly that. Never over
+    // another account's page.
+    if (press.mine()) router.push(`/posts/${node}?published=1`);
   };
 
-  const finish = async (attempt: SigningAttempt, results: readonly WriteResult[]) => {
+  const finish = async (press: ActPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
     setBusy(false);
 
     if (results.every((result) => result.kind === "done")) {
       await taken(
+        press,
         attempt.node,
         attempt.writes,
         results.every((result) => result.kind === "done" && result.state === "LANDED"),
@@ -990,17 +1025,17 @@ export function ComposeWizard({
     // and the seal shows the fault line with Retry (same-signing.ts).
     if (expiredWhole(results)) {
       // An expired batch is no signing to ask again: the kept draft carries none.
-      await drafts.save({ ...state, attempt: null });
+      await drafts.save({ ...state, attempt: null }, account);
       setState((current) => ({ ...current, attempt: null }));
       // The card stands in the account's did-not-land cards, arriving now so
       // the cards stand newest first (ComposeExpired.md:3, :19), sealed with
       // the rows at a keep-locked sign-out (:23); the feed draws it.
       if (account !== null) await raiseExpiredCard(account, "post", Date.now()).catch(() => {});
-      router.push("/feed");
+      if (press.mine()) router.push("/feed");
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
-    await drafts.save({ ...state, attempt });
+    await drafts.save({ ...state, attempt }, account);
     setFault(sealFaultOfResults(results, state.references));
   };
 
@@ -1112,21 +1147,22 @@ export function ComposeWizard({
   // `reference` and `tag` kept, with `resume=1`, so the reader returns to this
   // seal with the draft whole.
   async function restoreFromSeal() {
+    const press = pressAs(tokens, guard, account);
     if (!landed.current && draftIsWorthKeeping(latest.current)) {
-      await drafts.save(latest.current).catch(() => {});
+      await drafts.save(latest.current, account).catch(() => {});
     }
+    if (!press.mine()) return;
     const back = new URLSearchParams(params.toString());
     back.set(RESUME, "1");
     router.push(`${RESTORE_ROUTE}${restoreQuery(`/compose?${back.toString()}`)}`);
   }
 
-  // Only the account whose draft is offered discards it: the store drops the
-  // draft of whoever is signed in at the call (SignOutConfirm.md:41).
+  // Only the account whose draft is offered discards it (SignOutConfirm.md:41).
   const discardOffered = () => {
     setAskingDraft(false);
-    if (tokens.activeAccountId() !== offeredBy.current) return;
+    if (tokens.activeAccountId() !== account) return;
     setOffered(null);
-    void drafts.clear();
+    void drafts.clear(account);
   };
 
   // WHILE IT SIGNS, THE SEAL HOLDS THE READER (jakob 2026-10-01): past the
@@ -1513,10 +1549,13 @@ export function ComposeWizard({
           onDiscardConfirmed={() => {
             // The draft goes, with its pictures, tags and citations; nothing
             // was ever signed. The flow is left for where composing began.
-            if (pressedPost() === null) return;
+            const press = pressedPost();
+            if (press === null) return;
             setDiscarding(false);
             landed.current = true;
-            void drafts.clear().then(() => router.push(exitHref));
+            void drafts.clear(account).then(() => {
+              if (press.mine()) router.push(exitHref);
+            });
           }}
           onKeepDiscarding={() => setDiscarding(false)}
         />

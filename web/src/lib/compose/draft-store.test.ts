@@ -3,10 +3,13 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { idbTransact } from "@/lib/idb-transact";
 import {
+  STORE,
   createComposeDraftStore,
   draftIsWorthKeeping,
   draftSummary,
+  open,
   type ComposeDraftStore,
 } from "./draft-store";
 import { emptyWizard, postRequestOf, wizardReducer, type WizardState } from "./wizard";
@@ -267,6 +270,45 @@ describe("the local draft", () => {
     account = null;
     await composeDraftStore.save(draft(picked("a0")));
     expect(await composeDraftStore.load()).toBeNull();
+  });
+
+  // SignOutConfirm.md:41, :79: a caller holding one account's words names it,
+  // and what it writes never reaches the account that came after.
+  it("a save for an account no longer active lands in nobody's slot", async () => {
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "B's own" })));
+    await composeDraftStore.save(draft(picked("a0")), ACCOUNT_A);
+    expect((await composeDraftStore.load())!.title).toBe("B's own");
+    account = ACCOUNT_A;
+    expect(await composeDraftStore.load()).toBeNull();
+  });
+
+  // A late write of plaintext would undo a device lock (sign-out-custody §3.5).
+  it("nor in any slot at all", async () => {
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft(picked("a0")), ACCOUNT_A);
+    const keys = await idbTransact(open(indexedDB), STORE, "readonly", "the test", (store) => {
+      const all = store.getAllKeys();
+      return () => all.result;
+    });
+    expect(keys).toEqual([]);
+  });
+
+  it("a clear for an account no longer active clears nobody's draft", async () => {
+    await composeDraftStore.save(draft(picked("a0")));
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft(picked("b0")));
+    await composeDraftStore.clear(ACCOUNT_A);
+    expect(await composeDraftStore.load()).not.toBeNull();
+    account = ACCOUNT_A;
+    expect(await composeDraftStore.load()).not.toBeNull();
+  });
+
+  it("a load for an account reads that account's draft, whoever is active", async () => {
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "A's own" })));
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "B's own" })));
+    expect((await composeDraftStore.load(ACCOUNT_A))!.title).toBe("A's own");
   });
 
   // The pre-multi-account record belonged to whoever was signed in when it was

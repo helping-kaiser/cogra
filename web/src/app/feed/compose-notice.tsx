@@ -45,10 +45,13 @@ export function composeNoticeAt(value: string | null): number | null {
 
 export function ComposeNotice({
   onDismiss,
+  account,
   drafts = composeDraftStore,
   place = 1,
 }: {
   onDismiss: () => void;
+  /** Whose post it was; the feed names the reader it shows. */
+  account?: string | null;
   drafts?: ComposeDraftStore;
   /** Its place among the did-not-land cards, newest first, from 1 (`didntLandAt`). */
   place?: number;
@@ -60,13 +63,13 @@ export function ComposeNotice({
   const applicant = useReaderIsApplicant();
   useEffect(() => {
     let cancelled = false;
-    void drafts.load().then((draft) => {
-      if (!cancelled && draft !== null) setName(draftSummary(draft).title);
+    void drafts.load(account).then((draft) => {
+      if (!cancelled) setName(draft === null ? null : draftSummary(draft).title);
     });
     return () => {
       cancelled = true;
     };
-  }, [drafts]);
+  }, [drafts, account]);
 
   return (
     <DidntLandCard

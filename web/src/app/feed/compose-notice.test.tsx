@@ -32,6 +32,15 @@ describe("ComposeNotice", () => {
     expect(screen.getByTestId(byNode("feed.didntLand.openDraft"))).toHaveAttribute("href", "/compose");
   });
 
+  it("is named from the draft of the account it stands for", async () => {
+    const load = vi.fn(async (account?: string | null) => ({ ...emptyWizard(), title: `the post of ${account}` }));
+    const own = { load } as unknown as ComposeDraftStore;
+    const { rerender } = render(<ComposeNotice onDismiss={vi.fn()} account="acct-a" drafts={own} />);
+    await screen.findByText(/the post of acct-a/);
+    rerender(<ComposeNotice onDismiss={vi.fn()} account="acct-b" drafts={own} />);
+    await screen.findByText(/the post of acct-b/);
+  });
+
   // The draft's door is a door into the composer: an applicant's answers as
   // the bar's New post does (ApplicantFeed.md:49) — undrawn here, the drawn
   // doors' answer.
