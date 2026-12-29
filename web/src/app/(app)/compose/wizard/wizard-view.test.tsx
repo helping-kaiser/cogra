@@ -459,8 +459,20 @@ describe("the compose wizard", () => {
         }[];
       };
     } | null = null;
+    // The second picture is let arrive first: two uploads run at once and
+    // arrive in any order, and the gallery's order is the pick's.
+    let secondArrived: () => void = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      secondArrived = resolve;
+    });
+    const decoded = { width: 1200, height: 1500, close: () => {} };
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => decoded).mockImplementationOnce(async () => (await arrived, decoded)),
+    );
     server.use(
-      uploadOk(["m-a", "m-b"]),
+      gqlLink.mutation("UploadMedia", () => secondArrived()),
+      uploadOk(["m-b", "m-a"]),
       gqlLink.mutation("PreparePost", ({ variables: v }) => {
         variables = v as never;
         return HttpResponse.json({
