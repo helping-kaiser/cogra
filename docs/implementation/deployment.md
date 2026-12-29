@@ -923,6 +923,32 @@ A restore from a snapshot older than a deletion brings the account
 back, content and login included, in the freeze the snapshot holds. It
 has to be deleted again.
 
+## Removing one post or comment
+
+CoGra's own removal of one post or comment is the image's `content`
+binary ([development.md](development.md#the-content-cli)), run like
+`account`:
+
+```bash
+sudo podman exec cogra-prod-api content show <post|comment> <id>
+sudo podman exec -i cogra-prod-api content remove <post|comment> <id> --cause <rules|legal> --case <C-2026-1> --by <op1>
+```
+
+`remove` reads the id again from standard input, so the container needs
+its input attached (`-i`). Without it the command prints its question
+and ends with `nothing changed: no answer could be read`. As with
+`account delete`, the line is pasted alone and the question waits five
+minutes.
+
+`ordered` means that the order is written, not that the piece is gone:
+its words and pictures stay public until the server has run the order,
+up to about a minute. `show` then says `finished`, and the address of a
+picture that nothing else shows answers 404. `remove` is run only once
+both clients know the removal agent, as `account delete` is.
+
+The id, the cause, the case number and the operator's number stay on
+the host, in the same three places as an `account` line.
+
 ## Postgres upgrades
 
 The pin is `postgres:19-alpine`. A major upgrade is a dump and
