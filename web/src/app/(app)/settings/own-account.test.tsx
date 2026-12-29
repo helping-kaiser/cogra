@@ -1366,7 +1366,7 @@ describe("a refresh that throws is a press that did not go through", () => {
   });
 
   /** Settings with a session to be refreshed first, the browser refusing the lock once `raise` is done. */
-  async function refusing(slot: Slot, raise: () => void | Promise<void>, extra?: Extra) {
+  async function refusing(slot: Slot, raise: () => unknown, extra?: Extra) {
     const browser = await openSettings({ [A]: slot, [B]: {} }, extra);
     await raise();
     act(() => browser.tokens.save({ accessToken: spent(), refreshToken: `refresh-${A}`, accountId: A }));
