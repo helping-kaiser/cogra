@@ -127,23 +127,25 @@ KINDS=(
 #
 # A database made after the snapshot is not the one the snapshot was taken
 # from: an instance installed anew after its server was lost. It knows
-# nothing of what happened since, and its list would read as if nothing
-# had. The sign is exact: the first migration's row carries the moment it
+# nothing of what happened since, and its list would be false: `none` for
+# what it cannot know, and what it lacks as cancelled or deleted. So none
+# is printed. The sign is exact: the first migration's row carries the moment it
 # was applied, a dump carries the row along, and no snapshot of a database
-# is older than that. A database never migrated is new as well.
+# is older than that. A database never migrated is new as well; there is
+# nothing in it to read, which `changes` answers with its exit code.
 made_since() {
   db_admin "$1" <<'SQL'
 SELECT to_regclass('_sqlx_migrations') IS NULL AS never_migrated
 \gset
 \if :never_migrated
-SELECT 'yes';
+SELECT 'never migrated';
 \else
 SELECT 'yes' FROM _sqlx_migrations HAVING coalesce(min(installed_on), 'infinity') > :'since'::timestamptz + interval '1 second';
 \endif
 SQL
 }
 changes() {
-  local kept db note live restored found of i rc=0
+  local kept db note live new restored found of i rc=0
   kept=$(db_admin <<<"SELECT datname, coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database
     WHERE starts_with(datname, :'live' || '_replaced_') ORDER BY datname") || return 1
   if [ -z "$kept" ]; then
@@ -153,8 +155,13 @@ changes() {
   live=$(db_admin <<<"SELECT :'live'") || return 1
   while IFS='|' read -r db note; do
     since=${note%% *}
-    if [ -n "$since" ] && [ "$(made_since "$db")" = yes ]; then
-      log "WARNING: $db was made after the snapshot ${note#* } (its dump began $since): it does not know what happened since, and nobody can tell from here. Go by the operator's own record, not by the list from it (deployment.md \"Rollback\")"
+    new=
+    if [ -n "$since" ]; then new=$(made_since "$db") || new=; fi
+    if [ -n "$new" ]; then
+      log "WARNING: $db was made after the snapshot ${note#* } (its dump began $since): it does not know what happened since, and nobody can tell from here. Go by the operator's own record (deployment.md \"Rollback\")"
+      log "no list from $db: it would be false, because that database never held what the snapshot holds"
+      [ "$new" = yes ] || rc=1
+      continue
     fi
     if [ -z "$since" ] || ! restored=$(db_admin "$live" <<'SQL'
 SELECT to_regclass('auth_account_freezes') IS NOT NULL AS has_freezes
