@@ -252,6 +252,8 @@ async function openSignOut(backedUp: boolean) {
   renderWithProviders(<SignOutHost backedUp={backedUp} store={custody} {...stores} />, { store });
   click("leave");
   await screen.findByTestId("settings.dialog");
+  // The dialog knows its opener once its effects ran; a press before that is dropped.
+  await settle();
   return { store, purge, ...stores };
 }
 
