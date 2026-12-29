@@ -100,6 +100,8 @@ let server: {
   /** The same for an attach, which the server took before this but for a refused one. */
   whileAttaching: (() => Promise<Answered>) | null;
   refusesAttach: boolean;
+  /** What happens while the account status is out; it answers as the account stood when asked, and a `lost` one reaches nobody. */
+  whileAsked: (() => Promise<"lost" | void>) | null;
   askedBy: Set<string>;
 };
 
@@ -133,21 +135,23 @@ startMswServer(
       },
     });
   }),
-  gqlLink.query("ApplicationStatus", ({ request }) => {
+  gqlLink.query("ApplicationStatus", async ({ request }) => {
     asked(request);
+    const { attached } = server;
+    if ((await server.whileAsked?.()) === "lost") return HttpResponse.error();
     return HttpResponse.json({
       data: {
         me: {
           __typename: "User",
           id: A,
           accountState: "APPLICANT",
-          actorPubkey: server.attached,
+          actorPubkey: attached,
           application: {
             __typename: "Application",
             id: "app-1",
             handle: "ada",
             emailVerified: true,
-            keyAttached: server.attached !== null,
+            keyAttached: attached !== null,
             approvedAt: server.approved ? "2026-12-02T00:00:00Z" : null,
             landedAt: null,
             createdAt: "2026-12-01T00:00:00Z",
@@ -211,9 +215,12 @@ async function repairAttach() {
   server.attached = (await held(A)).key;
 }
 
+/** The stores one read of the slot's whole custody spans. */
+const CUSTODY = "actor,pendingBackup,handshake";
+
 /** Where in the press the other tab acts: one custody write, or one read, as it starts or as it lands. */
 type Point = {
-  readonly write: "actor" | "pendingBackup" | "handshake";
+  readonly write: "actor" | "pendingBackup" | "handshake" | typeof CUSTODY;
   readonly when: "starts" | "lands";
   readonly reads?: true;
 };
@@ -251,6 +258,17 @@ function watchCustody() {
   });
 }
 
+/** The next `times` reads of the key, or of what `of` names, fail. */
+function readsFail(times: number, of: Point["write"] = "actor") {
+  plan = {
+    at: { write: of, when: "starts", reads: true },
+    act: () => {
+      if (times > 1) readsFail(times - 1, of);
+      throw new DOMException("the connection is gone", "InvalidStateError");
+    },
+  };
+}
+
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 let aBefore: Awaited<ReturnType<typeof held>>;
@@ -270,6 +288,7 @@ beforeEach(async () => {
     whileUploading: null,
     whileAttaching: null,
     refusesAttach: false,
+    whileAsked: null,
     askedBy: new Set(),
   };
   plan = null;
@@ -905,17 +924,6 @@ describe("the declined road's answer", () => {
 // A LOOK THAT CANNOT READ THE SLOT IS TAKEN ONCE MORE: a dropped connection is
 // opened again by the next read.
 describe("the slot cannot be read as the answer is in", () => {
-  /** The next `times` reads of the key fail. */
-  function readsFail(times: number) {
-    plan = {
-      at: { write: "actor", when: "starts", reads: true },
-      act: () => {
-        if (times > 1) readsFail(times - 1);
-        throw new DOMException("the connection is gone", "InvalidStateError");
-      },
-    };
-  }
-
   it.each([
     ["refused", "SIGNATURE_INVALID", 1],
     // The look before the wipe reads first, and fails too.
@@ -971,44 +979,107 @@ describe("the slot cannot be read as the answer is in", () => {
   });
 });
 
-// "GIVEN THE KEY THIS DEVICE HOLDS ALREADY HAS A BACKUP" (KeyDecline.md:17).
+// "GIVEN THE KEY THIS DEVICE HOLDS" (KeyDecline.md:15, :17): the slot's own key
+// decides, whose seed stays beside it until a backup of that key is up. The
+// account's backup may be of another key.
 describe("which line a taken decline says", () => {
-  /** The account's backup as the ceremony opens, and as it is asked again. */
+  /** The account's backup as the ceremony opens, and as it is asked again; `asked` counts. */
   function backupReads(opening: boolean | null, again: () => boolean | null) {
     const stanceData = createStubStanceData();
-    let asks = 0;
-    stanceData.keyBackedUp = async () => (asks++ === 0 ? opening : again());
-    return stanceData;
+    const reads = { stanceData, asked: 0 };
+    stanceData.keyBackedUp = async () => (reads.asked++ === 0 ? opening : again());
+    return reads;
   }
+
+  const said = async () => (await screen.findByTestId("carried-snackbar")).textContent;
 
   /** Another tab's key attached since the ceremony opened: the decline keeps nothing over it. */
-  async function declinedOverTheirs(opening: boolean | null, again: () => boolean | null) {
-    open(null, backupReads(opening, again));
+  async function openedOverTheirs(
+    opening: boolean | null,
+    again: () => boolean | null,
+    { backed = false }: { backed?: boolean } = {},
+  ) {
+    const reads = backupReads(opening, again);
+    open(null, reads.stanceData);
     await settle();
-    const theirs = await replaced();
-    decline();
-    return theirs;
+    await replaced();
+    if (backed) await custodyOf(A).clearActorSeed();
+    return { reads, theirs: await held(A) };
   }
 
+  it.each([
+    ["is there by now", false, true],
+    ["was there at the opening and is there still", true, true],
+    ["was there at the opening and the read does not answer", true, null],
+    ["was not there and the read does not answer", false, null],
+    ["is still not there", false, false],
+  ])("KeyDecline.md:15 kept no key, the slot's key with its seed, and the account's backup %s", async (_, opening, again) => {
+    const { theirs } = await openedOverTheirs(opening, () => again);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["is there by now", false, true],
+    ["was there at the opening and the read does not answer", true, null],
+    ["was not there and the read does not answer", false, null],
+  ])("KeyDecline.md:17 kept no key, the slot's key without its seed, and the account's backup %s", async (_, opening, again) => {
+    const { theirs } = await openedOverTheirs(opening, () => again, { backed: true });
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  // WHERE THE SLOT DOES NOT SAY, the account's backup is the next best answer.
   it.each([
     ["is there by now", false, true, KEY_MADE_AND_BACKED_UP],
     ["was there at the opening and the read does not answer", true, null, KEY_MADE_AND_BACKED_UP],
     ["was not there and the read does not answer", false, null, KEY_MADE_NO_BACKUP],
     ["is still not there", false, false, KEY_MADE_NO_BACKUP],
-  ])("KeyDecline.md:17 a decline that kept no key, whose account's backup %s", async (_, opening, again, line) => {
-    const theirs = await declinedOverTheirs(opening, () => again);
+  ])("KeyDecline.md:17 kept no key, the slot's custody unreadable, and the account's backup %s", async (_, opening, again, line) => {
+    const { reads, theirs } = await openedOverTheirs(opening, () => again);
+    readsFail(2, CUSTODY);
+    decline();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(line);
+    plan = null;
+    expect(await said()).toContain(line);
+    expect(reads.asked).toBe(2);
     expect(await held(A)).toEqual(theirs);
+  });
+
+  it("KeyDecline.md:17 kept no key and the slot emptied since: the account's backup says", async () => {
+    const { reads } = await openedOverTheirs(false, () => true);
+    server.whileAsked = emptied;
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(reads.asked).toBe(2);
+  });
+
+  it("a backup read that throws is one that did not answer, and the dialog is not locked by it", async () => {
+    await openedOverTheirs(true, () => {
+      throw new Error("no answer");
+    });
+    readsFail(2, CUSTODY);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    plan = null;
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
   });
 
   it("SignOutConfirm.md:41 another account signing in while the backup is asked is told nothing", async () => {
     let hear: (() => void) | null = null;
-    await declinedOverTheirs(false, () => {
+    await openedOverTheirs(false, () => {
       hear = writeFromAnotherTab(B);
       return true;
     });
+    readsFail(2, CUSTODY);
+    decline();
     await settle();
+    plan = null;
     expect(hear).not.toBeNull();
     (hear as unknown as () => void)();
     saidNothing();
@@ -1032,5 +1103,80 @@ describe("which line a taken decline says", () => {
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  /** A decline whose attach lands while its answer, and the status read after it, are lost. */
+  async function landedUnheard(stanceData: ReturnType<typeof createStubStanceData>) {
+    server.whileAttaching = async () => {
+      server.whileAsked = async () => "lost";
+      return "lost";
+    };
+    const { client } = open(null, stanceData);
+    decline();
+    await screen.findByTestId("key_decline_line");
+    server.whileAttaching = null;
+    server.whileAsked = null;
+    const { key, seedOf } = await held(A);
+    expect([server.attached, seedOf]).toEqual([key, key]);
+    return client;
+  }
+
+  it("KeyDecline.md:17 a key this decline kept, backed up from settings before the Retry", async () => {
+    const client = await landedUnheard(createStubStanceData({ noBackup: false }));
+    const guard: AuthGuard = { run: (send) => send(), prime: async () => {}, refresh: async () => false };
+    const made = await createBackupManager({ client, guard, store: custodyOf(A) }).enable();
+    if (made.kind !== "prepared") throw new Error(`settings answered ${made.kind}`);
+    expect((await made.backup.upload()).kind).toBe("uploaded");
+
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("KeyDecline.md:15 declined again after a reload, over the key the first decline kept, with an older key's backup", async () => {
+    await landedUnheard(createStubStanceData({ noBackup: false }));
+    cleanup();
+    open(null, createStubStanceData({ noBackup: false }));
+    await settle();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+});
+
+// "ANOTHER TAB REPLACED THE ACCOUNT'S KEY WHILE THE STEPS RAN" (KeyDecline.md:25)
+// also where this ceremony kept none: the key it first saw in the slot is the
+// account's, and another one stands there at the answer.
+describe("a decline that kept no key, over a slot another tab changes while it runs", () => {
+  it.each([
+    ["the account runs on the first key, the other attached", undefined, true],
+    ["the account runs on the first key, the other not attached yet", undefined, false],
+    ["the status is not read, the other attached", "lost", true],
+    ["the status is not read, the other not attached yet", "lost", false],
+  ] as const)("KeyDecline.md:25 ends without a word, %s", async (_, answered, attached) => {
+    server.attached = aBefore.key;
+    let theirs: Slot | null = null;
+    server.whileAsked = async () => {
+      server.whileAsked = null;
+      theirs = await replaced(attached);
+      return answered;
+    };
+    open();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await endsSilently(theirs as unknown as Slot);
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    expect(server.attaches).toEqual([]);
+  });
+
+  it("KeyDecline.md:19 the first key still there: a status that is not read keeps its line and Retry", async () => {
+    server.attached = aBefore.key;
+    server.whileAsked = async () => "lost";
+    open();
+    decline();
+    expect((await screen.findByTestId("key_decline_line")).textContent).not.toBe("");
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   });
 });
