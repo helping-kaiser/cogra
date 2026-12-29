@@ -196,15 +196,19 @@ choice is ergonomics, not security.
 
 The auth phase (`resolving → signedOut / signedIn`) derives from
 token presence alone, no `me` bootstrap — Android's `AuthPhase`.
-Every call that needs a viewer goes through Android's `AuthGuard`,
-the media uploads included: on an UNAUTHENTICATED refusal, refresh
-once and replay once; a still-unauthenticated replay is surfaced,
-never looped. UNAUTHENTICATED arrives two
-ways, and the guard handles both: a null on any viewer-scoped
-field — `me`, `viewerStance`, every field the backend resolves
-against the viewer — and an errors-array entry with
-`extensions.code`, the backend's only emission for guarded
-mutations
+Every call that needs a viewer, and every read a screen shows a
+reader or a visitor, goes through Android's `AuthGuard`, the media
+uploads included: on an UNAUTHENTICATED refusal, refresh once and
+replay once; a still-unauthenticated replay is surfaced, never
+looped. Where that refresh ends the session, a public read is asked
+once more as the visitor the tab then is; a write never is. Bare are
+the operations the server answers whatever token rides along, reads
+only a signed-out tab asks, and best-effort reads whose miss shows
+nothing. UNAUTHENTICATED arrives two ways, and the guard handles
+both: a null on any viewer-scoped field — `me`, `viewerStance`,
+every field the backend resolves against the viewer — and an
+errors-array entry with `extensions.code`, the backend's only
+emission for guarded mutations
 ([api-spec.md "Errors are tiered"](api-spec.md#errors-are-tiered--transport-faults-vs-expected-outcomes)),
 which the outcome mapping synthesizes into the same refusal shape.
 
@@ -219,12 +223,10 @@ outlives the token gap that produced an empty one.
 account ends or changes — sign-out, a refused refresh, another
 tab's sign-out or switch, a sign-in or join over a session — the
 cache is reset, and a query answered after the account it was
-sent as has ended is refused before the cache sees it. A read
-parked on the session gate through a refused refresh is sent and
-answered as the guest the tab then is. A post page left standing at
-that moment drops the last reader's save mark and reads the post
-again, and a save still waiting behind one in flight is dropped,
-never sent as the next account's.
+sent as has ended is refused before the cache sees it. A post page
+left standing at that moment drops the last reader's save mark and
+reads the post again, and a save still waiting behind one in flight
+is dropped, never sent as the next account's.
 
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly
@@ -234,10 +236,31 @@ and those answers are viewer-shaped nulls rather than refusals,
 so the guard gets no UNAUTHENTICATED to replay and nothing
 refetches when the token lands. So the browser's request chain
 awaits the guard's readiness before it decides whether a request
-carries a token. Settled is not signed in: a token in hand, a
-refresh that produced one, and a refresh that could not run are
-all settlements, and the third sends the request as the anonymous
-one it is. A signed-out visitor pays no round trip for it — the
+carries a token. A token in hand is refreshed there first once the
+tab has held it to within 30 seconds of its lifetime. The lifetime
+is the claims' `exp` less `iat` and the age runs from the moment the
+token was received, so how far the device's clock is from the server's
+does not count; a token that does not say is sent as it is.
+Settled is not signed in: a token in hand, a refresh that produced
+one, and a refresh that could not run are all settlements. After
+the third the request goes out as the tab then stands: anonymous
+where it held no token, with the old one where the refresh got no
+answer.
+
+**A request stopped for an expired token is not sent as anybody
+else.** Where that refresh leaves another account's session
+standing, or none, the gate stops the request and it fails: a
+visitor's null would read as the account's own. The guard then
+asks a public read again as the visitor where the session ended,
+and nothing again where another account took over. The operations
+no account asks are marked in `lib/api` and go either way: the
+server's open table (`OPEN`, `crates/api/src/bearer_gate.rs`)
+without the host key, which is read inside an account's signing
+and stops with it. A picture or a clip waits out its refresh
+before the upload is asked, so that the bytes are not sent twice;
+it reaches the gate as a new request of the tab as it then stands.
+
+A signed-out visitor pays no round trip for it — the
 stored refresh token is read synchronously — and the refresh
 mutation itself is the one operation that does not wait, because
 it is what readiness resolves to. The guard the surfaces hold and

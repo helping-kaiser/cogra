@@ -46,7 +46,7 @@ use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
-use crate::redaction::{self, Redacted, Redaction, RedactionError};
+use crate::redaction::{self, Redacted, Redaction, RedactionError, Unsealed};
 
 /// How many times a removal widens its scope for edits staged under it
 /// before giving up. Each widening needs an edit prepared in the window
@@ -193,27 +193,30 @@ pub async fn remove_content<B: L1Boundary>(
     let trigger = Trigger {
         reason: store::AUTHOR_REMOVAL,
         redacted_by: &viewer,
+        unsealed: Unsealed::Reap,
     };
     sweep_chain(boundary, pool, areas, &chain, node, trigger).await
 }
 
 /// What a removal writes beside each act it reduces: the reason on the
 /// archive unit and the tombstones, and who the archive names as the one
-/// who removed.
+/// who removed. And what becomes of an act the host never sealed.
 #[derive(Debug, Clone, Copy)]
 pub struct Trigger<'a> {
     pub reason: &'a str,
     pub redacted_by: &'a str,
+    pub unsealed: Unsealed,
 }
 
 /// Removes the whole chain `author` wrote on one content node, under
 /// `trigger` — the account deletion's content sweep (erasure.md §2
-/// "Content-level"), which owes no authorship check: the executor read
-/// the node off the author's own records. Every revision goes, landed and
+/// "Content-level") and CoGra's removal of one piece (erasure.md §5).
+/// Neither owes an authorship check: the caller read the node and its
+/// author off the author's own records or the piece's own row. Every revision goes, landed and
 /// in flight, exactly as `removeContent` with `includeRevisions` takes it.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain; the deletion sweep is the only caller"
+    reason = "the boundary, the store and the areas every removal goes through, then the five facts that name one chain and its removal"
 )]
 pub async fn remove_authored_chain<B: L1Boundary>(
     boundary: &B,
@@ -271,6 +274,7 @@ async fn sweep_chain<B: L1Boundary>(
     let Trigger {
         reason,
         redacted_by,
+        unsealed,
     } = trigger;
     let viewer = chain.viewer;
     let include_revisions = chain.include_revisions;
@@ -301,7 +305,7 @@ async fn sweep_chain<B: L1Boundary>(
             redacted_by,
         };
         let mut tx = pool.begin().await?;
-        let reduced = redaction::reduce_in(&mut tx, &r).await?;
+        let reduced = redaction::reduce_in(&mut tx, &r, unsealed).await?;
         let head = match node {
             Some(node) => store::lock_node(&mut tx, node).await?,
             None => None,

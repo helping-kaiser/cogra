@@ -15,7 +15,7 @@ mod mutation;
 pub mod notifications;
 mod query;
 pub mod ranked_search;
-mod refusal;
+pub(crate) mod refusal;
 pub mod trace;
 pub mod types;
 
@@ -29,6 +29,7 @@ pub use query::Query;
 
 use crate::attempts::{AttemptLimiter, AttemptRateLimit};
 use crate::auth::AuthConfig;
+use crate::bearer_gate::BearerGate;
 use crate::breach::BreachCorpus;
 use crate::l1::StandInBoundary;
 use crate::mailer::{Mailer, WebOrigin};
@@ -212,6 +213,7 @@ pub fn build_with(ctx: ApiContext, budgets: QueryBudgets) -> ApiSchema {
         .limit_depth(budgets.depth)
         .limit_complexity(budgets.complexity)
         .extension(AttemptRateLimit(ctx.attempts))
+        .extension(BearerGate)
         .extension(WriteGate)
         .extension(faults::InternalFaults);
     if !budgets.introspection_enabled {

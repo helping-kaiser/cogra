@@ -27,7 +27,7 @@ interface ReleaseRegistry {
     /**
      * The app's releases, newest first in the registry's own order. [until]
      * stops the walk once that version has been read — all the announcer
-     * needs. Anonymous: a stale session reads as a guest.
+     * needs. Open to every caller, one whose session no longer holds included.
      */
     suspend fun releases(until: String? = null): Outcome<List<Release>>
 }

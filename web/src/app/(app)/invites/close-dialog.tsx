@@ -24,6 +24,7 @@
 
 import { useEffect } from "react";
 
+import { type ActPress, useActSurface } from "@/lib/session/act-surface";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
@@ -60,8 +61,8 @@ export function CloseDialog({
   closings: Closings;
   /** What this dialog closes: an application, or a link's waiting ones. */
   closingKey: string;
-  /** The closing itself, and what it answered. */
-  send: () => Promise<CloseResult>;
+  /** The closing itself, under the account that pressed it, and what it answered. */
+  send: (press: ActPress) => Promise<CloseResult>;
   /** Taken: the page's aftermath — `dialogUp` says whether this dialog still stood. */
   onTaken: (dialogUp: boolean) => Promise<void> | void;
   /** Keep (Close while out), the scrim, Back or Escape: the dialog goes, a closing out goes on. */
@@ -71,6 +72,7 @@ export function CloseDialog({
   const busy = entry?.phase === "inFlight";
   const failed = entry?.phase === "failed";
   const slow = useSlowAnswer(busy);
+  const pressed = useActSurface(true, { close: onClose });
 
   // RAISED AGAIN over a closing still out, the dialog is its surface again; a
   // failure left on the page is forgotten for a fresh asking. LEFT any way at
@@ -94,7 +96,9 @@ export function CloseDialog({
             onClick={() => {
               // REFUSES A SECOND PRESS (:15): the store sends nothing for a
               // closing still out, however fast the presses come.
-              if (!busy) closings.start(closingKey, send, onTaken);
+              if (busy) return;
+              const press = pressed();
+              if (press !== null) closings.start(closingKey, () => send(press), onTaken);
             }}
             aria-busy={slow || undefined}
             aria-disabled={busy || undefined}

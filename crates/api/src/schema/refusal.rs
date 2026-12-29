@@ -13,7 +13,7 @@ fn coded(code: &'static str, message: impl Into<String>) -> Error {
 }
 
 /// The refusal for a request that needed a session.
-pub(super) fn unauthenticated() -> Error {
+pub(crate) fn unauthenticated() -> Error {
     coded("UNAUTHENTICATED", "authentication required")
 }
 

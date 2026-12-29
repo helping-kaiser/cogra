@@ -39,6 +39,7 @@ import {
   type OpinionDirection,
 } from "@/lib/profile/opinions-route";
 import { useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useAuthPhase } from "@/lib/session/provider";
 import { Button } from "@/lib/ui/button";
@@ -138,13 +139,13 @@ export function OpinionsScreen({
       const asked = (request.current += 1);
       setLoading(true);
       setFailed(false);
-      const outcome = await fetchProfileOpinions(client, userId, which);
+      const outcome = await guard.run(() => fetchProfileOpinions(client, userId, which), PUBLIC_READ);
       if (asked !== request.current) return;
       setLoading(false);
       if (outcome.kind === "success") setListed({ direction: which, rows: outcome.value });
       else setFailed(true);
     },
-    [client],
+    [client, guard],
   );
 
   // The direction rides in a ref too, written where it changes (the tab tap),
@@ -159,7 +160,9 @@ export function OpinionsScreen({
       setFailed(false);
       const viewer = phase === "signedIn" ? await guard.run(() => fetchMe(client)) : null;
       const outcome =
-        handle === null ? await guard.run(() => fetchMyProfile(client)) : await fetchProfileByHandle(client, handle);
+        handle === null
+          ? await guard.run(() => fetchMyProfile(client))
+          : await guard.run(() => fetchProfileByHandle(client, handle), PUBLIC_READ);
       if (cancelled) return;
       if (outcome.kind !== "success") {
         setLoading(false);

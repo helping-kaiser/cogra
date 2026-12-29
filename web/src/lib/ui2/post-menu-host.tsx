@@ -27,6 +27,7 @@ import { useHiddenSet } from "@/lib/hidden/provider";
 import type { License } from "@/lib/license";
 import { useSavedWrites } from "@/lib/saved/provider";
 import { saveRow, type Notify } from "@/lib/saved/save-row";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { POST_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -162,7 +163,7 @@ export function PostMenuHost({
 
   const openCitedBy = (nodeId: string) => {
     setCitedBy({ node: nodeId, artifacts: null });
-    void fetchCitingArtifacts(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       // Another card's row may have raised another post's list meanwhile.
       setCitedBy((current) =>
@@ -172,7 +173,7 @@ export function PostMenuHost({
   };
   const openOpinions = (nodeId: string) => {
     setOpinions({ node: nodeId, opinions: null });
-    void fetchHeldOpinions(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       setOpinions((current) =>
         current?.node === nodeId ? { node: nodeId, opinions: outcome.value } : current,
@@ -252,13 +253,15 @@ export function PostMenuHost({
   // THE COMMIT SENDS THE MAIL (ruling 75). Gone through: the sheet closes and
   // the snackbar says so. Otherwise the sheet stays with its line, and the
   // snackbar never claims a report that did not go out (ReportConfirm.md:11-15).
-  const reportCommit = useReportCommit(
-    () => (post === null ? null : guard.run(() => sendReport(client, post.id))),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reportOpen,
+    close: () => setReportOpen(false),
+    send: (press) => (post === null ? null : press.run(() => sendReport(client, post.id))),
+    onReported: () => {
       setReportOpen(false);
       notify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReportOpen(false);
     reportCommit.clear();

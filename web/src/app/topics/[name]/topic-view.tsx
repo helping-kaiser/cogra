@@ -48,7 +48,9 @@ import { readReaderDefault } from "@/lib/feed/reader-default";
 import { sheetBeneathAsk, useHoldBeneathAsk } from "@/lib/legal/left-screen";
 import { streamHref } from "@/lib/reel/stream-origin";
 import { openStream } from "@/lib/reel/stream-session";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { fetchHashtagDetail, type HashtagDetail } from "@/lib/api/topics-api";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
@@ -125,6 +127,7 @@ export function TopicView({
   thread?: NamedThread | null;
 }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const host = useScrollHost();
   const phase = useAuthPhase();
   const account = useActiveAccountId();
@@ -173,7 +176,7 @@ export function TopicView({
   // feed on this device, else the reader's saved default (`feed-view.tsx`).
   const refresh = useCallback(() => {
     let cancelled = false;
-    void fetchHashtagDetail(client, name).then((outcome) => {
+    void guard.run(() => fetchHashtagDetail(client, name), PUBLIC_READ).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
       setRetrying(false);
@@ -205,7 +208,7 @@ export function TopicView({
     return () => {
       cancelled = true;
     };
-  }, [client, name, reader]);
+  }, [client, guard, name, reader]);
 
   // A RETURN FROM THE STREAM READS NOTHING: its list is the one left, for as
   // long as the page is this tag's for this reader.

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM auth_account_deletions d\n                          JOIN content_removals r ON r.author_id = d.user_id\n                          WHERE r.content_id = $1 AND d.cause IS NOT NULL\n                            AND d.executed_at <= $2) AS \"claimed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "claimed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "82f40e6e59ed9e1d79e1a9b6518d8e08e15d04cb44b099882bc0a9800a39e0b8"
+}

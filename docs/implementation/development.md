@@ -75,7 +75,7 @@ breaking the loop or the bound it sets.
 | `L1_EPOCH_CLOSE_INTERVAL_SECS` | *(unset)* | The stand-in's epoch clock, and the maximum duration every epoch package publishes: the API host closes an epoch on this interval whether or not anything is orderable, so writes land without a manual `l1-dev close` and an idle interval is an epoch of zero acts — at 3 s, 28,800 epochs a day. Everything counted in epochs therefore counts wall time. Unset, there is no clock: an epoch closes only on `l1-dev close`, so a small instance's writes wait indefinitely. Production on the stand-in sets it too ([deployment.md "Configuration"](deployment.md#configuration)) |
 | `STAGED_WRITE_GC_EPOCHS` | `1200` | Epochs before an unlanded staged write is collected — never one whose approval was sent, unless a dependency it declares is dead ([data-model.md "Staged writes"](data-model.md#staged-writes)) — about one hour at a 3-second epoch clock |
 | `L1_STANDIN_SETTLEMENT_DELAY_EPOCHS` | `0` | Epoch closes a stand-in admission burn waits before it settles; `0` settles at the request. Above zero it opens the pending window a real realization's settlement depth has — the applicant's Registration then reads `RELAYING` until the burn settles ([auth.md "Approval and landing"](auth.md#approval-and-landing)) |
-| `SESSION_SIGNING_SEED` | *(unset)* | 32-byte hex seed of the Ed25519 session-signing key ([auth.md](auth.md#tokens)), and the source of the key that hashes the addresses rate limits count by ([auth.md](auth.md#per-endpoint-rate-limits)); a new seed ends every session and restarts those limits. A release build refuses to start without it; unset in a dev build, an ephemeral key is generated and sessions die with the process |
+| `SESSION_SIGNING_SEED` | *(unset)* | 32-byte hex seed of the Ed25519 session-signing key ([auth.md](auth.md#tokens)), and the source of the key that hashes the addresses rate limits count by ([auth.md](auth.md#per-endpoint-rate-limits)); a new seed makes every access token already issued unusable and restarts those limits, while sessions stay and refresh. A release build refuses to start without it; unset in a dev build, an ephemeral key is generated and every restart is a new seed |
 | `DEV_MAILER_LOG` | *(unset)* | Dev mailer log file (`tmp_dev/mailer.log` in `.env.example`, gitignored): every outbound message is also appended there, so hand tests read out-of-band secrets from one file; unset, no file logging |
 | `MAILER` | `dev` | Outbound mail: `dev` logs every message and sends none; `smtp` delivers through `SMTP_URL` from `MAIL_FROM`, outside the request, and logs the recipient's domain and the subject but never the body. Any other value refuses to start, and so does `SMTP_URL` set while `MAILER` is `dev` |
 | `SMTP_URL` | *(unset)* | The SMTP server, in lettre's URL form `scheme://user:pass@host:port/ehlo-name?tls=…` with the user and password percent-encoded. `smtps://` is TLS from the first byte (default port 465), `smtp://…?tls=required` is STARTTLS or no session (587). `smtp://…?tls=opportunistic` (587) and bare `smtp://` (25) are refused with credentials, which would cross the link unencrypted. Certificates are checked against the OS trust store, so the host needs its CA bundle. A secret: it carries the provider's password, and the server never prints it |
@@ -84,7 +84,7 @@ breaking the loop or the bound it sets.
 | `WEB_ORIGIN` | `http://localhost:3000` | The per-environment web origin emailed links ride on ([auth.md "Link URLs"](auth.md#link-urls)) |
 | `ADMISSION_BURN_MICRO` | `100000000000000` | The community-funded admission burn per approved applicant, micro-units — operational until the economics slice wires the subsidy machinery. 10^14 µ buys about 1.99 billion acts at the reference θ (50,186 µ), so no account runs out while the stand-in runs; the genesis cast is burned the same. The once-per-address funding guard means a changed value reaches only addresses funded after it; an existing account's budget is raised by the operator's `l1-dev burn` |
 | `ACCOUNT_REAPER_INTERVAL_SECS` | `600` | Sweep interval of the account reaper — never-verified accounts past their 7-day bound are deleted whole ([auth.md](auth.md#account-lifecycle)) |
-| `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)) |
+| `ACCOUNT_DELETION_INTERVAL_SECS` | `60` | Tick interval of the account-deletion executor — each tick finishes any execution left open, then executes up to 16 confirmed deletions past their 7-day grace ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)). The executor of CoGra's own removals of a post or comment ticks at the same interval |
 | `RATE_LIMIT_LOGIN_PER_IP` | `30` | Login attempts per IP per 15 min ([auth.md "Rate limiting"](auth.md#rate-limiting)). Every `RATE_LIMIT_*` count, this one and those below, is a positive integer: `0`, a negative number or a word refuses the API's start with the variable named |
 | `RATE_LIMIT_REGISTER_PER_IP` | `5` | Application submits per IP per hour |
 | `RATE_LIMIT_REGISTER_PER_LINK` | `20` | Application submits per invite link per day |
@@ -497,6 +497,71 @@ in its own binary, and refuses with an error when the database is
 behind, is ahead, or has applied another text of a migration; the line
 says which, and what to do. A dev database is migrated first with
 `make migrate`.
+
+### The content CLI
+
+Removes one post or one comment, whoever wrote it, while the author's
+account stands ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
+It writes the order to whatever `DATABASE_URL` names, and the running
+server carries it out within about a minute.
+
+```bash
+cargo run -p api --bin content -- remove <post|comment> <id> --cause <rules|legal> --case <C-2026-1> --by <op1>
+cargo run -p api --bin content -- show   <post|comment> <id>   # the order, whether it is finished, whose mark stands
+```
+
+`<id>` is the id in the address of the post or comment. The cause, the case
+number and the operator are all required, in this order. A case number is
+`C-`, a year and a number, and an operator is `op` and a number: nothing
+about a person fits in either. The file number of a court or an authority
+belongs in the case file kept by hand.
+
+`remove` prints which piece it is, whose, when it was written, how many
+versions and pictures go, and how many of the pictures stay because other
+posts, comments or profiles show them. A video counts among the pictures,
+and its poster counts too. A picture that is itself the problem is gone only
+once every piece that shows it is removed. It says whether the author's
+account is under a legal hold, which forbids nothing here, and whether the
+account has a verified mail address, never the address. It never prints the
+words or the title. Then it asks for the piece's id again and writes the
+order only if that is what was typed; there is no flag that skips it. An
+input that ends before any answer, and five minutes without one, end the
+command with an error and nothing changed. A container needs its input
+attached (`exec -i`).
+
+**The author is not told by CoGra.** Whoever has to be told is written to by
+hand, with the case number of the order.
+
+It refuses, with an error and nothing written, an unknown id, an id of the
+other kind, a piece that was removed before and of which nothing is left,
+and one that still waits with an application. It refuses too when the
+piece's mark is no longer the one it printed, be it a new one or none: run
+the command again. Ordering a piece a second time
+is no error: it answers `unchanged` with the first order's case number.
+There is no way back.
+
+A piece can wear a mark and have parts standing: an author who removes only
+the newest version leaves the older ones and their pictures. `remove` takes
+such a piece. It says whose removal the mark is and how much still stands.
+The rest is removed and archived under CoGra's name, and readers keep seeing
+the mark the piece has. The mark of an edit that never landed stops showing
+when the edit expires while a version under it still reads. If that is
+before the run, readers see CoGra's mark.
+
+`show` says how long an open order has been open. The server runs every open
+order once per `ACCOUNT_DELETION_INTERVAL_SECS`. After five such intervals
+`show` says that the order is not finishing: no server is running, its run
+fails each time, or a part of the piece still stands after each run. A
+running server's log then has a warning at every tick with the class of what
+stops them and the number of such orders, and no id. The command reads the
+interval from its own environment, which must match the server's.
+
+**Do not use `remove` before the released web and Android clients know the
+removal agent `PLATFORM`**: an older one tells readers that the author
+removed the piece.
+
+Like the account CLI, it never migrates, and refuses a database whose
+migrations are not its own, `show` included.
 
 ### Postgres
 

@@ -47,6 +47,7 @@ import { fetchHeldOpinions, type HeldOpinionView } from "@/lib/api/opinions-api"
 import { fetchCitingArtifacts, type CitingArtifactView } from "@/lib/api/references-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { heldReplyTarget } from "@/lib/compose/reply-hold";
 import { commentEditHoldKey, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -558,7 +559,7 @@ export function CommentsSheet({
           failed: false,
         },
       }));
-      void fetchCommentReplies(client, commentId).then((outcome) => {
+      void guard.run(() => fetchCommentReplies(client, commentId), PUBLIC_READ).then((outcome) => {
         setReplyThreads((current) => ({
           ...current,
           [commentId]:
@@ -580,7 +581,7 @@ export function CommentsSheet({
         }));
       });
     },
-    [client, keeps],
+    [client, guard, keeps],
   );
 
   // The latest reporter, held rather than closed over: `read` is what the
@@ -616,7 +617,7 @@ export function CommentsSheet({
       // The hidden set's own first read, where it is still out: the thread
       // waits for it rather than showing a hidden person and taking them away.
       const known = hidden.status === "reading" ? hidden.ensure() : Promise.resolve(true);
-      void Promise.all([fetchPostComments(client, post.id), known]).then(([outcome]) => {
+      void Promise.all([guard.run(() => fetchPostComments(client, post.id), PUBLIC_READ), known]).then(([outcome]) => {
         setLoading(false);
         if (outcome.kind !== "success") {
           // The thread is what failed, so the fault reads where the thread is
@@ -644,7 +645,7 @@ export function CommentsSheet({
         for (const parent of again) unfoldFresh(parent);
       });
     },
-    [client, post.id, unfoldFresh, hidden, keeps],
+    [client, guard, post.id, unfoldFresh, hidden, keeps],
   );
 
   // WHICH THREAD THIS IS. One sheet answers whichever count was tapped, so it
@@ -725,9 +726,9 @@ export function CommentsSheet({
     landedOn.current = { comment: landOn, ask: landAgain };
     void (async () => {
       setLanding(true);
-      const chain = await fetchCommentChain(client, landOn);
+      const chain = await guard.run(() => fetchCommentChain(client, landOn), PUBLIC_READ);
       const ids = chain.kind === "success" ? chain.value : [];
-      const byId = (id: string) => fetchThreadComment(client, id);
+      const byId = (id: string) => guard.run(() => fetchThreadComment(client, id), PUBLIC_READ);
       const placedByHand = (id: string) =>
         setTheDoor({ ...doorNow.current, placed: new Set([...doorNow.current.placed, id]) });
       // Named before their rows arrive, so none is drawn without its door.
@@ -736,7 +737,8 @@ export function CommentsSheet({
       for (const [at, id] of ids.entries()) {
         const parent = ids[at - 1];
         if (parent === undefined) {
-          const level = await standIn(id, post.id, "newestFirst", (after) => fetchPostComments(client, post.id, after), byId);
+          const page = (after: string | null) => guard.run(() => fetchPostComments(client, post.id, after), PUBLIC_READ);
+          const level = await standIn(id, post.id, "newestFirst", page, byId);
           const { items, endCursor: cursor, hasNextPage } = level.rows;
           if (level.byHand) placedByHand(id);
           if (items.length > 0) {
@@ -746,7 +748,8 @@ export function CommentsSheet({
           }
           if (!level.stands) break;
         } else {
-          const level = await standIn(id, parent, "oldestFirst", (after) => fetchCommentReplies(client, parent, after), byId);
+          const page = (after: string | null) => guard.run(() => fetchCommentReplies(client, parent, after), PUBLIC_READ);
+          const level = await standIn(id, parent, "oldestFirst", page, byId);
           if (level.byHand) placedByHand(id);
           setReplyThreads((current) => ({
             ...current,
@@ -765,7 +768,7 @@ export function CommentsSheet({
       setLanding(false);
       if (deepest !== null) setLandingAt(deepest);
     })();
-  }, [open, landOn, landAgain, loading, client, post.id, keeps, setTheDoor]);
+  }, [open, landOn, landAgain, loading, client, guard, post.id, keeps, setTheDoor]);
 
   // The comment stands once its branch has rendered: scroll it into the
   // sheet's view and hand it focus, so the reader lands where they asked to.
@@ -814,12 +817,12 @@ export function CommentsSheet({
     void (async () => {
       const [thread, ...branches] = await Promise.all([
         readThrough(async (after) => {
-          const outcome = await fetchPostComments(client, post.id, after);
+          const outcome = await guard.run(() => fetchPostComments(client, post.id, after), PUBLIC_READ);
           return outcome.kind === "success" ? outcome.value : null;
         }, ...extent(comments)),
         ...Object.entries(replyThreads).map(async ([parent, branch]) => {
           const again = await readThrough(async (after) => {
-            const outcome = await fetchCommentReplies(client, parent, after);
+            const outcome = await guard.run(() => fetchCommentReplies(client, parent, after), PUBLIC_READ);
             return outcome.kind === "success" ? outcome.value : null;
           }, ...extent(branch.items));
           return [
@@ -850,12 +853,12 @@ export function CommentsSheet({
     return () => {
       ended = true;
     };
-  }, [open, resting, readUnder, membership, comments, replyThreads, client, post.id, keeps, measurePlace]);
+  }, [open, resting, readUnder, membership, comments, replyThreads, client, guard, post.id, keeps, measurePlace]);
 
   const onLoadMore = async () => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
-    const outcome = await fetchPostComments(client, post.id, endCursor);
+    const outcome = await guard.run(() => fetchPostComments(client, post.id, endCursor), PUBLIC_READ);
     setLoadingMore(false);
     if (outcome.kind !== "success") {
       setTransportFault("append");
@@ -886,7 +889,10 @@ export function CommentsSheet({
       ...current,
       [comment.id]: { ...seeded, loading: true, failed: false },
     }));
-    const outcome = await fetchCommentReplies(client, comment.id, seeded.endCursor);
+    const outcome = await guard.run(
+      () => fetchCommentReplies(client, comment.id, seeded.endCursor),
+      PUBLIC_READ,
+    );
     setReplyThreads((current) => ({
       ...current,
       [comment.id]:
@@ -994,7 +1000,7 @@ export function CommentsSheet({
    */
   const openCitedBy = (nodeId: string) => {
     setCitedBy({ node: nodeId, artifacts: null });
-    void fetchCitingArtifacts(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       // A later door may have raised another comment's list meanwhile.
       setCitedBy((current) =>
@@ -1006,7 +1012,7 @@ export function CommentsSheet({
   /** The comment's `Opinions on this` row: raised from inside the thread, so it stacks. */
   const openOpinions = (nodeId: string) => {
     setOpinionsOn({ node: nodeId, opinions: null });
-    void fetchHeldOpinions(client, nodeId).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, nodeId), PUBLIC_READ).then((outcome) => {
       if (outcome.kind !== "success") return;
       setOpinionsOn((current) =>
         current?.node === nodeId ? { node: nodeId, opinions: outcome.value } : current,
@@ -1187,13 +1193,15 @@ export function CommentsSheet({
    * otherwise the sheet stays with its line and the snackbar never claims a
    * report.
    */
-  const reportCommit = useReportCommit(
-    () => (reporting === null ? null : guard.run(() => sendReport(client, reporting.id))),
-    () => {
+  const reportCommit = useReportCommit({
+    open: reporting !== null,
+    close: () => setReporting(null),
+    send: (press) => (reporting === null ? null : press.run(() => sendReport(client, reporting.id))),
+    onReported: () => {
       setReporting(null);
       notify(REPORTED);
     },
-  );
+  });
   const closeReport = () => {
     setReporting(null);
     reportCommit.clear();

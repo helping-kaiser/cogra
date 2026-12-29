@@ -282,6 +282,23 @@ describe("a fresh signing from the row", () => {
     expect(await signAfresh(profileChangeFeeder(refused.deps), rowOf(kept(ASSET)))).toBe("failedAgain");
   });
 
+  // DidntSign.md:41, :61: the host's own word that the approval left with no
+  // answer is no word back, whatever a read of its fate could add.
+  it("an_approval_with_no_word_back_reads_so_never_as_failed_again", async () => {
+    const unknown = deps({
+      sign: vi.fn(async (writes: readonly StagedWriteView[]): Promise<WriteResult[]> =>
+        writes.map((w) => ({
+          kind: "refused",
+          id: w.id,
+          errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+        })),
+      ),
+    });
+    expect(await signAfresh(profileChangeFeeder(unknown.deps), rowOf(kept(ASSET)))).toBe("noWordBack");
+    expect(unknown.deps.sign).toHaveBeenCalledTimes(1);
+    expect(unknown.deps.taken).not.toHaveBeenCalled();
+  });
+
   // A NEWER PROFILE CHANGE PRESSED WHILE THIS RETRY RUNS (jakob 2026-12-15):
   // from its press the old row can sign nothing over it.
   it("a newer change pressed while the picture goes up: nothing prepared, nothing signed", async () => {

@@ -34,6 +34,7 @@
 //! row reads `held`, so no committed state says "held" while the bytes
 //! are still public.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use postgres_store::media::{self as store, AreaAsset, MediaArea};
@@ -106,6 +107,27 @@ pub enum MoveError {
     Storage(String),
 }
 
+impl MoveError {
+    /// The kind of failure, for the log of a hold. The error's own text
+    /// can carry the asset's id or its key, which no such line names.
+    fn class(&self) -> &'static str {
+        match self {
+            Self::Missing(_) => "the bytes are in neither store",
+            Self::Corrupt(_) => "the stored bytes do not match their digest",
+            Self::Unverified(_) => "the copy did not read back",
+            Self::UnknownDigest(..) => "unknown digest algorithm",
+            Self::Envelope(_) => "the payload is no content envelope",
+            Self::Blob(_) => STORE,
+            Self::Storage(_) => STORAGE,
+        }
+    }
+}
+
+/// The class of a failure of the object store.
+const STORE: &str = "the media store failed";
+/// The class of a failure of the database.
+const STORAGE: &str = "storage";
+
 impl From<sqlx::Error> for MoveError {
     fn from(e: sqlx::Error) -> Self {
         Self::Storage(e.to_string())
@@ -154,8 +176,8 @@ async fn place_verified(
     to.put(key, bytes, &asset.mime_type).await?;
     let back = to.get(key).await?;
     if !holds_digest(&back, &asset.digest) {
-        if let Err(e) = to.delete(key).await {
-            tracing::warn!(error = %e, asset = %asset.id, "an unverified copy was not removed");
+        if to.delete(key).await.is_err() {
+            tracing::warn!(class = STORE, "an unverified copy was not removed");
         }
         return Err(MoveError::Unverified(asset.id));
     }
@@ -208,20 +230,25 @@ pub async fn hold(pool: &PgPool, areas: &MediaAreas, media_id: Uuid) -> Result<H
     Ok(Held::Moved)
 }
 
-/// Moves every listed asset that is held, logging what fails: the hold
-/// committed already, and the reconciler retries a failed move.
+/// Moves every listed asset that is held, logging what fails, by class and
+/// count: the hold committed already, and the reconciler retries a failed
+/// move.
 pub async fn hold_all(pool: &PgPool, areas: &MediaAreas, media: &[Uuid]) -> Vec<Uuid> {
     let mut moved = Vec::new();
+    let mut failed: BTreeMap<&'static str, usize> = BTreeMap::new();
     for &id in media {
         match hold(pool, areas, id).await {
             Ok(Held::Moved) => moved.push(id),
             Ok(_) => {}
-            Err(e) => tracing::warn!(
-                error = %e,
-                asset = %id,
-                "a held asset's bytes did not move; the reconciler retries"
-            ),
+            Err(e) => *failed.entry(e.class()).or_default() += 1,
         }
+    }
+    for (class, assets) in failed {
+        tracing::warn!(
+            class,
+            assets,
+            "held assets' bytes did not move; the reconciler retries"
+        );
     }
     moved
 }
@@ -234,8 +261,11 @@ const HELD_BATCH: i64 = 100;
 pub async fn settle_held(pool: &PgPool, areas: &MediaAreas) -> Vec<Uuid> {
     match store::held_unmoved(pool, HELD_BATCH).await {
         Ok(ids) => hold_all(pool, areas, &ids).await,
-        Err(e) => {
-            tracing::warn!(error = %e, "the held-media scan failed; the next pass retries it");
+        Err(_) => {
+            tracing::warn!(
+                class = STORAGE,
+                "the held-media scan failed; the next pass retries it"
+            );
             Vec::new()
         }
     }

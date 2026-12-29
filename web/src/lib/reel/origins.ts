@@ -27,7 +27,7 @@ import type { FeedItemView } from "@/lib/api/feed-api";
 import { success } from "@/lib/api/outcome";
 import type { FeedIo, RankedFeed } from "@/lib/feed/ranked-feed";
 import type { NodeKind } from "@/__generated__/graphql";
-import type { AuthGuard } from "@/lib/session/guard";
+import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 
 import type { LoadOrigin } from "./stream-session";
 
@@ -145,10 +145,13 @@ export function savedOrigin({
  */
 export function profileOrigin({
   client,
+  guard,
   authorId,
   after,
 }: {
   client: ApolloClient;
+  /** The session's guard, as the view's own reads run under it. */
+  guard: AuthGuard;
   /** The person whose posts the view lists. */
   authorId: string;
   /** Where the view's own paging stood; the stream continues from there. */
@@ -157,7 +160,7 @@ export function profileOrigin({
   let cursor = after;
   return async () => {
     const asked = cursor;
-    const page = await fetchProfilePosts(client, authorId, asked);
+    const page = await guard.run(() => fetchProfilePosts(client, authorId, asked), PUBLIC_READ);
     if (page.kind !== "success") return page;
     cursor = page.value.endCursor;
     return success({ rows: page.value.items, hasMore: continues(page.value.hasNextPage, asked, cursor) });
@@ -193,11 +196,14 @@ export function chroniclePostIds(rows: readonly { readonly postId: string | null
  */
 export function chronicleOrigin({
   client,
+  guard,
   authorId,
   after,
   own,
 }: {
   client: ApolloClient;
+  /** The session's guard, as the tab's own reads run under it. */
+  guard: AuthGuard;
   authorId: string;
   after: string | null;
   /** The reader's own chronicle. */
@@ -206,9 +212,9 @@ export function chronicleOrigin({
   let cursor = after;
   return async () => {
     const asked = cursor;
-    const page = await fetchProfileChronicle(client, authorId, asked, own);
+    const page = await guard.run(() => fetchProfileChronicle(client, authorId, asked, own), PUBLIC_READ);
     if (page.kind !== "success") return page;
-    const cards = await readPostCards(client, chroniclePostIds(page.value.items));
+    const cards = await readPostCards(client, guard, chroniclePostIds(page.value.items));
     if (cards.kind !== "success") return cards;
     cursor = page.value.endCursor;
     return success({ rows: cards.value, hasMore: continues(page.value.hasNextPage, asked, cursor) });

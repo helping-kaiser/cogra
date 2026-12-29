@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM media_attachments\n                          WHERE id = ANY($1) AND held_at IS NULL\n                            AND NOT media_live_placed(id)) AS \"public!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "public!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bb8c73af13a57612b4fec43c17ddfed0063e70ec63b2948b76a5d6460ee5e0a2"
+}

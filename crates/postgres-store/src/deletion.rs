@@ -40,7 +40,7 @@ use crate::PgPool;
 use crate::auth::{self, DeletionPath, RevokedReason};
 use crate::content::LandingOrder;
 use crate::freeze::{self, Freeze, FreezeKind};
-use crate::removal::{ACCOUNT_REMOVAL, ActRows, PlatformCause};
+use crate::removal::{ACCOUNT_REMOVAL, ActRows, PLATFORM_REMOVER, PlatformCause};
 use crate::retention;
 
 type Timestamp = chrono::DateTime<chrono::Utc>;
@@ -83,7 +83,7 @@ impl Execution {
     pub fn redacted_by(&self) -> String {
         match self.cause {
             None => self.user_id.to_string(),
-            Some(_) => "cogra".to_string(),
+            Some(_) => PLATFORM_REMOVER.to_string(),
         }
     }
 }

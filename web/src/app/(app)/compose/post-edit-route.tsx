@@ -73,6 +73,7 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -223,7 +224,7 @@ export function PostEditRoute({
   const signer = useWriteSigner();
   // THE HOLD (EditCompose.md:151-161): while the post or its last edit has not
   // landed, the edit stands open and nothing signs (`settling-hold.ts`).
-  const readStanding = () => fetchEditStanding(client, "post", postId);
+  const readStanding = () => guard.run(() => fetchEditStanding(client, "post", postId), PUBLIC_READ);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
   // The batch this edit prepared and that did not answer: what Retry asks
@@ -326,7 +327,7 @@ export function PostEditRoute({
     // Viewer-scoped, so it rides the guard: a token that expired mid-session
     // refreshes and replays instead of reading as no backing at all.
     void Promise.all([
-      fetchPostDetail(client, postId),
+      guard.run(() => fetchPostDetail(client, postId), PUBLIC_READ),
       guard.run(() => fetchPostBacking(client, postId)),
     ]).then(([outcome, backing]) => {
       if (cancelled) return;
@@ -841,7 +842,9 @@ export function PostEditRoute({
    * The batch is let go of last, so a landing that throws still knows it.
    */
   const openWithTheEdit = async () => {
-    await bestEffort("post edit: reading the post again", () => fetchPostDetail(client, postId));
+    await bestEffort("post edit: reading the post again", () =>
+      guard.run(() => fetchPostDetail(client, postId), PUBLIC_READ),
+    );
     // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
     // left, on that clip, the score settling: no second stream, never a
     // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held

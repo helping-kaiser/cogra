@@ -23,8 +23,8 @@ import { hasCode } from "@/lib/api/outcome";
 import { changeHandle, fetchSettingsAccount } from "@/lib/api/settings-api";
 import { handleValid } from "@/lib/onboarding/registration-rules";
 import { layChangedHandle } from "@/lib/profile/signed-profile";
+import { type ActPress, useActSurface } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { tokenStore } from "@/lib/session/token-store";
 import { buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { formFaultLine } from "@/lib/ui/error-messages";
@@ -53,6 +53,18 @@ export function ChangeHandleView() {
   const [dialogLine, setDialogLine] = useState<string | null>(null);
   const commitRef = useRef<HTMLDivElement | null>(null);
   const slow = useSlowAnswer(busy);
+  /** The press the dialog waits on; none once an account change closed it. */
+  const flight = useRef<ActPress | null>(null);
+  const focusCommit = () => commitRef.current?.querySelector("button")?.focus();
+  const pressed = useActSurface(asking !== null, {
+    close: () => {
+      flight.current = null;
+      setBusy(false);
+      setAsking(null);
+      setDialogLine(null);
+    },
+    focus: focusCommit,
+  });
 
   useEffect(() => {
     void guard.run(() => fetchSettingsAccount(client)).then((outcome) => {
@@ -84,26 +96,32 @@ export function ChangeHandleView() {
     if (busy) return;
     setAsking(null);
     setDialogLine(null);
-    queueMicrotask(() => commitRef.current?.querySelector("button")?.focus());
+    queueMicrotask(focusCommit);
   };
 
   const onChangeIt = async () => {
     if (busy || asking === null) return;
+    const press = pressed();
+    if (press === null) return;
+    flight.current = press;
     setBusy(true);
     setDialogLine(null);
-    const by = tokenStore.activeAccountId();
-    const outcome = await guard.run(() => changeHandle(client, asking));
-    setBusy(false);
+    const outcome = await press.run(() => changeHandle(client, asking));
+    const waiting = flight.current === press;
+    if (waiting) {
+      flight.current = null;
+      setBusy(false);
+    }
     if (outcome.kind === "success") {
+      // The answer is its presser's alone.
+      if (!press.mine()) return;
       // A changed handle shows on the profile's return (Profile.md:101): the
-      // head wears what the server took until a read asked after it answers —
-      // laid only while the tab is still the account that pressed.
-      if (by !== null && tokenStore.activeAccountId() === by) {
-        layChangedHandle(by, outcome.value.id, outcome.value.handle);
-      }
+      // head wears what the server took until a read asked after it answers.
+      if (press.by !== null) layChangedHandle(press.by, outcome.value.id, outcome.value.handle);
       router.push("/settings?done=handle");
       return;
     }
+    if (!waiting || !press.still()) return;
     if (hasCode(outcome, "HANDLE_TAKEN")) {
       setAsking(null);
       setError({ kind: "taken", line: TAKEN_LINE });

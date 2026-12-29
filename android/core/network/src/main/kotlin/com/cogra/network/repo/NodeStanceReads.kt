@@ -75,10 +75,10 @@ internal class AccountChangedException : IllegalStateException("the account chan
 internal class RootAnswer(val bundle: StanceBundleFields?)
 
 /**
- * A root that answered with a null bundle has an unauthenticated reader
- * behind it, or one with no actor on the graph. The first is the common
- * case and the guard refreshes and replays on it; the second costs that
- * one wasted refresh and then reports the same refusal.
+ * A root that answered with a null bundle has a reader with no token behind
+ * it, or one with no actor on the graph. The first is the refusal as it
+ * stands, with no session to refresh; the second costs one wasted refresh
+ * and then reports the same refusal.
  */
 internal fun StanceBundleFields?.orRefusal(): Outcome<StanceBundleFields> =
     this?.let { Outcome.Success(it) } ?: unauthenticatedRefusal()
@@ -104,9 +104,8 @@ private fun PageStancesQuery.Node.bundle(): StanceBundleFields? =
  * The page read: every id's slot, or the request's own refusal.
  *
  * Every face null is the request's refusal, not each face's: the server
- * answers a request it did not authenticate with a null on every face, so
- * the guard has to see one UNAUTHENTICATED to refresh and replay the batch,
- * as it does a single read.
+ * answers a request that has no viewer with a null on every face, so the
+ * batch is refused once, as a single read is.
  */
 private suspend fun ApolloClient.pageRead(
     ids: List<String>,

@@ -4,7 +4,8 @@
 // not signed in or refreshed yet has none, and its requests go out
 // anonymous. Server-side answers to those are viewer-shaped nulls, not
 // errors, so which reads carry the header is a correctness question and
-// belongs where both sides can see it.
+// belongs where both sides can see it. A token the server no longer honours
+// is another matter: every operation outside the way back in is refused.
 //
 // WHICH IS WHY NOTHING LEAVES THIS TAB BEFORE THE SESSION HAS SETTLED. A
 // freshly loaded page holds no access token at all — the refresh token sits in
@@ -17,10 +18,17 @@
 // gate below is the whole tab's version of the rule the uploads already
 // follow: settle the session first, then send.
 //
+// A TOKEN PAST ITS LIFETIME IS REFRESHED HERE TOO, so an old tab's reads and
+// uploads leave once, with a token that holds, instead of coming back refused.
+// What was asked as its account stops here where that refresh left the account
+// without its session: only an operation no account asks goes on
+// (`ASKED_AS_NOBODY`).
+//
 // SETTLED IS NOT SIGNED IN. `prime` resolves three ways and all three are
 // settlements — a token already in hand, a refresh that produced one, and a
-// refresh that could not run or did not succeed, the last being a tab that is
-// legitimately anonymous and whose request should go out as such. A
+// refresh that could not run or did not succeed. After the last the request
+// goes out as the tab then stands: anonymous where it held no token, with
+// the old one where the refresh got no answer. A
 // signed-out visitor pays no network for it: priming asks the refresher,
 // which reads the stored refresh token synchronously and answers false, so
 // the gate costs a guest microtasks and nothing more.
@@ -62,15 +70,26 @@ import { ACCOUNT_FROZEN, watchFreeze } from "@/lib/session/account-freeze";
 import type { TokenStore } from "@/lib/session/token-store";
 
 /**
- * Settle this tab's session — a token in hand, or the knowledge that there is
- * none to have. `AuthGuard.prime` is the implementation; the link takes it as
- * a function because the guard refreshes *through* the client whose chain this
- * is (`session/browser-guard.ts` ties the knot).
+ * Settle this tab's session — a token in hand that is not past its lifetime,
+ * or the knowledge that there is none to have; a rejection is a request that
+ * must not leave. `SessionGate.ready` is the implementation; the link takes it
+ * as a function because the guard refreshes *through* the client whose chain
+ * this is (`session/browser-guard.ts` ties the knot).
  */
-export type SessionReadiness = () => Promise<void>;
+export type SessionReadiness = (asNobody: boolean) => Promise<void>;
 
 /** Marks the refresh mutation, the one operation the readiness gate lets by. */
 export const SKIP_SESSION_READINESS = "cograSkipSessionReadiness";
+
+/**
+ * Marks an operation no account asks: the way back in, the steps a mailed or
+ * shared link opens, the documents anybody reads. The server answers these
+ * whatever token rides along (`OPEN`, `crates/api/src/bearer_gate.rs`), so
+ * they wait on the gate and then go whoever stands. No other operation may
+ * carry it, nor an open one that an account's act depends on: the host key is
+ * read inside a signing, which has to stop with its account.
+ */
+export const ASKED_AS_NOBODY = "cograAskedAsNobody";
 
 /**
  * An access token the operation carries INSTEAD of the tab's — the device
@@ -92,7 +111,9 @@ export function authorizedLink(
     if (typeof explicit === "string") {
       return { headers: { ...prevContext.headers, authorization: `Bearer ${explicit}` } };
     }
-    if (prevContext[SKIP_SESSION_READINESS] !== true) await ready();
+    if (prevContext[SKIP_SESSION_READINESS] !== true) {
+      await ready(prevContext[ASKED_AS_NOBODY] === true);
+    }
     const accessToken = store.accessToken();
     if (accessToken === null) return {};
     return {
@@ -167,9 +188,9 @@ function freezeWitness(store: TokenStore): ApolloLink {
  * account's answer back. So a query answered after the active account moved
  * is refused here, before the cache sees it — the same refusal Apollo's own
  * `clearStore` gives a read in flight. It sits after the session gate, so a
- * read parked there through a refused refresh is sent, and answered, as the
- * guest it then is. Mutations pass: an act the server took is the caller's
- * to hear.
+ * read the gate lets go through a refused refresh, from a tab that held no
+ * token or marked `ASKED_AS_NOBODY`, is sent, and answered, as the guest it
+ * then is. Mutations pass: an act the server took is the caller's to hear.
  */
 function answeredAsSender(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {

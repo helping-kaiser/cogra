@@ -658,7 +658,7 @@ fn self_mark(draft: SelfMarkDraft) -> Result<Option<SensitiveMark>, ContentError
 
 /// The refusal of an edit on a removed post or comment (api-spec.md
 /// `preparePostEdit`): the edit would become the node's newest version and
-/// put words back where the author took them away — the removed node
+/// put words back where they were removed — the removed node
 /// shows no Edit and no menu (bhv/Removed.md, bhv/CommentRemoved.md).
 fn removed_takes_no_edit() -> ContentError {
     ContentError::BadInput {

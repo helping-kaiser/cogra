@@ -72,7 +72,7 @@ import {
 } from "@/lib/api/writes-api";
 import { askAgain } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import type { AuthGuard } from "@/lib/session/guard";
+import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import {
   expectation,
@@ -666,7 +666,7 @@ export function createApolloStanceData(deps: {
       // guest anchor asks it; the ones a page mounts together share one
       // request through Apollo's in-flight deduplication (`queryDeduplication`,
       // on by default), and nothing is kept once it answers.
-      const outcome = await guard.run(() => fetchBorrowedView(client));
+      const outcome = await guard.run(() => fetchBorrowedView(client), PUBLIC_READ);
       return outcome.kind === "success" ? (outcome.value?.handle ?? null) : null;
     },
 

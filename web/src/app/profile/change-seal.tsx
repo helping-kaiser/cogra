@@ -21,7 +21,9 @@
 //    the profile's head, a failure as its row on `Didn't sign`
 //    (`profile-change.ts`).
 //  · No answer reached the seal: the fault line and `Retry` take the
-//    commit's place, everything above the foot as it was. An answered fault
+//    commit's place, everything above the foot as it was. Where the approval
+//    may have left, the line says so and `Retry` asks the server first, with
+//    or without the key (NetworkError.md:11, :17). An answered fault
 //    of the whole act (FORBIDDEN, INTERNAL, SIGNATURE_INVALID, a fieldless
 //    BAD_INPUT, EMAIL_NOT_VERIFIED) takes the same foot in its own line
 //    (NetworkError.md:13-19), never the no-answer line.
@@ -55,7 +57,7 @@ import { TransportError } from "@/lib/ui/transport-error";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import type { DataNode } from "@/lib/ui/data-node";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
 import { KEY_ABSENT_TITLE, NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, SealKeyGoneNotice } from "@/lib/ui/key-gone";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
@@ -68,6 +70,8 @@ import {
   type SignedChange,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
+import { holdAccount } from "@/lib/profile/account-hold";
+import { tokenStore } from "@/lib/session/token-store";
 
 /** The reader's own profile, where every profile change is begun. */
 const PROFILE_HOME = "/profile";
@@ -90,7 +94,7 @@ export const BUG_FACT =
 type Foot =
   | { readonly kind: "rest" }
   | { readonly kind: "signing" }
-  | { readonly kind: "offline" }
+  | { readonly kind: "offline"; readonly noWordBack?: true }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "writeRule" }
   | { readonly kind: "bug" }
@@ -128,6 +132,9 @@ export function ChangeSeal({
   reading,
   avatar,
   hasKey,
+  owner: ownerOf,
+  stillTheirs,
+  onPress,
   sign,
   signed,
   onTaken,
@@ -147,6 +154,18 @@ export function ChangeSeal({
   avatar: ReactNode;
   /** Whether the signing key is on this browser, asked at the press. */
   hasKey: () => Promise<boolean>;
+  /**
+   * The account the change is of: the one its screen was opened as, whichever
+   * is active as the seal opens. Asked at the press.
+   */
+  owner: () => string | null;
+  /** Whether what the seal holds is still the active account's to sign, by its screen's own rule. */
+  stillTheirs: () => boolean;
+  /**
+   * A press stands from here on, and what it waits on is the change's; false
+   * once the seal refused it, and that is the screen's again.
+   */
+  onPress?: (stands: boolean) => void;
   /** One signing of the change; it tells the store its upload and its prepare as they answer. */
   sign: (progress: SigningProgress) => Promise<ProfileChangeOutcome>;
   /** What the change's row on `Didn't sign` names and keeps, should it be closed and not go through. */
@@ -192,13 +211,44 @@ export function ChangeSeal({
     }
   };
   const signOnce = async () => {
-    if (!(await hasKey())) {
-      setFoot({ kind: "keyAbsent" });
+    const mayHaveLeft = foot.kind === "offline" && foot.noWordBack === true;
+    // ANOTHER ACCOUNT'S PRESS IS NOT THIS CHANGE'S, and stops before anything
+    // is marked, dropped or signed: a press supersedes the older changes of
+    // the account active at it. The line on the seal stays or is the fault's.
+    const refuse = () => setFoot(mayHaveLeft ? foot : { kind: "offline" });
+    // Kept from here on: the screen may be gone when the signing answers.
+    const owner = ownerOf();
+    if (tokenStore.activeAccountId() !== owner || !stillTheirs()) {
+      refuse();
       return;
+    }
+    // FROM HERE THE PRESS DECIDES BY ITS OWN HOLD: the change goes on when the
+    // screen is gone, and the screen's hold with it, while the key is read
+    // (ProfileEditSeal.md:41, :81; AvatarSeal.md:73).
+    const account = holdAccount();
+    let stands = false;
+    let keyHere: boolean;
+    onPress?.(true);
+    try {
+      keyHere = await hasKey();
+      if (!account.still()) {
+        refuse();
+        return;
+      }
+      if (!keyHere && !mayHaveLeft) {
+        setFoot({ kind: "keyAbsent" });
+        return;
+      }
+      stands = true;
+    } finally {
+      account.release();
+      if (!stands) onPress?.(false);
     }
     setFoot({ kind: "signing" });
     const outcome = await signProfileChange(sign, { signed, row });
-    if (outcome.kind === "taken") onTaken();
+    // Taken under another account, the seal goes and says nothing of it: its
+    // own account's profile and feed show the change.
+    if (outcome.kind === "taken") (tokenStore.activeAccountId() === owner ? onTaken : onClosed)();
     // EXPIRED BEFORE IT WAS TAKEN: the seal closes and the feed's `Your
     // profile change didn't land` stands, never the bug notice
     // (ProfileEditSeal.md, jakob 2026-12-04 question 14).
@@ -206,6 +256,8 @@ export function ChangeSeal({
     // The held press dropped with its upload: the commit and Back read as
     // before the press, nothing signed (AvatarSeal.md:21).
     else if (outcome.kind === "dropped") setFoot({ kind: "rest" });
+    // Asked without the key and known never to have gone: signing needs it now.
+    else if (!keyHere && outcome.kind === "offline" && outcome.noWordBack !== true) setFoot({ kind: "keyAbsent" });
     else setFoot(outcome);
   };
 
@@ -283,7 +335,7 @@ export function ChangeSeal({
           <div className="flex flex-col gap-2">
             <TransportError
               testId={`${id}-offline`}
-              message={foot.kind === "offline" ? OFFLINE_LINE : foot.line}
+              message={foot.kind === "notThrough" ? foot.line : foot.noWordBack === true ? NO_WORD_BACK_LINE : OFFLINE_LINE}
             />
             <PillButton testId={`${id}-retry`} variant="outlined" full onClick={() => void press()}>
               Retry

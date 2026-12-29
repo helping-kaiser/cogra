@@ -15,6 +15,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { BorrowedViewDocument } from "@/__generated__/graphql";
 import { fetchBorrowedView, type BorrowedVantage } from "@/lib/api/auth-api";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 
 /**
@@ -32,7 +33,7 @@ export function useBorrowedFace(active: boolean): BorrowedVantage | null {
   useEffect(() => {
     if (!active || known) return;
     let cancelled = false;
-    void guard.run(() => fetchBorrowedView(client)).then((outcome) => {
+    void guard.run(() => fetchBorrowedView(client), PUBLIC_READ).then((outcome) => {
       if (!cancelled) setRead(outcome.kind === "success" ? outcome.value : null);
     });
     return () => {

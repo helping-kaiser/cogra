@@ -40,9 +40,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
-import { fetchMyProfile, prepareProfileUpdate } from "@/lib/api/profile-api";
+import { fetchMyProfile, prepareProfileUpdate, type ProfileView } from "@/lib/api/profile-api";
+import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
+import { writeFateOf } from "@/lib/didnt-sign/rows";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
@@ -78,14 +81,16 @@ import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { Expectation } from "@/lib/signing/intent";
 import {
-  outcomeOf,
+  approvalOf,
+  NO_WORD_BACK,
+  orUnanswered,
+  outcomeAskedAfter,
   PROFILE_SIGNED,
   refusalOutcomeOf,
   useProfileChange,
   type ProfileChangeOutcome,
   type SigningProgress,
 } from "@/lib/profile/profile-change";
-import { tokenStore } from "@/lib/session/token-store";
 import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
@@ -135,10 +140,14 @@ type PictureAttempt = UploadHold & {
   readonly answer: Promise<PictureUpload>;
 };
 
-/** The prepared change the seal holds and signs. */
 /** The text fields as Save sends them; the picture rides beside them. */
 type SentFields = { readonly displayName: string; readonly bio: string | null; readonly websiteUrl: string | null };
 
+/** A blank bio or website is the explicit clear. */
+const sentBio = (bio: string) => (bio.trim() === "" ? null : bio);
+const sentWebsite = (websiteUrl: string) => (websiteUrl.trim() === "" ? null : websiteUrl.trim());
+
+/** The prepared change the seal holds and signs. */
 type Sealing =
   | {
       readonly kind: "prepared";
@@ -242,6 +251,27 @@ export function ProfileEditScreen({
   const gatedPrepared = useRef<{ readonly writes: readonly StagedWriteView[]; readonly expected: Expectation } | null>(
     null,
   );
+  // What a gated change's press bound to, the profile read again at it: a
+  // closed change's row is signed from these.
+  const gatedBound = useRef<{ readonly node: string; readonly fields: SentFields } | null>(null);
+  // The writes whose last press may have approved them, with no word back.
+  const unheard = useRef<readonly StagedWriteView[] | null>(null);
+  // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
+  // custody"), held from its opening to its leaving: what was typed as one
+  // account is never prepared or signed as another, whose profile it would
+  // change, nor after a switch away and back in between.
+  const opened = useRef<AccountHold | null>(null);
+  useEffect(() => {
+    if (signedIn && opened.current === null) opened.current = holdAccount();
+  }, [signedIn]);
+  useEffect(
+    () => () => {
+      opened.current?.release();
+      opened.current = null;
+    },
+    [],
+  );
+  const openedStill = () => opened.current?.still() === true;
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -266,12 +296,15 @@ export function ProfileEditScreen({
   useEffect(() => {
     if (!signedIn) return;
     let cancelled = false;
+    const account = holdAccount();
+    const opener = account.owner === opened.current?.owner;
     void guard
       .run(() => fetchMyProfile(client))
       .then((outcome) => {
         if (cancelled) return;
         setLoading(false);
-        if (outcome.kind === "success" && outcome.value !== null) {
+        // Another account's profile, or one read over a change of it, is unread.
+        if (opener && account.still() && outcome.kind === "success" && outcome.value !== null) {
           setProfileNode(outcome.value.id);
           setDisplayName(outcome.value.displayName.value ?? "");
           setBio(outcome.value.bio.value ?? "");
@@ -282,7 +315,8 @@ export function ProfileEditScreen({
         } else {
           setTransportFailed(true);
         }
-      });
+      })
+      .finally(() => account.release());
     return () => {
       cancelled = true;
     };
@@ -295,17 +329,61 @@ export function ProfileEditScreen({
   useEffect(() => {
     if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
+    const account = holdAccount();
+    const opener = account.owner === opened.current?.owner;
     void guard
       .run(() => fetchMyProfileStanding(client))
       .then((outcome) => {
-        if (!cancelled && readingOf(outcome) === "settling") holdSettling();
-      });
+        if (!cancelled && opener && account.still() && readingOf(outcome) === "settling") holdSettling();
+      })
+      .finally(() => account.release());
     return () => {
       cancelled = true;
     };
   }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
 
   if (!signedIn) return null;
+
+  /**
+   * THE PROFILE'S OWN ID IS KNOWN BEFORE ANYTHING IS PREPARED: the payload
+   * binds to it, and the device refuses to sign one that names no profile. A
+   * read that failed as the edit opened is asked again, as part of the press.
+   * The update restates every field, and a field the reader never touched
+   * stood empty only for want of that read: it is sent, and stands, as the
+   * profile has it, never as cleared. Only for the account the edit is of.
+   */
+  const boundToProfile = async (
+    fields: SentFields,
+    stillTheirs: () => boolean,
+  ): Promise<
+    | { readonly kind: "bound"; readonly node: string; readonly fields: SentFields }
+    | { readonly kind: "unread"; readonly line: string | null }
+  > => {
+    if (!stillTheirs()) return { kind: "unread", line: null };
+    if (profileNode !== null) return { kind: "bound", node: profileNode, fields };
+    const mine = await guard.run(() => fetchMyProfile(client));
+    if (!stillTheirs()) return { kind: "unread", line: null };
+    if (mine.kind !== "success") return { kind: "unread", line: outcomeFaultLine(mine) };
+    if (mine.value === null) return { kind: "unread", line: null };
+    const own: ProfileView = mine.value;
+    const standingBio = own.bio.value ?? "";
+    const standingWebsite = own.websiteUrl.value ?? "";
+    setProfileNode(own.id);
+    setAvatarUrl(own.avatar?.url ?? null);
+    setHandle(own.handle);
+    setStandingName(own.displayName.value ?? own.handle);
+    if (!staged.bio) setBio((was) => (was === "" ? standingBio : was));
+    if (!staged.websiteUrl) setWebsiteUrl((was) => (was === "" ? standingWebsite : was));
+    return {
+      kind: "bound",
+      node: own.id,
+      fields: {
+        displayName: fields.displayName,
+        bio: staged.bio ? fields.bio : sentBio(standingBio),
+        websiteUrl: staged.websiteUrl ? fields.websiteUrl : sentWebsite(standingWebsite),
+      },
+    };
+  };
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -316,6 +394,10 @@ export function ProfileEditScreen({
     setRefusedMessage(null);
     setNameReserved(null);
     setTransportFailed(false);
+    if (!openedStill()) {
+      setTransportFailed(true);
+      return;
+    }
     // The server never lets a display name be cleared: an empty one is refused
     // on its field, before the seal (the board's `state: name-empty`; seam 755).
     if (displayName.trim() === "") {
@@ -326,8 +408,8 @@ export function ProfileEditScreen({
 
     const fields: SentFields = {
       displayName: displayName.trim(),
-      bio: bio.trim() === "" ? null : bio,
-      websiteUrl: websiteUrl.trim() === "" ? null : websiteUrl.trim(),
+      bio: sentBio(bio),
+      websiteUrl: sentWebsite(websiteUrl),
     };
 
     // A NEW PICTURE THAT IS NOT UP OPENS THE SEAL AT ONCE: its gate reads the
@@ -339,7 +421,16 @@ export function ProfileEditScreen({
       setSubmitting(false);
       gatedSigned.current = undefined;
       gatedPrepared.current = null;
+      gatedBound.current = null;
       setSealing({ kind: "gated", fields, choice: avatar, summary: changeSummary(staged, avatar) });
+      return;
+    }
+
+    const bound = await boundToProfile(fields, openedStill);
+    if (bound.kind === "unread") {
+      setSubmitting(false);
+      if (bound.line !== null) setRefusedMessage(bound.line);
+      else setTransportFailed(true);
       return;
     }
 
@@ -348,16 +439,27 @@ export function ProfileEditScreen({
     // id of the asset its bytes made.
     const up = picture?.kind === "uploaded" ? picture : null;
     const sent = {
-      ...fields,
+      ...bound.fields,
       avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
-    const prepared = await guard.run(() => prepareProfileUpdate(client, sent));
+    const prepared = await guard.run(() => sentAsTheirs(openedStill, () => prepareProfileUpdate(client, sent)));
+    // Answered to another account, whatever it says: no seal opens over it.
+    if (!openedStill()) {
+      setSubmitting(false);
+      setTransportFailed(true);
+      return;
+    }
     if (prepared.kind === "refused" && !applicant && refusedAt(prepared.errors, "input")) {
       // ONE CHANGE IN FLIGHT (ProfileEditSeal.md:93, Profile.md:133): a
       // refusal at `input` holds the edit where the profile reads unlanded,
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
       const read = await readStanding();
+      if (!openedStill()) {
+        setSubmitting(false);
+        setTransportFailed(true);
+        return;
+      }
       const reading = readingOf(read);
       if (reading === "settling") {
         setSubmitting(false);
@@ -401,10 +503,8 @@ export function ProfileEditScreen({
     }
     // One profile update on this device's own profile, its payload held to
     // the fields this form sent and the avatar this device uploaded
-    // (payload-expectation.ts). The profile's own id was read with the form;
-    // without it there is nothing to bind the payload to, and the batch is
-    // refused rather than signed.
-    const profile = profileExpectation(profileNode ?? "", sent, up?.ledger ?? new Map());
+    // (payload-expectation.ts).
+    const profile = profileExpectation(bound.node, sent, up?.ledger ?? new Map());
     setSubmitting(false);
     // The change's seal opens; nothing is signed before its own commit.
     setSealing({
@@ -415,9 +515,9 @@ export function ProfileEditScreen({
       // What the profile's head wears once the change is taken: the fields as
       // sent, the picture only where the change touched it.
       signed: {
-        profileId: profileNode,
+        profileId: bound.node,
         fields: {
-          ...fields,
+          ...bound.fields,
           ...(up !== null ? { avatar: up.picture } : avatar.kind === "cleared" && { avatar: null }),
         },
       },
@@ -459,15 +559,23 @@ export function ProfileEditScreen({
   const startPictureUpload = (choice: PickedPicture) => {
     dropPictureUpload();
     const abort = new AbortController();
+    // THE PICTURE GOES UP AS THE ACCOUNT THE EDIT IS OF, asked here and again
+    // once it is encoded. The upload has a hold of its own: a pressed one
+    // outlives the edit, and the edit's hold.
+    const opener = openedStill();
+    const account = holdAccount();
+    const theirs = () => opener && account.still();
     // The two legs run apart so the bytes are held between them.
     const mine: PictureAttempt = {
       choice,
       encoded: null,
-      answer: encodeProfilePicture(choice).then((encoded) => {
-        if (encoded.kind !== "encoded") return encoded;
-        if (pictureUpload.current === mine) mine.encoded = encoded;
-        return uploadEncodedPicture(client, guard, encoded, abort.signal);
-      }),
+      answer: encodeProfilePicture(choice)
+        .then((encoded) => {
+          if (encoded.kind !== "encoded") return encoded;
+          if (pictureUpload.current === mine) mine.encoded = encoded;
+          return uploadEncodedPicture(client, guard, encoded, theirs, abort.signal);
+        })
+        .finally(() => account.release()),
       abort,
       pressed: false,
     };
@@ -499,14 +607,37 @@ export function ProfileEditScreen({
   // THE CHANGE'S SEAL stands in the edit's place; the edit waits as it was
   // left, one stage behind.
   if (sealing !== null) {
-    const prepared = async (progress: SigningProgress, writes: readonly StagedWriteView[], expected: Expectation) => {
+    const keyHere = async () => keyOnDevice !== false && (await store.actorKey()) !== null;
+    const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+    const prepared = async (
+      progress: SigningProgress,
+      writes: readonly StagedWriteView[],
+      expected: Expectation,
+      stillTheirs: () => boolean,
+    ): Promise<ProfileChangeOutcome> => {
       // Staged before the signing: a closed change's row asks this same
       // signing again, never a fresh one.
-      progress.staged(
-        writes.map((write) => write.id),
-        expected,
+      const ids = writes.map((write) => write.id);
+      progress.staged(ids, expected);
+      // THE LAST PRESS GOT NO WORD BACK: the server is asked what became of
+      // it before anything is signed, which needs no key (NetworkError.md:17).
+      const standing = unheard.current === writes;
+      if (standing) {
+        const held = await approvalOf(ids, fateOf, stillTheirs);
+        if (held === "taken") return { kind: "taken", unlanded: ids };
+        if (held === "expired") return { kind: "expired" };
+        if (held === "unread") return NO_WORD_BACK;
+        if (!(await keyHere())) return held === "unsent" ? { kind: "offline" } : NO_WORD_BACK;
+        if (!stillTheirs()) return NO_WORD_BACK;
+      }
+      const outcome = await outcomeAskedAfter(
+        await orUnanswered(ids, signer.sign(writes, expected)),
+        fateOf,
+        stillTheirs,
+        standing,
       );
-      return outcomeOf(await signer.sign(writes, expected));
+      unheard.current = outcome.kind === "offline" && outcome.noWordBack === true ? writes : null;
+      return outcome;
     };
     // A GATED CHANGE, SIGNED: the picture once it is up, then prepared and
     // signed for the account that pressed — checked again before every leg,
@@ -515,19 +646,20 @@ export function ProfileEditScreen({
       progress: SigningProgress,
       fields: SentFields,
       choice: PickedPicture,
+      ownersStill: () => boolean,
     ): Promise<ProfileChangeOutcome> => {
       // ONE PREPARATION PER CHANGE: once a press has prepared the change, every
       // later press (after an unanswered one, or `Try again`) asks that same
       // signing again, never a fresh preparation — which would spend a second
       // rate-limit unit and sign anew.
       const held = gatedPrepared.current;
-      if (held !== null) return prepared(progress, held.writes, held.expected);
-      const owner = tokenStore.activeAccountId();
-      const ownersStill = () => tokenStore.activeAccountId() === owner;
+      if (held !== null) return prepared(progress, held.writes, held.expected, ownersStill);
       const current = pictureUpload.current;
       if (current === null || current.choice !== choice) return { kind: "dropped" };
       current.pressed = true;
       const answer = await current.answer;
+      // Answered over a change of the account: its row keeps nothing of it.
+      if (!ownersStill()) return { kind: "offline" };
       // ProfileEditSeal.md:25, :27: an upload failing under a held press
       // drops it, the gate reading the fault.
       if (answer.kind !== "uploaded") return { kind: "dropped", refused: answer.refused, limited: answer.limited === true };
@@ -537,9 +669,16 @@ export function ProfileEditScreen({
       if (known !== undefined) {
         progress.uploaded({ mediaId: answer.selection.mediaId, url: answer.picture.url, digest: known.digest, mime: known.mime });
       }
+      const bound = await boundToProfile(fields, ownersStill);
+      if (bound.kind === "unread") return bound.line === null ? { kind: "offline" } : { kind: "notThrough", line: bound.line };
       if (!ownersStill()) return { kind: "offline" };
-      const sent = { ...fields, avatar: answer.selection };
-      const answered = await guard.run(() => prepareProfileUpdate(client, sent));
+      // The next press goes on with what was read, and so does a closed change's row.
+      gatedBound.current = bound;
+      setSealing((was) => (was?.kind === "gated" ? { ...was, fields: bound.fields } : was));
+      const sent = { ...bound.fields, avatar: answer.selection };
+      const answered = await guard.run(() => sentAsTheirs(ownersStill, () => prepareProfileUpdate(client, sent)));
+      // Answered to another account, whatever it says: none of it is this change's.
+      if (!ownersStill()) return { kind: "offline" };
       if (answered.kind === "refused") {
         // A REFUSAL THE EDIT ANSWERS SENDS THE READER BACK TO IT (jakob
         // 2026-12-17, point j): the gated press ends in the edit state Save
@@ -556,6 +695,7 @@ export function ProfileEditScreen({
         }
         if (!applicant && refusedAt(answered.errors, "input")) {
           const read = await readStanding();
+          if (!ownersStill()) return { kind: "offline" };
           const reading = readingOf(read);
           if (reading === "settling") {
             setSealing(null);
@@ -580,11 +720,22 @@ export function ProfileEditScreen({
         const line = answeredFaultLine(answered.cause);
         return line === null ? { kind: "offline" } : { kind: "notThrough", line };
       }
-      if (!ownersStill()) return { kind: "offline" };
-      const expected = expectation([profileUpdate(profileExpectation(profileNode ?? "", sent, answer.ledger))]);
-      gatedSigned.current = { profileId: profileNode, fields: { ...fields, avatar: answer.picture } };
+      const expected = expectation([profileUpdate(profileExpectation(bound.node, sent, answer.ledger))]);
+      gatedSigned.current = { profileId: bound.node, fields: { ...bound.fields, avatar: answer.picture } };
       gatedPrepared.current = { writes: answered.value, expected };
-      return prepared(progress, answered.value, expected);
+      return prepared(progress, answered.value, expected, ownersStill);
+    };
+    // THE PRESS HAS A HOLD OF ITS OWN, taken in the same turn as the seal's
+    // check of the edit's: a closed seal's signing outlives the edit.
+    const signHeld = async (progress: SigningProgress): Promise<ProfileChangeOutcome> => {
+      const account = holdAccount();
+      try {
+        return await (sealing.kind === "prepared"
+          ? prepared(progress, sealing.writes, sealing.expected, account.still)
+          : gated(progress, sealing.fields, sealing.choice, account.still));
+      } finally {
+        account.release();
+      }
     };
     const gate: SealGate | null =
       sealing.kind !== "gated"
@@ -604,12 +755,19 @@ export function ProfileEditScreen({
         avatar={<PictureDisc name={displayName} currentUrl={avatarUrl} choice={avatar} testId="profile-edit-seal-avatar" />}
         change={sealing.summary}
         gate={gate}
-        hasKey={async () => keyOnDevice !== false && (await store.actorKey()) !== null}
-        sign={(progress) =>
-          sealing.kind === "prepared"
-            ? prepared(progress, sealing.writes, sealing.expected)
-            : gated(progress, sealing.fields, sealing.choice)
-        }
+        hasKey={keyHere}
+        owner={() => opened.current?.owner ?? null}
+        stillTheirs={openedStill}
+        onPress={(stands) => {
+          // The press waits on the picture's upload, so it is the change's
+          // from here on (ProfileEditSeal.md:41).
+          const attempt = pictureUpload.current;
+          if (attempt === null || sealing.kind !== "gated" || attempt.choice !== sealing.choice) return;
+          attempt.pressed = stands;
+          // Refused once the edit is gone: nothing waits on the upload any more.
+          if (!stands && opened.current === null) abortUnlessPressed(attempt);
+        }}
+        sign={signHeld}
         signed={sealing.kind === "prepared" ? sealing.signed : () => gatedSigned.current}
         row={{
           name: standingName,
@@ -618,12 +776,16 @@ export function ProfileEditScreen({
           // keeps the fields as pressed WITH the bytes of the attempt the
           // press waits on, and before those bytes are held it keeps nothing
           // and has no Retry (ProfileEditSeal.md:21; DidntSign.md:33, :77).
+          // Nor has one whose profile never was read: nothing could sign it.
           ...(sealing.kind === "gated" && {
             keptEdit: async () => {
               const attempt = pictureUpload.current;
               if (attempt === null || attempt.choice !== sealing.choice || attempt.encoded === null) return null;
               const { blob, uploadDigest } = attempt.encoded;
-              return { profileNode, fields: sealing.fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
+              const node = gatedBound.current?.node ?? profileNode;
+              if (node === null) return null;
+              const fields = gatedBound.current?.fields ?? sealing.fields;
+              return { profileNode: node, fields, bytes: await blob.arrayBuffer(), mime: blob.type, uploadDigest };
             },
           }),
         }}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                      SELECT 1 FROM staged_writes s\n                      LEFT JOIN act_payloads c ON c.act_id = s.act_id\n                      WHERE s.actor_id = $1 AND s.family = $2 AND s.target = $3\n                        AND (length(s.payload) > 0 OR length(c.payload) > 0))\n               OR EXISTS (\n                      SELECT 1 FROM mirror_records r\n                      JOIN actors a ON a.realization_address = r.author\n                      JOIN mirror_record_legs l ON l.record_id = r.record_id\n                      JOIN act_payloads c ON c.act_id = r.record_id\n                      WHERE a.id = $1 AND r.family = $2\n                        AND l.leg IN ('binary', 't') AND l.target = $3\n                        AND length(c.payload) > 0) AS \"holds!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holds!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "34bdf1a2b87875fa89e44b9bacd687b6dcf016379cc318cd0877e7ddef54da45"
+}

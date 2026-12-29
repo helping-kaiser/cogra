@@ -25,7 +25,7 @@ import {
   viewerField,
   type Outcome,
 } from "./outcome";
-import { SKIP_SESSION_READINESS } from "@/lib/apollo-link";
+import { ASKED_AS_NOBODY, SKIP_SESSION_READINESS } from "@/lib/apollo-link";
 import type { RefreshExecutor } from "@/lib/session/refresher";
 import type { SessionAuth } from "@/lib/session/token-store";
 
@@ -74,6 +74,7 @@ export function logIn(
       client.mutate({
         mutation: LogInDocument,
         variables: { input: { email, password, deviceLabel } },
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     (data) => data.logIn.userErrors,
     (data) => {
@@ -109,6 +110,7 @@ export function requestPasswordReset(
       client.mutate({
         mutation: RequestPasswordResetDocument,
         variables: { input: { email } },
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     () => [],
     (data) => data.requestPasswordReset.ok,
@@ -125,6 +127,7 @@ export function confirmPasswordReset(
       client.mutate({
         mutation: ConfirmPasswordResetDocument,
         variables: { input: { resetToken, newPassword } },
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     (data) => data.confirmPasswordReset.userErrors,
     (data) => (data.confirmPasswordReset.ok === true ? true : null),
@@ -145,6 +148,7 @@ export async function checkPasswordResetLink(
       query: PasswordResetLinkDocument,
       variables: { token },
       fetchPolicy: "network-only",
+      context: { [ASKED_AS_NOBODY]: true },
     }),
   );
   if (fetched.kind !== "success") return fetched;

@@ -21,7 +21,7 @@ import { resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { resetSignedProfileForTests } from "@/lib/profile/signed-profile";
 import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { FakeXhr } from "@/test/fake-xhr";
-import { fakeIdentityStore } from "@/test/identity";
+import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -138,6 +138,42 @@ const REFUSED = JSON.stringify({
   },
 });
 
+/** The server's refusal of an upload whose session has ended. */
+const UPLOAD_UNAUTHENTICATED = JSON.stringify({
+  data: {
+    uploadMedia: {
+      __typename: "UploadMediaPayload",
+      media: null,
+      userErrors: [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }],
+    },
+  },
+});
+
+/** Refreshes the session of whichever account is active by then. */
+function refreshing() {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("RefreshSession", () => {
+    calls.count += 1;
+    const id = tokenStore.activeAccountId()!;
+    const pair = { accessToken: `access-${id}-fresh`, refreshToken: `refresh-${id}-fresh` };
+    const auth = { __typename: "AuthSession", ...pair, user: { __typename: "User", id, accountFreeze: null } };
+    return HttpResponse.json({ data: { refreshSession: { __typename: "AuthPayload", auth, userErrors: [] } } });
+  });
+  return { handler, calls };
+}
+
+/** Preparations refused as UNAUTHENTICATED once `first` has run; counts what was sent. */
+function preparingUnauthenticated(first: () => void) {
+  const calls = { count: 0 };
+  const handler = gqlLink.mutation("PrepareProfileUpdate", () => {
+    calls.count += 1;
+    first();
+    const userErrors = [{ __typename: "UserError", code: "UNAUTHENTICATED", message: "no", field: null }];
+    return HttpResponse.json({ data: { prepareProfileUpdate: { __typename: "PreparePayload", writes: null, userErrors } } });
+  });
+  return { handler, calls };
+}
+
 /** jsdom has no canvas and no WebP encoder; `held`, the encode waits for its release. */
 function installEncoder({ held = false }: { held?: boolean } = {}) {
   let release: () => void = () => {};
@@ -230,6 +266,22 @@ describe("a running upload nothing waits on any more", () => {
     expect(named).toEqual([]);
     expect(signer.signStaged).not.toHaveBeenCalled();
     expect(FakeXhr.made).toHaveLength(1);
+  });
+
+  it("is aborted when the flow is left after a press another account made on the seal", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(myProfileHandler(), preparing(named));
+    const { unmount } = await renderFlow();
+    await next();
+    const running = await upload(0);
+    tokenStore.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "u2" });
+    sign();
+    await screen.findByTestId("avatar-seal-retry");
+    fireEvent.click(screen.getByLabelText("Leave"));
+    unmount();
+    expect(running.aborted).toBe(true);
+    expect(named).toEqual([]);
   });
 
   it("runs on through the seal's step back to the crop, and is aborted when the crop is left", async () => {
@@ -347,5 +399,253 @@ describe("a pressed change's upload (AvatarSeal.md:73)", () => {
     running.answer(200, uploaded("m-9"));
     await waitFor(() => expect(named).toEqual(["m-9"]));
     await waitFor(() => expect(signer.signStaged).toHaveBeenCalled());
+  });
+});
+
+// THE PICTURE IS THE ACCOUNT'S THAT PICKED IT (SignOutConfirm.md:41, :43;
+// auth.md "Multi-account device custody"): another account never sends it up
+// and never signs it onto its own profile.
+describe("the account changes while the picture's flow stands open", () => {
+  const becomes = (accountId: string) =>
+    tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
+  const awayAndBack = () => {
+    becomes("u2");
+    becomes("u1");
+  };
+  /** The active account's own profile, once `answers.up`. */
+  function activeProfile(answers: { up: boolean }) {
+    const reads = { count: 0 };
+    const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+    const handler = gqlLink.query("MyProfile", () => {
+      reads.count += 1;
+      if (!answers.up) return HttpResponse.error();
+      const id = tokenStore.activeAccountId()!;
+      const mine = { displayName: text(id), bio: text(null), websiteUrl: text(null), avatar: null };
+      return HttpResponse.json({ data: { me: { __typename: "User", id, handle: id, ...mine } } });
+    });
+    return { handler, reads };
+  }
+  const sent = () => FakeXhr.made.filter((xhr) => xhr.sends > 0).length;
+  /** The seal's gate reads that the picture did not go up, and nothing can be signed. */
+  async function neverSent(named: unknown[], signer: ReturnType<typeof fakeWriteSigner>) {
+    await screen.findByTestId("avatar-seal");
+    await settle();
+    expect(sent()).toBe(0);
+    expect(gate()).toHaveAttribute("data-testid-key", "upload-failed");
+    expect(screen.getByTestId("avatar-seal-sign")).toBeDisabled();
+    sign();
+    await settle();
+    expect(named).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
+  }
+
+  it("a_picture_picked_as_one_account_whose_profile_was_unread_is_never_sent_or_signed_as_another", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    const answers = { up: false };
+    const profile = activeProfile(answers);
+    server.use(profile.handler, preparing(named));
+    const { signer } = await renderFlow();
+    await waitFor(() => expect(profile.reads.count).toBe(1));
+    await settle();
+    act(() => becomes("u2"));
+    answers.up = true;
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
+    await neverSent(named, signer);
+  });
+
+  it("a_switch_while_the_picture_is_encoded_sends_nothing", async () => {
+    const encoder = installEncoder({ held: true });
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    fireEvent.click(screen.getByTestId("avatarCrop.next"));
+    await waitFor(() => expect(encoder.encoding).toHaveBeenCalled());
+    act(() => becomes("u2"));
+    encoder.release();
+    await neverSent(named, signer);
+  });
+
+  it("the_gates_retry_sends_nothing_as_another_account_and_sends_again_for_its_own", async () => {
+    installEncoder();
+    server.use(activeProfile({ up: true }).handler);
+    await renderFlow();
+    await next();
+    (await upload(0)).fail();
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    act(() => becomes("u2"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    await settle();
+    expect(sent()).toBe(1);
+    expect(gate()).toHaveAttribute("data-testid-key", "upload-failed");
+    act(() => becomes("u1"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    await upload(1);
+  });
+
+  it("its_own_account_back_again_sends_and_signs_the_picture", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    act(awayAndBack);
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  it("its_own_account_back_after_next_was_pressed_as_another_frames_and_signs_it_again", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    act(() => becomes("u2"));
+    await next();
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    expect(sent()).toBe(0);
+    act(() => becomes("u1"));
+    fireEvent.click(screen.getByTestId("avatar-seal-back"));
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  // The seal is the change's owner's, whoever was active as it opened.
+  it("its_own_account_back_on_the_seal_another_opened_sends_from_the_gate_and_signs", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    act(() => becomes("u2"));
+    await next();
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    act(() => becomes("u1"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    (await upload(0)).answer(200, uploaded("m-9"));
+    await waitFor(() => expect(gate()).toBeNull());
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  // A REFRESHED SESSION MAY BE ANOTHER ACCOUNT'S: nothing is sent again as it.
+  it("an_upload_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    server.use(activeProfile({ up: true }).handler, refresh.handler);
+    await renderFlow();
+    await next();
+    const running = await upload(0);
+    act(() => becomes("u2"));
+    running.answer(200, UPLOAD_UNAUTHENTICATED);
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    await settle();
+    expect(sent()).toBe(1);
+    expect(gate()).toHaveAttribute("data-testid-key", "upload-failed");
+  });
+
+  it("a_prepare_refused_as_unauthenticated_is_not_sent_again_as_another_account", async () => {
+    installEncoder();
+    const refresh = refreshing();
+    const prepare = preparingUnauthenticated(() => becomes("u2"));
+    server.use(activeProfile({ up: true }).handler, refresh.handler, prepare.handler);
+    const { signer } = await renderFlow();
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(refresh.calls.count).toBe(1));
+    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+    expect(prepare.calls.count).toBe(1);
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  // NOTHING ASKED WHILE ANOTHER ACCOUNT WAS ACTIVE IS USED once the opener is back.
+  it("an_upload_answered_over_an_away_and_back_is_not_up_and_its_retry_sends_the_picture_again", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const { signer } = await renderFlow();
+    await next();
+    const over = await upload(0);
+    act(awayAndBack);
+    over.answer(200, uploaded("m-over"));
+    await waitFor(() => expect(gate()).toHaveAttribute("data-testid-key", "upload-failed"));
+    fireEvent.click(screen.getByTestId("avatarSeal.gate.retry"));
+    (await upload(1)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+  });
+
+  it("a_profile_read_answered_over_an_away_and_back_is_read_again_at_the_press", async () => {
+    installEncoder();
+    const reads: string[] = [];
+    const text = (value: string | null) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
+    server.use(
+      preparing([]),
+      gqlLink.query("MyProfile", () => {
+        const id = reads.length === 0 ? "u2" : "u1";
+        reads.push(id);
+        if (id === "u2") awayAndBack();
+        const mine = { displayName: text(id), bio: text(null), websiteUrl: text(null), avatar: null };
+        return HttpResponse.json({ data: { me: { __typename: "User", id, handle: id, ...mine } } });
+      }),
+    );
+    const { signer } = await renderFlow();
+    await waitFor(() => expect(reads).toEqual(["u2"]));
+    await settle();
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(reads).toEqual(["u2", "u1"]);
+    const expected = JSON.stringify(vi.mocked(signer.sign).mock.calls[0]![1]);
+    expect(expected).toContain('"u1"');
+    expect(expected).not.toContain('"u2"');
+  });
+
+  it.each([
+    ["to another account", () => becomes("u2")],
+    ["away and back", awayAndBack],
+  ])("a_switch_%s_while_the_press_reads_the_key_signs_nothing_and_leaves_the_upload_the_screens", async (_way, moves) => {
+    installEncoder();
+    const named: unknown[] = [];
+    server.use(activeProfile({ up: true }).handler, preparing(named));
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    const { unmount, signer } = await renderFlow(store);
+    await next();
+    const running = await upload(0);
+    const key = holdKeyRead(store);
+    sign();
+    await waitFor(() => expect(key.asked()).toBe(1));
+    act(moves);
+    await act(() => key.answer());
+    expect(await screen.findByTestId("avatar-seal-retry")).toBeInTheDocument();
+    unmount();
+    expect(running.aborted).toBe(true);
+    expect(named).toEqual([]);
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it("a_press_refused_after_the_flow_is_gone_aborts_the_upload_it_held", async () => {
+    installEncoder();
+    server.use(activeProfile({ up: true }).handler);
+    const store = fakeIdentityStore({ keyOnDevice: true });
+    const { unmount, signer } = await renderFlow(store);
+    await next();
+    const running = await upload(0);
+    const key = holdKeyRead(store);
+    sign();
+    unmount();
+    expect(running.aborted).toBe(false);
+    awayAndBack();
+    await act(() => key.answer());
+    await settle();
+    expect(running.aborted).toBe(true);
+    expect(signer.sign).not.toHaveBeenCalled();
   });
 });
