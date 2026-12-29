@@ -24,7 +24,7 @@ import { useLeavingDeleted } from "@/lib/deletion/deletion-status";
 import { useAccountFreeze } from "@/lib/session/account-freeze";
 import { useAuthPhase } from "@/lib/session/provider";
 import { SIGN_IN_ROUTE } from "@/lib/session/sign-in-ready";
-import { useTabFollowsAccount } from "@/lib/session/tab-follows-account";
+import { TabLanding, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
 
 import { AccountFrozen, type AccountFrozenStores } from "./account-frozen";
 
@@ -52,7 +52,7 @@ export function AccountFrozenGate({
     if (leaving) router.replace(SIGN_IN_ROUTE);
   }, [leaving, router]);
 
-  if (following) return null;
+  if (following) return <TabLanding />;
   if (frozen) return <AccountFrozen freeze={freeze} {...stores} />;
   if (leaving) return null;
   return <>{children}</>;

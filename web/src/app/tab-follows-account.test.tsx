@@ -1,4 +1,4 @@
-// A TAB FOLLOWS THE BROWSER'S ACTIVE ACCOUNT (product owner, 2026-12-29). As
+// A TAB FOLLOWS THE BROWSER'S ACTIVE ACCOUNT (SignOutConfirm.md:73-81). As
 // the reader comes back to the tab, or presses in it, it asks who is active.
 // The account that opened it: the form goes on with what was typed. Another
 // one: the tab opens where app-open lands for that account (SignIn.md:13), the
@@ -619,9 +619,6 @@ describe("where the tab follows without landing", () => {
   });
 });
 
-// A navigation newer than the one still on its way takes its place (Next's own
-// router queue), so what the page that went still asks for can discard the
-// landing. Only what is asked for last arrives, by `commits`.
 const deletion = vi.fn<(status: AccountDeletionStatus) => void>();
 /** The delete page as far as its answer goes, which may come once the page is gone. */
 function DeletePage() {
@@ -630,6 +627,9 @@ function DeletePage() {
   return <input data-testid="field" />;
 }
 
+// A navigation newer than the one still on its way takes its place (Next's own
+// router queue), so what the page that went still asks for can discard the
+// landing. Only what is asked for last arrives, by `commits`.
 describe("a landing whose navigation another one discards", () => {
   let pending: string | null = null;
   const go = (href: string) => {
