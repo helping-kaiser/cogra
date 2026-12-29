@@ -92,6 +92,8 @@ let server: {
   offline: boolean;
   attaches: string[];
   uploads: string[];
+  /** What happens while an upload is out; a `lost` one reaches nobody. */
+  whileUploading: (() => Promise<"lost" | void>) | null;
   askedBy: Set<string>;
 };
 
@@ -169,8 +171,9 @@ startMswServer(
       },
     });
   }),
-  gqlLink.mutation("UploadKeyBackup", ({ request, variables }) => {
+  gqlLink.mutation("UploadKeyBackup", async ({ request, variables }) => {
     asked(request);
+    if ((await server.whileUploading?.()) === "lost") return HttpResponse.error();
     server.uploads.push((variables as { input: { blob: string } }).input.blob);
     return HttpResponse.json({
       data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
@@ -187,8 +190,12 @@ async function repairAttach() {
   server.attached = (await held(A)).key;
 }
 
-/** Where in the keep the other tab acts: one custody write, as it starts or as it lands. */
-type Point = { readonly write: "actor" | "pendingBackup" | "handshake"; readonly when: "starts" | "lands" };
+/** Where in the press the other tab acts: one custody write, or one read, as it starts or as it lands. */
+type Point = {
+  readonly write: "actor" | "pendingBackup" | "handshake";
+  readonly when: "starts" | "lands";
+  readonly reads?: true;
+};
 const POINTS: readonly (readonly [string, Point])[] = [
   ["while the key is being written", { write: "actor", when: "starts" }],
   ["once the key is written", { write: "actor", when: "lands" }],
@@ -208,7 +215,7 @@ function watchCustody() {
   vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(function (this: IDBDatabase, stores, mode, options) {
     const tx = open.call(this, stores, mode, options);
     const next = plan;
-    if (next !== null && mode === "readwrite" && [stores].flat().join() === next.at.write) {
+    if (next !== null && mode === (next.at.reads ? "readonly" : "readwrite") && [stores].flat().join() === next.at.write) {
       plan = null;
       const elsewhere = () => (elsewhereDone = Promise.resolve(next.act()));
       if (next.at.when === "starts") void elsewhere();
@@ -233,7 +240,15 @@ beforeEach(async () => {
   run += 1;
   A = `acct-a${run}`;
   B = `acct-b${run}`;
-  server = { attached: null, approved: false, offline: false, attaches: [], uploads: [], askedBy: new Set() };
+  server = {
+    attached: null,
+    approved: false,
+    offline: false,
+    attaches: [],
+    uploads: [],
+    whileUploading: null,
+    askedBy: new Set(),
+  };
   plan = null;
   elsewhereDone = null;
   aBefore = await place(A, 1);
@@ -250,10 +265,10 @@ afterEach(() => {
   act(() => tokenStore.clear());
 });
 
-function open() {
+function open(from: string | null = null) {
   return renderWithProviders(
     <>
-      <KeyCeremonyView />
+      <KeyCeremonyView from={from} />
       <CarriedSnackbar />
     </>,
     { store: tokenStore, flow: fakeFlow().flow, stanceData: createStubStanceData({ noBackup: true }) },
@@ -431,8 +446,8 @@ const decline = () => {
 };
 
 /** Back where the ceremony began, the code just written down opening nothing. */
-async function endsVoid(theirs: Slot) {
-  await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+async function endsVoid(theirs: Slot, home = "/") {
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
   expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
   expect(screen.queryByTestId("backup_code_fault")).toBeNull();
   expect(await held(A)).toEqual(theirs);
@@ -440,8 +455,8 @@ async function endsVoid(theirs: Slot) {
 }
 
 /** The declined road's: the same, and not a word. */
-async function endsSilently(theirs: Slot) {
-  await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+async function endsSilently(theirs: Slot, home = "/") {
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
   await settle();
   expect(screen.queryByTestId("carried-snackbar")).toBeNull();
   expect(await held(A)).toEqual(theirs);
@@ -549,4 +564,106 @@ describe("another tab replaces a key this ceremony kept whole", () => {
     fireEvent.click(screen.getByTestId("backup_decline_confirm"));
     await endsSilently(theirs);
   });
+
+  it("RecoveryCode.md:37 opened from settings, the code road ends void there", async () => {
+    server.offline = true;
+    open("settings");
+    await codeTypedBack();
+    pressDone();
+    await screen.findByTestId("backup_code_fault");
+    const theirs = await replaced();
+    server.offline = false;
+    pressDone();
+    await endsVoid(theirs, "/settings");
+    expect(replace).not.toHaveBeenCalledWith("/");
+  });
+
+  it("KeyDecline.md:25 opened from settings, the declined road ends there without a word", async () => {
+    server.offline = true;
+    open("settings");
+    decline();
+    await screen.findByTestId("key_decline_line");
+    const theirs = await replaced();
+    server.offline = false;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await endsSilently(theirs, "/settings");
+    expect(replace).not.toHaveBeenCalledWith("/");
+  });
+});
+
+// THE SEED GOES ONCE ITS BACKUP IS UP, and only the seed that backup holds.
+describe("the wipe after the upload", () => {
+  it.each([
+    ["not attached yet", false],
+    ["attached", true],
+  ])("KeyCeremony.md:35 another tab's key put there while the upload is out keeps its seed, %s", async (_, attached) => {
+    let theirs: Slot | null = null;
+    server.whileUploading = async () => {
+      theirs = await replaced(attached);
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    await waitFor(() => expect(server.uploads).toHaveLength(1));
+    await settle();
+    expect(theirs).not.toBeNull();
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  // Green with or without the look at the slot: it guards against a look that
+  // refuses the wipe because the retry itself saved no key.
+  it("RecoveryCode.md:43 a retry after an upload that reached nobody still wipes the seed", async () => {
+    server.whileUploading = async () => "lost";
+    open();
+    const code = await codeTypedBack();
+    pressDone();
+    await screen.findByTestId("backup_code_fault");
+    const { key, seedOf } = await held(A);
+    expect(seedOf).toBe(key);
+
+    server.whileUploading = null;
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await sealedUnder(server.uploads[0]!, code)).toBe(key);
+    await waitFor(async () => expect(await held(A)).toEqual({ key, seedOf: null, blob: null, handshakes: [] }));
+  });
+
+  it("SignOutConfirm.md:39 another account signing in while the slot is looked at keeps its own seed", async () => {
+    let hear = () => {};
+    server.whileUploading = async () => {
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    await waitFor(() => expect(server.uploads).toHaveLength(1));
+    await settle();
+    // The slot was looked at before the wipe, and the other account came in then.
+    expect(plan).toBeNull();
+    await bUntouched();
+    hear();
+  });
+});
+
+it.each([
+  ["once the key is written", { write: "actor", when: "lands" }],
+  ["once the old backup is gone", { write: "pendingBackup", when: "lands" }],
+] as const)("RecoveryCode.md:43 a slot emptied %s: the next press keeps and backs up that key", async (_, point) => {
+  open();
+  const code = await codeTypedBack();
+  await pressedWhile(
+    point,
+    pressDone,
+    () => custodyOf(A).restoreKeyMaterial({ account: A, actor: undefined, blob: undefined, handshakes: [] }),
+    true,
+  );
+  await screen.findByTestId("backup_code_fault");
+  expect(await held(A)).toEqual({ key: null, seedOf: null, blob: null, handshakes: [] });
+
+  pressDone();
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  const { key } = await held(A);
+  expect(server.attached).toBe(key);
+  expect(await sealedUnder(server.uploads[0]!, code)).toBe(key);
+  await waitFor(async () => expect(await held(A)).toEqual({ key, seedOf: null, blob: null, handshakes: [] }));
 });
