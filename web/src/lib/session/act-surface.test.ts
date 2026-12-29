@@ -12,8 +12,10 @@ import { renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { signOutKeepingLocked } from "@/app/(app)/settings/sign-out-locked";
 import { unhideActor } from "@/lib/api/hidden-api";
 import { answerLost, hasCode } from "@/lib/api/outcome";
+import { revokeSession } from "@/lib/api/settings-api";
 import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { accountOf } from "./access-expiry";
@@ -29,8 +31,8 @@ const CHANGED = "the account changed before the act was sent";
 
 /** Each request this tab sent, with the account its token names; `nobody` without a token. */
 let sent: string[];
-/** Whether a refresh is answered. */
-let refreshing: boolean;
+/** How the server meets a refresh. */
+let refreshing: "answered" | "unanswered" | "ended";
 /** What the server does with the act; true refuses its token. */
 let refuses: () => boolean;
 
@@ -45,7 +47,7 @@ const sessionOf = (account: string) => ({
 beforeEach(() => {
   window.localStorage.clear();
   sent = [];
-  refreshing = true;
+  refreshing = "answered";
   refuses = () => false;
   vi.stubGlobal(
     "fetch",
@@ -57,14 +59,27 @@ beforeEach(() => {
       if (body.operationName === "RefreshSession") {
         const account = String(body.variables.input?.refreshToken).replace(/^refresh-/, "");
         sent.push(`RefreshSession of ${account}`);
-        if (!refreshing) return new Response("", { status: 503 });
-        return json({ data: { refreshSession: { auth: { ...sessionOf(account), user: { id: account } }, userErrors: [] } } });
+        if (refreshing === "unanswered") return new Response("", { status: 503 });
+        const userErrors = [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }];
+        return json({
+          data: {
+            refreshSession:
+              refreshing === "ended"
+                ? { auth: null, userErrors }
+                : { auth: { ...sessionOf(account), user: { id: account } }, userErrors: [] },
+          },
+        });
       }
       const bearer = (init.headers as Record<string, string>).authorization?.replace("Bearer ", "");
       sent.push(`${body.operationName} as ${bearer === undefined ? "nobody" : accountOf(bearer)}`);
       return bearer === undefined || refuses()
         ? json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] })
-        : json({ data: { unhideActor: { ok: true, userErrors: [] } } });
+        : json({
+            data:
+              body.operationName === "RevokeSession"
+                ? { revokeSession: { session: { id: "s1" }, userErrors: [] } }
+                : { unhideActor: { ok: true, userErrors: [] } },
+          });
     }),
   );
 });
@@ -73,9 +88,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function tab(account = A) {
+/** A's tab: with its token in hand, or as a reload leaves it, with the stored session alone. */
+function tab({ reloaded = false } = {}) {
+  if (reloaded) {
+    window.localStorage.setItem("cogra.activeAccount", A);
+    window.localStorage.setItem("cogra.refreshToken", `refresh-${A}`);
+  }
   const store = createTokenStore();
-  store.save({ ...sessionOf(account), accountId: account });
+  if (!reloaded) store.save({ ...sessionOf(A), accountId: A });
   const client = createGuardedClient(
     store,
     "http://localhost/graphql",
@@ -128,7 +148,7 @@ describe("SignOutConfirm.md:79 another account's token beside the presser's sess
 
   it("sends nothing where the refresh gets no answer", async () => {
     const { press } = await returnedUnheard();
-    refreshing = false;
+    refreshing = "unanswered";
     const outcome = await press(A);
     expect(sent).toEqual([`RefreshSession of ${A}`]);
     expect(outcome.kind).toBe("failed");
@@ -164,18 +184,11 @@ describe("SignOutConfirm.md:79 another account's token beside the presser's sess
 });
 
 describe("a press no token of its account can be had for", () => {
-  it("sends nothing, and reads as no answer", async () => {
-    window.localStorage.setItem("cogra.activeAccount", A);
-    window.localStorage.setItem("cogra.refreshToken", `refresh-${A}`);
-    refreshing = false;
-    const store = createTokenStore();
-    const client = createGuardedClient(
-      store,
-      "http://localhost/graphql",
-      (link) => new ApolloClient({ cache: new InMemoryCache(), link }),
-    );
-    const outcome = await pressAs(store, guardOf(client), A).run(() => unhideActor(client, "actor-1"));
-    expect(sent).toEqual([`RefreshSession of ${A}`]);
+  it("sends nothing after asking twice, and reads as no answer", async () => {
+    const { press, store } = tab({ reloaded: true });
+    refreshing = "unanswered";
+    const outcome = await press(A);
+    expect(sent).toEqual([`RefreshSession of ${A}`, `RefreshSession of ${A}`]);
     expect(answerLost(outcome)).toBe(true);
     expect(store.hasSession()).toBe(true);
   });
@@ -208,6 +221,46 @@ describe("controls: what one account's press does, and a change the store alread
     const { press } = longAgo(3600, () => tab());
     expect((await press(A)).kind).toBe("success");
     expect(sent).toEqual([`RefreshSession of ${A}`, `UnhideActor as ${A}`]);
+  });
+
+  it("control: a reloaded tab refreshes once, then sends once", async () => {
+    const { press } = tab({ reloaded: true });
+    expect((await press(A)).kind).toBe("success");
+    expect(sent).toEqual([`RefreshSession of ${A}`, `UnhideActor as ${A}`]);
+  });
+
+  it("control: the presser's own old token still goes where the refresh gets no answer: the server decides", async () => {
+    const { press } = longAgo(3600, () => tab());
+    refreshing = "unanswered";
+    expect((await press(A)).kind).toBe("success");
+    expect(sent.at(-1)).toBe(`UnhideActor as ${A}`);
+    expect(sent.filter((request) => request.startsWith("UnhideActor"))).toHaveLength(1);
+  });
+
+  // The revocation is best effort; the session in this browser ends whatever became of it.
+  it.each([
+    ["a live token", () => tab(), "answered"],
+    ["an old token and no answer to its refresh", () => longAgo(3600, () => tab()), "unanswered"],
+    ["no token and no answer to its refresh", () => tab({ reloaded: true }), "unanswered"],
+    ["a refresh that ends the session", () => tab({ reloaded: true }), "ended"],
+  ] as const)("control: a locked sign-out ends the session here with %s", async (_, open, answer) => {
+    const { store, client, guard } = open();
+    refreshing = answer;
+    const lock = vi.fn(async (_account: string, clear: () => void) => {
+      clear();
+      return true;
+    });
+    const outcome = await signOutKeepingLocked({
+      press: pressAs(store, guard, A),
+      hold: async () => ({ kind: "held" }),
+      lock: { lock },
+      revoke: () => revokeSession(client, null),
+      clearTokens: () => store.clear(),
+    });
+    expect(outcome).toEqual({ kind: "signedOut" });
+    expect(lock.mock.calls.map(([account]) => account)).toEqual([A]);
+    expect(store.hasSession()).toBe(false);
+    expect(store.accessToken()).toBeNull();
   });
 
   it("control: a refused token is refreshed and the act replayed once", async () => {
