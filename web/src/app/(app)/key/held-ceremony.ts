@@ -56,8 +56,9 @@ export type HeldCeremony = {
   displaced(): Promise<boolean>;
   /**
    * Whether the slot's key has a backup, by the store's rule that its seed
-   * goes once one is up; null where no key stands or the slot cannot be read. A
-   * no is sure; a yes is not, since another account's upload can wipe the seed.
+   * goes once one is up; null where no key stands or the slot cannot be read.
+   * Another account's upload can wipe the seed too, so a yes is the caller's to
+   * check against the account.
    */
   backedUp(): Promise<boolean | null>;
   /** Whether any press over this ceremony has saved its key. */

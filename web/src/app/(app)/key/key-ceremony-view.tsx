@@ -232,7 +232,8 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     const current = pressing.current === press;
     const another = pressing.current !== null && !current;
     if (another || (ended ? !press.mine() : !current || !press.still())) {
-      // A guest's or another account's by now: nothing of this answer is theirs.
+      // Nothing is said here: another press has the ending, the fault's dialog
+      // is gone, or the reader is a guest or another account by now.
       if (current) {
         pressing.current = null;
         setInProgress(false);
