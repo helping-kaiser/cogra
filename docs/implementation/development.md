@@ -510,8 +510,9 @@ cargo run -p api --bin content -- remove <post|comment> <id> --cause <rules|lega
 cargo run -p api --bin content -- show   <post|comment> <id>   # the order, whether it is finished, whose mark stands
 ```
 
-`<id>` is the id in the address of the post or comment. The cause, the case
-number and the operator are all required, in this order. A case number is
+A post's `<id>` is in its address, `/posts/<id>`. A comment's is the
+`comment=` part of its link, `/posts/<post id>?comment=<id>`. The cause, the
+case number and the operator are all required, in this order. A case number is
 `C-`, a year and a number, and an operator is `op` and a number: nothing
 about a person fits in either. The file number of a court or an authority
 belongs in the case file kept by hand.

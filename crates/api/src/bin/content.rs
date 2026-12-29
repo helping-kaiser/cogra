@@ -94,7 +94,10 @@ fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<(Command, Con
         bail!("unknown kind {kind:?}\n{USAGE}");
     };
     let Ok(id) = id.parse() else {
-        bail!("{id:?} is no id: it is the one in the address of the post or comment\n{USAGE}");
+        bail!(
+            "{id:?} is no id: a post's id is in its address, `/posts/<id>`, and a comment's id is \
+             the `comment=` part of `/posts/<post id>?comment=<id>`\n{USAGE}"
+        );
     };
     Ok((command, kind, id))
 }
