@@ -568,6 +568,11 @@ export function ComposeWizard({
       })
       .catch(() => {})
       .then(() => drafts.load(account))
+      // Once more, for a store that refused for a moment (another tab holding
+      // the database, the first access's clean-up on a full disk). Refused
+      // twice, nothing opens: a composer opened fresh would save over the draft
+      // it could not read.
+      .catch(() => (cancelled ? null : drafts.load(account)))
       .then((draft) => {
         if (cancelled) return;
         if (draft !== null && draftIsWorthKeeping(draft)) {
@@ -576,7 +581,8 @@ export function ComposeWizard({
           draftFound(draft);
         }
         setLoaded(true);
-      });
+      })
+      .catch((cause: unknown) => reportFault("post: opening the draft", cause));
     return () => {
       cancelled = true;
     };
