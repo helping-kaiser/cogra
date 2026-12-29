@@ -394,16 +394,17 @@ export function SettingsView({
   /**
    * Each account's saves on their way: the latest press, whose result alone is
    * laid, and the default the server is known to hold, which a failure puts
-   * back (undefined where the page had not read it). A latest press that
-   * failed has nothing of its own to lay, so an earlier one taken after it
-   * reads as what the server holds.
+   * back. A latest press that failed has nothing of its own to lay, so an
+   * earlier one taken after it reads as what the server holds.
    */
   const licenseSaves = useRef(
-    new Map<string | null, { latest: ActPress; latestFailed: boolean; out: number; held: License | null | undefined }>(),
+    new Map<string | null, { latest: ActPress; latestFailed: boolean; out: number; held: License | null }>(),
   );
 
   const saveLicense = async (license: License, press: ActPress | null) => {
-    if (press === null) return;
+    // The sheet stood on a default the page had not read: saving it would
+    // write that over the account's own.
+    if (account === null || press === null) return;
     const lay = (defaultLicense: License | null) =>
       changeAccount(press.by, (current) => ({
         ...current,
@@ -420,7 +421,7 @@ export function SettingsView({
             latest: press,
             latestFailed: false,
             out: 0,
-            held: account === null ? undefined : (account.preferences?.defaultLicense ?? null),
+            held: account.preferences?.defaultLicense ?? null,
           };
     saves.latest = press;
     saves.latestFailed = false;
@@ -439,7 +440,7 @@ export function SettingsView({
     }
     if (saves.latest !== press) return;
     saves.latestFailed = true;
-    if (saves.held !== undefined) lay(saves.held);
+    lay(saves.held);
     setLicenseFailed(press.by, license);
   };
 
