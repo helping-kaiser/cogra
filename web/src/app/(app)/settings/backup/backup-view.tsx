@@ -21,17 +21,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
-import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
-import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import {
+  createBackupManager,
+  type BackupManager,
+  type BackupResult,
+  type PreparedBackup,
+} from "@/lib/identity/backup";
+import { createIdentityStore, identityStore, type IdentityStore, type SlotCustody } from "@/lib/identity/store";
 import { pressAs } from "@/lib/session/act-surface";
+import { guardAs } from "@/lib/session/as-owner";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { createSecurityNotices, securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
+import type { TokenStore } from "@/lib/session/token-store";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
@@ -60,6 +67,8 @@ type BackupMode = "create" | "rekey" | "none";
 
 const CODE_LENGTH = "A recovery code is 26 characters.";
 const NO_BACKUP = "There's no backup on the server to replace.";
+/** Settings, saying that the key is backed up with the new code. */
+const BACKED_UP = "/settings?done=backup";
 const READ_FAULT = "Can't reach the server — your recovery code can't load right now.";
 
 /** The replace screen's lead, naming the day the current code was made once it is read. */
@@ -67,6 +76,9 @@ function replaceLead(madeAt: string | null): string {
   const lead = "A new code replaces the old backup.";
   return madeAt === null ? lead : `${lead} Your current code was made on ${dateline(madeAt)}.`;
 }
+
+/** A leg that breaks is a failed one: it says that one's line and frees the press. */
+const broken = (cause: unknown): BackupResult => ({ kind: "failed", cause });
 
 /**
  * The notices this browser keeps of `account`, whichever account the store
@@ -76,6 +88,59 @@ function noticesOf(account: string | null): SecurityNotices {
   const own = createSecurityNotices({ accounts: { activeAccountId: () => account, subscribe: () => () => {} } });
   return { ...own, subscribe: securityNotices.subscribe };
 }
+
+/**
+ * An answer hidden under another account is there again when its own returns
+ * (SignOutConfirm.md:41): `give` runs once `there` says so, in the same step as
+ * that check, and is asked again at each word of the session, and as the tab
+ * comes back, since a word can be lost. Resolves with what it gave, or with
+ * null once `life`, the page the press stood on, is over. A session that ended
+ * brings nobody back, and its word can be lost too: each asking looks for that
+ * itself, and the page then leaves by the app's own gate.
+ */
+function onceThere<T>(
+  session: Pick<TokenStore, "subscribe" | "dropEndedSession">,
+  life: AbortSignal,
+  there: () => boolean,
+  give: () => T,
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    let over = false;
+    let unsubscribe = () => {};
+    /** Aborted as the wait ends, which removes every listener below. */
+    const waiting = new AbortController();
+    const ask = () => {
+      if (over) return;
+      if (!life.aborted && !there()) {
+        // This tells the listeners, `ask` among them, and cannot go round: it
+        // speaks only where it drops a token, and the next asking finds none.
+        // `hearSwitch` speaks every time, so it has no place here.
+        session.dropEndedSession();
+        return;
+      }
+      over = true;
+      unsubscribe();
+      waiting.abort();
+      resolve(life.aborted ? null : give());
+    };
+    ask();
+    if (over) return;
+    const { signal } = waiting;
+    unsubscribe = session.subscribe(ask);
+    life.addEventListener("abort", ask, { signal });
+    document.addEventListener("visibilitychange", ask, { signal });
+    window.addEventListener("focus", ask, { signal });
+    window.addEventListener("pageshow", ask, { signal });
+    // A word that came before the subscription is not missed.
+    ask();
+  });
+}
+
+/**
+ * The recovery-code pages standing in this tab. Each is told the account whose
+ * upload landed once the page that pressed was over; nothing is kept here.
+ */
+const standingViews = new Set<(account: string) => void>();
 
 type BackupViewProps = {
   /** Test injection. */
@@ -88,19 +153,55 @@ export function BackupView(props: BackupViewProps = {}) {
   // page starts over when the active account changes and keeps nothing of the
   // one before, as `Your key` does.
   const account = useActiveAccountId();
-  return <AccountBackup key={account ?? ""} account={account} {...props} />;
+  // The one thing that outlives that: whose upload landed with its own page
+  // over. It is said once that account is the one here (SignOutConfirm.md:41),
+  // and gone when it has been, or when the reader leaves the recovery code.
+  const [landed, setLanded] = useState<ReadonlySet<string>>(() => new Set());
+  useLayoutEffect(() => {
+    const tell = (by: string) => setLanded((current) => new Set(current).add(by));
+    standingViews.add(tell);
+    return () => void standingViews.delete(tell);
+  }, []);
+  const onTaken = () => setLanded((current) => new Set([...current].filter((by) => by !== account)));
+  return (
+    <AccountBackup
+      key={account ?? ""}
+      account={account}
+      landed={account !== null && landed.has(account)}
+      onTaken={onTaken}
+      {...props}
+    />
+  );
 }
 
 function AccountBackup({
   account,
-  store = identityStore,
+  landed,
+  onTaken,
+  store: injectedStore,
   backup: injectedBackup,
-}: BackupViewProps & { account: string | null }) {
+}: BackupViewProps & {
+  account: string | null;
+  /** An upload of this account's landed once the page that pressed it was over. */
+  landed: boolean;
+  /** That word has been taken up here, and is let go. */
+  onTaken: () => void;
+}) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const session = useTokenStore();
   const router = useRouter();
-  const [builtBackup] = useState<BackupManager>(() => createBackupManager({ client, guard, store }));
+  const store = injectedStore ?? identityStore;
+  // An upload can outlast a change of accounts: what it asks goes as this
+  // account or not at all, and the seed and parked backup it then clears are
+  // this account's, whoever is active by then. A page for nobody asks nothing.
+  const [builtBackup] = useState<BackupManager>(() =>
+    createBackupManager({
+      client,
+      guard: guardAs(guard, account ?? "", session),
+      store: injectedStore ?? createIdentityStore({ activeAccountId: () => account }),
+    }),
+  );
   const backup = injectedBackup ?? builtBackup;
 
   const [mode, setMode] = useState<BackupMode | null>(null);
@@ -121,11 +222,27 @@ function AccountBackup({
   const readLate = useSlowAnswer(answer === null && (!unread || retrying));
   const madeAt = answer?.madeAt ?? null;
 
+  /** Over once this page is left or starts over for another account. */
+  const life = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const standing = new AbortController();
+    life.current = standing;
+    return () => standing.abort();
+  }, []);
+  /** `onceThere`, for a press on this page. */
+  const given = async <T,>(there: () => boolean, give: () => T): Promise<T | null> =>
+    life.current === null ? null : onceThere(session, life.current.signal, there, give);
+
   const readCustody = useCallback(() => {
-    return Promise.all([store.actorSeed(), store.actorKey()]).then(([seed, key]) => {
-      setMode(seed !== null ? "create" : key !== null ? "rekey" : "none");
+    // This account's slot by its name, never the active one's: the store can
+    // name another before this tab hears of it. Whether a seed is kept is all
+    // the page takes of it.
+    const custody: Promise<Pick<SlotCustody, "seed" | "hasActor">> =
+      account === null ? Promise.resolve({ seed: null, hasActor: false }) : store.custodyOf(account);
+    return custody.then(({ seed, hasActor }) => {
+      setMode(seed !== null ? "create" : hasActor ? "rekey" : "none");
     });
-  }, [store]);
+  }, [store, account]);
 
   useEffect(() => {
     void readCustody();
@@ -147,27 +264,52 @@ function AccountBackup({
     });
   }, [client, guard, session, account, attempt]);
 
+  // What the page that pressed would have done, had it still stood. A code
+  // shown here is not torn away for it: custody alone is read again, since the
+  // seed went as the upload landed. A press still out can end in a code or in
+  // none, so the word waits for its answer.
+  const takeLanded = useEffectEvent(() => {
+    onTaken();
+    if (newCode !== null) void readCustody();
+    else router.push(BACKED_UP);
+  });
+  useEffect(() => {
+    if (!landed || busy) return;
+    const standing = new AbortController();
+    void onceThere(session, standing.signal, () => session.activeAccountId() === account, () => takeLanded());
+    return () => standing.abort();
+  }, [landed, busy, session, account]);
+
+  /**
+   * A press on this page, for its account. The word that this one is active
+   * again can be lost, and the tab then still holds the other's token, which
+   * nothing here is sent with: the press takes the store's word for it.
+   */
+  const pressHere = () => {
+    const press = pressAs(session, guard, account);
+    if (press.mine()) session.hearSwitch();
+    return press;
+  };
+
   const onRetry = () => {
-    if (retrying || !pressAs(session, guard, account).still()) return;
+    if (retrying || !pressHere().still()) return;
     setRetrying(true);
     setAttempt((n) => n + 1);
   };
 
   const onCreate = async () => {
     if (busy) return;
+    const press = pressHere();
     setBusy(true);
     setFault(null);
-    const result = await backup.enable();
-    setBusy(false);
-    if (result.kind === "prepared") {
-      setNewCode(result.backup);
-    } else if (result.kind === "refused") {
-      setFault(fallbackMessage(result.errors[0].code));
-    } else {
-      // noSeed means custody moved under us; re-reading flips the mode.
-      setFault(NO_ANSWER);
-      await readCustody();
-    }
+    const result = await backup.enable().catch(broken);
+    // noSeed means custody moved under us; re-reading flips the mode.
+    if (result.kind !== "prepared" && result.kind !== "refused") void readCustody();
+    await given(result.kind === "prepared" ? press.mine : press.still, () => {
+      setBusy(false);
+      if (result.kind === "prepared") setNewCode(result.backup);
+      else setFault(result.kind === "refused" ? fallbackMessage(result.errors[0].code) : NO_ANSWER);
+    });
   };
 
   const onCurrent = (value: string) => {
@@ -184,37 +326,40 @@ function AccountBackup({
       setFieldLine({ kind: "length", text: CODE_LENGTH });
       return;
     }
+    const press = pressHere();
     setBusy(true);
-    const result = await backup.rekey(current);
-    setBusy(false);
-    switch (result.kind) {
-      case "prepared":
-        setNewCode(result.backup);
-        setCurrent("");
-        break;
-      case "malformedCode":
-        setFieldLine({ kind: "length", text: CODE_LENGTH });
-        break;
-      case "wrongCode":
-        setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
-        break;
-      case "noBackup":
-        setFault(NO_BACKUP);
-        break;
-      // The server answering INTERNAL is the not-through line whichever tier
-      // carried it, never the no-answer one (SettingsBackup.md:29, :31).
-      case "refused": {
-        const { code } = result.errors[0];
-        setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
-        break;
+    const result = await backup.rekey(current).catch(broken);
+    await given(result.kind === "prepared" ? press.mine : press.still, () => {
+      setBusy(false);
+      switch (result.kind) {
+        case "prepared":
+          setNewCode(result.backup);
+          setCurrent("");
+          break;
+        case "malformedCode":
+          setFieldLine({ kind: "length", text: CODE_LENGTH });
+          break;
+        case "wrongCode":
+          setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
+          break;
+        case "noBackup":
+          setFault(NO_BACKUP);
+          break;
+        // The server answering INTERNAL is the not-through line whichever tier
+        // carried it, never the no-answer one (SettingsBackup.md:29, :31).
+        case "refused": {
+          const { code } = result.errors[0];
+          setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
+          break;
+        }
+        case "failed":
+          setFault(failedCallLine(result.cause));
+          break;
+        default:
+          setFault(NO_ANSWER);
+          break;
       }
-      case "failed":
-        setFault(failedCallLine(result.cause));
-        break;
-      default:
-        setFault(NO_ANSWER);
-        break;
-    }
+    });
   };
 
   if (newCode !== null) {
@@ -223,20 +368,33 @@ function AccountBackup({
         testId="settings_backup_code"
         code={newCode.code}
         onConfirmed={async () => {
+          const press = pressHere();
           // The upload is THIS press (SettingsBackup.md:31): until it is
           // answered, the old backup and the seed stand as they were.
           const uploaded = await newCode.upload();
-          // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
-          // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
-          // point 28): the not-a-retry limit line above I've written it down,
-          // never the not-through one; the code stays and the old backup stands.
-          if (uploaded.kind === "refused" && uploaded.errors.some((error) => error.code === "RATE_LIMITED")) {
-            return NOT_A_RETRY_LIMIT_LINE;
+          // Nothing is said or moved but for the presser, on the page that
+          // showed this code. Until then the press stays unanswered, so a
+          // second one sends nothing.
+          let said = false;
+          const line = await given(uploaded.kind === "uploaded" ? press.mine : press.still, () => {
+            said = true;
+            // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
+            // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
+            // point 28): the not-a-retry limit line above I've written it down,
+            // never the not-through one; the code stays and the old backup stands.
+            if (uploaded.kind === "refused" && uploaded.errors.some((error) => error.code === "RATE_LIMITED")) {
+              return NOT_A_RETRY_LIMIT_LINE;
+            }
+            if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
+            setNewCode(null);
+            router.push(BACKED_UP);
+            return null;
+          });
+          // This page is over: a landed upload is left to the one standing.
+          if (!said && uploaded.kind === "uploaded" && account !== null) {
+            for (const tell of standingViews) tell(account);
           }
-          if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
-          setNewCode(null);
-          router.push("/settings?done=backup");
-          return null;
+          return line;
         }}
       />
     );

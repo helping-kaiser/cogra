@@ -173,6 +173,29 @@ describe("the recovery-code screens", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(expected);
   });
 
+  // A leg that breaks is a failed one: it says that one's line and frees the press.
+  it("a create that throws says its line and can be pressed again", async () => {
+    const enable = vi.fn<BackupManager["enable"]>(() => Promise.reject(new Error("broken")));
+    renderBackup({ seed: new Uint8Array(32), keyOnDevice: true, backup: fakeBackup({ enable }) });
+    const commit = await screen.findByTestId("settings_backup_create");
+    fireEvent.click(commit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(commit).not.toHaveAttribute("aria-busy");
+    fireEvent.click(commit);
+    expect(enable).toHaveBeenCalledTimes(2);
+  });
+
+  it("a replace that throws says its line, keeps the code typed and can be pressed again", async () => {
+    const rekey = vi.fn<BackupManager["rekey"]>(() => Promise.reject(new Error("broken")));
+    renderBackup({ keyOnDevice: true, backup: fakeBackup({ rekey }) });
+    fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    expect(await screen.findByTestId("commit-fault")).toHaveTextContent(/^That didn't send\. Try again\.$/);
+    expect(screen.getByTestId("settings_rekey_code")).toHaveValue(CODE);
+    fireEvent.click(screen.getByTestId("settings_backup_rekey"));
+    expect(rekey).toHaveBeenCalledTimes(2);
+  });
+
   // SettingsBackup.md:31 WHEN press Create a new recovery code in a browser
   // GIVEN the server answers INTERNAL -> the field keeps what was typed AND the
   // line That didn't go through. Try again. stands above Create a new recovery
