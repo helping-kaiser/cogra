@@ -99,8 +99,14 @@ export type AccountDeletionStatus = {
   readonly leaving: boolean;
 };
 
-/** `retrying` is waiting too, its last fault still standing until the answer is in (FeedDeleting.md:25). */
-type BandCancel = "waiting" | "failed" | "retrying";
+/**
+ * `retrying` is waiting too, its last fault still standing until the answer is
+ * in (FeedDeleting.md:25). `moot` is waiting on a deletion that is gone: it
+ * ends without a fault, which would stand on a later deletion nobody canceled.
+ */
+type BandCancel = "waiting" | "failed" | "retrying" | "moot";
+
+const isOut = (stands: BandCancel | null) => stands !== null && stands !== "failed";
 
 /**
  * THE BAND'S CANCEL, ONE FOR EACH ACCOUNT (SignOutConfirm.md:41): its wait and
@@ -134,8 +140,8 @@ function createBandCancels(): BandCancels {
     of,
     set,
     forgetFault(account) {
-      if (of(account) === "failed") set(account, null);
-      if (of(account) === "retrying") set(account, "waiting");
+      const stands = of(account);
+      if (stands !== null) set(account, isOut(stands) ? "moot" : null);
     },
   };
 }
@@ -445,11 +451,12 @@ function StandingBand({
     const press = pressed();
     if (press === null) return;
     const stood = bandCancels.of(press.by);
-    if (stood === "waiting" || stood === "retrying") return;
+    if (isOut(stood)) return;
     bandCancels.set(press.by, stood === "failed" ? "retrying" : "waiting");
     // Settled whatever breaks: a wait left standing would refuse every later press.
     const outcome = await status.cancel(press).catch(failed);
-    bandCancels.set(press.by, outcome.kind === "success" ? null : "failed");
+    const over = outcome.kind === "success" || bandCancels.of(press.by) === "moot";
+    bandCancels.set(press.by, over ? null : "failed");
     // The answer is the account's that pressed; whoever is here now hears nothing of it.
     if (outcome.kind === "success" && press.mine()) status.announce(CANCELED);
   };
@@ -457,7 +464,7 @@ function StandingBand({
   return (
     <DeletionBand
       line={bandLine(deletion, status.now)}
-      busy={stands === "waiting" || stands === "retrying"}
+      busy={isOut(stands)}
       failed={stands === "failed" || stands === "retrying"}
       onCancel={() => void onCancel()}
       node={node}
