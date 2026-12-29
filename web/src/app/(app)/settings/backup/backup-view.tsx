@@ -51,8 +51,7 @@ const NO_BACKUP = "There's no backup on the server to replace.";
 
 /** The replace screen's lead, naming the day the current code was made once it is read. */
 function replaceLead(madeAt: string | null): string {
-  const lead =
-    "A new code re-encrypts your key and replaces the old backup — recovery always uses the newest one.";
+  const lead = "A new code replaces the old backup.";
   return madeAt === null ? lead : `${lead} Your current code was made on ${dateline(madeAt)}.`;
 }
 
