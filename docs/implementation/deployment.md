@@ -656,7 +656,9 @@ posts to the topic in its `alert.env`:
   not mounted, and its own `OnFailure=` sends an alert naming the
   cause. It needs no mount itself, so it does not rely on how systemd
   reports the held-back units' dependency failure;
-- **the backup pair** — a failed run alerts through `OnFailure=`;
+- **the backup pair** — a failed run alerts through `OnFailure=`, and
+  a nightly run alerts while a restore's database is still there
+  ([Rollback](#rollback));
 - **the disk watch**, every 15 minutes — the data filesystem missing
   or below 15% free, or the live media past a set size (media is the
   growth term: uploads are rate-limited, not priced);
@@ -888,7 +890,11 @@ restore came, whether the units are stopped, and how to start them
 again without the restore. A restore cut off at
 any point is repeated with the same command, which removes the two
 named databases first; the lock refuses it while the cut-off run's
-last statement still runs in the container.
+last statement still runs in the container. One that is not repeated
+leaves them there, whole copies of the instance's data: the nightly
+backup sends an alert about them once a day, and `restore.sh clean`
+removes them. Neither command removes one while there is no live
+database.
 
 **Before the start.** The restored database does not know what happened
 after its snapshot, and the API carries out a due deletion request as
@@ -1083,7 +1089,7 @@ need no data filesystem.
 | `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
 | `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
-| `restore.sh` | the restore drill, and the production restore |
+| `restore.sh` | the restore drill, and the production restore; `clean` removes the databases a cut-off one left |
 | `drill-cleanup.sh` | removes what a drill left; run by the drill's unit after every run and at boot |
 | `alert.sh`, `disk-watch.sh`, `log-alert.sh` | monitoring |
 

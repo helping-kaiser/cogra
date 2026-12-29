@@ -356,6 +356,17 @@ mirror_bucket() {
     sync --metadata --s3-no-check-bucket --quiet "$from" "$to"
 }
 
+# The databases a production restore made beside the live one and that are
+# still there (restore.sh), one a line with its size.
+restore_databases() {
+  # shellcheck disable=SC2016
+  podman exec -i "$(ctr postgres)" sh -c 'exec psql -XqtA -F " " -v ON_ERROR_STOP=1 \
+    -v live="$POSTGRES_DB" -U "$POSTGRES_USER" -d postgres' <<'SQL'
+SELECT datname, pg_size_pretty(pg_database_size(datname))
+  FROM pg_database WHERE starts_with(datname, :'live' || '_restore_') ORDER BY datname;
+SQL
+}
+
 # The three system actors the genesis bootstrap creates (the same test the
 # bootstrap's own gate makes, crates/postgres-store/src/genesis.rs): 3 once
 # the instance is bootstrapped. Used by deploy.sh and secret.sh.

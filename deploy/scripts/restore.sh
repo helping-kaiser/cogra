@@ -1,6 +1,7 @@
 #!/bin/bash
 # restore.sh drill [SNAPSHOT]
 # restore.sh production SNAPSHOT --overwrite-production [COMMIT]
+# restore.sh clean
 #
 # For the instance this copy belongs to.
 # drill       (deployment.md "Restore drill") restores a snapshot into
@@ -19,6 +20,8 @@
 #             checks first what happened since the snapshot. The last line
 #             says how to start it: on COMMIT's images (deploy.sh names it),
 #             without COMMIT on the deployed ones.
+# clean       drops the databases an earlier production restore left beside
+#             the live one, and changes nothing else.
 # Every scratch container runs under the instance's id map, named
 # cogra-<instance>-drill-*, so two instances' drills never meet.
 set -euo pipefail
@@ -26,18 +29,18 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 lock_instance
 
-usage() { die "usage: restore.sh drill [SNAPSHOT] | restore.sh production SNAPSHOT --overwrite-production [COMMIT]"; }
+usage() { die "usage: restore.sh drill [SNAPSHOT] | restore.sh production SNAPSHOT --overwrite-production [COMMIT] | restore.sh clean"; }
 mode=${1:-}
 snapshot=${2:-latest}
 case $mode in
-  drill) ;;
+  drill|clean) ;;
   production)
     if [ -z "${2:-}" ] || [ "${3:-}" != --overwrite-production ]; then usage; fi
     ;;
   *) usage ;;
 esac
 
-backup_configured || die "no backup target is configured for $COGRA_INSTANCE ($COGRA_ETC/backup.env): there is nothing to restore from"
+[ "$mode" = clean ] || backup_configured || die "no backup target is configured for $COGRA_INSTANCE ($COGRA_ETC/backup.env): there is nothing to restore from"
 load_env buckets.env
 umask 077
 total_start=$SECONDS
@@ -63,15 +66,16 @@ db_admin() {
     -v live="$POSTGRES_DB" -v side="${POSTGRES_DB}_restore_new" -v old="${POSTGRES_DB}_restore_old" \
     -U "$POSTGRES_USER" -d postgres'
 }
-# WITH (FORCE) ends the connections a killed run's pg_restore may still hold
-# (PostgreSQL docs, DROP DATABASE).
+# Each drops nothing while there is no live database: then what is left
+# could be the only copy. WITH (FORCE) ends the connections a killed run's
+# pg_restore may still hold (PostgreSQL docs, DROP DATABASE).
 drop_side() {
   db_admin <<'SQL'
-SET client_min_messages = warning;
-DROP DATABASE IF EXISTS :"side" WITH (FORCE);
+SELECT format('DROP DATABASE %I WITH (FORCE)', s.datname)
+  FROM pg_database s, pg_database l WHERE s.datname = :'side' AND l.datname = :'live'
+\gexec
 SQL
 }
-# Never while there is no live database: then this would be the only copy.
 drop_old() {
   db_admin <<'SQL'
 SELECT format('DROP DATABASE %I WITH (FORCE)', o.datname)
@@ -79,6 +83,19 @@ SELECT format('DROP DATABASE %I WITH (FORCE)', o.datname)
 \gexec
 SQL
 }
+
+if [ "$mode" = clean ]; then
+  left=$(restore_databases) || die "$(ctr postgres) does not answer: nothing was removed"
+  if [ -z "$left" ]; then
+    log "no restore left a database"
+    exit 0
+  fi
+  if ! drop_side || ! drop_old; then die "not everything could be removed; run it again"; fi
+  still=$(restore_databases) || die "$(ctr postgres) does not answer"
+  [ -z "$still" ] || die "there is no live database beside ${still//$'\n'/, }: nothing was removed, it may be the only copy"
+  log "removed: ${left//$'\n'/, }"
+  exit 0
+fi
 
 if [ "$mode" = production ]; then
   # Everything the restore needs up, before anything is changed.
@@ -91,6 +108,8 @@ if [ "$mode" = production ]; then
   if [ -n "$left" ]; then
     log "removing the databases an earlier restore left: $left"
     if ! drop_side || ! drop_old; then die "cannot remove them; the live database was not changed"; fi
+    left=$(restore_databases) || die "$(ctr postgres) does not answer: nothing was changed"
+    [ -z "$left" ] || die "there is no live database beside ${left//$'\n'/, }: it may be the only copy, so nothing was changed"
   fi
 else
   # The drill runs the instance's own images: without its containers it

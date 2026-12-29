@@ -100,5 +100,18 @@ timed "restic forget" restic_run -- forget --quiet --host "$P" --tag "$P" \
   --keep-within "$BACKUP_KEEP_ALL_WITHIN" --keep-within-daily "$BACKUP_KEEP_DAILY_WITHIN" \
   --prune --max-unused 0
 
+# A restore killed hard leaves a whole copy of everyone's data as a second
+# database. Nothing removes one unasked, so the nightly run says that it is
+# there; not the pre-deploy one, which must not wait for the alert's post.
+left=$(restore_databases) || left="(the list of databases could not be read)"
+if [ -n "$left" ]; then
+  log "beside the live database: ${left//$'\n'/, }; see deployment.md \"Rollback\""
+  if [ "$tag" = nightly ]; then
+    "$COGRA_LIB/alert.sh" --once restore-databases 20 "CoGra $COGRA_INSTANCE: a restore's database is still there on $(hostname)" \
+      "Beside the live database: ${left//$'\n'/, }. When it is no longer needed: sudo $COGRA_LIB/restore.sh clean" \
+      || log "the alert was not sent"
+  fi
+fi
+
 log "backup pair $snapshot (tag $tag, rev $revision) took $((SECONDS - total_start)) s"
 echo "$snapshot"
