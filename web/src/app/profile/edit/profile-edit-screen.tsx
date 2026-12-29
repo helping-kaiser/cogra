@@ -36,7 +36,7 @@
 // (ProfileEdit.md:87, :89). Both are the server's answer to THIS press: no
 // earlier refusal is remembered to decide what Save does.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -49,6 +49,7 @@ import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/accou
 import {
   abortUnlessPressed,
   encodeProfilePicture,
+  PICTURE_NOT_UP,
   uploadEncodedPicture,
   type EncodedPicture,
   type PictureProblem,
@@ -67,6 +68,7 @@ import {
 } from "@/lib/profile/caps";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
+import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -192,7 +194,37 @@ export function ProfileEditScreen({
   // which is no change of theirs, so only a member's open read holds.
   const applicant = useReaderIsApplicant();
   const changeSigning = useProfileChange()?.kind === "signing";
-  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
+  // custody"): what was typed as one account is never prepared or signed as
+  // another, whose profile it would change. The hold's owner is what a press
+  // asks, never whether it stayed: the owner back again goes on with what was
+  // typed (SignOutConfirm.md:75). What was asked meanwhile is another matter:
+  // each read, upload and press has a hold of its own, and one the account
+  // changed under is used for nothing (as `avatar-flow-screen.tsx` does).
+  const opened = useRef<AccountHold | null>(null);
+  useEffect(() => {
+    if (signedIn && opened.current === null) opened.current = holdAccount();
+  }, [signedIn]);
+  useEffect(
+    () => () => {
+      opened.current?.release();
+      opened.current = null;
+    },
+    [],
+  );
+  const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
+  /** Where the opener's profile stands; no answer where another account was active for any of it. */
+  const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
+    const account = holdAccount();
+    const unread = { kind: "failed", cause: new Error("the profile is another account's") } as const;
+    try {
+      if (opened.current !== null && account.owner !== opened.current.owner) return unread;
+      const outcome = await guard.run(() => fetchMyProfileStanding(client));
+      return account.still() ? outcome : unread;
+    } finally {
+      account.release();
+    }
+  }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
   const settlingHeld = settling.held || changeSigning;
@@ -256,22 +288,6 @@ export function ProfileEditScreen({
   const gatedBound = useRef<{ readonly node: string; readonly fields: SentFields } | null>(null);
   // The writes whose last press may have approved them, with no word back.
   const unheard = useRef<readonly StagedWriteView[] | null>(null);
-  // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
-  // custody"), held from its opening to its leaving: what was typed as one
-  // account is never prepared or signed as another, whose profile it would
-  // change, nor after a switch away and back in between.
-  const opened = useRef<AccountHold | null>(null);
-  useEffect(() => {
-    if (signedIn && opened.current === null) opened.current = holdAccount();
-  }, [signedIn]);
-  useEffect(
-    () => () => {
-      opened.current?.release();
-      opened.current = null;
-    },
-    [],
-  );
-  const openedStill = () => opened.current?.still() === true;
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -329,18 +345,13 @@ export function ProfileEditScreen({
   useEffect(() => {
     if (!signedIn || applicant || changeSigning) return;
     let cancelled = false;
-    const account = holdAccount();
-    const opener = account.owner === opened.current?.owner;
-    void guard
-      .run(() => fetchMyProfileStanding(client))
-      .then((outcome) => {
-        if (!cancelled && opener && account.still() && readingOf(outcome) === "settling") holdSettling();
-      })
-      .finally(() => account.release());
+    void readStanding().then((outcome) => {
+      if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, applicant, changeSigning, holdSettling]);
 
   if (!signedIn) return null;
 
@@ -394,7 +405,7 @@ export function ProfileEditScreen({
     setRefusedMessage(null);
     setNameReserved(null);
     setTransportFailed(false);
-    if (!openedStill()) {
+    if (!openersTurn()) {
       setTransportFailed(true);
       return;
     }
@@ -405,7 +416,18 @@ export function ProfileEditScreen({
       return;
     }
     setSubmitting(true);
+    // FROM HERE THE PRESS DECIDES BY ITS OWN HOLD: a change of the account on
+    // its way, back again included, ends it with no seal.
+    const account = holdAccount();
+    try {
+      await prepareTheSeal(account.still);
+    } finally {
+      account.release();
+    }
+  };
 
+  /** What a press of Save does once it is taken: the change prepared and its seal opened, or its refusal said. */
+  const prepareTheSeal = async (stillTheirs: () => boolean) => {
     const fields: SentFields = {
       displayName: displayName.trim(),
       bio: sentBio(bio),
@@ -426,7 +448,7 @@ export function ProfileEditScreen({
       return;
     }
 
-    const bound = await boundToProfile(fields, openedStill);
+    const bound = await boundToProfile(fields, stillTheirs);
     if (bound.kind === "unread") {
       setSubmitting(false);
       if (bound.line !== null) setRefusedMessage(bound.line);
@@ -442,9 +464,9 @@ export function ProfileEditScreen({
       ...bound.fields,
       avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
-    const prepared = await guard.run(() => sentAsTheirs(openedStill, () => prepareProfileUpdate(client, sent)));
+    const prepared = await guard.run(() => sentAsTheirs(stillTheirs, () => prepareProfileUpdate(client, sent)));
     // Answered to another account, whatever it says: no seal opens over it.
-    if (!openedStill()) {
+    if (!stillTheirs()) {
       setSubmitting(false);
       setTransportFailed(true);
       return;
@@ -455,7 +477,7 @@ export function ProfileEditScreen({
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
       const read = await readStanding();
-      if (!openedStill()) {
+      if (!stillTheirs()) {
         setSubmitting(false);
         setTransportFailed(true);
         return;
@@ -562,7 +584,7 @@ export function ProfileEditScreen({
     // THE PICTURE GOES UP AS THE ACCOUNT THE EDIT IS OF, asked here and again
     // once it is encoded. The upload has a hold of its own: a pressed one
     // outlives the edit, and the edit's hold.
-    const opener = openedStill();
+    const opener = openersTurn();
     const account = holdAccount();
     const theirs = () => opener && account.still();
     // The two legs run apart so the bytes are held between them.
@@ -575,6 +597,8 @@ export function ProfileEditScreen({
           if (pictureUpload.current === mine) mine.encoded = encoded;
           return uploadEncodedPicture(client, guard, encoded, theirs, abort.signal);
         })
+        // Answered over a change of the account it is not up: Retry sends it again.
+        .then((answer) => (answer.kind !== "uploaded" || theirs() ? answer : PICTURE_NOT_UP))
         .finally(() => account.release()),
       abort,
       pressed: false,
@@ -757,7 +781,7 @@ export function ProfileEditScreen({
         gate={gate}
         hasKey={keyHere}
         owner={() => opened.current?.owner ?? null}
-        stillTheirs={openedStill}
+        stillTheirs={openersTurn}
         onPress={(stands) => {
           // The press waits on the picture's upload, so it is the change's
           // from here on (ProfileEditSeal.md:41).
