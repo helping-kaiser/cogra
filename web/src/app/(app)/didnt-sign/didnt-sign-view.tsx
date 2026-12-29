@@ -45,6 +45,7 @@ import {
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
 import { useActiveAccountId } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
@@ -218,6 +219,7 @@ function UnsignedRow({
 export function DidntSignView() {
   const router = useRouter();
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const signer = useWriteSigner();
   const account = useActiveAccountId();
   const rows = useDidntSignRows(account);
@@ -265,12 +267,12 @@ export function DidntSignView() {
           return await retryDidntSignRow(current, {
             account: pressedAs,
             signer,
-            pending: () => fetchViewerStagedWrites(client),
+            pending: () => guard.run(() => fetchViewerStagedWrites(client)),
             restage: (writeIds, expectation) =>
               updateDidntSignRow(pressedAs, row.id, {
                 retry: { kind: "staged", writeIds, expectation, ...(kept === undefined ? {} : { payload: kept }) },
               }),
-            fate: async (id) => writeFateOf(await fetchStagedWrite(client, id)),
+            fate: async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
           });
         } finally {
           release?.();

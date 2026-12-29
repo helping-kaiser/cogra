@@ -14,7 +14,8 @@ legal hold until statutory destruction.
 This doc specifies the **user self-service authorization paths**
 — parallel to [moderation.md](moderation.md)'s community-driven
 authorization for illegal content — and what CoGra's own deletion
-of an account takes from them (§5). Future triggers — court order,
+of an account, and its removal of a single post or comment, take
+from them (§5). Future triggers — court order,
 next-of-kin under applicable inheritance law (e.g., § 1922 BGB in
 Germany) — reuse the same redaction scope and archive mechanism;
 each gets its own authorization rules.
@@ -230,8 +231,10 @@ stay verifiable against their records' public witnesses
 
 ## 5. The self-service triggers
 
-Two self-service triggers are spec'd here, and CoGra's own
-deletion of an account, which reuses the second one's execution.
+Two self-service triggers are spec'd here, and CoGra's own two:
+its deletion of an account, which reuses the second one's
+execution, and its removal of a single post or comment, which
+reuses the first one's.
 Future triggers reuse the same redaction scopes (§1, §2) and
 archive (§4); only their authorization differs.
 
@@ -300,6 +303,47 @@ removed by CoGra; a piece its author had removed before keeps the
 author's mark. Who may run it, what refuses it and what is recorded:
 [auth.md "Deletion by CoGra"](../implementation/auth.md#deletion-by-cogra).
 
+**A post or comment removed by CoGra** goes as if its author had
+removed it with its whole revision chain (§1), while the account, its
+other pieces and the replies stay as they are. It is an operator's act,
+reached neither through the API nor through either app
+([development.md](../implementation/development.md#the-content-cli)).
+The operator names a cause, `rules` or `legal`, which is recorded and
+not served, the number of the case, and who they are, as a number. The
+piece is marked as removed by CoGra, unless it wears a mark already. It
+is final, for the author too:
+the removed piece takes no edit, and nothing restores it.
+
+- **Archive first**, each version as one unit
+  ([data-model.md](../implementation/data-model.md#redacting-an-act)). A
+  version the host sealed is kept as a copy that can be checked against
+  the public record. A version its author signed and the host never sealed
+  is kept as a second kind of copy, checked against the author's
+  signature alone, if the server still has its signed act when the
+  removal runs. From the order on, the cleanup of expired acts leaves it
+  alone. If its author removes the piece, or deletes the account, before
+  the run, it goes without a copy. A draft its author never signed was
+  never shown and gets no copy. The same holds when CoGra deletes a whole
+  account.
+- **A legal hold on the account does not stop it**: the archive keeps the
+  original.
+- **Nothing of the piece is left at the end**: no version that reads, no
+  bytes of its acts, and every picture of it held with the archive (§4),
+  except one that another piece still shows.
+- **The first removal's mark stands.** A piece of which an earlier removal
+  left nothing is not removed again. Where parts still stand behind a
+  mark, because its author removed only the newest version, CoGra removes
+  those parts and the mark stays. A mark over an edit that never landed
+  stops showing when the edit expires while a version under it still reads;
+  that version is then removed under CoGra's mark. The author's mark stands
+  instead where CoGra took the version behind a newer edit that expired
+  afterwards and the piece wore the mark at the order or got it since. If
+  the author removes the piece between the order and its execution, the
+  author's mark stands. A later deletion of the account changes neither the
+  mark nor the record of the removal.
+- **The author is not told by the platform.** Whoever has to be told is
+  written to by hand.
+
 **The realization address stays with the person.** One account =
 one realization address, self-custodied — no part of the platform
 holds the key ([ledger.md](../implementation/ledger.md)). Account
@@ -330,7 +374,8 @@ Each step is retryable independently. A crash mid-flow leaves the
 system in a safe state: the originals are already preserved in
 the archive; carriage and Postgres may be partially redacted, but
 never lose data. A reconciler re-runs any incomplete redaction
-from the request record.
+from the request record. A removal by CoGra has such a record too, and
+it is finished only once nothing of the piece is left (§5).
 
 Per-content removal has no request record to reconcile from, so it
 needs none: per act, the archive unit, the payload removal, the
@@ -346,13 +391,13 @@ the payload-removal mechanism
 ([layers.md §5](../primitive/layers.md#5-deletion-policy)) but
 differ in authorization, scope, and archive treatment:
 
-|                | Moderation (illegal)                                              | Per-content removal                               | Account deletion                                  | Account deletion by CoGra |
-|----------------|-------------------------------------------------------------------|---------------------------------------------------|---------------------------------------------------|---------------------------|
-| Authorization  | Network governance + mod gate                                     | Author self-service (immediate)                   | User self-service (with grace)                    | The operator, on a frozen account (immediate) |
-| Scope          | The specific record(s) a Proposal targets                         | The targeted own record(s) / revision chain       | Registration bundle + (opt-in) all authored content | Registration bundle + all authored content |
-| Archive hold   | Set asynchronously by `legal_admin` per case ([retention-archive.md §4](../primitive/retention-archive.md#4-access-path)) | Per data class (§4) — never requester-shortenable | Per data class (§4)                               | Per data class (§4) |
-| Initiator      | Any active Network member                                         | The record's author                               | The account owner                                 | CoGra |
-| Public mark    | Reduced projection + tombstone + Tag verdict                      | Reduced projection + tombstone                    | Reduced projection + tombstone                    | Reduced projection + tombstone |
+|                | Moderation (illegal)                                              | Per-content removal                               | Account deletion                                  | Account deletion by CoGra | Removal by CoGra |
+|----------------|-------------------------------------------------------------------|---------------------------------------------------|---------------------------------------------------|---------------------------|------------------|
+| Authorization  | Network governance + mod gate                                     | Author self-service (immediate)                   | User self-service (with grace)                    | The operator, on a frozen account (immediate) | The operator (immediate) |
+| Scope          | The specific record(s) a Proposal targets                         | The targeted own record(s) / revision chain       | Registration bundle + (opt-in) all authored content | Registration bundle + all authored content | One post or comment, with its revision chain |
+| Archive hold   | Set asynchronously by `legal_admin` per case ([retention-archive.md §4](../primitive/retention-archive.md#4-access-path)) | Per data class (§4) — never requester-shortenable | Per data class (§4)                               | Per data class (§4) | Per data class (§4) |
+| Initiator      | Any active Network member                                         | The record's author                               | The account owner                                 | CoGra | CoGra |
+| Public mark    | Reduced projection + tombstone + Tag verdict                      | Reduced projection + tombstone                    | Reduced projection + tombstone                    | Reduced projection + tombstone | Reduced projection + tombstone |
 
 The paths run independently. A user under active moderation can
 still request erasure. Conversely, illegal-content classification

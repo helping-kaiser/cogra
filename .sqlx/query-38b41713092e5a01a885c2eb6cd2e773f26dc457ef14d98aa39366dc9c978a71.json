@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM user_credentials\n                          WHERE actor_id = $1 AND email IS NOT NULL\n                            AND email_verified_at IS NOT NULL) AS \"verified!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "verified!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "38b41713092e5a01a885c2eb6cd2e773f26dc457ef14d98aa39366dc9c978a71"
+}

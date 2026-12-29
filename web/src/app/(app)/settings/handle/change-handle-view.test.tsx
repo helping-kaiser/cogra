@@ -297,7 +297,11 @@ describe("the handle laid over the profile's head", () => {
     press();
     fireEvent.click(screen.getByTestId("changeHandle.dialog.change"));
     act(() => store.save({ accessToken: "b", refreshToken: "rb", accountId: "acct-2" }));
-    await waitFor(() => expect(screen.getByTestId("changeHandle.dialog.change")).not.toHaveAttribute("aria-busy"));
+    // The dialog closes with the account it was opened under (SignOutConfirm.md:39),
+    // so the answer, 100ms out, is waited for by the clock.
+    await waitFor(() => expect(screen.queryByTestId("changeHandle.dialog")).not.toBeInTheDocument());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
     expect(readSignedProfile("u1")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
   });
 });

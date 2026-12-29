@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE content_removals SET finished_at = NOW()\n             WHERE id = $1 AND finished_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "386360c78a6959cd18ef0902970f36b2ae9b7f6d57bf5c0d4d7ddd3c6c59d761"
+}

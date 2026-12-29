@@ -17,6 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 
 import { setAlwaysUnveil } from "@/lib/api/settings-api";
+import { type ActPress, pressAs, useActSurface } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
@@ -74,10 +75,20 @@ export function VeilGate({ children }: { children: ReactNode }) {
   // dropped with them, so coming back never raises it again. Adjusting state
   // during render is React's way to reset it on a change (react.dev, "You
   // Might Not Need an Effect").
-  const open = asking !== null && phase === "signedIn" && asking.account === account && asking.path === path;
-  if (asking !== null && !open) setAsking(null);
+  // Another account finds it closed too, but as `Cancel` closes it: the hook
+  // below lets go of the tap, handing the focus back.
+  const standing = asking !== null && phase === "signedIn" && asking.path === path;
+  if (asking !== null && !standing) setAsking(null);
+  const open = standing && asking.account === account;
   const invited = joining !== false && phase === "signedOut" && joining === path;
   if (joining !== false && !invited) setJoining(false);
+
+  const cancel = () => {
+    returnTo.current = asking?.veil ?? null;
+    setAsking(null);
+  };
+  // Before the effect below, which then finds the veil to go back to.
+  const pressed = useActSurface(standing, { close: cancel });
 
   // Focus goes back after the dialog is gone: while it stands, the page
   // beneath is inert and refuses it.
@@ -87,31 +98,33 @@ export function VeilGate({ children }: { children: ReactNode }) {
     returnTo.current = null;
   }, [open]);
 
-  const cancel = () => {
-    returnTo.current = asking?.veil ?? null;
-    setAsking(null);
-  };
-
   const show = () => {
+    if (pressed()?.mine() !== true) return;
     asking?.unveil();
     setAsking(null);
   };
 
-  const write = async (writer: string, sheet: HTMLDialogElement | null) => {
+  const write = async (press: ActPress, writer: string, sheet: HTMLDialogElement | null) => {
+    if (!press.still()) return;
     setFailure(null);
-    const outcome = await guard.run(() => setAlwaysUnveil(client, true));
-    // Another account signed in meanwhile: nothing of this answer is theirs.
-    if (store.activeAccountId() !== writer) return;
-    // No answer and an answered refusal alike.
-    if (outcome.kind === "success") setAccountFilterLevel(outcome.value);
-    else setFailure({ account: writer, sheet });
+    const outcome = await press.run(() => setAlwaysUnveil(client, true));
+    if (outcome.kind === "success") {
+      // The writer signed out meanwhile, or another account in: the level in
+      // this tab is not the writer's to set.
+      if (press.mine()) setAccountFilterLevel(outcome.value);
+      return;
+    }
+    // No answer and an answered refusal alike. The line is the writer's: kept
+    // unless another account took the place, and shown under the writer alone.
+    if (press.still()) setFailure({ account: writer, sheet });
   };
 
   const alwaysShow = () => {
-    if (asking === null || asking.account === null) return;
+    const press = pressed();
+    if (asking === null || asking.account === null || press === null) return;
     const sheet = asking.veil.closest("dialog");
     show();
-    void write(asking.account, sheet);
+    void write(press, asking.account, sheet);
   };
 
   // A snackbar outside an open modal sheet is inert and hidden beneath it, so
@@ -140,7 +153,12 @@ export function VeilGate({ children }: { children: ReactNode }) {
       node={{ path: "feed.snackbar" }}
       message={shown ? DIDNT_GO_THROUGH_ROW : null}
       action={
-        failed === null ? undefined : { label: "Retry", onAction: () => void write(failed.account, failed.sheet) }
+        failed === null
+          ? undefined
+          : {
+              label: "Retry",
+              onAction: () => void write(pressAs(store, guard, failed.account), failed.account, failed.sheet),
+            }
       }
       onDismiss={() => setFailure(null)}
     />

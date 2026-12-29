@@ -102,8 +102,9 @@ pub fn client_ip_source(raw: &str) -> anyhow::Result<ClientIpSource> {
 
 /// Whether this build refuses to start without `SESSION_SIGNING_SEED`.
 ///
-/// A release build does: with an ephemeral key every restart signs every
-/// session out, which a deployment would read as a fault, not a setting.
+/// A release build does: with an ephemeral key every restart makes every
+/// access token already issued unusable and restarts the address rate
+/// limits, which a deployment would read as a fault, not a setting.
 /// A dev build generates one, so `make dev` runs on `.env.example` as it
 /// is; the same split the playground route takes.
 pub const fn session_seed_required() -> bool {

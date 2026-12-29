@@ -21,6 +21,11 @@ use crate::media::MediaArea;
 /// The archive's `original_type` for a graph-side redaction of one act.
 pub const ACT_PAYLOAD: &str = "act_payload";
 
+/// The archive's `original_type` for an act its author signed and the host
+/// never sealed: it has no witness, and its unit holds the signature
+/// instead.
+pub const UNSEALED_ACT_PAYLOAD: &str = "unsealed_act_payload";
+
 /// A unit about to be archived.
 #[derive(Debug, Clone)]
 pub struct NewUnit<'a> {

@@ -8,6 +8,7 @@
     reason = "compiled per test binary; each suite uses a subset of the rig"
 )]
 
+pub mod operations;
 pub mod pod;
 pub mod rows;
 pub mod service;
@@ -36,18 +37,34 @@ pub const ADULT_BIRTH: &str = "1991-07-23";
 /// An access token for `user_id`, signed with the rig's session key, that
 /// expired an hour ago: well-formed and genuine, refused only for its age.
 pub fn expired_access_token(user_id: uuid::Uuid) -> String {
+    access_token(
+        SESSION_SEED,
+        user_id,
+        uuid::Uuid::new_v4(),
+        chrono::Duration::minutes(75),
+    )
+}
+
+/// An access token of the server's own form for `user_id`'s session, issued
+/// `age` ago and signed with the key of `seed`.
+pub fn access_token(
+    seed: [u8; 32],
+    user_id: uuid::Uuid,
+    session: uuid::Uuid,
+    age: chrono::Duration,
+) -> String {
     use ed25519_dalek::pkcs8::EncodePrivateKey;
     use ed25519_dalek::pkcs8::spki::der::pem::LineEnding;
-    let pem = ed25519_dalek::SigningKey::from_bytes(&SESSION_SEED)
+    let pem = ed25519_dalek::SigningKey::from_bytes(&seed)
         .to_pkcs8_pem(LineEnding::LF)
         .expect("pem");
     let key = jsonwebtoken::EncodingKey::from_ed_pem(pem.as_bytes()).expect("key");
-    let issued = chrono::Utc::now() - chrono::Duration::minutes(75);
+    let issued = chrono::Utc::now() - age;
     let claims = serde_json::json!({
         "sub": user_id,
         "iat": issued.timestamp(),
         "exp": (issued + chrono::Duration::minutes(15)).timestamp(),
-        "jti": uuid::Uuid::new_v4(),
+        "jti": session,
     });
     jsonwebtoken::encode(
         &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::EdDSA),
@@ -494,6 +511,24 @@ impl WireRig {
             .as_str()
             .expect("session")
             .to_string()
+    }
+
+    /// Whether the access token speaks for a viewer on its next request:
+    /// `me` answers one while it does. Once it does not, the request is
+    /// refused, never answered as a visitor's.
+    pub async fn signed_in(&self, access: &str) -> bool {
+        let read = self
+            .gql_raw(Some(access), "{ me { id } }", serde_json::json!({}))
+            .await;
+        if read["data"]["me"]["id"].is_string() {
+            return true;
+        }
+        assert_eq!(
+            error_codes(&read),
+            ["UNAUTHENTICATED"],
+            "an ended session is refused: {read}"
+        );
+        false
     }
 
     /// Closes an epoch and ingests it under the given staged-write GC

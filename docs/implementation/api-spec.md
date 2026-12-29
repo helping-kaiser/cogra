@@ -172,13 +172,18 @@ an edit is a new update record the fold reads. The only erasure
 in the system is **payload removal** (full → reduced), reached
 through the moderation flow and the self-service erasure
 mutations — `removeContent` and the account-deletion trio below
-([erasure.md](../instances/erasure.md)) — never through a
+([erasure.md](../instances/erasure.md)) — or CoGra's own removals,
+which no mutation reaches; never through a
 generic delete on ordinary writes
 ([substrate.md §7](../primitive/substrate.md#7-payload-carriage)).
 
 ### Viewer context rides the request, not the arguments
 
-Reads need no authentication. When a request *does* carry an auth
+Reads need no authentication. A token that a request does present has
+to hold: one that does not verify, has expired, or whose session has
+ended is refused `UNAUTHENTICATED` on every operation but those
+[auth.md "Access token"](auth.md#access-token) names as open, never
+served as an anonymous request. When a request *does* carry an auth
 token, the resolved viewer lives in the GraphQL execution context
 — never passed as a field argument. Its only two jobs are the
 field-level authorization above and `me` resolution, plus the one
@@ -673,7 +678,7 @@ enum AccountFreeze { ORDINARY HOLD }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
+  UNAUTHENTICATED              # a viewer was needed and the request carried no access token, or it presented one that does not hold
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   ACCOUNT_FROZEN               # a write of an account CoGra froze; `extensions.accountFreeze` names the kind
@@ -1754,10 +1759,10 @@ type Removal {
 }
 
 "Who removed the payload. AUTHOR: `removeContent`. ACCOUNT: the
- author's account deletion with the content sweep. PLATFORM: CoGra,
- which deleted the author's account (auth.md \"Deletion by CoGra\").
- MODERATION: a passed moderation verdict (the moderation half,
- post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
+ author's account deletion with the content sweep. PLATFORM: CoGra
+ itself, with this piece alone (erasure.md §5) or with the author's
+ whole account (auth.md \"Deletion by CoGra\"). MODERATION: a passed
+ moderation verdict (the moderation half, post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
  the data keeps them distinct."
 enum RemovalAgent { AUTHOR ACCOUNT PLATFORM MODERATION }
 
@@ -2888,14 +2893,16 @@ type LegalText {
 The root `Query` is deliberately small — a handful of entry points;
 everything else hangs off the returned nodes through their fields
 and the generic record access. Reads need no authentication; `me`
-resolves to null when the request is anonymous rather than erroring.
+resolves to null when the request carries no access token rather than
+erroring, and a token that does not hold is refused on every one of
+them but the open ones ([auth.md "Access token"](auth.md#access-token)).
 
 ```graphql
 type Query {
   "Resolve the request's auth token to the viewer's own User node.
-   Null when the request is unauthenticated — this is the one query
-   a client cannot express generically, since it does not yet know
-   its own id."
+   Null when the request carries no access token; one that does not
+   hold is refused. This is the one query a client cannot express
+   generically, since it does not yet know its own id."
   me: User
 
   "The actor whose view this reader browses from — a feed is rooted
@@ -4666,7 +4673,7 @@ input PreparePostInput {
  surface stages them beside the edit and seals the whole batch
  under one signature, one act count, all or none. A removed post
  takes no edit: the edit would become its newest version and put
- words back where its author took them away, so it is refused
+ words back where they were removed, so it is refused
  BAD_INPUT at `id` — at prepare, and again at the pre-sign leg
  for an edit prepared while the removal ran. One edit per post and
  author is in flight (substrate.md §9), prepares arriving at the

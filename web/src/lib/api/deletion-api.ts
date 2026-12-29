@@ -23,6 +23,7 @@ import {
   type AccountDeletionFieldsFragment,
   type AccountDeletionPath,
 } from "@/__generated__/graphql";
+import { ASKED_AS_NOBODY } from "@/lib/apollo-link";
 import { failed, fetchOutcome, refused, success, viewerField, type Outcome, type UserError } from "./outcome";
 
 /** A confirmed deletion in its grace: the deadline and whether the sweep is in. */
@@ -91,6 +92,7 @@ export async function confirmAccountDeletion(
       client.mutate({
         mutation: ConfirmAccountDeletionDocument,
         variables: { input: includeContent ? { deletionToken, includeContent } : { deletionToken } },
+        context: { [ASKED_AS_NOBODY]: true },
       }),
     (data) => data.confirmAccountDeletion,
   );

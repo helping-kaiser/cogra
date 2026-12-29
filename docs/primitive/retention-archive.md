@@ -11,6 +11,9 @@ All current authorization paths use it:
   may need to retain the original as evidence for prosecution, or
   may be required to destroy it (e.g., content illegal to possess
   at all). The hold value is set per case at redaction time.
+- **CoGra's own removals**, of an account or of a single post or
+  comment ([erasure](../instances/erasure.md)), retain the removed
+  originals, whatever the cause.
 - **Self-service erasure** ([erasure](../instances/erasure.md) —
   per-content removal and account deletion) retains the removed
   originals. The hold value follows the data class and the
@@ -45,7 +48,10 @@ One Postgres table, one row per redacted entity. A graph-side
 redaction writes one row per redacted **act**, holding it as one
 unit: its envelope, the content nonce and content salt its
 witness was formed over, and a reference list of the media the
-envelope names — held together and hard-deleted together. A
+envelope names — held together and hard-deleted together. An act
+CoGra removes after its author signed it and before the host sealed
+it has no witness; its unit holds the signed proposal, the author's
+key and signature and both nonces instead. A
 Postgres-side redaction writes the prior row contents.
 
 - `original_id` + `original_type` identify what was redacted.
@@ -61,11 +67,12 @@ Postgres-side redaction writes the prior row contents.
   (`'illegal-content-cascade'`, `'user-content-removal'`,
   `'user-account-deletion'`, `'platform-rules'`,
   `'platform-legal'`, `'court-order'`, etc.). The two platform
-  reasons are the causes of an account deletion by CoGra.
+  reasons are the causes CoGra names when it deletes an account or
+  removes a single post or comment.
 - `redacted_by` identifies the initiator — the requesting User
   for self-service, the authorizing Proposal for moderation
-  cascades, and the fixed word `cogra` for an account deletion by
-  CoGra: no row says who ran it.
+  cascades, and the fixed word `cogra` for everything CoGra itself
+  removes: no archive row says who ran it.
 - `redacted_at` is the timestamp.
 - `legal_hold_until` is the per-row deadline.
 
@@ -74,7 +81,11 @@ record**: the redacted record's structural part and witness are
 permanent on the shared graph, and the archived payload, content
 nonce and content salt reproduce that commitment — so an archive row can
 be proven to hold exactly the content that was removed, and
-nothing can be substituted into it after the fact. The unit is
+nothing can be substituted into it after the fact. A copy the
+host never sealed has no public record. It is checked against its
+author's signature: that shows the author's key signed exactly these
+words, not that they were ever on Layer 1. The unit records whether
+the signature held when the act was removed. Every unit is
 written in the same transaction that removes the payload from
 carriage, so neither ever exists without the other.
 

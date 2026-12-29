@@ -49,7 +49,7 @@ class FeedRepositoryImpl @Inject constructor(
 ) : FeedRepository {
 
     // Public-graph reads; they ride the guard so a signed-in reader's
-    // stale token refreshes rather than reading as a guest.
+    // stale token, which the API refuses here too, refreshes.
     override suspend fun ranking(viewer: String, args: FeedRankArgs): Outcome<FeedRanking?> = guard.run {
         client.query(
             FeedRankingQuery(

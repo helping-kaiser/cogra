@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.kind AS \"kind!\", p.node_id AS \"node_id!\", p.author_id AS \"author_id!\",\n                  p.created_at AS \"written_at!\", a.handle\n           FROM (SELECT 'post' AS kind, l1_node_id AS node_id, author_id, created_at\n                 FROM posts WHERE id = $1\n                 UNION ALL\n                 SELECT 'comment', l1_node_id, author_id, created_at\n                 FROM comments WHERE id = $1) p\n           JOIN actors a ON a.id = p.author_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "node_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "author_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "written_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "handle",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "d32fa191873c414fa7cdf1ca8a0ea2300b3279f295e60b4ebdeefe7a62c94288"
+}

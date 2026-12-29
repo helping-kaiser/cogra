@@ -30,6 +30,11 @@
 //! before it claims anything new. Every step is idempotent, so finishing
 //! is re-running from the start.
 //!
+//! **A deletion by CoGra destroys nothing its author signed without a
+//! copy.** An act the host never sealed is archived as an unsealed unit
+//! ([`Unsealed::Archive`]). The holder's own deletion archives sealed acts
+//! alone.
+//!
 //! **Nothing is authored, severed or deleted on the graph.** Payloads drop
 //! to their reduced projection, Postgres rows are tombstoned or blanked in
 //! place, and every removal leaves its mark: the reduced payload state,
@@ -44,7 +49,8 @@ use uuid::Uuid;
 use crate::l1::L1Boundary;
 use crate::media::MediaAreas;
 use crate::media::areas as media_areas;
-use crate::redaction::{self, Redacted, Redaction, RedactionError};
+use crate::operator_removal::{STORAGE, redaction_class, removal_class};
+use crate::redaction::{self, Redacted, Redaction, RedactionError, Unsealed};
 use crate::removal::{self, RemovalError, Trigger};
 
 /// How many due deletions one tick claims. A deletion redacts every act
@@ -67,6 +73,18 @@ pub enum ExecutionError {
     Removal(#[from] RemovalError),
     #[error("storage: {0}")]
     Storage(#[from] sqlx::Error),
+}
+
+impl ExecutionError {
+    /// The kind of failure, for the log. The error's own text can carry an
+    /// act or a row of the account, which no log line of a deletion names.
+    fn class(&self) -> &'static str {
+        match self {
+            Self::Redaction(e) => redaction_class(e),
+            Self::Removal(e) => removal_class(e),
+            Self::Storage(_) => STORAGE,
+        }
+    }
 }
 
 /// What one tick did.
@@ -104,7 +122,7 @@ pub async fn tick<B: L1Boundary>(
         match finish(boundary, pool, areas, &execution).await {
             Ok(_) => done.resumed.push(execution.user_id),
             Err(e) => {
-                tracing::error!(account = %execution.user_id, error = %e, "resuming an account deletion failed");
+                tracing::error!(class = e.class(), "resuming an account deletion failed");
                 done.failed.push(execution.user_id);
             }
         }
@@ -116,7 +134,10 @@ pub async fn tick<B: L1Boundary>(
         match finish(boundary, pool, areas, &execution).await {
             Ok(_) => done.executed.push(user_id),
             Err(e) => {
-                tracing::error!(account = %user_id, error = %e, "an account deletion stopped part-way; the next tick resumes it");
+                tracing::error!(
+                    class = e.class(),
+                    "an account deletion stopped part-way; the next tick resumes it"
+                );
                 done.failed.push(user_id);
             }
         }
@@ -139,6 +160,10 @@ pub async fn finish<B: L1Boundary>(
         let trigger = Trigger {
             reason: execution.reason(),
             redacted_by: &redacted_by,
+            unsealed: match execution.cause {
+                Some(_) => Unsealed::Archive,
+                None => Unsealed::Reap,
+            },
         };
         let user_id = execution.user_id;
         finished.registration_acts =
@@ -177,7 +202,7 @@ async fn redact_identity<B: L1Boundary>(
             redacted_by: trigger.redacted_by,
         };
         let mut tx = pool.begin().await?;
-        let reduced = redaction::reduce_in(&mut tx, &r).await?;
+        let reduced = redaction::reduce_in(&mut tx, &r, trigger.unsealed).await?;
         store::blank_profile_rows(&mut tx, user_id, &act.rows, trigger.reason).await?;
         done.push(reduced.hold_in(&mut tx).await?);
         tx.commit().await?;
@@ -233,7 +258,7 @@ pub async fn executor_loop<B: L1Boundary>(
                 failed = t.failed.len(),
                 "account deletions executed"
             ),
-            Err(e) => tracing::error!(error = %e, "the account-deletion executor tick failed"),
+            Err(_) => tracing::error!(class = STORAGE, "the account-deletion executor tick failed"),
         }
     }
 }

@@ -461,7 +461,16 @@ A redaction of one act (the erasure engines decide which acts;
    anything is reaped, so nothing is erased without an archive unit.
 2. **Archive** the unit (below) — from the carriage while it is full,
    else from a sealed staged copy of an act that has not landed. A
-   copy never sealed has no witness and is not archived.
+   copy never sealed has no witness. When the author removes, or the
+   holder deletes the account, it is reaped with no unit. When CoGra
+   removes, a copy that carries its author's first signature is
+   archived as an **unsealed unit** (below), whether it is on its way
+   to the stand-in, was handed back or has expired. A draft its author
+   never signed was never on screen and is reaped with no unit. Bytes
+   that are neither and have no witness fail CoGra's removal, which
+   keeps them and is tried again at the executor's next tick. Until
+   that removal is finished, the staged-write cleanup deletes no act
+   of its piece or account.
 3. **Reduce** the carriage row: `payload`, `content_nonce` and
    `content_salt` to NULL. An act carried so far only in its sealed
    staged copy gets its carriage row recorded `reduced` here, so a
@@ -549,7 +558,38 @@ The unit re-verifies against the public record on its own: the
 envelope and the content nonce reproduce the content pre-digest, the
 salt with it opens the content commitment over the act identifier
 and the record's pre-commitment, and each media entry names the
-bytes by both manifest digests. A unit **references** media; it never copies blob
+bytes by both manifest digests.
+
+An act CoGra removed before the stand-in sealed it is a second kind,
+`original_type = 'unsealed_act_payload'`, with its own format number:
+
+```json
+{
+  "unit": 1,
+  "act_id": "act:<author>:<seq>:<family>",
+  "envelope": "<the full payload>",
+  "proposal": "<the wire encoding of the proposal: body, payload, dependencies>",
+  "author_pubkey": "<hex>",
+  "content_nonce": "<hex>",
+  "dependency_nonce": "<hex>",
+  "pre_signature": "<hex>",
+  "pre_signed_at": "<the authoring instant>",
+  "found_in": "<sealing | awaiting_pre_sign | expired>",
+  "signature_check": "<valid | invalid | uncheckable>",
+  "media": []
+}
+```
+
+It has no witness and no salt, and no public record names the act. The
+proposal and both nonces reproduce the pre-commitment, and the
+signature is checked over it under the author's key.
+`signature_check` is what that check gave at the removal: `invalid`
+when the signature does not verify, `uncheckable` when the key does not
+parse or is not the author's. The words are on screen before the
+stand-in makes that check, so an unsealed copy can hold a signature
+nobody had verified. `media` is the same list as above.
+
+A unit **references** media; it never copies blob
 bytes. One asset can sit in several placements, so it is held
 (`media_attachments.held_at`) only when its **last** live placement
 is redacted, and until then it keeps serving the others. A live
@@ -706,8 +746,9 @@ carriage row; an act that never lands leaves a carriage row that a
 redaction reduces like any other. A write a redaction reaped before
 the reap is kept the same way, its carriage row already reduced, so
 its late record promotes reduced, as a redacted act's landing does.
-Every other expired row is deleted — a write never sealed, sealed
-but never sent, a held approval never relayed, an approved empty
+Every other expired row is deleted, unless an unfinished removal by
+CoGra still waits for it ("Redacting an act") — a write never sealed,
+sealed but never sent, a held approval never relayed, an approved empty
 payload — and a record landing after its deletion has no staged row
 left to promote from; it stays in the mirror, unpromoted, and the
 failure is logged. An approved empty payload is deleted even while a
@@ -2325,6 +2366,36 @@ CREATE UNIQUE INDEX auth_account_freezes_one_standing
     ON auth_account_freezes (user_id) WHERE ended_at IS NULL;
 CREATE INDEX auth_account_freezes_user_idx
     ON auth_account_freezes (user_id, began_at);
+
+-- The posts and comments CoGra removed by themselves (erasure.md §5), one
+-- row per piece: what was removed, why, in which case, by which operator
+-- and when. The operator's command writes the row, and the server's
+-- executor finishes it: finished_at is set only once no version of the
+-- piece still shows its words, no act of it holds bytes and every picture
+-- of it is held or stands in another piece. Never served and never
+-- deleted. The case number and the operator take a number and nothing
+-- else, so no text about a person fits. content_id references no table,
+-- because the cleanup of a write that never landed deletes its post or
+-- comment. author_id has no cascade: the row outlives the account's
+-- deletion, which keeps the actor. mark_from is a version id of the
+-- piece: at the end of the run a mark counts from this id on. It is the
+-- mark the piece wore at the order, or the first id a later version could
+-- get.
+CREATE TABLE content_removals (
+    id          UUID        PRIMARY KEY,
+    kind        TEXT        NOT NULL CHECK (kind IN ('post', 'comment')),
+    content_id  UUID        NOT NULL UNIQUE,
+    node_id     TEXT        NOT NULL,
+    author_id   UUID        NOT NULL REFERENCES actors(id),
+    cause       TEXT        NOT NULL CHECK (cause IN ('rules', 'legal')),
+    case_number TEXT        NOT NULL CHECK (case_number ~ '^C-[0-9]{4}-[0-9]{1,5}$'),
+    operator    TEXT        NOT NULL CHECK (operator ~ '^op[0-9]{1,3}$'),
+    mark_from   BIGINT      NOT NULL,
+    ordered_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    finished_at TIMESTAMPTZ CHECK (finished_at >= ordered_at)
+);
+CREATE INDEX content_removals_open_idx ON content_removals (ordered_at)
+    WHERE finished_at IS NULL;
 
 -- Auth-endpoint throttle state (auth.md "Rate limiting"): one row per
 -- (scope, opaque_key). No row holds an address: for a limit counted by a

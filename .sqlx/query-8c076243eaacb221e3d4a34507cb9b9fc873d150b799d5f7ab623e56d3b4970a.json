@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM post_versions\n                          WHERE post_id = $1 AND redaction_reason IS NULL)\n               OR EXISTS (SELECT 1 FROM comment_versions\n                          WHERE comment_id = $1 AND redaction_reason IS NULL) AS \"reads!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reads!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8c076243eaacb221e3d4a34507cb9b9fc873d150b799d5f7ab623e56d3b4970a"
+}

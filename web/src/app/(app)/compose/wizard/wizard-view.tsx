@@ -43,6 +43,7 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { useActiveAccountId } from "@/lib/session/provider";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
@@ -452,7 +453,7 @@ export function ComposeWizard({
   useEffect(() => {
     if (prefill === null) return;
     let cancelled = false;
-    void fetchReferenceCandidates(client, prefill, 1).then((outcome) => {
+    void guard.run(() => fetchReferenceCandidates(client, prefill, 1), PUBLIC_READ).then((outcome) => {
       if (cancelled || outcome.kind !== "success") return;
       const candidate = outcome.value[0];
       if (candidate === undefined || candidate.targetId !== prefill) return;
@@ -468,7 +469,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [client, prefill]);
+  }, [client, guard, prefill]);
 
   // ---- the license a new post starts from -----------------------------------
 

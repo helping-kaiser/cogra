@@ -27,6 +27,7 @@ import { fetchFeedWindow } from "@/lib/api/feed-api";
 import type { PostView } from "@/lib/api/content-api";
 import { success, type Outcome } from "@/lib/api/outcome";
 import { fetchSearchPage, type SearchAsk, type SearchHit } from "@/lib/api/search-api";
+import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 
 import type { LoadOrigin, OriginPage } from "./stream-session";
 
@@ -38,10 +39,11 @@ export function searchPostIds(hits: readonly SearchHit[]): string[] {
 /** The cards of `ids`, in their order, as the stream reads a cold clip. */
 export async function readPostCards(
   client: ApolloClient,
+  guard: AuthGuard,
   ids: readonly string[],
 ): Promise<Outcome<readonly PostView[]>> {
   if (ids.length === 0) return success([]);
-  const read = await fetchFeedWindow(client, ids, ids.map(() => "POST"));
+  const read = await guard.run(() => fetchFeedWindow(client, ids, ids.map(() => "POST")), PUBLIC_READ);
   if (read.kind !== "success") return read;
   // The posts' own read answers posts only; the cast is the reel's cold read's (`reel-view.tsx`).
   return success(read.value.filter((item) => item.__typename === "Post") as unknown as readonly PostView[]);
@@ -54,15 +56,15 @@ export async function readPostCards(
  */
 export function searchPages(
   client: ApolloClient,
+  guard: AuthGuard,
   ask: SearchAsk,
   cursor: string | null,
-  run: <T>(act: () => Promise<Outcome<T>>) => Promise<Outcome<T>>,
 ): LoadOrigin {
   let after = cursor;
   return async (): Promise<Outcome<OriginPage>> => {
-    const page = await run(() => fetchSearchPage(client, ask, after));
+    const page = await guard.run(() => fetchSearchPage(client, ask, after), PUBLIC_READ);
     if (page.kind !== "success") return page;
-    const cards = await readPostCards(client, searchPostIds(page.value.hits));
+    const cards = await readPostCards(client, guard, searchPostIds(page.value.hits));
     if (cards.kind !== "success") return cards;
     after = page.value.endCursor;
     return success({ rows: cards.value, hasMore: page.value.hasNextPage && page.value.endCursor !== null });

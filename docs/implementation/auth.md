@@ -771,7 +771,9 @@ CoGra can freeze an account, in one of two kinds:
 
 - an **ordinary freeze** stops the account from writing;
 - a **legal hold** does the same, and nothing of the account is deleted
-  or unlocked while it stands.
+  or unlocked while it stands. CoGra can still remove a single post or
+  comment of it, since the original stays in the archive
+  ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
 
 A freeze is CoGra's own account state, set by the operator's `account`
 command ([development.md](development.md#the-account-cli)): never a
@@ -921,7 +923,8 @@ contribution:
 - When the deadline executes the deletion, the credentials are
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
-  viewer from then on: a request carrying it is unauthenticated.
+  viewer from then on: a request carrying it is refused ("Access
+  token").
 - An executed deletion takes the account off every vouch surface: its
   waiting applications leave the approval queues and its unlanded
   rows leave its inviter's link listing (both filtered on read,
@@ -1160,11 +1163,23 @@ pattern; rationale for this project below.
   refresh row the token was minted with, the chain of successors
   is followed to the session's live row, and a session revoked for
   any reason, run out, or gone with its account — or an account
-  whose deletion executed — resolves to no viewer, and the request
-  is unauthenticated. The live row is the viewer's session from
-  then on, so an access token minted before a refresh still speaks
-  for the session as it stands. One statement per request that
-  carries a bearer; a guest's request reads nothing.
+  whose deletion executed — resolves to no viewer. The live row is
+  the viewer's session from then on, so an access token minted
+  before a refresh still speaks for the session as it stands. One
+  statement per request that carries a bearer; a guest's request
+  reads nothing.
+- **A token that does not hold.** A request that presents a bearer
+  whose signature or shape does not verify, that has expired, or
+  whose session is not live is refused `UNAUTHENTICATED`, also on the
+  reads that serve visitors, and is never answered as a visitor's
+  ([RFC 6750 §3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)):
+  a client refreshes on that code. The answer is one for every
+  reason. Only a request with no bearer is a visitor's. Refreshing,
+  signing in, joining, the steps a mailed or shared link opens to a
+  visitor, and the public documents stay open to such a request, and
+  it reads there as one with no viewer. They are listed in one table
+  in code (`crates/api/src/bearer_gate.rs`), and an operation the
+  table does not name is refused.
 
 ### Refresh token
 

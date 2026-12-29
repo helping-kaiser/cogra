@@ -37,6 +37,8 @@ import { CANDIDATE_LIMIT, fetchReferenceCandidates } from "@/lib/api/references-
 import type { ReferenceDraft, ReferenceTargetView } from "@/lib/references/draft";
 import { isQueryable, REFERENCE_BATCH_CAP } from "@/lib/references/normalize";
 import { PICK_ADDED, PICK_REMOVED } from "@/lib/topics/picker";
+import { PUBLIC_READ } from "@/lib/session/guard";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { shortTimestamp } from "@/lib/ui/timestamp";
 
@@ -136,6 +138,7 @@ export function ReferencePicker({
   debounceMs?: number;
 }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
   const [help, setHelp] = useState(false);
@@ -172,7 +175,8 @@ export function ReferencePicker({
     let cancelled = false;
     const wire = narrowing === "" ? null : (narrowing.split(",") as NodeKind[]);
     const timer = setTimeout(() => {
-      void fetchReferenceCandidates(client, trimmed, CANDIDATE_LIMIT, wire).then((outcome) => {
+      const read = () => fetchReferenceCandidates(client, trimmed, CANDIDATE_LIMIT, wire);
+      void guard.run(read, PUBLIC_READ).then((outcome) => {
         if (cancelled) return;
         setAnswer(
           outcome.kind === "success"
@@ -185,7 +189,7 @@ export function ReferencePicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [client, trimmed, queryable, narrowing, debounceMs, attempt]);
+  }, [client, guard, trimmed, queryable, narrowing, debounceMs, attempt]);
 
   const stagedIds = new Set(references.map((reference) => reference.targetId));
   const atCap = cap !== null && references.length >= cap;

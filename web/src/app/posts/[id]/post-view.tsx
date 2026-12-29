@@ -53,7 +53,9 @@ import { noteThreadClosed, useThreadClosedHere } from "@/app/comments/thread-clo
 import { recallThread, spendThread, type ThreadBeneathAsk } from "@/app/comments/thread-memory";
 import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { onAccountChange } from "@/lib/session/account-change";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { useHostSnack } from "@/lib/saved/save-row";
 import { Snackbar } from "@/lib/ui/snackbar";
 import { TransportError, type TransportFault } from "@/lib/ui/transport-error";
@@ -122,6 +124,7 @@ export function PostView({
   const back = backFor(from);
   const router = useRouter();
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const host = useScrollHost();
 
   // THE POST THE READER JUST TAPPED PAINTS AT ONCE (jakob 2026-10-09): the
@@ -232,7 +235,7 @@ export function PostView({
   useEffect(() => {
     if (landTo === null) return;
     let cancelled = false;
-    void fetchCommentResolves(client, landTo).then((outcome) => {
+    void guard.run(() => fetchCommentResolves(client, landTo), PUBLIC_READ).then((outcome) => {
       if (cancelled) return;
       const answer = outcome.kind !== "success" ? "unread" : outcome.value ? "resolves" : "missing";
       setLanding(answer);
@@ -241,7 +244,7 @@ export function PostView({
     return () => {
       cancelled = true;
     };
-  }, [client, landTo, asksAgain]);
+  }, [client, guard, landTo, asksAgain]);
   // THE PAGE'S ONE SNACKBAR (`postDetail.snackbar`): a copied link, and the
   // aftermath of what the post's menu did — `Removed from Saved.` with its
   // `Undo` on `postDetail.snackbar.action` among them.
@@ -282,7 +285,7 @@ export function PostView({
   const refresh = useCallback((asked = false) => {
     let cancelled = false;
     lastAsked.current = asked;
-    void fetchPostDetail(client, postId).then((outcome) => {
+    void guard.run(() => fetchPostDetail(client, postId), PUBLIC_READ).then((outcome) => {
       if (cancelled) return;
       setLoading(false);
       setRetrying(false);
@@ -303,7 +306,7 @@ export function PostView({
     return () => {
       cancelled = true;
     };
-  }, [client, postId]);
+  }, [client, guard, postId]);
 
   // ANOTHER READER BEFORE THE STANDING PAGE — the session ended elsewhere, or
   // another tab signed out or switched — reads the post anew, and that read
@@ -330,18 +333,18 @@ export function PostView({
   // fault banner over the post the reader came for.
   useEffect(() => {
     let cancelled = false;
-    void fetchHeldOpinions(client, postId).then((outcome) => {
+    void guard.run(() => fetchHeldOpinions(client, postId), PUBLIC_READ).then((outcome) => {
       if (cancelled || outcome.kind !== "success") return;
       setOpinions(outcome.value);
     });
-    void fetchCitingArtifacts(client, postId).then((outcome) => {
+    void guard.run(() => fetchCitingArtifacts(client, postId), PUBLIC_READ).then((outcome) => {
       if (cancelled || outcome.kind !== "success") return;
       setCiting(outcome.value);
     });
     return () => {
       cancelled = true;
     };
-  }, [client, postId, listsToken]);
+  }, [client, guard, postId, listsToken]);
 
   // Pull-down at the top is one of the surfaces the pull-to-refresh
   // ruling names (design/readme.md, "The pull-down lives on every

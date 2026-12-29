@@ -347,7 +347,13 @@ pub async fn insert(
 /// write: the row it left is the act's structure for a late landing
 /// ([`reap_expired`]), nothing to sign, relay or list.
 pub async fn load(pool: &PgPool, id: Uuid) -> Result<StagedWrite, StagedError> {
-    let (promotable, kept) = load_row(pool, id).await?;
+    let mut conn = pool.acquire().await?;
+    load_in(&mut conn, id).await
+}
+
+/// [`load`] on the caller's connection, for a caller that holds the row.
+pub async fn load_in(conn: &mut PgConnection, id: Uuid) -> Result<StagedWrite, StagedError> {
+    let (promotable, kept) = load_row(conn, id).await?;
     if kept {
         return Err(StagedError::NotFound(id));
     }
@@ -450,11 +456,12 @@ pub struct ReapedWrite {
 /// write lands from its carriage row: whole while the row is full,
 /// reduced once a redaction reduced it.
 pub async fn load_promotable(pool: &PgPool, id: Uuid) -> Result<Promotable, StagedError> {
-    Ok(load_row(pool, id).await?.0)
+    let mut conn = pool.acquire().await?;
+    Ok(load_row(&mut conn, id).await?.0)
 }
 
 /// The row as its landing reads it, and whether the GC kept it.
-async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedError> {
+async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool), StagedError> {
     let row = sqlx::query!(
         "SELECT id, actor_id, act_id, author, seq, family, middle,
                 target, p_d, p_i, settlement_ref, license, asserted_parents,
@@ -467,7 +474,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
          FROM staged_writes WHERE id = $1",
         id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(&mut *conn)
     .await?
     .ok_or(StagedError::NotFound(id))?;
     let kept = row.kept;
@@ -517,7 +524,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
             return Ok((Promotable::Reaped(Box::new(reaped)), kept));
         }
         (None, None, Some(_)) => {
-            let carriage = crate::content::act_payload(pool, &row.act_id)
+            let carriage = crate::content::act_payload(&mut *conn, &row.act_id)
                 .await?
                 .ok_or_else(|| corrupt("custodied pair missing from carriage"))?;
             let custodied = LandingWrite {
@@ -2020,14 +2027,19 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// row is the redaction's. Either way a late landing lands from the row,
 /// whole or reduced. Every other expired row is deleted: a write never
 /// sealed, sealed but never sent, a held approval never relayed, and an
-/// approved empty payload, which carries nothing a landing would need.
+/// approved empty payload, which carries nothing a landing would need. That
+/// last kind can go while its send is still open; nothing rests on the send
+/// being closed: the only write whose approval left that expires is one
+/// behind a dead dependency, which the host can never order, and the write
+/// expiring is already a stop of the server's re-send, whose pass deletes
+/// the approval bytes ([`stop_resending`]) — normally long before this
+/// reap, which comes `gc_after_epochs` epochs after the expiry.
 ///
-/// That last delete can take a row whose send is still open; nothing rests
-/// on the send being closed: the only write whose approval left that
-/// expires is one behind a dead dependency, which the host can never order,
-/// and the write expiring is already a stop of the server's re-send, whose
-/// pass deletes the approval bytes ([`stop_resending`]) — normally long
-/// before this reap, which comes `gc_after_epochs` epochs after the expiry.
+/// The delete waits for a removal by CoGra, which archives what an author
+/// signed before it takes it: the acts of a piece whose order is open
+/// ([`crate::content_removal`]) and every write of an account whose
+/// deletion CoGra claimed and has not finished stay until the run is over.
+/// No run waits for a row to be deleted, so none of them stays for good.
 ///
 /// The keeps and the delete are one transaction. The custody move locks
 /// each staged row `FOR UPDATE` before it writes carriage, the order a
@@ -2103,7 +2115,19 @@ pub async fn reap_expired_in(
          WHERE state = 'expired' AND expired_epoch + $2 <= $1
            AND kept_at IS NULL
            AND NOT ((approved_at IS NOT NULL OR approval_sends_open > 0)
-                    AND (payload IS NULL OR length(payload) > 0))",
+                    AND (payload IS NULL OR length(payload) > 0))
+           AND NOT EXISTS (
+               SELECT 1 FROM content_removals r
+               WHERE r.finished_at IS NULL AND r.author_id = staged_writes.actor_id
+                 AND r.node_id = staged_writes.target
+                 AND staged_writes.family =
+                     CASE r.kind WHEN 'post' THEN 'publish' ELSE 'review' END)
+           AND NOT EXISTS (
+               SELECT 1 FROM auth_account_deletions d
+               JOIN actors a ON a.id = d.user_id
+               WHERE d.user_id = staged_writes.actor_id
+                 AND d.cause IS NOT NULL AND d.executed_at IS NOT NULL
+                 AND a.handle <> 'redacted-user-' || a.id::text)",
         current_epoch,
         gc_after_epochs,
     )
