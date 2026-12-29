@@ -12,8 +12,9 @@
 //! account hold         <handle|id>   put it under a legal hold
 //! account release-hold <handle|id>   turn its legal hold into an ordinary freeze
 //! account unfreeze     <handle|id>   end whichever freeze stands
-//! account show         <handle|id>   what stands, every freeze it was under,
-//!                                    and its deletion
+//! account show         [id]          what stands, every freeze it was under,
+//!                                    and its deletion; without an id it asks
+//!                                    for the handle
 //! account delete       <handle|id> --cause <rules|legal>
 //!                                    delete a frozen account, for good
 //! ```
@@ -23,6 +24,10 @@
 //! an act that does not name it. `delete` says what it is about to do and
 //! reads the account's full handle from standard input before it does it;
 //! an input that ends, or gives no answer in time, deletes nothing.
+//!
+//! `show` takes no handle as an argument. A command line stays in the
+//! shell's history and the host's logs; an answer typed at a question does
+//! not.
 //!
 //! It never migrates, and refuses a database whose migrations are not the
 //! ones it carries.
@@ -38,8 +43,15 @@ use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
 
 const USAGE: &str =
-    "usage: account <freeze | hold | release-hold | unfreeze | show> <handle or account id>
+    "usage: account <freeze | hold | release-hold | unfreeze> <handle or account id>
+       account show [account id]
        account delete <handle or account id> --cause <rules | legal>";
+
+/// Why `show` refuses an argument that is no id. It does not print the
+/// argument back.
+const SHOW_ASKS: &str = "show takes no handle on the command line, which stays in the shell's \
+     history and the host's logs: run `account show` alone and type the handle when it asks, or \
+     give the account's id";
 
 /// Which account the operator names. A handle is at most 30 characters and
 /// has no hyphen, so none of them reads as an id.
@@ -47,6 +59,8 @@ const USAGE: &str =
 enum Named {
     Id(Uuid),
     Handle(String),
+    /// By the handle typed when the command asks.
+    Asked,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -72,13 +86,17 @@ fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<(Command, Nam
             (Command::Delete(cause), account)
         }
         ["delete", ..] => bail!("delete needs one account and its cause\n{USAGE}"),
+        ["show"] => return Ok((Command::Show, Named::Asked)),
+        ["show", account] => {
+            let id = account.parse().ok().context(SHOW_ASKS)?;
+            return Ok((Command::Show, Named::Id(id)));
+        }
         [command, account] => {
             let command = match *command {
                 "freeze" => Command::Act(Act::Freeze),
                 "hold" => Command::Act(Act::Hold),
                 "release-hold" => Command::Act(Act::ReleaseHold),
                 "unfreeze" => Command::Act(Act::Unfreeze),
-                "show" => Command::Show,
                 other => bail!("unknown command {other:?}\n{USAGE}"),
             };
             (command, account)
@@ -225,6 +243,15 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
     bail!("nothing changed: {line}")
 }
 
+/// The handle `show` was not given.
+async fn asked_handle() -> anyhow::Result<String> {
+    println!(
+        "Type the account's handle to show it, within {} minutes:",
+        ANSWER_WAIT.as_secs() / 60
+    );
+    Ok(plain(&answer(std::io::stdin(), ANSWER_WAIT).await?))
+}
+
 /// `.env` is read first, with the same precedence the server uses
 /// (main.rs); `DATABASE_URL` names the database the change lands in.
 /// Every answer ends with the confirmed deletion still running, if there
@@ -239,9 +266,10 @@ async fn main() -> anyhow::Result<()> {
 
     let pool = operator_cli::database().await?;
 
-    let account = match &named {
-        Named::Id(id) => store::actor_identity(&pool, *id).await?,
-        Named::Handle(handle) => store::actor_identity_by_handle(&pool, handle).await?,
+    let account = match named {
+        Named::Id(id) => store::actor_identity(&pool, id).await?,
+        Named::Handle(handle) => store::actor_identity_by_handle(&pool, &handle).await?,
+        Named::Asked => store::actor_identity_by_handle(&pool, &asked_handle().await?).await?,
     }
     .context("no such account")?;
     println!("{} ({})", account.handle, account.id);
@@ -301,7 +329,10 @@ mod tests {
     }
 
     /// The command and the account are both required, a handle may carry
-    /// its at-sign, and an id is told apart from a handle.
+    /// its at-sign, and an id is told apart from a handle. `show` alone
+    /// asks for the handle, and refuses one as an argument.
+    ///
+    /// The operator names an account by handle or id, and `show` takes no handle as an argument.
     /// ´claim:freeze:the-operator-names-an-account-by-handle-or-id´
     #[test]
     fn an_account_is_named_by_handle_or_id() {
@@ -315,10 +346,17 @@ mod tests {
             parsed(&["show", &id.to_string()]).expect("an id"),
             (Command::Show, Named::Id(id))
         );
+        assert_eq!(
+            parsed(&["show"]).expect("asks"),
+            (Command::Show, Named::Asked)
+        );
+        let refused = parsed(&["show", "Noa_1"]).expect_err("no handle");
+        assert!(!refused.to_string().contains("Noa"), "{refused}");
         for bad in [
             &["freeze"][..],
             &["thaw", "noa"],
             &["freeze", "noa", "mia"],
+            &["show", "noa", "mia"],
             &[],
         ] {
             assert!(parsed(bad).is_err(), "{bad:?}");

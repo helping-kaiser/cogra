@@ -461,7 +461,7 @@ cargo run -p api --bin account -- freeze <handle|id>        # an ordinary freeze
 cargo run -p api --bin account -- hold <handle|id>          # a legal hold, from either other state
 cargo run -p api --bin account -- release-hold <handle|id>  # the hold becomes an ordinary freeze
 cargo run -p api --bin account -- unfreeze <handle|id>      # ends whichever stands
-cargo run -p api --bin account -- show <handle|id>          # what stands, every earlier freeze, its deletion
+cargo run -p api --bin account -- show [id]                 # what stands, every earlier freeze, its deletion
 cargo run -p api --bin account -- delete <handle|id> --cause <rules|legal>  # a frozen account, for good
 ```
 
@@ -470,6 +470,12 @@ on an account that is not frozen change nothing and exit with an error;
 `release-hold` on an ordinary freeze answers `unchanged`. The output
 names the handle, the id, the states with their times, and a confirmed
 deletion's date if one is running.
+
+`show` without an id asks for the handle and reads it from standard input,
+so the handle is in no command line: that stays in the shell's history and
+the host's logs. A handle given as an argument is refused with a line that
+says this. In a container the question needs the input attached (`exec -i`);
+`show <id>` asks nothing.
 
 `delete` prints what it will do, that it cannot be undone, and that
 CoGra loses the holder's mail address with it, so anything they must be
