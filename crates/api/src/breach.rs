@@ -18,9 +18,17 @@ use sha1::{Digest, Sha1};
 #[derive(Debug, thiserror::Error)]
 pub enum BreachError {
     #[error("corpus request failed: {0}")]
-    Transport(#[from] reqwest::Error),
+    Transport(#[source] reqwest::Error),
     #[error("corpus answered {0}")]
     Status(reqwest::StatusCode),
+}
+
+/// The request's address ends in the hash prefix, and the caller logs this
+/// error, so the address is taken off where the error is made.
+impl From<reqwest::Error> for BreachError {
+    fn from(e: reqwest::Error) -> Self {
+        Self::Transport(e.without_url())
+    }
 }
 
 /// The lookup seam. True means the password appears in the corpus at
