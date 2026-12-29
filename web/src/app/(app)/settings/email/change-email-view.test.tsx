@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
+import { writeFromAnotherTab } from "@/test/another-tab";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { ApplicantEmailView } from "./applicant/applicant-email-view";
@@ -264,6 +265,84 @@ describe("ApplicantEmail", () => {
     press();
     expect(await screen.findByTestId("commit-fault")).toHaveTextContent("That didn't go through. Try again.");
     expect(emailInput()).toHaveValue("noor@fieldnotes.org");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+// SignOutConfirm.md:39, :41, :73-81: an act belongs to the account that pressed
+// it. Another tab signs a second account in while the request is out.
+describe("an email change asked for belongs to the account that pressed", () => {
+  type Answer = {
+    data: Record<string, unknown> | null;
+    errors?: { message: string; extensions: { code: string } }[];
+  };
+  const B = "acct-2";
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+  const refreshes = () =>
+    gqlLink.mutation("RefreshSession", ({ variables }) => {
+      const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+      return HttpResponse.json({
+        data: {
+          refreshSession: {
+            __typename: "AuthPayload",
+            auth: {
+              __typename: "AuthSession",
+              accessToken: `fresh-${id}`,
+              refreshToken: `refresh-${id}`,
+              user: { __typename: "User", id },
+            },
+            userErrors: [],
+          },
+        },
+      });
+    });
+
+  /** B signs in while the first sending is out; `refuse` turns its token down. */
+  function asBSignsIn(refuse: boolean) {
+    const sent = { count: 0 };
+    server.use(
+      refreshes(),
+      gqlLink.mutation("RequestEmailChange", () => {
+        sent.count += 1;
+        if (sent.count === 1) {
+          writeFromAnotherTab(B);
+          if (refuse) {
+            return HttpResponse.json<Answer>({
+              data: null,
+              errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }],
+            });
+          }
+        }
+        return HttpResponse.json<Answer>({
+          data: { requestEmailChange: { __typename: "RequestEmailChangePayload", ...OPENED } },
+        });
+      }),
+    );
+    return sent;
+  }
+
+  async function pressed(refuse: boolean) {
+    const sent = asBSignsIn(refuse);
+    const store = signedIn();
+    renderWithProviders(<ChangeEmailView />, { store });
+    fill("sol@ferreira.studio", "pw");
+    press();
+    await waitFor(() => expect(sent.count).toBeGreaterThan(0));
+    await settle();
+    expect(store.activeAccountId()).toBe(B);
+    return sent;
+  }
+
+  it("a_refused_token_is_never_asked_again_as_the_next_account", async () => {
+    const sent = await pressed(true);
+    expect(sent.count).toBe(1);
+    expect(screen.queryByTestId("commit-fault")).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a_success_arriving_under_the_next_account_moves_nothing", async () => {
+    await pressed(false);
     expect(push).not.toHaveBeenCalled();
   });
 });
