@@ -279,15 +279,26 @@ function AccountBackup({
     return () => standing.abort();
   }, [landed, session, account]);
 
+  /**
+   * A press on this page, for its account. The word that this one is active
+   * again can be lost, and the tab then still holds the other's token, which
+   * nothing here is sent with: the press takes the store's word for it.
+   */
+  const pressHere = () => {
+    const press = pressAs(session, guard, account);
+    if (press.mine()) session.hearSwitch();
+    return press;
+  };
+
   const onRetry = () => {
-    if (retrying || !pressAs(session, guard, account).still()) return;
+    if (retrying || !pressHere().still()) return;
     setRetrying(true);
     setAttempt((n) => n + 1);
   };
 
   const onCreate = async () => {
     if (busy) return;
-    const press = pressAs(session, guard, account);
+    const press = pressHere();
     setBusy(true);
     setFault(null);
     const result = await backup.enable().catch(broken);
@@ -314,7 +325,7 @@ function AccountBackup({
       setFieldLine({ kind: "length", text: CODE_LENGTH });
       return;
     }
-    const press = pressAs(session, guard, account);
+    const press = pressHere();
     setBusy(true);
     const result = await backup.rekey(current).catch(broken);
     await given(result.kind === "prepared" ? press.mine : press.still, () => {
@@ -356,7 +367,7 @@ function AccountBackup({
         testId="settings_backup_code"
         code={newCode.code}
         onConfirmed={async () => {
-          const press = pressAs(session, guard, account);
+          const press = pressHere();
           // The upload is THIS press (SettingsBackup.md:31): until it is
           // answered, the old backup and the seed stand as they were.
           const uploaded = await newCode.upload();
