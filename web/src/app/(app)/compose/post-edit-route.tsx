@@ -278,8 +278,11 @@ export function PostEditRoute({
   const keyOnDevice = useKeyOnDevice(store);
 
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
-  // The post whose read has answered its opener; until then it is asked again.
+  // The post whose read has answered; until then it is asked again, one read at
+  // a time: Apollo answers a query like one still out with that one's answer
+  // (`queryDeduplication`), which may be another account's.
   const answeredFor = useRef<string | null>(null);
+  const reading = useRef(false);
   const [readAgain, setReadAgain] = useState(0);
   const [state, dispatch] = useReducer(reducer, null);
   const [busy, setBusy] = useState(false);
@@ -364,7 +367,10 @@ export function PostEditRoute({
   const started = useRef(new Set<string>());
 
   useEffect(() => {
-    if (answeredFor.current === postId || !openersTurn()) return;
+    // A session that ended reads on as the visitor the tab then is.
+    if (tokenStore.activeAccountId() !== null && !openersTurn()) return;
+    if (answeredFor.current === postId || reading.current) return;
+    reading.current = true;
     let cancelled = false;
     const hold = holdAccount();
     // The backing is read beside the post and the edit opens once both have
@@ -379,8 +385,8 @@ export function PostEditRoute({
     ]).then(([outcome, backing]) => {
       const theirs = hold.still();
       hold.release();
-      if (cancelled) return;
-      if (!theirs) {
+      reading.current = false;
+      if (cancelled || !theirs) {
         setReadAgain((times) => times + 1);
         return;
       }
