@@ -265,19 +265,20 @@ function AccountBackup({
   }, [client, guard, session, account, attempt]);
 
   // What the page that pressed would have done, had it still stood. A code
-  // shown or being made here is not torn away for it: custody alone is read
-  // again, since the seed went as the upload landed.
+  // shown here is not torn away for it: custody alone is read again, since the
+  // seed went as the upload landed. A press still out can end in a code or in
+  // none, so the word waits for its answer.
   const takeLanded = useEffectEvent(() => {
     onTaken();
-    if (newCode !== null || busy) void readCustody();
+    if (newCode !== null) void readCustody();
     else router.push(BACKED_UP);
   });
   useEffect(() => {
-    if (!landed) return;
+    if (!landed || busy) return;
     const standing = new AbortController();
     void onceThere(session, standing.signal, () => session.activeAccountId() === account, () => takeLanded());
     return () => standing.abort();
-  }, [landed, session, account]);
+  }, [landed, busy, session, account]);
 
   /**
    * A press on this page, for its account. The word that this one is active
