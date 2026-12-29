@@ -39,7 +39,7 @@ export function AccountPreferencesSync() {
     // read answers; nothing of the previous account's choice carries over.
     setAccountFilterLevel(null);
     if (phase !== "signedIn") {
-      settleReaderState(null);
+      settleReaderState(null, null);
       return;
     }
     unsettleReaderState();
@@ -48,12 +48,12 @@ export function AccountPreferencesSync() {
     void guard.run(() => fetchMe(client)).then((outcome) => {
       if (cancelled) return;
       if (outcome.kind !== "success") {
-        settleReaderState(null);
+        settleReaderState(null, account);
         return;
       }
       setAccountFilterLevel(outcome.value.preferences?.contentFilteringSeverityLevel ?? null);
-      settleReaderState(outcome.value.accountState ?? null);
-      watching = watchFresherReads(client, outcome.value.id, outcome.value.accountState ?? null);
+      settleReaderState(outcome.value.accountState ?? null, account);
+      watching = watchFresherReads(client, outcome.value.id, outcome.value.accountState ?? null, account);
     });
     return () => {
       cancelled = true;
@@ -82,6 +82,7 @@ function watchFresherReads(
   client: ApolloClient,
   account: string,
   answered: ReaderAccountState | null,
+  settledFor: string | null,
 ): { unsubscribe(): void } {
   let seen = answered;
   return client
@@ -92,7 +93,7 @@ function watchFresherReads(
         const state = result.data.accountState ?? null;
         if (state === seen) return;
         seen = state;
-        settleReaderState(state);
+        settleReaderState(state, settledFor);
       },
     });
 }

@@ -83,11 +83,11 @@ describe("ComposeRoute while another account is active", () => {
   const heard = (account: string, state: "MEMBER" | "APPLICANT") => {
     switchInAnotherTab(account);
     act(() => unsettleReaderState());
-    act(() => settleReaderState(state));
+    act(() => settleReaderState(state, account));
   };
   beforeEach(() => {
     tokenStore.save({ accessToken: "access-a", refreshToken: "refresh-a", accountId: "acct-a" });
-    settleReaderState("MEMBER");
+    settleReaderState("MEMBER", "acct-a");
   });
 
   it("an_edit_stands_through_the_reading_of_every_account_that_becomes_active", () => {
@@ -97,11 +97,11 @@ describe("ComposeRoute while another account is active", () => {
     switchInAnotherTab("acct-b");
     act(() => unsettleReaderState());
     expect(screen.getByTestId("stub-edit")).toBe(edit);
-    act(() => settleReaderState("MEMBER"));
+    act(() => settleReaderState("MEMBER", "acct-b"));
     switchInAnotherTab("acct-a");
     act(() => unsettleReaderState());
     expect(screen.getByTestId("stub-edit")).toBe(edit);
-    act(() => settleReaderState("MEMBER"));
+    act(() => settleReaderState("MEMBER", "acct-a"));
     expect(screen.getByTestId("stub-edit")).toBe(edit);
   });
 

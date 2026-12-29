@@ -11,9 +11,10 @@
 // THE DOOR IS THE ACCOUNT'S IT OPENED FOR. Another tab's change of account is
 // read anew by every tab, and is this tab's only once its reader comes back to
 // it (SignOutConfirm.md:75, :77): an edit that stands is not taken down for the
-// reading, since it keeps no draft to come back from, and another account's
-// answer moves nothing and is told to nobody. The wizard does go: what was
-// written stands in its own account's draft.
+// reading, since it keeps no draft to come back from. An answer counts only
+// where it was settled for the opener; another account's moves nothing and is
+// told to nobody, and still stands as the opener comes back, until its own is
+// read. The wizard does go: what was written stands in its own account's draft.
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -43,13 +44,13 @@ export function ComposeRoute({
   // changes"), so nothing is drawn in between.
   const [opener, setOpener] = useState<string | null>(null);
   if (opener === null && active !== null) setOpener(active);
-  const another = opener !== null && active !== opener;
-  const applicant = reader.accountState === "APPLICANT" && !another;
+  const read = reader.settled && reader.account === opener && active === opener;
+  const applicant = read && reader.accountState === "APPLICANT";
   // `?reference=` prefills a citation on a NEW post, so it stays with the
   // wizard; only `?post=` names an existing post to edit.
   const post = params.get("post");
   const [editing, setEditing] = useState<string | null>(null);
-  const edits = post !== null && !applicant && (editing === post || (reader.settled && !another)) ? post : null;
+  const edits = post !== null && !applicant && (editing === post || read) ? post : null;
   if (editing !== edits) setEditing(edits);
 
   useEffect(() => {
@@ -65,6 +66,6 @@ export function ComposeRoute({
       <PostEditRoute postId={edits} from={params.get("from")} resume={params.get("resume") === "1"} store={store} />
     );
   }
-  if (post !== null || !reader.settled || reader.accountState === "APPLICANT") return null;
+  if (post !== null || !read || applicant) return null;
   return <ComposeWizard store={store} />;
 }

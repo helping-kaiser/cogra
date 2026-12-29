@@ -22,6 +22,11 @@
 // answer settles with no state, and the doors then stand open: what an
 // applicant's post meets past them is the server's answer to `preparePost`
 // (auth.md "Account states").
+//
+// IT SAYS WHOSE IT IS. The active account changes a moment before the new one
+// is read, so for that moment the state is still the last one's. A page that
+// stands for one account counts it only where it was settled for that account
+// (`compose-route.tsx`).
 
 import { useSyncExternalStore } from "react";
 
@@ -33,6 +38,8 @@ export type ReaderState = {
   readonly settled: boolean;
   /** What it answered; null while unsettled, signed out, or unanswered. */
   readonly accountState: ReaderAccountState | null;
+  /** The account it was settled for; null while unsettled or signed out. */
+  readonly account: string | null;
 };
 
 /** The applicant family's `once you're in` for every door into the post composer. */
@@ -44,13 +51,18 @@ export const OPINION_LOCKED = "You can give your opinion once you're in.";
 /** And for every door into the comment composer (ReplyEntry.md:25, ProfileComments.md:35). */
 export const COMMENT_LOCKED = "You can comment once you're in.";
 
-const UNSETTLED: ReaderState = { settled: false, accountState: null };
+const UNSETTLED: ReaderState = { settled: false, accountState: null, account: null };
 
 let current: ReaderState = UNSETTLED;
 const listeners = new Set<() => void>();
 
 function publish(next: ReaderState): void {
-  if (current.settled === next.settled && current.accountState === next.accountState) return;
+  if (
+    current.settled === next.settled &&
+    current.accountState === next.accountState &&
+    current.account === next.account
+  )
+    return;
   current = next;
   for (const listener of listeners) listener();
 }
@@ -67,9 +79,16 @@ export function unsettleReaderState(): void {
   publish(UNSETTLED);
 }
 
-/** The session's account read answered `state` — or null: signed out, or unanswered. */
-export function settleReaderState(state: ReaderAccountState | null): void {
-  publish({ settled: true, accountState: state });
+/**
+ * The session's account read answered `state` — or null: signed out, or
+ * unanswered. `account` is the one it was read for; without it the state is
+ * of the account it already was of, as the landing is.
+ */
+export function settleReaderState(
+  state: ReaderAccountState | null,
+  account: string | null = current.account,
+): void {
+  publish({ settled: true, accountState: state, account });
 }
 
 /** The reader's state now, outside React. */
