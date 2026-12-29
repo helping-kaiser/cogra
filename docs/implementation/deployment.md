@@ -235,7 +235,7 @@ table alone. The rules:
 
 | Image | Built from | Contents |
 |---|---|---|
-| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release`, `account` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
+| `cogra-api` | [`deploy/Containerfile.api`](../../deploy/Containerfile.api) | `api`, `bootstrap`, `release`, `account`, `content` on Ubuntu 24.04 with its `ffmpeg` and `ca-certificates`; the migrations directory, read only; user `cogra` (10001) |
 | `cogra-web` | [`deploy/Containerfile.web`](../../deploy/Containerfile.web) | the `next build` output and production dependencies on Node 24.18.0 (`web/.nvmrc`); user `node` |
 | `cogra-ranker` | [`crates/ranker-server/Containerfile`](../../crates/ranker-server/Containerfile) | `cogra-ranker` on Debian slim; user `ranker` |
 
