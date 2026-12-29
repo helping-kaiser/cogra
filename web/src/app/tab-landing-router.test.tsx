@@ -229,6 +229,24 @@ describe("a landing discarded without a change of address", () => {
 });
 
 describe("a sign-out this tab heard, and a sign-in it has not", () => {
+  // One event is all a return or a key gives; a pointer's press is several, and
+  // the later ones would hide that the first did nothing.
+  it.each<readonly [string, () => unknown]>([
+    ["the tab's return", comesBack],
+    ["the first event of a press", () => fireEvent.pointerDown(screen.getByTestId("act"))],
+    ["a key", () => fireEvent.keyDown(screen.getByTestId("field"), { key: "Enter" })],
+  ])("%s_alone_lands_the_tab", async (_what, happens) => {
+    open("/posts/p1");
+    await screen.findByTestId("field");
+    await settle();
+    signOutInAnotherTab();
+    writeFromAnotherTab(B);
+    happens();
+    blank();
+    await landsOnTheFeed();
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
   it("one_press_lands_the_tab_and_acts_for_nobody", async () => {
     open("/posts/p1");
     fireEvent.change(await screen.findByTestId("field"), { target: { value: "typed" } });
