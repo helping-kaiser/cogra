@@ -19,11 +19,12 @@
 #      instance's own address: health, then release posture.
 #
 # Migrations are forward-only: rolling back across one is a restore of the
-# pre-deploy pair (--restore), never a down-migration. restore.sh then
-# makes the stop of step 2 itself, once the pair's database has loaded
-# beside the live one. The release-registry
-# row is published by hand after this, once the new web build serves
-# (deployment.md "Release publish").
+# pre-deploy pair (--restore), never a down-migration. That form restores
+# and ends there, with the instance stopped and no image switched: the
+# operator checks what happened since the snapshot, then starts HASH with
+# the same command without --restore, which restore.sh prints.
+# The release-registry row is published by hand after a deploy, once the
+# new web build serves (deployment.md "Release publish").
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -45,6 +46,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$hash" ] || usage
 if [ -n "$restore_snapshot" ] && [ "$rollback" = no ]; then usage; fi
+if [ "$rollback" = no ] && instance_held; then
+  die "$COGRA_INSTANCE was restored and waits for its check: start it first with deploy.sh --rollback-to <commit>, the line the restore printed, then deploy. No such line, because the restore was cut off: run the same restore again (deployment.md \"Rollback\")"
+fi
 mkdir -p "$COGRA_STATE"
 total_start=$SECONDS
 
@@ -128,19 +132,17 @@ fi
 # From the stop on (armed before it, so a stop that fails part way is
 # covered) a failure leaves the instance stopped. Before the switch of
 # tags nothing has changed, so the instance starts again on what it ran;
-# a restore that fails names itself what it left; after one that succeeded
-# the instance stays stopped on the restored data; after the switch,
-# the way back is a rollback, printed in full.
+# a restore names itself what it left; after the switch, the way back is a
+# rollback, printed in full.
 switched=no
-restored=no
 snapshot=
 on_exit() {
   local rc=$?
   [ "$rc" -eq 0 ] && return
-  if [ -n "$restore_snapshot" ] && [ "$restored" = no ] && [ "$switched" = no ]; then
-    log "the restore of $restore_snapshot failed and nothing was switched to $hash; restore.sh says above what it left and what to do"
-  elif [ "$restored" = yes ] && [ "$switched" = no ]; then
-    log "the data is restored from $restore_snapshot, but the switch to $hash did not happen; $COGRA_INSTANCE stays stopped: finish with $COGRA_LIB/deploy.sh --rollback-to $hash (without --restore)"
+  if [ -n "$restore_snapshot" ]; then
+    log "the rollback to $hash did not finish and nothing was switched to it; restore.sh says above what it left and what to do"
+  elif instance_held; then
+    log "the start on $hash failed; $COGRA_INSTANCE stays stopped on its restored data: fix the cause and run the same command again"
   elif [ "$switched" = no ]; then
     log "the deploy failed before the switch to $hash: starting $COGRA_INSTANCE again on its previous images"
     systemctl start "$(unit api)" "$(unit ranker)" "$(unit web)" "$(unit proxy)" \
@@ -170,9 +172,9 @@ if [ "$backup" = yes ]; then
 elif [ "$rollback" = no ]; then
   printf '%s deploy %s previous=%s snapshot=NONE(--no-backup)\n' "$(now)" "$hash" "${previous:-none}" >>"$COGRA_STATE/deploys.log"
 elif [ -n "$restore_snapshot" ]; then
-  timed "restore of $restore_snapshot" "$COGRA_LIB/restore.sh" production "$restore_snapshot" --overwrite-production
-  restored=yes
+  "$COGRA_LIB/restore.sh" production "$restore_snapshot" --overwrite-production "$hash"
   printf '%s rollback %s restored=%s\n' "$(now)" "$hash" "$restore_snapshot" >>"$COGRA_STATE/deploys.log"
+  exit 0
 else
   printf '%s rollback %s\n' "$(now)" "$hash" >>"$COGRA_STATE/deploys.log"
 fi
@@ -182,6 +184,9 @@ for c in "${components[@]}"; do
   podman tag "localhost/cogra-$c:$hash" "$(deployed_image "$c")"
 done
 
+# After a restore the units are held (lib.sh hold_instance); this command
+# is the operator's start.
+if instance_held; then release_instance; fi
 # Notify=healthy: the start returns once the API is healthy, migrations
 # included.
 timed "api start (migrations)" systemctl start "$(unit api)"
