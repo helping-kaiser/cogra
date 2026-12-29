@@ -123,6 +123,8 @@ beforeEach(async () => {
 });
 
 type Opened = {
+  /** A tab that has just loaded: the session stands, its access token still to be had. */
+  loading?: boolean;
   own?: WizardState | null;
   signer?: Partial<WriteSigner>;
   identity?: ReturnType<typeof fakeIdentityStore>;
@@ -132,14 +134,16 @@ type Opened = {
 
 /** The wizard as A opens it. */
 async function openWizard({
+  loading = false,
   own = null,
   signer = {},
   identity = fakeIdentityStore({ keyOnDevice: true }),
   drafts = (real) => real,
   seals = (real) => real,
 }: Opened = {}) {
-  const store = createTokenStore();
-  store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
+  const signedIn = createTokenStore();
+  signedIn.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
+  const store = loading ? createTokenStore() : signedIn;
   if (own !== null) await slotOf(A).save(own);
   const activeAccountId = () => store.activeAccountId();
   renderWithProviders(
@@ -706,13 +710,14 @@ describe("what the composer asks of itself goes out as the account it opened for
   it("the next account's default license is not taken for this one's", async () => {
     const askedAs: (string | null)[] = [];
     server.use(
+      // The account changes while this tab's first refresh is out.
+      gqlLink.mutation("RefreshSession", ({ variables }) => {
+        if ((variables.input as { refreshToken: string }).refreshToken === `refresh-${A}`) writeFromAnotherTab(B);
+      }),
       gqlLink.query("DefaultLicense", ({ request }) => {
         const as = accountOf(request);
         askedAs.push(as);
-        if (as === A) {
-          writeFromAnotherTab(B);
-          return refusedToken();
-        }
+        if (as === null) return refusedToken();
         return HttpResponse.json({
           data: {
             me: {
@@ -727,7 +732,7 @@ describe("what the composer asks of itself goes out as the account it opened for
         });
       }),
     );
-    await openWizard();
+    await openWizard({ loading: true });
     const next = byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next");
     fireEvent.click(await screen.findByTestId("wizard-to-words"));
     fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Three weekends." } });
@@ -737,35 +742,33 @@ describe("what the composer asks of itself goes out as the account it opened for
     const row = (await screen.findByTestId("wizard-open-license")).parentElement!;
     await settle(250);
     expect(row).toHaveTextContent("Public domain");
-    expect(askedAs).toEqual([A]);
+    expect(askedAs).toEqual([]);
   });
 
   it("the next account's published post is not named as this one's", async () => {
     const askedAs: (string | null)[] = [];
     server.use(
       gqlLink.query("OwnPublishedPlacement", ({ request }) => {
-        const as = accountOf(request);
-        askedAs.push(as);
-        if (as === A) {
-          writeFromAnotherTab(B);
-          return refusedToken();
-        }
+        askedAs.push(accountOf(request));
         return HttpResponse.json({
           data: { ownPublishedPlacement: { __typename: "Post", id: "p-theirs", createdAt: "2026-09-12T10:00:00Z" } },
         });
       }),
     );
-    await atDetails(
-      withMedia("picture", {
+    await openWizard({
+      own: withMedia("picture", {
         kind: "done",
         mediaId: "m-held",
         media: { digest: SENT_DIGEST, uploadDigest: SENT_DIGEST, mime: "image/webp" },
       }),
-    );
-    await waitFor(() => expect(askedAs[0]).toBe(A));
+    });
+    const taken = await screen.findByTestId("wizard-draft-continue");
+    switchInAnotherTab(B);
+    fireEvent.click(taken);
+    await screen.findByTestId(byNode("composeDetails.title.input"));
     await settle(250);
     expect(screen.queryByTestId("composeDetails.published")).not.toBeInTheDocument();
-    expect(askedAs).toEqual([A]);
+    expect(askedAs).toEqual([]);
   });
 });
 
