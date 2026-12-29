@@ -107,11 +107,18 @@ SQL
 # What holders did is found by comparing the two databases: the API sweeps a
 # cancelled request away after a week, an applicant's own deletion leaves no
 # row at all, and what matters is what the restored database does not know.
-# So a holder's act that is done again after the start leaves the list.
+# So a holder's act that is done again after the start leaves the list, and
+# so does a freeze or hold ended again: the two lists of those name the
+# freezes that stand in the restored database and are over in the replaced
+# one. Where another freeze followed, the lists of what was set name it;
+# those leave out every freeze the restored database knows.
 KINDS=(
   "accounts CoGra deleted"
   "posts and comments CoGra removed"
   "legal holds set"
+  "ordinary freezes set"
+  "ordinary freezes ended"
+  "legal holds lifted"
   "deletion requests cancelled"
   "accounts deleted at their holder's request"
   "deletion requests holders made or confirmed, not carried out yet"
@@ -150,7 +157,14 @@ changes() {
       log "WARNING: $db was made after the snapshot ${note#* } (its dump began $since): it does not know what happened since, and nobody can tell from here. Go by the operator's own record, not by the list from it (deployment.md \"Rollback\")"
     fi
     if [ -z "$since" ] || ! restored=$(db_admin "$live" <<'SQL'
+SELECT to_regclass('auth_account_freezes') IS NOT NULL AS has_freezes
+\gset
+\set freezes '''{}''::jsonb'
+\if :has_freezes
+\set freezes '(SELECT coalesce(jsonb_object_agg(id, ended_at IS NULL), ''{}'') FROM auth_account_freezes)'
+\endif
 SELECT jsonb_build_object(
+  'freezes', :freezes,
   'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'user_id', user_id, 'scheduled_for', scheduled_for,
                  'content', include_content, 'confirmed', confirmed_at IS NOT NULL,
                  'open', cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL)), '[]')
@@ -189,15 +203,31 @@ SELECT format('1 %s %s, cause %s, case %s, %s', kind, content_id, cause, case_nu
  WHERE ordered_at >= :'from_then' ORDER BY ordered_at;
 \endif
 \if :has_freezes
-SELECT format('2 account %s, %s%s', user_id, date_trunc('second', began_at), ', ended ' || date_trunc('second', ended_at))
-  FROM auth_account_freezes
- WHERE kind = 'hold' AND began_at >= :'from_then' ORDER BY began_at;
+SELECT format('2 account %s, %s%s', f.user_id, date_trunc('second', f.began_at), ', ended ' || date_trunc('second', f.ended_at))
+  FROM restored, auth_account_freezes f
+ WHERE f.kind = 'hold' AND f.began_at >= :'from_then' AND NOT j -> 'freezes' ? f.id::text ORDER BY f.began_at;
+-- Not the ordinary freeze that a hold from before the snapshot became: the
+-- lifted holds name it, and `release-hold` is what makes it again.
+SELECT format('3 account %s, %s%s', f.user_id, date_trunc('second', f.began_at), ', ended ' || date_trunc('second', f.ended_at))
+  FROM restored, auth_account_freezes f
+ WHERE f.kind = 'ordinary' AND f.began_at >= :'from_then' AND NOT j -> 'freezes' ? f.id::text
+   AND NOT EXISTS (SELECT FROM auth_account_freezes h WHERE h.user_id = f.user_id AND h.kind = 'hold'
+                      AND h.ended_at = f.began_at AND j -> 'freezes' ? h.id::text) ORDER BY f.began_at;
+SELECT format('4 account %s, %s', f.user_id, date_trunc('second', f.ended_at))
+  FROM restored JOIN auth_account_freezes f ON j -> 'freezes' -> f.id::text = 'true'
+ WHERE f.kind = 'ordinary' AND f.ended_at IS NOT NULL
+   AND NOT EXISTS (SELECT FROM auth_account_freezes s WHERE s.user_id = f.user_id AND s.ended_at IS NULL) ORDER BY f.ended_at;
+SELECT format('5 account %s, %s, %s', f.user_id, date_trunc('second', f.ended_at),
+              CASE WHEN s.kind IS NULL THEN 'not frozen any more' ELSE 'under an ordinary freeze instead' END)
+  FROM restored JOIN auth_account_freezes f ON j -> 'freezes' -> f.id::text = 'true'
+  LEFT JOIN auth_account_freezes s ON s.user_id = f.user_id AND s.ended_at IS NULL
+ WHERE f.kind = 'hold' AND f.ended_at IS NOT NULL AND s.kind IS DISTINCT FROM 'hold' ORDER BY f.ended_at;
 \endif
-SELECT format('3 account %s, in the snapshot it is due %s', r.user_id, date_trunc('second', r.scheduled_for))
+SELECT format('6 account %s, in the snapshot it is due %s', r.user_id, date_trunc('second', r.scheduled_for))
   FROM request r LEFT JOIN auth_account_deletions d ON d.id = r.id
  WHERE r.open AND r.confirmed
    AND (d.id IS NULL OR d.cancelled_at IS NOT NULL OR d.superseded_at IS NOT NULL) ORDER BY r.scheduled_for;
-SELECT format('4 %s, %s, %s; %s', d.user_id, date_trunc('second', d.executed_at),
+SELECT format('7 %s, %s, %s; %s', d.user_id, date_trunc('second', d.executed_at),
               CASE WHEN d.include_content THEN 'with its posts and comments' ELSE 'without its posts and comments' END,
               CASE WHEN r.confirmed IS NOT TRUE THEN 'the restored database does not know that it was confirmed'
                    WHEN d.include_content AND NOT r.content THEN 'the restored database knows it, and not that the posts and comments go too'
@@ -205,11 +235,11 @@ SELECT format('4 %s, %s, %s; %s', d.user_id, date_trunc('second', d.executed_at)
   FROM auth_account_deletions d LEFT JOIN request r ON r.id = d.id
  WHERE :by_holder AND d.executed_at >= :'from_then'
    AND (r.open IS NOT FALSE OR (d.include_content AND NOT r.content)) ORDER BY d.executed_at;
-SELECT format('4 %s, an applicant, deleted at once%s', a.id,
+SELECT format('7 %s, an applicant, deleted at once%s', a.id,
               CASE WHEN NOT a.verified THEN '; its mail address was never verified, so the clean-up may have deleted it' END)
   FROM restored, jsonb_to_recordset(j -> 'applicants') AS a(id uuid, verified bool)
  WHERE NOT EXISTS (SELECT FROM actors WHERE actors.id = a.id) ORDER BY a.id;
-SELECT format('5 account %s, %s, %s; the restored database %s', d.user_id,
+SELECT format('8 account %s, %s, %s; the restored database %s', d.user_id,
               CASE WHEN d.confirmed_at IS NULL THEN format('requested %s, not confirmed, its link open until %s',
                                                            date_trunc('second', d.requested_at), date_trunc('second', d.token_expires_at))
                    ELSE format('confirmed %s, due %s', date_trunc('second', d.confirmed_at), date_trunc('second', d.scheduled_for)) END,
@@ -241,7 +271,7 @@ WITH version AS (
      AND NOT EXISTS (SELECT FROM restored WHERE j -> 'removed' ? (v.kind || v.version_id))
    GROUP BY v.kind, v.id
 )
-SELECT format('6 %s %s%s, %s', r.kind, r.id,
+SELECT format('9 %s %s%s, %s', r.kind, r.id,
               CASE WHEN head.redaction_reason IS NULL THEN ', an earlier version only' END,
               date_trunc('second', CASE WHEN head.redaction_reason IS NULL THEN r.reduced_at ELSE head.created_at END))
   FROM removed r

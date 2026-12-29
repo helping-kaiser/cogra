@@ -912,6 +912,15 @@ What CoGra did, and what a holder cancelled:
 - an account put under a legal hold since gets its hold back before the
   start: under a hold no due request is carried out
   ([auth.md](auth.md#a-frozen-account));
+- an account put under an ordinary freeze since is frozen again before
+  the start: otherwise its holder can write from then on;
+- an account whose ordinary freeze ended since is frozen again until
+  `account unfreeze <id>` ends the freeze after the start;
+- an account whose legal hold was lifted since is under it again, and
+  nothing of it is deleted. After the start, `account release-hold <id>`
+  where the list says that it is under an ordinary freeze instead,
+  `account unfreeze <id>` where it is not frozen any more;
+- a hold or freeze whose line says `ended` needs nothing;
 - a deletion request its holder cancelled since is cancelled again before
   the start, in the restored database;
 - an account CoGra deleted and a piece CoGra removed since are there
@@ -941,7 +950,8 @@ CoGra, so neither is used for it.
 
 The API's container is not there to run a command in while the instance
 is stopped, so the hold is set from a container of its own, from the
-image whose migrations are the restored database's. No command cancels
+image whose migrations are the restored database's; for an ordinary
+freeze the act is `freeze` instead of `hold`. No command cancels
 a request for its holder; the statement is the one the API runs, and
 answers `UPDATE 1`:
 
