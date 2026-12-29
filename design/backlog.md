@@ -5150,7 +5150,7 @@ Round 15 (readme §13) drew PR-101: the authoring pad one axis again
 all eight of its questions on 2026-10-16 — the pick is the edge (no set
 semantics, so nothing is out of reach), `Walk it all back` as a greyable
 row instead of the edit's dialog, `Your backing` for the authoring row,
-🤷 at exactly `0.00`, the face's help text blessed, the docs given the
+🤔 at exactly `0.00` (jakob 2026-10-20), the face's help text blessed, the docs given the
 edit's pick, and the scope below. The record is the round's readme
 section. What is left is banked, not open:
 
@@ -5233,7 +5233,7 @@ copy (2026-10-20, round 18): *Faults by code* gains its vehicle and
 sentence when 143 is re-opened, drafted then against the boards that
 carry staged media — not invented now.
 
-### 146 · Sweep the "?" texts and helper lines for the expected · *design* · **filed 2026-10-20**
+### 146 · Sweep the "?" texts and helper lines for the expected · *design* · **filed 2026-10-20** · **closed 2026-12-29**
 
 jakob's hard rule (2026-10-20, copy-voice's *Explain only what is new*):
 a "?" text or a helper line explains new, novel, un-learned behavior,
@@ -5244,6 +5244,9 @@ pads' help lines and every helper, caption and note line on the boards;
 list each sentence that tells a reader what they already expect, with a
 proposed cut, for jakob to rule. It rides his flagged pass that removes
 words from crowded screens.
+Closed 2026-12-29: every board on the four canvases was read in every setting, jakob ruled the digest on
+2026-11-11 and 2026-11-12, and rounds 42 to 44 executed it (readme §13, *Round 42, the removable text goes*);
+its leftovers 192, 193 and 194 are closed.
 
 ### 147 · Type sites that set part of a role · *system* · **filed 2026-10-28** · **closed 2026-11-10**
 
@@ -7193,7 +7196,7 @@ copy: a `load` chip on both boards with `more`, the row at the chronicle's foot 
 the first page's fault needs a noun from jakob (462.1).
 Round 72 drew the first page (jakob 2026-11-30, 10: `this activity`) as `Profile`'s and
 `ProfileOther`'s `load` chip, `profile.chronicle.loading` and `.moreFault`; the next page stays open.
-### 312 · `TagPage`'s middle sample name draws the fit rule's 390 result as fixed numbers · *system* · **filed 2026-11-25**
+### 312 · `TagPage`'s middle sample name draws the fit rule's 390 result as fixed numbers · *system* · **filed 2026-11-25** · **closed 2026-12-29**
 
 Round 69, item 5 (impl seam 471.4). The `name` chip's `middle` draws the heading at `17px` on `22px`
 (`tagHeadingSize`, `tagHeadingLineHeight` in `TagPage`'s `VALS`): the fit rule's result at 390 wide,
@@ -7202,6 +7205,7 @@ written as numbers. The board cannot show the rule's result at 360 (16 px on 20)
 sidecar's fit rule (`TagPage.md`, `tagPage.name`: the largest whole pixel from 22 down that holds two
 lines, never below 12, leading round(size × 28 / 22)) is the law; the drawn numbers are a 390 sample.
 No change now.
+Closed 2026-12-29: the fit rule is the law (`TagPage.md`, `tagPage.name`), the drawn numbers its result at 390.
 ### 313 · The reel's `That didn't sign.` over a bright frame · *design* · **filed 2026-11-30** · **closed 2026-12-03**
 
 Round 70, item 1's sweep (the research's section A, row 3). On `Reel` the unsigned stance line draws
@@ -7308,7 +7312,7 @@ stage around it is the stream's black. jakob's idea for later: in place of the b
 answers the clip, as the large video apps draw beside short content. Not drawn; the MVP keeps the
 black.
 
-### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30** · **ruled 2026-12-03**
+### 322 · A 4:5 clip on the stream has no sample · *design* · **filed 2026-11-30** · **ruled 2026-12-03** · **closed 2026-12-29**
 
 Round 73, item 1. `Reel`'s `shape` chip draws `portrait` (the lakeside, 720 × 1280) and `square` (the
 grapes clip's frame, 640 × 640). The tree's sample clips are those two and the canoe (landscape, not
@@ -7319,6 +7323,7 @@ clip; (b) a new 4:5 picture from `assets/photos/` (`05-portrait-4x5.jpg`), the C
 holding 86 of its 200 files; (c) leave it undrawn, the square showing the same fit. Recommendation (a), no new
 file. His call.
 Ruled by jakob 2026-12-03, question 21 (a): the existing comment picture. Drawn in round 83.
+Closed 2026-12-29: `Reel`'s `shape` draws `four-five` on the comment picture.
 
 ### 323 · The reader's own profile reached from the stream's rail · *design* · **filed 2026-11-30** · **ruled 2026-12-03** · **closed 2026-12-04**
 
@@ -7521,7 +7526,7 @@ under the heading; (c) a silent retry. A no-answer reading needs words too. For 
 Ruled by jakob 2026-12-03, question 59 (a) (`Verified.md`, `VerifiedApp.md`, round 81). Drawn in round 82. The no-answer reading's words are 366.
 Closed by round 82: `Verified`'s and `VerifiedApp`'s `link` = `limited`; the no-answer reading (`fault`) draws 366's option (a), blessed by jakob 2026-12-03.
 
-### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 340 · A session's `Revoke` names no host for its fault · *design* · **filed 2026-12-02** · **ruled 2026-12-03** · **closed 2026-12-29**
 
 Round 78, item 1 (audit B7). `Settings.md`'s `Revoke` and `Sign out everywhere else` say "the network error
 answers" and name no place; an answered refusal (INTERNAL) has neither words nor place. Options: (a) the
@@ -7529,6 +7534,8 @@ card form of `Invites`' `Revoke`, `That didn't go through.` with `Retry` at the 
 snackbar `That didn't send. Try again.`; (c) the in-place line above the group. For jakob.
 Ruled by jakob 2026-12-03, question 60 (a) for `Revoke` (`Settings.md`, round 81). Drawn in round 82. `Sign out everywhere else` still names no place: it has no row of its own, so where its line stands waits for the drawing round to propose.
 Round 82 draws `Revoke`'s line (`Settings`' `session` = `failed`).
+Closed 2026-12-29: `Sign out everywhere else` has its place, the line last on `settings.sessions.elsewhere` with
+`Retry` at its end (`Settings.md`; jakob 2026-12-11, 2026-12-15).
 
 ### 341 · An applicant's immediate deletion refused because the approval funded meanwhile · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7664,7 +7671,7 @@ Ruled by jakob 2026-12-03, question 73 (a): the switch is retired, its rows leav
 Closed by round 84: the row leaves `Settings` and every board drawn over the page (`settings.writing.confirm*`, 30
 board-paths), `Settings.md`, copy-voice and both clients.
 
-### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02** · **ruled 2026-12-03**
+### 352 · The platform's mark cut in the staged citation row and the kept picks' rows · *design* · **filed 2026-12-02** · **ruled 2026-12-03** · **closed 2026-12-29**
 
 Round 80, item 1. A target a passed proposal removed wears `Removed under the platform's rules`
 (copy-voice, *Two removal marks, never interchangeable*). In `StagedReference`'s row (`EditCompose`,
@@ -7674,6 +7681,8 @@ already names it for the pick's row. Options: (a) the line wraps to a second lin
 row growing [lean: the mark is never cut, and the rows already grow for a consequence line]; (b) the cut
 stands, the full line spoken; (c) a shorter line for one-line places, new words. Not drawn. For jakob.
 Ruled by jakob 2026-12-03, question 74 (a): the mark wraps and the row grows (copy-voice, round 81). Drawn in round 83.
+Closed 2026-12-29: the mark wraps and the row grows (copy-voice, *A one-line place under a passed proposal or
+CoGra*), drawn as `target` = `moderated` on the edits and the kept picks.
 
 ### 353 · The platform's mark on a card: its date, and the author's menu · *design* · **filed 2026-12-02** · **closed 2026-12-03**
 
@@ -7784,7 +7793,7 @@ the row leaves the queue and the server refuses the approval; an open pad answer
 be approved" case. Waits for: his word.
 Closed 2026-12-03: decision D, left by jakob to the implementation loop ("we do whatever is easiest for impl here"), which chose the row leaving the queue and the approval refused (seam 566); an open pad answers `That application isn't waiting anymore.` (`Invites.md`, `ApprovePad.md`, round 83). `Invites`' `asker` = `deleted` and `invites.redactedApplication` leave in round 84's breaking change.
 
-### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03** · **narrowed 2026-12-03**
+### 364 · An account's deletion time is not held · *implementation* · **filed 2026-12-03** · **narrowed 2026-12-03** · **closed 2026-12-29**
 
 jakob 2026-12-03, question 70: "i think we should/must keep times of when things were deleted. even for
 legal reason this might be necessary. and i like to be able to show it.." `ProfileDeleted`'s rule keeps
@@ -7793,6 +7802,8 @@ legal reason this might be necessary. and i like to be able to show it.." `Profi
 the husk's shape); an applicant deleted before funding keeps no time. Waits for: impl, after the MVP; the
 applicant's case is his legal call.
 Narrowed by jakob 2026-12-03 (~17:17), question 8: "applicants that have no l1 writes don't need anything stored (legally)" (`DeleteAccount.md`, round 83). The item is the member's deletion time alone, after the MVP.
+Closed 2026-12-29: the contract serves the member's deletion time (`User.removal`, `AccountRemoval.at`), and
+`ProfileDeleted` shows it.
 
 ### 365 · How a key is lost at all, and `Sign out everywhere else` with the key · *design + contract* · **filed 2026-12-03** · **closed 2026-12-11**
 
