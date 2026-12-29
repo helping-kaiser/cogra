@@ -880,26 +880,25 @@ this order:
    starts them on the restored data; end whatever is still connected to
    the live database, naming it in the log, and exchange the two
    databases by renaming both in one transaction;
-5. drop the replaced database, `<database>_restore_old`: no copy of it
-   is kept;
-6. mirror the snapshot's buckets into the stores.
+5. mirror the snapshot's buckets into the stores;
+6. list what happened since the snapshot, read from the replaced
+   database, which is kept as `<database>_replaced_<time>`.
 
 A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
 restore came, whether the units are stopped, and how to start them
-again without the restore. A restore cut off at
-any point is repeated with the same command, which removes the two
-named databases first; the lock refuses it while the cut-off run's
-last statement still runs in the container. One that is not repeated
-leaves them there, whole copies of the instance's data: the nightly
-backup sends an alert about them once a day, and `restore.sh clean`
-removes them. Neither command removes one while there is no live
-database.
+again without the restore. A restore cut off at any point is repeated
+with the same command, and not started instead: the media may not be the
+snapshot's yet. The repeat first removes the side database the cut-off
+run loaded; the lock refuses it while that run's last statement still
+runs in the container.
 
 **Before the start.** The restored database does not know what happened
 after its snapshot, and the API carries out a due deletion request as
 soon as it starts. So the operator first goes through what
-happened since the snapshot:
+happened since the snapshot. The restore lists it, by id, and
+`restore.sh changes` lists it again; a replaced database that cannot be
+read says so, and then the operator's own record is what there is:
 
 - an account put under a legal hold since gets its hold back before the
   start: under a hold no due request is carried out
@@ -930,6 +929,17 @@ The restore's last line is the start:
 `deploy.sh --rollback-to <commit>`, without `--restore`. Until then the
 three units are masked, so neither a reboot nor a start of the proxy
 starts them, and `deploy.sh <commit>` refuses.
+
+**After the start**, once the deletions and removals are done again,
+`restore.sh clean` drops the replaced database; it refuses while the
+instance is still held. Nothing else ever drops one: not a later
+restore, which keeps its own beside it, and not a timer. Until then it is
+a whole second copy of everyone's data, as large as the database was,
+deleted accounts included; it is in no backup, and it counts in the room
+the next restore or drill asks for. The nightly backup sends an alert
+about it once a day, and about the side database of a cut-off restore,
+which `clean` drops too. No command drops either while there is no live
+database.
 
 ## Release publish
 
@@ -1089,7 +1099,7 @@ need no data filesystem.
 | `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
 | `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
-| `restore.sh` | the restore drill, and the production restore; `clean` removes the databases a cut-off one left |
+| `restore.sh` | the restore drill, and the production restore; `changes` lists what happened since the snapshot, `clean` drops the replaced database |
 | `drill-cleanup.sh` | removes what a drill left; run by the drill's unit after every run and at boot |
 | `alert.sh`, `disk-watch.sh`, `log-alert.sh` | monitoring |
 

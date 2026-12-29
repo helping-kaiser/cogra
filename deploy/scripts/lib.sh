@@ -357,13 +357,16 @@ mirror_bucket() {
 }
 
 # The databases a production restore made beside the live one and that are
-# still there (restore.sh), one a line with its size.
+# still there (restore.sh), one a line with its size: what a cut-off one
+# loaded (_restore_new), and every database one replaced (_replaced_<time>).
 restore_databases() {
   # shellcheck disable=SC2016
   podman exec -i "$(ctr postgres)" sh -c 'exec psql -XqtA -F " " -v ON_ERROR_STOP=1 \
     -v live="$POSTGRES_DB" -U "$POSTGRES_USER" -d postgres' <<'SQL'
 SELECT datname, pg_size_pretty(pg_database_size(datname))
-  FROM pg_database WHERE starts_with(datname, :'live' || '_restore_') ORDER BY datname;
+  FROM pg_database
+ WHERE starts_with(datname, :'live' || '_restore_') OR starts_with(datname, :'live' || '_replaced_')
+ ORDER BY datname;
 SQL
 }
 

@@ -100,9 +100,10 @@ timed "restic forget" restic_run -- forget --quiet --host "$P" --tag "$P" \
   --keep-within "$BACKUP_KEEP_ALL_WITHIN" --keep-within-daily "$BACKUP_KEEP_DAILY_WITHIN" \
   --prune --max-unused 0
 
-# A restore killed hard leaves a whole copy of everyone's data as a second
-# database. Nothing removes one unasked, so the nightly run says that it is
-# there; not the pre-deploy one, which must not wait for the alert's post.
+# A production restore leaves the database it replaced, and a cut-off one
+# what it had loaded: whole copies of everyone's data. Nothing removes one
+# unasked, so the nightly run says that it is there; not the pre-deploy
+# one, which must not wait for the alert's post.
 left=$(restore_databases) || left="(the list of databases could not be read)"
 if [ -n "$left" ]; then
   log "beside the live database: ${left//$'\n'/, }; see deployment.md \"Rollback\""
