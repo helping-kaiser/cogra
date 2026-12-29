@@ -21,6 +21,7 @@
 // video is never held twice.
 
 import { ACCOUNT_FROZEN } from "@/lib/session/account-freeze";
+import type { Standing } from "@/lib/session/as-owner";
 
 import { boundedFetch } from "./bounded-fetch";
 import { delayMs, retryable } from "./upload-retry";
@@ -161,6 +162,14 @@ export function createPartUploader(deps: {
    */
   refresh: (staleAccess: string | null) => Promise<boolean>;
   /**
+   * Asked before every send, on whether the session the upload began in can
+   * send it (`session/as-owner.ts`): the token in hand is refreshed where it
+   * is past its life. Without a token that holds the part waits as it does for
+   * a dropped link; once another account stands, or none, the upload ends.
+   * Omitted, a part goes with whatever token is in hand.
+   */
+  settle?: () => Promise<Standing>;
+  /**
    * Called as each part leaves; what it answers hears a 403 that names a
    * freeze. The route speaks no GraphQL, so this is its half of
    * `apollo-link.ts`'s witness. The part is refused either way.
@@ -263,12 +272,23 @@ export function createPartUploader(deps: {
     // The send right after a refresh is the same attempt on a new token, not a
     // retry against a failing link, so it neither waits nor spends the budget.
     let afterRefresh = false;
+    // Asked anew after each wait: the upload can be canceled during any of them.
+    const canceled = () => signal?.aborted === true;
     for (;;) {
       const wait = afterRefresh ? 0 : (told ?? delayMs(attempt, random()));
       afterRefresh = false;
       told = null;
       if (wait > 0) await sleep(wait, signal);
-      if (signal?.aborted === true) return CANCELED;
+      if (canceled()) return CANCELED;
+
+      const standing = (await deps.settle?.()) ?? "ready";
+      if (canceled()) return CANCELED;
+      if (standing === "gone") return TRANSPORT;
+      if (standing === "unsettled") {
+        if (!retryable(attempt)) return TRANSPORT;
+        attempt += 1;
+        continue;
+      }
 
       const token = deps.accessToken();
       const result = await attemptPart(uploadId, partNumber, chunk, token, signal);

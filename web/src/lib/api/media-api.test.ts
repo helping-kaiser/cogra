@@ -16,6 +16,8 @@ import {
 } from "./media-api";
 import type { PartUploader } from "./part-uploader";
 import type { AuthGuard } from "@/lib/session/guard";
+import { tokenStore } from "@/lib/session/token-store";
+import { accessTokenLasting, longAgo } from "@/test/access-token";
 import { gqlLink, startMswServer } from "@/test/msw";
 
 const server = startMswServer();
@@ -386,6 +388,91 @@ describe("uploadVideo, default part uploader", () => {
     expect(outcome.kind).toBe("success");
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(parts).toEqual([401, 200]);
+  });
+
+  describe("from a signed-in tab", () => {
+    afterEach(() => tokenStore.clear());
+
+    /** A two-part upload; the answer holds the bearer each part left with. */
+    function twoParts(afterPart: () => void = () => {}) {
+      const asked: string[] = [];
+      server.use(
+        gqlLink.mutation("BeginMediaUpload", () => {
+          asked.push("begin");
+          return HttpResponse.json({
+            data: {
+              beginMediaUpload: {
+                __typename: "BeginMediaUploadPayload",
+                upload: { __typename: "MediaUploadSession", id: "sess-1", partSizeBytes: 32, partCount: 2 },
+                userErrors: [],
+              },
+            },
+          });
+        }),
+        gqlLink.mutation("CompleteMediaUpload", () => {
+          asked.push("complete");
+          return HttpResponse.json({ data: { completeMediaUpload: payload(media("m-long")) } });
+        }),
+        gqlLink.mutation("AbortMediaUpload", () => {
+          asked.push("abort");
+          return HttpResponse.json({ data: { abortMediaUpload: { __typename: "AbortMediaUploadPayload", ok: true, userErrors: [] } } });
+        }),
+      );
+      const bearers: (string | null)[] = [];
+      const realFetch = globalThis.fetch;
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes("/media/uploads/")) return realFetch(input, init);
+        bearers.push(new Headers(init?.headers).get("authorization"));
+        afterPart();
+        return Promise.resolve(new Response(null, { status: 200 }));
+      });
+      const send = (guard: AuthGuard) =>
+        uploadVideo(
+          client(),
+          guard,
+          { blob: new Blob([new Uint8Array(64) as BlobPart], { type: "video/mp4" }), scale: "POST" },
+          { thresholdBytes: 64 },
+        );
+      return { asked, bearers, send };
+    }
+    const signIn = (accessToken: string, accountId = "acct-1") =>
+      tokenStore.save({ accessToken, refreshToken: "r", accountId });
+
+    it("sends no part with a token past its life, the refresh unanswered at first", async () => {
+      const fresh = accessTokenLasting(900);
+      const { bearers, send } = twoParts();
+      signIn(accessTokenLasting(900));
+      let begun = false;
+      let refreshes = 0;
+      const guard: AuthGuard = {
+        // The token dies as the session is opened, before its first part.
+        run: async (block) => {
+          const outcome = await block();
+          if (!begun) longAgo(1000, () => signIn(accessTokenLasting(900)));
+          begun = true;
+          return outcome;
+        },
+        // The first refresh gets no answer, the second does.
+        prime: async () => {
+          if (!begun || tokenStore.accessToken() === fresh) return;
+          refreshes += 1;
+          if (refreshes === 2) signIn(fresh);
+        },
+        refresh: async () => true,
+      };
+      expect((await send(guard)).kind).toBe("success");
+      expect(bearers).toEqual([`Bearer ${fresh}`, `Bearer ${fresh}`]);
+    });
+
+    it("stops where another account signs in: no part, and no completion, as that one", async () => {
+      const mine = accessTokenLasting(900);
+      const { asked, bearers, send } = twoParts(() => signIn("theirs", "acct-2"));
+      signIn(mine);
+      const guard: AuthGuard = { run: (block) => block(), prime: async () => {}, refresh: async () => true };
+      expect((await send(guard)).kind).toBe("failed");
+      expect(bearers).toEqual([`Bearer ${mine}`]);
+      expect(asked).toEqual(["begin"]);
+    });
   });
 });
 

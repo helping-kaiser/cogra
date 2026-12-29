@@ -69,8 +69,14 @@ export type SessionGate = {
    *
    * `asNobody` marks an operation no account asks (`ASKED_AS_NOBODY`): it
    * waits like any other and then goes, whoever stands.
+   *
+   * `askedBy` marks a read of an account's own things (`ASKED_AS_ACCOUNT`): the
+   * account it names, or `true` for the one standing as it is asked. A tab that
+   * holds no token cannot be told from a visitor's by its request, so such a
+   * read says so itself: it goes with that account's token while that account
+   * stands, and is refused otherwise.
    */
-  ready(asNobody?: boolean): Promise<void>;
+  ready(asNobody?: boolean, askedBy?: string | true | null): Promise<void>;
 };
 
 /** The gate's refusal to send: the account that asked is not the one standing. */
@@ -82,6 +88,18 @@ class AskerGone extends Error {
         : "the session this was asked in ended before it was sent",
     );
     this.name = "AskerGone";
+  }
+}
+
+/**
+ * The gate's refusal to send an account's own read or act without a token of
+ * its session, which still stands: the refresh got no answer. It carries the
+ * name a request without an answer carries, so `answerLost` reads it as one.
+ */
+export class NoTokenToAskWith extends Error {
+  constructor() {
+    super("the session stands, and no token of it could be had");
+    this.name = "AbortError";
   }
 }
 
@@ -133,13 +151,22 @@ export function createGuard(store: TokenStore, refresher: Refresher): AuthGuard 
 
     prime,
 
-    async ready(asNobody = false) {
+    async ready(asNobody = false, askedBy = null) {
       const held = store.accessToken();
       const expired = held !== null && accessExpired(held, store.accessReceivedAt());
       // The token names its account; the stored one can be another tab's change
       // this tab has not heard yet.
       const askedAs = held === null ? null : (accountOf(held) ?? store.activeAccountId());
+      const owner = askedBy === true ? (askedAs ?? store.activeAccountId()) : askedBy;
       await prime();
+      if (askedBy !== null) {
+        const standing = store.activeAccountId();
+        if (owner === null || standing !== owner) throw new AskerGone(standing !== null);
+        const token = store.accessToken();
+        if (token === null) throw new NoTokenToAskWith();
+        if ((accountOf(token) ?? standing) !== owner) throw new AskerGone(true);
+        return;
+      }
       if (!expired || asNobody) return;
       const now = store.activeAccountId();
       if (now !== askedAs) throw new AskerGone(now !== null);

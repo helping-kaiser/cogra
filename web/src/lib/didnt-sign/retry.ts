@@ -47,7 +47,7 @@ import { closedOfflineVerdict, readFates, type DidntSignKind, type DidntSignRow,
  * approval went out again and got no word back (`noWordBack`, DidntSign.md:61;
  * design, seam 671: a Retry is that approval sent again); or `waiting` — its
  * first try is alive on the server and could be neither continued nor
- * replaced, so nothing was signed and the row stands as it was.
+ * replaced, or its account is no longer the tab's, so the row stands as it was.
  */
 export type RetryAnswer = "taken" | "failedAgain" | "noWordBack" | "waiting";
 
@@ -192,6 +192,13 @@ export type RetryDeps = {
    * Retry reads as one that did not go through.
    */
   readonly fate?: (writeId: string) => Promise<WriteFate>;
+  /**
+   * Whether the row's account is still the one the tab would sign and ask as:
+   * `settled` once the tab's session has settled, asked before each signing;
+   * `stands` as it is now, asked as an answer is read. Another account's
+   * session answers nothing about this row. Absent, it is taken to stand.
+   */
+  readonly asker?: { settled(): Promise<boolean>; stands(): boolean };
 };
 
 /** A write the server collected is no first try that could still land. */
@@ -247,6 +254,7 @@ async function askAgain(
   knownUnanswered: boolean,
 ): Promise<RetryAnswer> {
   if (deps.signer.signAgain === undefined || writeIds.length === 0) return "failedAgain";
+  if (deps.asker !== undefined && !(await deps.asker.settled())) return "waiting";
   let results;
   try {
     results = await deps.signer.signAgain(writeIds, expectation);
@@ -304,9 +312,16 @@ export function readFirstTry(
 
 /**
  * Signs the row's act again — the same signing, or a fresh one only when
- * nothing of the first try is alive — and answers whether it was taken.
+ * nothing of the first try is alive — and answers whether it was taken. One
+ * that did not go through while its account was no longer the tab's was
+ * refused to another account: the row waits, unmarked.
  */
 export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Promise<RetryAnswer> {
+  const answer = await signingAgain(row, deps);
+  return answer === "failedAgain" && deps.asker?.stands() === false ? "waiting" : answer;
+}
+
+async function signingAgain(row: DidntSignRow, deps: RetryDeps): Promise<RetryAnswer> {
   const retry = row.retry;
   if (retry.kind === "none") return "failedAgain";
   if (retry.kind === "staged") return askAgain(retry.writeIds, retry.expectation, deps, row.state === "noWordBack");
@@ -335,6 +350,7 @@ export async function retryDidntSignRow(row: DidntSignRow, deps: RetryDeps): Pro
     fresh = [...writeIds];
     await deps.restage(writeIds, expectation);
   };
+  if (deps.asker !== undefined && !(await deps.asker.settled())) return "waiting";
   let answer: FreshSigningAnswer;
   try {
     answer = await feeder.signAfresh(row, { account: deps.account, staged });

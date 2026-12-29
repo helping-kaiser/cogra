@@ -47,7 +47,7 @@ export function createGuardedClient<T extends ApolloClient>(
   // Assigned on the next line. Nothing can send an operation in between, so
   // the null branch answers the type system rather than a race.
   let guard: (AuthGuard & SessionGate) | null = null;
-  const client = make(authorizedLink(store, uri, (asNobody) => guard?.ready(asNobody) ?? Promise.resolve()));
+  const client = make(authorizedLink(store, uri, (asNobody, askedBy) => guard?.ready(asNobody, askedBy) ?? Promise.resolve()));
   // A call with no token of its own rides the tab's session, refreshed and
   // replayed by the guard like any other; one with a token carries it.
   const guarded = <T,>(accessToken: string | undefined, call: () => Promise<Outcome<T>>) =>

@@ -2,19 +2,31 @@
 // KeptPicksSeal.md:33, :67): its Retry signs the whole batch again, its
 // landing counts the batch and drops its picks, its wait rings the targets.
 
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome } from "@/lib/api/outcome";
-import { resetDidntSignRetryForTests, retryDidntSignRow, registerDidntSignFeeder } from "@/lib/didnt-sign/retry";
+import {
+  feederOf,
+  registerDidntSignFeeder,
+  resetDidntSignRetryForTests,
+  retryDidntSignRow,
+} from "@/lib/didnt-sign/retry";
 import type { DidntSignRow } from "@/lib/didnt-sign/rows";
 import { tokenStore } from "@/lib/session/token-store";
 import type { Expectation } from "@/lib/signing/intent";
 import { resetCarriedSnackbarForTests } from "@/lib/ui/carried-snackbar";
+import { startMswServer } from "@/test/msw";
+import { refreshOvertaken } from "@/test/no-token-tab";
+import { renderWithProviders } from "@/test/providers";
 
 import { keptBatchPayload, keptBatchSigning, resetKeptBatchForTests } from "./kept-batch";
-import { keptBatchFeeder, keptBatchKindHooks } from "./kept-batch-row";
+import { KeptBatchRowSync, keptBatchFeeder, keptBatchKindHooks } from "./kept-batch-row";
 import { keepPick, listKeptPicks } from "./kept-picks";
 import type { KeptBatchProgress, KeptEntry, StanceCommit } from "./stance-data";
+import { createStubStanceData } from "./stub-stance-data";
+
+const server = startMswServer();
 
 const ADA = { kind: "post" as const, id: "post-ada" };
 const MIRA = { kind: "profile" as const, id: "user-mira" };
@@ -108,6 +120,23 @@ describe("the kept batch's fresh signing from its row", () => {
     expect(answer).toBe("taken");
     expect(commit).toHaveBeenCalledTimes(1);
     expect(restage).toHaveBeenCalledWith(["w-fresh"], EXPECTED);
+  });
+});
+
+// The commit takes its account as it starts, and a tab that holds no token
+// asks its refresh first: what that ends in is who the batch would sign as.
+describe("the kept batch's fresh signing from a tab that holds no token", () => {
+  it("commits nothing where another account signs in under the refresh", async () => {
+    server.use(refreshOvertaken(tokenStore, "u2"));
+    const stanceData = createStubStanceData();
+    const commitBatch = vi.spyOn(stanceData, "commitBatch");
+    renderWithProviders(createElement(KeptBatchRowSync), { store: tokenStore, stanceData });
+    tokenStore.clear();
+    window.localStorage.setItem("cogra.activeAccount", "u1");
+    window.localStorage.setItem("cogra.refreshToken", "refresh-u1");
+    await feederOf(row())!.signAfresh(row(), { account: "u1", staged: async () => {} });
+    expect(tokenStore.activeAccountId()).toBe("u2");
+    expect(commitBatch).not.toHaveBeenCalled();
   });
 });
 

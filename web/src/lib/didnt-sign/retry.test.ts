@@ -86,6 +86,42 @@ describe("a signing that throws", () => {
   });
 });
 
+// A Retry is the row's account's: another one that signed in meanwhile is
+// neither signed as nor listened to.
+describe("a Retry whose account no longer stands", () => {
+  const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1"], expectation: EXPECTATION };
+  const refused: WriteResult = { kind: "refused", id: "w-1", errors: [{ code: "NOT_FOUND", message: "gone", field: null }] };
+  /** Gone once the session has settled, or only by the time the answer is read. */
+  const asker = (atTheStart: boolean, atTheEnd: boolean) => ({
+    settled: vi.fn(async () => atTheStart),
+    stands: () => atTheEnd,
+  });
+
+  it("asks nothing again and signs nothing afresh: the row waits", async () => {
+    const d = deps({ asker: asker(false, false) });
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("waiting");
+    expect(d.signAgain).not.toHaveBeenCalled();
+    const { feeder, signAfresh } = fakeFeeder();
+    registerDidntSignFeeder(feeder);
+    expect(await retryDidntSignRow(rowWith(UNSTAGED), d.value)).toBe("waiting");
+    expect(signAfresh).not.toHaveBeenCalled();
+  });
+
+  it("takes no refusal for its own once another account stands, and does while it stands", async () => {
+    const d = deps({ asker: asker(true, false) });
+    d.signAgain.mockResolvedValue([refused]);
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("waiting");
+    const same = deps({ asker: asker(true, true) });
+    same.signAgain.mockResolvedValue([refused]);
+    expect(await retryDidntSignRow(rowWith(staged), same.value)).toBe("failedAgain");
+  });
+
+  it("is still taken where the act was: what the server took is the row's", async () => {
+    const d = deps({ asker: asker(true, false) });
+    expect(await retryDidntSignRow(rowWith(staged), d.value)).toBe("taken");
+  });
+});
+
 describe("a staged row's Retry (DidntSign.md:33, :63)", () => {
   const staged: DidntSignRetry = { kind: "staged", writeIds: ["w-1", "w-2"], expectation: EXPECTATION };
 
