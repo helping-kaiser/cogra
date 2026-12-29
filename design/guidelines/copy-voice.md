@@ -2188,7 +2188,12 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     their tags, `Sign the edit` standing, and with more than one tag on
     the row the refused chip wears the error ring (jakob 2026-11-17, his
     19). **Drawn** on `EditCompose`'s and `CommentEdit`'s `tag` chip,
-    `refused`.
+    `refused`. More than one refused tag of an edit is one line, `2 tags
+    didn't land.` with `Remove them`, the ring on every refused chip
+    (jakob 2026-12-29, answers 147, point 7; **drawn** on the same chip,
+    `several`). With the edit's own record refused too, the tag's line
+    stands alone and `Sign the edit` stays, no `Retry` (point 8; **drawn**
+    on their `part` = `both-refused`).
   - **Any other refusal** — a bug the picking stage should have
     blocked. A notice in the commit's place, never the failure voice:
     `This shouldn't have happened` over `That's a fault on our side,

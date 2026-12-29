@@ -3188,15 +3188,26 @@ function ComposeDetailsBody({
    field's (`SearchBar`'s `error` outline) — so the reader sees which. The
    `tag` chip's `refused` draws it on `EditCompose` and `CommentEdit`; the
    ring rides a box-less wrapper, so at `landed` the row is drawn as before
-   (`{{tagRing}}`, `{{tagRefusedShown}}`). */
+   (`{{tagRing}}`, `{{tagRefusedShown}}`). MORE THAN ONE REFUSED TAG IS ONE
+   LINE (jakob 2026-12-29, answers 147, point 7): `2 tags didn't land.` with
+   `Remove them`, every refused chip ringed, the `tag` chip's `several`; a
+   drawn copy, carrying no name. A ringed chip that leads its row stands in
+   by the ring's 1px, which the scrolling box would cut. */
 // The ring holds the pill to the row (`maxWidth`, `minWidth`), so a
 // 128-character tag is cut with "…" inside it, its × kept (long-text audit).
 const EDIT_TAG_RING = { display: "inline-flex", maxWidth: "100%", minWidth: 0, borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
-function editTagRefusedLine() {
+function editTagRefusedLine(several = false) {
   return (
-    <div style={{ display: "{{tagRefusedShown}}" }}>
-      <UploadErrorLine message={SEAL_UNLANDED_TAG} onRemove={() => {}} node="refused" />
-    </div>
+    <>
+      <div style={{ display: "{{tagRefusedShown}}" }}>
+        <UploadErrorLine message={SEAL_UNLANDED_TAG} onRemove={() => {}} node="refused" />
+      </div>
+      {several && (
+        <div style={{ display: "{{tagSeveralShown}}" }}>
+          <UploadErrorLine message="2 tags didn't land." several onRemove={() => {}} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -3407,13 +3418,15 @@ function editWithdrawn(holes, line) {
 
 /* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
    what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it, a
-   drawn copy carrying no name. */
+   drawn copy carrying no name. `both-refused` leaves two, the tag and the
+   edit's own record; the `tag` chip's `several` stages one act more than the
+   board at rest (jakob 2026-12-29, answers 147, points 7 and 8). */
 function editFootPart() {
-  return (
-    <div style={{ display: "{{footPartShown}}", flexDirection: "column" }}>
-      <ActsFooter count={1} />
+  return [["footPartShown", 1], ["footBothShown", 2], ["footSeveralShown", 6]].map(([hole, count]) => (
+    <div key={hole} style={{ display: `{{${hole}}}`, flexDirection: "column" }}>
+      <ActsFooter count={count} />
     </div>
-  );
+  ));
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -3581,8 +3594,13 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               ) : (
                 <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
               )}
+              {holes && (
+                <span style={{ ...EDIT_TAG_RING, display: "{{tagThirdShown}}", marginLeft: 1 }}>
+                  <TopicRemovable topic="tidemarket" onEdit={() => {}} node="tag" />
+                </span>
+              )}
             </div>
-            {tagHoles && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine(holes)}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
             {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
@@ -3742,14 +3760,20 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="tags">
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+              {holes ? (
+                <span style={{ ...EDIT_TAG_RING, outline: "{{tagFirstRing}}", marginLeft: "{{tagFirstInset}}" }}>
+                  <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+                </span>
+              ) : (
+                <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+              )}
               {tagHoles && (
                 <span style={{ ...EDIT_TAG_RING, display: "{{tagSecondShown}}" }}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
               )}
             </div>
-            {tagHoles && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine(holes)}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
             {editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>

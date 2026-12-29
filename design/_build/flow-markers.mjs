@@ -650,6 +650,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 24, find: ">Try again</button>", tag: "button" },
     { n: 25, find: ">Report a problem</button>", tag: "button" },
     { n: 26, find: ">Discard the edit</button>", tag: "button" },
+    // The `tag` chip's `several` and the `part` chip's `both-refused` (jakob
+    // 2026-12-29, points 7 and 8): their counts, and the line's Remove them.
+    { n: 11, find: "signing 6 things", tag: "button" },
+    { n: 11, find: "signing 2 things", tag: "button" },
+    { n: 27, find: ">Remove them</button>", tag: "button" },
   ],
   CommentEditActs: [
     { n: 1, find: ">Done</button>", tag: "button" },
@@ -3153,6 +3158,13 @@ Object.assign(FLOW_MARKERS, {
     // The `tag` chip's refused tag (round 50): its line's Remove it, after the
     // failed upload's.
     { n: 22, find: ">Remove it</button>", tag: "button", skip: 2 },
+    // The `tag` chip's `several` and the `part` chip's `both-refused` (jakob
+    // 2026-12-29, points 7 and 8): their counts, and the line's Remove them.
+    { n: 11, find: "signing 6 things", tag: "button" },
+    { n: 11, find: "signing 2 things", tag: "button" },
+    { n: 29, find: ">Remove them</button>", tag: "button" },
+    { n: 14, find: "aria-label=\"#tidemarket — set how it relates\"", tag: "button" },
+    { n: 7, find: 'aria-label="Remove #tidemarket"', tag: "button" },
   ],
   /* The same edit with an empty batch — `EditCompose`'s markers, minus the one
      control that stops being one. The acts footer is a plain span at zero, so
