@@ -1,5 +1,6 @@
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
 import { describe, expect, it, vi } from "vitest";
 
 import type { BackupManager, PreparedBackup } from "@/lib/identity/backup";
@@ -7,7 +8,8 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import type { StanceData } from "@/lib/stance/stance-data";
 import { fakeIdentityStore } from "@/test/identity";
-import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
+import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW, settingsAccountOf } from "@/test/key-gone";
+import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { BackupView } from "./backup-view";
 
@@ -15,6 +17,11 @@ const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
+
+// Whether the account has a backup, which every screen here reads: it has one unless a test says otherwise.
+const accountWith = (backup: "none" | "one") =>
+  gqlLink.query("SettingsAccount", () => HttpResponse.json(settingsAccountOf(backup)));
+const server = startMswServer(accountWith("one"));
 
 const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";
 
@@ -312,6 +319,7 @@ describe("the recovery-code screens", () => {
 
   // KeyElsewhereNoBackup.md:17: no code keeps working where none was made.
   it("says there is no backup, with no restore and no word of a current code", async () => {
+    server.use(accountWith("none"));
     renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
     await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor")).toHaveTextContent(NO_BACKUP_LAW));
     expect(screen.queryByText(/keeps working/)).not.toBeInTheDocument();
@@ -323,6 +331,7 @@ describe("the recovery-code screens", () => {
   it("says the account can't sign anymore, with no help and no restore", async () => {
     loseTheLock("acct-1");
     try {
+      server.use(accountWith("none"));
       renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
       await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor").textContent).toBe(KEY_GONE_LAW));
       expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
