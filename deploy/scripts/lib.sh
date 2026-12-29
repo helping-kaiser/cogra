@@ -414,7 +414,7 @@ SQL
 
 # The three system actors the genesis bootstrap creates (the same test the
 # bootstrap's own gate makes, crates/postgres-store/src/genesis.rs): 3 once
-# the instance is bootstrapped. Used by deploy.sh and secret.sh.
+# the instance is bootstrapped. Used by backup.sh, deploy.sh and secret.sh.
 genesis_actors() {
   local table
   # shellcheck disable=SC2016

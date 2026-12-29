@@ -16,7 +16,8 @@
 # Run nightly by cogra-<instance>-backup.timer (tag `nightly`, never enabled
 # until a target exists) and by deploy.sh before every deploy (tag
 # `pre-deploy`). Prints the snapshot id on stdout. Refuses when no backup
-# target is configured: a backup that goes nowhere is no backup.
+# target is configured (a backup that goes nowhere is no backup) and while
+# the instance has no genesis.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -47,6 +48,12 @@ for v in BACKUP_KEEP_ALL_WITHIN BACKUP_KEEP_DAILY_WITHIN; do
   [[ ${!v:-} =~ ^([0-9]+[ymdh])+$ ]] \
     || die "$COGRA_ETC/backup.env sets no valid $v (a restic duration such as 30d): take the retention lines from deploy/env/backup.env.example; no backup was taken"
 done
+# A backup of an empty instance would be the newest snapshot, and retention
+# counts back from it: it would remove the spare such an instance is to come
+# back from. deploy.sh's test; --init, which makes no snapshot, is before it.
+actors=$(genesis_actors) || die "cannot read the actors table from $(ctr postgres); no backup was taken"
+[ "$actors" = 3 ] \
+  || die "$COGRA_INSTANCE has no genesis ($actors of 3 system actors): a backup of an empty instance would be the newest snapshot, and retention would count back from it; an instance that comes back from a spare is restored first (deployment.md \"Back from a spare\"); no backup was taken"
 
 umask 077
 mkdir -p "$BACKUP_STAGING/db" "$BACKUP_STAGING/media" "$BACKUP_STAGING/held"

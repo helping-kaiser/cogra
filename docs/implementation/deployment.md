@@ -716,6 +716,10 @@ not enabled, and `deploy.sh` refuses to deploy without a pre-deploy pair
 unless told `--no-backup`, which it logs in `deploys.log` as a deploy
 with no restore point.
 
+**Without genesis.** `backup.sh` refuses: a backup of an empty instance
+would be the newest snapshot, and retention, which counts back from it,
+would remove every backup past the window.
+
 **The order is the pairing.** Objects are written before the row that
 points at them ([architecture.md](architecture.md#infrastructure)),
 so a dump taken first references only objects that already exist
@@ -849,12 +853,11 @@ of its own.
 4. The timers and the first backup (B-12, B-15, without `--init`), the
    drill (B-16), the files at `/downloads`, and `restore.sh clean`.
 
-**Neither `bootstrap.sh` nor any backup runs before the start.** The
+**Neither `bootstrap.sh` nor `backup.sh --init` runs before the start.** The
 restore brings its own genesis; where `deploy.sh` says that the instance is
-not bootstrapped, the restore has not run. `backup.sh --init` makes a store
-of its own, and the spare unpacked over it cannot be read. A backup of the
-empty instance is the newest snapshot, and retention counts back from it:
-it removes a spare more than 30 days old from the store.
+not bootstrapped, or `backup.sh` that it has no genesis, the restore has not
+run. `backup.sh --init` makes a store of its own, and the spare unpacked over
+it cannot be read.
 
 **What only the operator knows.** The database the restore replaced was
 empty, so nothing on the server tells what happened after the spare was
