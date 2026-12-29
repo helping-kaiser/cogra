@@ -1255,6 +1255,11 @@ export function ComposeWizard({
   // label swap the header's arrow and X refuse a press and keep their face,
   // because leaving mid-sign would orphan the outcome (SealSigning.md).
   const locked = state.step === "seal" && swapped;
+  // A press that still WAITS signs the post as it stands at the release, so
+  // from the press itself no step leads back to where it can be changed: the
+  // details come back only where the commit was not pressed (ComposeSeal.md:67,
+  // :69). The facts' own actions refuse the same way (`SealStep`).
+  const waiting = state.step === "seal" && (held || awaitingKey);
 
   // A HELD PRESS signs the moment the last upload lands, with no second press;
   // an upload that fails drops it and the commit reads its resting label
@@ -1342,7 +1347,7 @@ export function ComposeWizard({
       <HeaderBar
         title={HEADINGS[state.step]}
         onBack={() => {
-          if (!locked) leave();
+          if (!locked && !waiting) leave();
         }}
         // The pick step has no stage behind it: its arrow leaves toward where
         // compose began, and is named `Back` (ComposePick.md, round 22).
@@ -1615,6 +1620,7 @@ export function ComposeWizard({
             }
           }}
           onBack={() => {
+            if (waiting) return;
             setFault(null);
             dispatch({ type: "back" });
           }}
