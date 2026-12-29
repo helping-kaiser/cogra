@@ -451,18 +451,20 @@ behind state.
 Freezes an account, ends the freeze
 ([auth.md "A frozen account"](auth.md#a-frozen-account)), and deletes a
 frozen account for good
-([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). Operator state
-like a release row, so it is written by this binary against whatever
-`DATABASE_URL` names; the running server follows a freeze at the
-account's next request, and finishes a deletion within about a minute.
+([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). It also cancels
+the deletion a holder asked for. Operator state like a release row, so it is
+written by this binary against whatever `DATABASE_URL` names; the running
+server follows a freeze at the account's next request, and finishes a
+deletion within about a minute.
 
 ```bash
 cargo run -p api --bin account -- freeze <handle|id>        # an ordinary freeze
 cargo run -p api --bin account -- hold <handle|id>          # a legal hold, from either other state
 cargo run -p api --bin account -- release-hold <handle|id>  # the hold becomes an ordinary freeze
 cargo run -p api --bin account -- unfreeze <handle|id>      # ends whichever stands
-cargo run -p api --bin account -- show <handle|id>          # what stands, every earlier freeze, its deletion
+cargo run -p api --bin account -- show [id]                 # what stands, every earlier freeze, its deletion
 cargo run -p api --bin account -- delete <handle|id> --cause <rules|legal>  # a frozen account, for good
+cargo run -p api --bin account -- cancel-deletion <id>      # ends the deletion its holder asked for
 ```
 
 Each act can be repeated. `freeze` on a held account and `release-hold`
@@ -470,6 +472,12 @@ on an account that is not frozen change nothing and exit with an error;
 `release-hold` on an ordinary freeze answers `unchanged`. The output
 names the handle, the id, the states with their times, and a confirmed
 deletion's date if one is running.
+
+`show` without an id asks for the handle and reads it from standard input,
+so the handle is in no command line: that stays in the shell's history and
+the host's logs. A handle given as an argument is refused with a line that
+says this. In a container the question needs the input attached (`exec -i`);
+`show <id>` asks nothing.
 
 `delete` prints what it will do, that it cannot be undone, and that
 CoGra loses the holder's mail address with it, so anything they must be
@@ -486,6 +494,20 @@ finished. The handle is redacted then: the command answers
 `no such account` with an error, or finds whoever has taken the freed
 handle since. So copy the id from the first line, and use it for `show`
 and every later act.
+
+`cancel-deletion` ends the deletion the holder asked for, confirmed or not
+yet, as the holder's own cancel does. It prints which deletion is pending and
+when it is due, and reads the account's full handle from standard input under
+the same rules as `delete`. The mailed link stops working, and CoGra tells
+the holder nothing. While a freeze or a legal hold stands it is refused with
+an error, like the holder's own cancel, and nothing is written. With no
+deletion pending it answers `unchanged`; on an account that was deleted
+already it exits with an error. It takes the id alone.
+
+It is for an account whose holder cancelled after the backup a database was
+restored from. A deletion past its date is carried out as soon as the API
+starts, so the order after a restore is: `make migrate`, `cancel-deletion`
+with `DATABASE_URL` naming the restored database, and only then the API.
 
 **Do not use `delete` before the released web and Android clients know
 the removal agent `PLATFORM`**: an older one tells readers that the
@@ -510,8 +532,9 @@ cargo run -p api --bin content -- remove <post|comment> <id> --cause <rules|lega
 cargo run -p api --bin content -- show   <post|comment> <id>   # the order, whether it is finished, whose mark stands
 ```
 
-`<id>` is the id in the address of the post or comment. The cause, the case
-number and the operator are all required, in this order. A case number is
+A post's `<id>` is in its address, `/posts/<id>`. A comment's is the
+`comment=` part of its link, `/posts/<post id>?comment=<id>`. The cause, the
+case number and the operator are all required, in this order. A case number is
 `C-`, a year and a number, and an operator is `op` and a number: nothing
 about a person fits in either. The file number of a court or an authority
 belongs in the case file kept by hand.
@@ -540,9 +563,15 @@ the command again. Ordering a piece a second time
 is no error: it answers `unchanged` with the first order's case number.
 There is no way back.
 
+While the author's account is being deleted by its holder with its content,
+the first removal's mark stands, so `remove` says that readers will see it as
+removed by its author or by CoGra. Where CoGra deletes the account they see
+CoGra's removal in either case; `show` tells the two apart.
+
 A piece can wear a mark and have parts standing: an author who removes only
 the newest version leaves the older ones and their pictures. `remove` takes
-such a piece. It says whose removal the mark is and how much still stands.
+such a piece. It says whose removal the mark is, how readers are told of it,
+and how much still stands.
 The rest is removed and archived under CoGra's name, and readers keep seeing
 the mark the piece has. The mark of an edit that never landed stops showing
 when the edit expires while a version under it still reads. If that is

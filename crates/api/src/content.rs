@@ -326,6 +326,8 @@ pub enum ContentError {
     /// after its leg was recorded. Nothing was staged.
     #[error("the staged write was reaped by a redaction")]
     Reaped,
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
     #[error("internal: {0}")]
     Internal(String),
 }
@@ -336,12 +338,6 @@ impl From<GalleryPlanError> for ContentError {
             GalleryPlanError::BadInput(e) => Self::Gallery(e),
             GalleryPlanError::Internal(m) => Self::Internal(m),
         }
-    }
-}
-
-impl From<sqlx::Error> for ContentError {
-    fn from(e: sqlx::Error) -> Self {
-        Self::Internal(e.to_string())
     }
 }
 
@@ -360,7 +356,7 @@ impl From<ReferencesError> for ContentError {
         match e {
             ReferencesError::BadInput(e) => Self::References(e),
             ReferencesError::Prepare(e) => Self::Prepare(e),
-            ReferencesError::Storage(e) => Self::Internal(e.to_string()),
+            ReferencesError::Storage(e) => Self::Storage(e),
             ReferencesError::Internal(m) => Self::Internal(m),
         }
     }
@@ -368,19 +364,27 @@ impl From<ReferencesError> for ContentError {
 
 impl From<content_store::ContentError> for ContentError {
     fn from(e: content_store::ContentError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            content_store::ContentError::Storage(e) => Self::Storage(e),
+        }
     }
 }
 
 impl From<staged::StagedError> for ContentError {
     fn from(e: staged::StagedError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            staged::StagedError::Storage(e) => Self::Storage(e),
+            e => Self::Internal(e.to_string()),
+        }
     }
 }
 
 impl From<mirror::MirrorError> for ContentError {
     fn from(e: mirror::MirrorError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            mirror::MirrorError::Storage(e) => Self::Storage(e),
+            e => Self::Internal(e.to_string()),
+        }
     }
 }
 

@@ -831,6 +831,11 @@ an act changes nothing. Every freeze keeps its row in
 the account. Every change and everything that must not race it (issuing a
 device lock, carrying out a deletion) runs under the account lock.
 
+Two more acts are about a deletion: `account delete`, below, and
+`account cancel-deletion`, which ends the deletion the holder asked for. The
+holder is not told, and like the holder's own cancel it is refused under
+either freeze.
+
 ### Deletion by CoGra
 
 CoGra can delete an account itself, for a breach of its rules or for a

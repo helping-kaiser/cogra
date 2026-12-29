@@ -31,6 +31,7 @@ use postgres_store::PgPool;
 use postgres_store::content_removal::{
     self as store, CaseNumber, ContentKind, Mark, NotFound, Operator, Order, Refusal, Remover,
 };
+use postgres_store::deletion;
 use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
 
@@ -94,7 +95,10 @@ fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<(Command, Con
         bail!("unknown kind {kind:?}\n{USAGE}");
     };
     let Ok(id) = id.parse() else {
-        bail!("{id:?} is no id: it is the one in the address of the post or comment\n{USAGE}");
+        bail!(
+            "{id:?} is no id: a post's id is in its address, `/posts/<id>`, and a comment's id is \
+             the `comment=` part of `/posts/<post id>?comment=<id>`\n{USAGE}"
+        );
     };
     Ok((command, kind, id))
 }
@@ -158,6 +162,18 @@ fn remover(by: Remover) -> &'static str {
     }
 }
 
+/// Whose removal readers are told it is, as the end of a sentence. The
+/// API serves CoGra's as one agent, with the account or without, and a
+/// holder's deletion of the account reads as its author's removal
+/// (`RemovalAgent`).
+fn readers_are_told(by: Remover) -> &'static str {
+    match by {
+        Remover::Author | Remover::AccountByHolder => "by its author",
+        Remover::AccountByPlatform | Remover::Platform => "by CoGra",
+        Remover::Moderation => "by moderation",
+    }
+}
+
 fn mark_line(mark: &Mark) -> String {
     let by = remover(mark.by);
     let comma = if by.contains(',') { "," } else { "" };
@@ -181,12 +197,33 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
         Refusal::MarkChanged(Some(mark)) => bail!(
             "nothing changed: while you read, its mark changed. Readers now see it as removed {}. \
              Parts of it still stand: run the command again to see which",
-            remover(mark.by)
+            readers_are_told(mark.by)
         ),
         Refusal::NotFound(not_found) => {
             bail!("nothing changed: {}", not_found_line(kind, *not_found))
         }
     }
+}
+
+/// What readers will see on a piece that has no mark yet. While its author
+/// deletes the account along with what it wrote, that run and this one
+/// both reach the piece, and the first removal's mark stands (erasure.md
+/// §5). A deletion by CoGra changes nothing here: readers are told the same
+/// of either removal.
+async fn readers_see(pool: &PgPool, author: Uuid) -> Result<String, sqlx::Error> {
+    let by_holder = deletion::incomplete(pool)
+        .await?
+        .iter()
+        .any(|d| d.user_id == author && d.include_content && d.cause.is_none());
+    if !by_holder {
+        return Ok("Readers see that CoGra removed it.".to_string());
+    }
+    Ok(format!(
+        "Its author's account is being deleted with everything it wrote. The first removal's \
+         mark stands: readers see it as removed {}, or {}.",
+        readers_are_told(Remover::AccountByHolder),
+        readers_are_told(Remover::Platform)
+    ))
 }
 
 /// Carries out `remove`: refuses, or says what is about to happen, asks
@@ -251,11 +288,14 @@ async fn remove(
         cause.as_str()
     );
     match &seen.mark {
-        None => println!("Readers see that CoGra removed it. This cannot be undone."),
+        None => println!(
+            "{} This cannot be undone.",
+            readers_see(pool, piece.author_id).await?
+        ),
         Some(mark) => println!(
             "Readers keep seeing the mark it has, for as long as it lasts: removed {}. CoGra \
              takes what still stands. This cannot be undone.",
-            remover(mark.by)
+            readers_are_told(mark.by)
         ),
     }
     println!("The author is not told by CoGra. Anything they must be told is sent by hand.");
@@ -368,6 +408,21 @@ mod tests {
             "remove post ID --cause rules --case C-2026-1 --by op1 --yes",
         ] {
             assert!(parsed(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    /// What is no id is answered with where an id stands. A comment has no
+    /// page of its own, so its id is a part of its post's address.
+    ///
+    /// The command says where a post's id and where a comment's id is found.
+    /// ´claim:removal:command-says-where-an-id-stands´
+    #[test]
+    fn a_wrong_id_is_answered_with_where_ids_stand() {
+        for kind in ["post", "comment"] {
+            let refused = parse(["show", kind, "sol"].map(str::to_owned)).expect_err("no id");
+            let line = "\"sol\" is no id: a post's id is in its address, `/posts/<id>`, and a \
+                        comment's id is the `comment=` part of `/posts/<post id>?comment=<id>`\n";
+            assert!(refused.to_string().starts_with(line), "{refused}");
         }
     }
 }

@@ -4,6 +4,7 @@
 //! row in `auth_account_freezes`, which the running server reads at the
 //! account's next request, and a deletion is one claimed in
 //! `auth_account_deletions`, which the running server's executor finishes.
+//! It also cancels a deletion the holder asked for.
 //!
 //! Usage:
 //!
@@ -12,10 +13,13 @@
 //! account hold         <handle|id>   put it under a legal hold
 //! account release-hold <handle|id>   turn its legal hold into an ordinary freeze
 //! account unfreeze     <handle|id>   end whichever freeze stands
-//! account show         <handle|id>   what stands, every freeze it was under,
-//!                                    and its deletion
+//! account show         [id]          what stands, every freeze it was under,
+//!                                    and its deletion; without an id it asks
+//!                                    for the handle
 //! account delete       <handle|id> --cause <rules|legal>
 //!                                    delete a frozen account, for good
+//! account cancel-deletion <id>       end the deletion its holder asked for,
+//!                                    while it is not carried out
 //! ```
 //!
 //! Every act can be repeated: the second time it changes nothing and says
@@ -23,6 +27,14 @@
 //! an act that does not name it. `delete` says what it is about to do and
 //! reads the account's full handle from standard input before it does it;
 //! an input that ends, or gives no answer in time, deletes nothing.
+//!
+//! `cancel-deletion` ends what the holder's own `cancelAccountDeletion`
+//! ends, and is refused under a freeze as the holder is. It asks for the
+//! account's full handle as `delete` does.
+//!
+//! `show` takes no handle as an argument. A command line stays in the
+//! shell's history and the host's logs; an answer typed at a question does
+//! not.
 //!
 //! It never migrates, and refuses a database whose migrations are not the
 //! ones it carries.
@@ -32,14 +44,27 @@ use api::operator_cli::{self, ANSWER_WAIT, answer};
 use common::l1::census::Family;
 use postgres_store::PgPool;
 use postgres_store::auth::{self as store, ActorIdentity};
-use postgres_store::deletion::{self, ExecutedDeletion, PlatformRefusal};
+use postgres_store::deletion::{self, ExecutedDeletion, OperatorCancel, PlatformRefusal};
 use postgres_store::freeze::{self, Act, Freeze, FreezeKind, Outcome};
 use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
 
 const USAGE: &str =
-    "usage: account <freeze | hold | release-hold | unfreeze | show> <handle or account id>
-       account delete <handle or account id> --cause <rules | legal>";
+    "usage: account <freeze | hold | release-hold | unfreeze> <handle or account id>
+       account show [account id]
+       account delete <handle or account id> --cause <rules | legal>
+       account cancel-deletion <account id>";
+
+/// Why `show` refuses an argument that is no id. It does not print the
+/// argument back.
+const SHOW_ASKS: &str = "show takes no handle on the command line, which stays in the shell's \
+     history and the host's logs: run `account show` alone and type the handle when it asks, or \
+     give the account's id";
+
+/// Why `cancel-deletion` refuses an argument that is no id. It does not
+/// print the argument back.
+const CANCEL_TAKES_ID: &str =
+    "cancel-deletion takes the account's id and no handle: `account show` prints it";
 
 /// Which account the operator names. A handle is at most 30 characters and
 /// has no hyphen, so none of them reads as an id.
@@ -47,6 +72,8 @@ const USAGE: &str =
 enum Named {
     Id(Uuid),
     Handle(String),
+    /// By the handle typed when the command asks.
+    Asked,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -54,6 +81,7 @@ enum Command {
     Act(Act),
     Show,
     Delete(PlatformCause),
+    CancelDeletion,
 }
 
 /// A handle as the store spells it.
@@ -72,14 +100,22 @@ fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<(Command, Nam
             (Command::Delete(cause), account)
         }
         ["delete", ..] => bail!("delete needs one account and its cause\n{USAGE}"),
+        ["show"] => return Ok((Command::Show, Named::Asked)),
+        ["show", account] => {
+            let id = account.parse().ok().context(SHOW_ASKS)?;
+            return Ok((Command::Show, Named::Id(id)));
+        }
+        ["cancel-deletion", account] => {
+            let id = account.parse().ok().context(CANCEL_TAKES_ID)?;
+            return Ok((Command::CancelDeletion, Named::Id(id)));
+        }
         [command, account] => {
             let command = match *command {
                 "freeze" => Command::Act(Act::Freeze),
                 "hold" => Command::Act(Act::Hold),
                 "release-hold" => Command::Act(Act::ReleaseHold),
                 "unfreeze" => Command::Act(Act::Unfreeze),
-                "show" => Command::Show,
-                other => bail!("unknown command {other:?}\n{USAGE}"),
+                _ => bail!("unknown command\n{USAGE}"),
             };
             (command, account)
         }
@@ -225,6 +261,71 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
     bail!("nothing changed: {line}")
 }
 
+/// Carries out `cancel-deletion`: refuses, or says what is pending, asks
+/// for the full handle, and only then ends it. What stands is asked again
+/// at the cancel, under the account lock, so what changed while the
+/// operator read is seen, and the last line says what was ended.
+async fn cancel_deletion(pool: &PgPool, account: &ActorIdentity) -> anyhow::Result<()> {
+    let Some(pending) = pending_line(&deletion::operator_cancel(pool, account.id).await?)? else {
+        return Ok(());
+    };
+    println!("pending: {pending}");
+    println!(
+        "This ends it: the account stays, and the mailed link no longer works. The holder is not \
+         told by CoGra."
+    );
+    println!(
+        "Type the account's full handle to cancel the deletion of {} ({}), within {} minutes:",
+        account.handle,
+        account.id,
+        ANSWER_WAIT.as_secs() / 60
+    );
+    let typed = answer(std::io::stdin(), ANSWER_WAIT).await?;
+    if plain(&typed) != account.handle {
+        bail!("nothing changed: that is not the account's handle");
+    }
+    if let Some(ended) = pending_line(&deletion::cancel_for_operator(pool, account.id).await?)? {
+        println!("cancelled: {ended}");
+    }
+    Ok(())
+}
+
+/// The pending deletion in words. None when there is none, which is said
+/// and is no error; a deleted or frozen account is one.
+fn pending_line(found: &OperatorCancel) -> anyhow::Result<Option<String>> {
+    match found {
+        OperatorCancel::Confirmed { due } => Ok(Some(format!(
+            "the deletion its holder confirmed, due {}",
+            due.to_rfc3339()
+        ))),
+        OperatorCancel::Requested => Ok(Some(
+            "the deletion its holder requested and had not confirmed".to_string(),
+        )),
+        OperatorCancel::NothingPending => {
+            println!("unchanged: no deletion is pending");
+            Ok(None)
+        }
+        OperatorCancel::Deleted(deletion) => bail!(
+            "nothing changed: already deleted {}",
+            deletion_line(deletion)
+        ),
+        OperatorCancel::Frozen(freeze) => bail!(
+            "nothing changed: {}. While a freeze stands the holder cannot cancel the deletion, \
+             and neither can this command",
+            since(Some(*freeze))
+        ),
+    }
+}
+
+/// The handle `show` was not given.
+async fn asked_handle() -> anyhow::Result<String> {
+    println!(
+        "Type the account's handle to show it, within {} minutes:",
+        ANSWER_WAIT.as_secs() / 60
+    );
+    Ok(plain(&answer(std::io::stdin(), ANSWER_WAIT).await?))
+}
+
 /// `.env` is read first, with the same precedence the server uses
 /// (main.rs); `DATABASE_URL` names the database the change lands in.
 /// Every answer ends with the confirmed deletion still running, if there
@@ -239,9 +340,10 @@ async fn main() -> anyhow::Result<()> {
 
     let pool = operator_cli::database().await?;
 
-    let account = match &named {
-        Named::Id(id) => store::actor_identity(&pool, *id).await?,
-        Named::Handle(handle) => store::actor_identity_by_handle(&pool, handle).await?,
+    let account = match named {
+        Named::Id(id) => store::actor_identity(&pool, id).await?,
+        Named::Handle(handle) => store::actor_identity_by_handle(&pool, &handle).await?,
+        Named::Asked => store::actor_identity_by_handle(&pool, &asked_handle().await?).await?,
     }
     .context("no such account")?;
     println!("{} ({})", account.handle, account.id);
@@ -261,6 +363,7 @@ async fn main() -> anyhow::Result<()> {
             Outcome::NoAccount => bail!("no account with a login: a deleted one is not frozen"),
         },
         Command::Delete(cause) => return delete(&pool, &account, cause).await,
+        Command::CancelDeletion => return cancel_deletion(&pool, &account).await,
         Command::Show => {
             println!("now: {}", since(freeze::standing(&pool, account.id).await?));
             for f in freeze::history(&pool, account.id).await? {
@@ -301,7 +404,12 @@ mod tests {
     }
 
     /// The command and the account are both required, a handle may carry
-    /// its at-sign, and an id is told apart from a handle.
+    /// its at-sign, and an id is told apart from a handle. `show` alone
+    /// asks for the handle. It refuses one as an argument, and so does
+    /// `cancel-deletion`; neither prints it. A handle where the command
+    /// belongs is not printed either.
+    ///
+    /// The operator names an account by handle or id; the show and the cancel take no handle as an argument.
     /// ´claim:freeze:the-operator-names-an-account-by-handle-or-id´
     #[test]
     fn an_account_is_named_by_handle_or_id() {
@@ -315,10 +423,26 @@ mod tests {
             parsed(&["show", &id.to_string()]).expect("an id"),
             (Command::Show, Named::Id(id))
         );
+        assert_eq!(
+            parsed(&["show"]).expect("asks"),
+            (Command::Show, Named::Asked)
+        );
+        assert_eq!(
+            parsed(&["cancel-deletion", &id.to_string()]).expect("an id"),
+            (Command::CancelDeletion, Named::Id(id))
+        );
+        for command in ["show", "cancel-deletion"] {
+            let refused = parsed(&[command, "Noa_1"]).expect_err("no handle");
+            assert!(!refused.to_string().contains("Noa"), "{refused}");
+        }
+        let swapped = parsed(&["Noa_1", "show"]).expect_err("no command");
+        assert!(!swapped.to_string().contains("Noa"), "{swapped}");
         for bad in [
             &["freeze"][..],
             &["thaw", "noa"],
             &["freeze", "noa", "mia"],
+            &["show", "noa", "mia"],
+            &["cancel-deletion"],
             &[],
         ] {
             assert!(parsed(bad).is_err(), "{bad:?}");

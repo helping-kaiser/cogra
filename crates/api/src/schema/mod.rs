@@ -8,6 +8,7 @@
 //! one part of it.
 
 pub mod app_versions;
+mod fault_class;
 pub mod faults;
 pub mod feed;
 pub mod legal;

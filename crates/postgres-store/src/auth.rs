@@ -3272,19 +3272,7 @@ pub async fn open_account_deletion(
         Some(DeletionPath::ByLink) => {}
         Some(path) => return Ok(Some(DeletionRequest::WrongPath(path))),
     }
-    let standing = sqlx::query_as!(
-        AccountDeletion,
-        "SELECT id, user_id, include_content, requested_at, token_expires_at,
-                confirmed_at, scheduled_for
-         FROM auth_account_deletions
-         WHERE user_id = $1
-           AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL
-         FOR UPDATE",
-        user_id,
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-    if let Some(standing) = standing {
+    if let Some(standing) = lock_standing_deletion(&mut tx, user_id).await? {
         if standing.confirmed_at.is_some() {
             return Ok(Some(DeletionRequest::InGrace(standing)));
         }
@@ -3309,6 +3297,28 @@ pub async fn open_account_deletion(
     .await?;
     tx.commit().await?;
     Ok(Some(DeletionRequest::Opened))
+}
+
+/// The account's standing deletion, requested or confirmed, its row locked
+/// for the caller's transaction. The account lock comes first. A confirm
+/// takes this lock alone, so it either committed before and is read here,
+/// or waits.
+pub(crate) async fn lock_standing_deletion(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Option<AccountDeletion>, sqlx::Error> {
+    sqlx::query_as!(
+        AccountDeletion,
+        "SELECT id, user_id, include_content, requested_at, token_expires_at,
+                confirmed_at, scheduled_for
+         FROM auth_account_deletions
+         WHERE user_id = $1
+           AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL
+         FOR UPDATE",
+        user_id,
+    )
+    .fetch_optional(conn)
+    .await
 }
 
 /// Confirms a deletion by its link — or re-opens a confirmed one inside
@@ -3350,14 +3360,17 @@ pub async fn confirm_account_deletion(
 /// dies with it. True when one stood. The executor (erasure.md §6) claims
 /// its rows under a lock, so a cancel and an execution serialize: a cancel
 /// that waits on an executing row finds it executed and ends nothing.
-pub async fn cancel_account_deletion(pool: &PgPool, user_id: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn cancel_account_deletion(
+    executor: impl sqlx::PgExecutor<'_>,
+    user_id: Uuid,
+) -> Result<bool, sqlx::Error> {
     Ok(sqlx::query!(
         "UPDATE auth_account_deletions SET cancelled_at = NOW()
          WHERE user_id = $1
            AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL",
         user_id,
     )
-    .execute(pool)
+    .execute(executor)
     .await?
     .rows_affected()
         > 0)

@@ -58,6 +58,8 @@ pub enum ProfileError {
     /// after its leg was recorded. Nothing was staged.
     #[error("the staged write was reaped by a redaction")]
     Reaped,
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
     #[error("internal: {0}")]
     Internal(String),
 }
@@ -71,27 +73,29 @@ impl From<crate::media::GalleryPlanError> for ProfileError {
     }
 }
 
-impl From<sqlx::Error> for ProfileError {
-    fn from(e: sqlx::Error) -> Self {
-        Self::Internal(e.to_string())
-    }
-}
-
 impl From<staged::StagedError> for ProfileError {
     fn from(e: staged::StagedError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            staged::StagedError::Storage(e) => Self::Storage(e),
+            e => Self::Internal(e.to_string()),
+        }
     }
 }
 
 impl From<mirror::MirrorError> for ProfileError {
     fn from(e: mirror::MirrorError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            mirror::MirrorError::Storage(e) => Self::Storage(e),
+            e => Self::Internal(e.to_string()),
+        }
     }
 }
 
 impl From<content_store::ContentError> for ProfileError {
     fn from(e: content_store::ContentError) -> Self {
-        Self::Internal(e.to_string())
+        match e {
+            content_store::ContentError::Storage(e) => Self::Storage(e),
+        }
     }
 }
 

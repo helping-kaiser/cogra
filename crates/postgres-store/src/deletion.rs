@@ -253,6 +253,76 @@ pub async fn executed(
     .transpose()
 }
 
+/// What the operator's cancel finds on an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperatorCancel {
+    /// A deletion was carried out already, finished or not. Said before
+    /// everything else: a row that stands beside it changes nothing.
+    Deleted(ExecutedDeletion),
+    /// Either freeze refuses the holder's own cancel, and this one too.
+    Frozen(Freeze),
+    /// The deletion the holder confirmed, and its day.
+    Confirmed {
+        due: Timestamp,
+    },
+    /// The deletion the holder requested and had not confirmed.
+    Requested,
+    NothingPending,
+}
+
+/// What [`cancel_for_operator`] would find now, asked before the operator
+/// confirms. A read only: the cancel asks again under the lock.
+pub async fn operator_cancel(pool: &PgPool, user_id: Uuid) -> Result<OperatorCancel, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    find_for_cancel(&mut tx, user_id).await
+}
+
+/// Ends the account's pending deletion for the operator, as the holder's
+/// own cancel ends it. One transaction decides and writes, so what it
+/// returns is what happened: `Confirmed` and `Requested` name the deletion
+/// it ended, and with every other answer nothing was written.
+pub async fn cancel_for_operator(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> Result<OperatorCancel, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let found = find_for_cancel(&mut tx, user_id).await?;
+    if matches!(
+        found,
+        OperatorCancel::Confirmed { .. } | OperatorCancel::Requested
+    ) {
+        auth::cancel_account_deletion(&mut *tx, user_id).await?;
+        tx.commit().await?;
+    }
+    Ok(found)
+}
+
+/// The one derivation both share. It takes the locks [`claim`] takes, in
+/// the same order: the account, then the standing deletion row, so a
+/// freeze, a confirm or a claim either committed first and is seen here,
+/// or waits.
+async fn find_for_cancel(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<OperatorCancel, sqlx::Error> {
+    auth::lock_account(&mut *conn, user_id).await?;
+    if let Some(executed) = executed(&mut *conn, user_id).await? {
+        return Ok(OperatorCancel::Deleted(executed));
+    }
+    if let Some(freeze) = freeze::standing(&mut *conn, user_id).await? {
+        return Ok(OperatorCancel::Frozen(freeze));
+    }
+    Ok(
+        match auth::lock_standing_deletion(&mut *conn, user_id).await? {
+            None => OperatorCancel::NothingPending,
+            Some(row) => match row.scheduled_for {
+                Some(due) => OperatorCancel::Confirmed { due },
+                None => OperatorCancel::Requested,
+            },
+        },
+    )
+}
+
 /// Why CoGra may not delete this account now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlatformRefusal {
