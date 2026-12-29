@@ -27,8 +27,9 @@ import { useApolloClient } from "@apollo/client/react";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
-import { identityStore, type IdentityStore, type SlotCustody } from "@/lib/identity/store";
+import { createIdentityStore, identityStore, type IdentityStore, type SlotCustody } from "@/lib/identity/store";
 import { pressAs } from "@/lib/session/act-surface";
+import { guardAs } from "@/lib/session/as-owner";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { createSecurityNotices, securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
@@ -125,14 +126,24 @@ export function BackupView(props: BackupViewProps = {}) {
 
 function AccountBackup({
   account,
-  store = identityStore,
+  store: injectedStore,
   backup: injectedBackup,
 }: BackupViewProps & { account: string | null }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const session = useTokenStore();
   const router = useRouter();
-  const [builtBackup] = useState<BackupManager>(() => createBackupManager({ client, guard, store }));
+  const store = injectedStore ?? identityStore;
+  // An upload can outlast a change of accounts: what it asks goes as this
+  // account or not at all, and the seed and parked backup it then clears are
+  // this account's, whoever is active by then. A page for nobody asks nothing.
+  const [builtBackup] = useState<BackupManager>(() =>
+    createBackupManager({
+      client,
+      guard: guardAs(guard, account ?? "", session),
+      store: injectedStore ?? createIdentityStore({ activeAccountId: () => account }),
+    }),
+  );
   const backup = injectedBackup ?? builtBackup;
 
   const [mode, setMode] = useState<BackupMode | null>(null);
@@ -233,12 +244,6 @@ function AccountBackup({
     const press = pressAs(session, guard, account);
     setBusy(true);
     const result = await backup.rekey(current);
-    // With another account active, the backup asked may have been that one's:
-    // what was found of it is not said of this account's, and the press is free.
-    if (!press.still() && (result.kind === "wrongCode" || result.kind === "noBackup")) {
-      setBusy(false);
-      return;
-    }
     await given(result.kind === "prepared" ? press.mine : press.still, () => {
       setBusy(false);
       switch (result.kind) {
