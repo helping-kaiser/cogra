@@ -326,13 +326,13 @@ today:
   comment it wrote, per
   [erasure.md §5](../instances/erasure.md#5-the-self-service-triggers).
   The account and every piece removed with it are marked as removed
-  by CoGra.
+  by CoGra; a piece that already wears a mark keeps it.
 - **Removal of one post or comment by CoGra.** For a rules case or
   a legal case CoGra's operator removes the payload of a single
   post or comment — its whole revision chain — per
   [erasure.md §5](../instances/erasure.md#5-the-self-service-triggers):
   permanent, always archived first. The piece is marked as removed
-  by CoGra.
+  by CoGra, unless it already wears a mark.
 
 External pressure (court orders, legal demands) enters as an
 ordinary Proposal; the principle, and the two paths the operator
