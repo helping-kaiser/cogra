@@ -115,7 +115,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<(Command, Nam
                 "hold" => Command::Act(Act::Hold),
                 "release-hold" => Command::Act(Act::ReleaseHold),
                 "unfreeze" => Command::Act(Act::Unfreeze),
-                other => bail!("unknown command {other:?}\n{USAGE}"),
+                _ => bail!("unknown command\n{USAGE}"),
             };
             (command, account)
         }
