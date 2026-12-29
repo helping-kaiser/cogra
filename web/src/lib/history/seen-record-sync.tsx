@@ -13,13 +13,16 @@
 //
 // EVERY PAGE IS THE READER'S OR NONE (`guardAs`): another tab can change the
 // account between two of them, and the sync files what it is handed under the
-// reader it began for.
+// reader it began for. A page that failed for want of a token alone is asked
+// once more: the refresh it waited on can have been the last account's, or have
+// got no answer, and the sync has no other try in this load.
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSeenPage } from "@/lib/api/history-api";
 import { guardAs } from "@/lib/session/as-owner";
+import { NoTokenToAskWith } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { seenRecord } from "./seen-record";
@@ -38,9 +41,11 @@ export function SeenRecordSync() {
     void seenRecord.use(reader);
     if (reader === null || !claimSync(reader)) return;
     const asReader = guardAs(guard, reader, store);
-    void syncSeenRecord(seenRecord, reader, (after) =>
-      asReader.run(() => fetchSeenPage(client, after)),
-    );
+    void syncSeenRecord(seenRecord, reader, async (after) => {
+      const ask = () => asReader.run(() => fetchSeenPage(client, after));
+      const page = await ask();
+      return page.kind === "failed" && page.cause instanceof NoTokenToAskWith ? ask() : page;
+    });
   }, [phase, account, client, guard, store]);
 
   return null;
