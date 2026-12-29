@@ -718,8 +718,10 @@ come back anyway. The pre-deploy pair is taken with the API stopped.
    repository, which restic encrypts; each snapshot carries the
    instance as restic host and tag, and is tagged with the deployed
    commit, the pair's stamp;
-4. `restic forget --prune` with seven dailies and four weeklies,
-   within the instance's own host and tag.
+4. `restic forget --prune` within the instance's own host and tag:
+   every snapshot of the last 7 days stays, and one a day for 30 days
+   in all (`BACKUP_KEEP_ALL_WITHIN`, `BACKUP_KEEP_DAILY_WITHIN`). So
+   the pre-deploy pair of a day with several backups stays for a week.
 
 restic runs from its pinned image (`RESTIC_IMAGE`), under the
 instance's id map and in its slice: the repository arrives as an env
@@ -733,7 +735,13 @@ different hosts and tags.
 
 The nightly timer runs it at 03:30, catching up after downtime.
 Retention bounds how long an erasure takes to leave every backup,
-and the privacy policy states the window (decision D-6).
+and the privacy policy states the window (decision D-6). Both windows
+count back from the latest snapshot, so nights without a backup keep
+no older ones: the first backup after them removes what is past the
+window. The clean-up is the last step of a backup. While no backup
+succeeds nothing is removed, and the snapshots there grow older than
+30 days; the failed run's alert is what says so, and a disabled timer
+says nothing.
 
 ### Restore drill
 
@@ -932,7 +940,7 @@ changes between majors.
 ## Bring-up
 
 Decisions the instances wait on, and what each unlocks. D-1 to D-4
-are made; D-5 to D-8 are open.
+and D-6 are made; D-5, D-7 and D-8 are open.
 
 | | Decision | Unlocks |
 |---|---|---|
@@ -941,7 +949,7 @@ are made; D-5 to D-8 are open.
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
 | D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks, and the off-box backup once D-5 is made | the store units as written |
 | D-5 | The off-box backup target, at a different provider or data centre; one repository for both instances, or one each | B-15, `backup.env` |
-| D-6 | The backup retention window | `BACKUP_KEEP_*`, the privacy policy's figure |
+| D-6 | The backup retention window: everything of the last 7 days, one a day for 30 days in all | `BACKUP_KEEP_*`, the privacy policy's figure |
 | D-7 | Where the off-box probe runs | B-17 |
 | D-8 | The admission burn for the cohort, and a break-glass top-up | `ADMISSION_BURN_MICRO` |
 
