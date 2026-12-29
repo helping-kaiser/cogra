@@ -41,14 +41,19 @@ const custodyOf = (account: string) => createIdentityStore({ activeAccountId: ()
 
 const publicOf = (key: ActorKey) => toBase64(key.publicKeyBytes());
 
-/** A slot in what may be printed: public halves, a mark for the parked backup, ids. */
+/**
+ * A slot in what may be printed: public halves, a mark for the parked backup,
+ * the handshakes by key. The keys are read raw, not through `handshakeIds`:
+ * that listing leaves out a record it does not recognise, and jsdom's own byte
+ * arrays are one.
+ */
 async function held(account: string) {
   const custody = custodyOf(account);
   const [key, seed, blob, handshakes] = [
     await custody.actorKey(),
     await custody.actorSeed(),
     await custody.pendingBackupBlob(),
-    await custody.handshakeIds(),
+    (await custody.keyMaterial()).handshakes.map(([id]) => String(id)),
   ];
   return {
     key: key === null ? null : publicOf(key),
@@ -214,6 +219,7 @@ beforeEach(async () => {
   plan = null;
   aBefore = await place(A, 1);
   bBefore = await place(B, 2);
+  expect([aBefore.handshakes, bBefore.handshakes]).toEqual([[`${A}/staged-1`], [`${B}/staged-2`]]);
   watchCustody();
   act(() => {
     tokenStore.clear();
