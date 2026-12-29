@@ -33,6 +33,12 @@ export type TokenStore = {
    * gone before the event has come. Nothing where a session stands.
    */
   dropEndedSession(): void;
+  /**
+   * Hear of another tab's account switch before its `storage` event has come,
+   * as that event will be heard: a token of any other account than the stored
+   * one is dropped, and the listeners are told.
+   */
+  hearSwitch(): void;
   subscribe(listener: () => void): () => void;
 };
 
@@ -44,7 +50,7 @@ const ACCOUNT_KEY = "cogra.activeAccount";
 const storage = safeStorage();
 
 export function createTokenStore(): TokenStore {
-  let access: { readonly token: string; readonly receivedAt: number } | null = null;
+  let access: { readonly token: string; readonly receivedAt: number; readonly account: string } | null = null;
   const listeners = new Set<() => void>();
 
   const notify = () => listeners.forEach((listener) => listener());
@@ -85,7 +91,7 @@ export function createTokenStore(): TokenStore {
     activeAccountId: () => stored(ACCOUNT_KEY),
     hasSession: () => stored(REFRESH_KEY) !== null,
     save(auth) {
-      access = { token: auth.accessToken, receivedAt: Date.now() };
+      access = { token: auth.accessToken, receivedAt: Date.now(), account: auth.accountId };
       // Account first: no observer window ever sees a refresh token
       // without the account it belongs to.
       storage.setItem(ACCOUNT_KEY, auth.accountId);
@@ -101,6 +107,10 @@ export function createTokenStore(): TokenStore {
     dropEndedSession() {
       if (access === null || stored(REFRESH_KEY) !== null) return;
       dropWithoutSession();
+      notify();
+    },
+    hearSwitch() {
+      if (access !== null && access.account !== stored(ACCOUNT_KEY)) access = null;
       notify();
     },
     subscribe(listener) {

@@ -61,6 +61,7 @@ function session() {
     save: () => {},
     clear: () => {},
     dropEndedSession: () => {},
+    hearSwitch: () => {},
     subscribe: () => () => {},
   };
   return { store, dropToken: () => void (token = null) };
