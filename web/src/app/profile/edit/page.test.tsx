@@ -2133,17 +2133,27 @@ describe("the seal's gate over the new picture's upload", () => {
     it("an_opening_profile_read_over_an_away_and_back_never_fills_the_edit", async () => {
       const text = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
       const theirs = { displayName: text("Bea"), bio: text("Bea's bio"), websiteUrl: text("bea.example"), avatar: null };
+      const mine = { displayName: text("Ada"), bio: text("Ada's bio"), websiteUrl: text("ada.example"), avatar: null };
+      /** Whether the form stood, or anything of the other account did, as each read was asked. */
+      const drawn: boolean[] = [];
       server.use(
         gqlLink.query("MyProfile", () => {
+          drawn.push(
+            screen.queryByTestId("profileEdit.name.input") !== null ||
+              screen.queryByTestId("profile-edit-transport-error") !== null,
+          );
+          if (drawn.length > 1)
+            return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", handle: "ada", ...mine } } });
           awayAndBack();
           return HttpResponse.json({ data: { me: { __typename: "User", id: "u2", handle: "bea", ...theirs } } });
         }),
       );
       becomes("u1");
       renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
-      expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("");
-      expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("");
-      expect(screen.getByTestId("profile-edit-transport-error")).toBeInTheDocument();
+      expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("Ada");
+      expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("Ada's bio");
+      expect(screen.queryByTestId("profile-edit-transport-error")).toBeNull();
+      expect(drawn).toEqual([false, false]);
     });
 
     it("an_opening_standing_read_over_an_away_and_back_never_holds_the_edit", async () => {

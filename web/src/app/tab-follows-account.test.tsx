@@ -31,6 +31,7 @@ import {
 } from "@/lib/deletion/deletion-status";
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
 import { watchFreeze } from "@/lib/session/account-freeze";
+import { readerState } from "@/lib/session/reader-state";
 import { tokenStore } from "@/lib/session/token-store";
 import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
@@ -533,6 +534,171 @@ describe.each(FORMS.map((form) => [form.name, form] as const))("%s", (_name, for
     await waitFor(() => expect(sent.map((one) => one.operation)).toContain(form.sends));
     expect(sent[0]?.as).toBe("Bearer access-a-2");
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+/** The post's edit and the wizard behind the door that reads whose the tab is, over the real sync. */
+const composeAt = (query?: string) => ({
+  path: "/compose",
+  query,
+  page: () => (
+    <>
+      <AccountPreferencesSync />
+      <ComposeRoute store={fakeIdentityStore({ keyOnDevice: true })} />
+    </>
+  ),
+});
+
+/** Who answers the account read as an applicant; everyone else is a member. */
+const applicantIs = (applicant: string) =>
+  gqlLink.query("Me", () =>
+    HttpResponse.json({
+      data: {
+        me: {
+          __typename: "User",
+          id: active(),
+          handle: "sol",
+          displayName: words("Sol"),
+          actorPubkey: null,
+          accountState: active() === applicant ? "APPLICANT" : "MEMBER",
+          hasReciprocated: true,
+          vouchBackDismissed: false,
+          invitedBy: null,
+          preferences: null,
+        },
+      },
+    }),
+  );
+
+// ApplicantFeed.md:49 is told to the applicant it is about: another account's
+// state is never taken for the opener's, however soon the opener is back.
+describe("the other account is an applicant", () => {
+  it("a_members_post_edit_stands_as_typed_once_its_member_is_back", async () => {
+    server.use(applicantIs(B));
+    const form = FORMS.find((one) => one.name === "a post's edit")!;
+    await open(form);
+    switchInAnotherTab(B);
+    await waitFor(() => expect(readerState().accountState).toBe("APPLICANT"));
+    switchInAnotherTab(A);
+    form.stands();
+    await settle();
+    form.stands();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("a_members_wizard_is_neither_told_nor_sent_away_and_is_there_again", async () => {
+    server.use(applicantIs(B));
+    await open({ ...composeAt(), fill: async () => void (await screen.findByTestId("wizard-to-words")) });
+    switchInAnotherTab(B);
+    await waitFor(() => expect(readerState().accountState).toBe("APPLICANT"));
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("wizard-to-words")).toBeInTheDocument();
+    await settle();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "post=p1"])("an_applicant_who_opened_the_tab_is_still_told_and_sent_away_at_?%s", async (query) => {
+    server.use(applicantIs(A));
+    await open({ ...composeAt(query), fill: async () => {} });
+    await waitFor(() => expect(router.replace.mock.calls).toEqual([["/"]]));
+    expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("You can post once you're in.");
+    expect(screen.queryByTestId("wizard-to-words")).toBeNull();
+    expect(screen.queryByTestId("postEdit.title.input")).toBeNull();
+  });
+});
+
+// SignOutConfirm.md:75: the active account is the tab's own, so a form that
+// came to stand while another one was active is the tab's own too.
+describe("a form that comes to stand while another account is active", () => {
+  /** A's tab, its form opened only once B is active; nobody has come back to the tab yet. */
+  async function openWhileAway({ path, query, page }: Pick<Form, "path" | "query" | "page">) {
+    pressed.mockReset();
+    arrive("/feed");
+    renderWithProviders(<App path={path}>{page()}</App>, { store: tokenStore, writeSigner: fakeWriteSigner() });
+    await screen.findByTestId("elsewhere");
+    switchInAnotherTab(B);
+    arrive(addressOf({ path, query }));
+    await screen.findByTestId("the-form");
+    await settle();
+  }
+  const signsAsA = async (operation: string, typed: string) => {
+    await waitFor(() => expect(sent.map((one) => one.operation)).toContain(operation));
+    expect(sent[0]?.as).toBe(`Bearer access-${A}`);
+    expect(sent[0]?.body).toContain(typed);
+    expect(router.replace).not.toHaveBeenCalled();
+  };
+
+  it("a_posts_edit_is_read_and_prepared_as_the_tabs_own_account_once_it_is_back", async () => {
+    const reads: (string | null)[] = [];
+    server.use(
+      gqlLink.query("PostDetail", ({ request }) => {
+        reads.push(request.headers.get("authorization"));
+        return HttpResponse.json({ data: { post: POST } });
+      }),
+    );
+    await openWhileAway(composeAt("post=p1"));
+    expect(reads).toEqual([]);
+    switchInAnotherTab(A);
+    const title = await screen.findByTestId("postEdit.title.input");
+    expect(title).toHaveValue("Old title");
+    expect(reads).toEqual([`Bearer access-${A}`]);
+    fireEvent.change(title, { target: { value: "titled by the tab's own" } });
+    press(screen.getByTestId("postEdit.sign"));
+    await signsAsA("PreparePostEdit", "titled by the tab's own");
+  });
+
+  /** Each account's own profile, by who asks. */
+  const ownProfile = (asked: (string | null)[]) =>
+    gqlLink.query("MyProfile", () => {
+      asked.push(active());
+      return HttpResponse.json({
+        data: {
+          me: {
+            __typename: "User",
+            id: active(),
+            handle: "sol",
+            displayName: words(`Name of ${active()}`),
+            bio: words(`Bio of ${active()}`),
+            websiteUrl: words(null),
+            avatar: null,
+          },
+        },
+      });
+    });
+  const PROFILE = FORMS.find((one) => one.name === "the profile's edit")!;
+
+  it("a_profiles_edit_holds_and_prepares_the_tabs_own_profile_once_it_is_back", async () => {
+    const asked: (string | null)[] = [];
+    server.use(ownProfile(asked));
+    await openWhileAway(PROFILE);
+    expect(screen.queryByTestId("profileEdit.name.input")).toBeNull();
+    expect(asked).toEqual([]);
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue(`Name of ${A}`);
+    expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue(`Bio of ${A}`);
+    expect(pageHolds(`Name of ${B}`)).toBe(false);
+    type("profileEdit.name.input", "Named by the tab's own");
+    press(screen.getByTestId("profileEdit.save"));
+    await signsAsA("PrepareProfileUpdate", "Named by the tab's own");
+  });
+
+  it("where_the_tabs_own_profile_stands_is_asked_once_it_is_back", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      ownProfile([]),
+      gqlLink.query("MyProfileStanding", () => {
+        asked.push(active());
+        const landing = { __typename: "Landing", state: "PENDING" };
+        return HttpResponse.json({ data: { me: { __typename: "User", id: active(), landing } } });
+      }),
+    );
+    await openWhileAway(PROFILE);
+    expect(asked).toEqual([]);
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("profileEdit.settling.line")).toBeInTheDocument();
+    expect(new Set(asked)).toEqual(new Set([A]));
   });
 });
 

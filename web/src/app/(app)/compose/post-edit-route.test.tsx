@@ -4178,6 +4178,8 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
     await settled();
     expect(prepared).toEqual([]);
     expect(signer.sign).not.toHaveBeenCalled();
+    // NetworkError.md:3: a press that ended with nothing sent says so.
+    expect(screen.getByText("That didn't send. Try again.")).toBeInTheDocument();
     switchInAnotherTab(A);
     // The picture goes up again as its author's, and the edit waits for a press.
     await waitFor(() => expect(bytes.calls()).toBe(2));
@@ -4185,7 +4187,7 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
     await waitFor(() => expect(gate()).toBeNull());
     await settled();
     expect(prepared).toEqual([]);
-    fireEvent.click(sign());
+    fireEvent.click(screen.getByTestId("postEdit.fault.retry"));
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     expect(prepared).toEqual([A]);
   });

@@ -12,8 +12,10 @@ import { createHash } from "node:crypto";
 import type { ComponentProps } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
+import { usePathname } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AccountFrozenGate } from "@/app/account-frozen-gate";
 import { setDefaultXhrForTests } from "@/lib/api/bounded-fetch";
 import type { IdentityStore } from "@/lib/identity/store";
 import { holdPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
@@ -29,9 +31,24 @@ import { fakeWriteSigner } from "@/test/registration";
 import { AvatarFlowScreen } from "./avatar-flow-screen";
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace }),
-}));
+const place = vi.hoisted(() => ({ path: "/profile/picture", listeners: new Set<() => void>() }));
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    place.listeners.add(listener);
+    return () => void place.listeners.delete(listener);
+  };
+  return {
+    useRouter: () => ({ push, replace }),
+    useSearchParams: () => new URLSearchParams(),
+    usePathname: () =>
+      useSyncExternalStore(
+        subscribe,
+        () => place.path,
+        () => place.path,
+      ),
+  };
+});
 
 // Next's own link needs its running router: a plain click here is a client
 // navigation, which is when Next calls `onNavigate`.
@@ -452,6 +469,47 @@ describe("the account changes while the picture's flow stands open", () => {
     answers.up = true;
     fireEvent.click(screen.getByTestId("avatarCrop.next"));
     await neverSent(named, signer);
+  });
+
+  // SignOutConfirm.md:75: the picture is the tab's own account's, whichever was
+  // active as its page came to stand.
+  it("a_flow_opened_while_another_account_is_active_signs_as_the_tabs_own_once_it_is_back", async () => {
+    installEncoder();
+    const named: unknown[] = [];
+    const answers = { up: true };
+    const profile = activeProfile(answers);
+    server.use(profile.handler, preparing(named), refreshing().handler);
+    const identity = fakeIdentityStore({ keyOnDevice: true });
+    const signer = fakeWriteSigner();
+    function Tab() {
+      const at = usePathname();
+      return <AccountFrozenGate>{at === "/profile/picture" && <AvatarFlowScreen store={identity} />}</AccountFrozenGate>;
+    }
+    const arrive = (path: string) =>
+      act(() => {
+        place.path = path;
+        place.listeners.forEach((listener) => listener());
+      });
+    holdPicture(new File([new Uint8Array([1, 2, 3])], "face.jpg", { type: "image/jpeg" }));
+    arrive("/profile");
+    renderWithProviders(<Tab />, { store: tokenStore, writeSigner: signer });
+    await settle();
+    act(() => becomes("u2"));
+    arrive("/profile/picture");
+    await screen.findByTestId("avatarCrop.next");
+    await settle();
+    expect(profile.reads.count).toBe(0);
+    act(() => becomes("u1"));
+    await waitFor(() => expect(profile.reads.count).toBe(1));
+    await next();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    await waitFor(() => expect(gate()).toBeNull());
+    sign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    expect(named).toEqual(["m-9"]);
+    const expected = JSON.stringify(vi.mocked(signer.sign).mock.calls[0]![1]);
+    expect(expected).toContain('"u1"');
+    expect(expected).not.toContain('"u2"');
   });
 
   it("a_switch_while_the_picture_is_encoded_sends_nothing", async () => {
