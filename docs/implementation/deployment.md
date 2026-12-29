@@ -1169,7 +1169,7 @@ budget, written into [Budgets](#budgets).
 | B-5 | The instance file into `/etc/cogra/<i>/instance.env`; `install.sh <i>` from the carried tree; fill the env files; `secret.sh --generate-missing`, then `smtp-url` and `genesis-password` | `install.sh` warns of nothing; `podman secret ls` lists the instance's secrets |
 | B-6 | Check the generated units | `podman-system-generator --dryrun` is clean |
 | B-7 | `podman pull` the pinned public images (Postgres, Garage, Caddy, restic, rclone, all from `docker.io`, which answers over IPv6); `podman load` the commit's images | `podman images` shows all eight |
-| B-8 | Start postgres, both stores and their inits | healthy; `podman exec cogra-<i>-media /garage bucket list` shows the live and carried buckets |
+| B-8 | `systemctl start cogra-<i>-postgres cogra-<i>-media-init cogra-<i>-media-held-init`; the inits start their stores, and a new store is healthy only once its init has given it a layout, so a store started alone waits until its start times out | healthy; `podman exec cogra-<i>-media /garage bucket list` shows the live and carried buckets |
 | B-9 | `bootstrap.sh <commit>`, once, in a terminal, before the API has ever started; the recovery code into the password manager | `Bootstrap complete` |
 | B-10 | `deploy.sh --no-backup <commit>`, before the backups of B-15 exist; ACME issues the certificate | the smoke passes; `https://<domain>` serves a valid chain; `http://` redirects |
 | B-11 | Smoke: no dev credential answers; the operator login works; `mirrorEpoch` advances | all green |
