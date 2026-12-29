@@ -375,6 +375,18 @@ describe("the read belongs to the account it was sent for", () => {
     expect(reads).toEqual([B, A]);
   });
 
+  // The word of the change can be lost: the press hears of it by itself.
+  it("Retry with another account's token still in hand reads as the page's own account", async () => {
+    const store = signedIn(B);
+    writeFromAnotherTab(A);
+    answers[B] = () => "one";
+    answers[A] = () => "none";
+    openPage({ store });
+    fireEvent.click(await screen.findByTestId("settingsBackup.fault.retry"));
+    await waitFor(() => expect(reads).toEqual([B, A]));
+    await theMakeACodeScreen();
+  });
+
   it("another account's lost lock never ends this one", async () => {
     loseTheLock(B);
     answers[A] = () => "none";
