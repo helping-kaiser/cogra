@@ -304,32 +304,23 @@ describe("a list's unsent cards, as another tab changes the account", () => {
     expect(sent).toEqual([[A, ["a"]]]);
   });
 
-  // The queue is the second account's by a render before the switch is heard:
-  // the first one's batch leaves with its token, the second one's waits.
-  it("each go with their own account's token where the tab still holds the first one's", async () => {
+  // A control: the queue is the second account's by a render before the switch
+  // is heard, and the first one's token never carries it.
+  it("wait for their own account's token where the tab still holds the first one's", async () => {
     renderWithProviders(<Redrawn />, { store: signedInAsA() });
-    const first = await screen.findByTestId("card-a");
-    await whenObserved(first);
+    await whenObserved(await screen.findByTestId("card-b"));
     await settle();
-    intersectEach([{ target: first, ratio: 1 }]);
     const hear = writeFromAnotherTab(B);
     fireEvent.click(screen.getByTestId("redraw"));
-    await settle();
-    expect(sent).toEqual([[A, ["a"]]]);
-    const second = screen.getByTestId("card-b");
-    await whenObserved(second);
-    intersectEach([{ target: second, ratio: 1 }]);
+    const card = screen.getByTestId("card-b");
+    await whenObserved(card);
+    intersectEach([{ target: card, ratio: 1 }]);
     setsPageVisibility("hidden");
     await settle();
-    expect(sent).toEqual([[A, ["a"]]]);
+    expect(sent).toEqual([]);
     hear();
     setsPageVisibility("hidden");
-    await waitFor(() =>
-      expect(sent).toEqual([
-        [A, ["a"]],
-        [B, ["b"]],
-      ]),
-    );
+    await waitFor(() => expect(sent).toEqual([[B, ["b"]]]));
   });
 });
 
