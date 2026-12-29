@@ -43,10 +43,22 @@ const LEGACY_SINGLETON_KEY = "current";
  */
 export const DRAFT_SCHEMA = 1;
 
+/**
+ * `account` is whose draft it is; left out, the active account's at the call.
+ * A caller that holds one account's words across an await names it: another
+ * tab can change the active account meanwhile (SignOutConfirm.md:41, :79).
+ */
 export type ComposeDraftStore = {
-  save(state: WizardState): Promise<void>;
-  load(): Promise<WizardState | null>;
-  clear(): Promise<void>;
+  /**
+   * Written while `account` is the active one, and otherwise not at all: from
+   * here a switch cannot be told from a device lock, after which no plaintext
+   * may be put back (sign-out-custody §3.5).
+   */
+  save(state: WizardState, account?: string | null): Promise<void>;
+  /** `account`'s own draft, whoever is active. */
+  load(account?: string | null): Promise<WizardState | null>;
+  /** Clears under the same condition `save` writes under; saves still in flight are dropped either way. */
+  clear(account?: string | null): Promise<void>;
   /**
    * Drops every save still in flight, as `clear` does, without touching the
    * store — what a device lock runs before it removes an account's plaintext
@@ -271,8 +283,7 @@ export function createComposeDraftStore(deps: {
   }
 
   return {
-    async save(state) {
-      const account = activeAccountId();
+    async save(state, account = activeAccountId()) {
       // Nothing to key it under, and the composer is a member surface — so
       // there is no case where this drops a draft a reader could see again.
       if (account === null) return;
@@ -287,7 +298,10 @@ export function createComposeDraftStore(deps: {
       // the blobs were being read — a device lock clears the tokens before it
       // reads the draft, in this tab or another — leaves no account here, and
       // a write now would put the plaintext back after the lock took it
-      // (sign-out-custody §3.5, the multi-tab ordering).
+      // (sign-out-custody §3.5, the multi-tab ordering). Nor does it write
+      // where another account is active: a plain switch and a lock followed by
+      // another sign-in look the same from here, so a save for an account that
+      // is not the active one is dropped rather than put in its own slot.
       if (activeAccountId() !== account) return;
       const draft: StoredDraft = {
         schema: DRAFT_SCHEMA,
@@ -297,8 +311,7 @@ export function createComposeDraftStore(deps: {
       await run(factory(), "readwrite", (store) => store.put(draft, account));
     },
 
-    async load() {
-      const account = activeAccountId();
+    async load(account = activeAccountId()) {
       if (account === null) return null;
       await forgetLegacy();
       const draft = await run<StoredDraft | undefined>(factory(), "readonly", (store) =>
@@ -313,10 +326,9 @@ export function createComposeDraftStore(deps: {
       return restored(draft.state);
     },
 
-    async clear() {
-      const account = activeAccountId();
+    async clear(account = activeAccountId()) {
       generation += 1;
-      if (account === null) return;
+      if (account === null || activeAccountId() !== account) return;
       await run(factory(), "readwrite", (store) => store.delete(account));
     },
 
