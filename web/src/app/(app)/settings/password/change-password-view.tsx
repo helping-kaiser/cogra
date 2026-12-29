@@ -24,6 +24,7 @@ import { changePassword, fetchSettingsAccount } from "@/lib/api/settings-api";
 import { BREACHED, LENGTH_LINES, PASSWORD_HINT } from "@/lib/onboarding/password-lines";
 import { passwordLength } from "@/lib/onboarding/registration-rules";
 import { mismatchAfterEdit, mismatchOnPress } from "@/lib/onboarding/repeat-password";
+import { useActPress } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { formFaultLine } from "@/lib/ui/error-messages";
@@ -41,6 +42,7 @@ export function ChangePasswordView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const router = useRouter();
+  const pressed = useActPress();
 
   const [account, setAccount] = useState<string | undefined>(undefined);
   const [current, setCurrent] = useState("");
@@ -76,6 +78,9 @@ export function ChangePasswordView() {
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || current === "" || next === "" || repeat === "") return;
+    // The change is the pressing account's (SignOutConfirm.md:41, :81).
+    const press = pressed();
+    if (press === null) return;
     setCurrentError(null);
     setFault(null);
     const length = passwordLength(next);
@@ -84,12 +89,13 @@ export function ChangePasswordView() {
     setRepeatError(mismatch);
     if (length !== "ok" || mismatch !== null) return;
     setBusy(true);
-    const outcome = await guard.run(() => changePassword(client, current, next));
+    const outcome = await press.run(() => changePassword(client, current, next));
     setBusy(false);
     if (outcome.kind === "success") {
-      router.push("/settings?done=password");
+      if (press.mine()) router.push("/settings?done=password");
       return;
     }
+    if (!press.still()) return;
     if (hasCode(outcome, "INVALID_CREDENTIALS")) setCurrentError(WRONG_CURRENT);
     else if (hasCode(outcome, "WEAK_PASSWORD")) setNextError({ kind: "breach", line: BREACHED });
     else if (hasCode(outcome, "RATE_LIMITED")) setFault(RATE_LIMITED_LINE);

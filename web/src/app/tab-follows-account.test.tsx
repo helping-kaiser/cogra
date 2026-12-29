@@ -1065,7 +1065,7 @@ describe("a landing whose navigation another one discards", () => {
     blank();
   };
 
-  it("lands_when_an_act_still_out_answers_with_its_own_way_on", async () => {
+  it("lands_when_an_act_still_out_answers_and_makes_no_move_of_its_own", async () => {
     let answers = () => {};
     const answered = new Promise<void>((resolve) => {
       answers = resolve;
@@ -1085,9 +1085,8 @@ describe("a landing whose navigation another one discards", () => {
     fireEvent.focus(window);
     blank();
     answers();
-    await waitFor(() => expect(pending).toBe("/settings?done=password"));
-    commits();
-    blank();
+    await settle();
+    expect(router.push).not.toHaveBeenCalled();
     expect(pending).toBe("/");
     commits();
     standsAt("/");
