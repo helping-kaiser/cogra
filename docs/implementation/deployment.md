@@ -700,8 +700,10 @@ Postgres, so the dump is the substrate's only copy: the rule "no
 backup of the mirror is meaningful" holds against a real L1, not
 here. Every dump is therefore secret-bearing. Not backed up: images
 (rebuildable from git), Caddy's certificates (re-issuable), and
-`/etc/cogra`, rebuilt from the templates in git, the instance file
-the administrator keeps, and the secrets in the password manager.
+`/etc/cogra`. That is rebuilt from the templates in git, from the files
+the administrator keeps off the server (the instance file, `alert.env`,
+any other env file changed by hand, what lies in `well-known/`), and
+from the secrets in the password manager.
 
 **Where.** Each instance's backups go into its own store on the
 server ([The store](#the-store)), which `RESTIC_REPOSITORY` in
