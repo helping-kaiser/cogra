@@ -315,7 +315,7 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
     accountId: account,
   });
 
-  it("signoutconfirm_md_79_is_not_sent_with_the_second_account_s_under_the_first", async () => {
+  it("signoutconfirm_md_79_goes_out_as_the_account_the_tab_shows_never_as_the_second_whose_token_was_in_hand", async () => {
     const { sentAs, handler } = recorded(page.operation);
     server.use(handler);
     const { store } = await open(page);
@@ -326,9 +326,17 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
     });
     fireEvent.click(await screen.findByTestId(page.commit));
     await settled();
-    expect.soft(sentAs).toEqual([]);
-    expect(screen.getByTestId("commit-fault")).toHaveTextContent(DIDNT_SEND);
-    movesNowhere();
+    expect(sentAs).toEqual([FIRST]);
+    expect(screen.queryByTestId("commit-fault")).toBeNull();
+    // It went through, as any press of the first account's does.
+    if (page === RESEND) {
+      expect(screen.getByTestId("delete-account-mail-snackbar")).toHaveTextContent(/^Sent again/);
+    } else if (page === DELETE) {
+      await waitFor(() => expect(nav.router.replace).toHaveBeenCalledWith("/feed"));
+    } else {
+      const lands = page === REQUEST ? mailRoute(false) : "/settings?done=deletionCanceled";
+      expect(nav.router.push).toHaveBeenCalledWith(lands);
+    }
   });
 
   it("goes_out_with_the_presser_s_own", async () => {
