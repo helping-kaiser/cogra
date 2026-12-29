@@ -796,8 +796,9 @@ and media until the next one overwrites them.
 ### A spare copy
 
 The operator may take a copy of the store off the server; nothing makes
-one unasked, and it is what is left when the server is not. In bash,
-while no backup or deploy runs:
+one unasked, and it is what is left when the server is not. It takes
+bash, and podman where the copy lies (on Windows, in a WSL
+distribution). While no backup or deploy runs:
 
 ```bash
 ssh <host> 'sudo tar -C <data root>/backups -cf - restic' > cogra-spare.tar
