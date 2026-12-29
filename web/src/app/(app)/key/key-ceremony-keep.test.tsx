@@ -27,7 +27,7 @@ import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
-import { KEY_MADE_AND_BACKED_UP, KeyCeremonyView } from "./key-ceremony-view";
+import { KEY_MADE_AND_BACKED_UP, KeyCeremonyView, VOID_RECOVERY_CODE } from "./key-ceremony-view";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
@@ -85,7 +85,15 @@ async function place(account: string, mark: number) {
 }
 
 /** The server's side of A's account. */
-let server: { attached: string | null; approved: boolean; attaches: string[]; uploads: string[]; askedBy: Set<string> };
+let server: {
+  attached: string | null;
+  approved: boolean;
+  /** The attach reaches nobody. */
+  offline: boolean;
+  attaches: string[];
+  uploads: string[];
+  askedBy: Set<string>;
+};
 
 const asked = (request: Request) => server.askedBy.add(request.headers.get("authorization") ?? "nobody");
 
@@ -133,6 +141,7 @@ startMswServer(
   }),
   gqlLink.mutation("AttachActorKey", ({ request, variables }) => {
     asked(request);
+    if (server.offline) return HttpResponse.error();
     const key = (variables as { input: { actorPubkey: string } }).input.actorPubkey;
     server.attaches.push(key);
     if (!server.approved) server.attached = key;
@@ -189,7 +198,10 @@ const POINTS: readonly (readonly [string, Point])[] = [
   ["once the old handshakes are gone", { write: "handshake", when: "lands" }],
 ];
 
-let plan: { at: Point; act: () => void } | null;
+/** `stalls`: this tab hears that its write landed only once the other tab is through. */
+let plan: { at: Point; act: () => void | Promise<void>; stalls?: boolean } | null;
+/** The other tab's part, once begun. */
+let elsewhereDone: Promise<void> | null;
 
 function watchCustody() {
   const open = IDBDatabase.prototype.transaction;
@@ -198,8 +210,14 @@ function watchCustody() {
     const next = plan;
     if (next !== null && mode === "readwrite" && [stores].flat().join() === next.at.write) {
       plan = null;
-      if (next.at.when === "starts") next.act();
-      else tx.addEventListener("complete", next.act);
+      const elsewhere = () => (elsewhereDone = Promise.resolve(next.act()));
+      if (next.at.when === "starts") void elsewhere();
+      else if (next.stalls !== true) tx.addEventListener("complete", () => void elsewhere());
+      else {
+        Object.defineProperty(tx, "oncomplete", {
+          set: (heard: () => void) => tx.addEventListener("complete", () => void elsewhere().then(heard)),
+        });
+      }
     }
     return tx;
   });
@@ -215,8 +233,9 @@ beforeEach(async () => {
   run += 1;
   A = `acct-a${run}`;
   B = `acct-b${run}`;
-  server = { attached: null, approved: false, attaches: [], uploads: [], askedBy: new Set() };
+  server = { attached: null, approved: false, offline: false, attaches: [], uploads: [], askedBy: new Set() };
   plan = null;
+  elsewhereDone = null;
   aBefore = await place(A, 1);
   bBefore = await place(B, 2);
   expect([aBefore.handshakes, bBefore.handshakes]).toEqual([[`${A}/staged-1`], [`${B}/staged-2`]]);
@@ -252,10 +271,11 @@ async function codeTypedBack(): Promise<string> {
 const pressDone = () => fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
 
 /** Presses, and lets the other tab act at `point`; settled once this tab's press has ended. */
-async function pressedWhile(point: Point, press: () => void, elsewhere: () => void) {
-  plan = { at: point, act: elsewhere };
+async function pressedWhile(point: Point, press: () => void, elsewhere: () => void | Promise<void>, stalls = false) {
+  plan = { at: point, act: elsewhere, stalls };
   press();
-  await waitFor(() => expect(plan).toBeNull());
+  await waitFor(() => expect(elsewhereDone).not.toBeNull());
+  await elsewhereDone;
   await settle();
 }
 
@@ -347,10 +367,6 @@ describe.each(POINTS)("another tab signs in %s", (_, point) => {
   });
 
   it("KeyDecline.md:15 `I accept the risk` pressed again after the repair attach stays on that one key", async () => {
-    const decline = () => {
-      fireEvent.click(screen.getByTestId("keyCeremony.later"));
-      fireEvent.click(screen.getByTestId("backup_decline_confirm"));
-    };
     open();
     await switchedDuring(point, decline);
     const kept = (await held(A)).key;
@@ -394,4 +410,143 @@ it("one account throughout: the keep, the attach, the upload and the wipe are as
   expect(await sealedUnder(server.uploads[0]!, code)).toBe(key);
   await waitFor(async () => expect(await held(A)).toEqual({ key, seedOf: null, blob: null, handshakes: [] }));
   await bUntouched();
+});
+
+// ANOTHER TAB OF THE SAME ACCOUNT PUTS ITS OWN KEY WHERE THIS CEREMONY'S STOOD.
+// That key stands with all that is its own, and this ceremony ends as over an
+// account whose key is attached (KeyCeremony.md:35).
+
+type Slot = Awaited<ReturnType<typeof held>>;
+
+/** The other tab's key in the first account's slot, with a parked backup and a handshake it signed. */
+async function replaced(attached = true): Promise<Slot> {
+  const theirs = await place(A, 3);
+  if (attached) server.attached = theirs.key;
+  return theirs;
+}
+
+const decline = () => {
+  fireEvent.click(screen.getByTestId("keyCeremony.later"));
+  fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+};
+
+/** Back where the ceremony began, the code just written down opening nothing. */
+async function endsVoid(theirs: Slot) {
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
+  expect(screen.queryByTestId("backup_code_fault")).toBeNull();
+  expect(await held(A)).toEqual(theirs);
+  expect(server.uploads).toEqual([]);
+}
+
+/** The declined road's: the same, and not a word. */
+async function endsSilently(theirs: Slot) {
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  await settle();
+  expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  expect(await held(A)).toEqual(theirs);
+}
+
+describe.each([
+  ["the key's write", { write: "actor", when: "lands" }],
+  ["the old backup's removal", { write: "pendingBackup", when: "lands" }],
+] as const)("this tab stalls after %s while another replaces the key", (_, point) => {
+  /** The replacement during the stall; with `leaves`, the second account signs in after it. */
+  async function replacedInStall(press: () => void, { leaves, attached }: { leaves: boolean; attached: boolean }) {
+    let theirs: Slot | null = null;
+    let hear = () => {};
+    await pressedWhile(
+      point,
+      press,
+      async () => {
+        theirs = await replaced(attached);
+        if (leaves) hear = writeFromAnotherTab(B);
+      },
+      true,
+    );
+    hear();
+    return theirs as unknown as Slot;
+  }
+
+  it.each([
+    ["the second account signed in since", true],
+    ["the first account still signed in", false],
+  ])("nothing of that key's own is cleared, %s", async (_, leaves) => {
+    open();
+    await codeTypedBack();
+    const theirs = await replacedInStall(pressDone, { leaves, attached: true });
+    expect(await held(A)).toEqual(theirs);
+    await bUntouched();
+  });
+
+  it("RecoveryCode.md:37 with the first account still signed in, the press itself ends void", async () => {
+    open();
+    await codeTypedBack();
+    await endsVoid(await replacedInStall(pressDone, { leaves: false, attached: true }));
+  });
+
+  it.each([
+    ["attached", true],
+    ["not attached yet", false],
+  ])("RecoveryCode.md:37 the first account's next press ends void over that key, %s", async (_, attached) => {
+    open();
+    await codeTypedBack();
+    const theirs = await replacedInStall(pressDone, { leaves: true, attached });
+    switchInAnotherTab(A);
+    pressDone();
+    await endsVoid(theirs);
+    await bUntouched();
+  });
+
+  it.each([
+    ["attached", true],
+    ["not attached yet", false],
+  ])("KeyDecline.md:25 `I accept the risk` pressed again ends without a word over that key, %s", async (_, attached) => {
+    open();
+    const theirs = await replacedInStall(decline, { leaves: true, attached });
+    switchInAnotherTab(A);
+    decline();
+    await endsSilently(theirs);
+    await bUntouched();
+  });
+});
+
+describe("another tab replaces a key this ceremony kept whole", () => {
+  const LANDED: Point = { write: "actor", when: "lands" };
+
+  it.each([
+    ["attached", true],
+    ["not attached yet", false],
+  ])("RecoveryCode.md:37 after a switch in the keep, that key %s: the next press ends void", async (_, attached) => {
+    open();
+    await codeTypedBack();
+    await switchedDuring(LANDED, pressDone);
+    const theirs = await replaced(attached);
+    switchInAnotherTab(A);
+    pressDone();
+    await endsVoid(theirs);
+  });
+
+  it("RecoveryCode.md:37 with one account throughout, after an attach that reached nobody", async () => {
+    server.offline = true;
+    open();
+    await codeTypedBack();
+    pressDone();
+    await screen.findByTestId("backup_code_fault");
+    const theirs = await replaced();
+    server.offline = false;
+    pressDone();
+    await endsVoid(theirs);
+  });
+
+  it("KeyDecline.md:25 the declined road ends without a word", async () => {
+    server.offline = true;
+    open();
+    decline();
+    await screen.findByTestId("key_decline_line");
+    const theirs = await replaced();
+    server.offline = false;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await endsSilently(theirs);
+  });
 });

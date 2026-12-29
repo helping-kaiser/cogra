@@ -30,6 +30,8 @@ vi.mock("@/lib/identity/store", async (load) => {
     createIdentityStore: ({ activeAccountId }: { activeAccountId: () => string | null }) => ({
       ...actual.identityStore,
       ...deviceOf(activeAccountId),
+      // The keep's own look at its slot is no step of the press.
+      actorKey: async () => slots.get(activeAccountId() ?? "")?.key ?? null,
     }),
   };
 });
