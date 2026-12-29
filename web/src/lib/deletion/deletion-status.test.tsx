@@ -678,6 +678,58 @@ describe("under a second account", () => {
     expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
   });
 
+  /** A band whose Cancel failed once, its Retry pressed and still out. */
+  async function askedAgain() {
+    const cancel = heldAct("CancelAccountDeletion");
+    server.use(refreshes(), cancel.handler, both());
+    renderUnder(band(), signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST]));
+    await cancel.answers("FORBIDDEN");
+    const retry = screen.getByTestId("feed.deletionBand.fault.retry");
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST, FIRST]));
+    return { cancel, retry };
+  }
+  const faultStands = () => {
+    expect(screen.getByTestId("feed.deletionBand.fault")).toHaveTextContent(DIDNT_GO_THROUGH);
+    expect(screen.queryByTestId("feed.deletionBand.cancel")).toBeNull();
+  };
+
+  it("feeddeleting_md_25_the_line_and_retry_stay_while_the_retry_is_out_and_when_it_fails_again", async () => {
+    const { cancel, retry } = await askedAgain();
+    faultStands();
+    // The same button, so the reader's focus stays on it.
+    expect(retry).toHaveFocus();
+    fireEvent.click(retry);
+    await wait();
+    expect(cancel.sentAs).toEqual([FIRST, FIRST]);
+    await cancel.answers("FORBIDDEN");
+    faultStands();
+    expect(retry).toHaveFocus();
+    // Answered, it can be asked again; landed, it goes as a Cancel does (:25).
+    fireEvent.click(retry);
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST, FIRST, FIRST]));
+    await cancel.answers(DONE.CancelAccountDeletion);
+    expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Canceled — your account stays.");
+    expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
+  });
+
+  it("signoutconfirm_md_41_a_retry_still_out_keeps_its_line_for_its_presser_alone", async () => {
+    const { cancel } = await askedAgain();
+    switchInAnotherTab(SECOND);
+    await lineReads(3);
+    expect(screen.queryByTestId("feed.deletionBand.fault")).toBeNull();
+    expect(screen.getByTestId("feed.deletionBand.cancel")).not.toHaveAttribute("aria-busy");
+    switchInAnotherTab(FIRST);
+    await lineReads(6);
+    faultStands();
+    fireEvent.click(screen.getByTestId("feed.deletionBand.fault.retry"));
+    await wait();
+    expect(cancel.sentAs).toEqual([FIRST, FIRST]);
+  });
+
   it("a_band_s_fault_goes_with_the_deletion_it_was_about", async () => {
     let deletion: unknown = grace(6);
     const cancel = heldAct("CancelAccountDeletion");
