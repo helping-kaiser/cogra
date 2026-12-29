@@ -47,7 +47,7 @@ import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
 import { guardAs } from "@/lib/session/as-owner";
 import { useTokenStore } from "@/lib/session/provider";
-import { PUBLIC_READ } from "@/lib/session/guard";
+import { NoTokenToAskWith, PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
@@ -502,19 +502,27 @@ export function ComposeWizard({
   // A NEW POST STARTS FROM THE ACCOUNT'S DEFAULT LICENSE (SettingsLicense.md;
   // api-spec.md `UserPreferences.defaultLicense`, null = public domain). It
   // seeds the fresh wizard only: a draft taken up keeps the license it was
-  // written under, and a failed read leaves public domain standing.
+  // written under, and a failed read leaves public domain standing. A read that
+  // was never SENT, the tab's refresh having got no answer, is asked once more,
+  // which costs one more refresh. One that was sent is not: its late answer
+  // could change the license under a press.
   const adoptedDraft = useRef(false);
   useEffect(() => {
     let cancelled = false;
-    void ownGuard.run(() => fetchDefaultLicense(client)).then((outcome) => {
-      if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
-      const seed = outcome.value;
-      setState((current) =>
-        adoptedDraft.current || !isPublicDomain(current.license)
-          ? current
-          : { ...current, license: { attribution: seed.attribution, provenance: seed.provenance } },
-      );
-    });
+    const ask = () => ownGuard.run(() => fetchDefaultLicense(client));
+    void ask()
+      .then((outcome) =>
+        !cancelled && outcome.kind === "failed" && outcome.cause instanceof NoTokenToAskWith ? ask() : outcome,
+      )
+      .then((outcome) => {
+        if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
+        const seed = outcome.value;
+        setState((current) =>
+          adoptedDraft.current || !isPublicDomain(current.license)
+            ? current
+            : { ...current, license: { attribution: seed.attribution, provenance: seed.provenance } },
+        );
+      });
     return () => {
       cancelled = true;
     };
