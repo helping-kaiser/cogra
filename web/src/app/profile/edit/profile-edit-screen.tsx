@@ -45,7 +45,7 @@ import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
-import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
+import { holdAccount, sentAsTheirs } from "@/lib/profile/account-hold";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
