@@ -19,12 +19,15 @@ import { ActId, AddrId } from "@/lib/crypto/identifiers";
 import { openKeyBackup, RecoveryCode } from "@/lib/crypto/key-backup";
 import { createBackupManager } from "@/lib/identity/backup";
 import { createIdentityStore } from "@/lib/identity/store";
+import { accountOf } from "@/lib/session/access-expiry";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
-import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { CarriedSnackbar, carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
-import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { accessTokenLasting } from "@/test/access-token";
+import { type Hear, signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { setsPageVisibility } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
@@ -117,7 +120,10 @@ const refusal = (field: string, payload: string, nothing: object, code: string) 
 
 const asked = (request: Request) => server.askedBy.add(request.headers.get("authorization") ?? "nobody");
 
-startMswServer(
+/** The access token the server hands `account`; as here, one that names nobody. */
+let accessTokenOf = (account: string) => `access-${account}`;
+
+const msw = startMswServer(
   gqlLink.mutation("RefreshSession", ({ variables }) => {
     const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
     return HttpResponse.json({
@@ -126,7 +132,7 @@ startMswServer(
           __typename: "AuthPayload",
           auth: {
             __typename: "AuthSession",
-            accessToken: `access-${id}`,
+            accessToken: accessTokenOf(id),
             refreshToken: `refresh-${id}`,
             user: { __typename: "User", id },
           },
@@ -291,6 +297,7 @@ beforeEach(async () => {
     whileAsked: null,
     askedBy: new Set(),
   };
+  accessTokenOf = (account) => `access-${account}`;
   plan = null;
   elsewhereDone = null;
   aBefore = await place(A, 1);
@@ -307,13 +314,18 @@ afterEach(() => {
   act(() => tokenStore.clear());
 });
 
-function open(from: string | null = null, stanceData = createStubStanceData({ noBackup: true })) {
+/** `stanceData` null leaves the app's own, which asks the server. */
+function open(
+  from: string | null = null,
+  stanceData: ReturnType<typeof createStubStanceData> | null = createStubStanceData({ noBackup: true }),
+  flow = fakeFlow().flow,
+) {
   return renderWithProviders(
     <>
       <KeyCeremonyView from={from} />
       <CarriedSnackbar />
     </>,
-    { store: tokenStore, flow: fakeFlow().flow, stanceData },
+    { store: tokenStore, flow, stanceData: stanceData ?? undefined },
   );
 }
 
@@ -1063,6 +1075,84 @@ describe("which line a taken decline says", () => {
     await bUntouched();
   });
 
+  it("control: over a key without its seed, a backup read that throws leaves the line backed up", async () => {
+    await openedOverTheirs(
+      false,
+      () => {
+        throw new Error("no answer");
+      },
+      { backed: true },
+    );
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("SignOutConfirm.md:41 signed out unheard while the account is asked: nothing said to nobody, and said at the return", async () => {
+    let asked = 0;
+    await openedOverTheirs(
+      false,
+      () => {
+        asked += 1;
+        if (asked === 1) {
+          window.localStorage.removeItem("cogra.refreshToken");
+          window.localStorage.removeItem("cogra.activeAccount");
+        }
+        return true;
+      },
+      { backed: true },
+    );
+    decline();
+    await settle();
+    expect(asked).toBe(1);
+    fireEvent.focus(window);
+    await settle();
+    saidNothing();
+
+    writeFromAnotherTab(A);
+    fireEvent.focus(window);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  // The app's own chain under the page: its store, its guard, its link and its
+  // read of the account's backup, with tokens that name their account as the
+  // server's do.
+  it("KeyDecline.md:17 the account back unheard with the other one's token in hand: that one's backup is not asked for it", async () => {
+    accessTokenOf = (account) => accessTokenLasting(900, { sub: account });
+    act(() => tokenStore.save({ accessToken: accessTokenOf(A), refreshToken: `refresh-${A}`, accountId: A }));
+    const askedAs: (string | null)[] = [];
+    msw.use(
+      gqlLink.query("KeyBackupState", ({ request }) => {
+        const by = accountOf((request.headers.get("authorization") ?? "").replace("Bearer ", ""));
+        askedAs.push(by);
+        return HttpResponse.json({
+          data: { me: { __typename: "User", id: by, keyBackupCreatedAt: by === A ? "2026-12-01T00:00:00Z" : null } },
+        });
+      }),
+    );
+    server.attached = aBefore.key;
+    await custodyOf(A).clearActorSeed();
+    let answer: (() => void) | null = null;
+    server.whileAsked = () => new Promise<void>((resolve) => (answer = resolve));
+    open(null, null);
+    await waitFor(() => expect(askedAs).toEqual([A]));
+    decline();
+    await waitFor(() => expect(answer).not.toBeNull());
+
+    switchInAnotherTab(B);
+    await waitFor(() => expect(askedAs).toEqual([A, B]));
+    await settle();
+    writeFromAnotherTab(A);
+    // Compared here, so that no token is ever printed.
+    expect(accountOf(tokenStore.accessToken() ?? "") === B).toBe(true);
+    (answer as unknown as () => void)();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(askedAs).toEqual([A, B]);
+  });
+
   // WHERE THE SLOT DOES NOT SAY, the account's backup is the next best answer.
   it.each([
     ["is there by now", false, true, KEY_MADE_AND_BACKED_UP],
@@ -1260,23 +1350,45 @@ describe("a second press of the account while its first is out", () => {
     return answers;
   }
 
-  /** The first press out, the account gone and back since. */
-  async function pressedAndBack() {
+  /** One press out. */
+  async function pressedOnce(from: string | null = null, flow = fakeFlow(), stanceData?: ReturnType<typeof createStubStanceData>) {
     const answers = attachesHeld();
-    open();
+    open(from, stanceData, flow.flow);
     decline();
     await waitFor(() => expect(answers).toHaveLength(1));
+    return answers;
+  }
+
+  /** The first press out, the account gone and back since. */
+  async function pressedAndBack(stanceData?: ReturnType<typeof createStubStanceData>, from: string | null = null) {
+    const answers = await pressedOnce(from, undefined, stanceData);
     switchInAnotherTab(B);
     switchInAnotherTab(A);
     expect(screen.queryByTestId("key_decline")).toBeNull();
     return answers;
   }
 
-  async function pressedTwice() {
-    const answers = await pressedAndBack();
+  async function pressedTwice(stanceData?: ReturnType<typeof createStubStanceData>, from: string | null = null) {
+    const answers = await pressedAndBack(stanceData, from);
     decline();
     await waitFor(() => expect(answers).toHaveLength(2));
     return answers;
+  }
+
+  /** Other words over the ending's: one said again would take their place. */
+  const READ = "read and gone";
+
+  /** The ending is said, and not again whatever comes and goes after it. */
+  async function toldOnce(line: string, home = "/") {
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(line);
+    act(() => carrySnackbar(READ));
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    fireEvent.focus(window);
+    await settle();
+    expect(screen.getByTestId("carried-snackbar").textContent).toContain(READ);
+    expect(replace).toHaveBeenCalledTimes(1);
   }
 
   it("KeyDecline.md:13 the first press's fault leaves the second one's dialog as it is", async () => {
@@ -1310,21 +1422,202 @@ describe("a second press of the account while its first is out", () => {
     expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
   });
 
-  it("KeyDecline.md:19 the first landed and the second's answers lost: its line stands, and its Retry ends the ceremony", async () => {
+  it("KeyDecline.md:15 the first landed and the second's answers lost: the ending is said, and no fault line stands", async () => {
     const answers = await pressedTwice();
     answers[0]!(undefined);
     await settle();
+    expect(replace).not.toHaveBeenCalled();
+    server.whileAsked = async () => "lost";
+    answers[1]!("lost");
+    await settle();
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    fireEvent.click(screen.getByTestId("backup_decline_cancel"));
+    await toldOnce(KEY_MADE_NO_BACKUP);
+  });
+
+  it("KeyDecline.md:15 the second ended in a fault and the first landed after: said once, and its line goes", async () => {
+    const answers = await pressedTwice();
     server.whileAsked = async () => "lost";
     answers[1]!("lost");
     await screen.findByTestId("key_decline_line");
-    expect(replace).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
-
     server.whileAsked = null;
-    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    answers[0]!(undefined);
+    await toldOnce(KEY_MADE_NO_BACKUP);
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+  });
+
+  it("KeyDecline.md:15 the account said it has no backup to the first, and does not answer the second", async () => {
+    const stanceData = createStubStanceData();
+    let backup: boolean | null = false;
+    let reads = 0;
+    stanceData.keyBackedUp = async () => {
+      reads += 1;
+      return backup;
+    };
+    const answers = await pressedTwice(stanceData);
+    await custodyOf(A).clearActorSeed();
+    const before = reads;
+    answers[0]!(undefined);
+    await settle();
+    expect(reads).toBe(before + 1);
+    expect(replace).not.toHaveBeenCalled();
+    backup = null;
+    answers[1]!(undefined);
+    await toldOnce(KEY_MADE_NO_BACKUP);
+  });
+
+  it("KeyDecline.md:15 a press made after another one's ending, before the page has gone, says and attaches nothing more", async () => {
+    const answers = await pressedAndBack();
+    fireEvent.click(screen.getByTestId("keyCeremony.later"));
+    answers[0]!(undefined);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
-    expect(replace).toHaveBeenCalledTimes(1);
+    act(() => carrySnackbar(READ));
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await settle();
+    expect(screen.getByTestId("carried-snackbar").textContent).toContain(READ);
+    expect(server.attaches).toHaveLength(1);
+  });
+
+  // "hidden under another account and there again when it returns" (SignOutConfirm.md:41).
+  describe("a taken ending that finds another account in", () => {
+    /** How this tab learns that the first account is back. */
+    const RETURNS: readonly (readonly [string, () => Hear])[] = [
+      ["heard of", () => (switchInAnotherTab(A), () => {})],
+      ["not heard of, the window focused", () => returnedUnheard(() => fireEvent.focus(window))],
+      ["not heard of, the tab shown", () => returnedUnheard(() => fireEvent(document, new Event("visibilitychange")))],
+      ["not heard of, the page shown again", () => returnedUnheard(() => fireEvent(window, new Event("pageshow")))],
+    ];
+
+    function returnedUnheard(arrives: () => void): Hear {
+      const hear = writeFromAnotherTab(A);
+      arrives();
+      return hear;
+    }
+
+    it.each(RETURNS)("one press landed: said once its account is back, %s", async (_, comesBack) => {
+      const answers = await pressedOnce();
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      fireEvent.focus(window);
+      await settle();
+      saidNothing();
+
+      const hear = comesBack();
+      await toldOnce(KEY_MADE_NO_BACKUP);
+      hear();
+      await settle();
+      expect(replace).toHaveBeenCalledTimes(1);
+      await bUntouched();
+    });
+
+    it.each(RETURNS)("the first dropped for the second, which landed there: said once its account is back, %s", async (_, comesBack) => {
+      const answers = await pressedTwice();
+      answers[0]!(undefined);
+      await settle();
+      switchInAnotherTab(B);
+      answers[1]!(undefined);
+      await settle();
+      saidNothing();
+
+      const hear = comesBack();
+      await toldOnce(KEY_MADE_NO_BACKUP);
+      hear();
+      await settle();
+      expect(replace).toHaveBeenCalledTimes(1);
+      await bUntouched();
+    });
+
+    /** Pressed, and landed under another account this tab never hears of; the dialog still stands. */
+    async function landedUnheardOf(from: string | null = null, flow = fakeFlow()) {
+      const answers = await pressedOnce(from, flow);
+      writeFromAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      saidNothing();
+      writeFromAnotherTab(A);
+      return flow;
+    }
+
+    it.each([
+      ["Go back", "backup_decline_cancel"],
+      ["control: a new press", "backup_decline_confirm"],
+    ])("nothing heard of either change, %s: said once", async (_, control) => {
+      await landedUnheardOf();
+      fireEvent.click(screen.getByTestId(control));
+      await toldOnce(KEY_MADE_NO_BACKUP);
+      expect(server.attaches).toHaveLength(1);
+    });
+
+    it("KeyDecline.md:15 the registration loop finds the key attached first: the page leaves with the line, where it began", async () => {
+      const flow = await landedUnheardOf("settings");
+      act(() => flow.emit({ kind: "awaitingApproval", emailVerified: true, keyAttached: true, keyOnDevice: true }));
+      await toldOnce(KEY_MADE_NO_BACKUP, "/settings");
+      expect(replace).not.toHaveBeenCalledWith("/");
+    });
+
+    it("the account back while the tab is hidden: said once the reader is there to read it", async () => {
+      const answers = await pressedOnce();
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      act(() => setsPageVisibility("hidden"));
+      switchInAnotherTab(A);
+      await settle();
+      saidNothing();
+      act(() => setsPageVisibility("visible"));
+      await toldOnce(KEY_MADE_NO_BACKUP);
+    });
+
+    it("KeyDecline.md:17 the key was backed up from settings since: the line is read as it is said", async () => {
+      const answers = await pressedOnce(null, undefined, createStubStanceData({ noBackup: false }));
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      await custodyOf(A).clearActorSeed();
+      switchInAnotherTab(A);
+      await toldOnce(KEY_MADE_AND_BACKED_UP);
+    });
+
+    it("KeyDecline.md:25 another tab's key stands there by the return: ends without a word", async () => {
+      const answers = await pressedOnce();
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      const theirs = await replaced();
+      switchInAnotherTab(A);
+      await endsSilently(theirs);
+      expect(replace).toHaveBeenCalledTimes(1);
+    });
+
+    it("KeyDecline.md:23 approved meanwhile: into the feed at the return, without a word", async () => {
+      const answers = await pressedTwice(undefined, "settings");
+      server.attached = bBefore.key;
+      server.approved = true;
+      answers[0]!(undefined);
+      await settle();
+      expect(replace).not.toHaveBeenCalled();
+      switchInAnotherTab(B);
+      answers[1]!(undefined);
+      await settle();
+      switchInAnotherTab(A);
+      await endsSilently(aBefore);
+      expect(replace).toHaveBeenCalledTimes(1);
+    });
+
+    it("control: a code screen the account opened since stays as it is", async () => {
+      const answers = await pressedAndBack();
+      const code = await codeTypedBack();
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      switchInAnotherTab(A);
+      fireEvent.focus(window);
+      await settle();
+      expect(screen.getByTestId("recoveryCode.code.value").textContent === code).toBe(true);
+      saidNothing();
+    });
   });
 
   // "its Signed … snackbar and its result stand under that account alone, hidden
