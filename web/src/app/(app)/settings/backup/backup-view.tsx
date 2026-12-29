@@ -94,10 +94,12 @@ function noticesOf(account: string | null): SecurityNotices {
  * (SignOutConfirm.md:41): `give` runs once `there` says so, in the same step as
  * that check, and is asked again at each word of the session, and as the tab
  * comes back, since a word can be lost. Resolves with what it gave, or with
- * null once `life`, the page the press stood on, is over.
+ * null once `life`, the page the press stood on, is over. A session that ended
+ * brings nobody back, and its word can be lost too: each asking looks for that
+ * itself, and the page then leaves by the app's own gate.
  */
 function onceThere<T>(
-  session: Pick<TokenStore, "subscribe">,
+  session: Pick<TokenStore, "subscribe" | "dropEndedSession">,
   life: AbortSignal,
   there: () => boolean,
   give: () => T,
@@ -108,7 +110,14 @@ function onceThere<T>(
     /** Aborted as the wait ends, which removes every listener below. */
     const waiting = new AbortController();
     const ask = () => {
-      if (over || !(life.aborted || there())) return;
+      if (over) return;
+      if (!life.aborted && !there()) {
+        // This tells the listeners, `ask` among them, and cannot go round: it
+        // speaks only where it drops a token, and the next asking finds none.
+        // `hearSwitch` speaks every time, so it has no place here.
+        session.dropEndedSession();
+        return;
+      }
       over = true;
       unsubscribe();
       waiting.abort();
