@@ -122,6 +122,8 @@ export function heldAct(operation: DeletionAct) {
     handler,
     answers: async (answer: Answer) => {
       release(answer);
+      // Renders wait for the end of an `act`, so what one of them sends shows after it.
+      await settled();
       await settled();
     },
   };
