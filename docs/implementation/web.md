@@ -228,6 +228,15 @@ left standing at that moment drops the last reader's save mark and
 reads the post again, and a save still waiting behind one in flight
 is dropped, never sent as the next account's.
 
+**A tab follows the browser's active account.** When the reader comes
+back to a tab or presses in it, the tab asks the session store who is
+active (`lib/session/tab-follows-account.ts`, from the gate in front of
+the shell, `app/account-frozen-gate.tsx`). The account that opened the
+tab's page finds it as it was, with what was typed in it. For any other
+one the page goes, the press does nothing, and the tab opens at `/`. The
+way in and the pages behind a reset or deletion link stand for no account
+and stay.
+
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly
 loaded page holds none: every read a surface starts on mount
