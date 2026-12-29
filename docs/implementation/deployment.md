@@ -895,9 +895,9 @@ The operator's acts on an account are the image's `account` binary
 instance's API container, whose environment names the database:
 
 ```bash
-sudo podman exec cogra-prod-api account show <handle|id>
-sudo podman exec cogra-prod-api account freeze <handle|id>
-sudo podman exec -i cogra-prod-api account delete <handle|id> --cause <rules|legal>
+sudo podman exec cogra-prod-api account show <id>
+sudo podman exec cogra-prod-api account freeze <id>
+sudo podman exec -i cogra-prod-api account delete <id> --cause <rules|legal>
 ```
 
 `delete` reads the account's full handle from standard input, so the
@@ -913,9 +913,11 @@ The command and the API are one image. `delete` is run only once
 both clients are of a release that knows the removal agent
 ([development.md](development.md#the-account-cli)).
 
-The handle or id and the cause are on the command line, which stays in
-the operator's shell history, sudo's journal entry and sudo's audit
-record. The handle typed as the answer is in none of them.
+The lines name the account by id, never by handle, because the command
+line stays in the operator's shell history, sudo's journal entry and
+sudo's audit record. The handle typed as the answer is in none of them.
+`show` also takes a handle and prints its id, and then the handle is in
+all three.
 
 A restore from a snapshot older than a deletion brings the account
 back, content and login included, in the freeze the snapshot holds. It
