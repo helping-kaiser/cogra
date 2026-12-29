@@ -99,7 +99,8 @@ export type AccountDeletionStatus = {
   readonly leaving: boolean;
 };
 
-type BandCancel = "waiting" | "failed";
+/** `retrying` is waiting too, its last fault still standing until the answer is in (FeedDeleting.md:25). */
+type BandCancel = "waiting" | "failed" | "retrying";
 
 /**
  * THE BAND'S CANCEL, ONE FOR EACH ACCOUNT (SignOutConfirm.md:41): its wait and
@@ -135,6 +136,7 @@ function createBandCancels(): BandCancels {
     set,
     forgetFault(account) {
       if (of(account) === "failed") set(account, null);
+      if (of(account) === "retrying") set(account, "waiting");
     },
   };
 }
@@ -385,8 +387,10 @@ function StandingBand({
 
   const onCancel = async () => {
     const press = pressed();
-    if (press === null || bandCancels.of(press.by) === "waiting") return;
-    bandCancels.set(press.by, "waiting");
+    if (press === null) return;
+    const stood = bandCancels.of(press.by);
+    if (stood === "waiting" || stood === "retrying") return;
+    bandCancels.set(press.by, stood === "failed" ? "retrying" : "waiting");
     const outcome = await status.cancel(press);
     bandCancels.set(press.by, outcome.kind === "success" ? null : "failed");
     // The answer is the account's that pressed; whoever is here now hears nothing of it.
@@ -396,8 +400,8 @@ function StandingBand({
   return (
     <DeletionBand
       line={bandLine(deletion, status.now)}
-      busy={stands === "waiting"}
-      failed={stands === "failed"}
+      busy={stands === "waiting" || stands === "retrying"}
+      failed={stands === "failed" || stands === "retrying"}
       onCancel={() => void onCancel()}
       node={node}
       className={bleed ? "-mx-6" : undefined}
