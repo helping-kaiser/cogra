@@ -19,7 +19,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { hasCode } from "@/lib/api/outcome";
 import { requestEmailChange, type PendingEmailChange } from "@/lib/api/settings-api";
 import { emailValid } from "@/lib/onboarding/registration-rules";
-import { useAuthGuard } from "@/lib/session/runtime";
+import { useActPress } from "@/lib/session/act-surface";
 import type { DataNode } from "@/lib/ui/data-node";
 import { formFaultLine } from "@/lib/ui/error-messages";
 import { FormPasswordField, FormTextField } from "@/lib/ui2/form-fields";
@@ -46,7 +46,7 @@ export function EmailRequestForm({
   onRequested: (pending: PendingEmailChange) => void;
 }) {
   const client = useApolloClient();
-  const guard = useAuthGuard();
+  const pressed = useActPress();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fault, setFault] = useState<Fault>("none");
@@ -66,6 +66,10 @@ export function EmailRequestForm({
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || email === "" || password === "") return;
+    // The request and its answer belong to the account that pressed
+    // (SignOutConfirm.md:39, :41).
+    const press = pressed();
+    if (press === null) return;
     setActLine(null);
     if (!emailValid(email.trim())) {
       setFault("malformed");
@@ -73,12 +77,13 @@ export function EmailRequestForm({
     }
     setFault("none");
     setBusy(true);
-    const outcome = await guard.run(() => requestEmailChange(client, email.trim(), password));
+    const outcome = await press.run(() => requestEmailChange(client, email.trim(), password));
     setBusy(false);
     if (outcome.kind === "success") {
-      onRequested(outcome.value);
+      if (press.mine()) onRequested(outcome.value);
       return;
     }
+    if (!press.still()) return;
     if (hasCode(outcome, "INVALID_CREDENTIALS")) setFault("password");
     else if (hasCode(outcome, "BAD_INPUT")) setFault("malformed");
     else if (hasCode(outcome, "RATE_LIMITED")) setActLine(NOT_A_RETRY_LIMIT_LINE);

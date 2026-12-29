@@ -29,6 +29,7 @@ import {
   resendEmailChange,
   type PendingEmailChange,
 } from "@/lib/api/settings-api";
+import { useActPress } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { formFaultLine, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
@@ -63,6 +64,9 @@ export function resendMessage(email: string, pending: PendingEmailChange): strin
 export function ChangeEmailConfirmView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  // Each sending and its answer belong to the account that pressed
+  // (SignOutConfirm.md:39, :41).
+  const pressed = useActPress();
   const router = useRouter();
 
   const [email, setEmail] = useState<string | null>(null);
@@ -122,14 +126,17 @@ export function ChangeEmailConfirmView() {
   const onConfirm = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || code === "") return;
+    const press = pressed();
+    if (press === null) return;
     setFault(null);
     if (fieldError?.kind === "wrong") setFieldError(null);
     setBusy(true);
     answering.current = true;
-    const outcome = await guard.run(() => confirmEmailChange(client, code));
+    const outcome = await press.run(() => confirmEmailChange(client, code));
     answering.current = false;
     setBusy(false);
     if (outcome.kind === "success") {
+      if (!press.mine()) return;
       if (outcome.value.pending === null) {
         router.push("/settings?done=email");
         return;
@@ -141,6 +148,7 @@ export function ChangeEmailConfirmView() {
       setFieldError(null);
       return;
     }
+    if (!press.still()) return;
     if (hasCode(outcome, "EMAIL_CHANGE_CODE_DISABLED")) {
       setFieldError({ kind: "disabled", line: CODE_DISABLED });
     } else if (hasCode(outcome, "VERIFICATION_TOKEN_INVALID")) {
@@ -158,11 +166,14 @@ export function ChangeEmailConfirmView() {
 
   const onResend = async () => {
     if (resending || pending === null || email === null) return;
+    const press = pressed();
+    if (press === null) return;
     const message = resendMessage(email, pending);
     setResending(true);
-    const outcome = await guard.run(() => resendEmailChange(client));
+    const outcome = await press.run(() => resendEmailChange(client));
     setResending(false);
     if (outcome.kind === "success") {
+      if (!press.mine()) return;
       setPending(outcome.value);
       setFault(null);
       // A fresh code re-arms the cap, so the disabled line goes.
@@ -170,6 +181,7 @@ export function ChangeEmailConfirmView() {
       setSnackbar(message);
       return;
     }
+    if (!press.still()) return;
     // ChangeEmailConfirm.md:48, :50 — the mail limit and the offline answer
     // each stand as the line above Confirm the code, never a snackbar; a refusal
     // with no line of its own stands there too (NetworkError.md:5, :79).
@@ -177,7 +189,7 @@ export function ChangeEmailConfirmView() {
       setFault(NOT_A_RETRY_LIMIT_LINE);
     } else if (hasCode(outcome, "NOT_FOUND")) {
       // The change ended elsewhere; the settings row says how.
-      router.replace("/settings");
+      if (press.mine()) router.replace("/settings");
     } else {
       setFault(formFaultLine(outcome));
     }
@@ -185,15 +197,18 @@ export function ChangeEmailConfirmView() {
 
   const onCancel = async () => {
     if (canceling) return;
+    const press = pressed();
+    if (press === null) return;
     setCanceling(true);
     answering.current = true;
-    const outcome = await guard.run(() => cancelEmailChange(client));
+    const outcome = await press.run(() => cancelEmailChange(client));
     answering.current = false;
     setCanceling(false);
     if (outcome.kind === "success") {
-      router.push("/settings?done=canceled");
+      if (press.mine()) router.push("/settings?done=canceled");
       return;
     }
+    if (!press.still()) return;
     // EVERY REFUSAL STANDS AS THE LINE ABOVE Confirm the code, and the change
     // still stands; never the snackbar (ChangeEmailConfirm.md:54, :56, :58;
     // jakob 2026-12-15 and 2026-12-16, point 8): offline, Resend's offline
