@@ -111,9 +111,19 @@ async function onlyCopy(w: World, { holdLock = true } = {}) {
   return seed;
 }
 
+/** The session a press settles: a live token of A's in hand. */
+const sessionOf = (w: World) =>
+  ({
+    activeAccountId: () => w.active.account,
+    accessToken: () => `e30.${Buffer.from(JSON.stringify({ sub: A })).toString("base64url")}.x`,
+    accessReceivedAt: () => null,
+    hearSwitch: () => {},
+    dropEndedSession: () => {},
+  }) as Parameters<typeof pressAs>[0];
+
 function keepThemLocked(w: World, revoked: string[] = []) {
   return signOutKeepingLocked({
-    press: pressAs({ activeAccountId: () => w.active.account }, { run: (send) => send(), prime: async () => {} }, A),
+    press: pressAs(sessionOf(w), { run: (send) => send(), prime: async () => {} }, A),
     hold: () => w.engine.hold(A),
     lock: w.engine,
     revoke: async () => {
@@ -224,7 +234,7 @@ describe("another account signs in while the locked sign-out runs", () => {
     const calls = { revoked: 0, cleared: 0 };
     const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => at.prime?.() };
     const outcome = signOutKeepingLocked({
-      press: pressAs({ activeAccountId: () => w.active.account }, guard, A),
+      press: pressAs(sessionOf(w), guard, A),
       hold: async () => {
         const answer = await w.engine.hold(A);
         at.hold?.();

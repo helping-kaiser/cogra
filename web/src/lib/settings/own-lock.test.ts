@@ -27,7 +27,15 @@ let settling: () => void;
 function ask(...answers: HoldAnswer[]) {
   const hold = vi.fn<(account: string, token?: string) => Promise<HoldAnswer>>(async () => answers.shift() ?? REFUSED);
   const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => {} };
-  const press = pressAs({ activeAccountId: () => active }, guard, A);
+  // The session `press.run` settles: a live token of the presser's in hand.
+  const session = {
+    activeAccountId: () => active,
+    accessToken: () => `e30.${Buffer.from(JSON.stringify({ sub: A })).toString("base64url")}.x`,
+    accessReceivedAt: () => null,
+    hearSwitch: () => {},
+    dropEndedSession: () => {},
+  } as Parameters<typeof pressAs>[0];
+  const press = pressAs(session, guard, A);
   const answer = holdOwnLock(press, {
     lock: { hold },
     client: {} as ApolloClient,
