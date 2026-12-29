@@ -36,8 +36,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
     CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS} \
     cargo build --release --locked -p api --bin api --bin bootstrap --bin release --bin account \
+       --bin content \
     && install -D -m 0755 -t /out target/release/api target/release/bootstrap target/release/release \
-       target/release/account
+       target/release/account target/release/content
 
 FROM docker.io/library/ubuntu:24.04
 RUN apt-get update \
