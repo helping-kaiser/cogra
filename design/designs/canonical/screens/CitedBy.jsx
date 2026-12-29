@@ -56,13 +56,20 @@
    passed proposal: the platform's mark's line in the name's place
    (copy-voice, *Two removal marks, never interchangeable*; the kept picks'
    row and `YourTopics`' `redacted` hold the same line), the row as
-   `removed` draws it. */
+   `removed` draws it.
+
+   THE `load` CHIP IS `RefsSheet`'s (jakob 2026-12-28, answers 142, X10): the
+   rows not yet in, `Loading…`, or not coming, `Can't reach the server —
+   citations can't load right now.` over an outlined `Retry`, in the rows' place,
+   the sheet at its final height. From every door, a comment's sheet too.
+   Named `loading`, `fault` and its `retry`. */
 export const NODE = "postDetail";
 export const PROPS = {
   list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
   citing: { editor: "enum", options: ["live", "removed", "swept", "moderated"], default: "live" },
+  ...REFS_LOAD_CHIP,
 };
-export const VALS = `rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" || this.props.citing === "moderated" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", moderatedShown: this.props.citing === "moderated" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
+export const VALS = `${REFS_LOAD_VALS}, rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" || this.props.citing === "moderated" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", moderatedShown: this.props.citing === "moderated" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
 /* Which rows the `citing` chip redraws, by place: the third, `Three mornings
    on the wall`, a deleted account's post (`DELETED_POST`'s first words),
    swept with the account; the fourth removed by its author, or by a passed
@@ -81,23 +88,25 @@ export function Screen() {
       <BottomSheet open ariaLabel="Cited by" maxHeight="88%" node="citedBySheet">
         <SheetTitle node="title">Cited by</SheetTitle>
         <div style={{ display: "{{rowsShown}}", flexDirection: "column", overflow: "hidden" }}>
-          {CITING_ARTIFACTS.map((artifact, index) => {
-            const row = <ReferenceRow key={artifact.name} {...artifact} onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />;
-            const marks = CITING_MARKED[index];
-            if (!marks) return row;
-            return (
-              <React.Fragment key={artifact.name}>
-                <div style={{ display: `{{${marks[0]}Live}}` }} data-node-chip="citing" data-node-key="live">
-                  {row}
-                </div>
-                {marks.map((marked) => (
-                  <div key={marked} style={{ display: `{{${marked}Shown}}` }} data-node-chip="citing" data-node-key={marked}>
-                    <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />
+          <RefsSheetRows noun="citations">
+            {CITING_ARTIFACTS.map((artifact, index) => {
+              const row = <ReferenceRow key={artifact.name} {...artifact} onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />;
+              const marks = CITING_MARKED[index];
+              if (!marks) return row;
+              return (
+                <React.Fragment key={artifact.name}>
+                  <div style={{ display: `{{${marks[0]}Live}}` }} data-node-chip="citing" data-node-key="live">
+                    {row}
                   </div>
-                ))}
-              </React.Fragment>
-            );
-          })}
+                  {marks.map((marked) => (
+                    <div key={marked} style={{ display: `{{${marked}Shown}}` }} data-node-chip="citing" data-node-key={marked}>
+                      <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />
+                    </div>
+                  ))}
+                </React.Fragment>
+              );
+            })}
+          </RefsSheetRows>
         </div>
         <div style={{ display: "{{emptyShown}}", padding: "0 24px 8px" }} data-node-chip="list" data-node-key="empty">
           <EmptyState title="Nothing cites this yet" node="empty" />

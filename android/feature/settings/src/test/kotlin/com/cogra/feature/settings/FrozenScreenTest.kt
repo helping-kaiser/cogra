@@ -9,10 +9,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
@@ -23,7 +30,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
-import com.cogra.core.designsystem.DataNode
 import com.cogra.core.designsystem.KeyGateResult
 import com.cogra.core.designsystem.NameUnits
 import com.cogra.core.designsystem.v2.atom.PARTICIPLE_DELAY_MS
@@ -36,6 +42,7 @@ import java.io.IOException
 
 private const val LINE = "This account is frozen. Write to contact@cogra.me."
 private const val ROUNDS = 3
+private const val NO_KEY = "frozen.keyAbsent:no-key-phone"
 
 @RunWith(RobolectricTestRunner::class)
 class FrozenScreenTest {
@@ -55,8 +62,7 @@ class FrozenScreenTest {
         assertThat(compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()).isEmpty()
 
     @Composable
-    private fun Step(holder: KeyExportViewModel = device.holder) =
-        KeyStepRoute(DataNode("frozen.export"), holder, keyGate = gate)
+    private fun Step(holder: KeyExportViewModel = device.holder) = FrozenKeyStep(holder, keyGate = gate)
 
     private fun ordinary() = compose.setContent {
         FrozenScreen(signingOut = false, onLeave = { left++ }, keyStep = { Step() })
@@ -65,6 +71,14 @@ class FrozenScreenTest {
     private fun held(signingOut: Boolean = false) = compose.setContent {
         FrozenScreen(signingOut = signingOut, onLeave = { left++ })
     }
+
+    /** No node whose tag starts with [path]: neither it nor a part of it. */
+    private fun noneUnder(path: String) = assertThat(
+        compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            .filter { it.startsWith(path) },
+    ).isEmpty()
 
     private fun lineStandsAlone() {
         node("frozen.line").assertTextEquals(LINE)
@@ -85,6 +99,7 @@ class FrozenScreenTest {
         node("frozen.export.pem.value").assertExists()
         node("frozen.export.hex.value").assertExists()
         none("frozen.export.unkept")
+        noneUnder("frozen.keyAbsent")
         compose.onNodeWithTag("frozen.leave").assertTextEquals("Sign out")
         assertThat(top("frozen.export")).isGreaterThan(top("frozen.line"))
         assertThat(top("frozen.leave")).isGreaterThan(top("frozen.export.hex.value"))
@@ -151,6 +166,29 @@ class FrozenScreenTest {
         assertThat(left).isEqualTo(1)
     }
 
+    /** AccountFrozen.md:49, :51, :53: the line in the step's place, a polite status, `Sign out` the one control. */
+    @Test
+    fun `a phone that holds no key says so in the step's place`() {
+        val empty = KeyStepDevice(holdsKey = false)
+        compose.setContent {
+            FrozenScreen(signingOut = false, onLeave = { left++ }, keyStep = { Step(empty.holder) })
+        }
+        compose.waitForIdle()
+
+        lineStandsAlone()
+        node(NO_KEY)
+            .assertTextEquals("This phone doesn't hold your key.")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        noneUnder("frozen.export")
+        val gap = node(NO_KEY).getUnclippedBoundsInRoot().top - node("frozen.line").getUnclippedBoundsInRoot().bottom
+        assertThat(gap.value).isWithin(1f).of(32f)
+        assertThat(top("frozen.leave")).isGreaterThan(top(NO_KEY))
+        assertThat(compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()).hasSize(1)
+        assertThat(gate.asked).isEqualTo(0)
+        compose.onNodeWithTag("frozen.leave").assertTextEquals("Sign out").performClick()
+        assertThat(left).isEqualTo(1)
+    }
+
     /** AccountFrozen.md:47: Your key's own line under the lead, and `Sign out` waits on nothing of it. */
     private fun saysTheKeyIsNotGiven() {
         node("frozen.export.lead").assertTextEquals("Your key is yours to keep. Copy it before you go.")
@@ -159,6 +197,7 @@ class FrozenScreenTest {
         assertThat(top("frozen.export.fault")).isGreaterThan(top("frozen.export.lead"))
         assertThat(top("frozen.leave")).isGreaterThan(top("frozen.export.fault"))
         listOf("pem", "hex", "show").forEach { none("frozen.export.$it") }
+        noneUnder("frozen.keyAbsent")
         compose.onNodeWithTag("frozen.leave").performScrollTo().assertIsEnabled().performClick()
         assertThat(left).isEqualTo(1)
     }
@@ -188,7 +227,8 @@ class FrozenScreenTest {
         device.reading = { throw IOException("disk") }
         ordinary()
         compose.waitForIdle()
-        none("frozen.export")
+        noneUnder("frozen.export")
+        noneUnder("frozen.keyAbsent")
         assertThat(gate.asked).isEqualTo(0)
         compose.onNodeWithTag("frozen.leave").performClick()
         assertThat(left).isEqualTo(1)

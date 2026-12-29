@@ -101,3 +101,5 @@ WHEN pull down GIVEN the comments view stands all the way at its top -> the prof
 ALWAYS profile.bottomBar keeps lit the slot of the root the profile was opened from, profile.bottomBar.feedSlot from the feed
 
 ALWAYS profile.comments.commentCard.removalMark.line reads Removed under the platform's rules with the removal's date under it in profile.comments.commentCard.removalMark.when, the card otherwise as an author's removal draws it, GIVEN the comment was removed under the platform's rules, by a passed proposal or by CoGra
+
+ALWAYS profile.comments.commentCard.removalMark.line reads Removed with the removal's date under it in profile.comments.commentCard.removalMark.when and no second line, the card otherwise as an author's removal draws it, GIVEN the app cannot tell who removed the comment (jakob 2026-12-28, answers 142, B)

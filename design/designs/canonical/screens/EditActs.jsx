@@ -50,24 +50,42 @@
    sheets are named (`pairSheet`, `pickedSheet`): its `title`, the `help`, the
    card `acts` (`ActsCard`'s `actRow` keyed by place, as `keptPicksSeal.acts`),
    and `done`. Names only: not a pixel moves. */
+/* THE `part` CHIP (jakob 2026-12-28, G): `landed` is the sheet after part of
+   the edit landed and the tag picked in it was refused. Each landed row reads
+   `Landed` in its count's slot, as on the seal's card (`NetworkError`), and
+   the title counts only the rest. A drawn copy, carrying no name. */
 export const NODE = "postEdit";
+export const PROPS = { part: { editor: "enum", options: ["none", "landed"], default: "none" } };
+export const VALS = `wholeShown: this.props.part === "landed" ? "none" : "flex", partShown: this.props.part === "landed" ? "flex" : "none", tagRing: this.props.part === "landed" ? "1px solid var(--error)" : "none", tagRefusedShown: this.props.part === "landed" ? "block" : "none", withdrawnShown: this.props.part === "landed" ? "none" : "block", sheetTitle: this.props.part === "landed" ? "1 thing, signed" : "5 things, signed together"`;
 export function Screen() {
   return (
     <>
-      <EditComposeBody />
+      <EditComposeBody tagHoles />
 
       <BottomSheet open ariaLabel="What the edit signs" node="actsSheet">
-        <SheetTitle trailing={<HelpDot ariaLabel="How signing works" onOpen={() => {}} node="help" />} node="title">5 things, signed together</SheetTitle>
+        <SheetTitle trailing={<HelpDot ariaLabel="How signing works" onOpen={() => {}} node="help" />} node="title">{"{{sheetTitle}}"}</SheetTitle>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "0 24px 16px" }}>
-          <ActsCard
-            node="acts"
-            rows={[
-              { label: "Edit", value: "Salt maps of the coast road", count: "1", countNoun: "edit" },
-              { label: "Tags added", value: "#saltmaps", count: "1", countNoun: "tag" },
-              { label: "Tags withdrawn", value: "#coastroad", count: "1", countNoun: "tag" },
-              { label: "Citations withdrawn", value: "Tide tables and the third headland — @juno", count: "2", countNoun: "thing" },
-            ]}
-          />
+          <div style={{ display: "{{wholeShown}}", flexDirection: "column" }}>
+            <ActsCard
+              node="acts"
+              rows={[
+                { label: "Edit", value: "Salt maps of the coast road", count: "1", countNoun: "edit" },
+                { label: "Tags added", value: "#saltmaps", count: "1", countNoun: "tag" },
+                { label: "Tags withdrawn", value: "#coastroad", count: "1", countNoun: "tag" },
+                { label: "Citations withdrawn", value: "Tide tables and the third headland — @juno", count: "2", countNoun: "thing" },
+              ]}
+            />
+          </div>
+          <div style={{ display: "{{partShown}}", flexDirection: "column" }}>
+            <ActsCard
+              rows={[
+                { label: "Edit", value: "Salt maps of the coast road", ...LANDED },
+                { label: "Tags added", value: "#saltmaps", count: "1", countNoun: "tag" },
+                { label: "Tags withdrawn", value: "#coastroad", ...LANDED },
+                { label: "Citations withdrawn", value: "Tide tables and the third headland — @juno", ...LANDED },
+              ]}
+            />
+          </div>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <Button variant="text" node="done">Done</Button>
           </div>

@@ -254,11 +254,11 @@ describe("Explore at rest", () => {
     expect(screen.getByTestId(byNode("explore.skyCard"))).toBeInTheDocument();
   });
 
-  // ExploreSearch.md:13 ALWAYS explore.searchField.clear stands at the field's
-  // end, spoken Clear search, GIVEN a query stands; :15 WHEN tap it -> the
+  // ExploreSearch.md:31 ALWAYS explore.searchField.clear stands at the field's
+  // end, spoken Clear search, GIVEN a query stands; :33 WHEN tap it -> the
   // query empties AND explore.searchField keeps the focus AND Explore at rest
   // stands again with its recent searches.
-  it("explore_search_md_13_15_the_clear_x_is_the_fields_end_and_keeps_its_focus", async () => {
+  it("explore_search_md_31_33_the_clear_x_is_the_fields_end_and_keeps_its_focus", async () => {
     rememberSearch("me", "tide pools");
     serveSearch(() => answer([]));
     renderExplore();
@@ -511,7 +511,7 @@ describe("Explore searching", () => {
     expect(screen.getByTestId(byNode("explore.filterTrigger"))).toHaveTextContent("Everything");
   });
 
-  it("explore_search_md_5_7_13_ranked_rows_carry_their_rank_and_the_seam_stands_before_the_unscored", async () => {
+  it("explore_search_md_7_9_39_ranked_rows_carry_their_rank_and_the_seam_stands_before_the_unscored", async () => {
     serveSearch(() =>
       answer([
         { node: post("p1", "Salt maps of the coast road", { cover: true }), score: 9.1 },
@@ -524,7 +524,7 @@ describe("Explore searching", () => {
     await waitFor(() => expect(rowNames()).toHaveLength(3));
     expect(screen.getByTestId(byNode("explore.result.rank", "1"))).toHaveTextContent("9.10");
     expect(screen.getByTestId(byNode("explore.result.rank", "2"))).toHaveTextContent("2.10");
-    // Past the seam the age replaces the rank, in the one ladder (:9).
+    // Past the seam the age replaces the rank, in the one ladder (:35).
     expect(screen.queryByTestId(byNode("explore.result.rank", "3"))).toBeNull();
     expect(screen.getByTestId(byNode("explore.result.value", "3"))).toHaveTextContent(/^\d\d\.\d\d\.\d{4}$/);
     const seam = screen.getByTestId(byNode("explore.seam", "content"));
@@ -533,13 +533,13 @@ describe("Explore searching", () => {
     expect(seam.compareDocumentPosition(third) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // ExploreSearch.md:9 the results stand people, then topics, then content;
-  // :11 each section stands its own ranked head then its own rest, and
+  // ExploreSearch.md:11 the results stand people, then topics, then content;
+  // :15 each section stands its own ranked head then its own rest, and
   // explore.seam closes the head of each section that has a rest, one per
   // section, keyed people, topics or content. ExplorePerson.md:15 the people's
   // seam before explore.profilesDoor; :17 a person past it carries nothing on
   // its right edge.
-  it("explore_search_md_9_11_each_section_closes_its_head_with_its_own_seam", async () => {
+  it("explore_search_md_11_15_each_section_closes_its_head_with_its_own_seam", async () => {
     serveSearch(() =>
       answer(
         [
@@ -575,7 +575,7 @@ describe("Explore searching", () => {
     expect(screen.queryByTestId(byNode("explore.result.value", "2"))).toBeNull();
   });
 
-  it("explore_search_md_11_a_tag_or_person_past_the_seam_carries_nothing_on_its_edge", async () => {
+  it("explore_search_md_37_a_tag_or_person_past_the_seam_carries_nothing_on_its_edge", async () => {
     serveSearch(() => answer([{ node: person("u1", "Sal Torres", "saltorres") }, { node: tag("saltmaps") }]));
     renderExplore();
     type("sal");
@@ -586,7 +586,7 @@ describe("Explore searching", () => {
     }
   });
 
-  it("explore_search_md_17_19_the_trigger_reads_everything_and_says_what_the_search_shows", async () => {
+  it("explore_search_md_43_45_the_trigger_reads_everything_and_says_what_the_search_shows", async () => {
     serveSearch(() => answer([]));
     renderExplore();
     type("salt");
@@ -595,7 +595,7 @@ describe("Explore searching", () => {
     expect(trigger).toHaveAttribute("aria-label", "Everything, what the search shows");
   });
 
-  it("explore_search_md_31_43_45_an_indirect_rows_second_line_names_what_it_was_found_through", async () => {
+  it("explore_search_md_55_67_69_an_indirect_rows_second_line_names_what_it_was_found_through", async () => {
     serveSearch(() =>
       answer([{ node: tag("saltmaps"), score: 3.4 }, { node: comment("c1", "The wax-stick ones", "Salt flats"), score: 2.1 }]),
     );
@@ -611,7 +611,7 @@ describe("Explore searching", () => {
     );
   });
 
-  it("explore_search_md_49_a_sensitive_result_wears_the_text_tile_never_its_cover", async () => {
+  it("explore_search_md_73_a_sensitive_result_wears_the_text_tile_never_its_cover", async () => {
     serveSearch(() => answer([{ node: post("p1", "Salt", { cover: true, sensitive: true }), score: 1 }]));
     renderExplore();
     type("salt");
@@ -621,7 +621,7 @@ describe("Explore searching", () => {
     expect(mark).toHaveTextContent("T");
   });
 
-  it("explore_search_md_55_57_stale_rows_stay_readable_then_loading_shows_past_200ms", async () => {
+  it("explore_search_md_81_83_stale_rows_stay_readable_then_loading_shows_past_200ms", async () => {
     serveSearch(async (ask) => {
       if (ask.query === "salt flats") await delay(LOADING_LADDER_MS * 3);
       return answer([{ node: post("p1", `${ask.query} maps`) }]);
@@ -638,7 +638,7 @@ describe("Explore searching", () => {
     await waitFor(() => expect(rowNames()).toEqual(["salt flats maps"]));
   });
 
-  it("explore_search_md_59_63_a_failed_refine_keeps_the_rows_under_couldnt_load_more_and_retry_asks_again", async () => {
+  it("explore_search_md_87_91_a_failed_refine_keeps_the_rows_under_couldnt_load_more_and_retry_asks_again", async () => {
     let down = false;
     const asks = serveSearch((ask) => (down ? null : answer([{ node: post("p1", `${ask.query} maps`) }])));
     renderExplore();
@@ -646,8 +646,11 @@ describe("Explore searching", () => {
     await waitFor(() => expect(rowNames()).toEqual(["salt maps"]));
     down = true;
     type("salt flats");
-    const line = await screen.findByTestId("explore-refine-failed");
-    const retry = expectQuietMoreFault(line, "explore-retry");
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "explore.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "refine-failed");
+    const retry = expectQuietMoreFault(line, "explore.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "refine-failed");
     expectAfter(line, screen.getByTestId(byNode("explore.result", "1")));
     expect(rowNames()).toEqual(["salt maps"]);
     down = false;
@@ -671,21 +674,24 @@ describe("Explore searching", () => {
     type("salt");
     await waitFor(() => expect(rowNames()).toEqual(["First", "Second"]));
     intersect(true);
-    const line = await screen.findByTestId("explore-more-failed");
-    const retry = expectQuietMoreFault(line, "explore-more-retry");
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "explore.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "more");
+    const retry = expectQuietMoreFault(line, "explore.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "more");
     expect(rowNames()).toEqual(["First", "Second"]);
     expectAfter(screen.getByTestId(byNode("explore.result", "2")), line);
     down = false;
     fireEvent.click(retry);
     await waitFor(() => expect(rowNames()).toEqual(["First", "Second", "Third"]));
-    expect(screen.queryByTestId("explore-more-failed")).toBeNull();
+    expect(screen.queryByTestId("explore.moreFault")).toBeNull();
     expect(asks.map((ask) => ask.after)).toEqual([null, "next", "next"]);
   });
 
-  // ExploreSearch.md:69 WHEN a read fails GIVEN nothing is loaded -> Can't
+  // ExploreSearch.md:89 WHEN a read fails GIVEN nothing is loaded -> Can't
   // reach the server — results can't load right now. over an outlined Retry
   // stands in the results' place AND NEVER the line says try again.
-  it("explore_search_md_69_a_failed_read_with_nothing_loaded_says_the_noun_line_over_retry", async () => {
+  it("explore_search_md_89_a_failed_read_with_nothing_loaded_says_the_noun_line_over_retry", async () => {
     serveSearch(() => null);
     renderExplore();
     type("salt");
@@ -700,7 +706,7 @@ describe("Explore searching", () => {
     expect(line.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("explore_search_md_65_a_guests_results_stand_newest_with_ages_no_rank_no_seam", async () => {
+  it("explore_search_md_93_a_guests_results_stand_newest_with_ages_no_rank_no_seam", async () => {
     const asks = serveSearch(() =>
       answer([{ node: post("p1", "Salt", { hoursAgo: 2 }) }, { node: tag("saltmaps") }]),
     );
@@ -714,7 +720,7 @@ describe("Explore searching", () => {
     expect(screen.queryAllByTestId(byNode("explore.result.rank"))).toHaveLength(0);
   });
 
-  it("explore_search_md_71_77_under_newest_no_seam_no_rank_and_ages_but_tags_and_people", async () => {
+  it("explore_search_md_99_105_under_newest_no_seam_no_rank_and_ages_but_tags_and_people", async () => {
     window.localStorage.setItem(
       "cogra.explore.filter.me",
       JSON.stringify({ kinds: [], order: "newest", seen: false }),
@@ -1028,6 +1034,11 @@ describe("every path the registry gives", () => {
     guest.unmount();
     resetExploreMemory();
     await searching(false);
+    worn.push(...wornStepPaths("explore"));
+    // A refine that fails over the rows heads them with the quiet line.
+    serveSearch(() => null);
+    type("salt flats");
+    await screen.findByRole("alert");
     worn.push(...wornStepPaths("explore"));
     expect(missingFrom("ExploreSearch", "explore", worn)).toEqual([]);
   });

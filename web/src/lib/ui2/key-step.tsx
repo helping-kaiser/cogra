@@ -353,6 +353,8 @@ type KeyStepProps = {
   unkept?: boolean;
   /** Hears whether the line of the kept key's failed read stands, never the gate's refusals and never anything of the key. */
   onUnread?: (standing: boolean) => void;
+  /** What stands in the step's place on a browser whose custody was read and holds no key. */
+  absent?: ReactNode;
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
@@ -366,7 +368,8 @@ type KeyStepProps = {
  * same node. It draws nothing on a browser that holds no key or whose storage
  * cannot be read (DeleteAccount.md:73, DeleteAccountPending.md:37,
  * SignOutConfirm.md:65, AccountFrozen.md:45), and
- * nothing until there is something under the lead.
+ * nothing until there is something under the lead. A host may name what stands
+ * in its place on a browser read to hold no key (`absent`, AccountFrozen.md:49).
  */
 export function KeyStep(props: KeyStepProps) {
   // The key is one account's. Keyed by it, the step starts over when the active
@@ -382,6 +385,7 @@ function AccountKeyStep({
   className = "",
   unkept = false,
   onUnread,
+  absent,
   store = identityStore,
   backup,
 }: KeyStepProps) {
@@ -398,7 +402,7 @@ function AccountKeyStep({
     return () => onUnread?.(false);
   }, [unreadStands, onUnread]);
   const { copy, answer } = useKeyCopy("key-step-snackbar");
-  if (secrets === null && custody !== "sealed" && lines.lead === null) return null;
+  if (secrets === null && custody !== "sealed" && lines.lead === null) return custody === "none" ? absent : null;
   return (
     <>
       <div className={`flex flex-col gap-3 text-left ${className}`} {...testAttributes(node)}>

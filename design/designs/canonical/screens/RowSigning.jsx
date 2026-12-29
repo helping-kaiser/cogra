@@ -67,13 +67,18 @@
    one under the other, each with its own `Retry`: the hold's line first,
    the card's own act's under it, the order the web's slot stacks them
    (the stance's lines, then the host's). The card grows beneath the row;
-   the row keeps its one line. */
+   the row keeps its one line.
+
+   THE `failure` CHIP'S `offline` (jakob 2026-12-28, O): the hold was made on
+   a device that knows it has no network, so nothing left it. The row line
+   reads `You're offline.` where `That didn't sign.` stands, `Retry` ending
+   it as there. */
 export const FRAME = { width: 390, height: 1600 };
 export const PROPS = {
   hold: { editor: "enum", options: ["signing", "holding"], default: "signing" },
-  failure: { editor: "enum", options: ["didnt-sign", "no-word-back", "two-acts"], default: "didnt-sign" },
+  failure: { editor: "enum", options: ["didnt-sign", "offline", "no-word-back", "two-acts"], default: "didnt-sign" },
 };
-export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "didnt-sign" ? "block" : "none", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none", twoActsShown: this.props.failure === "two-acts" ? "block" : "none"`;
+export const VALS = `holdShown: this.props.hold === "holding" ? "block" : "none", signShown: this.props.hold === "holding" ? "none" : "block", didntSignShown: this.props.failure === "didnt-sign" ? "block" : "none", offlineShown: this.props.failure === "offline" ? "block" : "none", noWordBackShown: this.props.failure === "no-word-back" ? "block" : "none", twoActsShown: this.props.failure === "two-acts" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -88,6 +93,9 @@ export function Screen() {
         </div>
         <div style={{ display: "{{didntSignShown}}" }}>
           <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="failed" />
+        </div>
+        <div style={{ display: "{{offlineShown}}" }}>
+          <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} rowLine={<SigningPending row message="You're offline." onRetry={() => {}} />} />
         </div>
         <div style={{ display: "{{noWordBackShown}}" }}>
           <PostCard {...ADA_POST} bundle={mkBundle(0.55, 0.2)} stanceSigning="noWordBack" />

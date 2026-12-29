@@ -25,3 +25,5 @@ ALWAYS a pick kept pending here can still be signed the day the key arrives
 WHEN the feed loads next GIVEN a recovery code was made on the device that holds the key -> this card has become KeyElsewhere's card AND its restore works AND NEVER the card changes while the feed stands loaded
 
 ALWAYS the page scrolls when its content outgrows the screen at any width or text size, so its action stays within reach
+
+ALWAYS the no-backup sentence ends after then restore it here. and leaves out Until then, anything you sign waits as pending. at a reply's two notices, the post's and the comment's edit and the profile's and the picture's seals, where nothing can wait; the feed's card, the composer's seal, the pad and both settings twins keep it whole (jakob 2026-12-28, answers 142, E)

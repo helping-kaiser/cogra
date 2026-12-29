@@ -1046,8 +1046,16 @@ describe("SavedScreen — states", () => {
     await screen.findByTestId("saved-list");
     intersect(true);
     // Saved.md:131, in Feed.md:25's quiet register.
-    const line = await screen.findByTestId("saved-more-failed");
-    const retry = expectQuietMoreFault(line, "saved-more-retry");
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "saved.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "more");
+    const retry = expectQuietMoreFault(line, "saved.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "more");
+    const { screens } = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(screens.Saved!.nodes["saved.moreFault"]).toContain("more");
+    expect(screens.Saved!.nodes["saved.moreFault.retry"]).toContain("more");
     expectAfter(screen.getByTestId("saved-list"), line);
     expect(reads).toBe(2);
     // The cards on screen stay, and Retry asks the page again.

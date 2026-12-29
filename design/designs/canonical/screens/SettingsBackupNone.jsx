@@ -22,15 +22,38 @@
    leaves the screen as it was, and a phone with no screen lock is warned
    first (`NoScreenLock`).
 
+   THE `keyIs` CHIP DRAWS THE KEY NOT HERE (jakob 2026-12-28, answers 142, D).
+   `elsewhere`: the key is on another device and the account has no backup, so
+   the no-backup notice (`KeyElsewhereNoBackup`'s sentence whole, no `Restore
+   the key`) leads, `SettingsBackupKeyAbsent`'s place and corner, over the
+   heading alone: the consequence, the commitment and the note are all about a
+   key this device holds. `gone`: the account can never sign again, so the
+   standing card's title and sentences stand with no "?" and no heading under
+   them. The back arrow is the way out of both.
+
    REGISTERED under the `settingsBackup` prefix (round 28): `title`, `body`,
    the ceremony's own commitment `create` (`KeyCeremony`'s name for the same
    words) and the thing to know last `note`. */
 export const NODE = "settingsBackup";
+export const PROPS = { keyIs: { editor: "enum", options: ["here", "elsewhere", "gone"], default: "here" } };
+export const VALS = `hereShown: this.props.keyIs === "elsewhere" || this.props.keyIs === "gone" ? "none" : "contents", headingShown: this.props.keyIs === "gone" ? "none" : "contents", elsewhereShown: this.props.keyIs === "elsewhere" ? "block" : "none", goneShown: this.props.keyIs === "gone" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
       <PageHeader backHref="/settings" backLabel="Back to settings" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+        <div style={{ display: "{{elsewhereShown}}", marginBottom: 24 }} data-node-chip="keyIs" data-node-key="elsewhere">
+          <NoticePanel title="Your key isn't on this browser" helpLabel="Your key" corner="large" node="notice">
+            <NoticeLine node="body">This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. Until then, anything you sign waits as pending.</NoticeLine>
+          </NoticePanel>
+        </div>
+        <div style={{ display: "{{goneShown}}" }} data-node-chip="keyIs" data-node-key="gone">
+          <NoticePanel title="This account can't sign anymore" corner="large" node="notice">
+            <NoticeLine node="body">Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account.</NoticeLine>
+          </NoticePanel>
+        </div>
+
+        <div style={{ display: "{{headingShown}}" }}>
         <h1
           style={{
             margin: 0,
@@ -43,6 +66,8 @@ export function Screen() {
         >
           Make a recovery code
         </h1>
+        </div>
+        <div style={{ display: "{{hereShown}}" }}>
         <p
           style={{
             margin: "8px 0 0",
@@ -75,6 +100,7 @@ export function Screen() {
         >
           The code is shown once and never stored. Have somewhere to write it down before you go on.
         </p>
+        </div>
       </div>
     </>
   );

@@ -55,6 +55,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { CommentFeedCard } from "@/lib/ui/comment-feed-card";
+import { instance } from "@/lib/ui/data-node";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { PostCard } from "@/lib/ui/post-card";
@@ -543,7 +544,7 @@ export function SavedScreen({
       )}
       {moreFailed && (
         <div className="px-3">
-          <MoreFault testId="saved-more-failed" retryTestId="saved-more-retry" onRetry={() => void loadMore()} />
+          <MoreFault node={instance({ path: "saved" }, "moreFault", "more")} onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

@@ -115,9 +115,9 @@ export const ELSEWHERE_LINE =
  * footer's place: the settling line's shape and quiet voice, a status and
  * never a fault (`EditElsewhereLine`, `postEdit.elsewhere`).
  */
-export function ElsewhereLine({ node, testId }: { node?: DataNode; testId?: string }) {
+export function ElsewhereLine({ node }: { node?: DataNode }) {
   return (
-    <div role="status" className="flex items-center justify-center" {...testAttributes(node, testId)}>
+    <div role="status" className="flex items-center justify-center" {...testAttributes(node)}>
       <p className="m-0 text-label-small text-on-surface-variant" {...testAttributes(part(node, "line"))}>
         {ELSEWHERE_LINE}
       </p>

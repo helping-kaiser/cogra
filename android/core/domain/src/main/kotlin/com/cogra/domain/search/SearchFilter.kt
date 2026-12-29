@@ -50,7 +50,7 @@ fun FeedFilter.searchDefault(): SearchFilter = SearchFilter(
 )
 
 /**
- * A GUEST'S SEARCH (ExploreSearch.md:91; ExploreFilter.md:41): newest first,
+ * A GUEST'S SEARCH (ExploreSearch.md:93; ExploreFilter.md:41): newest first,
  * no rank — no viewpoint to rank from. Only the kinds are the guest's to
  * choose.
  */
