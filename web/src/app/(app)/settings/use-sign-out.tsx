@@ -223,7 +223,7 @@ export function useSignOut({
       const locked = accountId !== null && (await store.lockedSet(accountId)) !== null;
       if (!locked && press.still()) await store.purgeIfEphemeral();
     });
-    await bestEffort("sign-out: clearing the draft", own(() => drafts.clear()));
+    await bestEffort("sign-out: clearing the draft", own(() => drafts.clear(accountId)));
     // A post's sealed copy is the draft it was written from, held until the
     // write lands or expires — so it goes with the draft (Settings.md:145).
     await bestEffort("sign-out: dropping the sealed copy", own(() => seals.forget()));

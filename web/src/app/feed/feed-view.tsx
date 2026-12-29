@@ -1133,7 +1133,11 @@ export function FeedView({
                   onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)}
                 />
               ) : card.kind === "post" ? (
-                <ComposeNotice place={index + 1} onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)} />
+                <ComposeNotice
+                  account={reader}
+                  place={index + 1}
+                  onDismiss={() => reader !== null && dismissExpiredCard(reader, card.id)}
+                />
               ) : (
                 <ProfileChangeNotice
                   place={index + 1}
