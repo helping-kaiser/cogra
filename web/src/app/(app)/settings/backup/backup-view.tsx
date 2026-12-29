@@ -27,7 +27,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
-import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { identityStore, type IdentityStore, type SlotCustody } from "@/lib/identity/store";
 import { pressAs } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -122,10 +122,15 @@ function AccountBackup({
   const madeAt = answer?.madeAt ?? null;
 
   const readCustody = useCallback(() => {
-    return Promise.all([store.actorSeed(), store.actorKey()]).then(([seed, key]) => {
-      setMode(seed !== null ? "create" : key !== null ? "rekey" : "none");
+    // This account's slot by its name, never the active one's: the store can
+    // name another before this tab hears of it. Whether a seed is kept is all
+    // the page takes of it.
+    const custody: Promise<Pick<SlotCustody, "seed" | "hasActor">> =
+      account === null ? Promise.resolve({ seed: null, hasActor: false }) : store.custodyOf(account);
+    return custody.then(({ seed, hasActor }) => {
+      setMode(seed !== null ? "create" : hasActor ? "rekey" : "none");
     });
-  }, [store]);
+  }, [store, account]);
 
   useEffect(() => {
     void readCustody();
