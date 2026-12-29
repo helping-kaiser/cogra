@@ -12,7 +12,7 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
@@ -45,6 +45,7 @@ import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
+import { guardAs } from "@/lib/session/as-owner";
 import { useTokenStore } from "@/lib/session/provider";
 import { PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -171,6 +172,14 @@ export function ComposeWizard({
    * once, so nothing written here follows another tab's change of account.
    */
   const [account] = useState(() => tokens.activeAccountId());
+  /**
+   * For what the composer asks with no press behind it: sent as its account or
+   * not at all, and what is not sent reads as a request without an answer.
+   */
+  const ownGuard = useMemo(
+    () => (account === null ? guard : guardAs(guard, account, tokens)),
+    [guard, account, tokens],
+  );
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
@@ -493,7 +502,7 @@ export function ComposeWizard({
   const adoptedDraft = useRef(false);
   useEffect(() => {
     let cancelled = false;
-    void guard.run(() => fetchDefaultLicense(client)).then((outcome) => {
+    void ownGuard.run(() => fetchDefaultLicense(client)).then((outcome) => {
       if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
       const seed = outcome.value;
       setState((current) =>
@@ -505,7 +514,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [client, guard]);
+  }, [client, ownGuard]);
 
   // ---- the draft on this device -------------------------------------------
 
@@ -537,7 +546,14 @@ export function ComposeWizard({
     void seals
       // Asked as the copies' owner: another account is answered null, which
       // would read as expired (`fateOf`).
-      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id, account ?? undefined))))
+      .settle(async (id) => {
+        const read = await guard.run(() => fetchStagedWrite(client, id, account ?? undefined));
+        // An answer that finds the account gone decides nothing: an expired
+        // copy would be put back in plain after a device lock took the drafts
+        // away (sign-out-custody §3.5). Thrown, the copies left stay sealed.
+        if (tokens.activeAccountId() !== account) throw new Error("the account changed before its copies were settled");
+        return fateOf(read);
+      })
       .catch(() => {})
       .then(() => drafts.load(account))
       .then((draft) => {
@@ -552,7 +568,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [drafts, seals, client, guard, account]);
+  }, [drafts, seals, client, guard, account, tokens]);
 
   // THE DRAFT IS KEPT CONTINUOUSLY. Every meaningful change is written, and
   // leaving never discards — the only way a draft goes is the offer's Discard.
@@ -683,7 +699,7 @@ export function ComposeWizard({
       if (effective !== null) started.current.set(effective.id, run);
       void runVideoUpload(
         client,
-        guard,
+        ownGuard,
         video,
         effective,
         (upload) => {
@@ -708,7 +724,7 @@ export function ComposeWizard({
       runCount.current += 1;
       const run = runCount.current;
       started.current.set(asset.id, run);
-      void runUpload(client, guard, asset, ratio, (upload) => {
+      void runUpload(client, ownGuard, asset, ratio, (upload) => {
         if (started.current.get(asset.id) === run) dispatch({ type: "upload", id: asset.id, upload });
       });
     }
@@ -722,7 +738,7 @@ export function ComposeWizard({
     forSilentCover,
     ratio,
     client,
-    guard,
+    ownGuard,
     dispatch,
   ]);
 
@@ -745,7 +761,7 @@ export function ComposeWizard({
   useEffect(() => {
     if (mediaSignature === "") return;
     let cancelled = false;
-    void guard.run(() => findPublishedMatch(client, mediaSignature.split(","))).then((outcome) => {
+    void ownGuard.run(() => findPublishedMatch(client, mediaSignature.split(","))).then((outcome) => {
       // A failed read draws the stage at rest: the marker never blocks, and
       // its absence costs nothing but the hint.
       if (!cancelled && outcome.kind === "success") {
@@ -755,7 +771,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [mediaSignature, client, guard]);
+  }, [mediaSignature, client, ownGuard]);
   const publishedMatch =
     publishedFor !== null && publishedFor.signature === mediaSignature ? publishedFor.match : null;
 
