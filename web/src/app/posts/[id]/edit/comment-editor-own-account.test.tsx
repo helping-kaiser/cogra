@@ -346,7 +346,12 @@ describe("a press held for its uploads", () => {
 });
 
 describe("an upload", () => {
-  const gateLine = () => screen.findByText("One picture didn't upload. Signing waits for it.");
+  const gateLine = () =>
+    waitFor(() =>
+      expect(screen.getByTestId("commentEdit.gate")).toHaveTextContent(
+        "One picture didn't upload. Signing waits for it.",
+      ),
+    );
 
   it.each(CHANGES)("encoded_over_a_change_%s_is_not_sent_and_reads_as_failed", async (_way, moves) => {
     const encoding = gate();
