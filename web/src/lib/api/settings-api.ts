@@ -37,10 +37,23 @@ export type SettingsAccount = NonNullable<SettingsAccountQuery["me"]>;
 export type SessionView = NonNullable<SettingsAccount["sessions"]>[number];
 export type PendingEmailChange = PendingEmailChangeFieldsFragment;
 
-/** Everything the settings page's rows stand on, in one viewer-only read. */
-export function fetchSettingsAccount(client: ApolloClient): Promise<Outcome<SettingsAccount>> {
+/**
+ * Everything the settings page's rows stand on, in one viewer-only read. `own`
+ * sends it as its own request, never joined to an identical one in flight
+ * (Apollo's `queryDeduplication`): that one may have been sent as another
+ * account, whose answer the chain then refuses (`answeredAsSender`).
+ */
+export function fetchSettingsAccount(
+  client: ApolloClient,
+  { own = false }: { own?: boolean } = {},
+): Promise<Outcome<SettingsAccount>> {
   return viewerField(
-    () => client.query({ query: SettingsAccountDocument, fetchPolicy: "network-only" }),
+    () =>
+      client.query({
+        query: SettingsAccountDocument,
+        fetchPolicy: "network-only",
+        ...(own && { context: { queryDeduplication: false } }),
+      }),
     (data) => data.me,
   );
 }
