@@ -650,6 +650,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 24, find: ">Try again</button>", tag: "button" },
     { n: 25, find: ">Report a problem</button>", tag: "button" },
     { n: 26, find: ">Discard the edit</button>", tag: "button" },
+    // The `tag` chip's `several` and the `part` chip's `both-refused` (jakob
+    // 2026-12-29, points 7 and 8): their counts, and the line's Remove them.
+    { n: 11, find: "signing 6 things", tag: "button" },
+    { n: 11, find: "signing 2 things", tag: "button" },
+    { n: 27, find: ">Remove them</button>", tag: "button" },
   ],
   CommentEditActs: [
     { n: 1, find: ">Done</button>", tag: "button" },
@@ -1750,8 +1755,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 8, find: 'aria-label="2 comments"', tag: "button", all: true },
     { n: 9, find: 'aria-label="Share this post"', tag: "button", all: true },
     ...nav(10),
-    { n: 15, find: 'opinions on this post</span>', tag: "button", all: true },
-    { n: 16, find: '<span>Cited by ', tag: "button", all: true },
+    // The `counts` chip (jakob 2026-12-29, point 5): both lines are holes.
+    { n: 15, find: "{{opinionsLine}}", tag: "button", all: true },
+    { n: 16, find: "{{citedByLine}}", tag: "button", all: true },
     // The edited-while-you-read line (the `read` chip's `changed`, 2026-10-12).
     { n: 17, find: ">Edited since you opened it", tag: "button" },
   ],
@@ -3048,6 +3054,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: ">Try again</button>", tag: "button" },
     { n: 16, find: ">Report a problem</button>", tag: "button" },
     { n: 17, find: ">Discard the reply</button>", tag: "button" },
+    // The `state` chip's `bug-part-landed` (jakob 2026-12-29, point 11): the
+    // same two doors, and Close in the discard's place.
+    { n: 15, find: ">Try again</button>", tag: "button", skip: 1 },
+    { n: 16, find: ">Report a problem</button>", tag: "button", skip: 1 },
+    { n: 18, find: ">Close</button>", tag: "button", skip: 1 },
   ],
   // The composer and the seal answering a comment (the reply pack): the same
   // surfaces as `ReplyCompose` and `ReplySeal`, so the same numbers.
@@ -3152,6 +3163,13 @@ Object.assign(FLOW_MARKERS, {
     // The `tag` chip's refused tag (round 50): its line's Remove it, after the
     // failed upload's.
     { n: 22, find: ">Remove it</button>", tag: "button", skip: 2 },
+    // The `tag` chip's `several` and the `part` chip's `both-refused` (jakob
+    // 2026-12-29, points 7 and 8): their counts, and the line's Remove them.
+    { n: 11, find: "signing 6 things", tag: "button" },
+    { n: 11, find: "signing 2 things", tag: "button" },
+    { n: 29, find: ">Remove them</button>", tag: "button" },
+    { n: 14, find: "aria-label=\"#tidemarket — set how it relates\"", tag: "button" },
+    { n: 7, find: 'aria-label="Remove #tidemarket"', tag: "button" },
   ],
   /* The same edit with an empty batch — `EditCompose`'s markers, minus the one
      control that stops being one. The acts footer is a plain span at zero, so
@@ -4106,6 +4124,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Create my recovery code</button>", tag: "button" },
     // The `keyIs` chip's `elsewhere`: the no-backup notice's "?".
     { n: 3, find: 'aria-label="Your key"', tag: "button" },
+    // The `load` chip's `failed`: whether a backup exists was not read.
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   SettingsBackupError: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },

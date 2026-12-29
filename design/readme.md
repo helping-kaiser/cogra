@@ -15272,6 +15272,29 @@ W, and the half-signed act.)
   `postDetail.citedBySheet` and `postDetail.opinionsSheet`; and
   `commentEdit.elsewhere` with its `line`.
 
+#### What stands when a read is late, a tag is refused, or a part is out
+
+A sheet whose door showed no number opens at its full height and stays there
+(`CitedBy`, `PostOpinions`, `CommentCitedByEmpty`, `CommentOpinionsEmpty`,
+`height` = `full`), and a count that cannot be read leaves its line and its
+door on the post's page without the number (`PostDetail`, `counts`). The
+recovery-code page waits and fails in place while it cannot tell whether a
+backup exists (`SettingsBackupNone`, `load`). An edit says several refused
+tags in one line with `Remove them` (`tag` = `several`), and a refused tag
+stands alone over `Sign the edit` where the edit's own record was refused too
+(`part` = `both-refused`, both on `EditCompose` and `CommentEdit`). Leaving an
+edit that landed in part asks `Discard the rest?` (`DiscardConfirm`, `over`).
+Where only a tag or a citation of a new post was taken, the seal reads as if
+nothing had landed, without saying so (`SealFaultBug` and
+`SealDiscardConfirm`, `landed` = `tag-alone`); a reply that is out ends its
+notice on `Close` (`ReplySeal`, `state` = `bug-part-landed`). A web tab
+follows the browser's active account under an open form (`SignOutConfirm`).
+Backlog 445 to 447 are closed. (jakob 2026-12-29, answers 147.)
+
+- **Registry:** nothing lost; 276 boards, 11096 board-paths, 2739 distinct
+  paths, 722 rule entries. Added: `loading`, `fault` and `fault.retry` under
+  `settingsBackup`.
+
 ## 14. The canvases
 
 The canonical tree draws one app and is graded as one thing. The editor

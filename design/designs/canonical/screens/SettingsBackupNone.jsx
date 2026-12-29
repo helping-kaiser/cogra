@@ -31,17 +31,38 @@
    standing card's title and sentences stand with no "?" and no heading under
    them. The back arrow is the way out of both.
 
+   THE `load` CHIP IS THE READ BEFORE ANY OF THAT (jakob 2026-12-29, answers
+   147, point 6): on a device without the key the page cannot tell which of its
+   faces is due until the server says whether a backup exists. `loading` is
+   that read past 200ms; `failed` is it not answering, the whole-surface fault
+   line over an outlined `Retry` (`PostUnreachable`'s place and gap). Neither
+   guesses, so nothing else of the page stands. Named `loading`, `fault` and
+   its `retry`.
+
    REGISTERED under the `settingsBackup` prefix (round 28): `title`, `body`,
    the ceremony's own commitment `create` (`KeyCeremony`'s name for the same
    words) and the thing to know last `note`. */
 export const NODE = "settingsBackup";
-export const PROPS = { keyIs: { editor: "enum", options: ["here", "elsewhere", "gone"], default: "here" } };
-export const VALS = `hereShown: this.props.keyIs === "elsewhere" || this.props.keyIs === "gone" ? "none" : "contents", headingShown: this.props.keyIs === "gone" ? "none" : "contents", elsewhereShown: this.props.keyIs === "elsewhere" ? "block" : "none", goneShown: this.props.keyIs === "gone" ? "block" : "none"`;
+export const PROPS = { keyIs: { editor: "enum", options: ["here", "elsewhere", "gone"], default: "here" }, load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
+export const VALS = `hereShown: this.props.load !== "loaded" || this.props.keyIs === "elsewhere" || this.props.keyIs === "gone" ? "none" : "contents", headingShown: this.props.load !== "loaded" || this.props.keyIs === "gone" ? "none" : "contents", elsewhereShown: this.props.load === "loaded" && this.props.keyIs === "elsewhere" ? "block" : "none", goneShown: this.props.load === "loaded" && this.props.keyIs === "gone" ? "block" : "none", loadingShown: this.props.load === "loading" ? "block" : "none", failedShown: this.props.load === "failed" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
       <PageHeader backHref="/settings" backLabel="Back to settings" node="header" />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "8px 24px 32px", overflow: "hidden" }}>
+        <div style={{ display: "{{loadingShown}}", paddingTop: "var(--space-2)" }} data-node-chip="load" data-node-key="loading">
+          <div data-node="loading">
+            <LoadingState />
+          </div>
+        </div>
+        <div style={{ display: "{{failedShown}}", paddingTop: "var(--space-2)" }} data-node-chip="load" data-node-key="failed">
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--space-3)" }} data-node="fault">
+            <TransportError message="Can't reach the server — your recovery code can't load right now." />
+            <Button variant="outline" size="sm" selfStart node="retry">
+              Retry
+            </Button>
+          </div>
+        </div>
         <div style={{ display: "{{elsewhereShown}}", marginBottom: 24 }} data-node-chip="keyIs" data-node-key="elsewhere">
           <NoticePanel title="Your key isn't on this browser" helpLabel="Your key" corner="large" node="notice">
             <NoticeLine node="body">This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. Until then, anything you sign waits as pending.</NoticeLine>

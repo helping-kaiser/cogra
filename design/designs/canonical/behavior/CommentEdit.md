@@ -156,11 +156,11 @@ WHEN press Remove it under the tags -> the refused pick is unstaged as its chip'
 
 WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place AND Try again, Report a problem and Discard the edit stand with it
 
-WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
+WHEN tap Discard the edit under the notice This shouldn't have happened GIVEN nothing of the edit landed -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
 ALWAYS one edit of a comment is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
 
-WHEN the edit opens GIVEN the last edit of this comment has not landed -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+WHEN the edit opens GIVEN the last edit of this comment has not settled -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
 
 WHEN the edit opens GIVEN the comment itself has not landed since it was signed -> the edit holds as when its last edit has not landed, commentEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
 
@@ -228,7 +228,7 @@ WHEN the signing answers that part of the edit landed and the rest was refused G
 
 ALWAYS the commit stays Sign the edit GIVEN the edit's own record landed and a tag or a citation did not (jakob 2026-12-28, G)
 
-ALWAYS commentEdit.fault reads That didn't go through. Try again. over Retry in the commit's place GIVEN part of the edit landed and the edit's own record was refused (jakob 2026-12-28, G)
+ALWAYS commentEdit.fault reads That didn't go through. Try again. over Retry in the commit's place GIVEN part of the edit landed, the edit's own record was refused and no tag of the edit was refused (jakob 2026-12-28, G; jakob 2026-12-29, answers 147, point 8)
 
 WHEN press Sign the edit, or Retry under commentEdit.fault, GIVEN part of the edit landed and nothing was changed since -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
 
@@ -245,3 +245,13 @@ ALWAYS the notice This shouldn't have happened reads That's a fault on our side,
 ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)
 
 ALWAYS commentEdit.elsewhere.line stands in the footer's place, and no count and no fault line beside it, GIVEN the edit was opened somewhere else
+
+WHEN the server refuses a tag staged in a comment's edit for its name or for the cap on tags -> the notice This shouldn't have happened takes the place of Sign the edit, the picker never letting such a tag be staged AND NEVER a name line, a cap line or the server's own words stand under the tags (round 90, by the form of ComposeSeal.md)
+
+ALWAYS commentEdit.tags.refused is one line reading N tags didn't land., as 2 tags didn't land., with Remove them in the place of Remove it, and the error ring stands on every refused tag's chip, GIVEN more than one tag picked in this edit never landed (jakob 2026-12-29, answers 147, point 7)
+
+WHEN press Remove them under the tags -> every refused pick is unstaged as its chip's × unstages it AND the line goes AND the footer counts those acts off (jakob 2026-12-29, answers 147, point 7)
+
+ALWAYS commentEdit.tags.refused stands alone under the tags, with Sign the edit in its place, no commentEdit.fault and no Retry, and commentEdit.acts counting the tag and the edit's own record both, GIVEN a tag of the edit never landed and the edit's own record was refused with it, whether or not another part of the edit landed (jakob 2026-12-29, answers 147, point 8)
+
+WHEN press the header's X, the header's back arrow or Discard the edit under the notice This shouldn't have happened GIVEN part of the edit landed and the rest did not -> the dialog Discard the rest? opens over the edit with What landed stays. The rest isn't kept., Keep writing and Discard its answers AND NEVER the rest is discarded unasked (jakob 2026-12-29, answers 147, point 9)

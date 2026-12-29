@@ -63,13 +63,21 @@
    pixel-identical to its earlier drawing at every combination. A key is
    lowercase, so the value is `tag-refused`. The `bug` foot is `footer` too
    (round 74, seam 508 and 510), a box-less wrapper: its panel `notice`
-   (`title`, `body`, `retry`), then `report` and `discard`. */
+   (`title`, `body`, `retry`), then `report` and `discard`.
+
+   A REPLY OUT, A PART REFUSED (jakob 2026-12-29, answers 147, point 11): the
+   `state` chip's `bug-part-landed`, `SealFaultBug`'s `landed` = `part` at reply
+   scale. The reply is out and its citation was refused by a fault of ours:
+   the landed rows read `Landed`, the total counts the rest, the notice drops
+   `Nothing was signed`, and `Close` stands in `Discard the reply`'s place, the
+   rest one row on `DidntSign`. The way out is `footer.back`, as the signing
+   seal's `Close` is. */
 export const NODE = "replySeal";
 export const PROPS = {
   tags: { editor: "enum", options: ["none", "two", "seven"], default: "none" },
-  state: { editor: "enum", options: ["rest", "refused", "bug", "tag-refused", "signing"], default: "rest" },
+  state: { editor: "enum", options: ["rest", "refused", "bug", "tag-refused", "signing", "bug-part-landed"], default: "rest" },
 };
-export const VALS = `stRest: this.props.state === "rest" ? "flex" : "none", stRefused: this.props.state === "refused" ? "flex" : "none", stBug: this.props.state === "bug" ? "flex" : "none", stTagRefused: this.props.state === "tag-refused" ? "flex" : "none", stSigning: this.props.state === "signing" ? "flex" : "none", tagsNone: this.props.tags === "none" ? "flex" : "none", tagsTwo: this.props.tags === "two" ? "flex" : "none", tagsSeven: this.props.tags === "seven" ? "flex" : "none"`;
+export const VALS = `stRest: this.props.state === "rest" ? "flex" : "none", stRefused: this.props.state === "refused" ? "flex" : "none", stBug: this.props.state === "bug" ? "flex" : "none", stTagRefused: this.props.state === "tag-refused" ? "flex" : "none", stBugPart: this.props.state === "bug-part-landed" ? "flex" : "none", stSigning: this.props.state === "signing" ? "flex" : "none", tagsNone: this.props.tags === "none" ? "flex" : "none", tagsTwo: this.props.tags === "two" ? "flex" : "none", tagsSeven: this.props.tags === "seven" ? "flex" : "none"`;
 
 export function Screen() {
   return <ReplySealBody chipped />;

@@ -24,8 +24,14 @@
    `CommentLicense` registers the sheet it stacks: the detail beneath as
    `PostDetail` names it, the thread `threadSheet`, and the sheet the post's
    own (`CitedBy`) — `citedBySheet`, its `title` and its `empty` — told apart
-   by board, the path naming the sheet and not the host it is raised over. */
+   by board, the path naming the sheet and not the host it is raised over.
+
+   THE `height` CHIP (jakob 2026-12-29, answers 147, point 4): a comment's menu
+   carries no number, so the sheet opens at its full height at once and keeps
+   it, whatever arrives; `full` draws it, empty (`SheetFill`). */
 export const NODE = "postDetail";
+export const PROPS = { ...SHEET_HEIGHT_CHIP };
+export const VALS = SHEET_HEIGHT_VALS;
 export function Screen() {
   return (
     <>
@@ -37,6 +43,7 @@ export function Screen() {
         <div style={{ padding: "0 24px 8px" }}>
           <EmptyState title="Nothing cites this yet" node="empty" />
         </div>
+        <SheetFill />
       </BottomSheet>
     </>
   );

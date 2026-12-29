@@ -69,3 +69,13 @@ WHEN reading a key this device keeps fails GIVEN settings.dialog.export stands -
 ALWAYS the dialog's body stands without its first sentence, This browser holds the only copy of your key. on the web and This app holds the only copy of your key. on android, the rest of it as it reads, GIVEN settings.dialog.export.fault stands (jakob 2026-12-23, answers 137, 1)
 
 ALWAYS the fact that an account can never sign again outlives its sign-out on this device, one marker per account, kept as the stance pad's taught mark is kept, unsealed (jakob 2026-12-28, answers 142, A)
+
+ALWAYS a web tab follows the browser's active account, asking who is active when the reader returns to the tab and when the reader presses in it (jakob 2026-12-29, answers 147, point 12)
+
+WHEN the reader returns to a web tab or presses in it GIVEN the browser's active account is the one the tab shows, never changed or active again -> the tab stands as it was AND a form open in it goes on with what was typed (jakob 2026-12-29, answers 147, point 12)
+
+WHEN the reader returns to a web tab or presses in it GIVEN the browser's active account is another one than the tab shows -> the tab opens where app-open lands for the active account AND the form that stood open is gone with what was typed AND NEVER the press acts AND NEVER a line, a dialog or a snackbar says so (jakob 2026-12-29, answers 147, point 12)
+
+ALWAYS no press in a web tab acts for an account other than the one the tab shows (jakob 2026-12-29, answers 147, point 12)
+
+ALWAYS the following of the browser's active account reaches every form that stands open in a web tab: the reply, a comment's edit, the profile's edit and its picture, the settings forms (handle, password, email, default license, always show, the session list, What your feed shows), the recovery code and the restore, the writes on Invites, the report sheet and the delete choice (jakob 2026-12-29, answers 147, point 12)

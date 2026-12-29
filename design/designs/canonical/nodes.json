@@ -5255,11 +5255,13 @@
         "postEdit.tags.refused.remove": [],
         "postEdit.tags.tag": [
           "fieldnotes",
-          "saltmaps"
+          "saltmaps",
+          "tidemarket"
         ],
         "postEdit.tags.tag.remove": [
           "fieldnotes",
-          "saltmaps"
+          "saltmaps",
+          "tidemarket"
         ],
         "postEdit.tags.withdrawn": [],
         "postEdit.tags.withdrawn.undo": [],
@@ -20387,7 +20389,8 @@
           "refused",
           "bug",
           "tag-refused",
-          "signing"
+          "signing",
+          "bug-part-landed"
         ],
         "replySeal.card.acts": [
           "rest/none",
@@ -20402,7 +20405,10 @@
           "tag-refused",
           "signing/none",
           "signing/two",
-          "signing/seven"
+          "signing/seven",
+          "bug-part-landed/none",
+          "bug-part-landed/two",
+          "bug-part-landed/seven"
         ],
         "replySeal.card.acts.actRow": [
           "rest/none/1",
@@ -20455,7 +20461,21 @@
           "signing/seven/1",
           "signing/seven/2",
           "signing/seven/3",
-          "signing/seven/4"
+          "signing/seven/4",
+          "bug-part-landed/none/1",
+          "bug-part-landed/none/2",
+          "bug-part-landed/none/3",
+          "bug-part-landed/none/4",
+          "bug-part-landed/two/1",
+          "bug-part-landed/two/2",
+          "bug-part-landed/two/3",
+          "bug-part-landed/two/4",
+          "bug-part-landed/two/5",
+          "bug-part-landed/seven/1",
+          "bug-part-landed/seven/2",
+          "bug-part-landed/seven/3",
+          "bug-part-landed/seven/4",
+          "bug-part-landed/seven/5"
         ],
         "replySeal.card.acts.actRow.action": [
           "rest/none/2",
@@ -20483,7 +20503,13 @@
           "signing/two/3",
           "signing/two/4",
           "signing/seven/3",
-          "signing/seven/4"
+          "signing/seven/4",
+          "bug-part-landed/none/3",
+          "bug-part-landed/none/4",
+          "bug-part-landed/two/4",
+          "bug-part-landed/two/5",
+          "bug-part-landed/seven/4",
+          "bug-part-landed/seven/5"
         ],
         "replySeal.card.acts.actRow.count": [
           "rest/none/1",
@@ -20536,7 +20562,21 @@
           "signing/seven/1",
           "signing/seven/2",
           "signing/seven/3",
-          "signing/seven/4"
+          "signing/seven/4",
+          "bug-part-landed/none/1",
+          "bug-part-landed/none/2",
+          "bug-part-landed/none/3",
+          "bug-part-landed/none/4",
+          "bug-part-landed/two/1",
+          "bug-part-landed/two/2",
+          "bug-part-landed/two/3",
+          "bug-part-landed/two/4",
+          "bug-part-landed/two/5",
+          "bug-part-landed/seven/1",
+          "bug-part-landed/seven/2",
+          "bug-part-landed/seven/3",
+          "bug-part-landed/seven/4",
+          "bug-part-landed/seven/5"
         ],
         "replySeal.card.acts.actRow.label": [
           "rest/none/1",
@@ -20589,7 +20629,21 @@
           "signing/seven/1",
           "signing/seven/2",
           "signing/seven/3",
-          "signing/seven/4"
+          "signing/seven/4",
+          "bug-part-landed/none/1",
+          "bug-part-landed/none/2",
+          "bug-part-landed/none/3",
+          "bug-part-landed/none/4",
+          "bug-part-landed/two/1",
+          "bug-part-landed/two/2",
+          "bug-part-landed/two/3",
+          "bug-part-landed/two/4",
+          "bug-part-landed/two/5",
+          "bug-part-landed/seven/1",
+          "bug-part-landed/seven/2",
+          "bug-part-landed/seven/3",
+          "bug-part-landed/seven/4",
+          "bug-part-landed/seven/5"
         ],
         "replySeal.card.acts.actRow.value": [
           "rest/none/1",
@@ -20616,7 +20670,15 @@
           "signing/two/1",
           "signing/two/2",
           "signing/seven/1",
-          "signing/seven/2"
+          "signing/seven/2",
+          "bug-part-landed/none/1",
+          "bug-part-landed/none/2",
+          "bug-part-landed/two/1",
+          "bug-part-landed/two/2",
+          "bug-part-landed/two/3",
+          "bug-part-landed/seven/1",
+          "bug-part-landed/seven/2",
+          "bug-part-landed/seven/3"
         ],
         "replySeal.card.acts.total": [
           "rest/none",
@@ -20631,7 +20693,10 @@
           "tag-refused",
           "signing/none",
           "signing/two",
-          "signing/seven"
+          "signing/seven",
+          "bug-part-landed/none",
+          "bug-part-landed/two",
+          "bug-part-landed/seven"
         ],
         "replySeal.facts": [],
         "replySeal.facts.license": [],
@@ -20653,31 +20718,38 @@
           "refused",
           "bug",
           "tag-refused",
-          "signing"
+          "signing",
+          "bug-part-landed"
         ],
         "replySeal.footer.back": [
           "rest",
           "refused",
           "tag-refused",
-          "signing"
+          "signing",
+          "bug-part-landed"
         ],
         "replySeal.footer.discard": [
           "bug"
         ],
         "replySeal.footer.notice": [
-          "bug"
+          "bug",
+          "bug-part-landed"
         ],
         "replySeal.footer.notice.body": [
-          "bug"
+          "bug",
+          "bug-part-landed"
         ],
         "replySeal.footer.notice.retry": [
-          "bug"
+          "bug",
+          "bug-part-landed"
         ],
         "replySeal.footer.notice.title": [
-          "bug"
+          "bug",
+          "bug-part-landed"
         ],
         "replySeal.footer.report": [
-          "bug"
+          "bug",
+          "bug-part-landed"
         ],
         "replySeal.footer.sign": [
           "rest",
@@ -22863,13 +22935,24 @@
     "SettingsBackupNone": {
       "prefix": "settingsBackup",
       "keys": {
+        "settingsBackup.fault": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
+        "settingsBackup.loading": "the load chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)",
         "settingsBackup.notice": "the keyIs chip's value — the board draws this once per value, one shown at a time (a chip-drawn state duplicate)"
       },
       "nodes": {
         "settingsBackup.body": [],
         "settingsBackup.create": [],
+        "settingsBackup.fault": [
+          "failed"
+        ],
+        "settingsBackup.fault.retry": [
+          "failed"
+        ],
         "settingsBackup.header": [],
         "settingsBackup.header.back": [],
+        "settingsBackup.loading": [
+          "loading"
+        ],
         "settingsBackup.note": [],
         "settingsBackup.notice": [
           "elsewhere",

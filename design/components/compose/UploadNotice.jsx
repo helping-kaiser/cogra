@@ -128,7 +128,10 @@ export function UploadStatusLine({ done, total, progress, media = "pictures", fa
 /* `removable={false}` drops the line's own way back (jakob 2026-12-21, F4):
    where the screen's own `Undo` already unstages the pick (`ProfileEdit`),
    `Remove it` would be a second way to the same act on one screen. */
-export function UploadErrorLine({ message = "One picture didn't upload.", onRetry, onRemove, onUndo, removable = true, node }) {
+/* `several` is the line of more than one failed thing: `message` counts them
+   and the way out reads `Remove them` (jakob 2026-12-29, answers 147, point 7:
+   an edit's refused tags; copy-voice, the plural of a failed upload). */
+export function UploadErrorLine({ message = "One picture didn't upload.", onRetry, onRemove, onUndo, removable = true, several = false, node }) {
   return (
     <p style={{ margin: 0, fontSize: "var(--text-label-small)", fontWeight: "var(--text-label-small--font-weight)", lineHeight: "var(--text-label-small--line-height)", letterSpacing: "var(--text-label-small--letter-spacing)" }} data-node={node}>
       <span style={{ color: "var(--error)" }} data-node={node && "message"}>{message}</span>{" "}
@@ -151,7 +154,7 @@ export function UploadErrorLine({ message = "One picture didn't upload.", onRetr
         </InlineAction>
       ) : (
         <InlineAction size="sm" onClick={onRemove} node={node && "remove"}>
-          Remove it
+          {several ? "Remove them" : "Remove it"}
         </InlineAction>
       )}
     </p>

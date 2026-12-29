@@ -8557,25 +8557,41 @@ through.` of a card, a row or a band (`ApplicantFeed.md:63`, `FeedDeleting.md:21
 `SettingsDeleting.md:17`) say offline too. They keep their words until he answers.
 Waits for: a lane.
 
-### 445 · A tag or a citation landed, the post itself did not · *design* · **filed 2026-12-28**
+### 445 · A tag or a citation landed, the post itself did not · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 A post's press can land in part: a tag or a citation is taken and the post's own act is not. `SealFaultBug`
 (`landed` = `part`) drops `Nothing was signed` where part of a press landed; no line says what a tag or a
 citation that landed without its post reads, or where the reader meets it.
 Open, a question for jakob: what the seal says then, and what its way out does.
-Waits for: his answer.
+Closed (jakob 2026-12-29, answers 147, point 10): the seal reads as if nothing had landed, without `Nothing
+was signed`, drawn as `tag-alone` on `SealFaultBug`'s and `SealDiscardConfirm`'s `landed`.
 
-### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28**
+### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 An edit whose press landed in part stays open and counts what is left (`part` on `EditCompose` and
 `CommentEdit`). A reply's seal has no such state: no line says what it reads, counts or keeps where part of the
 reply landed and the rest met a fault.
 Open, a question for jakob: what the reply's seal shows there, and what `Retry` signs.
-Waits for: his answer.
+Closed (jakob 2026-12-29, answers 147, point 11): the way out reads `Close`, as under a post that is out, and the
+rest is one row on `DidntSign`, drawn as `ReplySeal`'s `state` = `bug-part-landed`.
 
-### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28**
+### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 Leaving an edit with changes asks `Discard the changes?` and says `Nothing is kept.` Where part of the edit
 landed, both are untrue: that part stands and cannot be discarded.
 Open, a question for jakob: what the question and its line read then.
+Closed (jakob 2026-12-29, answers 147, point 9): it asks `Discard the rest?` over `What landed stays. The rest
+isn't kept.`, drawn as `DiscardConfirm`'s `over`.
+
+### 448 · A refused citation beside the edit's own refused record · *design* · **filed 2026-12-29**
+
+Where a picked tag and the edit's own record are both refused, the tag's line stands alone and `Sign the edit`
+stays (jakob 2026-12-29, answers 147, point 8). Nothing says the same of a picked citation that never landed.
+Open, a question for jakob: whether the citation's line stands alone there as the tag's does.
 Waits for: his answer.
+
+### 449 · The comment edit's refused tag is not counted · *design* · **filed 2026-12-29**
+
+`CommentEdit`'s `tag` = `refused` draws a second picked tag, `#saltmaps`, beside `#glovebox`, and its footer still
+reads five things; `CommentEditActs` counts five with `#glovebox` alone, so the drawn acts come to six.
+Open: the count on that state, drawn again as six.
