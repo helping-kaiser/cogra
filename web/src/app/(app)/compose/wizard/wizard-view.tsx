@@ -12,7 +12,7 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
@@ -20,6 +20,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { reportFault } from "@/lib/report-fault";
 import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
@@ -44,8 +45,9 @@ import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
+import { guardAs } from "@/lib/session/as-owner";
 import { useTokenStore } from "@/lib/session/provider";
-import { PUBLIC_READ } from "@/lib/session/guard";
+import { NoTokenToAskWith, PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { fetchGraphIds } from "@/lib/api/graph-ids-api";
@@ -149,6 +151,9 @@ const HEADINGS: Record<WizardState["step"], string> = {
 /** The query value a restore begun at the seal returns with (`restoreFromSeal`). */
 const RESUME = "resume";
 
+/** The signing one press has under way, as it stands now: null before one is prepared, or once one is retired. */
+type Begun = { attempt: SigningAttempt | null };
+
 export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
@@ -170,6 +175,14 @@ export function ComposeWizard({
    * once, so nothing written here follows another tab's change of account.
    */
   const [account] = useState(() => tokens.activeAccountId());
+  /**
+   * For what the composer asks with no press behind it: sent as its account or
+   * not at all, and what is not sent reads as a request without an answer.
+   */
+  const ownGuard = useMemo(
+    () => (account === null ? guard : guardAs(guard, account, tokens)),
+    [guard, account, tokens],
+  );
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
@@ -243,7 +256,8 @@ export function ComposeWizard({
   // last one lands (ComposeSealUploading.md); the commit is inert from the
   // press either way, and both clocks count from it (SealSigning.md).
   const [held, setHeld] = useState(false);
-  const signing = busy || held;
+  // A press waiting on the key read has not answered either (ComposeSeal.md:3).
+  const signing = busy || held || awaitingKey;
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal.
@@ -488,23 +502,31 @@ export function ComposeWizard({
   // A NEW POST STARTS FROM THE ACCOUNT'S DEFAULT LICENSE (SettingsLicense.md;
   // api-spec.md `UserPreferences.defaultLicense`, null = public domain). It
   // seeds the fresh wizard only: a draft taken up keeps the license it was
-  // written under, and a failed read leaves public domain standing.
+  // written under, and a failed read leaves public domain standing. A read that
+  // was never SENT, the tab's refresh having got no answer, is asked once more,
+  // which costs one more refresh. One that was sent is not: its late answer
+  // could change the license under a press.
   const adoptedDraft = useRef(false);
   useEffect(() => {
     let cancelled = false;
-    void guard.run(() => fetchDefaultLicense(client)).then((outcome) => {
-      if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
-      const seed = outcome.value;
-      setState((current) =>
-        adoptedDraft.current || !isPublicDomain(current.license)
-          ? current
-          : { ...current, license: { attribution: seed.attribution, provenance: seed.provenance } },
-      );
-    });
+    const ask = () => ownGuard.run(() => fetchDefaultLicense(client));
+    void ask()
+      .then((outcome) =>
+        !cancelled && outcome.kind === "failed" && outcome.cause instanceof NoTokenToAskWith ? ask() : outcome,
+      )
+      .then((outcome) => {
+        if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
+        const seed = outcome.value;
+        setState((current) =>
+          adoptedDraft.current || !isPublicDomain(current.license)
+            ? current
+            : { ...current, license: { attribution: seed.attribution, provenance: seed.provenance } },
+        );
+      });
     return () => {
       cancelled = true;
     };
-  }, [client, guard]);
+  }, [client, ownGuard]);
 
   // ---- the draft on this device -------------------------------------------
 
@@ -536,9 +558,21 @@ export function ComposeWizard({
     void seals
       // Asked as the copies' owner: another account is answered null, which
       // would read as expired (`fateOf`).
-      .settle(async (id) => fateOf(await guard.run(() => fetchStagedWrite(client, id, account ?? undefined))))
+      .settle(async (id) => {
+        const read = await guard.run(() => fetchStagedWrite(client, id, account ?? undefined));
+        // An answer that finds the account gone decides nothing: an expired
+        // copy would be put back in plain after a device lock took the drafts
+        // away (sign-out-custody §3.5). Thrown, the copies left stay sealed.
+        if (tokens.activeAccountId() !== account) throw new Error("the account changed before its copies were settled");
+        return fateOf(read);
+      })
       .catch(() => {})
       .then(() => drafts.load(account))
+      // Once more, for a store that refused for a moment (another tab holding
+      // the database, the first access's clean-up on a full disk). Refused
+      // twice, nothing opens: a composer opened fresh would save over the draft
+      // it could not read.
+      .catch(() => (cancelled ? null : drafts.load(account)))
       .then((draft) => {
         if (cancelled) return;
         if (draft !== null && draftIsWorthKeeping(draft)) {
@@ -547,11 +581,12 @@ export function ComposeWizard({
           draftFound(draft);
         }
         setLoaded(true);
-      });
+      })
+      .catch((cause: unknown) => reportFault("post: opening the draft", cause));
     return () => {
       cancelled = true;
     };
-  }, [drafts, seals, client, guard, account]);
+  }, [drafts, seals, client, guard, account, tokens]);
 
   // THE DRAFT IS KEPT CONTINUOUSLY. Every meaningful change is written, and
   // leaving never discards — the only way a draft goes is the offer's Discard.
@@ -682,7 +717,7 @@ export function ComposeWizard({
       if (effective !== null) started.current.set(effective.id, run);
       void runVideoUpload(
         client,
-        guard,
+        ownGuard,
         video,
         effective,
         (upload) => {
@@ -707,7 +742,7 @@ export function ComposeWizard({
       runCount.current += 1;
       const run = runCount.current;
       started.current.set(asset.id, run);
-      void runUpload(client, guard, asset, ratio, (upload) => {
+      void runUpload(client, ownGuard, asset, ratio, (upload) => {
         if (started.current.get(asset.id) === run) dispatch({ type: "upload", id: asset.id, upload });
       });
     }
@@ -721,7 +756,7 @@ export function ComposeWizard({
     forSilentCover,
     ratio,
     client,
-    guard,
+    ownGuard,
     dispatch,
   ]);
 
@@ -744,7 +779,7 @@ export function ComposeWizard({
   useEffect(() => {
     if (mediaSignature === "") return;
     let cancelled = false;
-    void guard.run(() => findPublishedMatch(client, mediaSignature.split(","))).then((outcome) => {
+    void ownGuard.run(() => findPublishedMatch(client, mediaSignature.split(","))).then((outcome) => {
       // A failed read draws the stage at rest: the marker never blocks, and
       // its absence costs nothing but the hint.
       if (!cancelled && outcome.kind === "success") {
@@ -754,7 +789,7 @@ export function ComposeWizard({
     return () => {
       cancelled = true;
     };
-  }, [mediaSignature, client, guard]);
+  }, [mediaSignature, client, ownGuard]);
   const publishedMatch =
     publishedFor !== null && publishedFor.signature === mediaSignature ? publishedFor.match : null;
 
@@ -809,8 +844,17 @@ export function ComposeWizard({
 
   // ---- signing -------------------------------------------------------------
 
+  // Signs nothing: the seal reads what it reads of any step without an answer.
+  const unsigned = () => {
+    setBusy(false);
+    setFault({ kind: "offline" });
+  };
+
   const submit = async () => {
     if (keyOnDevice !== true) {
+      // A held press ends here too, or the header stays locked behind it. With
+      // the key read still out, `awaitingKey` holds the seal until it answers.
+      setHeld(false);
       setAwaitingKey(keyOnDevice === null);
       return;
     }
@@ -826,21 +870,57 @@ export function ComposeWizard({
     // away and came back, which the press alone cannot.
     const press = pressAs(tokens, guard, account);
     const hold = holdAccount();
+    const unmoved = () => press.mine() && hold.still();
+    // `state` is this press's render and never shows an attempt begun since.
+    const begun: Begun = { attempt: state.attempt };
     try {
-      await signAs(press, () => press.mine() && hold.still());
+      await signAs(press, unmoved, begun);
+    } catch (cause) {
+      // A step threw on this device (the key store refusing a write, say). An
+      // attempt already begun is still in the state, so Retry asks it again.
+      reportFault("post: signing", cause);
+      const { attempt } = begun;
+      const results = attempt === null ? null : await takenAnyway(press, attempt, unmoved);
+      if (attempt !== null && results !== null) await finish(press, attempt, results);
+      else unsigned();
     } finally {
       hold.release();
     }
   };
 
-  /** `unmoved`: the press's account is the active one, and was all along. */
-  const signAs = async (press: ActPress, unmoved: () => boolean) => {
-    // Signs nothing: the seal reads what it reads of any step without an answer.
-    const unsigned = () => {
-      setBusy(false);
-      setFault({ kind: "offline" });
-    };
+  /**
+   * What a signing that THREW comes to where every write of it is out: the
+   * signer clears its material after the server took the approval, and that
+   * clearing can throw too. Null wherever that is not known, and where the
+   * words changed since: the attempt is then not what stands here. It only
+   * reads, so nothing here can make a second post.
+   */
+  const takenAnyway = async (
+    press: ActPress,
+    attempt: SigningAttempt,
+    unmoved: () => boolean,
+  ): Promise<readonly WriteResult[] | null> => {
+    if (attempt.writes.length === 0 || attempt.intent !== intentOf(postRequestOf(state))) return null;
+    const results: WriteResult[] = [];
+    try {
+      for (const id of attempt.writes) {
+        if (!unmoved()) return null;
+        const read = await press.run(() => fetchStagedWrite(client, id, account ?? undefined));
+        const at = read.kind === "success" ? read.value?.state : undefined;
+        if (at !== "RELAYING" && at !== "LANDED") return null;
+        results.push({ kind: "done", id, state: at });
+      }
+    } catch {
+      return null;
+    }
+    return unmoved() ? results : null;
+  };
 
+  /**
+   * `unmoved`: the press's account is the active one, and was all along.
+   * `begun` is kept on the attempt this press has under way.
+   */
+  const signAs = async (press: ActPress, unmoved: () => boolean, begun: Begun) => {
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -913,6 +993,7 @@ export function ComposeWizard({
       if (!unmoved()) return unsigned();
       // Retired: nothing of it can land, and the fresh prepare below may run.
       draft = { ...state, attempt: null };
+      begun.attempt = null;
       setState((current) => ({ ...current, attempt: null }));
     }
 
@@ -945,6 +1026,7 @@ export function ComposeWizard({
     // The attempt rides the draft BEFORE anything is signed, so a reload in
     // the middle of the signing still asks this one again.
     draft = { ...draft, attempt };
+    begun.attempt = attempt;
     setState((current) => ({ ...current, attempt }));
     // Awaited, so the save has settled before the first pre-signature; a save
     // that fails does not hold the signing back.
@@ -995,8 +1077,9 @@ export function ComposeWizard({
     }
     // Still cleared here, after the seal: `clear` is what retires a save
     // already reading blobs when the post was signed (draft-store.ts). Asked
-    // again: the seal was awaited.
-    if (press.still()) await drafts.clear(account);
+    // again: the seal was awaited. A clear that fails takes nothing back: the
+    // post is out, and its page opens.
+    if (press.still()) await drafts.clear(account).catch(() => {});
     // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that. Never over
@@ -1025,7 +1108,7 @@ export function ComposeWizard({
     // and the seal shows the fault line with Retry (same-signing.ts).
     if (expiredWhole(results)) {
       // An expired batch is no signing to ask again: the kept draft carries none.
-      await drafts.save({ ...state, attempt: null }, account);
+      await drafts.save({ ...state, attempt: null }, account).catch(() => {});
       setState((current) => ({ ...current, attempt: null }));
       // The card stands in the account's did-not-land cards, arriving now so
       // the cards stand newest first (ComposeExpired.md:3, :19), sealed with
@@ -1035,7 +1118,7 @@ export function ComposeWizard({
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
-    await drafts.save({ ...state, attempt }, account);
+    await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfResults(results, state.references));
   };
 
