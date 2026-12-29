@@ -1,9 +1,9 @@
 //! What the log says of a mutation's server fault: the mutation's schema
 //! name, the fault's class and, for an input list, the entry's index, and
 //! nothing the caller sent. The one test here is alone in its binary on
-//! purpose: its
-//! subscriber is the process's, since tracing caches whether a log site
-//! is heard for the whole process. Requires a live Postgres (`make up`).
+//! purpose: its subscriber is the process's, since tracing caches whether a
+//! log site is heard for the whole process. Requires a live Postgres
+//! (`make up`).
 
 mod rig;
 
@@ -119,8 +119,7 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
     }
     for mutation in ["submitProposals", "approveActs"] {
         for index in 0..2 {
-            let named =
-                format!("operation=\"{mutation}\" index={index} class=\"storage\"");
+            let named = format!("operation=\"{mutation}\" index={index} class=\"storage\"");
             assert_eq!(log.matches(&named).count(), 1, "no line for {named}");
         }
     }
