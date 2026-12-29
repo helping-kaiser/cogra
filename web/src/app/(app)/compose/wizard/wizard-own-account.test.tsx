@@ -402,6 +402,40 @@ describe("the account changes while the signing is out", () => {
   });
 });
 
+describe("the account changes while a thrown signing's writes are read", () => {
+  it.each([
+    ...CHANGES,
+    [
+      "away and back",
+      () => {
+        switchInAnotherTab(B);
+        switchInAnotherTab(A);
+      },
+    ],
+  ] as const)("a post that was taken neither opens nor is sealed away, a change %s", async (_, change) => {
+    const out = gate();
+    const preparedAs = prepares();
+    const askedAs = fates(async () => {
+      await out.passed;
+      return "RELAYING";
+    });
+    await atSeal({ signer: { sign: () => Promise.reject(new DOMException("no room", "QuotaExceededError")) } });
+    press("wizard-sign");
+    await waitFor(() => expect(askedAs).toEqual([A]));
+    change();
+    await out.open();
+    await settle(250);
+    expect(push).not.toHaveBeenCalled();
+    expect(askedAs).toEqual([A]);
+    expect(preparedAs).toEqual([A]);
+    // The signing waits under A, to be asked again there.
+    expect(screen.getByTestId("wizard-retry")).toBeInTheDocument();
+    expect((await slotOf(A).load())?.attempt?.writes).toEqual(["w1"]);
+    expect(await copiesOf(A).list()).toHaveLength(0);
+    await theirsStands();
+  });
+});
+
 describe("a Retry over a signing already begun", () => {
   const begun = draftOf({
     attempt: { node: "post-1", writes: ["w1"], intent: intentOf(postRequestOf(draftOf())) },
@@ -744,6 +778,87 @@ describe("what the composer asks of itself goes out as the account it opened for
     await settle(250);
     expect(row).toHaveTextContent("Public domain");
     expect(askedAs).toEqual([]);
+  });
+
+  /** Answers the default license of whoever asks, or nothing, and says as whom it was asked. */
+  function defaultLicense(answers = true) {
+    const askedAs: (string | null)[] = [];
+    server.use(
+      gqlLink.query("DefaultLicense", ({ request }) => {
+        const as = accountOf(request);
+        askedAs.push(as);
+        if (!answers) return HttpResponse.error();
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: as,
+              preferences: {
+                __typename: "UserPreferences",
+                defaultLicense: { __typename: "License", attribution: 1, provenance: 0 },
+              },
+            },
+          },
+        });
+      }),
+    );
+    return askedAs;
+  }
+
+  /** Loses one refresh whole, its three retries included; `then` runs as the next one is asked. */
+  function firstRefreshLost(then: () => void = () => {}) {
+    const refreshes = { n: 0 };
+    server.use(
+      gqlLink.mutation("RefreshSession", () => {
+        refreshes.n += 1;
+        if (refreshes.n <= 4) return HttpResponse.error();
+        if (refreshes.n === 5) then();
+        return undefined;
+      }),
+    );
+    return refreshes;
+  }
+
+  /** The seal's license row, in a composer opened fresh. */
+  async function licenseRow() {
+    const next = byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next");
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Three weekends." } });
+    fireEvent.click(screen.getByTestId(next));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+    fireEvent.click(screen.getByTestId(next));
+    return (await screen.findByTestId("wizard-open-license")).parentElement!;
+  }
+
+  it("the default license is asked for again where the first refresh got no answer", async () => {
+    const askedAs = defaultLicense();
+    firstRefreshLost();
+    await openWizard({ loading: true });
+    const row = await licenseRow();
+    await waitFor(() => expect(askedAs).toEqual([A]), { timeout: 5000 });
+    await waitFor(() => expect(row).not.toHaveTextContent("Public domain"));
+    await settle(250);
+    expect(askedAs).toEqual([A]);
+  }, 10_000);
+
+  it("the default license asked for again never goes as the next account", async () => {
+    const askedAs = defaultLicense();
+    const refreshes = firstRefreshLost(() => void writeFromAnotherTab(B));
+    await openWizard({ loading: true });
+    const row = await licenseRow();
+    await waitFor(() => expect(refreshes.n).toBeGreaterThan(4), { timeout: 5000 });
+    await settle(250);
+    expect(askedAs).toEqual([]);
+    expect(row).toHaveTextContent("Public domain");
+  }, 10_000);
+
+  it("a default license that was asked for and got no answer is not asked for again", async () => {
+    const askedAs = defaultLicense(false);
+    await openWizard();
+    const row = await licenseRow();
+    await settle(250);
+    expect(askedAs).toEqual([A]);
+    expect(row).toHaveTextContent("Public domain");
   });
 
   it("the next account's published post is not named as this one's", async () => {
