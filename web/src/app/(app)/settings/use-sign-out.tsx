@@ -318,11 +318,11 @@ export function useSignOut({
     // A session that ended meanwhile answers for nobody, so "no key here" is
     // then no answer either: nothing is decided on what was read.
     let key = keyOnDevice;
-    let clears = forget;
-    const awaited = clears === null || (clears && key === "resolving");
+    let clears = forget ?? false;
+    const awaited = forget === null || (clears && key === "resolving");
     if (awaited) {
       start(press);
-      if (clears === null) {
+      if (forget === null) {
         const choice = async () => {
           await earlyForget?.current;
           return press.mine() && (await store.isEphemeral());
