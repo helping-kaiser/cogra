@@ -245,9 +245,10 @@ transition and, still standing once it is over, ask again
 (`lib/session/go-until-gone.ts`).
 
 **A form belongs to the tab's own account.** The gate in front of the shell
-keeps the account the tab was opened as, and a form takes it from there
+keeps the account the tab was opened as, and the composer route, the post
+edit, the profile edit and the picture flow take it from there
 (`useTabOpener`, `lib/session/tab-follows-account.ts`), never from who is
-active as it mounts. A press asks whether that account is active now, so the
+active as they mount. A press asks whether that account is active now, so the
 form goes on after another tab went to a second account and back. Each
 request it sends has a hold of its own on the account
 (`lib/profile/account-hold.ts`), and one the account changed under is not
