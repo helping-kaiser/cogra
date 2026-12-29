@@ -2,7 +2,7 @@
 # instance by install.sh; its timer is installed but never enabled until a
 # backup target exists.
 [Unit]
-Description=CoGra backup pair (@INST@): database, then media, to the off-box repository
+Description=CoGra backup pair (@INST@): database, then media, into its restic repository
 Requires=cogra-@INST@-postgres.service cogra-@INST@-media.service cogra-@INST@-media-held.service
 After=cogra-@INST@-postgres.service cogra-@INST@-media.service cogra-@INST@-media-held.service
 OnFailure=cogra-@INST@-alert@%n.service

@@ -31,7 +31,8 @@ the 12-hex commit tag of the images.
 An instance's data lives under `<data root>/cogra/` on its own
 filesystem; its scripts' state, `deploys.log` included, under
 `<data root>/cogra/state/`, and the files it serves at `/downloads`
-under `<data root>/cogra/downloads/`.
+under `<data root>/cogra/downloads/`. Its backups lie beside that, in
+`<data root>/backups/`, which only root opens.
 
 ## Build and ship (off the box)
 
@@ -72,14 +73,15 @@ sudo /usr/local/libexec/cogra/<i>/secret.sh smtp-url                   # over ss
 sudo /usr/local/libexec/cogra/<i>/secret.sh genesis-password
 sudo /usr/lib/systemd/system-generators/podman-system-generator --dryrun >/dev/null && echo units ok
 sudo /usr/local/libexec/cogra/<i>/bootstrap.sh <c>                     # over ssh -t, before the API ever starts; keep the recovery code
-sudo /usr/local/libexec/cogra/<i>/deploy.sh --no-backup <c>            # while there is no backup target (D-5)
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --no-backup <c>            # before the backups below exist
 sudo systemctl enable --now cogra-<i>-disk-watch.timer cogra-<i>-log-alert.timer
 ```
 
-Once a backup target exists (D-5):
+The backups, into the instance's store on the server (same machine, same
+disks: deployment.md "The store"; `RESTIC_REPOSITORY` in `backup.env`
+names it):
 
 ```bash
-sudoedit /etc/cogra/<i>/backup.env                                     # RESTIC_REPOSITORY
 sudo /usr/local/libexec/cogra/<i>/secret.sh restic-password                # over ssh -t: from your password manager, never generated here
 sudo /usr/local/libexec/cogra/<i>/backup.sh --init
 sudo systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer   # nightly pair; monthly drill

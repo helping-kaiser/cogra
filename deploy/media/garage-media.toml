@@ -12,7 +12,7 @@ data_dir = "/var/lib/garage/data"
 # (garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/).
 # replication_factor 1 means "no redundancy": the store holds one copy of
 # every object; the redundancy is the mirrored disks under the data root
-# and the off-box backup. LMDB "is prone to database corruption after an
+# (the backup store is on the same disks). LMDB "is prone to database corruption after an
 # unclean shutdown", and one node has no peer to rebuild its metadata
 # from, so the metadata lives in sqlite (the quick start's engine), with
 # fsync on for the metadata and the data blocks, and a snapshot of the

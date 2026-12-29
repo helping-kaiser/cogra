@@ -94,7 +94,8 @@ renders anything:
   `<data root>/cogra`: the database, both stores, Caddy's
   certificates, the backup staging, the deploy log, the files served
   for download, and the API's `/tmp` (upload parts, transcoding
-  scratch). A burst of uploads or a
+  scratch). Its backups lie beside that, in `<data root>/backups`
+  ([The store](#the-store)). A burst of uploads or a
   full staging disk therefore fills that instance's filesystem, never
   another instance's and never the root filesystem's `/var`, which
   the OS and the engine share.
@@ -143,6 +144,7 @@ that instance alone:
 | `/etc/systemd/system/cogra-<i>-*` | the timers, the data check and the alert hook |
 | `/usr/local/libexec/cogra/<i>/` | the operator scripts and the helpers the units mount |
 | `<data root>/cogra/` | the data directories |
+| `<data root>/backups/` | the backup store's two folders |
 
 Nothing outside paths that carry the instance is written except the
 shared journal cap, so installing staging never changes a file prod
@@ -533,11 +535,12 @@ website access off.
 
 **One copy.** Each store keeps one copy of every object
 (`replication_factor = 1`, which Garage describes as "no
-redundancy"). The redundancy is the mirrored disks under the data root,
-and the off-box backup once D-5 names a target. The settings follow Garage's configuration
-reference for a node with no peer to rebuild from: metadata in
-sqlite (LMDB can corrupt after an unclean shutdown), `fsync` for the
-metadata and the data blocks, and a metadata snapshot every six hours.
+redundancy"). The redundancy is the mirrored disks under the data
+root; the [backup store](#the-store) is on the same disks. The settings
+follow Garage's configuration reference for a node with no peer to
+rebuild from: metadata in sqlite (LMDB can corrupt after an unclean
+shutdown), `fsync` for the metadata and the data blocks, and a metadata
+snapshot every six hours.
 
 ### The held store
 
@@ -694,11 +697,16 @@ here. Every dump is therefore secret-bearing. Not backed up: images
 `/etc/cogra`, rebuilt from the templates in git, the instance file
 the administrator keeps, and the secrets in the password manager.
 
-**State.** No backup target is chosen (D-5). `RESTIC_REPOSITORY` in
-`backup.env` is empty, so `backup.sh` and `restore.sh` refuse, the
-nightly timer is installed and not enabled, and `deploy.sh` refuses
-to deploy without a pre-deploy pair unless told `--no-backup`, which
-it logs in `deploys.log` as a deploy with no restore point.
+**Where.** Each instance's backups go into its own store on the
+server ([The store](#the-store)), which `RESTIC_REPOSITORY` in
+`backup.env` names. A target away from the server is not chosen (D-5).
+
+**Without a target.** An instance whose `RESTIC_REPOSITORY` is empty,
+or which lacks the secret `restic-password`, has no backup target:
+`backup.sh` and `restore.sh` refuse, the nightly timer is installed and
+not enabled, and `deploy.sh` refuses to deploy without a pre-deploy pair
+unless told `--no-backup`, which it logs in `deploys.log` as a deploy
+with no restore point.
 
 **The order is the pairing.** Objects are written before the row that
 points at them ([architecture.md](architecture.md#infrastructure)),
@@ -720,10 +728,10 @@ come back anyway. The pre-deploy pair is taken with the API stopped.
    into the same store and version. Each object's `Content-Type` and
    `Cache-Control` travel as its file's extended attributes, which
    restic keeps; a restore writes them back onto the objects;
-3. `restic backup` of the staging directory to the off-box
-   repository, which restic encrypts; each snapshot carries the
-   instance as restic host and tag, and is tagged with the deployed
-   commit, the pair's stamp;
+3. `restic backup` of the staging directory into the repository,
+   which restic encrypts; each snapshot carries the instance as
+   restic host and tag, and is tagged with the deployed commit, the
+   pair's stamp;
 4. `restic forget --prune` within the instance's own host and tag:
    every snapshot of the last 7 days stays, and one a day for 30 days
    in all (`BACKUP_KEEP_ALL_WITHIN`, `BACKUP_KEEP_DAILY_WITHIN`). So
@@ -736,8 +744,9 @@ secret mounted as a file. A remote repository is reached from the
 instance's edge network, the one with a way out (the engine's default
 network is IPv4 only); a local path is bind-mounted and the container
 gets no network. `backup.sh --init` initialises a repository once.
-One repository may hold both instances: their snapshots are
-different hosts and tags.
+A remote repository may hold both instances: their snapshots are
+different hosts and tags. A local one belongs to one instance: the
+other's containers run as other ids and cannot open its files.
 
 The nightly timer runs it at 03:30, catching up after downtime.
 Retention bounds how long an erasure takes to leave every backup,
@@ -748,6 +757,33 @@ window. The clean-up is the last step of a backup. While no backup
 succeeds nothing is removed, and the snapshots there grow older than
 30 days; the failed run's alert is what says so, and a disabled timer
 says nothing.
+
+### The store
+
+`<data root>/backups/restic`, a restic repository on the instance's
+own data filesystem, beside `cogra/` and not in it. `backups/` belongs
+to root, mode `0700`; `restic/` to the account's mapped root, the id
+restic's container runs as, mode `0700`. `install.sh` makes both with
+the data directories and sets their owner and mode at every run.
+`backup.sh` and `deploy.sh` refuse when one is missing or open to
+anyone else.
+
+Only restic's own container mounts the store, for as long as a backup, a
+restore or a drill runs, and it has no network. No unit mounts it, and
+the proxy has no path to it.
+
+It is on the same machine and the same disks as the data:
+
+- it helps after a bad release, a wrong command or damage to the
+  database;
+- it is lost with the machine, with both disks, or with the data
+  filesystem;
+- it does not hold against root on the server, who can read the
+  password and delete the backups.
+
+The backups are encrypted. The working copy each is made from,
+`<data root>/cogra/backup`, is not: it holds the last backup's dump
+and media until the next one overwrites them.
 
 ### Restore drill
 
@@ -1085,8 +1121,8 @@ and D-6 are made; D-5, D-7 and D-8 are open.
 | D-1 | The first host: one rented server running Fedora CoreOS, carrying both instances for now, each on a data filesystem of its own | B-1 onward |
 | D-2 | The domain: one name per instance, with its DNS | B-4: TLS, mail authentication, App Links, the APK's baked origin |
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
-| D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks, and the off-box backup once D-5 is made | the store units as written |
-| D-5 | The off-box backup target, at a different provider or data centre; one repository for both instances, or one each | B-15, `backup.env` |
+| D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks | the store units as written |
+| D-5 | A backup target away from the server, at a different provider or data centre; one repository for both instances, or one each. Without it the backups are in each instance's [store](#the-store) on the server, and are lost with it | backups that survive the server; `RESTIC_REPOSITORY` |
 | D-6 | The backup retention window: everything of the last 7 days, one a day for 30 days in all | `BACKUP_KEEP_*`, the privacy policy's figure |
 | D-7 | Where the off-box probe runs | B-17 |
 | D-8 | The admission burn for the cohort, and a break-glass top-up | `ADMISSION_BURN_MICRO` |
@@ -1107,12 +1143,12 @@ budget, written into [Budgets](#budgets).
 | B-7 | `podman pull` the pinned public images (Postgres, Garage, Caddy, restic, rclone, all from `docker.io`, which answers over IPv6); `podman load` the commit's images | `podman images` shows all eight |
 | B-8 | Start postgres, both stores and their inits | healthy; `podman exec cogra-<i>-media /garage bucket list` shows the live and carried buckets |
 | B-9 | `bootstrap.sh <commit>`, once, in a terminal, before the API has ever started; the recovery code into the password manager | `Bootstrap complete` |
-| B-10 | `deploy.sh --no-backup <commit>` while D-5 is open; ACME issues the certificate | the smoke passes; `https://<domain>` serves a valid chain; `http://` redirects |
+| B-10 | `deploy.sh --no-backup <commit>`, before the backups of B-15 exist; ACME issues the certificate | the smoke passes; `https://<domain>` serves a valid chain; `http://` redirects |
 | B-11 | Smoke: no dev credential answers; the operator login works; `mirrorEpoch` advances | all green |
 | B-12 | Alerts: the topic in `alert.env`; `systemctl enable --now cogra-<i>-disk-watch.timer cogra-<i>-log-alert.timer` | an alert sent with `alert.sh` arrives |
 | B-13 | Mail: a verification mail reaches an external inbox | SPF, DKIM, DMARC pass; the link is on the domain |
 | B-14 | Media and feed: a picture post and a video post land and play; a `PUT` to `/media/x` is refused | all green |
-| B-15 | Backups (D-5): `backup.env`, `secret.sh restic-password`, `backup.sh --init`; `systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer`; run the first pair by hand | the snapshot exists off-box |
+| B-15 | Backups into the [store](#the-store): the password made in the operator's password manager and pasted into `secret.sh restic-password`; `backup.sh --init`; `systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer`; run the first pair by hand | `backup.sh` prints the snapshot's id |
 | B-16 | `restore.sh drill` | it passes |
 | B-17 | The off-box probe (D-7); stop the proxy and see the alert | alert received, green after restart |
 | B-18 | Reboot the host | every unit of both instances returns healthy on its own; a signed-in session survives |
