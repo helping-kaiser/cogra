@@ -601,9 +601,6 @@ describe("a sealed copy half asked about as the account goes", () => {
   );
 });
 
-const refusedToken = () =>
-  HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
-
 const bytes = (type: string) => new Blob([new Uint8Array([1, 2, 3]) as BlobPart], { type });
 
 const withMedia = (kind: "picture" | "video", upload: WizardState["assets"][number]["upload"]): WizardState => ({
@@ -638,7 +635,9 @@ describe("what the composer asks of itself goes out as the account it opened for
     server.use(
       gqlLink.mutation("UploadMedia", ({ request }) => {
         askedAs.push(accountOf(request));
-        if (refuse()) return refusedToken();
+        if (refuse()) {
+          return HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
+        }
         return HttpResponse.json({
           data: {
             uploadMedia: {
@@ -717,7 +716,9 @@ describe("what the composer asks of itself goes out as the account it opened for
       gqlLink.query("DefaultLicense", ({ request }) => {
         const as = accountOf(request);
         askedAs.push(as);
-        if (as === null) return refusedToken();
+        if (as === null) {
+          return HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
+        }
         return HttpResponse.json({
           data: {
             me: {
