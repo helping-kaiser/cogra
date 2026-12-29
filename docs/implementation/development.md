@@ -452,10 +452,10 @@ Freezes an account, ends the freeze
 ([auth.md "A frozen account"](auth.md#a-frozen-account)), and deletes a
 frozen account for good
 ([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). It also cancels
-the deletion a holder asked for. Operator state
-like a release row, so it is written by this binary against whatever
-`DATABASE_URL` names; the running server follows a freeze at the
-account's next request, and finishes a deletion within about a minute.
+the deletion a holder asked for. Operator state like a release row, so it is
+written by this binary against whatever `DATABASE_URL` names; the running
+server follows a freeze at the account's next request, and finishes a
+deletion within about a minute.
 
 ```bash
 cargo run -p api --bin account -- freeze <handle|id>        # an ordinary freeze
