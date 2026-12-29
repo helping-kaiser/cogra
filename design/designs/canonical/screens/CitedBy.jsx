@@ -62,14 +62,20 @@
    rows not yet in, `Loading…`, or not coming, `Can't reach the server —
    citations can't load right now.` over an outlined `Retry`, in the rows' place,
    the sheet at its final height. From every door, a comment's sheet too.
-   Named `loading`, `fault` and its `retry`. */
+   Named `loading`, `fault` and its `retry`.
+
+   THE `height` CHIP IS THE DOOR THAT KNEW NO NUMBER (jakob 2026-12-29, answers
+   147, point 4): `full` is the sheet at its full height at once, whatever
+   arrives (`SheetFill`). `list` = `few` is a short answer, two rows, to see
+   the empty rest under it; with `load` = `loading` the wait stands there. */
 export const NODE = "postDetail";
 export const PROPS = {
-  list: { editor: "enum", options: ["rows", "empty"], default: "rows" },
+  list: { editor: "enum", options: ["rows", "few", "empty"], default: "rows" },
   citing: { editor: "enum", options: ["live", "removed", "swept", "moderated"], default: "live" },
   ...REFS_LOAD_CHIP,
+  ...SHEET_HEIGHT_CHIP,
 };
-export const VALS = `${REFS_LOAD_VALS}, rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" || this.props.citing === "moderated" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", moderatedShown: this.props.citing === "moderated" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
+export const VALS = `${REFS_LOAD_VALS}, ${SHEET_HEIGHT_VALS}, laterRowsShown: this.props.list === "few" ? "none" : "block", rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none", removedLive: this.props.citing === "removed" || this.props.citing === "moderated" ? "none" : "contents", removedShown: this.props.citing === "removed" ? "contents" : "none", moderatedShown: this.props.citing === "moderated" ? "contents" : "none", sweptLive: this.props.citing === "swept" ? "none" : "contents", sweptShown: this.props.citing === "swept" ? "contents" : "none"`;
 /* Which rows the `citing` chip redraws, by place: the third, `Three mornings
    on the wall`, a deleted account's post (`DELETED_POST`'s first words),
    swept with the account; the fourth removed by its author, or by a passed
@@ -94,7 +100,7 @@ export function Screen() {
               const marks = CITING_MARKED[index];
               if (!marks) return row;
               return (
-                <React.Fragment key={artifact.name}>
+                <div key={artifact.name} style={{ display: "{{laterRowsShown}}" }}>
                   <div style={{ display: `{{${marks[0]}Live}}` }} data-node-chip="citing" data-node-key="live">
                     {row}
                   </div>
@@ -103,7 +109,7 @@ export function Screen() {
                       <ReferenceRow {...artifact} removed={CITING_MARK[marked]} redacted onOpen={() => {}} node="citation" nodeKey={String(index + 1)} />
                     </div>
                   ))}
-                </React.Fragment>
+                </div>
               );
             })}
           </RefsSheetRows>
@@ -111,6 +117,7 @@ export function Screen() {
         <div style={{ display: "{{emptyShown}}", padding: "0 24px 8px" }} data-node-chip="list" data-node-key="empty">
           <EmptyState title="Nothing cites this yet" node="empty" />
         </div>
+        <SheetFill />
       </BottomSheet>
     </>
   );

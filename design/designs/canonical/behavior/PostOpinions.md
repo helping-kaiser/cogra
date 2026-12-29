@@ -29,3 +29,5 @@ WHEN the rows do not arrive -> postDetail.opinionsSheet.fault stands in the rows
 WHEN tap postDetail.opinionsSheet.fault.retry -> the rows are read again AND postDetail.opinionsSheet.loading, Loading…, stands in the fault's place once the read is 200ms late
 
 WHEN the rows have not arrived 200ms after the sheet opened -> postDetail.opinionsSheet.loading, Loading…, stands in the rows' place, on the first read as after postDetail.opinionsSheet.fault.retry AND NEVER a skeleton row or a spinner appears (round 90, by the form of RefsSheet.md)
+
+ALWAYS postDetail.opinionsSheet opens at its full height at once, 88% of the screen, and keeps it whatever arrives, its rows, No opinions yet, Loading… or the fault, GIVEN the door it was opened from carries no number: a card's menu, the post page's menu or its line where the count was not read, and the stream's menu where the count cannot be read (jakob 2026-12-29, answers 147, point 4, for now)

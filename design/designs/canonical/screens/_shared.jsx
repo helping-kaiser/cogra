@@ -7399,6 +7399,19 @@ function ProfileTabRefreshFault({ pad = "0 16px" }) {
    2026-12-28, answers 142, X10). */
 const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
 const REFS_LOAD_VALS = `refsRowsVisible: this.props.load === "loaded" ? "visible" : "hidden", refsLoadingShown: this.props.load === "loading" ? "block" : "none", refsFailedShown: this.props.load === "failed" ? "block" : "none"`;
+/* A SHEET WHOSE DOOR KNEW NO NUMBER (jakob 2026-12-29, answers 147, point 4,
+   "for now"): opened from a card's, a comment's or the stream's menu, the
+   Cited by and the opinions sheet cannot know how many rows are coming, so
+   they open at their full height at once and keep it, whatever arrives. Full
+   is each sheet's drawn class, 88% for a post's and 62% for a comment's over
+   the thread. The `height` chip's `full` draws it: this filler takes every
+   pixel the content leaves under the sheet's own ceiling, and gives all of it
+   back before a row gives any. */
+const SHEET_HEIGHT_CHIP = { height: { editor: "enum", options: ["rows", "full"], default: "rows" } };
+const SHEET_HEIGHT_VALS = `sheetFillShown: this.props.height === "full" ? "block" : "none"`;
+function SheetFill() {
+  return <div aria-hidden="true" style={{ display: "{{sheetFillShown}}", flex: "0 1000000 2000px", minHeight: 0 }} />;
+}
 function RefsSheetRows({ children, noun = "references" }) {
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", overflow: "hidden" }}>
