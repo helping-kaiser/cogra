@@ -16,6 +16,7 @@ import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
 import { watchFreeze } from "@/lib/session/account-freeze";
 import { createTokenStore } from "@/lib/session/token-store";
 import { backFor } from "@/lib/ui/back-origin";
+import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import { echoedMedia } from "@/test/media-echo";
@@ -1913,6 +1914,66 @@ describe("a press held on the upload gate", () => {
   });
 });
 
+// ComposeKeyAbsent.md: "WHEN press the header back arrow -> the details stage
+// comes back, one stage behind". A held press ends where the key is not here.
+describe("a held press on a browser without the key", () => {
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])("leaves the header open, the key read answering %s the last upload lands", async (_when, keyFirst) => {
+    let land: () => void = () => {};
+    const landed = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const pause = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    server.use(
+      gqlLink.mutation("UploadMedia", async () => {
+        await landed;
+        return HttpResponse.json({
+          data: {
+            uploadMedia: { __typename: "UploadMediaPayload", media: echoedMedia("m-held"), userErrors: [] },
+          },
+        });
+      }),
+    );
+    const base = fakeIdentityStore({ keyOnDevice: false });
+    renderWithProviders(
+      <ComposeWizard
+        store={{ ...base, actorKey: async () => (await answered, base.actorKey()) }}
+        drafts={fakeDrafts()}
+        seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+    );
+    await pick(["one.jpg"]);
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    expect(await screen.findByTestId("wizard-seal-blocked")).toHaveTextContent(/^Uploading 0 of 1/);
+    fireEvent.click(screen.getByTestId("wizard-sign"));
+
+    if (keyFirst) {
+      answer();
+      await screen.findByTestId("wizard-key-absent");
+      land();
+    } else {
+      land();
+      await waitFor(() => expect(screen.queryByTestId("wizard-seal-blocked")).toBeNull());
+      await pause(50);
+      answer();
+    }
+    expect(await screen.findByTestId("wizard-key-absent")).toBeInTheDocument();
+    await pause(300);
+    fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
+    expect(await screen.findByTestId(byNode("composeDetails.title.input"))).toBeInTheDocument();
+  });
+});
+
 // THE PICKERS IN THE WIZARD (TagPicker.md, ReferencePicker.md; ComposeDetails
 // board: `+ Add a tag`, `+ Cite something`). Each opens in the details stage's
 // place; a pick is the draft's at once, and Done returns to details.
@@ -2555,6 +2616,152 @@ describe("Retry after a signing that did not answer", () => {
 // device. A press that comes while the key read is still resolving waits for
 // it: absent, the key notice stands and nothing was staged; present, the press
 // stages once, as it came.
+// A STEP OF THE SUBMIT THAT THROWS on this device (the key store refusing a
+// write when storage is full) ends as a step without an answer does
+// (ComposeSeal.md: "GIVEN no answer reached the seal -> the fault line and
+// Retry take the place of Sign and publish").
+describe("a step of the submit that throws", () => {
+  const full = () => new DOMException("no room", "QuotaExceededError");
+  const pause = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  function counted() {
+    const prepares = { n: 0 };
+    server.use(
+      gqlLink.mutation("PreparePost", () => {
+        prepares.n += 1;
+        return HttpResponse.json({
+          data: {
+            preparePost: {
+              __typename: "PrepareContentPayload",
+              node: `post-${prepares.n}`,
+              writes: [
+                {
+                  __typename: "PreparedWrite",
+                  id: `w${prepares.n}`,
+                  family: "PUBLISH",
+                  canonicalProposal: "AA==",
+                  gcAfterEpochs: 3,
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    return prepares;
+  }
+
+  const taken = async (ids: readonly string[]): Promise<WriteResult[]> =>
+    ids.map((id) => ({ kind: "done", id, state: "RELAYING" }));
+
+  async function signWords(signer: ReturnType<typeof fakeWriteSigner>, drafts: ComposeDraftStore = fakeDrafts()) {
+    renderWithProviders(
+      <ComposeWizard
+        store={fakeIdentityStore({ keyOnDevice: true })}
+        drafts={drafts}
+        seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      />,
+      { store: signedInStore(), writeSigner: signer },
+    );
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Low tide." } });
+    fireEvent.click(screen.getByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next")));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+  }
+
+  it("a signing that throws shows the no-answer line, and Retry asks the same signing", async () => {
+    const prepares = counted();
+    const signer = fakeWriteSigner({ sign: vi.fn(() => Promise.reject(full())), signAgain: vi.fn(taken) });
+    await signWords(signer);
+
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(NO_ANSWER_LINE);
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(signer.signAgain).toHaveBeenCalledWith(["w1"], expect.anything());
+    expect(prepares.n).toBe(1);
+  });
+
+  it("a signing that throws leaves the header open", async () => {
+    counted();
+    const signer = fakeWriteSigner({ sign: vi.fn(() => Promise.reject(full())) });
+    await signWords(signer);
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledOnce());
+    await pause(300);
+    fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
+    expect(await screen.findByTestId(byNode("composeDetails.title.input"))).toBeInTheDocument();
+  });
+
+  it("a signing asked again that throws keeps the signing for the next Retry", async () => {
+    const prepares = counted();
+    const signAgain = vi.fn(taken).mockImplementationOnce(() => Promise.reject(full()));
+    const signer = fakeWriteSigner({
+      signStaged: async (write) => ({ kind: "failed", id: write.id, cause: new Error("no answer") }),
+      signAgain,
+    });
+    await signWords(signer);
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledOnce());
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(NO_ANSWER_LINE);
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(signAgain).toHaveBeenCalledTimes(2);
+    expect(prepares.n).toBe(1);
+  });
+
+  /** A draft store that refuses the one save after the signing answered. */
+  function refusingAfter(results: WriteResult[]) {
+    let answered = false;
+    const real = fakeDrafts();
+    const drafts: ComposeDraftStore = {
+      ...real,
+      save: async (...args) => {
+        if (answered) {
+          answered = false;
+          throw full();
+        }
+        await real.save(...args);
+      },
+    };
+    const signer = fakeWriteSigner({
+      sign: vi.fn(async () => {
+        answered = true;
+        return results;
+      }),
+    });
+    return { drafts, signer };
+  }
+
+  it("a draft save that throws after a failed signing leaves the fault line standing", async () => {
+    counted();
+    const { drafts, signer } = refusingAfter([{ kind: "failed", id: "w1", cause: new TypeError("Failed to fetch") }]);
+    await signWords(signer, drafts);
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledOnce());
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(NO_ANSWER_LINE);
+    expect(screen.getByTestId("wizard-retry")).toBeInTheDocument();
+  });
+
+  it("a draft save that throws after an expiry still raises the card and goes to the feed", async () => {
+    counted();
+    const { drafts, signer } = refusingAfter([
+      { kind: "refused", id: "w1", errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }] },
+    ]);
+    const before = expiredCardsOf("acct-1").length;
+    await signWords(signer, drafts);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(expiredCardsOf("acct-1")).toHaveLength(before + 1);
+  });
+
+  it("a post that was taken opens though its draft could not be cleared", async () => {
+    counted();
+    const drafts: ComposeDraftStore = { ...fakeDrafts(), clear: () => Promise.reject(full()) };
+    await signWords(fakeWriteSigner(), drafts);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(screen.queryByTestId("wizard-transport-error")).toBeNull();
+  });
+});
+
 describe("a press before the key read answers", () => {
   function renderWithLateKey(keyed: boolean) {
     const base = fakeIdentityStore({ keyOnDevice: keyed });

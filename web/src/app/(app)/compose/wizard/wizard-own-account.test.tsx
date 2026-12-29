@@ -19,9 +19,11 @@ import { newReferenceDraft } from "@/lib/references/draft";
 import { untypedTargetView } from "@/lib/references/normalize";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { byAnyTestId, byNode } from "@/test/data-node";
 import { testGraphId } from "@/test/graph-ids";
 import { fakeIdentityStore } from "@/test/identity";
+import { echoedMedia, SENT_DIGEST } from "@/test/media-echo";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
@@ -31,6 +33,28 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+}));
+
+// jsdom encodes no picture and decodes no clip. The encode is where an upload
+// can be held while the account changes under it.
+const encoding = vi.hoisted(() => ({ asked: 0, hold: Promise.resolve() as Promise<void> }));
+vi.mock("@/lib/media/encode-image", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/media/encode-image")>()),
+  encodeForUpload: async (file: Blob) => {
+    encoding.asked += 1;
+    await encoding.hold;
+    return { blob: file, width: 1080, height: 1350 };
+  },
+}));
+vi.mock("@/lib/api/media-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/media-api")>()),
+  uploadDigestOf: async () => "ee".repeat(32),
+}));
+vi.mock("@/lib/ui2/media/video", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ui2/media/video")>()),
+  probeVideo: async () => ({ durationMs: 42_000, width: 1920, height: 1080 }),
+  captureFrames: async () => [],
+  captureFrameZero: async () => null,
 }));
 
 const A = "acct-a";
@@ -545,6 +569,203 @@ describe("the sealed copies as the composer opens", () => {
     // Nor is the next account's draft offered in this one's composer.
     expect(screen.queryByTestId("wizard-draft-card")).not.toBeInTheDocument();
     await theirsStands();
+  });
+});
+
+describe("a sealed copy half asked about as the account goes", () => {
+  it.each([...CHANGES, ["to nobody", () => signOutInAnotherTab()]] as const)(
+    "is not put back as a draft, a change %s",
+    async (_, change) => {
+      await copiesOf(A).seal(draftOf({ title: "A's staged post" }), { node: "post-1", writes: ["w1", "w2"] });
+      const out = gate();
+      const second = vi.fn();
+      fates(async (_as, id) => {
+        if (id === "w1") return "EXPIRED";
+        second();
+        await out.passed;
+        return "RELAYING";
+      });
+      await openWizard();
+      await waitFor(() => expect(second).toHaveBeenCalledOnce());
+      change();
+      await out.open();
+      await settle(250);
+      expect(await slotOf(A).load()).toBeNull();
+      expect(await copiesOf(A).list()).toHaveLength(1);
+      await theirsStands();
+    },
+  );
+});
+
+const refusedToken = () =>
+  HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] });
+
+const bytes = (type: string) => new Blob([new Uint8Array([1, 2, 3]) as BlobPart], { type });
+
+const withMedia = (kind: "picture" | "video", upload: WizardState["assets"][number]["upload"]): WizardState => ({
+  ...emptyWizard(),
+  step: "details",
+  mode: "media",
+  title: "A's post",
+  assets: [
+    {
+      id: "a0",
+      file: bytes(kind === "video" ? "video/mp4" : "image/jpeg"),
+      crop: { x: 0, y: 0, zoom: 1, area: null, areaPercent: null },
+      altText: "",
+      upload,
+      kind,
+    },
+  ],
+  cover: kind === "video" ? { id: "c0", file: bytes("image/jpeg"), frame: 0, upload: { kind: "waiting" } } : null,
+});
+
+describe("what the composer asks of itself goes out as the account it opened for", () => {
+  beforeEach(() => {
+    encoding.asked = 0;
+    encoding.hold = Promise.resolve();
+    Object.defineProperty(URL, "createObjectURL", { value: () => "blob:preview", configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: () => {}, configurable: true });
+  });
+
+  /** Answers the uploads, and says as whom each one was sent. */
+  function uploads(refuse: () => boolean = () => false) {
+    const askedAs: (string | null)[] = [];
+    server.use(
+      gqlLink.mutation("UploadMedia", ({ request }) => {
+        askedAs.push(accountOf(request));
+        if (refuse()) return refusedToken();
+        return HttpResponse.json({
+          data: {
+            uploadMedia: {
+              __typename: "UploadMediaPayload",
+              media: echoedMedia(`m-${askedAs.length}`),
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    return askedAs;
+  }
+
+  async function atDetails(own: WizardState) {
+    await openWizard({ own });
+    fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+  }
+
+  it.each(["picture", "video"] as const)(
+    "a %s made ready as the account changes is not sent as the next one, and its row says it failed",
+    async (kind) => {
+      const out = gate();
+      encoding.hold = out.passed;
+      const askedAs = uploads();
+      await atDetails(withMedia(kind, { kind: "waiting" }));
+      await waitFor(() => expect(encoding.asked).toBe(1));
+      switchInAnotherTab(B);
+      await out.open();
+      await settle(250);
+      expect(askedAs).toEqual([]);
+      expect(screen.getByTestId("wizard-upload-error")).toBeInTheDocument();
+      expect(screen.getByTestId("wizard-upload-error-retry")).toBeInTheDocument();
+      await theirsStands();
+    },
+  );
+
+  it("a picture that failed so goes up on Retry once its own account is back", async () => {
+    const out = gate();
+    encoding.hold = out.passed;
+    const askedAs = uploads();
+    await atDetails(withMedia("picture", { kind: "waiting" }));
+    await waitFor(() => expect(encoding.asked).toBe(1));
+    switchInAnotherTab(B);
+    await out.open();
+    await settle(250);
+    switchInAnotherTab(A);
+    fireEvent.click(screen.getByTestId("wizard-upload-error-retry"));
+    await waitFor(() => expect(askedAs).toEqual([A]));
+    await waitFor(() => expect(screen.queryByTestId("wizard-upload-error")).toBeNull());
+  });
+
+  it("a picture whose token was refused is not sent again as the account stored since", async () => {
+    let refusals = 0;
+    const askedAs = uploads(() => {
+      if (refusals > 0) return false;
+      refusals += 1;
+      writeFromAnotherTab(B);
+      return true;
+    });
+    await atDetails(withMedia("picture", { kind: "waiting" }));
+    await waitFor(() => expect(askedAs[0]).toBe(A));
+    await settle(250);
+    expect(askedAs).toEqual([A]);
+    expect(screen.getByTestId("wizard-upload-error")).toBeInTheDocument();
+  });
+
+  it("the next account's default license is not taken for this one's", async () => {
+    const askedAs: (string | null)[] = [];
+    server.use(
+      gqlLink.query("DefaultLicense", ({ request }) => {
+        const as = accountOf(request);
+        askedAs.push(as);
+        if (as === A) {
+          writeFromAnotherTab(B);
+          return refusedToken();
+        }
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: as,
+              preferences: {
+                __typename: "UserPreferences",
+                defaultLicense: { __typename: "License", attribution: 1, provenance: 0 },
+              },
+            },
+          },
+        });
+      }),
+    );
+    await openWizard();
+    const next = byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next");
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Three weekends." } });
+    fireEvent.click(screen.getByTestId(next));
+    await screen.findByTestId(byNode("composeDetails.title.input"));
+    fireEvent.click(screen.getByTestId(next));
+    const row = (await screen.findByTestId("wizard-open-license")).parentElement!;
+    await settle(250);
+    expect(row).toHaveTextContent("Public domain");
+    expect(askedAs).toEqual([A]);
+  });
+
+  it("the next account's published post is not named as this one's", async () => {
+    const askedAs: (string | null)[] = [];
+    server.use(
+      gqlLink.query("OwnPublishedPlacement", ({ request }) => {
+        const as = accountOf(request);
+        askedAs.push(as);
+        if (as === A) {
+          writeFromAnotherTab(B);
+          return refusedToken();
+        }
+        return HttpResponse.json({
+          data: { ownPublishedPlacement: { __typename: "Post", id: "p-theirs", createdAt: "2026-09-12T10:00:00Z" } },
+        });
+      }),
+    );
+    await atDetails(
+      withMedia("picture", {
+        kind: "done",
+        mediaId: "m-held",
+        media: { digest: SENT_DIGEST, uploadDigest: SENT_DIGEST, mime: "image/webp" },
+      }),
+    );
+    await waitFor(() => expect(askedAs[0]).toBe(A));
+    await settle(250);
+    expect(screen.queryByTestId("composeDetails.published")).not.toBeInTheDocument();
+    expect(askedAs).toEqual([A]);
   });
 });
 
