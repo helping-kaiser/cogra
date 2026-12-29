@@ -28,6 +28,7 @@ import {
   readExpiredCards,
   resetExpiredCardsForTests,
 } from "@/lib/didnt-sign/expired-cards";
+import { pressAs } from "@/lib/session/act-surface";
 import { signOutKeepingLocked } from "./sign-out-locked";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -112,10 +113,12 @@ async function onlyCopy(w: World, { holdLock = true } = {}) {
 
 function keepThemLocked(w: World, revoked: string[] = []) {
   return signOutKeepingLocked({
-    account: A,
+    press: pressAs({ activeAccountId: () => w.active.account }, { run: (send) => send(), prime: async () => {} }, A),
+    hold: () => w.engine.hold(A),
     lock: w.engine,
     revoke: async () => {
       revoked.push(A);
+      return success(true as const);
     },
     clearTokens: () => {
       w.active.account = null;
@@ -210,6 +213,62 @@ describe("Sign out, keep them locked — over the real engine", () => {
     expect(await keepThemLocked(w)).toEqual({ kind: "signedOut" });
     expect(w.server.issued).toBe(1);
     expect(await w.identity.lockedSet(A)).not.toBeNull();
+  });
+});
+
+// SignOutConfirm.md:39-43: until the revoke has left, another account signed
+// in stops it with nothing sealed; after, it goes on under its presser.
+describe("another account signs in while the locked sign-out runs", () => {
+  const B = "22222222-2222-4222-8222-222222222222";
+  const leaving = (w: World, at: { hold?: () => void; prime?: () => void; revoke?: () => void }) => {
+    const calls = { revoked: 0, cleared: 0 };
+    const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => at.prime?.() };
+    const outcome = signOutKeepingLocked({
+      press: pressAs({ activeAccountId: () => w.active.account }, guard, A),
+      hold: async () => {
+        const answer = await w.engine.hold(A);
+        at.hold?.();
+        return w.active.account === A ? answer : { kind: "lost" };
+      },
+      lock: w.engine,
+      revoke: async () => {
+        calls.revoked += 1;
+        at.revoke?.();
+        return success(true as const);
+      },
+      clearTokens: () => {
+        if (w.active.account === A) w.active.account = null;
+        calls.cleared += 1;
+      },
+    });
+    return { calls, outcome };
+  };
+  const signInB = () => {
+    w.active.account = B;
+  };
+
+  it.each([
+    ["the lock is asked for", { hold: signInB }],
+    ["the revoke's session settles", { prime: signInB }],
+  ])("while %s: revokes nothing, seals nothing", async (_name, at) => {
+    const seed = await onlyCopy(w, { holdLock: false });
+    const { calls, outcome } = leaving(w, at);
+    expect(await outcome).toEqual({ kind: "lost" });
+    expect(calls).toEqual({ revoked: 0, cleared: 0 });
+    expect(await w.identity.lockedSet(A)).toBeNull();
+    expect(w.active.account).toBe(B);
+    w.active.account = A;
+    expect(equalBytes((await w.identity.actorSeed())!, seed)).toBe(true);
+  });
+
+  it("once the revoke has left: the presser's set is sealed, and the new session stands", async () => {
+    await onlyCopy(w);
+    const { calls, outcome } = leaving(w, { revoke: signInB });
+    expect(await outcome).toEqual({ kind: "signedOut" });
+    expect(calls.revoked).toBe(1);
+    expect(await w.identity.lockedSet(A)).not.toBeNull();
+    expect(await w.identity.lockedSet(B)).toBeNull();
+    expect(w.active.account).toBe(B);
   });
 });
 

@@ -252,6 +252,8 @@ async function openSignOut(backedUp: boolean) {
   renderWithProviders(<SignOutHost backedUp={backedUp} store={custody} {...stores} />, { store });
   click("leave");
   await screen.findByTestId("settings.dialog");
+  // The dialog knows its opener once its effects ran; a press before that is dropped.
+  await settle();
   return { store, purge, ...stores };
 }
 
@@ -938,6 +940,8 @@ describe("SignOutConfirm.md:43 another account never presses the first account's
     await screen.findByTestId(retry);
     switchInAnotherTab(B);
     await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
+    // The next account's own read has landed: nothing is saved before it.
+    await screen.findByTestId("settings.writing.license.value");
     click(row);
     click(commit);
     await screen.findByTestId(retry);
