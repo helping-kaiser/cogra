@@ -162,6 +162,18 @@ fn remover(by: Remover) -> &'static str {
     }
 }
 
+/// Whose removal readers are told it is, as the end of a sentence. The
+/// API serves CoGra's as one agent, with the account or without, and a
+/// holder's deletion of the account reads as its author's removal
+/// (`RemovalAgent`).
+fn readers_are_told(by: Remover) -> &'static str {
+    match by {
+        Remover::Author | Remover::AccountByHolder => "by its author",
+        Remover::AccountByPlatform | Remover::Platform => "by CoGra",
+        Remover::Moderation => "by moderation",
+    }
+}
+
 fn mark_line(mark: &Mark) -> String {
     let by = remover(mark.by);
     let comma = if by.contains(',') { "," } else { "" };
@@ -185,7 +197,7 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
         Refusal::MarkChanged(Some(mark)) => bail!(
             "nothing changed: while you read, its mark changed. Readers now see it as removed {}. \
              Parts of it still stand: run the command again to see which",
-            remover(mark.by)
+            readers_are_told(mark.by)
         ),
         Refusal::NotFound(not_found) => {
             bail!("nothing changed: {}", not_found_line(kind, *not_found))
@@ -193,29 +205,25 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
     }
 }
 
-/// What readers will see on a piece that has no mark yet. While its
-/// author's account is being deleted along with what it wrote, that run
-/// and this one both reach the piece, and the first removal's mark stands
-/// (erasure.md §5). CoGra's deletion was claimed before this order, so
-/// whichever run comes first, the mark is the account's.
+/// What readers will see on a piece that has no mark yet. While its author
+/// deletes the account along with what it wrote, that run and this one
+/// both reach the piece, and the first removal's mark stands (erasure.md
+/// §5). A deletion by CoGra changes nothing here: readers are told the same
+/// of either removal.
 async fn readers_see(pool: &PgPool, author: Uuid) -> Result<String, sqlx::Error> {
-    let running = deletion::incomplete(pool)
+    let by_holder = deletion::incomplete(pool)
         .await?
-        .into_iter()
-        .find(|d| d.user_id == author && d.include_content);
-    Ok(match running.map(|d| d.cause) {
-        None => "Readers see that CoGra removed it.".to_string(),
-        Some(Some(_)) => format!(
-            "Its author's account is being deleted. Readers see it as removed {}.",
-            remover(Remover::AccountByPlatform)
-        ),
-        Some(None) => format!(
-            "Its author's account is being deleted with everything it wrote. The first removal's \
-             mark stands: readers see it as removed {}, or {}.",
-            remover(Remover::AccountByHolder),
-            remover(Remover::Platform)
-        ),
-    })
+        .iter()
+        .any(|d| d.user_id == author && d.include_content && d.cause.is_none());
+    if !by_holder {
+        return Ok("Readers see that CoGra removed it.".to_string());
+    }
+    Ok(format!(
+        "Its author's account is being deleted with everything it wrote. The first removal's \
+         mark stands: readers see it as removed {}, or {}.",
+        readers_are_told(Remover::AccountByHolder),
+        readers_are_told(Remover::Platform)
+    ))
 }
 
 /// Carries out `remove`: refuses, or says what is about to happen, asks
@@ -287,7 +295,7 @@ async fn remove(
         Some(mark) => println!(
             "Readers keep seeing the mark it has, for as long as it lasts: removed {}. CoGra \
              takes what still stands. This cannot be undone.",
-            remover(mark.by)
+            readers_are_told(mark.by)
         ),
     }
     println!("The author is not told by CoGra. Anything they must be told is sent by hand.");
