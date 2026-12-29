@@ -877,9 +877,10 @@ this order:
    `<database>_restore_new`; a dump that does not load, or holds no
    applied migration, ends the restore here;
 4. mask the three units, so nothing but the operator's own command
-   starts them on the restored data; end whatever is still connected to
-   the live database, naming it in the log, and exchange the two
-   databases by renaming both in one transaction;
+   starts them on the restored data, and record the commit to start on
+   ([Starting it](#starting-a-restored-instance)); end whatever is still
+   connected to the live database, naming it in the log, and exchange
+   the two databases by renaming both in one transaction;
 5. mirror the snapshot's buckets into the stores;
 6. list what happened since the snapshot, read from the replaced
    database, which is kept as `<database>_replaced_<time>`.
@@ -888,17 +889,18 @@ A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
 restore came, whether the units are stopped, and how to start them
 again without the restore. A restore cut off at any point is repeated
-with the same command, and not started instead: the media may not be the
-snapshot's yet. The repeat first removes the side database the cut-off
-run loaded; the lock refuses it while that run's last statement still
-runs in the container.
+with the same command. The repeat first removes the side database the
+cut-off run loaded; the lock refuses it while that run's last statement
+still runs in the container.
 
 **Before the start.** The restored database does not know what happened
 after its snapshot, and the API carries out a due deletion request as
 soon as it starts. So the operator first goes through what
 happened since the snapshot. The restore lists it, by id, and
 `restore.sh changes` lists it again; a replaced database that cannot be
-read says so, and then the operator's own record is what there is:
+read says so, and then the operator's own record is what there is.
+
+What CoGra did, and what a holder cancelled:
 
 - an account put under a legal hold since gets its hold back before the
   start: under a hold no due request is carried out
@@ -908,6 +910,27 @@ read says so, and then the operator's own record is what there is:
 - an account CoGra deleted and a piece CoGra removed since are there
   again, and are deleted and removed again after the start, by the same
   commands as the first time.
+
+What holders did themselves. No command repeats any of it in their name:
+`account delete` and `content remove` mark what they take as removed by
+CoGra, so neither is used for it.
+
+- An account deleted at its holder's request since is there again, login
+  included. Where the list says that the restored database knows the
+  request, the API carries it out again as soon as it starts. Otherwise
+  nothing does until the holder asks again; an applicant's account, too,
+  is deleted again only by its holder.
+- A deletion request made or confirmed since is not carried out on the
+  date the list shows, which is the one its holder was given: the
+  restored database does not know it. The holder asks again, and the 7
+  days count from the new confirmation. A request it knows unconfirmed
+  can still be confirmed by the same mailed link while that is open.
+- Where the list says that the restored database does not know that the
+  posts and comments go too, the request is carried out without them.
+  Until then the holder can add them by opening the mailed link again.
+- A post or comment its author removed since is public again from the
+  start until its author removes it again. The same holds for an earlier
+  version removed by itself.
 
 The API's container is not there to run a command in while the instance
 is stopped, so the hold is set from a container of its own, from the
@@ -925,12 +948,36 @@ echo "UPDATE auth_account_deletions SET cancelled_at = now() WHERE user_id = '<a
   sudo podman exec -i cogra-<i>-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
+### Starting a restored instance
+
 The restore's last line is the start:
 `deploy.sh --rollback-to <commit>`, without `--restore`. Until then the
 three units are masked, so neither a reboot nor a start of the proxy
-starts them, and `deploy.sh <commit>` refuses.
+starts them, and `deploy.sh <commit>` refuses. The hold's record,
+`<data root>/cogra/state/restore-hold`, names the commit, the snapshot
+and whether the restore reached its end. It is written before the units
+are masked and removed when they are released.
 
-**After the start**, once the deletions and removals are done again,
+- **Another commit is refused:** a newer one would migrate the restored
+  data forward, and only another restore undoes that.
+  `--start-other-commit` starts it all the same, for the disaster
+  restore of an older pair onto other images. The operator then answers
+  for that commit fitting the data.
+- **A restore cut off after the exchange is not started at all**, with
+  that word or without it: the media may not be the snapshot's yet. The
+  refusal prints the command that repeats the restore.
+- **Images that lack a migration of the restored database are refused**
+  before anything starts, with that word or without it.
+- **A hold whose record is missing** (set by scripts that wrote none, or
+  the file is lost) starts only with `--start-other-commit`. Whether its
+  restore reached its end cannot be known then: the operator goes by the
+  restore's own last line, and without one repeats the restore.
+- **A start whose API does not come up** is stopped and held again, with
+  the same record.
+
+### After the start
+
+Once the deletions and removals are done again,
 `restore.sh clean` drops the replaced database; it refuses while the
 instance is still held. Nothing else ever drops one: not a later
 restore, which keeps its own beside it, and not a timer. Until then it is
@@ -1128,7 +1175,7 @@ need no data filesystem.
 | `install.sh <i>` | renders the carried `deploy/` tree for one instance; never overwrites an instance's env file except `proxy.env` |
 | `secret.sh` | creates one podman secret, prompted or generated, without a trailing newline; `--generate-missing` the random ones |
 | `bootstrap.sh` | the one-time genesis bootstrap, before the API's first start |
-| `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
+| `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target, `--start-other-commit` to start a restored instance on a commit its restore did not name |
 | `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
 | `restore.sh` | the restore drill, and the production restore; `changes` lists what happened since the snapshot, `clean` drops the replaced database |

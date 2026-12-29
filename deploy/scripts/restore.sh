@@ -20,10 +20,13 @@
 #             requests as soon as the API starts, so the operator
 #             checks first what happened since the snapshot. The last line
 #             says how to start it: on COMMIT's images (deploy.sh names it),
-#             without COMMIT on the deployed ones. The replaced database is
+#             without COMMIT on the deployed ones. deploy.sh takes no
+#             other commit unasked, and none until a restore cut off after
+#             the exchange was repeated to its end. The replaced database is
 #             kept beside the restored one: it alone knows what happened
 #             since the snapshot.
-# changes     lists that again, from every replaced database still there.
+# changes     lists that again, from every replaced database still there:
+#             what CoGra did, and what account holders did themselves.
 # clean       drops the replaced databases and what a cut-off restore left,
 #             and changes nothing else. The operator's step once the
 #             instance is started and the deletions are done again.
@@ -72,9 +75,9 @@ since=
 db_admin() {
   # shellcheck disable=SC2016
   podman exec -i -e "IN_DB=${1:-postgres}" -e "STAMP=$stamp" -e "SINCE=$since" -e "SNAPSHOT=$snapshot" \
-    -e "STANDING=${standing:-[]}" "$(ctr postgres)" sh -c 'exec psql -XqtA -v ON_ERROR_STOP=1 \
+    "$(ctr postgres)" sh -c 'exec psql -XqtA -v ON_ERROR_STOP=1 \
     -v live="$POSTGRES_DB" -v side="${POSTGRES_DB}_restore_new" -v old="${POSTGRES_DB}_replaced_$STAMP" \
-    -v since="$SINCE" -v snapshot="$SNAPSHOT" -v standing="$STANDING" -U "$POSTGRES_USER" -d "$IN_DB"'
+    -v since="$SINCE" -v snapshot="$SNAPSHOT" -U "$POSTGRES_USER" -d "$IN_DB"'
 }
 # Each drops nothing while there is no live database: then what is left
 # could be the only copy. WITH (FORCE) ends the connections a killed run's
@@ -97,15 +100,25 @@ SQL
 
 # What happened since the snapshot, read from every replaced database: ids
 # only, as the operator's commands take them. A table or column the
-# replaced release did not have yet recorded nothing. A minute is taken off
-# the dump's moment: a transaction open when the dump began carries an
-# earlier time, and what is listed twice is only seen to be done already.
-# A deletion request that was cancelled is found by its absence: the API
-# sweeps a cancelled row away after a week, so what counts is every
-# confirmed request the restored database still holds and the replaced one
-# did not.
+# replaced release did not have yet recorded nothing. What the rows date is
+# taken from a minute before the dump's moment on: a transaction open when
+# the dump began carries an earlier time, and what is listed twice is only
+# seen to be done already.
+# What holders did is found by comparing the two databases: the API sweeps a
+# cancelled request away after a week, an applicant's own deletion leaves no
+# row at all, and what matters is what the restored database does not know.
+# So a holder's act that is done again after the start leaves the list.
+KINDS=(
+  "accounts CoGra deleted"
+  "posts and comments CoGra removed"
+  "legal holds set"
+  "deletion requests cancelled"
+  "accounts deleted at their holder's request"
+  "deletion requests holders made or confirmed, not carried out yet"
+  "posts and comments their author removed"
+)
 changes() {
-  local kept db note live standing found rc=0
+  local kept db note live restored found of i rc=0
   kept=$(db_admin <<<"SELECT datname, coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database
     WHERE starts_with(datname, :'live' || '_replaced_') ORDER BY datname") || return 1
   if [ -z "$kept" ]; then
@@ -115,38 +128,107 @@ changes() {
   live=$(db_admin <<<"SELECT :'live'") || return 1
   while IFS='|' read -r db note; do
     since=${note%% *}
-    if [ -z "$since" ] || ! standing=$(db_admin "$live" <<'SQL'
-SELECT coalesce(json_agg(json_build_object('id', id, 'user_id', user_id, 'scheduled_for', scheduled_for)), '[]')
-  FROM auth_account_deletions
- WHERE confirmed_at IS NOT NULL AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL
-   AND requested_at < :'since'::timestamptz + interval '1 minute';
+    if [ -z "$since" ] || ! restored=$(db_admin "$live" <<'SQL'
+SELECT jsonb_build_object(
+  'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'user_id', user_id, 'scheduled_for', scheduled_for,
+                 'content', include_content, 'confirmed', confirmed_at IS NOT NULL,
+                 'open', cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL)), '[]')
+     FROM auth_account_deletions WHERE requested_at < :'since'::timestamptz + interval '1 minute'),
+  'applicants', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', actor_id, 'verified', email_verified_at IS NOT NULL)), '[]')
+     FROM user_credentials
+    WHERE account_state = 'applicant' AND created_at < :'since'::timestamptz + interval '1 minute'),
+  'removed', (SELECT coalesce(jsonb_agg(kind || version_id), '[]')
+     FROM (SELECT 'post' AS kind, version_id, redaction_reason, created_at FROM post_versions
+           UNION ALL SELECT 'comment', version_id, redaction_reason, created_at FROM comment_versions) v
+    WHERE redaction_reason IS NOT NULL AND created_at < :'since'::timestamptz + interval '1 minute'));
 SQL
-    ) || ! found=$(db_admin "$db" <<'SQL'
+    ) || ! found=$({ printf '%s\n' 'CREATE TEMP TABLE restored (j jsonb);' 'COPY restored FROM STDIN;' "$restored" '\.'; cat; } <<'SQL' | db_admin "$db"
 SET timezone = 'UTC';
 SELECT EXISTS (SELECT FROM information_schema.columns
                 WHERE table_name = 'auth_account_deletions' AND column_name = 'cause') AS has_cause,
+       EXISTS (SELECT FROM information_schema.columns
+                WHERE table_name = 'act_payloads' AND column_name = 'reduced_at') AS has_reductions,
        to_regclass('content_removals') IS NOT NULL AS has_removals,
-       to_regclass('auth_account_freezes') IS NOT NULL AS has_freezes
+       to_regclass('auth_account_freezes') IS NOT NULL AS has_freezes,
+       :'since'::timestamptz - interval '1 minute' AS from_then,
+       'TRUE' AS by_holder
 \gset
+CREATE TEMP TABLE request AS
+  SELECT r.* FROM restored, jsonb_to_recordset(j -> 'requests')
+      AS r(id uuid, user_id uuid, scheduled_for timestamptz, content bool, confirmed bool, open bool);
 \if :has_cause
-SELECT format('account deleted by CoGra: %s, cause %s, %s', user_id, cause, executed_at)
+\set by_holder 'd.cause IS NULL'
+SELECT format('0 %s, cause %s, %s', user_id, cause, date_trunc('second', executed_at))
   FROM auth_account_deletions
- WHERE cause IS NOT NULL AND executed_at >= :'since'::timestamptz - interval '1 minute' ORDER BY executed_at;
+ WHERE cause IS NOT NULL AND executed_at >= :'from_then' ORDER BY executed_at;
 \endif
 \if :has_removals
-SELECT format('%s removed by CoGra: %s, cause %s, case %s, %s', kind, content_id, cause, case_number, ordered_at)
+SELECT format('1 %s %s, cause %s, case %s, %s', kind, content_id, cause, case_number, date_trunc('second', ordered_at))
   FROM content_removals
- WHERE ordered_at >= :'since'::timestamptz - interval '1 minute' ORDER BY ordered_at;
+ WHERE ordered_at >= :'from_then' ORDER BY ordered_at;
 \endif
 \if :has_freezes
-SELECT format('legal hold set: account %s, %s%s', user_id, began_at, ', ended ' || ended_at)
+SELECT format('2 account %s, %s%s', user_id, date_trunc('second', began_at), ', ended ' || date_trunc('second', ended_at))
   FROM auth_account_freezes
- WHERE kind = 'hold' AND began_at >= :'since'::timestamptz - interval '1 minute' ORDER BY began_at;
+ WHERE kind = 'hold' AND began_at >= :'from_then' ORDER BY began_at;
 \endif
-SELECT format('deletion request cancelled: account %s, in the snapshot it is due %s', s.user_id, s.scheduled_for)
-  FROM json_to_recordset(:'standing') AS s(id uuid, user_id uuid, scheduled_for timestamptz)
-  LEFT JOIN auth_account_deletions d ON d.id = s.id
- WHERE d.id IS NULL OR d.cancelled_at IS NOT NULL OR d.superseded_at IS NOT NULL ORDER BY s.scheduled_for;
+SELECT format('3 account %s, in the snapshot it is due %s', r.user_id, date_trunc('second', r.scheduled_for))
+  FROM request r LEFT JOIN auth_account_deletions d ON d.id = r.id
+ WHERE r.open AND r.confirmed
+   AND (d.id IS NULL OR d.cancelled_at IS NOT NULL OR d.superseded_at IS NOT NULL) ORDER BY r.scheduled_for;
+SELECT format('4 %s, %s, %s; %s', d.user_id, date_trunc('second', d.executed_at),
+              CASE WHEN d.include_content THEN 'with its posts and comments' ELSE 'without its posts and comments' END,
+              CASE WHEN r.confirmed IS NOT TRUE THEN 'the restored database does not know that it was confirmed'
+                   WHEN d.include_content AND NOT r.content THEN 'the restored database knows it, and not that the posts and comments go too'
+                   ELSE 'the restored database knows it: the API carries it out again as soon as it starts' END)
+  FROM auth_account_deletions d LEFT JOIN request r ON r.id = d.id
+ WHERE :by_holder AND d.executed_at >= :'from_then'
+   AND (r.open IS NOT FALSE OR (d.include_content AND NOT r.content)) ORDER BY d.executed_at;
+SELECT format('4 %s, an applicant, deleted at once%s', a.id,
+              CASE WHEN NOT a.verified THEN '; its mail address was never verified, so the clean-up may have deleted it' END)
+  FROM restored, jsonb_to_recordset(j -> 'applicants') AS a(id uuid, verified bool)
+ WHERE NOT EXISTS (SELECT FROM actors WHERE actors.id = a.id) ORDER BY a.id;
+SELECT format('5 account %s, %s, %s; the restored database %s', d.user_id,
+              CASE WHEN d.confirmed_at IS NULL THEN format('requested %s, not confirmed, its link open until %s',
+                                                           date_trunc('second', d.requested_at), date_trunc('second', d.token_expires_at))
+                   ELSE format('confirmed %s, due %s', date_trunc('second', d.confirmed_at), date_trunc('second', d.scheduled_for)) END,
+              CASE WHEN d.include_content THEN 'with its posts and comments' ELSE 'without its posts and comments' END,
+              CASE WHEN r.id IS NULL THEN 'does not know it, and its mailed link is dead there'
+                   WHEN d.confirmed_at IS NOT NULL AND NOT r.confirmed
+                     THEN format('knows it unconfirmed, its mailed link open until %s', date_trunc('second', d.token_expires_at))
+                   ELSE 'knows it, and not that the posts and comments go too' END)
+  FROM auth_account_deletions d LEFT JOIN request r ON r.id = d.id
+ WHERE :by_holder AND d.executed_at IS NULL AND d.cancelled_at IS NULL AND d.superseded_at IS NULL
+   AND (r.id IS NULL OR (d.confirmed_at IS NOT NULL AND NOT r.confirmed) OR (d.include_content AND NOT r.content))
+ ORDER BY d.requested_at;
+\if :has_reductions
+-- A version the author had written by the snapshot and has removed since.
+-- The moment is the reduction of its act or, on a piece removed whole, the
+-- tombstone's.
+WITH version AS (
+  SELECT 'post' AS kind, post_id AS id, version_id, redaction_reason, pending, landed_epoch, position, created_at
+    FROM post_versions
+  UNION ALL
+  SELECT 'comment', comment_id, version_id, redaction_reason, pending, landed_epoch, position, created_at
+    FROM comment_versions
+), removed AS (
+  SELECT v.kind, v.id, max(a.reduced_at) AS reduced_at
+    FROM version v
+    LEFT JOIN mirror_records m ON m.epoch = v.landed_epoch AND m.position = v.position
+    LEFT JOIN act_payloads a ON a.act_id = m.record_id
+   WHERE v.redaction_reason = 'user-content-removal' AND v.created_at < :'since'::timestamptz + interval '1 minute'
+     AND NOT EXISTS (SELECT FROM restored WHERE j -> 'removed' ? (v.kind || v.version_id))
+   GROUP BY v.kind, v.id
+)
+SELECT format('6 %s %s%s, %s', r.kind, r.id,
+              CASE WHEN head.redaction_reason IS NULL THEN ', an earlier version only' END,
+              date_trunc('second', CASE WHEN head.redaction_reason IS NULL THEN r.reduced_at ELSE head.created_at END))
+  FROM removed r
+  CROSS JOIN LATERAL (SELECT redaction_reason, created_at FROM version v WHERE v.kind = r.kind AND v.id = r.id
+                       ORDER BY pending DESC, landed_epoch DESC NULLS LAST, position DESC NULLS LAST,
+                                created_at DESC, version_id DESC LIMIT 1) head
+ ORDER BY head.created_at;
+\endif
 SQL
     ); then
       log "ERROR: what happened since the snapshot cannot be read from $db: go by the operator's own record"
@@ -154,7 +236,14 @@ SQL
       continue
     fi
     log "since the snapshot ${note#* } (its dump began $since), read from $db:"
-    printf '%s\n' "${found:-nothing: no account deleted, no piece removed, no legal hold set, no deletion request cancelled}" | sed 's/^/  /' >&2
+    for i in "${!KINDS[@]}"; do
+      of=$(sed -n "s/^$i /    /p" <<<"$found")
+      if [ -z "$of" ]; then
+        printf '  %s: none\n' "${KINDS[$i]}"
+      else
+        printf '  %s: %s\n%s\n' "${KINDS[$i]}" "$(wc -l <<<"$of")" "$of"
+      fi
+    done >&2
   done <<<"$kept"
   return "$rc"
 }
@@ -181,6 +270,16 @@ if [ "$mode" = clean ]; then
 fi
 
 if [ "$mode" = production ]; then
+  # The commit the instance is started on afterwards, as the last line
+  # prints it and the hold remembers it. Empty when none was given and
+  # nothing is deployed here.
+  commit=${4:-$(revision_of "$(deployed_image api)" || true)}
+  commit=${commit:0:12}
+  if ! [[ $commit =~ ^[0-9A-Za-z_][0-9A-Za-z_.-]*$ ]]; then
+    [ -z "${4:-}" ] || die "$4 is no commit: nothing was changed"
+    commit=
+  fi
+  hold_text() { printf 'commit=%s\nsnapshot=%s\nfinished=%s' "$commit" "$snapshot" "$1"; }
   # Everything the restore needs up, before anything is changed.
   for c in "$(ctr postgres)" "$(ctr media)" "$(ctr media-held)"; do
     [ "$(podman container inspect --format '{{.State.Running}}' "$c" 2>/dev/null)" = true ] \
@@ -213,9 +312,13 @@ to_mapped_root "$work"
 # replaced (the database is), finished.
 phase=checking
 # Held already: an earlier restore's data waits for the operator, so a
-# failure of this one leaves it held.
+# failure of this one leaves it held, with the earlier one's record.
 was_held=no
-if instance_held; then was_held=yes; fi
+earlier_hold=
+if instance_held; then
+  was_held=yes
+  earlier_hold=$(hold_record)
+fi
 production_failed() {
   local side=1
   # The server knows whether the exchange was committed; a psql that failed
@@ -237,7 +340,12 @@ production_failed() {
   fi
   drop_side || log "the side database could not be removed; the next restore removes it"
   if [ "$was_held" = yes ]; then
-    log "the database and media of $COGRA_INSTANCE are as the earlier restore left them; its api, web and ranker stay stopped until deploy.sh --rollback-to starts them"
+    if [ "$phase" = exchanging ]; then put_hold "$earlier_hold"; fi
+    if [ "$(hold_value finished)" = no ]; then
+      log "the database and media of $COGRA_INSTANCE are as an earlier restore left them, which was cut off before its end; its api, web and ranker stay stopped until a restore reaches its end"
+    else
+      log "the database and media of $COGRA_INSTANCE are as the earlier restore left them; its api, web and ranker stay stopped until deploy.sh --rollback-to starts them"
+    fi
     return
   fi
   if [ "$phase" = exchanging ]; then release_instance; fi
@@ -257,6 +365,13 @@ trap cleanup EXIT
 # Only this instance's snapshots: a repository may hold another instance's
 # (another restic host), and `latest` alone or a bare id would restore it
 # (restic, "Restoring from backup": `latest` takes --host to narrow it).
+if [ "$mode:$snapshot" = production:latest ]; then
+  # By its id from here on: the hold's record and the line that repeats a
+  # cut-off restore must name this one, whatever is backed up meanwhile.
+  snapshot=$(restic_run -- snapshots --json --host "$P" latest | jq -r '.[0].short_id // empty') \
+    || die "cannot read the latest snapshot"
+  [ -n "$snapshot" ] || die "$P has no snapshot"
+fi
 if [ "$snapshot" = latest ]; then
   select=(latest --host "$P")
 else
@@ -337,7 +452,7 @@ if [ "$mode" = production ]; then
   [ -n "$since" ] || die "the dump of $snapshot does not say when it was made"
 
   phase=exchanging
-  hold_instance
+  hold_instance "$(hold_text no)"
   # shellcheck disable=SC2317 # called through timed
   exchange() {
     # One transaction, so there is no moment with no live database, however
@@ -371,13 +486,17 @@ SQL
   timed "live bucket restore" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$restored/media" push "$net" cogra-media
   timed "carried bucket restore" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
   timed "held bucket restore" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
+  put_hold "$(hold_text yes)" || die "cannot write $HOLD, which says that this restore reached its end"
   phase=finished
   log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker stay stopped"
   changes || true
-  commit=${4:-$(revision_of "$(deployed_image api)" || true)}
   log "check first what happened since the snapshot, as listed above (again: sudo $COGRA_LIB/restore.sh changes). A deletion request that is due is carried out as soon as it starts (deployment.md \"Rollback\")"
   log "the replaced database is kept, beside the restored one: $(restore_databases | paste -sd, -)"
-  log "then start it: sudo $COGRA_LIB/deploy.sh --rollback-to ${commit:0:12}"
+  if [ -n "$commit" ]; then
+    log "then start it: sudo $COGRA_LIB/deploy.sh --rollback-to $commit"
+  else
+    log "then start it: no images are deployed here, so you name the commit: sudo $COGRA_LIB/deploy.sh --rollback-to <commit> --start-other-commit"
+  fi
   exit 0
 fi
 
