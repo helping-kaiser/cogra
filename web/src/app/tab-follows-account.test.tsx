@@ -11,7 +11,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComposeWizard } from "@/app/(app)/compose/wizard/wizard-view";
@@ -20,10 +20,16 @@ import { ChangePasswordView } from "@/app/(app)/settings/password/change-passwor
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { ReplyWizard } from "@/app/posts/[id]/reply/reply-wizard-view";
 import { ProfileEditScreen } from "@/app/profile/edit/profile-edit-screen";
+import { VerifyView } from "@/app/verify/verify-view";
 import type { CommentView } from "@/lib/api/content-api";
 import { composeDraftStore } from "@/lib/compose/draft-store";
-import { AccountDeletionProvider } from "@/lib/deletion/deletion-status";
+import {
+  AccountDeletionProvider,
+  useAccountDeletion,
+  type AccountDeletionStatus,
+} from "@/lib/deletion/deletion-status";
 import { listDidntSignRows } from "@/lib/didnt-sign/rows";
+import { watchFreeze } from "@/lib/session/account-freeze";
 import { tokenStore } from "@/lib/session/token-store";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
@@ -38,7 +44,7 @@ import { AccountFrozenGate } from "./account-frozen-gate";
 import { AppShell } from "./shell";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }));
-const place = vi.hoisted(() => ({ path: "/feed", listeners: new Set<() => void>() }));
+const place = vi.hoisted(() => ({ path: "/feed", search: "", listeners: new Set<() => void>() }));
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   const subscribe = (listener: () => void) => {
@@ -47,7 +53,14 @@ vi.mock("next/navigation", async () => {
   };
   return {
     useRouter: () => router,
-    useSearchParams: () => new URLSearchParams(),
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(
+          subscribe,
+          () => place.search,
+          () => place.search,
+        ),
+      ),
     usePathname: () =>
       useSyncExternalStore(
         subscribe,
@@ -60,10 +73,12 @@ vi.mock("next/navigation", async () => {
 const A = "acct-a";
 const B = "acct-b";
 
-/** The router's answer to a move: the page at `path` stands. */
-function arrive(path: string) {
+/** The router's answer to a move: the page at `href` stands. */
+function arrive(href: string) {
+  const [path = "", search = ""] = href.split("?");
   act(() => {
     place.path = path;
+    place.search = search;
     place.listeners.forEach((listener) => listener());
   });
 }
@@ -142,8 +157,8 @@ const server = startMswServer(
     HttpResponse.json({ data: { search: { __typename: "SearchConnection", edges: [] } } }),
   ),
   // No act here is answered: what matters is whether it left, and as whom.
-  ...["PrepareComment", "PrepareTag", "PrepareProfileUpdate", "ChangeHandle", "ChangePassword"].map((operation) =>
-    gqlLink.mutation(operation, () => HttpResponse.error()),
+  ...["PrepareComment", "PrepareTag", "PrepareProfileUpdate", "ChangeHandle", "ChangePassword", "ResendVerificationEmail"].map(
+    (operation) => gqlLink.mutation(operation, () => HttpResponse.error()),
   ),
 );
 
@@ -473,6 +488,36 @@ describe("what counts as a press", () => {
     press(screen.getByTestId("elsewhere"));
     expect(pressed).toHaveBeenCalledTimes(1);
   });
+
+  it("a_key_held_down_stays_stopped_until_it_is_let_go", async () => {
+    await open(PASSWORD);
+    writeFromAnotherTab(B);
+    fireEvent.keyDown(screen.getByTestId("changePassword.confirm.input"), { key: "Enter" });
+    arrive("/");
+    arrive("/feed");
+    const next = screen.getByTestId("elsewhere");
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyUp(next, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(next, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyUp(next, { key: "Enter" })).toBe(true);
+  });
+
+  it.each([
+    ["mousedown", fireEvent.mouseDown],
+    ["keyup", fireEvent.keyUp],
+  ] as const)("a %s that comes first is asked about before the control hears it", async (kind, made) => {
+    await open(PASSWORD);
+    const field = screen.getByTestId("changePassword.confirm.input");
+    const heard = vi.fn();
+    field.addEventListener(kind, heard);
+    expect(made(field)).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    writeFromAnotherTab(B);
+    expect(made(field)).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await landsAsB(PASSWORD);
+  });
 });
 
 describe("the tab's landing", () => {
@@ -524,7 +569,7 @@ describe("where the tab follows without landing", () => {
   const link = { page: () => <input data-testid="field" />, fill: async () => void type("field", "typed") };
 
   // No account opened these: the way in, and a mailed link's own page.
-  it.each(["/", "/login", "/join", "/join/0b8c8a2e", "/verify", "/reset", "/delete-account"])(
+  it.each(["/", "/login", "/join", "/join/0b8c8a2e", "/reset", "/delete-account"])(
     "%s stands whoever is active, and what opens from it is the new account's",
     async (path) => {
       await open({ path, ...link });
@@ -571,5 +616,193 @@ describe("where the tab follows without landing", () => {
     switchInAnotherTab(B);
     fireEvent.focus(window);
     expect(router.replace).toHaveBeenCalledWith("/");
+  });
+});
+
+// A navigation newer than the one still on its way takes its place (Next's own
+// router queue), so what the page that went still asks for can discard the
+// landing. Only what is asked for last arrives, by `commits`.
+const deletion = vi.fn<(status: AccountDeletionStatus) => void>();
+/** The delete page as far as its answer goes, which may come once the page is gone. */
+function DeletePage() {
+  const status = useAccountDeletion();
+  useEffect(() => deletion(status), [status]);
+  return <input data-testid="field" />;
+}
+
+describe("a landing whose navigation another one discards", () => {
+  let pending: string | null = null;
+  const go = (href: string) => {
+    pending = href;
+  };
+  const commits = () => {
+    const href = pending;
+    pending = null;
+    expect(href).not.toBeNull();
+    arrive(href!);
+  };
+  beforeEach(() => {
+    pending = null;
+    router.push.mockImplementation(go);
+    router.replace.mockImplementation(go);
+  });
+
+  const blank = () => {
+    expect(screen.queryByTestId("the-form")).toBeNull();
+    expect(screen.queryByTestId("elsewhere")).toBeNull();
+  };
+  const standsAt = (path: string) => expect(screen.getByTestId("elsewhere")).toHaveTextContent(path);
+  /** The tab on its way to B's landing, the navigation still out. */
+  const landing = async (form: Pick<Form, "path" | "page" | "fill"> = PASSWORD) => {
+    await open(form);
+    switchInAnotherTab(B);
+    fireEvent.focus(window);
+    expect(pending).toBe("/");
+    blank();
+  };
+
+  it("lands_when_an_act_still_out_answers_with_its_own_way_on", async () => {
+    let answers = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answers = resolve;
+    });
+    server.use(
+      gqlLink.mutation("ChangePassword", async () => {
+        await answered;
+        return HttpResponse.json({
+          data: { changePassword: { __typename: "ChangePasswordPayload", ok: true, userErrors: [] } },
+        });
+      }),
+    );
+    await open(PASSWORD);
+    press(PASSWORD.commit());
+    await waitFor(() => expect(sent.map((one) => one.operation)).toEqual(["ChangePassword"]));
+    switchInAnotherTab(B);
+    fireEvent.focus(window);
+    blank();
+    answers();
+    await waitFor(() => expect(pending).toBe("/settings?done=password"));
+    commits();
+    blank();
+    expect(pending).toBe("/");
+    commits();
+    standsAt("/");
+  });
+
+  it.each([
+    ["to_another_page", ["/posts/p1"]],
+    ["that_changes_the_query_alone", ["/settings/password?done=1"]],
+    ["one_after_another", ["/settings?done=password", "/settings", "/posts/p1?edited=1", "/posts/p1"]],
+    ["to_a_page_of_no_account", ["/login"]],
+    ["to_the_first_accounts_own_deletion", ["/settings/delete/pending"]],
+  ] as const)("lands_after_a_late_move_%s", async (_how, moves) => {
+    await landing();
+    for (const href of moves) {
+      act(() => router.push(href));
+      commits();
+      blank();
+      expect(pending).toBe("/");
+    }
+    commits();
+    standsAt("/");
+    await settle();
+    // Once for the switch and once for each arrival, and never again.
+    expect(pending).toBeNull();
+    expect(router.replace.mock.calls).toEqual([["/"], ...moves.map(() => ["/"])]);
+  });
+
+  it.each(RETURNS)("is_asked_for_again_when_the_tab_is_still_blank_and_%s", async (_how, comesBack) => {
+    await landing();
+    pending = null;
+    comesBack();
+    expect(pending).toBe("/");
+    commits();
+    standsAt("/");
+    comesBack();
+    expect(router.replace).toHaveBeenCalledTimes(2);
+  });
+
+  // With nobody signed in there is no account to land for, and the pages leave
+  // by their own gates (`(app)/layout.tsx`, `deletion-status.tsx`).
+  it("yields_once_nobody_is_signed_in", async () => {
+    await landing();
+    act(() => router.push("/settings"));
+    signOutInAnotherTab();
+    commits();
+    standsAt("/settings");
+    fireEvent.focus(window);
+    expect(pending).toBeNull();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("yields_to_the_way_out_of_a_deletion_that_left_nobody_signed_in", async () => {
+    await landing({ path: "/settings/delete", page: () => <DeletePage />, fill: async () => void type("field", "typed") });
+    signOutInAnotherTab();
+    act(() => deletion.mock.lastCall![0].leaveDeleted(A));
+    expect(pending).toBe("/feed");
+    commits();
+    standsAt("/feed");
+    expect(screen.getByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
+    await settle();
+    expect(pending).toBeNull();
+  });
+
+  it("stands_blank_before_the_frozen_screen_of_the_account_it_lands_for", async () => {
+    server.use(
+      gqlLink.query("AccountDeletion", () =>
+        HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: active(),
+              accountFreeze: active() === B ? "HOLD" : null,
+              deletionPath: "BY_LINK",
+              accountDeletion: null,
+            },
+          },
+        }),
+      ),
+    );
+    await open(PASSWORD);
+    writeFromAnotherTab(B);
+    act(() => watchFreeze().told(B, "HOLD"));
+    fireEvent.focus(window);
+    blank();
+    expect(screen.queryByTestId("frozen.line")).toBeNull();
+    commits();
+    expect(await screen.findByTestId("frozen.line")).toBeInTheDocument();
+    act(() => watchFreeze().told(B, null));
+  });
+});
+
+describe("a verification link's page", () => {
+  const LINK = {
+    path: "/verify",
+    page: () => <VerifyView />,
+    fill: async () => void (await screen.findByTestId("verify.resend")),
+  };
+
+  it.each<readonly [string, () => void]>([
+    ["once heard", () => switchInAnotherTab(B)],
+    ["before it is heard", () => void writeFromAnotherTab(B)],
+  ])("follows like any other, and mails nothing for the account it left, %s", async (_when, switches) => {
+    await open(LINK);
+    switches();
+    press(screen.getByTestId("verify.resend"));
+    expect(router.replace.mock.calls).toEqual([["/"]]);
+    expect(screen.queryByTestId("the-form")).toBeNull();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("opened_by_nobody_stands_for_the_account_that_signs_in_first", async () => {
+    tokenStore.clear();
+    await open(LINK);
+    switchInAnotherTab(A);
+    fireEvent.focus(window);
+    press(screen.getByTestId("verify.resend"));
+    expect(screen.getByTestId("the-form")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    await settle();
   });
 });
