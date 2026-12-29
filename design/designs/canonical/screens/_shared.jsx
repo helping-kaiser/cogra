@@ -3434,8 +3434,8 @@ function editWithdrawn(holes, line) {
 /* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
    what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it, a
    drawn copy carrying no name. `both-refused` leaves two, the tag and the
-   edit's own record; the `tag` chip's `several` stages one act more than the
-   board at rest (jakob 2026-12-29, answers 147, points 7 and 8). */
+   edit's own record; the `tag` chip's `several`, and `CommentEdit`'s `refused`,
+   stage one act more than the board at rest (jakob 2026-12-29, answers 147, points 7 and 8). */
 function editFootPart() {
   return [["footPartShown", 1], ["footBothShown", 2], ["footSeveralShown", 6]].map(([hole, count]) => (
     <div key={hole} style={{ display: `{{${hole}}}`, flexDirection: "column" }}>

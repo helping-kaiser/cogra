@@ -8601,8 +8601,10 @@ stays (jakob 2026-12-29, answers 147, point 8). Nothing says the same of a picke
 Open, a question for jakob: whether the citation's line stands alone there as the tag's does.
 Waits for: his answer.
 
-### 449 · The comment edit's refused tag is not counted · *design* · **filed 2026-12-29**
+### 449 · The comment edit's refused tag is not counted · *design* · **filed 2026-12-29** · **closed 2026-12-29**
 
 `CommentEdit`'s `tag` = `refused` draws a second picked tag, `#saltmaps`, beside `#glovebox`, and its footer still
 reads five things; `CommentEditActs` counts five with `#glovebox` alone, so the drawn acts come to six.
 Open: the count on that state, drawn again as six.
+Closed 2026-12-29: the footer reads six there, the edit, the two tags added, the one withdrawn and the citation's two
+(`CommentEdit.md`: the footer reads the live count of the batch).
