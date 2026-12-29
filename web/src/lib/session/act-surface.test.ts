@@ -5,10 +5,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { answerLost, success, type Outcome } from "@/lib/api/outcome";
-import { FIRST, SECOND, tokenOf } from "@/test/deletion-press";
+import { answerLost, success, unauthenticated, type Outcome } from "@/lib/api/outcome";
+import { FIRST, SECOND, signedInAsFirst, tokenOf } from "@/test/deletion-press";
 
 import { pressAs } from "./act-surface";
+import { createGuard } from "./guard";
 
 type Session = { account: string | null; token: string | null };
 
@@ -88,4 +89,14 @@ it.each([
   const { send, answer } = press(FIRST, { account: FIRST, token: null }, ...settlings);
   expect((await answer()).kind).toBe("failed");
   expect(send).not.toHaveBeenCalled();
+});
+
+it("a replay whose refresh throws is a press that did not go through, never a rejection", async () => {
+  const store = signedInAsFirst();
+  const refresh = vi.fn(async (): Promise<boolean> => throws());
+  const send = vi.fn(async (): Promise<Outcome<string>> => unauthenticated());
+  const answer = pressAs(store, createGuard(store, { refresh }), FIRST).run(send);
+  await expect(answer).resolves.toMatchObject({ kind: "failed", cause: { name: "SecurityError" } });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(1);
 });

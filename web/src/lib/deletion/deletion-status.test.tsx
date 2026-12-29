@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { deviceLockOf } from "@/lib/session/browser-guard";
 import { takeSessionEnded } from "@/lib/session/ended-session";
@@ -14,6 +14,7 @@ import { CograBand } from "@/lib/ui/cogra-band";
 import { PageHeader } from "@/lib/ui/page-header";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import {
+  accountOf,
   DONE,
   failedRefreshes,
   FIRST,
@@ -27,6 +28,7 @@ import {
   settled as wait,
   signedInAsFirst,
   storedSession,
+  tokenOf,
 } from "@/test/deletion-press";
 import { composeKeys, deviceThings, plantDeviceThings } from "@/test/device-things";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -40,6 +42,24 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
   usePathname: () => pathname,
 }));
+
+/** How many presses from here on reject instead of answering, whatever broke in them. */
+const { rejecting } = vi.hoisted(() => ({ rejecting: { presses: 0 } }));
+vi.mock("@/lib/session/act-surface", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/session/act-surface")>();
+  return {
+    ...actual,
+    useActPress: function useActPress() {
+      const pressed = actual.useActPress();
+      return () => {
+        const press = pressed();
+        if (press === null || rejecting.presses === 0) return press;
+        rejecting.presses -= 1;
+        return { ...press, run: () => Promise.reject(new Error("broke")) };
+      };
+    },
+  };
+});
 
 const server = startMswServer();
 
@@ -72,6 +92,7 @@ function renderUnder(ui: React.ReactNode, store = signedIn()) {
 beforeEach(() => {
   window.localStorage.clear();
   replace.mockReset();
+  rejecting.presses = 0;
   pathname = "/settings";
 });
 
@@ -748,5 +769,160 @@ describe("under a second account", () => {
     comesBack();
     expect(await screen.findByTestId("feed.deletionBand.cancel")).toBeInTheDocument();
     expect(screen.queryByTestId("feed.deletionBand.fault")).toBeNull();
+  });
+
+  // ---- a cancel answered while its presser is away, true when it returns (SignOutConfirm.md:41)
+
+  /** Each account's reads, answered in turn with what `of` lists, and with a fault once it is used up. */
+  function readsInTurn(of: Record<string, unknown[]>) {
+    const asked: (string | null)[] = [];
+    const handler = gqlLink.query("AccountDeletion", async ({ request }) => {
+      const account = accountOf(request);
+      asked.push(account);
+      const next = await of[account ?? ""]?.shift();
+      if (next === undefined) return HttpResponse.error();
+      return HttpResponse.json({
+        data: { me: { __typename: "User", id: account, accountFreeze: null, deletionPath: "BY_LINK", accountDeletion: next } },
+      });
+    });
+    return { asked, handler };
+  }
+  const comesBack = () => fireEvent(document, new Event("visibilitychange"));
+
+  it("signoutconfirm_md_41_a_deletion_called_off_under_the_second_account_stays_off_when_its_own_returns", async () => {
+    const cancel = heldAct("CancelAccountDeletion");
+    const first: unknown[] = [grace(6)];
+    const { asked, handler } = readsInTurn({ [FIRST]: first });
+    server.use(refreshes(), cancel.handler, handler);
+    renderUnder(band(), signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST]));
+    switchInAnotherTab(SECOND);
+    await waitFor(() => expect(asked).toEqual([FIRST, SECOND]));
+    await wait();
+    await cancel.answers(DONE.CancelAccountDeletion);
+    switchInAnotherTab(FIRST);
+    await waitFor(() => expect(asked).toEqual([FIRST, SECOND, FIRST]));
+    await wait();
+    // Neither read answered: what the cancel answered is all this tab knows.
+    expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
+    // A deletion confirmed after it is no longer that one.
+    first.push(grace(2));
+    comesBack();
+    await lineReads(2);
+  });
+
+  it("signoutconfirm_md_41_a_deletion_called_off_in_a_switch_and_back_heard_afterwards_is_off", async () => {
+    const cancel = heldAct("CancelAccountDeletion");
+    const { asked, handler } = readsInTurn({ [FIRST]: [grace(6)] });
+    server.use(refreshes(), cancel.handler, handler);
+    renderUnder(band(), signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST]));
+    const second = writeFromAnotherTab(SECOND);
+    await cancel.answers(DONE.CancelAccountDeletion);
+    const first = writeFromAnotherTab(FIRST);
+    second();
+    first();
+    await wait();
+    // No account changed for this tab, so no read was started that could say so.
+    expect(asked).toEqual([FIRST]);
+    expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
+  });
+
+  it("a_read_that_left_before_the_cancel_answered_does_not_undo_it_after_a_switch_and_back", async () => {
+    const cancel = heldAct("CancelAccountDeletion");
+    let answers: (deletion: unknown) => void = () => {};
+    const late = new Promise<unknown>((resolve) => {
+      answers = resolve;
+    });
+    const { asked, handler } = readsInTurn({ [FIRST]: [grace(6), late] });
+    server.use(refreshes(), cancel.handler, handler);
+    renderUnder(band(), signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST]));
+    comesBack();
+    await waitFor(() => expect(asked).toEqual([FIRST, FIRST]));
+    const second = writeFromAnotherTab(SECOND);
+    await cancel.answers(DONE.CancelAccountDeletion);
+    const first = writeFromAnotherTab(FIRST);
+    second();
+    first();
+    answers(grace(6));
+    await wait();
+    await wait();
+    expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
+  });
+
+  // ---- a band's Cancel whose sending breaks (FeedDeleting.md:21, :25)
+
+  it("feeddeleting_md_21_a_cancel_whose_replay_has_its_refresh_refused_by_the_browser_can_be_asked_again", async () => {
+    const { sentAs, handler } = refusedOnce("CancelAccountDeletion", FIRST);
+    server.use(refreshes(), handler, both());
+    renderUnder(band(), signedInAsFirst());
+    const cancel = await screen.findByTestId("feed.deletionBand.cancel");
+    refreshLock(() => {
+      throw new DOMException("no", "SecurityError");
+    });
+    fireEvent.click(cancel);
+    await wait();
+    faultStands();
+    fireEvent.click(screen.getByTestId("feed.deletionBand.fault.retry"));
+    expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("Canceled — your account stays.");
+    expect(sentAs).toEqual([FIRST, FIRST]);
+  });
+
+  it("feeddeleting_md_25_a_cancel_and_a_retry_that_reject_each_leave_the_line_and_a_retry_that_sends", async () => {
+    const { sentAs, handler } = recorded("CancelAccountDeletion");
+    server.use(refreshes(), handler, both());
+    renderUnder(band(), signedInAsFirst());
+    const cancel = await screen.findByTestId("feed.deletionBand.cancel");
+    rejecting.presses = 2;
+    fireEvent.click(cancel);
+    await wait();
+    faultStands();
+    const retry = screen.getByTestId("feed.deletionBand.fault.retry");
+    fireEvent.click(retry);
+    await wait();
+    expect(rejecting.presses).toBe(0);
+    faultStands();
+    expect(sentAs).toEqual([]);
+    fireEvent.click(retry);
+    expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("Canceled — your account stays.");
+    expect(sentAs).toEqual([FIRST]);
+  });
+
+  // ---- the page drawn again before this tab hears of the second account (SignOutConfirm.md:41)
+
+  /** The band's count read anew while the second account stands unheard, over tokens that say whose they are. */
+  async function drawnAgainUnheard() {
+    // The count's own clock alone; every wait keeps the real one.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { asked, handler } = readsInTurn({ [FIRST]: [grace(6), grace(6)], [SECOND]: [grace(3)] });
+    server.use(refreshes(), handler);
+    const store = createTokenStore();
+    store.save({ accessToken: tokenOf(FIRST), refreshToken: `refresh-${FIRST}`, accountId: FIRST });
+    renderUnder(band(), store);
+    await screen.findByTestId("feed.deletionBand.line");
+    await wait();
+    const hears = writeFromAnotherTab(SECOND);
+    act(() => void vi.advanceTimersByTime(60_000));
+    await wait();
+    return { asked, hears };
+  }
+
+  it("a_page_drawn_again_unheard_reads_nothing_for_the_second_account_with_the_first_one_s_token", async () => {
+    const { asked } = await drawnAgainUnheard();
+    expect(screen.queryByTestId("feed.deletionBand")).toBeNull();
+    expect(asked).toEqual([FIRST]);
+  });
+
+  it("a_page_drawn_again_unheard_reads_the_second_account_s_standing_once_its_token_is_there", async () => {
+    const { asked, hears } = await drawnAgainUnheard();
+    hears();
+    await wait();
+    expect(screen.getByTestId("feed.deletionBand.line")).toHaveTextContent("Your account is deleted in 3 days.");
+    expect(asked).toEqual([FIRST, SECOND]);
   });
 });

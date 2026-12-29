@@ -48,7 +48,8 @@ export function tokenOf(account: string): string {
   return `e30.${btoa(JSON.stringify({ sub: account, iat, exp: iat + 900 })).replaceAll("=", "")}.x`;
 }
 
-const accountOf = (request: Request) => {
+/** The account whose token `request` carried; null without one. */
+export const accountOf = (request: Request) => {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
   return token === null ? null : (namedBy(token) ?? token.replace(/^access-/, ""));
 };
