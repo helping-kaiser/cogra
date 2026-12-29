@@ -155,6 +155,26 @@ describe("token store", () => {
     }
   });
 
+  it("hears another tab's switch, dropping the token of any account but the stored one", () => {
+    const store = createTokenStore();
+    store.save(auth);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    // The token of the account that is stored stays, whichever account that is.
+    store.hearSwitch();
+    expect(store.accessToken()).toBe("access-1");
+    store.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" });
+    store.hearSwitch();
+    expect(store.accessToken()).toBe("access-2");
+
+    window.localStorage.setItem(ACCOUNT_KEY, "acct-3");
+    listener.mockClear();
+    store.hearSwitch();
+    expect(store.accessToken()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("ignores storage events for unrelated keys", () => {
     const store = createTokenStore();
     store.save(auth);
