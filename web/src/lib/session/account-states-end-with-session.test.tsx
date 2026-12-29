@@ -703,7 +703,11 @@ describe("the last read copy of a post", () => {
     expect(screen.queryByText(NEWER)).toBeNull();
   });
 
-  it.each([...TO_GUEST, ...SWITCHES])("wears no save of A's on a page left standing once $way", async ({ go }) => {
+  // Another account closes the menu A opened (SignOutConfirm.md:39); a sign-out leaves it.
+  it.each([
+    ...TO_GUEST.map((way) => ({ ...way, closesMenu: false })),
+    ...SWITCHES.map((way) => ({ ...way, closesMenu: true })),
+  ])("wears no save of A's on a page left standing once $way", async ({ go, closesMenu }) => {
     const { answer, reads } = posts({ kept: KEPT }, { kept: null });
     signInAs(A);
     const { client } = renderWithProviders(page, providers());
@@ -711,6 +715,10 @@ describe("the last read copy of a post", () => {
     expect(saveRow()).toHaveTextContent("Unsave");
 
     await go(client);
+    if (closesMenu) {
+      expect(screen.queryByTestId("postDetail.menuSheet.save")).not.toBeInTheDocument();
+      fireEvent.click(await menuDot());
+    }
     // While the new reader's own read is out, and once it answered.
     expect(saveRow()).toHaveTextContent(/^Save$/);
     answer.release();
@@ -725,6 +733,8 @@ describe("the last read copy of a post", () => {
     const { client } = renderWithProviders(page, providers());
     fireEvent.click(await menuDot());
     await go(client);
+    expect(screen.queryByTestId("postDetail.menuSheet.save")).not.toBeInTheDocument();
+    fireEvent.click(await menuDot());
     answer.release();
     await waitFor(() => expect(saveRow()).toHaveTextContent("Unsave"));
   });
