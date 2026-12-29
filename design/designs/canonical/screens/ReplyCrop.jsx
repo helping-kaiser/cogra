@@ -36,7 +36,18 @@ export const NODE = "replyCrop";
 export const PROPS = {
   opener: { editor: "enum", options: ["reply", "edit"], default: "reply" },
   pictures: { editor: "enum", options: ["two", "one"], default: "two" },
+  held: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" },
 };
+/* THE `held` CHIP (jakob 2026-12-28, P): on an edit, the picture the comment
+   already holds comes over the network, so the stage may stand before it.
+   `loading` is the wait, nothing for 200ms and then the tree's one waiting
+   word centred on the stage; `failed` is the house line for a read with
+   nothing loaded, over an outlined `Retry`. The held picture is the selected
+   one, the frame is gone (there is nothing to frame), the zoom rests at the
+   published framing in the disabled register and takes nothing, and the strip
+   and `Next` stay live. Read at `opener` = `edit` alone. The stage's names are
+   the registered `viewport`'s siblings `loading` and `fault`; the viewport is
+   hidden, never left out. */
 /* ON A COMMENT'S EDIT THE STRIP HOLDS EVERY PICTURE OF THE COMMENT (round 53,
    jakob 2026-11-17, "Yes, same" — the post edit's option C at the comment's
    scale). At `edit` with `two`, the comment's own picture (the one
@@ -50,7 +61,7 @@ export const PROPS = {
    square frame, the zoom and no shape row are the same at both openers. The
    new picture's stage is drawn unregistered beside the registered
    `viewport`, which is hidden, never left out, so its path stands. */
-export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — the reply is discarded", stripShown: this.props.pictures === "one" ? "none" : "flex", stageFirstShown: this.props.opener === "edit" && this.props.pictures === "two" ? "none" : "contents", stageNewShown: this.props.opener === "edit" && this.props.pictures === "two" ? "contents" : "none", thumb1Outline: this.props.opener === "edit" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" ? "0.65" : "1", thumb2Outline: this.props.opener === "edit" ? "2px solid var(--primary)" : "none", thumb2Opacity: this.props.opener === "edit" ? "1" : "0.65"`;
+export const VALS = `backLabel: this.props.opener === "edit" ? "Back to the edit" : "Back a step", leaveLabel: this.props.opener === "edit" ? "Leave — the edit is discarded" : "Leave — the reply is discarded", stripShown: this.props.pictures === "one" ? "none" : "flex", stageFirstShown: (this.props.opener === "edit" && this.props.held !== "loaded") || (this.props.opener === "edit" && this.props.pictures === "two") ? "none" : "contents", stageNewShown: this.props.opener === "edit" && this.props.pictures === "two" && this.props.held === "loaded" ? "contents" : "none", thumb1Outline: this.props.opener === "edit" && this.props.held === "loaded" ? "none" : "2px solid var(--primary)", thumb1Opacity: this.props.opener === "edit" && this.props.held === "loaded" ? "0.65" : "1", thumb2Outline: this.props.opener === "edit" && this.props.held === "loaded" ? "2px solid var(--primary)" : "none", thumb2Opacity: this.props.opener === "edit" && this.props.held === "loaded" ? "1" : "0.65", zoomShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "none" : "contents", zoomHeldShown: (this.props.opener === "edit" && this.props.held !== "loaded") ? "block" : "none", heldLoadingShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "loading" ? "flex" : "none", heldFailedShown: (this.props.opener === "edit" && this.props.held !== "loaded") && this.props.held === "failed" ? "flex" : "none"`;
 
 export function Screen() {
   return (
@@ -63,7 +74,8 @@ export function Screen() {
         <div style={{ display: "{{stageNewShown}}" }}>
           <CropViewport src="gallery-market.jpg" shape="rect" stageHeight={488} height={342} scale={1.15} origin="50% 40%" />
         </div>
-        <CropZoom scale={1.15} node="zoom" />
+        {cropHeldStage()}
+        {cropHeldZoom(1.15)}
 
         <div style={{ display: "{{stripShown}}", gap: 8, alignItems: "center" }} data-node="pictures">
           <span style={{ display: "inline-flex", flex: "none", borderRadius: "var(--radius-small)", outline: "{{thumb1Outline}}", outlineOffset: 1, opacity: "{{thumb1Opacity}}" }}>

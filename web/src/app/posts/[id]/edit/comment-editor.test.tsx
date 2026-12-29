@@ -4,6 +4,9 @@
 // held open where a line needs it running), a press is held at the gate, and
 // a clip's new face is signed as the clip's cover pointer.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { cleanup } from "@testing-library/react";
 import { commentEditHoldKey, forgetHeldEdits, holdEditForRestore, peekHeldEdit } from "@/lib/compose/edit-restore-hold";
 import type { HeldCommentEdit } from "./comment-editor";
@@ -1825,6 +1828,16 @@ describe("CommentEditor — the edit was opened somewhere else (CommentEdit.md:1
   });
 
   function stands() {
+    // The line wears its registered ids (nodes.json, CommentEdit).
+    const registry = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, unknown> }> };
+    const line = screen.getByTestId("commentEdit.elsewhere.line");
+    expect(line.textContent).toBe(ELSEWHERE);
+    expect(screen.getByTestId("commentEdit.elsewhere")).toContainElement(line);
+    expect(Object.keys(registry.screens.CommentEdit!.nodes)).toEqual(
+      expect.arrayContaining(["commentEdit.elsewhere", "commentEdit.elsewhere.line"]),
+    );
     expect(screen.queryByTestId("commentEdit.acts")).toBeNull();
     expect(save()).toBeVisible();
     expect(save()).toBeDisabled();

@@ -59,7 +59,7 @@ export function readerSearchDefault(account: string | null = null): SearchFilter
 }
 
 /**
- * A GUEST'S SEARCH (ExploreSearch.md:65; ExploreFilter.md:41, digest item 28):
+ * A GUEST'S SEARCH (ExploreSearch.md:93; ExploreFilter.md:41, digest item 28):
  * newest first, no rank — there is no viewpoint to rank from.
  */
 export function guestSearchFilter(kinds: readonly FeedKindValue[] = []): SearchFilterValue {
@@ -90,7 +90,7 @@ function labelOf(kind: FeedKindValue): string {
 }
 
 /**
- * The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:17;
+ * The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:43;
  * ExploreUnscoped.md:9). The head is the kinds: `Everything` with none on —
  * search's word for nothing narrowed (copy-voice.md, the filter's state
  * words) — the one kind's name with one on, `All kinds` with all four, else

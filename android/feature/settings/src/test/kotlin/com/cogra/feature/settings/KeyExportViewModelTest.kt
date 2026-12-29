@@ -80,6 +80,9 @@ class KeyExportViewModelTest {
         assertThat(with.state.value.stand).isEqualTo(KeyStepStand.ASKING)
         assertThat(with.state.value.secrets.isEmpty()).isTrue()
         assertThat(without.state.value.stand).isEqualTo(KeyStepStand.NONE)
+        // A read that found no key says so; a kept one is not absent.
+        assertThat(without.state.value.absent).isTrue()
+        assertThat(with.state.value.absent).isFalse()
     }
 
     @Test
@@ -182,6 +185,8 @@ class KeyExportViewModelTest {
         idle()
 
         assertThat(vm.state.value.stand).isEqualTo(KeyStepStand.NONE)
+        // No answer is no finding: nothing may say the key is gone.
+        assertThat(vm.state.value.absent).isFalse()
     }
 
     @Test

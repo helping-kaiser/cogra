@@ -276,8 +276,8 @@ android-lint: ## Run ktlint + detekt over the Kotlin surface (~40 s)
 android-format: ## Fix what ktlint can fix (./gradlew ktlintFormat)
 	cd android && ./gradlew ktlintFormat
 
-android-test: ## Run Android unit tests; scope to one module with m=feature:home
-	cd android && ./gradlew $(if $(m),:$(m):test,test)
+android-test: ## Run Android unit tests, every module even after one fails; scope to one module with m=feature:home
+	cd android && ./gradlew --continue $(if $(m),:$(m):test,test)
 
 android-build: ## Assemble the debug APK (./gradlew :app:assembleDebug)
 	cd android && ./gradlew :app:assembleDebug

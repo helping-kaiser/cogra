@@ -720,7 +720,10 @@ with its author's account deletion wears `Removed by its author` too
 (jakob 2026-10-07): the author chose the sweep. Content swept with an
 account CoGra ended wears `Removed under the platform's rules` over
 `CoGra removed it.` as well, never `Removed by its author` (jakob
-2026-12-04; 2026-12-23).
+2026-12-04; 2026-12-23). Where the app cannot tell who removed a post or a
+comment, the mark reads a neutral `Removed` with the removal's date and no
+second line (jakob 2026-12-28, answers 142, B; **drawn** on `LadderStates`'
+`remover` and `ProfileComments`' `comments`, each at `unknown`).
 
 The post's own confirm (`RemoveConfirm`; *carried over — blessed by use
 (jakob 2026-10-06)*) is titled `Remove this post?` over `The words and
@@ -1746,6 +1749,10 @@ that was no, and no answer at all:
   arrive, on `ProfileMoreFailed`: the fact at body-medium
   `text-secondary` (rows are already on screen, so the missing page
   means stale, not gone), the way out an `InlineAction` ending the line.
+  Every list says it so, never in the error colour: Saved, History, Your
+  tags and Explore's results too (jakob 2026-12-28, answers 142, X7;
+  **drawn** as their `load` = `more`, and a refine that did not come at the
+  head of the results as `ExploreSearch`'s `load` = `refine-failed`).
   The stream says the same two words when its next clips do not come, at
   its caption's head on the stream's plate, the clip on screen playing on
   (`Reel`'s `fault`; RL-G13).
@@ -1890,7 +1897,13 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   25: `ProfileUnreachable`, `Notifications`, the two pickers, search),
   the post's own page's `this post` (`PostUnreachable`), the references
   sheet's `references` in its rows' place as the pickers set theirs
-  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), and the feed's
+  (`RefsSheet`'s and `CommentRefsSheet`'s `load`), the cited-by sheet's
+  `citations` and the opinions sheet's `opinions` the same way (`CitedBy`'s
+  and `PostOpinions`' `load`; jakob 2026-12-28, answers 142, X10; the nouns
+  review-pending), the crop's
+  `this picture`, centred on its stage, for a picture an edit already holds
+  (`ReplyCrop`'s and `ComposeCrop`'s `held`; jakob 2026-12-28, P; the noun
+  review-pending), and the feed's
   `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
   *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
   `posts`, which the filter can make untrue; a failed refresh with posts
@@ -2026,7 +2039,10 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
 - `NOT_FOUND` — the surface. For a profile: `This profile doesn't
   exist.` **Drawn** on `ProfileNotFound`. Posts and comments take the
   same construction: `This post doesn't exist.` and `This comment
-  doesn't exist.` **Drawn** on `PostNotFound` and `CommentNotFound`. A
+  doesn't exist.` **Drawn** on `PostNotFound` and `CommentNotFound`. An
+  address of the web app that names no page: `This page doesn't exist.`, its
+  arrow named `Back to CoGra` (jakob 2026-12-28, F; review-pending),
+  **drawn** on `PageNotFound`. A
   tag page for a name that cannot be a tag: `This tag doesn't exist.`
   (jakob 2026-11-13, N4, **blessed**), **drawn** on `TagPage`'s
   `notFound`; a legal name nobody has used is the empty page instead.
@@ -2169,7 +2185,12 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     the post` under it; the post-scale ask is `Discard this post?` · `The
     draft goes, with its pictures, tags and citations. Nothing was
     signed, so nothing else changes.` · `Discard it` · `Keep the draft`.
-    **Drawn** on `SealFaultBug` and `SealDiscardConfirm`. At comment
+    **Drawn** on `SealFaultBug` and `SealDiscardConfirm`. Where part of the
+    press landed and the rest was refused, the notice drops its claim,
+    `That's a fault on our side, not yours. Telling us helps us fix it.`,
+    the landed rows read `Landed`, and with the post itself out `Close`
+    stands in `Discard the post`'s place (jakob 2026-12-28, G; **drawn** on
+    `SealFaultBug`'s `landed` = `part`). At comment
     scale the way out names what is lost (jakob 2026-10-02): `Discard
     the reply` on a reply's seal, `Discard the edit` on a comment edit —
     never `Discard the post` — and it asks first, one grammar with the
@@ -2914,7 +2935,12 @@ browser. Until you make a recovery code, it can't be brought back.` The
 screen is `Make a recovery code`, with KeyDecline's consequence word for
 word, the ceremony's `Create my recovery code`, and last: `The code is
 shown once and never stored. Have somewhere to write it down before you
-go on.`
+go on.` Where this device holds no key and the account has no backup, the
+no-backup notice (below) stands over the heading alone, with no
+consequence, no button and no note; where the key is gone for good the
+standing card's title and sentences stand with no heading under them
+(jakob 2026-12-28, answers 142, D; **drawn** as `SettingsBackupNone`'s
+`keyIs`).
 
 **The key elsewhere, with no backup** (`KeyElsewhereNoBackup`): restore
 cannot work, so the card does not offer it, and says how the key can
@@ -2922,7 +2948,9 @@ come instead — `This account has no backup, so the key can't be brought
 here yet. Make a recovery code on the device that holds it, then restore
 it here. Until then, anything you sign waits as pending.` Every
 key-absent notice takes that sentence in place of its restore line for
-this reader.
+this reader. Where nothing can wait, at a reply's two notices, a post's and
+a comment's edit and the profile's and the picture's seals, it ends after
+`then restore it here.` (jakob 2026-12-28, answers 142, E).
 
 **The applicant's key elsewhere** (`ApplicantKeyElsewhere`): `Your
 application's key was made on another device. Restore it here with your
@@ -4334,6 +4362,10 @@ always and meets one screen, with no title, no header and no bar (jakob
   the key itself (**blessed**, jakob 2026-12-21, point 17), on every
   freeze that is not a legal hold, a freeze for being under 18 or under
   the house rules included;
+- on a device that holds no key, one line in the key step's place and
+  nothing else: `This browser no longer holds your key.` in a browser,
+  `This phone doesn't hold your key.` on a phone (jakob 2026-12-28,
+  answers 142, C);
 - `Sign out`, which signs out as Settings' row does.
 
 **A legal hold reads the same line, and says nothing more** (jakob
@@ -4345,7 +4377,8 @@ nothing from the device and asks nothing (Zk7).
 the other way, or ends, the screen simply changes: no snackbar, no dialog
 (jakob 2026-12-21, point 17). Others see no change and no mark on a frozen
 account (jakob 2026-12-04, Z2). **drawn** on `AccountFrozen` (its `gate`
-chip for a browser's sealed key) and `AccountFrozenHold`.
+chip for a browser's sealed key and for a device with no key) and
+`AccountFrozenHold`.
 
 ## The deleted actor's face
 
@@ -4939,7 +4972,11 @@ master itself recorded as unruled:
 - `You're signing 1 thing` — the singular, taken from `ActsCard`'s own
   blessed total (`1 thing, signed`) rather than decided fresh. The short
   form and the long form are one sentence at two lengths and may not
-  disagree about the plural.
+  disagree about the plural. After part of an edit landed and the rest was
+  refused it counts only what is left, and in the acts sheet each landed row
+  reads `Landed` where its count stood (jakob 2026-12-28, G; **drawn** on
+  `EditCompose`'s, `CommentEdit`'s, `EditActs`' and `CommentEditActs`'
+  `part`).
 - `Your last change is still settling.` — Edit profile's Save, inert,
   while the last profile or picture change has not landed: one change in
   flight at a time, said in the zero's place and its quiet voice, never
@@ -4952,7 +4989,9 @@ master itself recorded as unruled:
   profile or picture change settles, inert (jakob 2026-12-03, question
   14; **drawn** on `AvatarCrop`'s `last`). The hold lifts when the last change
   lands or when its did-not-land card arrives, and a change staged during
-  it is kept (questions 52 and 53).
+  it is kept (questions 52 and 53). An open edit CHANGED after part of it
+  landed holds under the same line until that part settles (jakob
+  2026-12-28, G).
 - `This edit was opened somewhere else. It can't be signed from here, but
   your text stays to copy.` — the open edit of a post or a comment that
   the server dropped, unsigned, because the same edit was prepared in
@@ -4960,7 +4999,7 @@ master itself recorded as unruled:
   voice, `Sign the edit` visible and inert, no `Retry`, and the fields
   keeping what was typed for copying; never the did-not-land card's
   words (*blessed (jakob 2026-12-03, question 45)*; **drawn** on
-  `EditCompose`'s `opened` chip).
+  `EditCompose`'s and `CommentEdit`'s `opened` chip).
 
 ## Invites
 

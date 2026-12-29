@@ -117,7 +117,7 @@ fun YourTopicsScreen(
                     item(key = "moreFailed") {
                         MoreFault(
                             onRetry = onRetryMore,
-                            node = DataNode("your_topics_more_failed"),
+                            node = (YOUR_TAGS / "moreFault").keyed("more"),
                             modifier = Modifier.padding(horizontal = Space.x6, vertical = Space.x2),
                         )
                     }

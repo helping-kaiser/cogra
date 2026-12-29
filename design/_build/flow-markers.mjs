@@ -316,6 +316,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">#fieldnotes<", tag: "button" },
     { n: 2, find: ">#tidetables<", tag: "button" },
     { n: 2, find: ">#wellness<", tag: "button" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 3, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* V1.0's rows only (readme §13, the V1.0 scope cut): posts, a comment, a
      tag. The rows number in reading order, the bar follows them, and the tag
@@ -330,6 +332,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 5, find: "The wax-stick ones read like weather charts", tag: "button", all: true },
     // The field's clear × (seam 248), the next free number.
     { n: 12, find: 'aria-label="Clear search"', tag: "button" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 13, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* The Profiles row (ruling 23): `ExploreSearch`'s numbering, the person's
      row taking the comment row's 5 — the one row each board has that the
@@ -616,6 +620,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: "+ Add a tag", tag: "button" },
     { n: 10, find: "+ Cite something", tag: "button" },
     { n: 11, find: "signing 5 things", tag: "button" },
+    // The `part` chip: what is left of an edit that landed in part.
+    { n: 11, find: "signing 1 thing", tag: "button", all: true },
     // Every copy of the commit — at rest and the `recrop-failed` disabled one
     // (round 53 act 2) — is the same act.
     { n: 12, find: ">Sign the edit</button>", tag: "button", all: true },
@@ -696,8 +702,10 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: 'aria-label="{{leaveLabel}}"', tag: "button" },
     { n: 3, find: ">Next</button>", tag: "button" },
     { n: 4, find: "transform:scale(1.15)", tag: "div" },
-    { n: 5, find: 'data-field="Zoom"', tag: "div" },
+    { n: 5, find: 'data-field="Zoom"', tag: "div", all: true },
     { n: 6, find: "position:relative;width:48px", tag: "div", all: true },
+    // The `held` chip's `failed`: the picture asked for again.
+    { n: 7, find: ">Retry</button>", tag: "button" },
   ],
   ReplyPicturesWeb: [
     { n: 1, find: 'aria-label="Back a step"', tag: "a" },
@@ -1170,7 +1178,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 4, find: ">Wide 1.91:1</button>", tag: "button", all: true },
     { n: 5, find: "transform:scale(1.15)", tag: "div" },
     { n: 6, find: "position:relative;width:48px", tag: "div", all: true },
-    { n: 7, find: 'data-field="Zoom"', tag: "div" },
+    { n: 7, find: 'data-field="Zoom"', tag: "div", all: true },
+    // The `held` chip's `failed`: the picture asked for again.
+    { n: 8, find: ">Retry</button>", tag: "button" },
   ],
   // The same crop in a short, wide window (round 52): ComposeCrop's marks.
   ComposeCropShort: [
@@ -1935,6 +1945,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Retry</button>", tag: "button" },
     ...nav(3),
   ],
+  // The web's alone, with one way on and no bar (jakob 2026-12-28, F).
+  PageNotFound: [{ n: 1, find: 'aria-label="Back to CoGra"', tag: "a" }],
   CommentNotFound: [{ n: 1, find: 'aria-label="Back to feed"', tag: "a" }, ...nav(2)],
   ProfileUnreachable: [
     { n: 1, find: 'aria-label="Back to feed"', tag: "a" },
@@ -2302,6 +2314,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 25, find: 'aria-label="How searching works"', tag: "button" },
     { n: 26, find: ">Close</button>", tag: "button" },
     { n: 27, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 28, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* Saved a moment after an unsave: the top viewport of the same page with
      the post that went gone — the field, the comment, the person and the
@@ -2423,6 +2437,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 29, find: 'aria-label="History"', tag: "button" },
     { n: 30, find: ">Close</button>", tag: "button" },
     { n: 31, find: "background:var(--scrim-dialog)", tag: "div" },
+    // The next page that did not come (jakob 2026-12-28, X7).
+    { n: 32, find: ">Retry</button>", tag: "button", all: true },
   ],
   /* History a moment after a hide (item 83): the top viewport of the same
      page — the header trio, the day divider, the comment card and the post
@@ -3094,6 +3110,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 9, find: 'aria-label="Remove The long way home', tag: "button" },
     { n: 10, find: "+ Cite something", tag: "button" },
     { n: 11, find: "signing 5 things", tag: "button", all: true },
+    // The `part` chip: what is left of an edit that landed in part.
+    { n: 11, find: "signing 1 thing", tag: "button", all: true },
     { n: 12, find: ">Sign the edit</button>", tag: "button", all: true },
     { n: 12, find: ">Signing the edit…</button>", tag: "button" },
     // A failed upload's two Retries — the row's and the gate's — are one act.
@@ -3236,15 +3254,20 @@ Object.assign(FLOW_MARKERS, {
      keep `ComposeSeal`'s numbers — with its three ways out where the commit
      stood, and the discard ask's pair over it, `ComposeDraftDiscard`'s way. */
   SealFaultBug: [
-    { n: 1, find: 'aria-label="Back a step"', tag: "a" },
-    { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button" },
-    { n: 3, find: 'aria-label="How signing works"', tag: "button" },
-    { n: 4, find: ">Change</button>", tag: "button" },
-    { n: 5, find: ">Adjust</button>", tag: "button" },
-    { n: 6, find: ">Mark</button>", tag: "button" },
-    { n: 7, find: ">Try again</button>", tag: "button" },
-    { n: 8, find: ">Report a problem</button>", tag: "button" },
-    { n: 9, find: ">Discard the post</button>", tag: "button" },
+    { n: 1, find: 'aria-label="Back a step"', tag: "a", all: true },
+    { n: 2, find: 'aria-label="Leave — your draft is kept"', tag: "button", all: true },
+    { n: 3, find: 'aria-label="How signing works"', tag: "button", all: true },
+    { n: 4, find: ">Change</button>", tag: "button", all: true },
+    { n: 5, find: ">Adjust</button>", tag: "button", all: true },
+    { n: 6, find: ">Mark</button>", tag: "button", all: true },
+    { n: 7, find: ">Try again</button>", tag: "button", all: true },
+    { n: 8, find: ">Report a problem</button>", tag: "button", all: true },
+    { n: 9, find: ">Discard the post</button>", tag: "button", all: true },
+    // The `landed` chip's `part` (jakob 2026-12-28, G): the X named Close, and
+    // Close in the discard's place.
+    { n: 2, find: 'aria-label="Close"', tag: "button" },
+    { n: 10, find: ">Close</button>", tag: "button" },
+    { n: 11, find: 'aria-label="Manage the 2 citations"', tag: "button" },
   ],
   SealDiscardConfirm: [
     { n: 1, find: ">Discard it</button>", tag: "button" },
@@ -3400,6 +3423,8 @@ Object.assign(FLOW_MARKERS, {
   PostOpinions: [
     { n: 1, find: "min-height:56px;border:0;background:none;padding:6px 16px", tag: "button", all: true },
     { n: 2, find: `class="cg-scrim-in"`, tag: "div", all: true },
+    // The rows not coming (jakob 2026-12-28, X10).
+    { n: 3, find: ">Retry</button>", tag: "button" },
   ],
   CommentOpinionsEmpty: [
     { n: 1, find: `class="cg-scrim-in"`, tag: "div", all: true },
@@ -3409,6 +3434,8 @@ Object.assign(FLOW_MARKERS, {
   CitedBy: [
     { n: 1, find: "min-height:var(--touch-target-min);width:100%;border:0", tag: "button", all: true },
     { n: 2, find: `class="cg-scrim-in"`, tag: "div", all: true },
+    // The rows not coming (jakob 2026-12-28, X10).
+    { n: 3, find: ">Retry</button>", tag: "button" },
   ],
   CommentCitedByEmpty: [
     { n: 1, find: `class="cg-scrim-in"`, tag: "div", all: true },
@@ -4072,6 +4099,8 @@ Object.assign(FLOW_MARKERS, {
   SettingsBackupNone: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
     { n: 2, find: ">Create my recovery code</button>", tag: "button" },
+    // The `keyIs` chip's `elsewhere`: the no-backup notice's "?".
+    { n: 3, find: 'aria-label="Your key"', tag: "button" },
   ],
   SettingsBackupError: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },

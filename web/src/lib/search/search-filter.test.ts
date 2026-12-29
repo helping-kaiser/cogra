@@ -14,7 +14,7 @@ import {
   wireOrder,
 } from "./search-filter";
 
-// The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:17;
+// The trigger's reading (ExploreFilter.md:17; ExploreSearch.md:43;
 // ExploreUnscoped.md:9) and the wire's arguments (api-spec "Search").
 describe("search filter", () => {
   it("reads Everything at the default, a kind's name alone, then counts", () => {

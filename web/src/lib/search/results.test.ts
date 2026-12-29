@@ -103,7 +103,7 @@ describe("the search's sections", () => {
   // The search pages on one cursor across its sections (api-spec "Search"):
   // a page that ends inside a section continues it, so the next page's rows
   // join that section under the caption already standing, never a second
-  // (ExploreSearch.md:83).
+  // (ExploreSearch.md:85).
   it("a_next_page_continuing_a_section_stands_under_the_caption_already_there", () => {
     const first = [tag("a"), tag("b")];
     const next = [tag("c"), post("p1"), post("p2")];

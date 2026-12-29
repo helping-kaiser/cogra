@@ -85,3 +85,13 @@ ALWAYS a picture just added to the comment's edit is framed within the picked or
 ALWAYS every thumb of the strip is spoken as Picture N of M, the thumb on the stage by the platform's own selected state and no words of its own (round 90, X28, by the form of FeedGallery.md and ViewerPicture.md)
 
 ALWAYS a picture that holds no framing of its own yet opens in the crop at the fill, centred (round 90, X29)
+
+WHEN a picture the comment already holds is on the stage GIVEN it has not arrived 200ms after it was asked for -> replyCrop.loading reads Loading… centred on the stage AND NEVER a spinner or a skeleton appears (jakob 2026-12-28, P)
+
+WHEN a picture the comment already holds cannot be loaded GIVEN it is on the stage -> replyCrop.fault reads Can't reach the server — this picture can't load right now. in the failure voice, over an outlined replyCrop.fault.retry, centred on the stage (jakob 2026-12-28, P)
+
+WHEN tap replyCrop.fault.retry -> the picture is read again AND replyCrop.fault stands until the read is 200ms late AND replyCrop.loading, reading Loading…, then stands in its place until the answer
+
+ALWAYS the zoom slider rests at the published framing in the disabled register and takes nothing, and the arrow keys take nothing, GIVEN the picture on the stage is one the comment already holds and it has not loaded (jakob 2026-12-28, P)
+
+ALWAYS replyCrop.pictures and replyCrop.next stay live GIVEN a held picture is loading or cannot be loaded, and a picture that never loaded keeps its published framing and is not replaced (jakob 2026-12-28, P)

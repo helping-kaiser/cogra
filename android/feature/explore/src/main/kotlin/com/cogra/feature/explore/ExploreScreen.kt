@@ -590,7 +590,7 @@ private fun rememberResultItems(state: ExploreUiState, now: Instant): List<Resul
         }.orEmpty()
     }
 
-/** Over the rows: Loading… past the ladder, and a failed ask's line (ExploreSearch.md:79-89). */
+/** Over the rows: Loading… past the ladder, and a failed ask's line (ExploreSearch.md:81-91). */
 private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, actions: ExploreActions) {
     if (state.slow && state.pending) {
         item(key = "loading") {
@@ -600,7 +600,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
     if (state.failed && !state.pending) {
         item(key = "failed") {
             if (rowCount > 0) {
-                MoreFault(actions.onRetry, DataNode("explore_refine_failed"), MORE_FAULT_INSET)
+                MoreFault(actions.onRetry, (EXPLORE / "moreFault").keyed("refine-failed"), MORE_FAULT_INSET)
             } else {
                 HouseFault(actions.onRetry)
             }
@@ -612,7 +612,7 @@ private fun LazyListScope.resultsHead(state: ExploreUiState, rowCount: Int, acti
 private fun LazyListScope.resultsTail(state: ExploreUiState, actions: ExploreActions) {
     if (state.moreFailed) {
         item(key = "moreFailed") {
-            MoreFault(actions.onRetryMore, DataNode("explore_more_failed"), MORE_FAULT_INSET)
+            MoreFault(actions.onRetryMore, (EXPLORE / "moreFault").keyed("more"), MORE_FAULT_INSET)
         }
     }
     if (state.loadingMore) {
@@ -718,7 +718,7 @@ private fun ResultsLine(text: String) {
 /** Where `Couldn't load more` stands: a failed refine at the rows' head, a failed page at their tail. */
 private val MORE_FAULT_INSET = Modifier.padding(horizontal = Space.x6, vertical = Space.x1)
 
-/** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:87). */
+/** A read with nothing loaded: the house line with Retry in the results' place (ExploreSearch.md:89). */
 @Composable
 private fun HouseFault(onRetry: () -> Unit) {
     EmptyState(

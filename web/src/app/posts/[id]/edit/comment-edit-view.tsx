@@ -990,8 +990,7 @@ export function CommentEditView({
                 while the last change settles, the hold's line in its place
                 (CommentEdit.md:161). */}
             {elsewhere ? (
-              // No registered id: the comment's board draws no such chip (nodes.json).
-              <ElsewhereLine testId="comment-edit-elsewhere" />
+              <ElsewhereLine node={part(NODE, "elsewhere")} />
             ) : settling ? (
               <SettlingLine node={part(NODE, "settling")} />
             ) : (

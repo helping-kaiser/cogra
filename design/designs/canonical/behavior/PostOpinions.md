@@ -23,3 +23,7 @@ ALWAYS postDetail.opinionsSheet.opinion.value.face is 🤔, spoken as the state,
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the post stands open beneath it as it was
 
 ALWAYS postDetail.opinionsSheet.empty alone reads No opinions yet GIVEN the sheet's read finds no opinion, as when Opinions on this is tapped on a post nobody holds an opinion on, or the count it was opened from has gone stale
+
+WHEN the rows do not arrive -> postDetail.opinionsSheet.fault stands in the rows' place under the title, reading Can't reach the server — opinions can't load right now. over postDetail.opinionsSheet.fault.retry, outlined, from every door that opens the sheet, a comment's too, AND NEVER the sheet changes height (jakob 2026-12-28, answers 142, X10)
+
+WHEN tap postDetail.opinionsSheet.fault.retry -> the rows are read again AND postDetail.opinionsSheet.loading, Loading…, stands in the fault's place once the read is 200ms late

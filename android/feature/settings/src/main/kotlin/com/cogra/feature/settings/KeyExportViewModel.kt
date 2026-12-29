@@ -145,7 +145,8 @@ class KeyExportViewModel @Inject constructor(
         _state.value = when (readOrNull { identity.actorSeedState() }) {
             ActorSeedState.PRESENT -> KeyExportUiState(held = true)
             ActorSeedState.UNREADABLE -> NotGiven
-            ActorSeedState.ABSENT, null -> KeyExportUiState()
+            ActorSeedState.ABSENT -> KeyExportUiState(revealed = true)
+            null -> KeyExportUiState()
         }
     }
 

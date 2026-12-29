@@ -68,10 +68,16 @@
    2026-12-16, points 3 and 27): `Tags` (`tagsLabel`) and `Posts and comments`
    (`contentLabel`).
    The field carries its clear × while a query stands (`SearchBar`'s
-   `onClear`, `Clear search`). */
+   `onClear`, `Clear search`).
+
+   THE `load` CHIP'S `more` IS THE NEXT PAGE, NOT COMING (jakob 2026-12-28,
+   answers 142, X7): the rows stay and the feed's quiet row, `Couldn't load
+   more — Retry`, ends the results, never `--error`. `refine-failed` is the
+   same row at the head of the results, a refine that did not come. Named
+   `moreFault` and its `retry` under the chip's values. */
 export const NODE = "explore";
-export const PROPS = { order: { editor: "enum", options: ["ranked", "newest"], default: "ranked" } };
-export const VALS = `rankedShown: this.props.order === "newest" ? "none" : "flex", newestShown: this.props.order === "newest" ? "flex" : "none"`;
+export const PROPS = { order: { editor: "enum", options: ["ranked", "newest"], default: "ranked" }, load: { editor: "enum", options: ["loaded", "refine-failed", "more"], default: "loaded" } };
+export const VALS = `rankedShown: this.props.order === "newest" ? "none" : "flex", newestShown: this.props.order === "newest" ? "flex" : "none", refineFailedShown: this.props.load === "refine-failed" ? "block" : "none", moreShown: this.props.load === "more" ? "block" : "none"`;
 
 export function Screen() {
   return (
@@ -81,6 +87,11 @@ export function Screen() {
         <SearchTriggerRow reading="Everything" />
       </div>
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "{{refineFailedShown}}", padding: "0 12px" }} data-node-chip="load" data-node-key="refine-failed">
+          <p style={PROFILE_TAB_FAULT} data-node="moreFault">
+            Couldn&apos;t load more <span aria-hidden="true">—</span> <InlineAction size="sm" node="retry">Retry</InlineAction>
+          </p>
+        </div>
         <div style={{ display: "{{rankedShown}}", flexDirection: "column" }} data-node-chip="order" data-node-key="ranked">
           <SectionLabel node="tagsLabel">Tags</SectionLabel>
           <ReferenceRow kind="topic" name="saltmaps" sub="tagged by @sol" rank="3.40" onOpen={() => {}} node="result" nodeKey="1" />
@@ -118,6 +129,7 @@ export function Screen() {
           <ReferenceRow kind="post" name="Salt maps of the coast road" src="post-photo.jpg" value="3d" onOpen={() => {}} node="result" nodeKey="3" />
           <ReferenceRow kind="post" name="First try at a rubbing" value="06.09.2024" onOpen={() => {}} node="result" nodeKey="4" />
         </div>
+        <ProfileTabNextPage />
       </div>
       <BottomNav active="search" slots={ALL_SLOTS} inline node="bottomBar" />
     </>

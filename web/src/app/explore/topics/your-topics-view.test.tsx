@@ -4,6 +4,9 @@
 // is the server's fold to test (`User.heldTopics`); the page's duty is to ask
 // for the held set and draw it as served.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -252,13 +255,22 @@ describe("Your topics", () => {
     );
     await screen.findByTestId("your-topics-list");
     intersect(true);
-    const line = await screen.findByTestId("your-topics-more-failed");
-    const retry = expectQuietMoreFault(line, "your-topics-more-retry");
+    // YourTopics.md:37, in the quiet register.
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveAttribute("data-testid", "yourTags.moreFault");
+    expect(line).toHaveAttribute("data-testid-key", "more");
+    const retry = expectQuietMoreFault(line, "yourTags.moreFault.retry");
+    expect(retry).toHaveAttribute("data-testid-key", "more");
+    const { screens } = JSON.parse(
+      readFileSync(join(process.cwd(), "..", "design", "designs", "canonical", "nodes.json"), "utf8"),
+    ) as { screens: Record<string, { nodes: Record<string, string[]> }> };
+    expect(screens.YourTopics!.nodes["yourTags.moreFault"]).toContain("more");
+    expect(screens.YourTopics!.nodes["yourTags.moreFault.retry"]).toContain("more");
     expect(rowNames()).toEqual(["saltmaps", "coastroad", "fieldnotes"]);
     expectAfter(screen.getByTestId(byNode("yourTags.heldTag", "fieldnotes")), line);
     down = false;
     fireEvent.click(retry);
     await waitFor(() => expect(rowNames()).toHaveLength(5));
-    expect(screen.queryByTestId("your-topics-more-failed")).toBeNull();
+    expect(screen.queryByTestId("yourTags.moreFault")).toBeNull();
   });
 });

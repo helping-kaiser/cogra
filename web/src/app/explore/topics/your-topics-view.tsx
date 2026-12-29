@@ -35,7 +35,7 @@ import { topicHref, YOUR_TOPICS_BACK } from "@/lib/topics/your-topics";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
 import { EmptyState } from "@/lib/ui/empty-state";
-import type { DataNode } from "@/lib/ui/data-node";
+import { instance, type DataNode } from "@/lib/ui/data-node";
 import { tailIndexOf, useApproachingTail } from "@/lib/ui/infinite-list";
 import { PageHeader } from "@/lib/ui/page-header";
 import { useScrollHost } from "@/lib/ui/scroll-host";
@@ -185,7 +185,7 @@ export function YourTopicsView() {
       )}
       {moreFailed && (
         <div className="px-5">
-          <MoreFault testId="your-topics-more-failed" retryTestId="your-topics-more-retry" onRetry={() => void loadMore()} />
+          <MoreFault node={instance(NODE, "moreFault", "more")} onRetry={() => void loadMore()} />
         </div>
       )}
       {loadingMore && (

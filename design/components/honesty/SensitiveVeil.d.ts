@@ -71,7 +71,8 @@ export declare function sensitiveSourceLine(source?: "author" | "platform" | "bo
 
 export interface RedactedContentProps {
   /**
-   * "illegal" — removed for cause by a passing proposal. "operator" — removed
+   * "unknown" — removed, and the app cannot tell by whom: `Removed` and the
+   * date alone. "illegal" — removed for cause by a passing proposal. "operator" — removed
    * for cause by CoGra itself: the same first line, the second naming CoGra
    * and never the cause (jakob 2026-12-23). "author" — removed by choice (erasure §1). "account" — a whole
    * account deleted by the person who had it (erasure §2). "accountEnded" — a
@@ -82,7 +83,7 @@ export interface RedactedContentProps {
    * differently: collapsing them would let a moderation verdict hide behind an
    * author's decision, or the reverse.
    */
-  reason?: "illegal" | "operator" | "author" | "account" | "accountEnded" | "accountUnknown" | "chat";
+  reason?: "illegal" | "operator" | "author" | "unknown" | "account" | "accountEnded" | "accountUnknown" | "chat";
   /** When it was removed, in the reader's words. */
   when?: string;
   /** Replaces the second line where a case needs its own wording. */

@@ -143,3 +143,5 @@ WHEN typing in Day, Month or Year GIVEN You can't create an account. stands -> t
 WHEN the reader comes back from the Terms page, the Privacy page or About GIVEN the server refused the date -> Day, Month and Year hold the refused date, kept in memory only AND NEVER CoGra writes it to the device's storage (jakob 2026-12-23, M17)
 
 WHEN Terms opens from Privacy or the Imprint GIVEN the trip through the legal pages began at the form -> the Terms page reads the version in force AND NEVER Accept stands on it, also where another account is signed in behind the form (jakob 2026-12-23, answers 137, 11)
+
+ALWAYS an invite link the reader arrived by on the web is held in this browser until the link is used or dead, so the reader never pastes it again (jakob 2026-12-28, the implementation session's item 3)

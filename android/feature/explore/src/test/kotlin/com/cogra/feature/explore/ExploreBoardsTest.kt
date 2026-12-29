@@ -85,7 +85,13 @@ class ExploreBoardsTest {
     }
 
     @Test
-    fun theResults() = everyPathStands("ExploreSearch", member.copy(results = ranked), guest.copy(results = ranked))
+    fun theResults() = everyPathStands(
+        "ExploreSearch",
+        member.copy(results = ranked),
+        guest.copy(results = ranked),
+        member.copy(results = ranked, failed = true),
+        member.copy(results = ranked, moreFailed = true),
+    )
 
     @Test
     fun theFilterSheetOverTheResults() = everyPathStands(
