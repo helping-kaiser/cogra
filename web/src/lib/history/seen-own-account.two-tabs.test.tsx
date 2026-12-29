@@ -4,10 +4,10 @@
 // token runs out. Every request here is read by the token the server was
 // handed, so an act that went out as the second account shows as that.
 
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { useRef } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useReducer, useRef } from "react";
+import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
 import { accessTokenLasting, longAgo } from "@/test/access-token";
@@ -18,7 +18,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { tabWithoutToken } from "@/test/no-token-tab";
 import { renderWithProviders } from "@/test/providers";
 import { resetSeenQueueForTests } from "./seen-queue";
-import { seenRecord } from "./seen-record";
+import { seenRecord, type SeenRecord } from "./seen-record";
 import { SeenRecordSync } from "./seen-record-sync";
 import { SEEN_ATTRIBUTE, useSeenOnOpen, useSeenTracker } from "./seen-tracker";
 
@@ -40,6 +40,12 @@ let whileRefreshing: () => void = () => {};
 let whileMarking: (as: string) => void = () => {};
 /** The accounts whose session the server has ended: their token is refused. */
 let ended = new Set<string>();
+/** Every refresh the server was handed, by the session it was for. */
+let refreshed: string[] = [];
+/** How many of the next refreshes get no answer the tab can use. */
+let unanswered = 0;
+/** What a refresh waits for before its answer leaves. */
+let refreshHeld: Promise<void> = Promise.resolve();
 
 const UNAUTHENTICATED = {
   data: null,
@@ -75,10 +81,16 @@ startMswServer(
     });
   }),
   // A refresh answers for the session whose refresh token it was sent.
-  gqlLink.mutation("RefreshSession", ({ variables }) => {
+  gqlLink.mutation("RefreshSession", async ({ variables }) => {
     const { refreshToken } = variables.input as { refreshToken: string };
     const id = refreshToken === `refresh-${B}` ? B : A;
     whileRefreshing();
+    refreshed.push(id);
+    await refreshHeld;
+    if (unanswered > 0) {
+      unanswered -= 1;
+      return new HttpResponse(null, { status: 503 });
+    }
     return HttpResponse.json({
       data: {
         refreshSession: {
@@ -128,6 +140,9 @@ beforeEach(() => {
   whileRefreshing = () => {};
   whileMarking = () => {};
   ended = new Set();
+  refreshed = [];
+  unanswered = 0;
+  refreshHeld = Promise.resolve();
 });
 
 const SESSION_A = { accessToken: TOKENS[A], refreshToken: `refresh-${A}`, accountId: A };
@@ -145,6 +160,22 @@ async function settle(): Promise<void> {
   await settleFetches();
 }
 
+/** Holds every refresh's answer back, until the call it hands out. */
+function holdRefreshes(): () => void {
+  let release = () => {};
+  refreshHeld = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => release();
+}
+
+/** `account`'s sync has read its watermark, and waits on the refresh for its first page. */
+async function asksForAPage(watermark: MockInstance<SeenRecord["watermark"]>, account: string): Promise<void> {
+  await waitFor(() => expect(watermark).toHaveBeenCalledWith(account));
+  await Promise.all(watermark.mock.results.map((read) => read.value));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 function List({ ids }: { ids: readonly string[] }) {
   const list = useRef<HTMLUListElement>(null);
   useSeenTracker({ root: null, list, ids });
@@ -160,6 +191,17 @@ function List({ ids }: { ids: readonly string[] }) {
 }
 
 const IDS = ["a", "b"];
+
+/** The list, drawn again on a press: what a render finds before a switch is heard. */
+function Redrawn() {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  return (
+    <>
+      <button type="button" data-testid="redraw" onClick={redraw} />
+      <List ids={IDS} />
+    </>
+  );
+}
 
 /** A's list, its first card seen and not sent yet. */
 async function seenAndUnsent() {
@@ -237,6 +279,49 @@ describe("a list's unsent cards, as another tab changes the account", () => {
     await settle();
     expect(sent).toEqual([[A, ["a"]]]);
   });
+
+  it("go once, as their own account, where nothing was heard and its token still holds", async () => {
+    await seenAndUnsent();
+    const hear = writeFromAnotherTab(B);
+    setsPageVisibility("hidden");
+    await settle();
+    expect(sent).toEqual([[A, ["a"]]]);
+    hear();
+    await settle();
+    expect(sent).toEqual([[A, ["a"]]]);
+  });
+
+  it("go once and are not asked again where that token is refused", async () => {
+    await seenAndUnsent();
+    ended.add(A);
+    const hear = writeFromAnotherTab(B);
+    setsPageVisibility("hidden");
+    await settle();
+    expect(sent).toEqual([[A, ["a"]]]);
+    expect(refreshed).toEqual([]);
+    hear();
+    await settle();
+    expect(sent).toEqual([[A, ["a"]]]);
+  });
+
+  // A control: the queue is the second account's by a render before the switch
+  // is heard, and the first one's token never carries it.
+  it("wait for their own account's token where the tab still holds the first one's", async () => {
+    renderWithProviders(<Redrawn />, { store: signedInAsA() });
+    await whenObserved(await screen.findByTestId("card-b"));
+    await settle();
+    const hear = writeFromAnotherTab(B);
+    fireEvent.click(screen.getByTestId("redraw"));
+    const card = screen.getByTestId("card-b");
+    await whenObserved(card);
+    intersectEach([{ target: card, ratio: 1 }]);
+    setsPageVisibility("hidden");
+    await settle();
+    expect(sent).toEqual([]);
+    hear();
+    setsPageVisibility("hidden");
+    await waitFor(() => expect(sent).toEqual([[B, ["b"]]]));
+  });
 });
 
 function Opened({ id }: { id: string }) {
@@ -300,6 +385,47 @@ describe("the seen record's sync, as another tab changes the account", () => {
     await waitFor(async () => expect(await seenRecord.watermark(B)).not.toBeNull());
     await settle();
     expect(await kept(A)).toEqual({ ids: [], watermark: null });
+  });
+
+  it("runs for the second account, heard while the first one's refresh was out", async () => {
+    const release = holdRefreshes();
+    const watermark = vi.spyOn(seenRecord, "watermark");
+    renderWithProviders(<SeenRecordSync />, { store: tabWithoutToken(A) });
+    await waitFor(() => expect(refreshed).toEqual([A]));
+    switchInAnotherTab(B);
+    await asksForAPage(watermark, B);
+    release();
+    await waitFor(async () => expect(await seenRecord.watermark(B)).not.toBeNull());
+    await settle();
+    expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" });
+    expect(await kept(A)).toEqual({ ids: [], watermark: null });
+  });
+
+  it("runs where the first refresh got no answer it can use and the second did", async () => {
+    const release = holdRefreshes();
+    unanswered = 1;
+    const watermark = vi.spyOn(seenRecord, "watermark");
+    renderWithProviders(<SeenRecordSync />, { store: tabWithoutToken(A) });
+    await asksForAPage(watermark, A);
+    release();
+    await waitFor(async () => expect(await seenRecord.watermark(A)).not.toBeNull());
+    expect(await kept(A)).toEqual({ ids: ["a1", "a2", "a3"], watermark: "2026-12-20T12:00:00.000Z" });
+  });
+
+  // A control: it ends with and without the second asking.
+  it("ends where no refresh is ever answered", async () => {
+    const release = holdRefreshes();
+    unanswered = Infinity;
+    const watermark = vi.spyOn(seenRecord, "watermark");
+    renderWithProviders(<SeenRecordSync />, { store: tabWithoutToken(A) });
+    await asksForAPage(watermark, A);
+    release();
+    await settle();
+    const asked = refreshed.length;
+    expect(asked).toBeLessThanOrEqual(2);
+    await settle();
+    expect(refreshed).toHaveLength(asked);
+    expect(paged).toEqual([]);
   });
 
   // A control: it holds with and without the binding.
