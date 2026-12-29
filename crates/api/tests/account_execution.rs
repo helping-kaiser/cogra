@@ -2745,7 +2745,10 @@ async fn the_cancel_command_refuses_as_the_holders_does(pool: PgPool) {
     let running = member(&rig, "running").await;
     claimed_by_cogra(&rig, running.id, PlatformCause::Rules).await;
     for (user, says) in [
-        (gone.id, "nothing changed: already deleted by its holder at "),
+        (
+            gone.id,
+            "nothing changed: already deleted by its holder at ",
+        ),
         (
             running.id,
             "nothing changed: already deleted by CoGra, cause rules at ",

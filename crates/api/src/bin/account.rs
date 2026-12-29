@@ -265,6 +265,12 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
 /// which is no error; a deletion that was carried out is past cancelling,
 /// which is one.
 async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
+    if let Some(deletion) = deletion::executed(pool, user).await? {
+        bail!(
+            "nothing changed: already deleted {}",
+            deletion_line(&deletion)
+        );
+    }
     if write_gate::standing_refusal(pool, user).await?.is_some() {
         bail!(
             "nothing changed: {}. While a freeze stands the holder cannot cancel the deletion, \
@@ -285,9 +291,6 @@ async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
         }
         println!("Its mailed link no longer works. The holder is not told by CoGra.");
         return Ok(());
-    }
-    if let Some(deletion) = deletion::executed(pool, user).await? {
-        bail!("nothing changed: already deleted {}", deletion_line(&deletion));
     }
     println!("unchanged: no deletion is pending");
     Ok(())
