@@ -15291,7 +15291,9 @@ notice on `Close` (`ReplySeal`, `state` = `bug-part-landed`). A web tab
 follows the browser's active account under an open form (`SignOutConfirm`).
 Backlog 445 to 447 are closed. (jakob 2026-12-29, answers 147.)
 
-- **Registry:** RECOUNT
+- **Registry:** nothing lost; 276 boards, 11096 board-paths, 2739 distinct
+  paths, 722 rule entries. Added: `loading`, `fault` and `fault.retry` under
+  `settingsBackup`.
 
 ## 14. The canvases
 
