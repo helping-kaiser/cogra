@@ -224,9 +224,16 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     // feed, whatever key stands there.
     const replaced = answer.kind !== "approvedMeanwhile" && (await held?.displaced()) === true;
     const ended = replaced || answer.kind === "attached" || answer.kind === "approvedMeanwhile";
-    if (ended ? !press.mine() : !press.still()) {
+    // The account can have gone and come back while this press was out, its
+    // dialog closed and another press begun over the same key. That one then
+    // gives the ending, once. With none begun an ending is still said, "there
+    // again when it returns" (SignOutConfirm.md:41), while a fault's line and
+    // Retry went with the dialog they stand in.
+    const current = pressing.current === press;
+    const another = pressing.current !== null && !current;
+    if (another || (ended ? !press.mine() : !current || !press.still())) {
       // A guest's or another account's by now: nothing of this answer is theirs.
-      if (pressing.current === press) {
+      if (current) {
         pressing.current = null;
         setInProgress(false);
       }
