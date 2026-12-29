@@ -26,7 +26,12 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
-import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
+import {
+  createBackupManager,
+  type BackupManager,
+  type BackupResult,
+  type PreparedBackup,
+} from "@/lib/identity/backup";
 import { createIdentityStore, identityStore, type IdentityStore, type SlotCustody } from "@/lib/identity/store";
 import { pressAs } from "@/lib/session/act-surface";
 import { guardAs } from "@/lib/session/as-owner";
@@ -69,6 +74,9 @@ function replaceLead(madeAt: string | null): string {
   const lead = "A new code replaces the old backup.";
   return madeAt === null ? lead : `${lead} Your current code was made on ${dateline(madeAt)}.`;
 }
+
+/** A leg that breaks is a failed one: it says that one's line and frees the press. */
+const broken = (cause: unknown): BackupResult => ({ kind: "failed", cause });
 
 /**
  * The notices this browser keeps of `account`, whichever account the store
@@ -224,7 +232,7 @@ function AccountBackup({
     const press = pressAs(session, guard, account);
     setBusy(true);
     setFault(null);
-    const result = await backup.enable();
+    const result = await backup.enable().catch(broken);
     // noSeed means custody moved under us; re-reading flips the mode.
     if (result.kind !== "prepared" && result.kind !== "refused") void readCustody();
     await given(result.kind === "prepared" ? press.mine : press.still, () => {
@@ -250,7 +258,7 @@ function AccountBackup({
     }
     const press = pressAs(session, guard, account);
     setBusy(true);
-    const result = await backup.rekey(current);
+    const result = await backup.rekey(current).catch(broken);
     await given(result.kind === "prepared" ? press.mine : press.still, () => {
       setBusy(false);
       switch (result.kind) {
