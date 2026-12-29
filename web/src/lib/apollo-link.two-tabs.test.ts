@@ -3,10 +3,10 @@
 // WHOSE TOKEN A QUERY GOES WITH. The session is storage every tab shares: another
 // tab's switch writes the active account at once, and this tab hears of it by a
 // `storage` event that comes later. In between it still holds the first
-// account's token while the store names the second. The server
-// answers as whoever the token names, so a query is not sent on the first one's
-// token then, and no such answer is kept. The app's own chain and guard, over a
-// stubbed wire.
+// account's token while the store names the second. The server answers
+// as whoever the token names, so a query is not sent on the first one's token
+// then, and no such answer is kept. The app's own chain and guard, over a stubbed
+// wire.
 
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { parse } from "graphql";
@@ -18,6 +18,7 @@ import { writeFromAnotherTab } from "@/test/another-tab";
 import { logIn, refreshExecutor } from "./api/auth-api";
 import { issueDeviceLock } from "./api/device-lock-api";
 import { fetchOutcome } from "./api/outcome";
+import { hostPublicKey } from "./api/writes-api";
 import { ASKED_AS_ACCOUNT, ASKED_AS_NOBODY, EXPLICIT_ACCESS_TOKEN } from "./apollo-link";
 import { createGuardedClient, guardOf } from "./session/browser-guard";
 import { PUBLIC_READ } from "./session/guard";
@@ -169,6 +170,15 @@ describe("a query in a tab that has not heard of another tab's switch", () => {
 
     expect(outcome.kind).toBe("failed");
     expect(sent.map(([operation]) => operation)).toEqual(["RefreshSession"]);
+  });
+
+  // A signing reads the host key inside itself, so it stops with its asker: a
+  // failed result, which the signer answers and keeps its material on.
+  it("refuses the host key a signing asks for, and sends nothing for it", async () => {
+    const { client } = tabOfA();
+    writeFromAnotherTab(B);
+    expect((await hostPublicKey(client)).kind).toBe("failed");
+    expect(sent).toEqual([]);
   });
 
   it("has its answer refused where the switch falls while it is out", async () => {
