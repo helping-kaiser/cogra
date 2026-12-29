@@ -151,6 +151,9 @@ const HEADINGS: Record<WizardState["step"], string> = {
 /** The query value a restore begun at the seal returns with (`restoreFromSeal`). */
 const RESUME = "resume";
 
+/** The signing one press has under way, as it stands now: null before one is prepared, or once one is retired. */
+type Begun = { attempt: SigningAttempt | null };
+
 export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
@@ -851,20 +854,57 @@ export function ComposeWizard({
     // away and came back, which the press alone cannot.
     const press = pressAs(tokens, guard, account);
     const hold = holdAccount();
+    const unmoved = () => press.mine() && hold.still();
+    // `state` is this press's render and never shows an attempt begun since.
+    const begun: Begun = { attempt: state.attempt };
     try {
-      await signAs(press, () => press.mine() && hold.still());
+      await signAs(press, unmoved, begun);
     } catch (cause) {
       // A step threw on this device (the key store refusing a write, say). An
       // attempt already begun is still in the state, so Retry asks it again.
       reportFault("post: signing", cause);
-      unsigned();
+      const { attempt } = begun;
+      const results = attempt === null ? null : await takenAnyway(press, attempt, unmoved);
+      if (attempt !== null && results !== null) await finish(press, attempt, results);
+      else unsigned();
     } finally {
       hold.release();
     }
   };
 
-  /** `unmoved`: the press's account is the active one, and was all along. */
-  const signAs = async (press: ActPress, unmoved: () => boolean) => {
+  /**
+   * What a signing that THREW comes to where every write of it is out: the
+   * signer clears its material after the server took the approval, and that
+   * clearing can throw too. Null wherever that is not known, and where the
+   * words changed since: the attempt is then not what stands here. It only
+   * reads, so nothing here can make a second post.
+   */
+  const takenAnyway = async (
+    press: ActPress,
+    attempt: SigningAttempt,
+    unmoved: () => boolean,
+  ): Promise<readonly WriteResult[] | null> => {
+    if (attempt.writes.length === 0 || attempt.intent !== intentOf(postRequestOf(state))) return null;
+    const results: WriteResult[] = [];
+    try {
+      for (const id of attempt.writes) {
+        if (!unmoved()) return null;
+        const read = await press.run(() => fetchStagedWrite(client, id, account ?? undefined));
+        const at = read.kind === "success" ? read.value?.state : undefined;
+        if (at !== "RELAYING" && at !== "LANDED") return null;
+        results.push({ kind: "done", id, state: at });
+      }
+    } catch {
+      return null;
+    }
+    return unmoved() ? results : null;
+  };
+
+  /**
+   * `unmoved`: the press's account is the active one, and was all along.
+   * `begun` is kept on the attempt this press has under way.
+   */
+  const signAs = async (press: ActPress, unmoved: () => boolean, begun: Begun) => {
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -937,6 +977,7 @@ export function ComposeWizard({
       if (!unmoved()) return unsigned();
       // Retired: nothing of it can land, and the fresh prepare below may run.
       draft = { ...state, attempt: null };
+      begun.attempt = null;
       setState((current) => ({ ...current, attempt: null }));
     }
 
@@ -969,6 +1010,7 @@ export function ComposeWizard({
     // The attempt rides the draft BEFORE anything is signed, so a reload in
     // the middle of the signing still asks this one again.
     draft = { ...draft, attempt };
+    begun.attempt = attempt;
     setState((current) => ({ ...current, attempt }));
     // Awaited, so the save has settled before the first pre-signature; a save
     // that fails does not hold the signing back.
