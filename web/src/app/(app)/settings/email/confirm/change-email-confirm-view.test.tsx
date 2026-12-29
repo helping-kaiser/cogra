@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_A_RETRY_LIMIT_LINE } from "@/lib/ui2/task-page";
 
 import { createTokenStore } from "@/lib/session/token-store";
+import { writeFromAnotherTab } from "@/test/another-tab";
 import { setsPageVisibility } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -576,5 +577,124 @@ describe("ChangeEmailConfirm", () => {
       await waitFor(() => expect(push).toHaveBeenCalledWith("/settings?done=email"));
       expect(replace).not.toHaveBeenCalled();
     });
+  });
+});
+
+// SignOutConfirm.md:39, :41, :73-81: an act belongs to the account that pressed
+// it. Another tab signs a second account in while a sending is out.
+describe("a sending on the change in flight belongs to the account that pressed", () => {
+  type Answer = {
+    data: Record<string, unknown> | null;
+    errors?: { message: string; extensions: { code: string } }[];
+  };
+  const B = "acct-2";
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+  const refreshes = () =>
+    gqlLink.mutation("RefreshSession", ({ variables }) => {
+      const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+      return HttpResponse.json({
+        data: {
+          refreshSession: {
+            __typename: "AuthPayload",
+            auth: {
+              __typename: "AuthSession",
+              accessToken: `fresh-${id}`,
+              refreshToken: `refresh-${id}`,
+              user: { __typename: "User", id },
+            },
+            userErrors: [],
+          },
+        },
+      });
+    });
+
+  const SENDINGS = [
+    {
+      name: "confirm",
+      operation: "ConfirmEmailChange",
+      data: {
+        confirmEmailChange: {
+          __typename: "ConfirmEmailChangePayload",
+          user: { __typename: "User", id: "u1", email: NEW, pendingEmailChange: null },
+          userErrors: [],
+        },
+      },
+      send: () => {
+        typeCode("123456");
+        press();
+      },
+    },
+    {
+      name: "resend",
+      operation: "ResendEmailChange",
+      data: {
+        resendEmailChange: {
+          __typename: "ResendEmailChangePayload",
+          pendingEmailChange: pending({ linkConfirmed: true }),
+          userErrors: [],
+        },
+      },
+      send: () => fireEvent.click(screen.getByTestId("changeEmail.pair.resend")),
+    },
+    {
+      name: "cancel",
+      operation: "CancelEmailChange",
+      data: {
+        cancelEmailChange: {
+          __typename: "CancelEmailChangePayload",
+          user: { __typename: "User", id: "u1", email: OLD, pendingEmailChange: null },
+          userErrors: [],
+        },
+      },
+      send: () => fireEvent.click(screen.getByTestId("changeEmail.cancel")),
+    },
+  ];
+
+  /** Sends once; B signs in while it is out, and `refuse` turns its token down. */
+  async function pressedAsBSignsIn({ operation, data, send }: (typeof SENDINGS)[number], refuse: boolean) {
+    const sent = { count: 0 };
+    server.use(
+      refreshes(),
+      gqlLink.mutation(operation, () => {
+        sent.count += 1;
+        if (sent.count === 1) {
+          writeFromAnotherTab(B);
+          if (refuse) {
+            return HttpResponse.json<Answer>({
+              data: null,
+              errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }],
+            });
+          }
+        }
+        return HttpResponse.json<Answer>({ data });
+      }),
+    );
+    const store = createTokenStore();
+    store.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
+    renderWithProviders(<ChangeEmailConfirmView />, { store });
+    await screen.findByTestId("changeEmail.code.input");
+    send();
+    await waitFor(() => expect(sent.count).toBeGreaterThan(0));
+    await settle();
+    expect(store.activeAccountId()).toBe(B);
+    return sent;
+  }
+
+  it.each(SENDINGS)("$name: a refused token is never asked again as the next account", async (sending) => {
+    const sent = await pressedAsBSignsIn(sending, true);
+    expect(sent.count).toBe(1);
+    expect(screen.queryByTestId("commit-fault")).not.toBeInTheDocument();
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each(SENDINGS)("$name: a success arriving under the next account is neither said nor acted on", async (sending) => {
+    await pressedAsBSignsIn(sending, false);
+    expect(screen.getByTestId("change-email-snackbar-region")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("changeEmail.pair.linkSide")).toHaveTextContent(`${NEW} — still waiting`);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
