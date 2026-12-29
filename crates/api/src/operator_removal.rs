@@ -199,6 +199,7 @@ pub async fn executor_loop<B: L1Boundary>(
     areas: MediaAreas,
     interval_secs: u64,
 ) {
+    tracing::info!(interval_secs, "executor of CoGra's removals active");
     let overdue_after = overdue_after(interval_secs);
     let mut ticker = tokio::time::interval(Duration::from_secs(interval_secs));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
