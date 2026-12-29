@@ -627,6 +627,17 @@ describe("SealStep", () => {
       expect(onSheet).not.toHaveBeenCalled();
     });
 
+    // NetworkError.md:11: a commit still working leaves "nothing free to change".
+    it("refuses the facts' actions from the press itself, before the label swaps", () => {
+      const { onSheet } = renderStep({}, "none", true, 0.1, false, { signing: true });
+      for (const id of ["wizard-open-license", "wizard-open-stance", "wizard-open-sensitive"]) {
+        const action = screen.getByTestId(id);
+        expect(action).not.toBeDisabled();
+        fireEvent.click(action);
+      }
+      expect(onSheet).not.toHaveBeenCalled();
+    });
+
     // SealSigningSlow: the subline under the total, in the olive, as a status.
     it("says the network is slow past 5s, in the subline's place", () => {
       renderStep({}, "none", true, 0.1, false, { signing: true, swapped: true, slow: true });

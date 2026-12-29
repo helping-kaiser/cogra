@@ -781,12 +781,13 @@ describe("what the composer asks of itself goes out as the account it opened for
   });
 
   /** Answers the default license of whoever asks, or nothing, and says as whom it was asked. */
-  function defaultLicense(answers = true) {
+  function defaultLicense(answers = true, hold = Promise.resolve()) {
     const askedAs: (string | null)[] = [];
     server.use(
-      gqlLink.query("DefaultLicense", ({ request }) => {
+      gqlLink.query("DefaultLicense", async ({ request }) => {
         const as = accountOf(request);
         askedAs.push(as);
+        await hold;
         if (!answers) return HttpResponse.error();
         return HttpResponse.json({
           data: {
@@ -839,6 +840,35 @@ describe("what the composer asks of itself goes out as the account it opened for
     await waitFor(() => expect(row).not.toHaveTextContent("Public domain"));
     await settle(250);
     expect(askedAs).toEqual([A]);
+  }, 10_000);
+
+  it("the default license asked for again, landing while a press waits for the key, is not signed", async () => {
+    const out = gate();
+    const key = gate();
+    const askedAs = defaultLicense(true, out.passed);
+    const licenses: unknown[] = [];
+    prepares();
+    server.use(
+      // Only looks: the handler of `prepares` answers.
+      gqlLink.mutation("PreparePost", ({ variables }) => {
+        licenses.push((variables.input as { license: unknown }).license);
+      }),
+    );
+    firstRefreshLost();
+    const base = fakeIdentityStore({ keyOnDevice: true });
+    await openWizard({
+      loading: true,
+      identity: { ...base, actorKey: async () => (await key.passed, base.actorKey()) },
+    });
+    const row = await licenseRow();
+    expect(row).toHaveTextContent("Public domain");
+    press("wizard-sign");
+    await waitFor(() => expect(askedAs).toEqual([A]), { timeout: 5000 });
+    await out.open();
+    await settle();
+    await key.open();
+    await waitFor(() => expect(licenses).toHaveLength(1));
+    expect(licenses).toEqual([{ attribution: 0, provenance: 0 }]);
   }, 10_000);
 
   it("the default license asked for again never goes as the next account", async () => {

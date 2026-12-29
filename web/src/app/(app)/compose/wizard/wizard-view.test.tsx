@@ -3016,6 +3016,309 @@ describe("a press before the key read answers", () => {
   });
 });
 
+// A press that waits, for the uploads or for the key read, signs later what the
+// seal showed as it was pressed: "still working … with nothing free to change"
+// (NetworkError.md:11), and nobody is asked for a second press
+// (ComposeSealUploading.md:19).
+describe("a press that waits signs what the seal showed", () => {
+  const WAITS = ["for the uploads", "for the key"] as const;
+  type Wait = (typeof WAITS)[number] | "for nothing";
+  type Sent = {
+    title: string | null;
+    license: { attribution: number; provenance: number };
+    pDirected: number;
+    sensitive: boolean;
+  };
+
+  const PUBLIC = { attribution: 0, provenance: 0 };
+  const CREDIT = { attribution: 1, provenance: 0 };
+  const NEXT = byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next");
+  const TITLE = byNode("composeDetails.title.input");
+  const pause = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  function gate() {
+    let open: () => void = () => {};
+    const passed = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { passed, open };
+  }
+
+  /** The account's default license, credit always, answered when the test says so. */
+  function lateDefault() {
+    const out = gate();
+    server.use(
+      gqlLink.query("DefaultLicense", async () => {
+        await out.passed;
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u1",
+              preferences: {
+                __typename: "UserPreferences",
+                defaultLicense: { __typename: "License", ...CREDIT },
+              },
+            },
+          },
+        });
+      }),
+    );
+    return async () => {
+      out.open();
+      await pause(100);
+    };
+  }
+
+  /** A composer whose press will wait, every post it asks to prepare, and the end of the wait. */
+  function open(
+    wait: Wait,
+    {
+      signer = fakeWriteSigner(),
+      drafts = fakeDrafts(),
+      refused = false,
+    }: { signer?: ReturnType<typeof fakeWriteSigner>; drafts?: ComposeDraftStore; refused?: boolean } = {},
+  ) {
+    const out = gate();
+    const sent: Sent[] = [];
+    server.use(
+      gqlLink.mutation("UploadMedia", async () => {
+        await out.passed;
+        return HttpResponse.json({
+          data: {
+            uploadMedia: {
+              __typename: "UploadMediaPayload",
+              media: refused ? null : echoedMedia("m-held"),
+              userErrors: refused
+                ? [{ __typename: "UserError", message: "no", code: "BAD_INPUT", field: null }]
+                : [],
+            },
+          },
+        });
+      }),
+      gqlLink.mutation("PreparePost", ({ variables }) => {
+        sent.push(variables.input as Sent);
+        return HttpResponse.json({
+          data: {
+            preparePost: {
+              __typename: "PrepareContentPayload",
+              node: "post-1",
+              writes: [
+                { __typename: "PreparedWrite", id: "w1", family: "PUBLISH", canonicalProposal: "AA==", gcAfterEpochs: 3 },
+              ],
+              userErrors: [],
+            },
+          },
+        });
+      }),
+    );
+    const base = fakeIdentityStore({ keyOnDevice: true });
+    renderWithProviders(
+      <ComposeWizard
+        store={wait === "for the key" ? { ...base, actorKey: async () => (await out.passed, base.actorKey()) } : base}
+        drafts={drafts}
+        seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      />,
+      { store: signedInStore(), writeSigner: signer },
+    );
+    return { sent, end: out.open };
+  }
+
+  async function toSeal(wait: Wait) {
+    if (wait === "for the uploads") {
+      await pick(["one.jpg"]);
+      fireEvent.click(await screen.findByTestId(NEXT));
+    } else {
+      fireEvent.click(await screen.findByTestId("wizard-to-words"));
+      fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Low tide." } });
+    }
+    fireEvent.click(screen.getByTestId(NEXT));
+    await screen.findByTestId(TITLE);
+    fireEvent.click(screen.getByTestId(NEXT));
+    await screen.findByTestId("wizard-sign");
+    // What a press waits on before it can wait: the bytes on their way.
+    if (wait === "for the uploads") expect(screen.getByTestId("wizard-seal-blocked")).toHaveTextContent(/^Uploading 0 of 1/);
+  }
+
+  const tap = (id: string) => fireEvent.click(screen.getByTestId(id));
+  const row = () => screen.getByTestId("wizard-open-license").parentElement!;
+  /** A closed sheet stays in the page; only an open one takes a reader's press. */
+  const standsOpen = (id: string) => screen.getByTestId(id).hasAttribute("open");
+
+  describe("the account's default license", () => {
+    it.each(WAITS)("landing while the press waits %s changes nothing the press signs", async (wait) => {
+      const landDefault = lateDefault();
+      const { sent, end } = open(wait);
+      await toSeal(wait);
+      expect(row()).toHaveTextContent("Public domain");
+      tap("wizard-sign");
+      await landDefault();
+      end();
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0].license).toEqual(PUBLIC);
+    });
+
+    it.each(["while it signs", "once its fault line stands"])(
+      "landing %s leaves Retry asking the same signing",
+      async (when) => {
+        const landDefault = lateDefault();
+        const signing = gate();
+        const signAgain = vi.fn(
+          async (ids: readonly string[]): Promise<WriteResult[]> =>
+            ids.map((id) => ({ kind: "done", id, state: "RELAYING" })),
+        );
+        const signer = fakeWriteSigner({
+          sign: vi.fn(async (): Promise<WriteResult[]> => {
+            await signing.passed;
+            return [{ kind: "failed", id: "w1", cause: new Error("no answer") }];
+          }),
+          signAgain,
+        });
+        const { sent } = open("for nothing", { signer });
+        await toSeal("for nothing");
+        // The key read has answered: this press waits on nothing but its signing.
+        await pause(50);
+        tap("wizard-sign");
+        await waitFor(() => expect(signer.sign).toHaveBeenCalledOnce());
+        if (when === "while it signs") await landDefault();
+        signing.open();
+        await screen.findByTestId("wizard-retry");
+        if (when !== "while it signs") await landDefault();
+        expect(row()).toHaveTextContent("Public domain");
+        tap("wizard-retry");
+        await waitFor(() => expect(signAgain).toHaveBeenCalledOnce());
+        expect(sent).toHaveLength(1);
+      },
+    );
+
+    it("leaves public domain standing where the reader chose it in the sheet", async () => {
+      const landDefault = lateDefault();
+      const { sent } = open("for nothing");
+      await toSeal("for nothing");
+      tap("wizard-open-license");
+      expect(standsOpen("wizard-license-sheet")).toBe(true);
+      tap("wizard-license-done");
+      await landDefault();
+      expect(row()).toHaveTextContent("Public domain");
+      tap("wizard-sign");
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0].license).toEqual(PUBLIC);
+    });
+
+    it("CONTROL: landing before the seal is seen, it seeds the post and is signed", async () => {
+      const landDefault = lateDefault();
+      const { sent } = open("for nothing");
+      await landDefault();
+      await toSeal("for nothing");
+      expect(row()).toHaveTextContent("Credit always");
+      tap("wizard-sign");
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0].license).toEqual(CREDIT);
+    });
+
+    it("CONTROL: a sheet opened and dismissed is no choice, and the default still seeds the post", async () => {
+      const landDefault = lateDefault();
+      open("for nothing");
+      await toSeal("for nothing");
+      tap("wizard-open-license");
+      fireEvent(screen.getByTestId("wizard-license-sheet"), new Event("close"));
+      await landDefault();
+      expect(row()).toHaveTextContent("Credit always");
+    });
+
+    it("CONTROL: a draft taken up in public domain keeps it", async () => {
+      const landDefault = lateDefault();
+      open("for nothing", {
+        drafts: fakeDrafts({ ...emptyWizard(), mode: "words", words: "Kept words.", step: "seal" }),
+      });
+      fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+      await screen.findByTestId("wizard-sign");
+      await landDefault();
+      expect(row()).toHaveTextContent("Public domain");
+    });
+  });
+
+  // Each fact's own action, pressed as the press begins to wait: where its
+  // sheet opens, the reader changes the fact in it.
+  const FACTS: readonly (readonly [string, () => void])[] = [
+    [
+      "Change",
+      () => {
+        tap("wizard-open-license");
+        if (!standsOpen("wizard-license-sheet")) return;
+        tap("wizard-license-attribution-1");
+        tap("wizard-license-done");
+      },
+    ],
+    [
+      "Adjust",
+      () => {
+        tap("wizard-open-stance");
+        if (!standsOpen("wizard-stance-pad")) return;
+        fireEvent.keyDown(screen.getByTestId("wizard-stance-field-strip"), { key: "ArrowRight" });
+        tap("wizard-stance-set");
+      },
+    ],
+    [
+      "Mark",
+      () => {
+        tap("wizard-open-sensitive");
+        if (!standsOpen("wizard-sensitive-sheet")) return;
+        tap("wizard-sensitive-done");
+      },
+    ],
+  ];
+
+  it.each(WAITS.flatMap((wait) => FACTS.map(([name, change]) => [wait, name, change] as const)))(
+    "a press waiting %s is not signed with what %s set after it",
+    async (wait, _name, change) => {
+      const { sent, end } = open(wait);
+      await toSeal(wait);
+      tap("wizard-sign");
+      change();
+      end();
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({ license: PUBLIC, pDirected: DEFAULT_P_DIRECTED, sensitive: false });
+    },
+  );
+
+  // ComposeSeal.md:67, :69: the details stage comes back only where Sign and
+  // publish was not pressed.
+  const WAYS_BACK: readonly (readonly [string, () => void])[] = [
+    ["the header arrow", () => fireEvent.click(screen.getByRole("button", { name: "Back a step" }))],
+    ["Back", () => tap("wizard-back")],
+  ];
+
+  it.each(WAITS.flatMap((wait) => WAYS_BACK.map(([name, back]) => [wait, name, back] as const)))(
+    "a press waiting %s is not signed with what was typed after %s",
+    async (wait, _name, back) => {
+      const { sent, end } = open(wait);
+      await toSeal(wait);
+      tap("wizard-sign");
+      back();
+      const title = screen.queryByTestId(TITLE);
+      if (title !== null) fireEvent.change(title, { target: { value: "Another title" } });
+      end();
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0].title).toBeNull();
+    },
+  );
+
+  it("CONTROL: once a failed upload drops the press, the facts and Back answer again", async () => {
+    const { sent, end } = open("for the uploads", { refused: true });
+    await toSeal("for the uploads");
+    tap("wizard-sign");
+    end();
+    await waitFor(() => expect(screen.getByTestId("wizard-seal-blocked")).toHaveTextContent("One picture didn't upload."));
+    tap("wizard-open-license");
+    expect(standsOpen("wizard-license-sheet")).toBe(true);
+    tap("wizard-license-done");
+    tap("wizard-back");
+    expect(await screen.findByTestId(TITLE)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+  });
+});
+
 // The composer opens on what the device kept. A read of it that rejects says
 // nothing of the draft: it is asked once more, and nothing is opened over it.
 describe("a draft store that refuses the opening read", () => {
