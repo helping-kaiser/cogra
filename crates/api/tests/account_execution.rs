@@ -2671,7 +2671,10 @@ async fn the_cancel_command_ends_a_pending_deletion(pool: PgPool) {
     assert!(!said.contains("sol_brine"), "{said}");
     assert_eq!(standing_state(&rig, sol.id).await, before);
 
-    let its = format!("the deletion its holder confirmed, due {}", due.to_rfc3339());
+    let its = format!(
+        "the deletion its holder confirmed, due {}",
+        due.to_rfc3339()
+    );
     let asks = format!(
         "Type the account's full handle to cancel the deletion of sol_brine ({id}), within 5 \
          minutes:"
@@ -2879,7 +2882,10 @@ async fn the_cancel_command_asks_again_after_the_answer(pool: PgPool) {
     let hold = freeze_with(&rig, held.id, freeze::Act::Hold);
     let (succeeded, said) = cancel_after(&rig, &held, "held", hold).await;
     assert!(!succeeded, "{said}");
-    assert!(said.contains("nothing changed: legal hold since "), "{said}");
+    assert!(
+        said.contains("nothing changed: legal hold since "),
+        "{said}"
+    );
 
     let due = member(&rig, "due").await;
     confirmed(&rig, &due.token, &due.email, false).await;
@@ -2960,7 +2966,10 @@ async fn a_hold_first_refuses_the_operators_cancel(pool: PgPool) {
     let (succeeded, said) = cancel_after(&rig, &sol, "sol", holds).await;
     writer.expect("started").await.expect("joins");
     assert!(!succeeded, "{said}");
-    assert!(said.contains("nothing changed: legal hold since "), "{said}");
+    assert!(
+        said.contains("nothing changed: legal hold since "),
+        "{said}"
+    );
     let pending = "SELECT COUNT(*) FROM auth_account_deletions
                    WHERE user_id = $1 AND cancelled_at IS NULL";
     assert_eq!(count(&rig, pending, sol.id).await, 1);

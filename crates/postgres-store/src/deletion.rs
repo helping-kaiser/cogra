@@ -262,7 +262,9 @@ pub enum OperatorCancel {
     /// Either freeze refuses the holder's own cancel, and this one too.
     Frozen(Freeze),
     /// The deletion the holder confirmed, and its day.
-    Confirmed { due: Timestamp },
+    Confirmed {
+        due: Timestamp,
+    },
     /// The deletion the holder requested and had not confirmed.
     Requested,
     NothingPending,
