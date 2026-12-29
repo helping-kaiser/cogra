@@ -387,7 +387,11 @@ describe("ChangePassword", () => {
 // it. Another tab signs a second account in while this one has not heard.
 describe("ChangePassword under another account", () => {
   const B = "acct-2";
-  const REFUSED = { data: null, errors: [{ message: "x", extensions: { code: "UNAUTHENTICATED" } }] };
+  const refused = () =>
+    HttpResponse.json<{ data: null; errors: { message: string; extensions: { code: string } }[] }>({
+      data: null,
+      errors: [{ message: "x", extensions: { code: "UNAUTHENTICATED" } }],
+    });
 
   /** A refresh answers with whatever session is stored, as the server does. */
   const refreshes = () =>
@@ -410,7 +414,9 @@ describe("ChangePassword under another account", () => {
     });
 
   const changed = (body: Record<string, unknown>) =>
-    HttpResponse.json({ data: { changePassword: { __typename: "ChangePasswordPayload", ...body } } });
+    HttpResponse.json<{ data: Record<string, unknown> }>({
+      data: { changePassword: { __typename: "ChangePasswordPayload", ...body } },
+    });
   const WRONG = {
     ok: null,
     userErrors: [{ __typename: "UserError", message: "x", code: "INVALID_CREDENTIALS", field: ["currentPassword"] }],
@@ -441,7 +447,7 @@ describe("ChangePassword under another account", () => {
         if (calls > 1) return changed(WRONG);
         await delay(400);
         writeFromAnotherTab(B);
-        return HttpResponse.json(REFUSED);
+        return refused();
       }),
     );
     renderPage();
