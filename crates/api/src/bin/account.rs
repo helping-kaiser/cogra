@@ -265,23 +265,11 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
 /// which is no error; a deletion that was carried out is past cancelling,
 /// which is one.
 async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
-    if let Some(deletion) = deletion::executed(pool, user).await? {
-        bail!(
-            "nothing changed: already deleted {}",
-            deletion_line(&deletion)
-        );
-    }
-    if write_gate::standing_refusal(pool, user).await?.is_some() {
-        bail!(
-            "nothing changed: {}. While a freeze stands the holder cannot cancel the deletion, \
-             and neither can this command",
-            since(freeze::standing(pool, user).await?)
-        );
-    }
+    let frozen = write_gate::standing_refusal(pool, user).await?.is_some();
     let due = store::confirmed_account_deletion(pool, user)
         .await?
         .and_then(|d| d.scheduled_for);
-    if store::cancel_account_deletion(pool, user).await? {
+    if !frozen && store::cancel_account_deletion(pool, user).await? {
         match due {
             Some(at) => println!(
                 "cancelled: the deletion its holder confirmed, due {}",
@@ -291,6 +279,21 @@ async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
         }
         println!("Its mailed link no longer works. The holder is not told by CoGra.");
         return Ok(());
+    }
+    // Asked last, so a deletion the server claimed meanwhile is seen, and
+    // before the freeze, which an account CoGra deleted keeps for a while.
+    if let Some(deletion) = deletion::executed(pool, user).await? {
+        bail!(
+            "nothing changed: already deleted {}",
+            deletion_line(&deletion)
+        );
+    }
+    if frozen {
+        bail!(
+            "nothing changed: {}. While a freeze stands the holder cannot cancel the deletion, \
+             and neither can this command",
+            since(freeze::standing(pool, user).await?)
+        );
     }
     println!("unchanged: no deletion is pending");
     Ok(())
