@@ -11,6 +11,7 @@
 #   /etc/systemd/system/cogra-INSTANCE-*      the timers and the alert hook
 #   /usr/local/libexec/cogra/INSTANCE/       the operator scripts and the mounted helpers
 #   DATA_ROOT/cogra/                     the data directories, owned by the account's ids
+#   DATA_ROOT/backups/                   the backup store, root's alone
 # Nothing outside paths that carry INSTANCE is written, except the shared
 # journald cap, so installing staging never changes a file prod runs from.
 # It never overwrites an env file that exists (those hold the instance's
@@ -152,6 +153,11 @@ install -d -m 0700 "$DATA_ROOT/cogra/state"
 # What the proxy serves under /downloads (download.sh). Root's, not the
 # account's: the proxy reads it and nothing in a container can change it.
 install -d -m 0755 "$DATA_ROOT/cogra/downloads"
+# The backup store (lib.sh BACKUP_STORE), beside cogra/: root's outside, and
+# inside the id restic's container runs as. A folder found too open is
+# closed; what is in it is not touched.
+install -d -m 0700 -o root -g root "$DATA_ROOT/backups"
+install -d -m 0700 -o "$sub_start" -g "$gsub_start" "$DATA_ROOT/backups/restic"
 
 # 4. The Quadlet units, rendered into a directory the generator does not
 #    read and then swapped in whole, so a daemon-reload at any moment sees

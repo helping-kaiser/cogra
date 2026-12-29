@@ -21,7 +21,7 @@ free=$((100 - used))
 log "data filesystem ($DATA_ROOT): $free% free"
 if [ "$free" -lt "$DISK_MIN_FREE_PERCENT" ]; then
   "$COGRA_LIB/alert.sh" --once disk-free 6 "CoGra $COGRA_INSTANCE disk low on $(hostname)" \
-    "$DATA_ROOT has $free% free (alarm below $DISK_MIN_FREE_PERCENT%). Check: df -h $DATA_ROOT; du -sh $COGRA_DATA/*."
+    "$DATA_ROOT has $free% free (alarm below $DISK_MIN_FREE_PERCENT%). Check: df -h $DATA_ROOT; du -sh $COGRA_DATA/* $BACKUP_STORE."
 fi
 
 # The live store's whole directory: its data blocks (the objects, split

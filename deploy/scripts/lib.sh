@@ -42,6 +42,10 @@ load_env instance.env
 COGRA_DATA=$DATA_ROOT/cogra
 COGRA_STATE=$COGRA_DATA/state
 BACKUP_STAGING=$COGRA_DATA/backup
+# The instance's backup store on the server (deployment.md "The store").
+# Beside cogra/, not in it: no container mounts it but restic's, and
+# nothing that replaces the instance's data can reach it.
+BACKUP_STORE=$DATA_ROOT/backups/restic
 # The alerting scripts' own state (repeat stamps, journal cursors) lives on
 # the root filesystem, so an alert about a missing data filesystem can
 # still be sent.
@@ -191,6 +195,22 @@ backup_configured() {
     [ -n "${RESTIC_REPOSITORY:-}" ]
   ) || return 1
   podman secret exists "$P-restic-password"
+}
+
+# Refuses to write to a store on the server that is gone, or that anyone but
+# root and restic's own id could open. Any other repository passes.
+require_store() {
+  load_env backup.env
+  [ "${RESTIC_REPOSITORY%/}" = "$BACKUP_STORE" ] || return 0
+  local entry dir want owner mode kind
+  for entry in "${BACKUP_STORE%/*} 0" "$BACKUP_STORE $MAPPED_UID"; do
+    read -r dir want <<<"$entry"
+    read -r owner mode kind <<<"$(stat -c '%u %a %F' "$dir" 2>/dev/null)"
+    [ "$kind" = directory ] \
+      || die "the backup store's folder $dir is not there. If it held backups, find it first; install.sh makes an empty one"
+    { [ "$owner" = "$want" ] && [ $((8#$mode & 077)) -eq 0 ]; } \
+      || die "the backup store's folder $dir belongs to uid $owner with mode $mode, not to uid $want with mode 700: find out who changed it, then install.sh sets it right"
+  done
 }
 
 # restic, from its pinned image, under the instance's id map and slice. The

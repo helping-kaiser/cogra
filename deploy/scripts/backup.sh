@@ -1,7 +1,7 @@
 #!/bin/bash
 # backup.sh [--tag TAG]: one backup pair of this instance: the database,
-# then the media, into its off-box restic repository (deployment.md
-# "Backups").
+# then the media, into its restic repository (deployment.md "Backups"): the
+# store on the server itself, unless backup.env names another.
 #
 # THE ORDER IS THE PAIRING. Objects are written before the row that points
 # at them (architecture.md "Infrastructure"), so a dump taken FIRST only
@@ -33,6 +33,7 @@ while [ $# -gt 0 ]; do
 done
 
 backup_configured || die "no backup target is configured for $COGRA_INSTANCE: set RESTIC_REPOSITORY in $COGRA_ETC/backup.env and create the secret with secret.sh restic-password"
+require_store
 if [ "$init" = yes ]; then
   # Once per repository, before the first pair.
   timed "restic init" restic_run -- init
@@ -75,7 +76,7 @@ timed "live bucket mirror" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$BACKUP_STA
 timed "carried bucket mirror" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$BACKUP_STAGING/media" pull "$net" cogra-media
 timed "held bucket mirror" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$BACKUP_STAGING/held" pull "$net" cogra-media-held
 
-# 3. Off the box, encrypted, tagged with the deployed revision: the pair's
+# 3. Into the repository, encrypted, tagged with the deployed revision: the pair's
 #    stamp, as the dev ritual stamps a dump with its commit. The staging
 #    directory is /backup inside the restic container.
 snapshot_file=$(mktemp)

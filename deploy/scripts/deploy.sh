@@ -114,6 +114,9 @@ elif [ "$no_backup" = yes ]; then
   log "WARNING: a backup target exists, and --no-backup skips the pre-deploy pair anyway."
 fi
 
+# Before anything stops, not when the pair is taken.
+[ "$backup" = no ] || require_store
+
 previous=$(revision_of "$(deployed_image api)" || true)
 log "deploying $hash (previous: ${previous:-none}, rollback: $rollback, backup: $backup)"
 
