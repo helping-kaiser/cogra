@@ -35,3 +35,5 @@ ALWAYS postDetail.card.citedBy counts every post and comment that cites the post
 WHEN the rows do not arrive -> postDetail.citedBySheet.fault stands in the rows' place under the title, reading Can't reach the server — citations can't load right now. over postDetail.citedBySheet.fault.retry, outlined, from every door that opens the sheet, a comment's too, AND NEVER the sheet changes height (jakob 2026-12-28, answers 142, X10)
 
 WHEN tap postDetail.citedBySheet.fault.retry -> the rows are read again AND postDetail.citedBySheet.loading, Loading…, stands in the fault's place once the read is 200ms late
+
+WHEN the rows have not arrived 200ms after the sheet opened -> postDetail.citedBySheet.loading, Loading…, stands in the rows' place, on the first read as after postDetail.citedBySheet.fault.retry AND NEVER a skeleton row or a spinner appears (round 90, by the form of RefsSheet.md)

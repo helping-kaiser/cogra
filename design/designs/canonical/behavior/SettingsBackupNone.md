@@ -31,3 +31,5 @@ ALWAYS settingsBackup.notice reads This account can't sign anymore over Its only
 WHEN tap the notice's ? GIVEN the key is not on this device and the account has no backup -> the Your key dialog opens over the screen
 
 ALWAYS the header back arrow is the make-a-code screen's one way out GIVEN the key is not on this device
+
+ALWAYS settingsBackup.notice reads Your key isn't on this browser on the web and Your key isn't in this app in the app, over the same sentences, GIVEN the key is not on this device and the account has no backup (round 90, by the form of KeyElsewhereNoBackup.md)

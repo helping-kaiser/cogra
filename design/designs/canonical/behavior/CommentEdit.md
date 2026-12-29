@@ -160,7 +160,7 @@ WHEN tap Discard the edit under the notice This shouldn't have happened -> the d
 
 ALWAYS one edit of a comment is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
 
-WHEN the edit opens GIVEN the last edit of this comment has not landed -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
+WHEN the edit opens GIVEN the last edit of this comment has not settled -> Sign the edit stays visible and inert AND commentEdit.settling.line reads Your last change is still settling. in the quiet voice, in the place the footer's Nothing to sign yet takes AND NEVER anything is signed AND NEVER the bug notice answers
 
 WHEN the edit opens GIVEN the comment itself has not landed since it was signed -> the edit holds as when its last edit has not landed, commentEdit.settling.line in the same place AND Sign the edit stays visible and inert AND NEVER anything is signed AND NEVER the bug notice answers
 
@@ -245,3 +245,5 @@ ALWAYS the notice This shouldn't have happened reads That's a fault on our side,
 ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)
 
 ALWAYS commentEdit.elsewhere.line stands in the footer's place, and no count and no fault line beside it, GIVEN the edit was opened somewhere else
+
+WHEN the server refuses a tag staged in a comment's edit for its name or for the cap on tags -> the notice This shouldn't have happened takes the place of Sign the edit, the picker never letting such a tag be staged AND NEVER a name line, a cap line or the server's own words stand under the tags (round 90, by the form of ComposeSeal.md)

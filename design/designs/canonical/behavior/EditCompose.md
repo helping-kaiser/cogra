@@ -229,3 +229,5 @@ WHEN the landed part settles GIVEN a changed edit held for it -> postEdit.settli
 ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the edit landed (jakob 2026-12-28, G)
 
 ALWAYS the key notice's no-backup sentence reads This account has no backup, so the key can't be brought here yet. Make a recovery code on the device that holds it, then restore it here. and never says Until then, anything you sign waits as pending. GIVEN the account has no backup (jakob 2026-12-28, answers 142, E)
+
+WHEN the server refuses a tag staged in a post's edit for its name or for the cap on tags -> the notice This shouldn't have happened takes the place of Sign the edit, the picker never letting such a tag be staged AND NEVER a name line, a cap line or the server's own words stand under the tags (round 90, by the form of ComposeSeal.md)

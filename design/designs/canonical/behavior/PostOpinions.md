@@ -27,3 +27,5 @@ ALWAYS postDetail.opinionsSheet.empty alone reads No opinions yet GIVEN the shee
 WHEN the rows do not arrive -> postDetail.opinionsSheet.fault stands in the rows' place under the title, reading Can't reach the server — opinions can't load right now. over postDetail.opinionsSheet.fault.retry, outlined, from every door that opens the sheet, a comment's too, AND NEVER the sheet changes height (jakob 2026-12-28, answers 142, X10)
 
 WHEN tap postDetail.opinionsSheet.fault.retry -> the rows are read again AND postDetail.opinionsSheet.loading, Loading…, stands in the fault's place once the read is 200ms late
+
+WHEN the rows have not arrived 200ms after the sheet opened -> postDetail.opinionsSheet.loading, Loading…, stands in the rows' place, on the first read as after postDetail.opinionsSheet.fault.retry AND NEVER a skeleton row or a spinner appears (round 90, by the form of RefsSheet.md)
