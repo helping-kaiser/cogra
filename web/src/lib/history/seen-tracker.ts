@@ -60,6 +60,12 @@
 // rate-limiter row). With no session there is no seen-list, so nothing is
 // tracked at all (packet F6).
 //
+// AS WHOM IT IS SENT: as the account whose queue the batch was taken from, or
+// not at all (`sendAsOwner`). Another tab can change the browser's account, and
+// a list leaving on that change flushes with no token in hand: the refresh it
+// waits on would answer for the next account. A batch that cannot go as its
+// owner stays queued, and is forgotten once the queue changes hands.
+//
 // WHY LAYOUT EFFECTS (web law L14): every listener here writes MODULE memory
 // — the one queue the whole session shares — from scroller and observer
 // callbacks. A passive effect subscribes after paint, so a scroll or an
@@ -68,11 +74,15 @@
 // before the paint, closing the gap.
 
 import { useRef, type RefObject } from "react";
+import type { ApolloClient } from "@apollo/client";
 import { useApolloClient } from "@apollo/client/react";
 
 import { markSeen } from "@/lib/api/history-api";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { guardAs } from "@/lib/session/as-owner";
+import type { AuthGuard } from "@/lib/session/guard";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import type { TokenStore } from "@/lib/session/token-store";
 import { useMeasureEffect } from "@/lib/ui/measure-effect";
 import { scrollElementOf } from "@/lib/ui/scroll-host";
 import {
@@ -96,6 +106,16 @@ export const SCROLL_IDLE_MS = 600;
 
 /** The attribute a list item carries to be tracked: its own node id. */
 export const SEEN_ATTRIBUTE = "data-seen-id";
+
+/** Sends each batch of `queue` as the account it was taken from, or not at all. */
+function sendAsOwner(client: ApolloClient, guard: AuthGuard, store: TokenStore, queue: SeenQueue): SendSeen {
+  return async (batch) => {
+    // Read before anything is waited for: the queue can change hands meanwhile.
+    const owner = queue.owner;
+    if (owner === null) return "retry";
+    return seenAnswerOf(await guardAs(guard, owner, store).run(() => markSeen(client, batch)));
+  };
+}
 
 /**
  * Track a list's cards: every descendant of `list` carrying
@@ -127,14 +147,15 @@ export function useSeenTracker({
 }): void {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const store = useTokenStore();
   const account = useActiveAccountId();
 
   // The send, current at every checkpoint without re-subscribing anything.
   const send = useRef<SendSeen>(async () => "retry");
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   useMeasureEffect(() => {
-    send.current = async (batch) => seenAnswerOf(await guard.run(() => markSeen(client, batch)));
-  }, [client, guard]);
+    send.current = sendAsOwner(client, guard, store, queue);
+  }, [client, guard, store, queue]);
 
   // Whose queue it is — before anything below can write to it.
   useMeasureEffect(() => {
@@ -300,12 +321,11 @@ export function edgesOnScreen(card: Span, view: Span): CardEdge[] {
 export function useSeenOnOpen(id: string | null, queue: SeenQueue = seenQueue): void {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const store = useTokenStore();
   const account = useActiveAccountId();
   useMeasureEffect(() => {
     queue.belongTo(account);
     if (id === null || !queue.see(id)) return;
-    void queue.flush(async (batch) =>
-      seenAnswerOf(await guard.run(() => markSeen(client, batch))),
-    );
-  }, [id, account, queue, client, guard]);
+    void queue.flush(sendAsOwner(client, guard, store, queue));
+  }, [id, account, queue, client, guard, store]);
 }
