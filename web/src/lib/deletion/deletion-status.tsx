@@ -44,6 +44,7 @@ import {
   type DeletionStanding,
 } from "@/lib/api/deletion-api";
 import { unauthenticated, type Outcome } from "@/lib/api/outcome";
+import { pressAs, useActPress, type ActPress } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
@@ -71,14 +72,15 @@ export type AccountDeletionStatus = {
   refresh(): Promise<Outcome<DeletionStanding>>;
   /** Takes a deletion a mutation answered, without another read. */
   setDeletion(deletion: AccountDeletion | null): void;
-  /** Calls the deletion off; on success the band and the row clear everywhere. */
-  cancel(): Promise<Outcome<true>>;
+  /** Calls the presser's deletion off; on success the band and the row clear everywhere. */
+  cancel(press: ActPress): Promise<Outcome<true>>;
   /** Says one line in the shell's snackbar, over whatever surface stands. */
   announce(message: string): void;
   /**
    * The applicant's account is gone: end the session, land on the bare view,
    * and leave this browser as the don't-remember switch says. `pressedBy` is
-   * the account the deletion was pressed under.
+   * the account the deletion was pressed under and sent as. While another one
+   * is signed in, nothing ends and nothing is said (SignOutConfirm.md:41).
    */
   leaveDeleted(pressedBy: string | null): void;
   /** True from `leaveDeleted` until the bare view is reached. */
@@ -102,7 +104,9 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const [read, setRead] = useState<Read | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [message, setMessage] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** The account on its way out, null while none is. */
+  const [leaver, setLeaver] = useState<{ readonly account: string | null } | null>(null);
+  const leaving = leaver !== null;
   /** The latest write wins: a read that left before a mutation answered must not undo it. */
   const generation = useRef(0);
 
@@ -168,14 +172,15 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   if (phase === "signedOut" && seenDeadline !== null) {
     setSeenDeadline(null);
     if (now >= seenDeadline) {
-      setLeaving(true);
+      setLeaver({ account });
       setMessage(DELETED);
     }
   }
 
   const setDeletion = useCallback(
     (deletion: AccountDeletion | null) => {
-      generation.current += 1;
+      // Another account's read on its way is not this answer's to drop.
+      if (tokens.activeAccountId() === account) generation.current += 1;
       setRead((current) =>
         current === null || current.account !== account
           ? current
@@ -183,50 +188,60 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       );
       setNow(Date.now());
     },
-    [account],
+    [account, tokens],
   );
 
-  const cancel = useCallback(async () => {
-    const outcome = await guard.run(() => cancelAccountDeletion(client));
-    if (outcome.kind === "success") setDeletion(null);
-    return outcome;
-  }, [client, guard, setDeletion]);
+  const cancel = useCallback(
+    async (press: ActPress) => {
+      const outcome = await press.run(() => cancelAccountDeletion(client));
+      if (outcome.kind === "success") setDeletion(null);
+      return outcome;
+    },
+    [client, setDeletion],
+  );
 
   const announce = useCallback((line: string) => setMessage(line), []);
   const dismiss = useCallback(() => setMessage(null), []);
 
   const leaveDeleted = useCallback((pressedBy: string | null) => {
-    setLeaving(true);
+    // The deletion was sent as its presser or not at all (`press.run`). Another
+    // account signed in by now keeps its session and hears nothing of it.
+    const account = tokens.activeAccountId();
+    if (account !== null && account !== pressedBy) return;
+    setLeaver({ account: pressedBy });
     setMessage(DELETED);
     // THE SESSION ENDS AS ONE ENDED ELSEWHERE ENDS (the phone app's
     // `endLocalSession.end()`): the server ended every session with the account,
     // so this browser ends its own the same way, the tokens going inside it.
     // Then a "don't remember" account's things go from this browser, and a
     // remembered one's stay (DeleteAccount.md:33, :37; `device-removal.ts`).
-    const account = tokens.activeAccountId();
     if (account === null) {
       tokens.clear();
       return;
     }
-    const end = () => deviceLock.endLocalSession(account, () => tokens.clear()).catch(() => tokens.clear());
-    // Another tab changed the account while the answer was out: which one the
-    // server deleted is no longer certain here, so nothing is removed.
-    if (pressedBy !== account) {
-      void end();
-      return;
-    }
+    // Asked again as it clears: the ending waits, and another tab can sign
+    // another account in meanwhile.
+    const { still } = pressAs(tokens, guard, pressedBy);
+    const clear = () => {
+      if (still()) tokens.clear();
+    };
     void (async () => {
       // A switch that cannot be read removes nothing.
       const remove = await removalFor(account).catch(() => null);
-      await end();
+      await deviceLock.endLocalSession(account, clear).catch(clear);
       await remove?.();
     })().catch(() => undefined);
-  }, [tokens, deviceLock]);
+  }, [tokens, guard, deviceLock]);
 
   // Signed out by the deletion, the reader goes to the bare view; once there,
   // the gate may answer a later sign-out the ordinary way again (adjusted
   // during render, React's "adjusting state when a prop changes").
-  if (leaving && phase === "signedOut" && pathname === BARE_VIEW) setLeaving(false);
+  if (leaving && phase === "signedOut" && pathname === BARE_VIEW) setLeaver(null);
+  // Another account signed in on the way: it is not leaving, and the line was not its own.
+  if (leaver !== null && phase === "signedIn" && account !== leaver.account) {
+    setLeaver(null);
+    setMessage(null);
+  }
   useEffect(() => {
     if (leaving && phase === "signedOut") router.replace(BARE_VIEW);
   }, [leaving, phase, router]);
@@ -306,24 +321,20 @@ function StandingBand({
   node?: DataNode;
   bleed: boolean;
 }) {
-  const tokens = useTokenStore();
+  const pressed = useActPress();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const onCancel = async () => {
     if (busy) return;
+    const press = pressed();
+    if (press === null) return;
     setBusy(true);
-    const pressedBy = tokens.activeAccountId();
-    const outcome = await status.cancel();
-    // The answer is the account's that pressed; whoever is here now hears nothing of it.
-    if (tokens.activeAccountId() !== pressedBy) return;
+    const outcome = await status.cancel(press);
     setBusy(false);
-    if (outcome.kind === "success") {
-      setFailed(false);
-      status.announce(CANCELED);
-    } else {
-      setFailed(true);
-    }
+    setFailed(outcome.kind !== "success");
+    // The answer is the account's that pressed; whoever is here now hears nothing of it.
+    if (outcome.kind === "success" && press.mine()) status.announce(CANCELED);
   };
 
   return (
