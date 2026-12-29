@@ -80,6 +80,6 @@ ALWAYS the back arrow takes its list's own label GIVEN the page was reached from
 
 ALWAYS the back arrow reads Back to your draft GIVEN the post was opened from composeDetails.published (jakob 2026-12-23, answers 139, 2)
 
-ALWAYS postDetail.card.opinions reads Opinions on this and postDetail.card.citedBy reads Cited by, without a number, each in its own place, GIVEN its count cannot be read, a line whose count was read keeping its number (jakob 2026-12-29, answers 147, point 5)
+ALWAYS postDetail.card.opinions and postDetail.card.citedBy each keep their words and their place, without the number, GIVEN its count cannot be read, a line whose count was read keeping its number (jakob 2026-12-29, answers 147, point 5)
 
 WHEN tap postDetail.card.opinions or postDetail.card.citedBy GIVEN its count cannot be read -> the line's own sheet opens over the post, postDetail.opinionsSheet or postDetail.citedBySheet, as it opens from the line with its number (jakob 2026-12-29, answers 147, point 5)
