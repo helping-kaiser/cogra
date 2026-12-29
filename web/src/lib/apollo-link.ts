@@ -121,8 +121,9 @@ export const EXPLICIT_ACCESS_TOKEN = "cograExplicitAccessToken";
 
 /**
  * The account the attached token names, left by `authorizedLink` for
- * `answeredAsSender`. Absent where nobody asks it of the token: an operation
- * without the tab's own, or one no account asks; null where it does not say.
+ * `answeredAsSender` and `freezeWitness`. Absent where nobody asks it of the
+ * token: an operation without the tab's own, or one no account asks; null where
+ * it does not say.
  */
 const TOKEN_ACCOUNT = "cograTokenAccount";
 
@@ -172,8 +173,9 @@ type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined
  * THE ONE PLACE THAT HEARS A FREEZE OVER GRAPHQL. Every answer passes here, so
  * no surface asks: a user of the viewer's own carrying `accountFreeze` says
  * what stands, and an ACCOUNT_FROZEN refuses the account the request went out
- * as. The answer itself goes on untouched — the write that met the refusal
- * fails as it would have, keeping what it keeps.
+ * as: the one its token names, or the active one where the token does not say.
+ * The answer itself goes on untouched — the write that met the refusal fails as
+ * it would have, keeping what it keeps.
  *
  * What lands after the account's session ended here says nothing either: a
  * late read is refused below (`answeredAsSender`), a late write is asked. Only
@@ -182,11 +184,13 @@ type FreezeCarrier = { id?: string; accountFreeze?: unknown } | null | undefined
 function freezeWitness(store: TokenStore): ApolloLink {
   return new ApolloLink((operation, forward) => {
     const watch = watchFreeze();
+    const { [EXPLICIT_ACCESS_TOKEN]: explicit, [TOKEN_ACCOUNT]: named } = operation.getContext();
     const sentAs =
-      typeof operation.getContext()[EXPLICIT_ACCESS_TOKEN] === "string" ||
-      MAILED_LINK_WRITES.has(operation.operationName ?? "")
+      typeof explicit === "string" || MAILED_LINK_WRITES.has(operation.operationName ?? "")
         ? null
-        : store.activeAccountId();
+        : typeof named === "string"
+          ? named
+          : store.activeAccountId();
     return forward(operation).pipe(
       tap((result) => {
         const data = result.data as
