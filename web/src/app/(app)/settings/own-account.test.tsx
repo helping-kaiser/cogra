@@ -182,6 +182,7 @@ beforeEach(() => {
   nav.router.replace.mockReset();
   vi.mocked(restoreActor).mockClear();
   setAccountFilterLevel(null);
+  kept.drafts.clear.mockClear();
 });
 
 // ---- the browser -------------------------------------------------------------
@@ -752,15 +753,110 @@ describe("only the default license's latest press lays its result", () => {
     expect(reads()).toBe("Public domain");
     expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
   });
+
+  /** Each pick saved while the ones before it are still out; answers each. */
+  async function saved(picks: readonly License[]) {
+    const answers: ((reply: "taken" | "lost" | "refused") => Promise<void>)[] = [];
+    server.use(
+      gqlLink.mutation("SetPreferences", async ({ variables }) => {
+        const { defaultLicense } = variables.input as { defaultLicense: License };
+        const reply = await new Promise<"taken" | "lost" | "refused">((resolve) => {
+          answers.push(async (as) => {
+            resolve(as);
+            await settle();
+          });
+        });
+        if (reply === "lost") return HttpResponse.error();
+        if (reply === "refused") return refused();
+        return says({
+          setPreferences: {
+            __typename: "SetPreferencesPayload",
+            preferences: {
+              __typename: "UserPreferences",
+              contentFilteringSeverityLevel: null,
+              defaultLicense: { __typename: "License", ...defaultLicense },
+            },
+            userErrors: [],
+          },
+        });
+      }),
+    );
+    await openSettings();
+    const pick = (axis: string, value: number) =>
+      fireEvent.click(
+        screen
+          .getByTestId(byNode(`settings.licenseSheet.${axis}.tier`, String(value * 2 + 1)))
+          .querySelector("input") as HTMLInputElement,
+      );
+    for (const [index, { attribution, provenance }] of picks.entries()) {
+      click("settings.writing.license");
+      pick("credit", attribution);
+      pick("record", provenance);
+      click("settings.licenseSheet.foot.done");
+      await waitFor(() => expect(answers).toHaveLength(index + 1));
+    }
+    return answers;
+  }
+
+  const THIRD: License = { attribution: 1, provenance: 0.5 };
+
+  // The first two are taken, the third never: whatever arrives when, the
+  // server holds the second.
+  it.each(["012", "021", "102", "120", "201", "210"])(
+    "three saves, the newest lost, answered in the order %s: the row reads the second",
+    async (order) => {
+      const answers = await saved([LOGGED, CREDITED, THIRD]);
+      for (const at of order) await answers[Number(at)](at === "2" ? "lost" : "taken");
+      expect(reads()).toBe(licenseName(CREDITED));
+      expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+    },
+  );
+
+  it("three saves, the newest taken first: neither older answer changes the row", async () => {
+    const answers = await saved([LOGGED, CREDITED, THIRD]);
+    for (const at of [2, 0, 1]) await answers[at]("taken");
+    expect(reads()).toBe(licenseName(THIRD));
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+  });
+
+  it("a refused token never sends an older save again behind a newer one", async () => {
+    const answers = await saved([LOGGED, CREDITED]);
+    await answers[1]("taken");
+    await answers[0]("refused");
+    expect(answers).toHaveLength(2);
+    expect(reads()).toBe(licenseName(CREDITED));
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+  });
+
+  it("a save taken while its account is read again outlasts what that read had seen", async () => {
+    const [first] = await saved([LOGGED]);
+    let land = () => {};
+    server.use(
+      gqlLink.query("SettingsAccount", async ({ request }) => {
+        const as = accountOf(request) ?? "";
+        if (as === A) await new Promise<void>((resolve) => (land = resolve));
+        return says({ me: facts[as] });
+      }),
+    );
+    switchInAnotherTab(B);
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${B}@`));
+    switchInAnotherTab(A);
+    await settle();
+    await first("taken");
+    await act(async () => land());
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+    expect(reads()).toBe(licenseName(LOGGED));
+  });
 });
 
 // ---- a save over a default the page never read ---------------------------------------------
 
 describe("a license pressed before the account's own default is read is not saved", () => {
   const unread = () => server.use(gqlLink.query("SettingsAccount", () => new Promise<never>(() => {})));
-  const pressDone = async () => {
+  // SettingsLicense.md:13: the sheet opens on the account's own default, or not at all.
+  const pressRow = async () => {
     click("settings.writing.license");
-    click("settings.licenseSheet.foot.done");
+    expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
     await settle();
   };
 
@@ -768,7 +864,7 @@ describe("a license pressed before the account's own default is read is not save
     unread();
     renderSettings({ [A]: {}, [B]: {} });
     await settle();
-    await pressDone();
+    await pressRow();
     expect(sent).toEqual([]);
   });
 
@@ -776,8 +872,148 @@ describe("a license pressed before the account's own default is read is not save
     await openSettings();
     unread();
     switchInAnotherTab(B);
-    await pressDone();
+    await pressRow();
     expect(sent).toEqual([]);
+  });
+
+  it("on a page whose read failed", async () => {
+    server.use(gqlLink.query("SettingsAccount", () => HttpResponse.error()));
+    renderSettings({ [A]: {}, [B]: {} });
+    await screen.findByTestId("settings-read-failed");
+    await pressRow();
+    expect(sent).toEqual([]);
+  });
+
+  it("pressed too early, then again once the read landed: it opens on what the account holds", async () => {
+    const own: License = { attribution: 0.5, provenance: 1 };
+    facts[A] = factsOf(A, {
+      preferences: {
+        __typename: "UserPreferences",
+        defaultLicense: { __typename: "License", ...own },
+        contentFilteringSeverityLevel: null,
+      },
+    });
+    let land = () => {};
+    server.use(
+      gqlLink.query("SettingsAccount", async () => {
+        await new Promise<void>((resolve) => (land = resolve));
+        return says({ me: facts[A] });
+      }),
+    );
+    renderSettings({ [A]: {}, [B]: {} });
+    await settle();
+    await pressRow();
+    await act(async () => land());
+    await screen.findByTestId("settings.writing.license.value");
+    expect(screen.queryByTestId("settings.licenseSheet")).toBeNull();
+    click("settings.writing.license");
+    expect(screen.getByTestId("settings.licenseSheet.foot.summary")).toHaveTextContent(licenseName(own));
+  });
+});
+
+describe("a license save that did not go through keeps its line and Retry until one does", () => {
+  const taken = answered("SetPreferences", () => ({
+    setPreferences: {
+      __typename: "SetPreferencesPayload",
+      preferences: { __typename: "UserPreferences", contentFilteringSeverityLevel: null, defaultLicense: null },
+      userErrors: [],
+    },
+  }));
+  const pickCredit = () =>
+    fireEvent.click(
+      screen.getByTestId(byNode("settings.licenseSheet.credit.tier", "2")).querySelector("input") as HTMLInputElement,
+    );
+  const CREDITED = licenseName({ attribution: 0.5, provenance: 0 });
+
+  /** A's save is lost, B signs in, and A returns with every read of its own left to `readOfA`. */
+  async function returned(readOfA: () => Promise<boolean>) {
+    server.use(gqlLink.mutation("SetPreferences", () => HttpResponse.error()));
+    await openSettings();
+    click("settings.writing.license");
+    pickCredit();
+    click("settings.licenseSheet.foot.done");
+    await screen.findByTestId("settings-license-retry");
+    switchInAnotherTab(B);
+    await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${B}@`));
+    server.use(
+      taken,
+      gqlLink.query("SettingsAccount", async ({ request }) => {
+        const as = accountOf(request) ?? "";
+        return as !== A || (await readOfA()) ? says({ me: facts[as] }) : HttpResponse.error();
+      }),
+    );
+    switchInAnotherTab(A);
+    await screen.findByTestId("settings-license-retry");
+    await settle();
+  }
+
+  /** Reads of A held until the test lets them all through. */
+  function heldReads() {
+    const waiting: (() => void)[] = [];
+    return {
+      read: async () => {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+        return true;
+      },
+      land: () => act(async () => waiting.splice(0).forEach((through) => through())),
+    };
+  }
+
+  it("the returning account's Retry, before it is read again, waits for that read and then sends", async () => {
+    const reads = heldReads();
+    await returned(reads.read);
+    click("settings-license-retry");
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+    await reads.land();
+    await waitFor(() => expect(sent).toEqual([["SetPreferences", A]]));
+    await waitFor(() => expect(screen.queryByTestId("settings-license-retry")).toBeNull());
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(CREDITED);
+  });
+
+  it("the returning account's Retry, its read failed, reads again at each press", async () => {
+    let reachable = false;
+    await returned(async () => reachable);
+    await screen.findByTestId("settings-read-failed");
+    click("settings-license-retry");
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+    reachable = true;
+    click("settings-license-retry");
+    await waitFor(() => expect(sent).toEqual([["SetPreferences", A]]));
+    await waitFor(() => expect(screen.queryByTestId("settings-license-retry")).toBeNull());
+    expect(screen.queryByTestId("settings-read-failed")).toBeNull();
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(CREDITED);
+  });
+
+  it("the returning account's Retry, overtaken by the next account, sends nothing and stands again", async () => {
+    const reads = heldReads();
+    await returned(reads.read);
+    click("settings-license-retry");
+    await settle();
+    switchInAnotherTab(B);
+    await reads.land();
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+
+  it("a Done pressed before this tab hears of the next account keeps its line for its presser", async () => {
+    await openSettings();
+    click("settings.writing.license");
+    pickCredit();
+    const hear = writeFromAnotherTab(B);
+    click("settings.licenseSheet.foot.done");
+    hear();
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.queryByTestId("settings-license-retry")).toBeNull();
+    switchInAnotherTab(A);
+    expect(await screen.findByTestId("settings-license-retry")).toBeInTheDocument();
   });
 });
 
@@ -887,6 +1123,178 @@ describe("a press before this browser's own answers", () => {
     expect(kept.drafts.clear).not.toHaveBeenCalled();
     expect(operations()).not.toContain("RevokeSession");
   });
+
+  /** Every read of `account`'s forget choice, held until the test lets it through, oldest first. */
+  function heldReads({ store, own }: ReturnType<typeof renderSettings>, account: string) {
+    const waiting: (() => void)[] = [];
+    store.isEphemeral.mockImplementation(async () => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return own[account].isEphemeral();
+    });
+    return {
+      asked: () => waiting.length,
+      async next() {
+        const through = waiting.shift();
+        await act(async () => through?.());
+        await settle();
+      },
+    };
+  }
+
+  it("the forget switch, then Sign out once the page's own read says off: the press is still waited for", async () => {
+    const browser = await openSettings({ [A]: {}, [B]: { key: true, forget: false } });
+    const reads = heldReads(browser, B);
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.forget");
+    await settle();
+    // The page's own read, and the press's behind it.
+    expect(reads.asked()).toBe(2);
+    await reads.next();
+    click("settings.leaving.leave");
+    await settle();
+    expect(sent).toEqual([]);
+    while (reads.asked() > 0) await reads.next();
+    expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+    expect(await browser.own[B].isEphemeral()).toBe(true);
+    expect(operations()).not.toContain("RevokeSession");
+    expect(browser.tokens.activeAccountId()).toBe(B);
+  });
+
+  it("the forget switch on and off again, then Sign out between the two: what was pressed last holds", async () => {
+    const forgetKept = vi.fn(async () => {});
+    const browser = await openSettings({ [A]: {}, [B]: { key: false, forget: false } }, { forgetKept });
+    const reads = heldReads(browser, B);
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.forget");
+    click("settings.leaving.forget");
+    await settle();
+    // The page's own read and the first press land; the second press is still out.
+    await reads.next();
+    await reads.next();
+    expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "true");
+    click("settings.leaving.leave");
+    await settle();
+    expect(operations()).not.toContain("RevokeSession");
+    while (reads.asked() > 0) await reads.next();
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+    expect(browser.store.purgeIfEphemeral).not.toHaveBeenCalled();
+    expect(forgetKept).not.toHaveBeenCalled();
+  });
+
+  it("one account's early press that never ends does not hold the next account's", async () => {
+    const browser = renderSettings({ [A]: { forget: false }, [B]: { forget: false } });
+    browser.store.isEphemeral.mockImplementation(async () => {
+      if (browser.tokens.activeAccountId() === A) return new Promise<never>(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return browser.own[B].isEphemeral();
+    });
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    await settle();
+    click("settings.leaving.forget");
+    switchInAnotherTab(B);
+    click("settings.leaving.forget");
+    await waitFor(async () => expect(await browser.own[B].isEphemeral()).toBe(true));
+    expect(await browser.own[A].isEphemeral()).toBe(false);
+  });
+
+  /** The device lock's issue, held at the server until the test lets it land. */
+  function heldIssue(ran: string[]) {
+    let land = () => {};
+    server.use(
+      gqlLink.mutation("IssueDeviceLock", async ({ request }) => {
+        sent.push(["IssueDeviceLock", accountOf(request)]);
+        await new Promise<void>((resolve) => (land = resolve));
+        ran.push("lock");
+        return says({
+          issueDeviceLock: {
+            __typename: "IssueDeviceLockPayload",
+            lock: { __typename: "DeviceLock", id: "lock-late", secret: toBase64(new Uint8Array(32).fill(7)) },
+            userErrors: [],
+          },
+        });
+      }),
+    );
+    return async () => {
+      await act(async () => land());
+      await settle();
+    };
+  }
+
+  it("the forget switch, then a Sign out that clears: its lock lands first, and none stays behind the purge", async () => {
+    const ran: string[] = [];
+    const browser = await openSettings({ [A]: { key: false, forget: false }, [B]: {} });
+    const land = heldIssue(ran);
+    browser.store.purgeIfEphemeral.mockImplementation(async () => {
+      ran.push("purge");
+    });
+    click("settings.leaving.forget");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    click("settings.leaving.leave");
+    await settle();
+    expect(ran).toEqual([]);
+    await land();
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+    expect(ran).toEqual(["lock", "purge"]);
+    expect(browser.held.has(A)).toBe(false);
+    expect(operations()).toContain("DiscardDeviceLock");
+  });
+
+  it("the forget switch, then Erase everything: its lock lands first, and none stays behind the erase", async () => {
+    const ran: string[] = [];
+    const erase = async () => {
+      ran.push("erase");
+    };
+    const browser = await openSettings({ [A]: { forget: false }, [B]: {} }, { erase, leave: vi.fn() });
+    const land = heldIssue(ran);
+    click("settings.leaving.forget");
+    await waitFor(() => expect(operations()).toContain("IssueDeviceLock"));
+    click("settings.clearing.erase");
+    click("settings.dialog.erase");
+    await settle();
+    expect(ran).toEqual([]);
+    await land();
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+    expect(ran).toEqual(["lock", "erase"]);
+    expect(browser.held.has(A)).toBe(false);
+  });
+
+  /** An erase held under way until the test lets it end. */
+  function heldErase() {
+    let end = () => {};
+    const erase = vi.fn(() => new Promise<void>((resolve) => (end = resolve)));
+    return { erase, end: () => act(async () => end()) };
+  }
+
+  it("the forget switch pressed while everything is erased writes nothing behind the erase", async () => {
+    const { erase, end } = heldErase();
+    const browser = await openSettings({ [A]: { forget: false }, [B]: {} }, { erase, leave: vi.fn() });
+    click("settings.clearing.erase");
+    click("settings.dialog.erase");
+    await waitFor(() => expect(erase).toHaveBeenCalled());
+    click("settings.leaving.forget");
+    await settle();
+    expect(browser.store.setEphemeral).not.toHaveBeenCalled();
+    expect(operations()).not.toContain("IssueDeviceLock");
+    await end();
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+  });
+
+  it("an early press answered only after the wait, the erase under way, writes nothing behind it", async () => {
+    const { erase, end } = heldErase();
+    const browser = await unreadChoice({ erase, leave: vi.fn() });
+    click("settings.leaving.forget");
+    click("settings.clearing.erase");
+    click("settings.dialog.erase");
+    await waitFor(() => expect(erase).toHaveBeenCalled(), { timeout: 5_000 });
+    await browser.answer();
+    expect(browser.store.setEphemeral).not.toHaveBeenCalled();
+    expect(operations()).not.toContain("IssueDeviceLock");
+    await end();
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull());
+  }, 10_000);
 });
 
 // ---- a session that cannot be settled ---------------------------------------------------------
@@ -954,5 +1362,64 @@ describe("a refresh that throws is a press that did not go through", () => {
     allowLocks();
     click(retry);
     await waitFor(() => expect(sent).toEqual([[operation, A]]));
+  });
+
+  /** Settings with a session to be refreshed first, the browser refusing the lock once `raise` is done. */
+  async function refusing(slot: Slot, raise: () => void | Promise<void>, extra?: Extra) {
+    const browser = await openSettings({ [A]: slot, [B]: {} }, extra);
+    await raise();
+    act(() => browser.tokens.save({ accessToken: spent(), refreshToken: `refresh-${A}`, accountId: A }));
+    await settle();
+    refuseLocks();
+    return browser;
+  }
+  const askedToSignOut = async () => {
+    click("settings.leaving.leave");
+    await screen.findByTestId("settings.dialog");
+    await settle();
+  };
+  const signedOut = ({ tokens }: { tokens: TokenStore }) =>
+    waitFor(() => expect(tokens.activeAccountId()).toBeNull());
+
+  it("Sign out ends the session and clears nothing", async () => {
+    const browser = await refusing({ forget: false }, () => {});
+    click("settings.leaving.leave");
+    await signedOut(browser);
+    expect(browser.store.purgeIfEphemeral).not.toHaveBeenCalled();
+    expect(kept.drafts.clear).not.toHaveBeenCalled();
+  });
+
+  it("Sign out and clear, its dialog's answer, clears and ends the session", async () => {
+    facts[A] = factsOf(A, { keyBackupCreatedAt: "2026-08-12T10:00:00Z" });
+    const browser = await refusing({}, askedToSignOut);
+    click("settings.dialog.leave");
+    await signedOut(browser);
+    expect(browser.store.purgeIfEphemeral).toHaveBeenCalled();
+  });
+
+  it("Erase them and sign out, its dialog's answer, clears and ends the session", async () => {
+    const browser = await refusing({}, askedToSignOut);
+    click("settings.dialog.erase");
+    await signedOut(browser);
+    expect(browser.store.purgeIfEphemeral).toHaveBeenCalled();
+  });
+
+  it("Sign out, keep them locked, no lock to be had: the reader stays, free to press again", async () => {
+    const browser = await refusing({}, askedToSignOut);
+    click("settings.dialog.lock");
+    await waitFor(() => expect(screen.getByTestId("settings.dialog.lock")).toHaveTextContent("Retry"));
+    expect(browser.tokens.activeAccountId()).toBe(A);
+    expect([...browser.sealed.keys()]).toEqual([]);
+    expect(screen.getByTestId("settings.leaving.leave")).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  it("Erase everything erases and leaves", async () => {
+    const erase = vi.fn(async () => {});
+    const leave = vi.fn();
+    const browser = await refusing({}, () => click("settings.clearing.erase"), { erase, leave });
+    click("settings.dialog.erase");
+    await signedOut(browser);
+    expect(erase).toHaveBeenCalled();
+    expect(leave).toHaveBeenCalledWith("/login");
   });
 });
