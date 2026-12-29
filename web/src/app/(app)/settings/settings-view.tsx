@@ -329,6 +329,19 @@ export function SettingsView({
     close: () => setReadingOpen(false),
     focus: () => readingRow.current?.focus(),
   });
+  // The license sheet shows its opener's default, so it is never drawn over
+  // another account's page: its state is reset during render (React's
+  // "adjusting some state when a prop changes"), before the surface could take
+  // that account for the opener. Nobody signed in is no other account.
+  const [licenseOvertaken, setLicenseOvertaken] = useState(0);
+  if (licenseOpen !== null && readingAccount !== null && licenseOpen.by !== readingAccount) {
+    setLicenseOpen(null);
+    setLicenseOvertaken((times) => times + 1);
+  }
+  // The surface only ever sees that sheet gone, so its Close's focus is ours.
+  useEffect(() => {
+    if (licenseOvertaken > 0) licenseRow.current?.focus();
+  }, [licenseOvertaken]);
   const pressedLicense = useActSurface(licenseOpen !== null, {
     close: () => setLicenseOpen(null),
     focus: () => licenseRow.current?.focus(),
@@ -1152,7 +1165,7 @@ export function SettingsView({
             if (press === null) return fileLicense(licenseOpen.by, license);
             setLicenseOpen(null);
             licenseRow.current?.focus();
-            // The account changed as the sheet opened: the press is not its opener's.
+            // The session had ended as the sheet opened: the press is not its opener's.
             if (press.by !== licenseOpen.by) return fileLicense(licenseOpen.by, license);
             void saveLicense(license, press, account);
           }}
