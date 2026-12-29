@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use sha1::{Digest, Sha1};
 
-use api::breach::{BreachCorpus, HibpCorpus};
+use api::breach::{BreachCorpus, BreachError, HibpCorpus};
 
 /// The uppercase-hex SHA-1 split HIBP uses: 5-char prefix, 35-char
 /// suffix.
@@ -103,4 +103,27 @@ async fn a_server_fault_is_an_error_for_the_caller_to_fail_open_on() {
 async fn an_unreachable_corpus_is_an_error_not_a_hang() {
     let corpus = HibpCorpus::with_base_url("http://127.0.0.1:9/range".to_string()).expect("client");
     assert!(corpus.is_breached("whatever password").await.is_err());
+}
+
+/// The caller logs this error as it reads. The request's address ends in
+/// the first five characters of the password's SHA-1.
+///
+/// The error of a corpus that cannot be reached carries no address, so no part of the password's hash.
+/// ´claim:breach:an-error-carries-no-address´
+#[tokio::test]
+async fn an_error_carries_no_address() {
+    let (prefix, _) = split_digest("whatever password");
+    let corpus = HibpCorpus::with_base_url("http://127.0.0.1:9/range".to_string()).expect("client");
+    let error = corpus
+        .is_breached("whatever password")
+        .await
+        .expect_err("nobody listens there");
+    let said = error.to_string();
+    for private in [prefix.as_str(), "127.0.0.1", "/range"] {
+        assert!(!said.contains(private), "{private:?} is in {said:?}");
+    }
+    let BreachError::Transport(cause) = error else {
+        panic!("expected a transport error, got {error:?}");
+    };
+    assert!(cause.url().is_none(), "the cause still knows the address");
 }

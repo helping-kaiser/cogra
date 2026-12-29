@@ -688,7 +688,7 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
     let (user, _) = rig.seed_member("mia", "mia@example.com").await;
     let id = user.to_string();
     for (command, account, succeeds, says) in [
-        ("show", "mia", true, "now: not frozen"),
+        ("show", id.as_str(), true, "now: not frozen"),
         ("release-hold", "mia", false, "under no legal hold"),
         ("freeze", "@Mia", true, "now: ordinary freeze since "),
         ("freeze", "mia", true, "unchanged: ordinary freeze since "),
@@ -703,7 +703,7 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
         ),
         ("unfreeze", "mia", true, "now: not frozen"),
         ("show", &id, true, "    legal hold: "),
-        ("show", "nobody", false, "no such account"),
+        ("unfreeze", "nobody", false, "no such account"),
     ] {
         let (succeeded, said) = operate(&rig.pool, command, account).await;
         assert_eq!(succeeded, succeeds, "{command} {account}: {said}");
@@ -712,18 +712,87 @@ async fn the_operator_command_moves_the_states(pool: PgPool) {
     }
 }
 
-const COMMANDS: [&str; 6] = [
+/// `show` asks for the handle and reads it from its input, so the handle
+/// stands in no command line, which a shell, sudo and the host's audit log
+/// keep. As an argument it is refused before the database is asked, and
+/// the refusal does not print it. An id is no handle and stays an argument.
+///
+/// The operator's show reads the handle from its input, refuses one as an argument, and takes an id as before.
+/// ´claim:freeze:show-reads-the-handle-from-its-input´
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_reads_the_handle_from_its_input(pool: PgPool) {
+    use sqlx::ConnectOptions;
+    use tokio::io::AsyncWriteExt;
+    let rig = WireRig::unlimited(pool);
+    let (user, _) = rig.seed_member("mia_brine", "mia@example.com").await;
+    let id = user.to_string();
+    let named = format!("mia_brine ({id})\n");
+    let asks = "Type the account's handle to show it, within 5 minutes:\n";
+    let unread = "no answer could be read. The command's input may not be attached; in a \
+                  container it needs `exec -i`";
+    for (args, typed, succeeds, says) in [
+        (&["show"][..], "mia_brine\n", true, &named[..]),
+        (&["show"], "@Mia_Brine\n", true, "now: not frozen"),
+        (&["show"], "nobody\n", false, "no such account"),
+        (&["show"], "", false, unread),
+        (&["show", &id], "", true, "now: not frozen"),
+        (
+            &["show", "mia_brine"],
+            "mia_brine\n",
+            false,
+            "run `account show` alone and type the handle when it asks",
+        ),
+    ] {
+        let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_account"))
+            .args(args)
+            .env(
+                "DATABASE_URL",
+                rig.pool.connect_options().to_url_lossy().as_str(),
+            )
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("runs");
+        let mut stdin = child.stdin.take().expect("stdin");
+        let _ = stdin.write_all(typed.as_bytes()).await;
+        drop(stdin);
+        let ran = child.wait_with_output().await.expect("ends");
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert_eq!(ran.status.success(), succeeds, "{args:?} {typed:?}: {said}");
+        assert!(said.contains(says), "{args:?} {typed:?}: {said}");
+        assert_eq!(said.contains(asks), args.len() == 1, "{args:?}: {said}");
+        assert!(!said.contains("example.com"), "{said}");
+        if !succeeds {
+            assert!(!said.contains("mia_brine"), "{args:?}: {said}");
+        }
+    }
+}
+
+const COMMANDS: [&str; 7] = [
     "freeze",
     "hold",
     "release-hold",
     "unfreeze",
     "show",
     "delete",
+    "cancel-deletion",
 ];
 
-/// Every subcommand exits with an error and prints `line`.
+/// Every subcommand exits with an error and prints `line`. Two of them take
+/// no handle, and any id does: the database is refused before the account
+/// is looked for.
 async fn every_command_refuses(pool: &PgPool, account: &str, line: &str) {
+    let id = Uuid::new_v4().to_string();
     for command in COMMANDS {
+        let account = match command {
+            "show" | "cancel-deletion" => id.as_str(),
+            _ => account,
+        };
         let (succeeded, said) = operate(pool, command, account).await;
         assert!(!succeeded, "{command} {account}: {said}");
         assert!(said.contains(line), "{command} {account}: {said}");

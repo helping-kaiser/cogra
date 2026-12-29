@@ -2632,6 +2632,135 @@ async fn the_deletion_command_says_why_it_refuses(pool: PgPool) {
     }
 }
 
+/// The cancel as the operator runs it, for an account a restore brought
+/// back with its deletion pending. It ends a confirmed deletion and one
+/// only requested, on the row the holder's own cancel ends; the mailed link
+/// is dead and nothing is carried out at the deadline. A second time there
+/// is nothing left to end, which is no error. It takes the id alone, and a
+/// refused handle is not printed back.
+///
+/// The operator's cancel ends a pending deletion as the holder's own does, and repeats harmlessly.
+/// ´claim:deletion:the-command-cancels-a-pending-deletion´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cancel_command_ends_a_pending_deletion(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol_brine").await;
+    let link = confirmed(&rig, &sol.token, &sol.email, true).await;
+    let due: DateTime<Utc> =
+        sqlx::query_scalar("SELECT scheduled_for FROM auth_account_deletions WHERE user_id = $1")
+            .bind(sol.id)
+            .fetch_one(&rig.pool)
+            .await
+            .expect("due");
+    let kel = member(&rig, "kel").await;
+    let requested = rig
+        .gql(
+            Some(&kel.token),
+            REQUEST,
+            json!({ "input": { "includeContent": false } }),
+        )
+        .await;
+    no_errors(&requested["requestAccountDeletion"]);
+    let id = sol.id.to_string();
+
+    let before = standing_state(&rig, sol.id).await;
+    let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", "sol_brine"], "").await;
+    assert!(!succeeded, "{said}");
+    assert!(said.contains("takes the account's id"), "{said}");
+    assert!(!said.contains("sol_brine"), "{said}");
+    assert_eq!(standing_state(&rig, sol.id).await, before);
+
+    for (account, says) in [
+        (
+            id.clone(),
+            format!(
+                "cancelled: the deletion its holder confirmed, due {}",
+                due.to_rfc3339()
+            ),
+        ),
+        (
+            kel.id.to_string(),
+            "cancelled: the deletion its holder requested and had not confirmed".to_string(),
+        ),
+        (id, "unchanged: no deletion is pending".to_string()),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &account], "").await;
+        assert!(succeeded, "{says:?}: {said}");
+        assert!(said.contains(&says), "{says:?}: {said}");
+        assert!(!said.contains("example.com"), "{said}");
+        assert!(!said.contains("note: the holder confirmed"), "{said}");
+    }
+
+    let dead = confirm(&rig, &link).await;
+    assert_eq!(
+        dead["confirmAccountDeletion"]["userErrors"][0]["code"], "DELETION_TOKEN_INVALID",
+        "{dead}"
+    );
+    pass_deadline(&rig, sol.id).await;
+    assert_eq!(tick(&rig).await, Tick::default());
+    for (user, handle) in [(sol.id, "sol_brine"), (kel.id, "kel")] {
+        assert_eq!(handle_of(&rig, user).await, handle);
+        let ended = "SELECT COUNT(*) FROM auth_account_deletions
+                     WHERE user_id = $1 AND cancelled_at IS NOT NULL AND superseded_at IS NULL
+                       AND executed_at IS NULL";
+        assert_eq!(count(&rig, ended, user).await, 1, "{handle}");
+    }
+}
+
+/// Under either freeze the holder's own cancel is refused, and so is the
+/// operator's, with every row left as it was. After the freeze it works. A
+/// deletion that was carried out is past cancelling, and an unknown id
+/// names nobody.
+///
+/// The operator's cancel is refused wherever the holder's own is, and says why.
+/// ´claim:deletion:the-cancel-command-refuses-as-the-holders-does´
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_cancel_command_refuses_as_the_holders_does(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    confirmed(&rig, &sol.token, &sol.email, false).await;
+    let id = sol.id.to_string();
+    for (act, says) in [
+        (
+            freeze::Act::Freeze,
+            "nothing changed: ordinary freeze since ",
+        ),
+        (freeze::Act::Hold, "nothing changed: legal hold since "),
+    ] {
+        freeze_with(&rig, sol.id, act).await;
+        let before = standing_state(&rig, sol.id).await;
+        let holders = rig.gql_raw(Some(&sol.token), CANCEL, json!({})).await;
+        assert_eq!(transport_code(&holders), Some("ACCOUNT_FROZEN"), "{says}");
+        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], "").await;
+        assert!(!succeeded, "{says}: {said}");
+        assert!(said.contains(says), "{says}: {said}");
+        assert_eq!(standing_state(&rig, sol.id).await, before, "{says}");
+    }
+    freeze_with(&rig, sol.id, freeze::Act::Unfreeze).await;
+    let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &id], "").await;
+    assert!(succeeded, "{said}");
+
+    let gone = executed_member(&rig, "gone", false).await;
+    tick(&rig).await;
+    let running = member(&rig, "running").await;
+    claimed_by_cogra(&rig, running.id, PlatformCause::Rules).await;
+    for (user, says) in [
+        (gone.id, "nothing changed: already deleted by its holder at "),
+        (
+            running.id,
+            "nothing changed: already deleted by CoGra, cause rules at ",
+        ),
+        (Uuid::new_v4(), "no such account"),
+    ] {
+        let account = user.to_string();
+        let before = standing_state(&rig, user).await;
+        let (succeeded, said) = operate(&rig.pool, &["cancel-deletion", &account], "").await;
+        assert!(!succeeded, "{says}: {said}");
+        assert!(said.contains(says), "{says}: {said}");
+        assert_eq!(standing_state(&rig, user).await, before, "{says}");
+    }
+}
+
 const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {
     preparePostEdit(input: $input) {
         node writes { id canonicalProposal } userErrors { code message }

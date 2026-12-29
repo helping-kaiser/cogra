@@ -370,4 +370,19 @@ mod tests {
             assert!(parsed(bad).is_err(), "{bad:?}");
         }
     }
+
+    /// What is no id is answered with where an id stands. A comment has no
+    /// page of its own, so its id is a part of its post's address.
+    ///
+    /// The command says where a post's id and where a comment's id is found.
+    /// ´claim:removal:command-says-where-an-id-stands´
+    #[test]
+    fn a_wrong_id_is_answered_with_where_ids_stand() {
+        for kind in ["post", "comment"] {
+            let refused = parse(["show", kind, "sol"].map(str::to_owned)).expect_err("no id");
+            let line = "\"sol\" is no id: a post's id is in its address, `/posts/<id>`, and a \
+                        comment's id is the `comment=` part of `/posts/<post id>?comment=<id>`\n";
+            assert!(refused.to_string().starts_with(line), "{refused}");
+        }
+    }
 }

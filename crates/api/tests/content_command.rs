@@ -1068,3 +1068,91 @@ async fn an_id_in_upper_case_is_the_same_id(pool: PgPool) {
         "{said}"
     );
 }
+
+/// The holder's own deletion of the account, claimed and not finished: its
+/// executor stopped after the claim.
+async fn claimed_by_holder(rig: &WireRig, m: &Member, include_content: bool) {
+    let token = m.id.as_bytes().to_vec();
+    auth_store::open_account_deletion(
+        &rig.pool,
+        Uuid::new_v4(),
+        m.id,
+        &token,
+        include_content,
+        chrono::Utc::now() + chrono::Duration::hours(1),
+    )
+    .await
+    .expect("opens");
+    auth_store::confirm_account_deletion(&rig.pool, &token, include_content, 0.0)
+        .await
+        .expect("confirms")
+        .expect("the link confirms");
+    deletion::claim(&rig.pool, m.id)
+        .await
+        .expect("asks")
+        .expect("claims");
+}
+
+/// The author's account is being deleted while the operator orders one of
+/// its posts away. CoGra's deletion marks every piece with the account's
+/// removal, whichever run comes first. The holder's marks only what it
+/// takes, and there the first removal's mark stands. A deletion that
+/// leaves the posts alone changes nothing about CoGra's mark.
+///
+/// The command says whose mark readers will see on a piece of an account whose deletion is running.
+/// ´claim:removal:command-a-running-deletion-changes-what-readers-see´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_running_deletion_changes_what_readers_see(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let sol = member(&rig, "sol").await;
+    let kel = member(&rig, "kel").await;
+    let mia = member(&rig, "mia").await;
+    let with_cogra = post(&rig, &sol, &[]).await;
+    let with_holder = post(&rig, &kel, &[]).await;
+    let left_alone = post(&rig, &mia, &[]).await;
+    freeze::apply(&rig.pool, sol.id, freeze::Act::Freeze)
+        .await
+        .expect("freezes");
+    deletion::claim_for_platform(&rig.pool, sol.id, PlatformCause::Rules)
+        .await
+        .expect("asks")
+        .expect("claims");
+    claimed_by_holder(&rig, &kel, true).await;
+    claimed_by_holder(&rig, &mia, false).await;
+
+    let alone = "Readers see that CoGra removed it. This cannot be undone.";
+    for (id, line) in [
+        (
+            &with_cogra,
+            "Its author's account is being deleted. Readers see it as removed with its author's \
+             account, which CoGra deleted. This cannot be undone.",
+        ),
+        (
+            &with_holder,
+            "Its author's account is being deleted with everything it wrote. The first removal's \
+             mark stands: readers see it as removed with its author's account, which its holder \
+             deleted, or by CoGra. This cannot be undone.",
+        ),
+        (&left_alone, alone),
+    ] {
+        let (succeeded, said) = operate(&rig.pool, &removing("post", id), id).await;
+        assert!(succeeded, "{said}");
+        assert!(
+            said.lines().any(|l| l == line),
+            "{line:?} is no line of:\n{said}"
+        );
+        assert_eq!(said.contains(alone), line == alone, "{said}");
+    }
+
+    assert_eq!(tick(&rig).await.len(), 3);
+    for (id, mark) in [
+        (
+            &with_cogra,
+            "mark: removed with its author's account, which CoGra deleted, at ",
+        ),
+        (&left_alone, "mark: removed by CoGra at "),
+    ] {
+        let (_, said) = operate(&rig.pool, &["show", "post", id], "").await;
+        assert!(said.contains(mark), "{mark:?}: {said}");
+    }
+}

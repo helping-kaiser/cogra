@@ -314,6 +314,12 @@ async fn the_log_of_a_failing_removal_names_nobody(pool: PgPool) {
     }
     deletions.abort();
     removals.abort();
+    assert_eq!(
+        log.matches("executor of CoGra's removals active interval_secs=3600")
+            .count(),
+        1,
+        "{log}"
+    );
     for line in last {
         assert_eq!(log.matches(line).count(), 1, "{line}: {log}");
     }

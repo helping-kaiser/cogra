@@ -1,6 +1,7 @@
 //! What the log says of a mutation's server fault: the mutation's schema
-//! name and, for an input list, the entry's index, and nothing the caller
-//! sent. The one test here is alone in its binary on purpose: its
+//! name, the fault's class and, for an input list, the entry's index, and
+//! nothing the caller sent. The one test here is alone in its binary on
+//! purpose: its
 //! subscriber is the process's, since tracing caches whether a log site
 //! is heard for the whole process. Requires a live Postgres (`make up`).
 
@@ -17,12 +18,17 @@ use uuid::Uuid;
 const EMAIL: &str = "alice@example.com";
 /// Stands for the signature an entry carries.
 const SENT_SIGNATURE: &str = "c2VjcmV0LWxvb2tpbmctdmFsdWU=";
+/// Stands in the injected error for the free text an error can carry.
+const PRIVATE: &str = "quincewort";
 
 const SUBMIT: &str = "mutation($input: SubmitProposalsInput!) {
     submitProposals(input: $input) { stagedWrites { id } userErrors { code message field } }
 }";
 const APPROVE: &str = "mutation($input: ApproveActsInput!) {
     approveActs(input: $input) { stagedWrites { id } userErrors { code message field } }
+}";
+const BEGIN_UPLOAD: &str = "mutation($input: BeginMediaUploadInput!) {
+    beginMediaUpload(input: $input) { upload { id } userErrors { code message field } }
 }";
 
 struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
@@ -46,9 +52,10 @@ fn two_entries(list: &str) -> Value {
 
 /// The staged writes cannot be read, so every entry of both handshake
 /// legs faults. Each entry has its own log line, told apart by its index;
-/// the answers stay the plain internal error.
+/// the answers stay the plain internal error. An upload whose row is
+/// refused faults with that row in the error, and the log has the class.
 ///
-/// A mutation's server fault logs the mutation's name and the entry's index, and nothing the caller sent.
+/// A mutation's server fault logs the mutation's name, the entry's index and the fault's class, and nothing the caller sent.
 /// ´claim:server:a-mutation-fault-names-its-mutation-and-entry´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
@@ -59,6 +66,15 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
         .execute(&rig.pool)
         .await
         .expect("the table moves away");
+    sqlx::raw_sql(&format!(
+        "CREATE FUNCTION break_it() RETURNS trigger LANGUAGE plpgsql AS
+             $$ BEGIN RAISE EXCEPTION '{PRIVATE} %', to_jsonb(NEW); END $$;
+         CREATE TRIGGER break_it BEFORE INSERT ON media_upload_sessions FOR EACH ROW
+             EXECUTE FUNCTION break_it();"
+    ))
+    .execute(&rig.pool)
+    .await
+    .expect("an upload's row is refused, with the row in the error");
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let writer = Arc::clone(&buffer);
     tracing::subscriber::set_global_default(
@@ -79,14 +95,35 @@ async fn a_mutation_fault_names_its_mutation_and_entry(pool: PgPool) {
         assert_eq!(data[mutation]["userErrors"], json!([fault, fault]));
     }
 
+    let begun = rig
+        .gql(
+            Some(&access),
+            BEGIN_UPLOAD,
+            json!({ "input": { "declaredBytes": 4096, "kind": "STILL" } }),
+        )
+        .await;
+    assert_eq!(
+        begun["beginMediaUpload"]["userErrors"][0]["code"],
+        "INTERNAL"
+    );
+
     let log = String::from_utf8(buffer.lock().expect("log buffer").clone()).expect("utf-8 log");
+    for sent in [
+        SENT_SIGNATURE,
+        access.as_str(),
+        EMAIL,
+        &user.to_string(),
+        PRIVATE,
+    ] {
+        assert!(!log.contains(sent), "a log line carries what was sent");
+    }
     for mutation in ["submitProposals", "approveActs"] {
         for index in 0..2 {
-            let named = format!("operation=\"{mutation}\" index={index}");
+            let named =
+                format!("operation=\"{mutation}\" index={index} class=\"storage\"");
             assert_eq!(log.matches(&named).count(), 1, "no line for {named}");
         }
     }
-    for sent in [SENT_SIGNATURE, access.as_str(), EMAIL, &user.to_string()] {
-        assert!(!log.contains(sent), "a log line carries what was sent");
-    }
+    let named = "operation=\"beginMediaUpload\" class=\"internal\"";
+    assert_eq!(log.matches(named).count(), 1, "no line for {named}");
 }
