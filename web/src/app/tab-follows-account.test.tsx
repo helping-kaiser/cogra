@@ -521,7 +521,7 @@ describe("the tab's landing", () => {
 });
 
 describe("where the tab follows without landing", () => {
-  const link = { page: () => <input data-testid="field" />, fill: async () => type("field", "typed") };
+  const link = { page: () => <input data-testid="field" />, fill: async () => void type("field", "typed") };
 
   // No account opened these: the way in, and a mailed link's own page.
   it.each(["/", "/login", "/join", "/join/0b8c8a2e", "/verify", "/reset", "/delete-account"])(
