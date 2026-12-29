@@ -164,13 +164,13 @@ describe("the answer to I've written it down belongs to the account that pressed
   const UPLOADED: UploadResult = { kind: "uploaded" };
 
   /** A makes a code, types it back and presses; the first upload's answer is held. A code made after it is another. */
-  async function pressed() {
+  async function pressed(second?: () => Promise<BackupResult>) {
     await place(A, "seed");
     await place(B, "backed");
     const first = held<UploadResult>();
     const upload = vi.fn((): Promise<UploadResult> => Promise.resolve(UPLOADED)).mockImplementationOnce(() => first.answer);
     const enable = vi
-      .fn((): Promise<BackupResult> => Promise.resolve({ kind: "prepared", backup: { code: SECOND_CODE, upload } }))
+      .fn(second ?? ((): Promise<BackupResult> => Promise.resolve({ kind: "prepared", backup: { code: SECOND_CODE, upload } })))
       .mockResolvedValueOnce({ kind: "prepared", backup: { code: CODE, upload } });
     const { unmount, custodyOf } = openPage({ enable });
     fireEvent.click(await screen.findByTestId(CREATE));
@@ -266,6 +266,23 @@ describe("the answer to I've written it down belongs to the account that pressed
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(SECOND_CODE);
     expect(custodyOf.mock.calls).toEqual([[A]]);
+  });
+
+  it("answered once the presser is back and a second code is being made, moves nothing, reads custody again and lets that one open", async () => {
+    const second = held<BackupResult>();
+    const { answer, upload, custodyOf } = await pressed(() => second.answer);
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    fireEvent.click(await screen.findByTestId(CREATE));
+    custodyOf.mockClear();
+    await answer(UPLOADED);
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+    expect(custodyOf.mock.calls).toEqual([[A]]);
+    await second.release({ kind: "prepared", backup: { code: SECOND_CODE, upload } });
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(SECOND_CODE);
+    await settle();
+    expect(push).not.toHaveBeenCalled();
   });
 
   // A result hidden under another account is there again when the presser
