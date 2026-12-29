@@ -21,7 +21,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
@@ -32,6 +32,7 @@ import { pressAs } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { createSecurityNotices, securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
+import type { TokenStore } from "@/lib/session/token-store";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
@@ -77,6 +78,37 @@ function noticesOf(account: string | null): SecurityNotices {
   return { ...own, subscribe: securityNotices.subscribe };
 }
 
+/**
+ * An answer hidden under another account is there again when its own returns
+ * (SignOutConfirm.md:41): `give` runs once `there` says so, in the same step as
+ * that check, and is asked again at each word of the session. Resolves with
+ * what it gave, or with null once `life`, the page the press stood on, is over.
+ */
+function onceThere<T>(
+  session: Pick<TokenStore, "subscribe">,
+  life: AbortSignal,
+  there: () => boolean,
+  give: () => T,
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    let over = false;
+    let unsubscribe = () => {};
+    const ask = () => {
+      if (over || !(life.aborted || there())) return;
+      over = true;
+      unsubscribe();
+      life.removeEventListener("abort", ask);
+      resolve(life.aborted ? null : give());
+    };
+    ask();
+    if (over) return;
+    unsubscribe = session.subscribe(ask);
+    life.addEventListener("abort", ask);
+    // A word that came before the subscription is not missed.
+    ask();
+  });
+}
+
 type BackupViewProps = {
   /** Test injection. */
   store?: IdentityStore;
@@ -120,6 +152,17 @@ function AccountBackup({
   const slow = useSlowAnswer(busy);
   const readLate = useSlowAnswer(answer === null && (!unread || retrying));
   const madeAt = answer?.madeAt ?? null;
+
+  /** Over once this page is left or starts over for another account. */
+  const life = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const standing = new AbortController();
+    life.current = standing;
+    return () => standing.abort();
+  }, []);
+  /** `onceThere`, for a press on this page. */
+  const given = async <T,>(there: () => boolean, give: () => T): Promise<T | null> =>
+    life.current === null ? null : onceThere(session, life.current.signal, there, give);
 
   const readCustody = useCallback(() => {
     // This account's slot by its name, never the active one's: the store can
@@ -232,23 +275,22 @@ function AccountBackup({
           // The upload is THIS press (SettingsBackup.md:31): until it is
           // answered, the old backup and the seed stand as they were.
           const uploaded = await newCode.upload();
-          // The answer is the presser's (SignOutConfirm.md:41): with another
-          // account active no line is said and nothing moves, and the code
-          // stays for a press of the presser's own.
-          if (!press.still()) return null;
-          // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
-          // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
-          // point 28): the not-a-retry limit line above I've written it down,
-          // never the not-through one; the code stays and the old backup stands.
-          if (uploaded.kind === "refused" && uploaded.errors.some((error) => error.code === "RATE_LIMITED")) {
-            return NOT_A_RETRY_LIMIT_LINE;
-          }
-          if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
-          if (press.mine()) {
+          // Nothing is said or moved but for the presser, on the page that
+          // showed this code. Until then the press stays unanswered, so a
+          // second one sends nothing.
+          return given(uploaded.kind === "uploaded" ? press.mine : press.still, () => {
+            // THE ACCOUNT'S REPLACEMENTS FOR THE HOUR ARE SPENT (RecoveryCode.md:67,
+            // RecoveryCodeMismatch.md:49, SettingsBackup.md:47; jakob 2026-12-16,
+            // point 28): the not-a-retry limit line above I've written it down,
+            // never the not-through one; the code stays and the old backup stands.
+            if (uploaded.kind === "refused" && uploaded.errors.some((error) => error.code === "RATE_LIMITED")) {
+              return NOT_A_RETRY_LIMIT_LINE;
+            }
+            if (uploaded.kind !== "uploaded") return pressFaultLine(uploaded);
             setNewCode(null);
             router.push("/settings?done=backup");
-          }
-          return null;
+            return null;
+          });
         }}
       />
     );
