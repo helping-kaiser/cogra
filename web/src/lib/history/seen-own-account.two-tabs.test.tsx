@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
 import { accessTokenLasting, longAgo } from "@/test/access-token";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { switchInAnotherTab, writeFromAnotherTab, type Hear } from "@/test/another-tab";
 import { settleFetches } from "@/test/fetch";
 import { intersectEach, setsPageVisibility, whenObserved } from "@/test/media-env";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -287,13 +287,16 @@ describe("the seen record's sync, as another tab changes the account", () => {
   });
 
   it("files nothing of the second account under the first, signed in while the first refresh was out", async () => {
-    let written = false;
+    const written: Hear[] = [];
     whileRefreshing = () => {
-      if (written) return;
-      written = true;
-      writeFromAnotherTab(B);
+      if (written.length === 0) written.push(writeFromAnotherTab(B));
     };
     renderWithProviders(<SeenRecordSync />, { store: tabWithoutToken(A) });
+    await waitFor(() => expect(written).toHaveLength(1));
+    await settle();
+    // Heard once the first account's sync is over: a refresh of its own may
+    // have told this tab of the second account already, or nothing has.
+    for (const hear of written) hear();
     await waitFor(async () => expect(await seenRecord.watermark(B)).not.toBeNull());
     await settle();
     expect(await kept(A)).toEqual({ ids: [], watermark: null });
