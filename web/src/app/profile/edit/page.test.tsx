@@ -2174,6 +2174,12 @@ describe("the seal's gate over the new picture's upload", () => {
         window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue }));
     };
 
+    const refreshed = gqlLink.mutation("RefreshSession", () => {
+      const user = { __typename: "User", id: tokenStore.activeAccountId()!, accountFreeze: null };
+      const auth = { __typename: "AuthSession", accessToken: "access-2", refreshToken: "refresh-2", user };
+      return HttpResponse.json({ data: { refreshSession: { __typename: "AuthPayload", auth, userErrors: [] } } });
+    });
+
     describe.each([
       ["in this tab", awayAndBack],
       ["in another tab", awayAndBackElsewhere],
@@ -2181,6 +2187,8 @@ describe("the seal's gate over the new picture's upload", () => {
       it("save_prepares_what_was_typed_and_its_seal_signs_it", async () => {
         const prepare = preparingAfter(() => {});
         const signer = await typedAsU1({ up: true }, prepare.handler);
+        // Another tab's change drops this one's access token (`token-store.ts`).
+        server.use(refreshed);
         moves();
         save();
         fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
