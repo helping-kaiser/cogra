@@ -39,10 +39,22 @@ export type ActPress = {
   /**
    * `guard.run`, sending only while no other account is signed in and with no
    * other account's token, its replay included. Where the presser's session
-   * stands and two refreshes bring it no token, nothing is sent.
+   * stands and two refreshes bring it no token, nothing is sent. It always
+   * answers: a throw anywhere inside is a press that did not go through.
    */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
+
+/**
+ * Whether the token in hand is another account's than `account`: a switch this
+ * tab has not heard yet can leave one beside a session it does not belong to.
+ * One that does not say whose it is passes.
+ */
+export function holdsAnothersToken(store: Pick<TokenStore, "accessToken">, account: string | null): boolean {
+  const token = store.accessToken();
+  const named = token === null ? null : accountOf(token);
+  return named !== null && named !== account;
+}
 
 export function pressAs(
   store: Pick<TokenStore, "activeAccountId" | "accessToken">,
@@ -60,33 +72,31 @@ export function pressAs(
   const barred = (): Error | null => {
     if (!still()) return new Error("the account changed before the act was sent");
     if (wanting()) return new NoTokenToAskWith();
-    // A switch this tab has not heard yet can leave another account's token
-    // beside the presser's session. One that does not say whose it is passes.
-    const token = store.accessToken();
-    const named = token === null ? null : accountOf(token);
-    return by !== null && named !== null && named !== by ? new Error("the token in hand is another account's") : null;
+    return by !== null && holdsAnothersToken(store, by) ? new Error("the token in hand is another account's") : null;
   };
   return {
     by,
     still,
     mine,
-    run: (send) =>
-      guard.run(async () => {
-        // The session settles here, before the check: the request chain
-        // refreshes again where it finds no token (`SessionGate.ready`), and
-        // takes whichever account's session is stored by then. A first refresh
-        // without an answer is asked once more, so a network back a moment
-        // later still takes the act.
-        try {
+    run: async (send) => {
+      try {
+        return await guard.run(async () => {
+          // The session settles here, before the check: the request chain
+          // refreshes again where it finds no token (`SessionGate.ready`), and
+          // takes whichever account's session is stored by then. A first refresh
+          // without an answer is asked once more, so a network back a moment
+          // later still takes the act.
           await guard.prime();
           if (wanting()) await guard.prime();
-        } catch (cause) {
-          // A browser that refuses the refresh its lock: nothing left.
-          return failed(cause);
-        }
-        const bar = barred();
-        return bar === null ? send() : failed(bar);
-      }),
+          const bar = barred();
+          return bar === null ? send() : failed(bar);
+        });
+      } catch (cause) {
+        // A browser that refuses a refresh its lock, the one ahead of the
+        // sending or the one the guard's replay costs (`guard.ts`).
+        return failed(cause);
+      }
+    },
   };
 }
 
