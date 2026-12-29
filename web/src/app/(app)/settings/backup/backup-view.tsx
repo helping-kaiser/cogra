@@ -203,19 +203,17 @@ function AccountBackup({
 
   const onCreate = async () => {
     if (busy) return;
+    const press = pressAs(session, guard, account);
     setBusy(true);
     setFault(null);
     const result = await backup.enable();
-    setBusy(false);
-    if (result.kind === "prepared") {
-      setNewCode(result.backup);
-    } else if (result.kind === "refused") {
-      setFault(fallbackMessage(result.errors[0].code));
-    } else {
-      // noSeed means custody moved under us; re-reading flips the mode.
-      setFault(NO_ANSWER);
-      await readCustody();
-    }
+    // noSeed means custody moved under us; re-reading flips the mode.
+    if (result.kind !== "prepared" && result.kind !== "refused") void readCustody();
+    await given(result.kind === "prepared" ? press.mine : press.still, () => {
+      setBusy(false);
+      if (result.kind === "prepared") setNewCode(result.backup);
+      else setFault(result.kind === "refused" ? fallbackMessage(result.errors[0].code) : NO_ANSWER);
+    });
   };
 
   const onCurrent = (value: string) => {
@@ -232,37 +230,46 @@ function AccountBackup({
       setFieldLine({ kind: "length", text: CODE_LENGTH });
       return;
     }
+    const press = pressAs(session, guard, account);
     setBusy(true);
     const result = await backup.rekey(current);
-    setBusy(false);
-    switch (result.kind) {
-      case "prepared":
-        setNewCode(result.backup);
-        setCurrent("");
-        break;
-      case "malformedCode":
-        setFieldLine({ kind: "length", text: CODE_LENGTH });
-        break;
-      case "wrongCode":
-        setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
-        break;
-      case "noBackup":
-        setFault(NO_BACKUP);
-        break;
-      // The server answering INTERNAL is the not-through line whichever tier
-      // carried it, never the no-answer one (SettingsBackup.md:29, :31).
-      case "refused": {
-        const { code } = result.errors[0];
-        setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
-        break;
-      }
-      case "failed":
-        setFault(failedCallLine(result.cause));
-        break;
-      default:
-        setFault(NO_ANSWER);
-        break;
+    // With another account active, the backup asked may have been that one's:
+    // what was found of it is not said of this account's, and the press is free.
+    if (!press.still() && (result.kind === "wrongCode" || result.kind === "noBackup")) {
+      setBusy(false);
+      return;
     }
+    await given(result.kind === "prepared" ? press.mine : press.still, () => {
+      setBusy(false);
+      switch (result.kind) {
+        case "prepared":
+          setNewCode(result.backup);
+          setCurrent("");
+          break;
+        case "malformedCode":
+          setFieldLine({ kind: "length", text: CODE_LENGTH });
+          break;
+        case "wrongCode":
+          setFieldLine({ kind: "wrong", text: WRONG_CODE_LINE });
+          break;
+        case "noBackup":
+          setFault(NO_BACKUP);
+          break;
+        // The server answering INTERNAL is the not-through line whichever tier
+        // carried it, never the no-answer one (SettingsBackup.md:29, :31).
+        case "refused": {
+          const { code } = result.errors[0];
+          setFault(code === "INTERNAL" ? NOT_THROUGH : fallbackMessage(code));
+          break;
+        }
+        case "failed":
+          setFault(failedCallLine(result.cause));
+          break;
+        default:
+          setFault(NO_ANSWER);
+          break;
+      }
+    });
   };
 
   if (newCode !== null) {
