@@ -1026,8 +1026,8 @@ both clients are of a release that knows the removal agent
 The lines name the account by id, never by handle, because the command
 line stays in the operator's shell history, sudo's journal entry and
 sudo's audit record. The handle typed as the answer is in none of them.
-`show` also takes a handle and prints its id, and then the handle is in
-all three.
+Every act also takes a handle and prints the account's id; a handle
+typed on the line is then in all three.
 
 A restore from a snapshot older than a deletion brings the account
 back, content and login included, in the freeze the snapshot holds. It
@@ -1040,9 +1040,14 @@ binary ([development.md](development.md#the-content-cli)), run like
 `account`:
 
 ```bash
-sudo podman exec cogra-prod-api content show <post|comment> <id>
-sudo podman exec -i cogra-prod-api content remove <post|comment> <id> --cause <rules|legal> --case <C-2026-1> --by <op1>
+sudo podman exec cogra-prod-api content show post <id>
+sudo podman exec -i cogra-prod-api content remove post <id> --cause rules --case <case> --by <operator>
 ```
+
+The kind is `post` or `comment`, the cause `rules` or `legal`, the case
+a number like `C-2026-1`, the operator `op1`. Each `<...>` is replaced,
+brackets included; a line pasted as it stands fails in the shell and
+removes nothing.
 
 `remove` reads the id again from standard input, so the container needs
 its input attached (`-i`). Without it the command prints its question
@@ -1055,6 +1060,12 @@ its words and pictures stay public until the server has run the order,
 up to about a minute. `show` then says `finished`, and the address of a
 picture that nothing else shows answers 404. `remove` is run only once
 both clients know the removal agent, as `account delete` is.
+
+`finished` does not cover the pictures' files: when moving one out of the
+public store fails, its address still answers. The API tries again every
+10 minutes, for as long as the move fails. So the operator copies the
+pictures' addresses before the removal and asks for each after `finished`
+with `curl -I <address>`, not in a browser, which shows its stored copy.
 
 The id, the cause, the case number and the operator's number stay on
 the host, in the same three places as an `account` line.
