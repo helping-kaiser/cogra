@@ -310,6 +310,70 @@ describe("the seen queue", () => {
     await flight;
     expect(queue.queued).toEqual(["b"]);
   });
+
+  describe("a flush that ends before it waits for anything", () => {
+    /** Takes every batch, and says which it was given. */
+    function taking() {
+      const batches: string[][] = [];
+      const send: SendSeen = async (batch) => {
+        batches.push([...batch]);
+        return "taken";
+      };
+      return { batches, send };
+    }
+
+    it("leaves the queue able to send what is seen after a flush of nothing", async () => {
+      const queue = new SeenQueue();
+      queue.belongTo("acct-1");
+      const { batches, send } = taking();
+      await queue.flush(send);
+      queue.see("a");
+      await queue.flush(send);
+      expect(batches).toEqual([["a"]]);
+    });
+
+    it("sends what is seen in the same turn as a flush of nothing: a list leaves, a profile opens", async () => {
+      const queue = new SeenQueue();
+      queue.belongTo("acct-1");
+      const { batches, send } = taking();
+      void queue.flush(send);
+      queue.see("u2");
+      await queue.flush(send);
+      expect(batches).toEqual([["u2"]]);
+    });
+
+    it("asks for the batch again after a send that threw at once", async () => {
+      const queue = new SeenQueue();
+      queue.belongTo("acct-1");
+      queue.see("a");
+      await queue.flush(() => {
+        throw new Error("thrown before any wait");
+      });
+      expect(queue.queued).toEqual(["a"]);
+      const { batches, send } = taking();
+      await queue.flush(send);
+      expect(batches).toEqual([["a"]]);
+    });
+
+    // A control: one flush at a time, before and after.
+    it("a checkpoint during a running flush joins it, and nothing goes twice", async () => {
+      const queue = new SeenQueue();
+      queue.belongTo("acct-1");
+      queue.see("a");
+      const batches: string[][] = [];
+      let release: (answer: SeenAnswer) => void = () => {};
+      const send: SendSeen = (batch) => {
+        batches.push([...batch]);
+        return new Promise((resolve) => (release = resolve));
+      };
+      const running = queue.flush(send);
+      expect(queue.flush(send)).toBe(running);
+      release("taken");
+      await running;
+      expect(batches).toEqual([["a"]]);
+      expect(queue.queued).toEqual([]);
+    });
+  });
 });
 
 describe("the seen tracker on a list", () => {
