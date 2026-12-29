@@ -3054,6 +3054,11 @@ Object.assign(FLOW_MARKERS, {
     { n: 15, find: ">Try again</button>", tag: "button" },
     { n: 16, find: ">Report a problem</button>", tag: "button" },
     { n: 17, find: ">Discard the reply</button>", tag: "button" },
+    // The `state` chip's `bug-part-landed` (jakob 2026-12-29, point 11): the
+    // same two doors, and Close in the discard's place.
+    { n: 15, find: ">Try again</button>", tag: "button", skip: 1 },
+    { n: 16, find: ">Report a problem</button>", tag: "button", skip: 1 },
+    { n: 18, find: ">Close</button>", tag: "button", skip: 1 },
   ],
   // The composer and the seal answering a comment (the reply pack): the same
   // surfaces as `ReplyCompose` and `ReplySeal`, so the same numbers.

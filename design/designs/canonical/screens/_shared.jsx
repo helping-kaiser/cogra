@@ -2789,14 +2789,17 @@ const replyCitedRow = (fault) => ({
    (`ReplySeal`'s VALS). */
 const REPLY_TAG_SETS = { none: [], two: SEAL_TAGS, seven: SEAL_TAGS_MANY };
 
-function replySealCard({ named, cited, tags, refused, tagRefused = false, node }) {
-  const acts = 1 + tags.length + cited;
+/* `partLanded` (jakob 2026-12-29, answers 147, point 11): the reply and its
+   tags are out and its citation was refused by a fault of ours, `NetworkError`'s
+   part-landed card at reply scale. */
+function replySealCard({ named, cited, tags, refused, tagRefused = false, partLanded = false, node }) {
+  const acts = partLanded ? cited : 1 + tags.length + cited;
   return (
     <ActsCard
       node={node}
       rows={[
-        { label: "Comment", value: named.act, count: "1", countNoun: "comment" },
-        ...(tags.length ? [sealTagsRow(tags, tagRefused ? { message: SEAL_UNLANDED_TAG, onRemove: () => {} } : undefined)] : []),
+        { label: "Comment", value: named.act, count: "1", countNoun: "comment", ...(partLanded ? LANDED : null) },
+        ...(tags.length ? [{ ...sealTagsRow(tags, tagRefused ? { message: SEAL_UNLANDED_TAG, onRemove: () => {} } : undefined), ...(partLanded ? LANDED : null) }] : []),
         ...(cited === 1 ? [replyCitedRow(refused ? { message: SEAL_UNLANDED_CITATION, onRemove: () => {} } : undefined)] : cited > 1 ? [citedRow(cited)] : []),
         ...ADD_ROWS,
       ]}
@@ -2809,17 +2812,21 @@ function replySealCard({ named, cited, tags, refused, tagRefused = false, node }
    foot keyed `bug` as every other `state` value's foot is, a box-less
    wrapper so not a pixel moves, the panel its `notice` (`title`, `body`,
    `retry`), then `report` and `discard` — the edits' `fault` `bug` names. */
-function ReplySealBugFoot({ named = false } = {}) {
+function ReplySealBugFoot({ named = false, partLanded = false } = {}) {
   const n = (segment) => (named ? segment : undefined);
   const foot = (
     <>
       <NoticePanel title={SEAL_BUG_TITLE} node={n("notice")}>
-        <NoticeLine node={n("body")}>{SEAL_BUG_FACT}</NoticeLine>
+        <NoticeLine node={n("body")}>{partLanded ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
         <Button variant="inverse" style={{ width: "100%" }} node={n("retry")}>Try again</Button>
       </NoticePanel>
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
         <Button variant="text" style={{ width: "100%" }} node={n("report")}>Report a problem</Button>
-        <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
+        {partLanded ? (
+          <Button variant="text" style={{ width: "100%" }} node={n("back")}>Close</Button>
+        ) : (
+          <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
+        )}
       </div>
     </>
   );
@@ -2849,6 +2856,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
     ["bug", "stBug"],
     ["tag-refused", "stTagRefused"],
     ["signing", "stSigning"],
+    ["bug-part-landed", "stBugPart"],
   ];
   const TAG_HOLES = { none: "tagsNone", two: "tagsTwo", seven: "tagsSeven" };
   return (
@@ -2874,7 +2882,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
                     ? replySealCard({ named, cited: 0, tags: [SEAL_TAGS[0]], tagRefused: true, node: "acts" })
                     : Object.entries(REPLY_TAG_SETS).map(([set, staged]) => (
                         <div key={set} style={{ display: `{{${TAG_HOLES[set]}}}`, flexDirection: "column" }} {...copy("tags", set)}>
-                          {replySealCard({ named, cited: value === "refused" ? 1 : 0, tags: staged, refused: value === "refused", node: "acts" })}
+                          {replySealCard({ named, cited: value === "refused" || value === "bug-part-landed" ? 1 : 0, tags: staged, refused: value === "refused", partLanded: value === "bug-part-landed", node: "acts" })}
                         </div>
                       ))}
                 </div>
@@ -2908,9 +2916,9 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
         ) : chipped ? (
           <>
             {REPLY_STATES.map(([value, hole]) =>
-              value === "bug" ? (
+              value === "bug" || value === "bug-part-landed" ? (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column", gap: 12 }} {...copy("state", value)}>
-                  <ReplySealBugFoot named />
+                  <ReplySealBugFoot named partLanded={value === "bug-part-landed"} />
                 </div>
               ) : (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column" }} {...copy("state", value)}>

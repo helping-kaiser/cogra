@@ -8566,13 +8566,14 @@ Open, a question for jakob: what the seal says then, and what its way out does.
 Closed (jakob 2026-12-29, answers 147, point 10): the seal reads as if nothing had landed, without `Nothing
 was signed`, drawn as `tag-alone` on `SealFaultBug`'s and `SealDiscardConfirm`'s `landed`.
 
-### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28**
+### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 An edit whose press landed in part stays open and counts what is left (`part` on `EditCompose` and
 `CommentEdit`). A reply's seal has no such state: no line says what it reads, counts or keeps where part of the
 reply landed and the rest met a fault.
 Open, a question for jakob: what the reply's seal shows there, and what `Retry` signs.
-Waits for: his answer.
+Closed (jakob 2026-12-29, answers 147, point 11): the way out reads `Close`, as under a post that is out, and the
+rest is one row on `DidntSign`, drawn as `ReplySeal`'s `state` = `bug-part-landed`.
 
 ### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 

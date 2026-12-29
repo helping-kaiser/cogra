@@ -73,3 +73,5 @@ WHEN press Discard the edit GIVEN the notice stands on a comment edit or a post 
 ALWAYS every row of the acts card and the total read as before the press, no row reading Landed, GIVEN the notice stands, a tag or a citation of the new post was taken and the post itself was not (jakob 2026-12-29, answers 147, point 10)
 
 ALWAYS Report a problem and Discard the post stand under the notice, and never Close, over the fact without the words that nothing was signed, GIVEN a tag or a citation of the new post was taken and the post itself was not (jakob 2026-12-29, answers 147, point 10)
+
+ALWAYS the notice's way out on a reply's seal reads Close, and never Discard the reply, GIVEN the reply itself landed and the rest was refused, as under a post that is out (ReplySeal.md) (jakob 2026-12-29, answers 147, point 11)
