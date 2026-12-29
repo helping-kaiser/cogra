@@ -19,7 +19,6 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
-import { byAnyTestId } from "@/test/data-node";
 import { testGraphId } from "@/test/graph-ids";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
