@@ -343,12 +343,15 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
   it("signoutconfirm_md_79_is_not_sent_with_the_second_account_s_where_the_page_alone_is_drawn_again", async () => {
     const { sentAs, handler } = recorded(page.operation);
     server.use(handler);
-    let drawAgain = () => {};
     /** Draws the page again and nothing above it, as a tick of its own box does. */
     function Redrawn() {
       const [, again] = useReducer((count: number) => count + 1, 0);
-      drawAgain = again;
-      return page.draw();
+      return (
+        <>
+          <button type="button" data-testid="draws-again" onClick={() => again()} />
+          {page.draw()}
+        </>
+      );
     }
     const { store } = await open({ ...page, draw: () => <Redrawn /> });
     // The second account signs in here, and its standing is read.
@@ -356,7 +359,7 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
     await settled();
     // The first is stored again, unheard: the page finds it, the shell does not.
     writeFromAnotherTab(FIRST);
-    run(() => drawAgain());
+    fireEvent.click(screen.getByTestId("draws-again"));
     expect(store.accessToken()).toBe(tokenOf(SECOND));
     fireEvent.click(screen.getByTestId(page.commit));
     await settled();
