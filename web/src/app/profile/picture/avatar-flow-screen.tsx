@@ -61,7 +61,7 @@ import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-sign
 import { reportFault } from "@/lib/report-fault";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { readFates, writeFateOf } from "@/lib/didnt-sign/rows";
-import { useReaderIsApplicant } from "@/lib/session/reader-state";
+import { useReaderState } from "@/lib/session/reader-state";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
@@ -152,8 +152,9 @@ export function AvatarFlowScreen({
   // has not landed Next stands inert under the settling line and the seal
   // never opens. The read and its lift are the profile edit's: an applicant's
   // profile reads PENDING until their Registration lands, which is no change
-  // of theirs, so only a member's read holds.
-  const applicant = useReaderIsApplicant();
+  // of theirs, so only a member's read holds, asked once the reader's state is
+  // read (below).
+  const reader = useReaderState();
   const changeSigning = useProfileChange()?.kind === "signing";
   // THE PICTURE IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
   // custody"). That account is what is asked, never whether it stayed active:
@@ -163,6 +164,12 @@ export function AvatarFlowScreen({
   // flow is gone.
   const opener = useTabOpener();
   const active = useActiveAccountId();
+  // Counted only where it was read for the opener, in its turn: another
+  // account's still stands as the opener comes back. A read that got no answer
+  // says neither.
+  const state = reader.settled && reader.account === opener && active === opener ? reader.accountState : null;
+  const applicant = state === "APPLICANT";
+  const mayBeHeld = state !== null && !applicant;
   const opened = useRef<{ readonly owner: string | null } | null>(null);
   useEffect(() => {
     opened.current = { owner: opener };
@@ -190,9 +197,9 @@ export function AvatarFlowScreen({
   }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
-  const settlingHeld = settling.held || changeSigning;
+  const settlingHeld = (settling.held && !applicant) || changeSigning;
   useEffect(() => {
-    if (!signedIn || applicant || changeSigning) return;
+    if (!signedIn || !mayBeHeld || changeSigning) return;
     let cancelled = false;
     void readStanding().then((outcome) => {
       if (!cancelled && readingOf(outcome) === "settling") holdSettling();
@@ -200,7 +207,7 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [readStanding, signedIn, applicant, changeSigning, holdSettling, opener, active]);
+  }, [readStanding, signedIn, mayBeHeld, changeSigning, holdSettling]);
 
   const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused

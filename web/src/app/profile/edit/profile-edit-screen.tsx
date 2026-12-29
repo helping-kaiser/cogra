@@ -98,7 +98,7 @@ import {
 import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
-import { useReaderIsApplicant } from "@/lib/session/reader-state";
+import { useReaderState } from "@/lib/session/reader-state";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { screenAvatarPick } from "@/lib/profile/avatar-pick";
 import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
@@ -193,8 +193,9 @@ export function ProfileEditScreen({
   // flight at a time. The profile reads PENDING while the last change is
   // unlanded (`User.landing`); a change this tab is still signing holds it
   // too. An applicant's profile reads PENDING until their Registration lands,
-  // which is no change of theirs, so only a member's open read holds.
-  const applicant = useReaderIsApplicant();
+  // which is no change of theirs, so only a member's open read holds, asked
+  // once the reader's state is read (below).
+  const reader = useReaderState();
   const changeSigning = useProfileChange()?.kind === "signing";
   // THE EDIT IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
   // custody"): what was typed as one account is never prepared or signed as
@@ -206,6 +207,12 @@ export function ProfileEditScreen({
   // `opened` is null once the screen is gone.
   const opener = useTabOpener();
   const active = useActiveAccountId();
+  // Counted only where it was read for the opener, in its turn: another
+  // account's still stands as the opener comes back. A read that got no answer
+  // says neither.
+  const state = reader.settled && reader.account === opener && active === opener ? reader.accountState : null;
+  const applicant = state === "APPLICANT";
+  const mayBeHeld = state !== null && !applicant;
   const opened = useRef<{ readonly owner: string | null } | null>(null);
   useEffect(() => {
     opened.current = { owner: opener };
@@ -231,7 +238,7 @@ export function ProfileEditScreen({
   }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
-  const settlingHeld = settling.held || changeSigning;
+  const settlingHeld = (settling.held && !applicant) || changeSigning;
   // Which fields hold a staged change: a field typed in is staged, even when
   // typed back (ProfileEdit.md:41 — the staged change, never the bytes).
   const [staged, setStaged] = useState<StagedFields>(NOTHING_STAGED);
@@ -358,7 +365,7 @@ export function ProfileEditScreen({
   // once more. A read without an answer holds nothing — the
   // server's refusal at `input` still holds the edit at the press.
   useEffect(() => {
-    if (!signedIn || applicant || changeSigning) return;
+    if (!signedIn || !mayBeHeld || changeSigning) return;
     let cancelled = false;
     void readStanding().then((outcome) => {
       if (!cancelled && readingOf(outcome) === "settling") holdSettling();
@@ -366,7 +373,7 @@ export function ProfileEditScreen({
     return () => {
       cancelled = true;
     };
-  }, [readStanding, signedIn, applicant, changeSigning, holdSettling, opener, active]);
+  }, [readStanding, signedIn, mayBeHeld, changeSigning, holdSettling]);
 
   if (!signedIn) return null;
 
