@@ -167,3 +167,7 @@ ALWAYS history.card.actionRow.stance.pending and history.commentCard.actionRow.s
 ALWAYS history.searchField.input fills its row, whatever the query's length, and a board's width for it is its sample text's
 
 ALWAYS a seen tag whose every tagged thing was removed keeps its card and its why-line on History's list as on its search, history.tagCard.leftOut reading {n} removed things aren't shown., in the singular 1 removed thing isn't shown., in the glimpse's place in the quiet register, its number the count, names no removed thing, and shows no age, as feed.tagCard.leftOut reads (jakob 2026-12-16, point 6; FeedTagShapes.md:29)
+
+WHEN the next page of History does not arrive -> the cards on screen stay AND history.moreFault, Couldn't load more with history.moreFault.retry, Retry, ends the list in the quiet register AND NEVER the line takes the error colour (jakob 2026-12-28, answers 142, X7)
+
+WHEN tap history.moreFault.retry -> the next page is asked for again

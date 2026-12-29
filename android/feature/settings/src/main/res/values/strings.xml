@@ -119,6 +119,8 @@
     <string name="settings_leaving_signing_out">Signing out…</string>
     <!-- A frozen account's screen; %1$s is the contact address. -->
     <string name="frozen_line">This account is frozen. Write to %1$s.</string>
+    <!-- In the key step's place where this phone keeps no key. -->
+    <string name="frozen_key_absent">This phone doesn\'t hold your key.</string>
 
     <!-- The ending group: Settings.md :139-143, SettingsBody's `ending`. -->
     <string name="settings_ending">Delete account</string>

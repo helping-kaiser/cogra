@@ -644,7 +644,7 @@
       "x": -9990,
       "y": 0,
       "w": 9570,
-      "h": 7093,
+      "h": 7136,
       "page": "feed",
       "title": "Feed & Search · flow map"
     },
@@ -787,6 +787,15 @@
       "file": "CommentNotFound.dc.html",
       "title": "Comment · no such comment",
       "x": 3360,
+      "y": 4676,
+      "w": 390,
+      "h": 844,
+      "page": "feed"
+    },
+    {
+      "file": "PageNotFound.dc.html",
+      "title": "Page · no such page, the web alone",
+      "x": 5280,
       "y": 4676,
       "w": 390,
       "h": 844,

@@ -656,7 +656,9 @@ posts to the topic in its `alert.env`:
   not mounted, and its own `OnFailure=` sends an alert naming the
   cause. It needs no mount itself, so it does not rely on how systemd
   reports the held-back units' dependency failure;
-- **the backup pair** — a failed run alerts through `OnFailure=`;
+- **the backup pair** — a failed run alerts through `OnFailure=`, and
+  a nightly run alerts while a restore's database is still there
+  ([Rollback](#rollback));
 - **the disk watch**, every 15 minutes — the data filesystem missing
   or below 15% free, or the live media past a set size (media is the
   growth term: uploads are rate-limited, not priced);
@@ -718,8 +720,10 @@ come back anyway. The pre-deploy pair is taken with the API stopped.
    repository, which restic encrypts; each snapshot carries the
    instance as restic host and tag, and is tagged with the deployed
    commit, the pair's stamp;
-4. `restic forget --prune` with seven dailies and four weeklies,
-   within the instance's own host and tag.
+4. `restic forget --prune` within the instance's own host and tag:
+   every snapshot of the last 7 days stays, and one a day for 30 days
+   in all (`BACKUP_KEEP_ALL_WITHIN`, `BACKUP_KEEP_DAILY_WITHIN`). So
+   the pre-deploy pair of a day with several backups stays for a week.
 
 restic runs from its pinned image (`RESTIC_IMAGE`), under the
 instance's id map and in its slice: the repository arrives as an env
@@ -733,7 +737,13 @@ different hosts and tags.
 
 The nightly timer runs it at 03:30, catching up after downtime.
 Retention bounds how long an erasure takes to leave every backup,
-and the privacy policy states the window (decision D-6).
+and the privacy policy states the window (decision D-6). Both windows
+count back from the latest snapshot, so nights without a backup keep
+no older ones: the first backup after them removes what is past the
+window. The clean-up is the last step of a backup. While no backup
+succeeds nothing is removed, and the snapshots there grow older than
+30 days; the failed run's alert is what says so, and a disabled timer
+says nothing.
 
 ### Restore drill
 
@@ -845,10 +855,12 @@ the migrator checksums each one and refuses an edited file.
 - **No migration in between:** `deploy.sh --rollback-to <previous>`
   retags and restarts.
 - **Across a migration:** `deploy.sh --rollback-to <previous> --restore
-  <pre-deploy snapshot>` restores the pair taken before the deploy,
-  then starts the previous images. Writes made since that pair are
-  lost — which is why the pair is taken immediately before the
-  switch.
+  <pre-deploy snapshot>` restores the pair taken before the deploy
+  and ends with the instance stopped, no image switched yet. The
+  operator checks what happened since the snapshot (below), then starts
+  the previous images with the same command without `--restore`. Writes
+  made since that pair are lost — which is why the pair is taken
+  immediately before the switch.
 
 `restore.sh production <snapshot> --overwrite-production` is the same
 restore alone, for a disaster: it replaces the instance's database
@@ -858,25 +870,76 @@ this order:
 1. check the room: the restore drill's figure
    ([Restore drill](#restore-drill)), whose last 1 GiB is
    `COGRA_RESTORE_MARGIN`, in bytes;
-2. load the dump into a side database, `<database>_restore_new`,
-   while the instance serves on; a dump that does not load, or holds
-   no applied migration, ends the restore here;
-3. stop web, ranker and API;
-4. end whatever is still connected to the live database, naming it in
-   the log, and exchange the two databases by renaming both in one
-   transaction;
-5. drop the replaced database, `<database>_restore_old`: no copy of it
-   is kept;
-6. mirror the snapshot's buckets into the stores.
+2. stop web, ranker and API: every write to the database and the
+   stores goes through the API, the operator's commands included, so
+   nothing changes from here on;
+3. fetch the snapshot and load its dump into a side database,
+   `<database>_restore_new`; a dump that does not load, or holds no
+   applied migration, ends the restore here;
+4. mask the three units, so nothing but the operator's own command
+   starts them on the restored data; end whatever is still connected to
+   the live database, naming it in the log, and exchange the two
+   databases by renaming both in one transaction;
+5. mirror the snapshot's buckets into the stores;
+6. list what happened since the snapshot, read from the replaced
+   database, which is kept as `<database>_replaced_<time>`.
 
 A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
-restore came and whether the units are stopped. A restore cut off at
-any point is repeated with the same command, which removes the two
-named databases first; the lock refuses it while the cut-off run's
-last statement still runs in the container. What the instance writes
-during the load is lost: to stop it earlier, stop its web, ranker and
-API by hand first.
+restore came, whether the units are stopped, and how to start them
+again without the restore. A restore cut off at any point is repeated
+with the same command, and not started instead: the media may not be the
+snapshot's yet. The repeat first removes the side database the cut-off
+run loaded; the lock refuses it while that run's last statement still
+runs in the container.
+
+**Before the start.** The restored database does not know what happened
+after its snapshot, and the API carries out a due deletion request as
+soon as it starts. So the operator first goes through what
+happened since the snapshot. The restore lists it, by id, and
+`restore.sh changes` lists it again; a replaced database that cannot be
+read says so, and then the operator's own record is what there is:
+
+- an account put under a legal hold since gets its hold back before the
+  start: under a hold no due request is carried out
+  ([auth.md](auth.md#a-frozen-account));
+- a deletion request its holder cancelled since is cancelled again before
+  the start, in the restored database;
+- an account CoGra deleted and a piece CoGra removed since are there
+  again, and are deleted and removed again after the start, by the same
+  commands as the first time.
+
+The API's container is not there to run a command in while the instance
+is stopped, so the hold is set from a container of its own, from the
+image whose migrations are the restored database's. No command cancels
+a request for its holder; the statement is the one the API runs, and
+answers `UPDATE 1`:
+
+```bash
+sudo podman run --rm --pull=never --subuidname <account> --subgidname <account> \
+  --network cogra-<i>-internal --env-file /etc/cogra/<i>/api.env \
+  --secret cogra-<i>-postgres-password,type=env,target=PGPASSWORD \
+  --entrypoint /usr/local/bin/account localhost/cogra-api:<commit> hold <account id>
+echo "UPDATE auth_account_deletions SET cancelled_at = now() WHERE user_id = '<account id>'
+  AND cancelled_at IS NULL AND superseded_at IS NULL AND executed_at IS NULL" |
+  sudo podman exec -i cogra-<i>-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+The restore's last line is the start:
+`deploy.sh --rollback-to <commit>`, without `--restore`. Until then the
+three units are masked, so neither a reboot nor a start of the proxy
+starts them, and `deploy.sh <commit>` refuses.
+
+**After the start**, once the deletions and removals are done again,
+`restore.sh clean` drops the replaced database; it refuses while the
+instance is still held. Nothing else ever drops one: not a later
+restore, which keeps its own beside it, and not a timer. Until then it is
+a whole second copy of everyone's data, as large as the database was,
+deleted accounts included; it is in no backup, and it counts in the room
+the next restore or drill asks for. The nightly backup sends an alert
+about it once a day, and about the side database of a cut-off restore,
+which `clean` drops too. No command drops either while there is no live
+database.
 
 ## Release publish
 
@@ -964,7 +1027,7 @@ changes between majors.
 ## Bring-up
 
 Decisions the instances wait on, and what each unlocks. D-1 to D-4
-are made; D-5 to D-8 are open.
+and D-6 are made; D-5, D-7 and D-8 are open.
 
 | | Decision | Unlocks |
 |---|---|---|
@@ -973,7 +1036,7 @@ are made; D-5 to D-8 are open.
 | D-3 | Outbound mail: an SMTP submission service | B-13, `smtp-url` |
 | D-4 | The media store: Garage, one node per store, one copy of each object; the redundancy is the mirrored disks, and the off-box backup once D-5 is made | the store units as written |
 | D-5 | The off-box backup target, at a different provider or data centre; one repository for both instances, or one each | B-15, `backup.env` |
-| D-6 | The backup retention window | `BACKUP_KEEP_*`, the privacy policy's figure |
+| D-6 | The backup retention window: everything of the last 7 days, one a day for 30 days in all | `BACKUP_KEEP_*`, the privacy policy's figure |
 | D-7 | Where the off-box probe runs | B-17 |
 | D-8 | The admission burn for the cohort, and a break-glass top-up | `ADMISSION_BURN_MICRO` |
 
@@ -1037,7 +1100,7 @@ host's figures replace the others as each step first runs there.
 | `deploy.sh`, pre-deploy pair included | 29 s | 45 s; grows with media |
 | Backup pair | 4–5 s; 5 s with 20 MB | grows with media; re-measured at B-15 |
 | Restore drill | 17–20 s; 26–35 s with a 163 MB snapshot (one 150 MB object) in the VM | grows with media; re-measured at B-16 |
-| Production restore | 10–18 s, 29 s on a busy machine; the units stopped for 4–20 s of it | grows with rows and media |
+| Production restore | 10–18 s, 29 s on a busy machine; the units are stopped from its first seconds until the operator starts them | grows with rows and media |
 | Reboot to every unit of both instances active | 63 s from the kernel's start | 2 min |
 
 ---
@@ -1068,7 +1131,7 @@ need no data filesystem.
 | `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
 | `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
-| `restore.sh` | the restore drill, and the production restore |
+| `restore.sh` | the restore drill, and the production restore; `changes` lists what happened since the snapshot, `clean` drops the replaced database |
 | `drill-cleanup.sh` | removes what a drill left; run by the drill's unit after every run and at boot |
 | `alert.sh`, `disk-watch.sh`, `log-alert.sh` | monitoring |
 

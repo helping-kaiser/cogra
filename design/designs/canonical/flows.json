@@ -1451,6 +1451,11 @@
       "start": { "board": "CommentNotFound" }
     },
     {
+      "name": "meet-an-address-that-names-nothing",
+      "description": "An address of the web app that names no page says so — a reading journey that concludes on arrival.",
+      "start": { "board": "PageNotFound" }
+    },
+    {
       "name": "read-a-score-whose-paths-moved-on",
       "description": "A score whose trace's fetch finds no paths draws the cover, the dash and the quiet line — a reading journey that concludes on arrival.",
       "start": { "board": "FeedEntryMoved" }

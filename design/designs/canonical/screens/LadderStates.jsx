@@ -11,9 +11,15 @@
    contract ask); until it does, a client reads the author's line alone.
    `operator` — a mark CoGra set, which is the platform's verdict with CoGra's
    line in the reason's place: `The platform's verdict — Marked sensitive by
-   CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a)). */
-export const PROPS = { source: { editor: "enum", options: ["author", "platform", "both", "operator"], default: "author" } };
-export const VALS = `authorShown: this.props.source === "author" ? "contents" : "none", platformShown: this.props.source === "platform" ? "contents" : "none", bothShown: this.props.source === "both" ? "contents" : "none", operatorShown: this.props.source === "operator" ? "contents" : "none"`;
+   CoGra.` (jakob 2026-12-04, S1; 2026-12-21, O-S1 (a)).
+
+   THE `remover` CHIP'S `unknown` IS A REMOVAL THE APP CANNOT NAME THE HAND OF
+   (jakob 2026-12-28, answers 142, B): the first removed card reads `Removed`
+   with the removal's date and no second line; the card is otherwise the
+   removed post's. The comment's twin is `ProfileComments`' `comments` =
+   `unknown`. */
+export const PROPS = { source: { editor: "enum", options: ["author", "platform", "both", "operator"], default: "author" }, remover: { editor: "enum", options: ["known", "unknown"], default: "known" } };
+export const VALS = `authorShown: this.props.source === "author" ? "contents" : "none", platformShown: this.props.source === "platform" ? "contents" : "none", bothShown: this.props.source === "both" ? "contents" : "none", operatorShown: this.props.source === "operator" ? "contents" : "none", knownShown: this.props.remover === "unknown" ? "none" : "contents", unknownShown: this.props.remover === "unknown" ? "contents" : "none"`;
 
 const REASON = "One rubbing includes a dead seabird.";
 const VEILED = (sensitive) => (
@@ -50,7 +56,12 @@ export function Screen() {
             `FeedRemovedMenu` draws it open. */}
         {/* Each mark carries its removal's date under its sentence, the
             platform's as the author's (jakob 2026-12-03, question 75 (a)). */}
-        <PostCard author={ADA} timestamp="7d" redacted={{ reason: "author", when: "2d" }} score="15.20" comments={3} menuItems={readerCardMenu("ada")} />
+        <div style={{ display: "{{knownShown}}" }}>
+          <PostCard author={ADA} timestamp="7d" redacted={{ reason: "author", when: "2d" }} score="15.20" comments={3} menuItems={readerCardMenu("ada")} />
+        </div>
+        <div style={{ display: "{{unknownShown}}" }}>
+          <PostCard author={ADA} timestamp="7d" redacted={{ reason: "unknown", when: "2d" }} score="15.20" comments={3} menuItems={readerCardMenu("ada")} />
+        </div>
         <PostCard author={TOBIAS} timestamp="14d" redacted={{ reason: "illegal", when: "3d" }} score="4.70" comments={1} menuItems={readerCardMenu("tobias")} />
       </FeedList>
       <BottomNav active="feed" slots={ALL_SLOTS} inline />

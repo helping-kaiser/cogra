@@ -60,9 +60,20 @@ export const NODE = "composeCrop";
    device — so it can be framed tighter, never wider; one whose framing or
    shape changed is a replacement in the signed edit, riding the edit's own
    record as an added picture does. */
+/* THE `held` CHIP (jakob 2026-12-28, P): on an edit, the picture the post
+   already holds comes over the network, so the stage may stand before it.
+   `loading` is the wait, nothing for 200ms and then the tree's one waiting
+   word centred on the stage; `failed` is the house line for a read with
+   nothing loaded, over an outlined `Retry`. The held picture is the selected
+   one, the frame is gone (there is nothing to frame), the zoom rests at the
+   published framing in the disabled register and takes nothing, and the strip
+   and `Next` stay live. Read at `opener` = `edit` alone. The stage's names are
+   the registered `viewport`'s siblings `loading` and `fault`; the viewport is
+   hidden, never left out. */
 export const PROPS = {
   shape: { editor: "enum", options: ["tall", "square", "wide"], default: "tall" },
   opener: { editor: "enum", options: ["post", "edit"], default: "post" },
+  held: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" },
 };
 /* The body is `ComposeCropBody` (`_shared.jsx`), drawn at a 390 column here
    and in a short, wide window on `ComposeCropShort`. */

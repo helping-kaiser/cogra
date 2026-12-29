@@ -289,9 +289,9 @@ class ExploreScreenTest {
             member.copy(query = "salty", failed = true, results = results("salt", filter, post("p1", "Salt maps"))),
             ExploreActions(onRetry = { retried += 1 }),
         )
-        compose.assertQuietMoreLine("explore_refine_failed")
+        compose.assertQuietMoreLine("explore.moreFault:refine-failed")
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("explore_refine_failed.retry", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("explore.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(retried).isEqualTo(1)
     }
 
@@ -305,14 +305,14 @@ class ExploreScreenTest {
             ExploreActions(onRetryMore = { retried += 1 }),
         )
         compose.onNodeWithTag("explore.result:1", useUnmergedTree = true).assertExists()
-        compose.assertQuietMoreLine("explore_more_failed")
-        compose.onNodeWithTag("explore_more_failed.retry", useUnmergedTree = true).performClick()
+        compose.assertQuietMoreLine("explore.moreFault:more")
+        compose.onNodeWithTag("explore.moreFault.retry", useUnmergedTree = true).performClick()
         assertThat(retried).isEqualTo(1)
     }
 
     @Test
     fun `a failed read with nothing loaded says the house line with Retry`() {
-        // ExploreSearch.md:87 — the noun form, and NEVER the line says try again.
+        // ExploreSearch.md:89 — the noun form, and NEVER the line says try again.
         render(member.copy(query = "salt", failed = true))
         compose.onNodeWithText("Can't reach the server — results can't load right now.", useUnmergedTree = true)
             .assertExists()
