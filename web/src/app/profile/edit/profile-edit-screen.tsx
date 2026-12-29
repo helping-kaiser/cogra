@@ -36,7 +36,7 @@
 // (ProfileEdit.md:87, :89). Both are the server's answer to THIS press: no
 // earlier refusal is remembered to decide what Save does.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -170,6 +170,12 @@ type Sealing =
       readonly summary: string;
     };
 
+/**
+ * THE EDIT COMES TO STAND IN ITS OWN ACCOUNT'S TURN: what it asks once as it
+ * mounts, whose key is on this browser among it (`useKeyOnDevice`), is asked as
+ * the account this tab was opened as. Once it stands it stays, whichever
+ * account another tab makes active (SignOutConfirm.md:75).
+ */
 export function ProfileEditScreen({
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
@@ -179,6 +185,61 @@ export function ProfileEditScreen({
   settlingPollMs?: number;
 }) {
   const signedIn = useSignedInOnly();
+  const router = useRouter();
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Adjusted during render (React's "adjusting state when a prop changes").
+  const [begun, setBegun] = useState(false);
+  if (!begun && signedIn && opener !== null && active === opener) setBegun(true);
+
+  if (begun) return <ProfileEditForm store={store} settlingPollMs={settlingPollMs} signedIn={signedIn} />;
+  if (!signedIn) return null;
+  return (
+    <EditPage onBack={() => router.push("/profile", { scroll: false })}>
+      <EditLoading />
+    </EditPage>
+  );
+}
+
+/** The edit's page: its pinned top, over what stands under it. */
+function EditPage({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <main
+      data-testid="profile-edit"
+      // SEVERAL FIELDS (display name, bio, website): the foot stays under the keyboard
+      // and the focused field takes the room (seam 388).
+      className={`mx-auto flex ${PINNED_PAGE_STILL} w-full max-w-2xl flex-col bg-surface text-on-surface`}
+    >
+      <HeaderBar
+        title="Edit profile"
+        backLabel="Back"
+        onBack={onBack}
+        testId="profile-edit-header"
+        node={part(NODE, "header")}
+        focusTitle
+      />
+      {children}
+    </main>
+  );
+}
+
+function EditLoading() {
+  return (
+    <p data-testid="profile-edit-loading" className="m-0 px-6 pt-2">
+      Loading…
+    </p>
+  );
+}
+
+function ProfileEditForm({
+  store,
+  settlingPollMs,
+  signedIn,
+}: {
+  store: IdentityStore;
+  settlingPollMs: number;
+  signedIn: boolean;
+}) {
   const router = useRouter();
   // EVERY WAY BACK IS A RETURN (Profile.md:121): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
@@ -883,25 +944,8 @@ export function ProfileEditScreen({
   }
 
   return (
-    <main
-      data-testid="profile-edit"
-      // SEVERAL FIELDS (display name, bio, website): the foot stays under the keyboard
-      // and the focused field takes the room (seam 388).
-      className={`mx-auto flex ${PINNED_PAGE_STILL} w-full max-w-2xl flex-col bg-surface text-on-surface`}
-    >
-      <HeaderBar
-        title="Edit profile"
-        backLabel="Back"
-        onBack={backToProfile}
-        testId="profile-edit-header"
-        node={part(NODE, "header")}
-        focusTitle
-      />
-      {loading && (
-        <p data-testid="profile-edit-loading" className="m-0 px-6 pt-2">
-          Loading…
-        </p>
-      )}
+    <EditPage onBack={backToProfile}>
+      {loading && <EditLoading />}
       {!loading && transportFailed && displayName === "" && (
         <div className="px-6 pt-2">
           <TransportError testId="profile-edit-transport-error" />
@@ -1037,7 +1081,7 @@ export function ProfileEditScreen({
         onClose={() => setWriteRuleHelp(false)}
         topic={HELP_TOPICS.whySigningWaitsOnPad}
       />
-    </main>
+    </EditPage>
   );
 }
 

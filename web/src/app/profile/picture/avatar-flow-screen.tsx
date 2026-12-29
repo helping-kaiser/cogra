@@ -133,6 +133,12 @@ function unansweredBy(outcome: Outcome<unknown>): ProfileChangeOutcome {
 /** What the gate reads of the upload, or null once the picture is up. */
 type GateReading = SealGate["reading"] | null;
 
+/**
+ * THE FLOW COMES TO STAND IN ITS OWN ACCOUNT'S TURN: what it asks once as it
+ * mounts, whose key is on this browser among it (`useKeyOnDevice`), is asked as
+ * the account this tab was opened as. Once it stands it stays, whichever
+ * account another tab makes active (SignOutConfirm.md:75).
+ */
 export function AvatarFlowScreen({
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
@@ -142,6 +148,36 @@ export function AvatarFlowScreen({
   settlingPollMs?: number;
 }) {
   const signedIn = useSignedInOnly();
+  const router = useRouter();
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Taken as the page opens: a change of account lets the held pick go
+  // (`held-picture.ts`), the one that ends the wait below included.
+  const [heldFile] = useState<File | null>(() => heldPicture());
+  // Adjusted during render (React's "adjusting state when a prop changes").
+  const [begun, setBegun] = useState(false);
+  if (!begun && signedIn && opener !== null && active === opener) setBegun(true);
+
+  useEffect(() => {
+    // Nothing picked — a reload, a typed address — leaves nothing to frame.
+    if (signedIn && heldFile === null) router.replace(OPENER);
+  }, [signedIn, heldFile, router]);
+
+  if (!begun || heldFile === null) return null;
+  return <AvatarFlow store={store} settlingPollMs={settlingPollMs} signedIn={signedIn} heldFile={heldFile} />;
+}
+
+function AvatarFlow({
+  store,
+  settlingPollMs,
+  signedIn,
+  heldFile,
+}: {
+  store: IdentityStore;
+  settlingPollMs: number;
+  signedIn: boolean;
+  heldFile: File;
+}) {
   const router = useRouter();
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -207,12 +243,10 @@ export function AvatarFlowScreen({
     };
   }, [readStanding, signedIn, mayBeHeld, changeSigning, holdSettling]);
 
-  const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
   // file opens the crop empty under its line; nothing stands until it is read.
   const [pick, setPick] = useState<AvatarPick | null>(null);
   useEffect(() => {
-    if (heldFile === null) return;
     let cancelled = false;
     void screenAvatarPick(heldFile).then((answer) => {
       if (!cancelled) setPick(answer);
@@ -267,11 +301,6 @@ export function AvatarFlowScreen({
     return () => URL.revokeObjectURL(src);
   }, [src]);
 
-  useEffect(() => {
-    // Nothing picked — a reload, a typed address — leaves nothing to frame.
-    if (signedIn && heldFile === null) router.replace(OPENER);
-  }, [signedIn, heldFile, router]);
-
   // The opener's profile, asked in its turn, and again where another account
   // was active for any of it; one read at a time, as the profile edit's own
   // (`profile-edit-screen.tsx`). One that failed is the press's to ask again.
@@ -279,7 +308,7 @@ export function AvatarFlowScreen({
   const asking = useRef(false);
   const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
-    if (!signedIn || heldFile === null || !openersTurn() || answered.current || asking.current) return;
+    if (!signedIn || !openersTurn() || answered.current || asking.current) return;
     asking.current = true;
     let cancelled = false;
     const account = holdAccount();
@@ -301,7 +330,7 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, heldFile, openersTurn, opener, active, readAgain]);
+  }, [client, guard, signedIn, openersTurn, opener, active, readAgain]);
 
   const picked: AvatarCropPicked | null =
     pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
