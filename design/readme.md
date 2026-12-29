@@ -1172,9 +1172,9 @@ own (§3). All four quadrants are legitimate.
   never netting with the backing. The pick is the record on every pad:
   an edit's starts at `0.00`, and its pad reads `Current backing`, `Your
   pick` and `Backing after`; only `Walk it all back` aims at a result
-  (stance-control, *Your own content*). What the author's records never
-  decide is whether their post reaches them: their own posts always
-  show in their own feed.
+  (stance-control, *Your own content*). An author's own posts are not
+  pinned into their own feed: a post no path reaches stands on their
+  profile (jakob 2026-10-16).
 - **A pick with only one axis reads through `VALENCE_SIX`**, the
   pure-valence spine of the twenty — six ruled bands over `pDirected`
   alone, for the one-axis pad and the rows that state what it picked —
@@ -10479,10 +10479,10 @@ drafted and wait for his review (copy-voice marks them).
   current opinion one bundle of the post's own records and the opinions
   given through its face; walking it back follows the generic severance
   law (stance-control, *Your own content*).
-- **Your own posts always show in your own feed**, whatever your opinion
-  on them reads — a feed law (`Feed`), and the one place "your own"
-  still differs. The one-axis pad's note goes with the pad, and its
-  "?" text is replaced by a draft for the full pad.
+- **Your own posts are not pinned into your own feed** (jakob
+  2026-10-16): a post no path reaches stands on your profile. The
+  one-axis pad's note goes with the pad, and its "?" text is replaced
+  by a draft for the full pad.
 - **The chat seal** keeps the compose seal's grammar: `ChatSignSheet`
   reads the pair, and the pad over it is drawn when the chat round
   comes.
