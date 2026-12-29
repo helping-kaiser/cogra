@@ -10,8 +10,11 @@
 // - the key behind its backup → A NEW RECOVERY CODE: the current code proves
 //   the replace, and the old one keeps working until the new one is typed
 //   back;
-// - no key here → the same heading under the key-absent notice, with no field
-//   and no commit — making a code needs the key itself.
+// - no key here → what the server says of a backup decides, and nothing is
+//   drawn on a guess before it has: one exists → the replace heading under the
+//   key-absent notice, with no field and no commit (making a code needs the key
+//   itself); none → the make-a-code heading alone under the no-backup notice;
+//   none, and the key gone for good → the standing notice alone.
 //
 // A made code is shown once, behind its typed-back gate (`RecoveryCode`), and
 // settings returns with `Your key is backed up with the new code.`
@@ -25,13 +28,17 @@ import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { pressAs, useActPress } from "@/lib/session/act-surface";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
-import { buttonClassName } from "@/lib/ui/button";
+import { Button, buttonClassName } from "@/lib/ui/button";
+import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
-import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
+import { KeyGonePanel, useKeyWentWithItsLock } from "@/lib/ui/key-gone";
 import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { dateline } from "@/lib/ui/timestamp";
+import { TransportError } from "@/lib/ui/transport-error";
 import { FormTextField } from "@/lib/ui2/form-fields";
 import { HelpDialog, HELP_TOPICS } from "@/lib/ui2/help-dialog";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
@@ -43,11 +50,16 @@ import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { WaitingCommit, useSlowAnswer } from "@/lib/ui2/waiting-commit";
 
+/** nodes.json `SettingsBackupNone`: the read before any of the keyless screens. */
+const PAGE: DataNode = { path: "settingsBackup" };
+const FAULT = part(PAGE, "fault");
+
 /** Enable-late from the retained seed, replace via the current code, or no key here. */
 type BackupMode = "create" | "rekey" | "none";
 
 const CODE_LENGTH = "A recovery code is 26 characters.";
 const NO_BACKUP = "There's no backup on the server to replace.";
+const READ_FAULT = "Can't reach the server — your recovery code can't load right now.";
 
 /** The replace screen's lead, naming the day the current code was made once it is read. */
 function replaceLead(madeAt: string | null): string {
@@ -55,22 +67,40 @@ function replaceLead(madeAt: string | null): string {
   return madeAt === null ? lead : `${lead} Your current code was made on ${dateline(madeAt)}.`;
 }
 
-export function BackupView({
-  store = identityStore,
-  backup: injectedBackup,
-}: {
+type BackupViewProps = {
   /** Test injection. */
   store?: IdentityStore;
   backup?: BackupManager;
-} = {}) {
+};
+
+export function BackupView(props: BackupViewProps = {}) {
+  // The key, the backup and a code shown are one account's: keyed by it, the
+  // page starts over when the active account changes and keeps nothing of the
+  // one before, as `Your key` does.
+  const account = useActiveAccountId();
+  return <AccountBackup key={account ?? ""} account={account} {...props} />;
+}
+
+function AccountBackup({
+  account,
+  store = identityStore,
+  backup: injectedBackup,
+}: BackupViewProps & { account: string | null }) {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const session = useTokenStore();
+  const press = useActPress();
   const router = useRouter();
   const [builtBackup] = useState<BackupManager>(() => createBackupManager({ client, guard, store }));
   const backup = injectedBackup ?? builtBackup;
 
   const [mode, setMode] = useState<BackupMode | null>(null);
-  const [madeAt, setMadeAt] = useState<string | null>(null);
+  /** What the server says of the backup, `madeAt` null where there is none; null until it has said. */
+  const [answer, setAnswer] = useState<{ madeAt: string | null } | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const lockLost = useKeyWentWithItsLock();
   const [busy, setBusy] = useState(false);
   const [newCode, setNewCode] = useState<PreparedBackup | null>(null);
   const [current, setCurrent] = useState("");
@@ -79,6 +109,8 @@ export function BackupView({
   const [fault, setFault] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const slow = useSlowAnswer(busy);
+  const readLate = useSlowAnswer(answer === null && (!unread || retrying));
+  const madeAt = answer?.madeAt ?? null;
 
   const readCustody = useCallback(() => {
     return Promise.all([store.actorSeed(), store.actorKey()]).then(([seed, key]) => {
@@ -91,10 +123,22 @@ export function BackupView({
   }, [readCustody]);
 
   useEffect(() => {
-    void guard.run(() => fetchSettingsAccount(client)).then((outcome) => {
-      if (outcome.kind === "success") setMadeAt(outcome.value.keyBackupCreatedAt ?? null);
+    // Sent for this account alone, and drawn under it alone: the store can
+    // name another before this tab hears of it (`act-surface.ts`).
+    const read = pressAs(session, guard, account);
+    void read.run(() => fetchSettingsAccount(client)).then((outcome) => {
+      if (!read.mine()) return;
+      setRetrying(false);
+      if (outcome.kind === "success") setAnswer({ madeAt: outcome.value.keyBackupCreatedAt ?? null });
+      else setUnread(true);
     });
-  }, [client, guard]);
+  }, [client, guard, session, account, attempt]);
+
+  const onRetry = () => {
+    if (retrying || press() === null) return;
+    setRetrying(true);
+    setAttempt((n) => n + 1);
+  };
 
   const onCreate = async () => {
     if (busy) return;
@@ -217,36 +261,75 @@ export function BackupView({
     );
   }
 
-  if (mode === "none") {
+  if (mode === "none" && answer === null) {
     return (
       <TaskPage backHref="/settings" backLabel="Back to settings">
-        <KeyGoneOr gone={<KeyGonePanel corner="large" testId="settings_backup_no_actor" />}>
-          {(noBackup) => (
-            <NoticePanel
-              title="Your key isn't on this browser"
-              help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
-              corner="large"
-              testId="settings_backup_no_actor"
+        {readLate ? (
+          <p
+            role="status"
+            className="m-0 pt-2 text-body-medium text-on-surface-variant"
+            {...testAttributes(part(PAGE, "loading"))}
+          >
+            Loading…
+          </p>
+        ) : (
+          unread && (
+            <div className="flex flex-col items-start gap-3 pt-2" {...testAttributes(FAULT)}>
+              <TransportError testId="settings_backup_unread" message={READ_FAULT} />
+              <Button
+                testId="settings_backup_retry"
+                node={part(FAULT, "retry")}
+                variant="outline"
+                size="sm"
+                selfStart
+                onClick={onRetry}
+              >
+                Retry
+              </Button>
+            </div>
+          )
+        )}
+      </TaskPage>
+    );
+  }
+
+  if (mode === "none") {
+    const noBackup = madeAt === null;
+    // Two facts make a key gone for good, and only together (`key-gone.tsx`).
+    if (noBackup && lockLost) {
+      return (
+        <TaskPage backHref="/settings" backLabel="Back to settings">
+          <KeyGonePanel corner="large" testId="settings_backup_no_actor" />
+        </TaskPage>
+      );
+    }
+    return (
+      <TaskPage backHref="/settings" backLabel="Back to settings">
+        <NoticePanel
+          title="Your key isn't on this browser"
+          help={{ label: "Your key", onOpen: () => setHelpOpen(true) }}
+          corner="large"
+          testId="settings_backup_no_actor"
+        >
+          <NoticeLine>
+            {noBackup
+              ? NO_BACKUP_LINE
+              : "Making a new code needs the key itself. Your current recovery code keeps working."}
+          </NoticeLine>
+          {!noBackup && (
+            <Link
+              href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
+              data-testid="settings_backup_restore"
+              className={pillClassName({ variant: "inverse", full: true })}
             >
-              <NoticeLine>
-                {noBackup
-                  ? NO_BACKUP_LINE
-                  : "Making a new code needs the key itself. Your current recovery code keeps working."}
-              </NoticeLine>
-              {!noBackup && (
-                <Link
-                  href={`${RESTORE_ROUTE}${restoreQuery("/settings/backup")}`}
-                  data-testid="settings_backup_restore"
-                  className={pillClassName({ variant: "inverse", full: true })}
-                >
-                  Restore the key
-                </Link>
-              )}
-            </NoticePanel>
+              Restore the key
+            </Link>
           )}
-        </KeyGoneOr>
-        <h1 className="m-0 mt-6 text-headline-small">A new recovery code</h1>
-        <p className="m-0 mt-2 text-body-medium text-on-surface-variant">{replaceLead(madeAt)}</p>
+        </NoticePanel>
+        <h1 className="m-0 mt-6 text-headline-small">{noBackup ? "Make a recovery code" : "A new recovery code"}</h1>
+        {!noBackup && (
+          <p className="m-0 mt-2 text-body-medium text-on-surface-variant">{replaceLead(madeAt)}</p>
+        )}
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} topic={HELP_TOPICS.yourKey} />
       </TaskPage>
     );

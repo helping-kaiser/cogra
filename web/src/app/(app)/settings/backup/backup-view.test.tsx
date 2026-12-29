@@ -5,8 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { BackupManager, PreparedBackup } from "@/lib/identity/backup";
 import { createTokenStore } from "@/lib/session/token-store";
-import { createStubStanceData } from "@/lib/stance/stub-stance-data";
-import type { StanceData } from "@/lib/stance/stance-data";
 import { fakeIdentityStore } from "@/test/identity";
 import { forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW, settingsAccountOf } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -43,12 +41,11 @@ function renderBackup({
   seed = null as Uint8Array | null,
   keyOnDevice = false,
   backup = fakeBackup(),
-  stanceData = undefined as StanceData | undefined,
 } = {}) {
   const identity = fakeIdentityStore({ keyOnDevice, seed });
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-  renderWithProviders(<BackupView store={identity} backup={backup} />, { store, stanceData });
+  renderWithProviders(<BackupView store={identity} backup={backup} />, { store });
   return { backup };
 }
 
@@ -320,7 +317,7 @@ describe("the recovery-code screens", () => {
   // KeyElsewhereNoBackup.md:17: no code keeps working where none was made.
   it("says there is no backup, with no restore and no word of a current code", async () => {
     server.use(accountWith("none"));
-    renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
+    renderBackup();
     await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor")).toHaveTextContent(NO_BACKUP_LAW));
     expect(screen.queryByText(/keeps working/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
@@ -332,7 +329,7 @@ describe("the recovery-code screens", () => {
     loseTheLock("acct-1");
     try {
       server.use(accountWith("none"));
-      renderBackup({ stanceData: createStubStanceData({ keyAbsent: true, noBackup: true }) });
+      renderBackup();
       await waitFor(() => expect(screen.getByTestId("settings_backup_no_actor").textContent).toBe(KEY_GONE_LAW));
       expect(screen.queryByTestId("settings_backup_restore")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Your key" })).not.toBeInTheDocument();
