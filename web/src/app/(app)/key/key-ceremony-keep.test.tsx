@@ -1033,6 +1033,36 @@ describe("which line a taken decline says", () => {
     expect(await held(A)).toEqual(theirs);
   });
 
+  // A SEED CAN GO WITHOUT A BACKUP OF ITS KEY: another account's upload from
+  // settings wipes whoever is active as it answers (backup.ts:164-165). An
+  // account that has no backup at all has none of this key.
+  it("KeyDecline.md:15 kept no key, the slot's key without its seed, and the account has no backup", async () => {
+    const { reads, theirs } = await openedOverTheirs(false, () => false, { backed: true });
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(reads.asked).toBe(2);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the account is asked over a key without its seed is told nothing", async () => {
+    let hear: (() => void) | null = null;
+    await openedOverTheirs(
+      false,
+      () => {
+        hear = writeFromAnotherTab(B);
+        return true;
+      },
+      { backed: true },
+    );
+    decline();
+    await settle();
+    expect(hear).not.toBeNull();
+    (hear as unknown as () => void)();
+    saidNothing();
+    await bUntouched();
+  });
+
   // WHERE THE SLOT DOES NOT SAY, the account's backup is the next best answer.
   it.each([
     ["is there by now", false, true, KEY_MADE_AND_BACKED_UP],
@@ -1164,6 +1194,14 @@ describe("which line a taken decline says", () => {
     expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
   });
 
+  it("KeyDecline.md:15 a key this decline kept, its seed wiped before the Retry, in an account with no backup", async () => {
+    await landedUnheard(createStubStanceData({ noBackup: true }));
+    await custodyOf(A).clearActorSeed();
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+
   it("KeyDecline.md:15 declined again after a reload, over the key the first decline kept, with an older key's backup", async () => {
     await landedUnheard(createStubStanceData({ noBackup: false }));
     cleanup();
@@ -1209,5 +1247,104 @@ describe("a decline that kept no key, over a slot another tab changes while it r
     expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
     expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  });
+});
+
+// THE ACCOUNT CAN GO AWAY AND COME BACK WHILE ITS PRESS IS OUT. Its dialog closed
+// with it, so a second press can stand beside the first, over the same key.
+describe("a second press of the account while its first is out", () => {
+  /** Attaches the server took, each held until `answers[n]` lets the n-th go. */
+  function attachesHeld() {
+    const answers: ((said: Answered) => void)[] = [];
+    server.whileAttaching = () => new Promise<Answered>((resolve) => answers.push(resolve));
+    return answers;
+  }
+
+  /** The first press out, the account gone and back since. */
+  async function pressedAndBack() {
+    const answers = attachesHeld();
+    open();
+    decline();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    expect(screen.queryByTestId("key_decline")).toBeNull();
+    return answers;
+  }
+
+  async function pressedTwice() {
+    const answers = await pressedAndBack();
+    decline();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    return answers;
+  }
+
+  it("KeyDecline.md:13 the first press's fault leaves the second one's dialog as it is", async () => {
+    server.refusesAttach = true;
+    const answers = await pressedTwice();
+    answers[0]!("INTERNAL");
+    await settle();
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    fireEvent.click(screen.getByTestId("backup_decline_cancel"));
+    await settle();
+    expect(answers).toHaveLength(2);
+    expect(screen.getByTestId("key_decline")).toBeInTheDocument();
+
+    answers[1]!("INTERNAL");
+    expect((await screen.findByTestId("key_decline_line")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+  });
+
+  it.each([
+    ["the first answered first", 0, 1],
+    ["the second answered first", 1, 0],
+  ])("KeyDecline.md:15 both land, %s: the ceremony ends once, by the second", async (_, earlier, later) => {
+    const answers = await pressedTwice();
+    answers[earlier]!(undefined);
+    await settle();
+    expect(replace).toHaveBeenCalledTimes(earlier);
+    answers[later]!(undefined);
+    await settle();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("KeyDecline.md:19 the first landed and the second's answers lost: its line stands, and its Retry ends the ceremony", async () => {
+    const answers = await pressedTwice();
+    answers[0]!(undefined);
+    await settle();
+    server.whileAsked = async () => "lost";
+    answers[1]!("lost");
+    await screen.findByTestId("key_decline_line");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+
+    server.whileAsked = null;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  // "its Signed … snackbar and its result stand under that account alone, hidden
+  // under another account and there again when it returns" (SignOutConfirm.md:41);
+  // "NEVER the dialog closes silently" (KeyDecline.md:15).
+  it("control: the account back without a second press is told that its key was made", async () => {
+    const answers = await pressedAndBack();
+    answers[0]!(undefined);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("a fault that answers once its dialog is gone leaves no line in the next one", async () => {
+    server.refusesAttach = true;
+    const answers = await pressedAndBack();
+    answers[0]!("INTERNAL");
+    await settle();
+    fireEvent.click(screen.getByTestId("keyCeremony.later"));
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("I accept the risk");
   });
 });
