@@ -25,7 +25,7 @@
 // them. ReplySeal names every act with its price, exactly as ComposeSeal does,
 // so a modal on top of it would be the same question twice.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -45,8 +45,13 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { holdReplyForRestore, heldReplyState, spendHeldReply } from "@/lib/compose/reply-hold";
 import { restoreQuery } from "@/lib/ui/restore-origin";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
+import { guardAs } from "@/lib/session/as-owner";
+import type { AuthGuard } from "@/lib/session/guard";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
+import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { useStageHistory } from "@/lib/compose/stage-history";
 import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
@@ -109,6 +114,16 @@ type Captured = {
   urls: readonly string[];
 };
 
+/**
+ * `guard`, sending what was begun under `hold` as `owner` or not at all, the
+ * replay after a refused token included. What may not go answers `failed`.
+ */
+function guardHeld(guard: AuthGuard, owner: string | null, hold: AccountHold, tokens: TokenStore): AuthGuard {
+  const theirs = () => hold.owner === owner && hold.still();
+  const owned = owner === null ? guard : guardAs(guard, owner, tokens);
+  return { ...owned, run: (send, options) => owned.run(() => sentAsTheirs(theirs, send), options) };
+}
+
 export function ReplyWizard({
   target,
   postId = null,
@@ -137,10 +152,23 @@ export function ReplyWizard({
   const client = useApolloClient();
   const router = useRouter();
   const guard = useAuthGuard();
+  const tokens = useTokenStore();
+  /**
+   * The account this reply is written as. Its uploads, its presses and what
+   * comes of them are that account's alone (SignOutConfirm.md:41, :79):
+   * another tab can change the active one while the reply stands here.
+   */
+  const opener = useTabOpener();
   const signer = useWriteSigner();
   const keyOnDevice = useKeyOnDevice(store);
   /** A press that came before the key read answered, waiting on it (ComposeKeyAbsent.md:11). */
   const [awaitingKey, setAwaitingKey] = useState(false);
+  /** The hold of a press that waits, for the last upload or for the key's read. */
+  const waiting = useRef<AccountHold | null>(null);
+  const releaseWaiting = useCallback(() => {
+    waiting.current?.release();
+    waiting.current = null;
+  }, []);
 
   // A modal dialog over the surface that raised it, so it announces itself as
   // one: the stage beneath it is suspended while it is up (Feed.md:31,
@@ -337,9 +365,10 @@ export function ReplyWizard({
       const effective = effectiveCover(cover, state.autoCover);
       started.current.add(video.id);
       if (effective !== null) started.current.add(effective.id);
+      const hold = holdAccount();
       void runVideoUpload(
         client,
-        guard,
+        guardHeld(guard, opener, hold, tokens),
         video,
         effective,
         (upload) => dispatch({ type: "upload", id: video.id, upload }),
@@ -348,16 +377,17 @@ export function ReplyWizard({
         // (nonexistent) chosen-cover UI would read.
         (upload) => dispatch({ type: cover !== null ? "coverUpload" : "autoCoverUpload", upload }),
         COMMENT_SCALE,
-      );
+      ).finally(() => hold.release());
       return;
     }
     for (const asset of state.media) {
       if (asset.upload.kind !== "waiting" || started.current.has(asset.id)) continue;
       started.current.add(asset.id);
+      const hold = holdAccount();
       // No ratio: a comment's pictures keep their own shape.
-      void runUpload(client, guard, asset, undefined, (upload) =>
+      void runUpload(client, guardHeld(guard, opener, hold, tokens), asset, undefined, (upload) =>
         dispatch({ type: "upload", id: asset.id, upload }),
-      );
+      ).finally(() => hold.release());
     }
   }, [
     state.media,
@@ -369,6 +399,8 @@ export function ReplyWizard({
     forSilentCover,
     client,
     guard,
+    opener,
+    tokens,
     dispatch,
   ]);
 
@@ -481,11 +513,55 @@ export function ReplyWizard({
 
   // ---- signing -------------------------------------------------------------
 
-  const submit = async () => {
+  /** A press begins, held to the reply's own account; null where another is active, and nothing happens. */
+  const pressNow = (): AccountHold | null => {
+    const hold = holdAccount();
+    if (hold.owner === opener) return hold;
+    hold.release();
+    return null;
+  };
+
+  const keepWaiting = (hold: AccountHold) => {
+    if (waiting.current !== hold) waiting.current?.release();
+    waiting.current = hold;
+  };
+
+  /** A waiting press is let go: nothing is released later, and the commit rests again. */
+  const letGo = () => {
+    releaseWaiting();
+    setHeld(false);
+    setAwaitingKey(false);
+  };
+
+  const submit = async (hold: AccountHold) => {
     if (keyOnDevice !== true) {
+      if (keyOnDevice === null) keepWaiting(hold);
+      else hold.release();
       setAwaitingKey(keyOnDevice === null);
       return;
     }
+    waiting.current = null;
+    try {
+      await signAs(hold);
+    } finally {
+      hold.release();
+    }
+  };
+
+  /** The waiting press goes on, unless its account changed meanwhile, back again included. */
+  const goOn = () => {
+    const hold = waiting.current;
+    if (hold?.still() === true) void submit(hold);
+    else letGo();
+  };
+
+  const signAs = async (hold: AccountHold) => {
+    const asPressed = guardHeld(guard, hold.owner, hold, tokens);
+    // Signs nothing: the seal reads what it reads of any step without an answer.
+    const unsigned = () => {
+      setBusy(false);
+      setFault({ kind: "offline" });
+    };
     setBusy(true);
     setHeld(false);
     setTagErrors({});
@@ -495,7 +571,7 @@ export function ReplyWizard({
     // The L1 ids of the node answered and of every cited node, read before
     // anything is staged: the batch is checked against them before its
     // first pre-signature (intent.ts).
-    const graphIds = await guard.run(() =>
+    const graphIds = await asPressed.run(() =>
       fetchGraphIds(client, [
         state.target.id,
         ...state.references.map((reference) => reference.targetId),
@@ -538,11 +614,15 @@ export function ReplyWizard({
     // reload forgets it and Home's Resume is what continues it then.
     const remembered = attempt.current;
     if (remembered !== null) {
+      // An unchanged gesture is signed again in there, so it is asked before.
+      if (!hold.still()) return unsigned();
       const asked = await askAgain(
         {
           signer,
-          read: (id) => guard.run(() => fetchStagedWrite(client, id)),
-          retire: (id) => store.clearHandshake(id),
+          read: (id) => asPressed.run(() => fetchStagedWrite(client, id, hold.owner ?? undefined)),
+          retire: async (id) => {
+            if (hold.still()) await store.clearHandshake(id);
+          },
         },
         remembered,
         intent,
@@ -555,20 +635,23 @@ export function ReplyWizard({
       }
       if (asked.kind === "landing") {
         // The first words were approved and are landing: the reply is taken.
-        setBusy(false);
-        attempt.current = null;
-        onSigned(remembered.node);
+        taken(hold, remembered.node);
         return;
       }
       if (asked.kind === "signed") {
-        finish(remembered, asked.results);
+        finish(hold, remembered, asked.results);
         return;
       }
+      // A signing given up on another account's answer may still land: the
+      // attempt is kept, and Retry asks it again.
+      if (!hold.still()) return unsigned();
       // Retired: nothing of it can land, and the fresh prepare below may run.
       attempt.current = null;
     }
 
-    const prepared = await guard.run(() => prepareComment(client, sent));
+    const prepared = await asPressed.run(() => prepareComment(client, sent));
+    // An answer that comes under another account is not said there.
+    if (prepared.kind !== "success" && !hold.still()) return unsigned();
 
     if (prepared.kind === "failed") {
       setBusy(false);
@@ -610,15 +693,35 @@ export function ReplyWizard({
       intent,
     };
     attempt.current = started;
-    finish(started, await signer.sign(prepared.value.writes, expectedFor(node)));
+    const expected = expectedFor(node);
+    // In the same run as the signing: the signer takes the key of whoever is
+    // active, and one account's words are never signed with another's.
+    if (!hold.still()) return unsigned();
+    finish(hold, started, await signer.sign(prepared.value.writes, expected));
   };
 
-  const finish = (signed: SigningAttempt, results: readonly WriteResult[]) => {
+  /**
+   * The reply is taken: the thread stands again with it. Under another account
+   * nothing moves and nothing is said (SignOutConfirm.md:41); the attempt is
+   * kept, so a later press asks this signing again and sends no second reply.
+   */
+  const taken = (hold: AccountHold, node: string) => {
     setBusy(false);
+    if (tokens.activeAccountId() !== hold.owner) return;
+    attempt.current = null;
+    onSigned(node);
+  };
 
+  const finish = (hold: AccountHold, signed: SigningAttempt, results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      attempt.current = null;
-      onSigned(signed.node);
+      taken(hold, signed.node);
+      return;
+    }
+    setBusy(false);
+    // Read while another account was active, what the batch answered is not the
+    // presser's own answer: Retry asks this signing again.
+    if (!hold.still()) {
+      setFault({ kind: "offline" });
       return;
     }
 
@@ -645,9 +748,10 @@ export function ReplyWizard({
   if (held && uploads.failed > 0) setHeld(false);
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
+  // Released only as the account that pressed (`goOn`).
   useEffect(() => {
     if (!held || uploads.pending > 0 || uploads.failed > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(goOn, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the press is the
     // trigger, and the upload counts are what release it.
@@ -664,17 +768,44 @@ export function ReplyWizard({
     if (!awaitingKey || keyOnDevice === null) return;
     const release = setTimeout(() => {
       setAwaitingKey(false);
-      if (keyOnDevice) void submit();
+      if (keyOnDevice) goOn();
     }, 0);
     return () => clearTimeout(release);
     // `submit` reads the state it is handed this render; the answer is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingKey, keyOnDevice]);
 
+  // A CHANGE OF THE ACCOUNT LETS A WAITING PRESS GO, back again included
+  // (SignOutConfirm.md:79): nothing is released for it later. The store tells of
+  // a change it reads; one gone and back before this tab was told is in the
+  // notice alone (`account-hold.ts`), whose own listener came first.
+  const hear = useEffectEvent(() => {
+    if (waiting.current?.still() === false) letGo();
+  });
+  useEffect(() => {
+    if (!held && !awaitingKey) {
+      // Dropped by a failed upload, or gone on: no press waits.
+      releaseWaiting();
+      return;
+    }
+    const onNotice = () => hear();
+    const unsubscribe = tokenStore.subscribe(onNotice);
+    window.addEventListener("storage", onNotice);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("storage", onNotice);
+    };
+  }, [held, awaitingKey, releaseWaiting]);
+  useEffect(() => releaseWaiting, [releaseWaiting]);
+
   const sign = () => {
     if (signing) return;
-    if (uploads.pending > 0) setHeld(true);
-    else void submit();
+    const hold = pressNow();
+    if (hold === null) return;
+    if (uploads.pending > 0) {
+      keepWaiting(hold);
+      setHeld(true);
+    } else void submit(hold);
   };
 
   // The failed upload's Retry re-runs the gate; nothing signs until Sign
@@ -855,8 +986,10 @@ export function ReplyWizard({
               onRetry={() => {
                 // The same signing, asked again: Retry is the only re-send, and
                 // past 200ms its slot reads the commit's own in-flight label.
+                const hold = pressNow();
+                if (hold === null) return;
                 setFault(null);
-                void submit();
+                void submit(hold);
               }}
               onRetryUploads={retryUploads}
               onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtReply)}
