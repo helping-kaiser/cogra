@@ -1950,7 +1950,7 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   content free to change. It is never said over an approval that may have
   left (*No word back on the approval*), and where the device cannot tell
   that it is offline the no-answer line stands (jakob 2026-12-28, answers
-  142, O). *Copy-only.*
+  142, O).
 
 **No word back on the approval** (not a code; the act may or may not be
 taken):
