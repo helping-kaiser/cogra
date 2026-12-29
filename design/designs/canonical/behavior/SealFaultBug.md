@@ -60,7 +60,7 @@ WHEN press the header X -> the whole flow is left for where the composer was ope
 
 ALWAYS the notice This shouldn't have happened reads That's a fault on our side, not yours. Telling us helps us fix it., without the words that nothing was signed, GIVEN part of the press landed and the rest was refused (jakob 2026-12-28, G)
 
-ALWAYS each landed row of the acts card reads Landed in its count's slot and the total counts only the rest, as 2 things, signed together, GIVEN the notice stands and part of the press landed (jakob 2026-12-28, G)
+ALWAYS each landed row of the acts card reads Landed in its count's slot and the total counts only the rest, as 2 things, signed together, GIVEN the notice stands and part of the press landed, save a new post's tag or citation taken without the post itself (jakob 2026-12-28, G; jakob 2026-12-29, answers 147, point 10)
 
 WHEN press Try again GIVEN part of the press landed -> only the rest is signed AND NEVER a landed part is signed again (jakob 2026-12-28, G)
 
