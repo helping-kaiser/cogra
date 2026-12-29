@@ -204,6 +204,7 @@ describe("a list's unsent cards, as another tab changes the account", () => {
     expect(sent).toEqual([]);
   });
 
+  // A control: the request chain's own gate stops this one too (`guard.ts`, `ready`).
   it("are not sent as the second account where nothing was heard and the token ran out", async () => {
     const { store } = await seenAndUnsent();
     longAgo(1000, () => store.save(SESSION_A));
