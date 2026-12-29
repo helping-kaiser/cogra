@@ -263,7 +263,9 @@ fn refused(refusal: &PlatformRefusal) -> anyhow::Result<()> {
 
 /// Carries out `cancel-deletion`. With nothing pending it changes nothing,
 /// which is no error; a deletion that was carried out is past cancelling,
-/// which is one.
+/// which is one. That is asked last, so a deletion the server claimed
+/// meanwhile is seen, and before the freeze, which an account CoGra deleted
+/// keeps for a while.
 async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
     let frozen = write_gate::standing_refusal(pool, user).await?.is_some();
     let due = store::confirmed_account_deletion(pool, user)
@@ -280,8 +282,6 @@ async fn cancel_deletion(pool: &PgPool, user: Uuid) -> anyhow::Result<()> {
         println!("Its mailed link no longer works. The holder is not told by CoGra.");
         return Ok(());
     }
-    // Asked last, so a deletion the server claimed meanwhile is seen, and
-    // before the freeze, which an account CoGra deleted keeps for a while.
     if let Some(deletion) = deletion::executed(pool, user).await? {
         bail!(
             "nothing changed: already deleted {}",
@@ -390,7 +390,7 @@ mod tests {
     /// asks for the handle. It refuses one as an argument, and so does
     /// `cancel-deletion`; neither prints it.
     ///
-    /// The operator names an account by handle or id, and `show` and `cancel-deletion` take no handle as an argument.
+    /// The operator names an account by handle or id; the show and the cancel take no handle as an argument.
     /// ´claim:freeze:the-operator-names-an-account-by-handle-or-id´
     #[test]
     fn an_account_is_named_by_handle_or_id() {
