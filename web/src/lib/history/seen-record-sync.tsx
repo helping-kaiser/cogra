@@ -10,12 +10,20 @@
 // another device waits for this device's next open (OS-22). A sync that
 // failed is not retried here either — the next open tries again, and the
 // watermark it left makes that cheap.
+//
+// EVERY PAGE IS THE READER'S OR NONE (`guardAs`): another tab can change the
+// account between two of them, and the sync files what it is handed under the
+// reader it began for. A page that failed for want of a token alone is asked
+// once more: the refresh it waited on can have been the last account's, or have
+// got no answer, and the sync has no other try in this load.
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSeenPage } from "@/lib/api/history-api";
-import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { guardAs } from "@/lib/session/as-owner";
+import { NoTokenToAskWith } from "@/lib/session/guard";
+import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { seenRecord } from "./seen-record";
 import { claimSync, syncSeenRecord } from "./seen-sync";
@@ -23,6 +31,7 @@ import { claimSync, syncSeenRecord } from "./seen-sync";
 export function SeenRecordSync() {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const store = useTokenStore();
   const phase = useAuthPhase();
   const account = useActiveAccountId();
 
@@ -31,10 +40,13 @@ export function SeenRecordSync() {
     const reader = phase === "signedIn" ? account : null;
     void seenRecord.use(reader);
     if (reader === null || !claimSync(reader)) return;
-    void syncSeenRecord(seenRecord, reader, (after) =>
-      guard.run(() => fetchSeenPage(client, after)),
-    );
-  }, [phase, account, client, guard]);
+    const asReader = guardAs(guard, reader, store);
+    void syncSeenRecord(seenRecord, reader, async (after) => {
+      const ask = () => asReader.run(() => fetchSeenPage(client, after));
+      const page = await ask();
+      return page.kind === "failed" && page.cause instanceof NoTokenToAskWith ? ask() : page;
+    });
+  }, [phase, account, client, guard, store]);
 
   return null;
 }

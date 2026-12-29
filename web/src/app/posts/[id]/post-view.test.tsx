@@ -6188,6 +6188,7 @@ describe("PostView — the post's own page is a seeing", () => {
   });
 
   it("meeting the post's page again after the landing is a seeing", async () => {
+    const marked = marking();
     server.use(...thread("acct-1", []));
     const first = renderWithProviders(<PostView postId="p1" published="1" />, {
       store: storeFor("acct-1"),
@@ -6196,7 +6197,7 @@ describe("PostView — the post's own page is a seeing", () => {
     await screen.findByTestId(byNode("postDetail.card"));
     expect(seenQueue.hasSeen("p1")).toBe(false);
     first.unmount();
-    renderWithProviders(<PostView postId="p1" />, {
+    const second = renderWithProviders(<PostView postId="p1" />, {
       store: storeFor("acct-1"),
       writeSigner: fakeWriteSigner(),
     });
@@ -6204,6 +6205,8 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(seenQueue.hasSeen("p1")).toBe(true);
     await seenRecord.use("acct-1");
     expect(seenRecord.has("p1")).toBe(true);
+    second.unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
   });
 
   // THE LANDING AFTER A SIGNED EDIT IS NO SEEING (jakob 2026-12-16): the value
@@ -6263,6 +6266,7 @@ describe("PostView — the post's own page is a seeing", () => {
   });
 
   it("meeting the post's page again after an edit's landing is a seeing", async () => {
+    const marked = marking();
     server.use(...thread("acct-1", []));
     const first = renderWithProviders(<PostView postId="p1" edited="1" />, {
       store: storeFor("acct-1"),
@@ -6271,7 +6275,7 @@ describe("PostView — the post's own page is a seeing", () => {
     await screen.findByTestId(byNode("postDetail.card"));
     expect(seenQueue.hasSeen("p1")).toBe(false);
     first.unmount();
-    renderWithProviders(<PostView postId="p1" />, {
+    const second = renderWithProviders(<PostView postId="p1" />, {
       store: storeFor("acct-1"),
       writeSigner: fakeWriteSigner(),
     });
@@ -6279,6 +6283,8 @@ describe("PostView — the post's own page is a seeing", () => {
     expect(seenQueue.hasSeen("p1")).toBe(true);
     await seenRecord.use("acct-1");
     expect(seenRecord.has("p1")).toBe(true);
+    second.unmount();
+    await waitFor(() => expect(marked).toEqual([["p1"]]));
   });
 
   it("an ordinary visit never touches the address", async () => {
