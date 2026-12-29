@@ -177,12 +177,10 @@ export function AvatarFlowScreen({
       opened.current = null;
     };
   }, [opener]);
-  // Whether the opener has been the active account while this screen stood: the
-  // profile is read from then on. Adjusted during render (React's "adjusting
-  // state when a prop changes").
-  const [begun, setBegun] = useState(false);
-  if (!begun && signedIn && active === opener) setBegun(true);
-  const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
+    [],
+  );
   /** Where the opener's profile stands; no answer where another account was active for any of it, or the flow is gone. */
   const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
     const account = holdAccount();
@@ -274,29 +272,36 @@ export function AvatarFlowScreen({
     if (signedIn && heldFile === null) router.replace(OPENER);
   }, [signedIn, heldFile, router]);
 
+  // The opener's profile, asked in its turn, and again where another account
+  // was active for any of it; one read at a time, as the profile edit's own
+  // (`profile-edit-screen.tsx`). One that failed is the press's to ask again.
+  const answered = useRef(false);
+  const asking = useRef(false);
+  const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
-    if (!signedIn || heldFile === null || !begun) return;
-    const account = holdAccount();
-    if (account.owner !== opened.current?.owner) {
-      account.release();
-      return;
-    }
+    if (!signedIn || heldFile === null || !openersTurn() || answered.current || asking.current) return;
+    asking.current = true;
     let cancelled = false;
-    void guard
-      .run(() => fetchMyProfile(client))
-      .then((outcome) => {
-        // Read over a change of the account it is nobody's: the press reads it again.
-        if (cancelled || !account.still() || outcome.kind !== "success" || outcome.value === null) return;
-        profileNode.current = outcome.value.id;
-        setName(outcome.value.displayName.value ?? outcome.value.handle);
-        setHandle(outcome.value.handle);
-        setCurrentAvatar(outcome.value.avatar?.url ?? null);
-      })
-      .finally(() => account.release());
+    const account = holdAccount();
+    void guard.run(() => sentAsTheirs(account.still, () => fetchMyProfile(client))).then((outcome) => {
+      const theirs = account.still();
+      account.release();
+      asking.current = false;
+      if (cancelled || !theirs) {
+        setReadAgain((times) => times + 1);
+        return;
+      }
+      answered.current = true;
+      if (outcome.kind !== "success" || outcome.value === null) return;
+      profileNode.current = outcome.value.id;
+      setName(outcome.value.displayName.value ?? outcome.value.handle);
+      setHandle(outcome.value.handle);
+      setCurrentAvatar(outcome.value.avatar?.url ?? null);
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, heldFile, begun]);
+  }, [client, guard, signedIn, heldFile, openersTurn, opener, active, readAgain]);
 
   const picked: AvatarCropPicked | null =
     pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
