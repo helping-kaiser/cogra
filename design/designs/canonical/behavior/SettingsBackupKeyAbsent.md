@@ -25,3 +25,5 @@ ALWAYS the page scrolls when its content outgrows the screen at any width or tex
 ALWAYS the key-absent notice says the standing card's own title and sentences, This account can't sign anymore over Its only key is gone, and CoGra can never reissue it. You can still sign in and read, change your password and remove what you posted — or delete the account., as ComposeKeyAbsent's key gone draws them, with no ? and no Restore the key, GIVEN the account can never sign again, the make-a-code screen opening for it and never the replace screen (jakob 2026-12-28, answers 142, D)
 
 ALWAYS the replace screen opens on a device without the key only GIVEN the account has a backup; an account with none meets the make-a-code screen, as SettingsBackupNone's keyIs draws it, and an account that can never sign again meets that screen's standing notice with no heading under it (jakob 2026-12-28, answers 142, D)
+
+ALWAYS the replace screen opens only once the read says that the account has a backup, SettingsBackupNone's load drawing the wait and the fault before that, GIVEN the key is not on this device (jakob 2026-12-29, answers 147, point 6)

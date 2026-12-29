@@ -1906,7 +1906,9 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   review-pending), the crop's
   `this picture`, centred on its stage, for a picture an edit already holds
   (`ReplyCrop`'s and `ComposeCrop`'s `held`; jakob 2026-12-28, P; the noun
-  review-pending), and the feed's
+  review-pending), the recovery-code page's `your recovery code` where the
+  server does not say whether a backup exists (`SettingsBackupNone`'s
+  `load`; *blessed (jakob 2026-12-29, answers 147, point 6)*), and the feed's
   `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
   *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
   `posts`, which the filter can make untrue; a failed refresh with posts
@@ -4618,6 +4620,12 @@ The sheets are titled `Opinions on this post` and `Opinions on this
 comment`. *Opinion* throughout, never *stance* — the reader's word
 (*Naming*, above) — and the count is bare beside it, the row's own words
 having already said what was counted.
+
+**A count that cannot be read** leaves its line on the post's page without
+the number, `Opinions on this` and `Cited by`, each still the door to its
+sheet: no line at all would say nobody (jakob 2026-12-29, answers 147, point
+5; **drawn** on `PostDetail`'s `counts`). The stream's menu rows read the
+same.
 
 **The empty sheet**: `No opinions yet`. An empty state says one thing
 (jakob 2026-11-12): what is empty, and nothing after it. It never scolds and it carries no `error`

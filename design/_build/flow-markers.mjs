@@ -4107,6 +4107,8 @@ Object.assign(FLOW_MARKERS, {
     { n: 2, find: ">Create my recovery code</button>", tag: "button" },
     // The `keyIs` chip's `elsewhere`: the no-backup notice's "?".
     { n: 3, find: 'aria-label="Your key"', tag: "button" },
+    // The `load` chip's `failed`: whether a backup exists was not read.
+    { n: 4, find: ">Retry</button>", tag: "button" },
   ],
   SettingsBackupError: [
     { n: 1, find: 'aria-label="Back to settings"', tag: "a" },
