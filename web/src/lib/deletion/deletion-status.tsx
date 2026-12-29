@@ -106,9 +106,8 @@ type BandCancel = "waiting" | "failed" | "retrying";
  * THE BAND'S CANCEL, ONE FOR EACH ACCOUNT (SignOutConfirm.md:41): its wait and
  * its fault show under the account that pressed alone, and are there again when
  * that one returns, though the band stood down meanwhile. The provider keeps
- * them, and only a band renders on them: a render of the provider under an
- * account this tab has not heard of yet would read that one's standing with the
- * token of the last (`setDeletion`).
+ * them, and only a band renders on them, never the provider: it would find an
+ * account this tab has not heard of yet in the store (`setDeletion`).
  */
 type BandCancels = {
   subscribe(listener: () => void): () => void;
@@ -141,6 +140,28 @@ function createBandCancels(): BandCancels {
   };
 }
 
+/**
+ * THE DELETIONS CALLED OFF WHILE ANOTHER ACCOUNT WAS SIGNED IN, by their own
+ * account: it finds its deletion gone when it returns, whether or not a read
+ * answers then (SignOutConfirm.md:41). Kept beside React's state, so keeping
+ * one renders nothing; the provider asks as the session changes. What is taken
+ * for the account afterwards replaces it.
+ */
+type CalledOff = {
+  holds(account: string | null): boolean;
+  keep(account: string | null): void;
+  drop(account: string | null): void;
+};
+
+function createCalledOff(): CalledOff {
+  const accounts = new Set<string | null>();
+  return {
+    holds: (account) => accounts.has(account),
+    keep: (account) => void accounts.add(account),
+    drop: (account) => void accounts.delete(account),
+  };
+}
+
 const StatusContext = createContext<AccountDeletionStatus | null>(null);
 
 type Read = { account: string | null; standing: DeletionStanding };
@@ -162,12 +183,24 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const [leaver, setLeaver] = useState<{ readonly account: string | null } | null>(null);
   const leaving = leaver !== null;
   const [bandCancels] = useState(createBandCancels);
+  const [calledOff] = useState(createCalledOff);
   /** The latest write wins: a read that left before a mutation answered must not undo it. */
   const generation = useRef(0);
+  /** The account the latest read is for. */
+  const latestFor = useRef<string | null>(null);
 
   // Another account's answer is never this one's: the standing is keyed by
   // the account it was read for, and reads null for anyone else.
-  const standing = phase === "signedIn" && read !== null && read.account === account ? read.standing : null;
+  const answered = phase === "signedIn" && read !== null && read.account === account ? read.standing : null;
+  const off = useSyncExternalStore(
+    tokens.subscribe,
+    () => calledOff.holds(account),
+    () => false,
+  );
+  const standing = useMemo(
+    () => (off && answered !== null ? { ...answered, deletion: null } : answered),
+    [off, answered],
+  );
 
   const refresh = useCallback(async (): Promise<Outcome<DeletionStanding>> => {
     // A signed-out reader has no account to ask about (a mail link opened
@@ -175,14 +208,16 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     if (phase !== "signedIn") return unauthenticated();
     const asked = ++generation.current;
     const reading = account;
+    latestFor.current = reading;
     const outcome = await guard.run(() => fetchDeletionStanding(client));
     if (outcome.kind === "success" && asked === generation.current) {
+      calledOff.drop(reading);
       if (outcome.value.deletion === null) bandCancels.forgetFault(reading);
       setRead({ account: reading, standing: outcome.value });
       setNow(Date.now());
     }
     return outcome;
-  }, [phase, account, client, guard, bandCancels]);
+  }, [phase, account, client, guard, bandCancels, calledOff]);
 
   useEffect(() => {
     if (phase !== "signedIn") return;
@@ -235,13 +270,21 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
 
   const setDeletion = useCallback(
     (deletion: AccountDeletion | null) => {
-      // Under another account nothing of this answer is taken, not even a
+      // Under another account nothing of this answer shows, not even by a
       // render: before this tab has heard of that one, a render would find it
-      // in the store and read its standing with the token of the last. The
-      // answer's own account is read anew when it returns.
+      // in the store. A deletion called off is kept for its own account's
+      // return, and a read of that account still out must not undo it; the
+      // other account's read goes on.
       const stored = tokens.activeAccountId();
-      if (stored !== null && stored !== account) return;
+      if (stored !== null && stored !== account) {
+        if (deletion !== null) return;
+        calledOff.keep(account);
+        bandCancels.forgetFault(account);
+        if (latestFor.current === account) generation.current += 1;
+        return;
+      }
       if (stored === account) generation.current += 1;
+      calledOff.drop(account);
       if (deletion === null) bandCancels.forgetFault(account);
       setRead((current) =>
         current === null || current.account !== account
@@ -250,7 +293,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       );
       setNow(Date.now());
     },
-    [account, tokens, bandCancels],
+    [account, tokens, bandCancels, calledOff],
   );
 
   const cancel = useCallback(
