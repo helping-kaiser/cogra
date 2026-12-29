@@ -269,6 +269,34 @@ describe("the local draft", () => {
     expect(await composeDraftStore.load()).toBeNull();
   });
 
+  // SignOutConfirm.md:41, :79: a caller holding one account's words names it,
+  // and what it writes never reaches the account that came after.
+  it("a save for an account no longer active lands in nobody's slot", async () => {
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "B's own" })));
+    await composeDraftStore.save(draft(picked("a0")), ACCOUNT_A);
+    expect((await composeDraftStore.load())!.title).toBe("B's own");
+    account = ACCOUNT_A;
+    expect(await composeDraftStore.load()).toBeNull();
+  });
+
+  it("a clear for an account no longer active clears nobody's draft", async () => {
+    await composeDraftStore.save(draft(picked("a0")));
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft(picked("b0")));
+    await composeDraftStore.clear(ACCOUNT_A);
+    expect(await composeDraftStore.load()).not.toBeNull();
+    account = ACCOUNT_A;
+    expect(await composeDraftStore.load()).not.toBeNull();
+  });
+
+  it("a load for an account reads that account's draft, whoever is active", async () => {
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "A's own" })));
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft((s) => wizardReducer(s, { type: "title", title: "B's own" })));
+    expect((await composeDraftStore.load(ACCOUNT_A))!.title).toBe("A's own");
+  });
+
   // The pre-multi-account record belonged to whoever was signed in when it was
   // written, and nothing ties it to an account — so it is dropped rather than
   // handed to the next reader to open the composer.
