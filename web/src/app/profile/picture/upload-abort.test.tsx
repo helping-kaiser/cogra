@@ -490,11 +490,12 @@ describe("the account changes while the picture's flow stands open", () => {
         place.path = path;
         place.listeners.forEach((listener) => listener());
       });
-    holdPicture(new File([new Uint8Array([1, 2, 3])], "face.jpg", { type: "image/jpeg" }));
     arrive("/profile");
     renderWithProviders(<Tab />, { store: tokenStore, writeSigner: signer });
     await settle();
     act(() => becomes("u2"));
+    // Picked in a file dialog that stood over the change: an earlier pick is let go by it.
+    holdPicture(new File([new Uint8Array([1, 2, 3])], "face.jpg", { type: "image/jpeg" }));
     arrive("/profile/picture");
     await screen.findByTestId("avatarCrop.next");
     await settle();
