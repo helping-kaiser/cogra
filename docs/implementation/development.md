@@ -541,6 +541,10 @@ the command again. Ordering a piece a second time
 is no error: it answers `unchanged` with the first order's case number.
 There is no way back.
 
+While the author's account is being deleted with its content, the first
+removal's mark stands, so `remove` says which mark readers will see instead
+of CoGra's own.
+
 A piece can wear a mark and have parts standing: an author who removes only
 the newest version leaves the older ones and their pictures. `remove` takes
 such a piece. It says whose removal the mark is and how much still stands.

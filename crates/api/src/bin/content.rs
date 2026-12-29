@@ -31,6 +31,7 @@ use postgres_store::PgPool;
 use postgres_store::content_removal::{
     self as store, CaseNumber, ContentKind, Mark, NotFound, Operator, Order, Refusal, Remover,
 };
+use postgres_store::deletion;
 use postgres_store::removal::PlatformCause;
 use uuid::Uuid;
 
@@ -192,6 +193,31 @@ fn refused(kind: ContentKind, refusal: &Refusal, overdue: Duration) -> anyhow::R
     }
 }
 
+/// What readers will see on a piece that has no mark yet. While its
+/// author's account is being deleted along with what it wrote, that run
+/// and this one both reach the piece, and the first removal's mark stands
+/// (erasure.md §5). CoGra's deletion was claimed before this order, so
+/// whichever run comes first, the mark is the account's.
+async fn readers_see(pool: &PgPool, author: Uuid) -> Result<String, sqlx::Error> {
+    let running = deletion::incomplete(pool)
+        .await?
+        .into_iter()
+        .find(|d| d.user_id == author && d.include_content);
+    Ok(match running.map(|d| d.cause) {
+        None => "Readers see that CoGra removed it.".to_string(),
+        Some(Some(_)) => format!(
+            "Its author's account is being deleted. Readers see it as removed {}.",
+            remover(Remover::AccountByPlatform)
+        ),
+        Some(None) => format!(
+            "Its author's account is being deleted with everything it wrote. The first removal's \
+             mark stands: readers see it as removed {}, or {}.",
+            remover(Remover::AccountByHolder),
+            remover(Remover::Platform)
+        ),
+    })
+}
+
 /// Carries out `remove`: refuses, or says what is about to happen, asks
 /// for the piece's id, and only then writes the order. Every refusal is
 /// asked again as the row is written, under the piece's lock, so what
@@ -254,7 +280,10 @@ async fn remove(
         cause.as_str()
     );
     match &seen.mark {
-        None => println!("Readers see that CoGra removed it. This cannot be undone."),
+        None => println!(
+            "{} This cannot be undone.",
+            readers_see(pool, piece.author_id).await?
+        ),
         Some(mark) => println!(
             "Readers keep seeing the mark it has, for as long as it lasts: removed {}. CoGra \
              takes what still stands. This cannot be undone.",
