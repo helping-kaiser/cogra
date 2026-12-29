@@ -50,6 +50,7 @@ startMswServer(
 );
 
 const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";
+const SECOND_CODE = "FFFFF-GGGGG-HHHHH-JJJJJ-KKKKKK";
 const SAVED = "/settings?done=backup";
 
 /** What one screen of the page is told by: make a code, replace it, no key here. */
@@ -89,38 +90,52 @@ function held<T>() {
 /** Every custody read begun so far has reached the page. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
+/** Another tab makes B active and this one has not heard; the answer writes A back and lets it hear of both. */
+function awayUnheard() {
+  const hearB = writeFromAnotherTab(B);
+  return () => {
+    const hearA = writeFromAnotherTab(A);
+    hearB();
+    hearA();
+  };
+}
+
 /** A's page. `named` is who custody finds active, by default whoever the session names. */
 function openPage({
   enable = () => Promise.resolve({ kind: "noSeed" }),
+  rekey = () => Promise.resolve({ kind: "noBackup" }),
   named,
-}: { enable?: () => Promise<BackupResult>; named?: () => string | null } = {}) {
+}: { enable?: () => Promise<BackupResult>; rekey?: () => Promise<BackupResult>; named?: () => string | null } = {}) {
   const session = createTokenStore();
   session.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
   const backup: BackupManager = {
     enable,
-    rekey: () => Promise.resolve({ kind: "noBackup" }),
+    rekey,
     revealRetained: () => Promise.resolve({ kind: "noSeed" }),
     revealFromBackup: () => Promise.resolve({ kind: "noSeed" }),
   };
   const store = createIdentityStore({ activeAccountId: named ?? (() => session.activeAccountId()) });
-  renderWithProviders(<BackupView store={store} backup={backup} />, { store: session });
+  return renderWithProviders(<BackupView store={store} backup={backup} />, { store: session });
 }
 
 describe("the answer to I've written it down belongs to the account that pressed", () => {
   const UPLOADED: UploadResult = { kind: "uploaded" };
 
-  /** A makes a code, types it back and presses; the first upload's answer is held. */
+  /** A makes a code, types it back and presses; the first upload's answer is held. A code made after it is another. */
   async function pressed() {
     await place(A, "seed");
     await place(B, "backed");
     const first = held<UploadResult>();
     const upload = vi.fn((): Promise<UploadResult> => Promise.resolve(UPLOADED)).mockImplementationOnce(() => first.answer);
-    openPage({ enable: () => Promise.resolve({ kind: "prepared", backup: { code: CODE, upload } }) });
+    const enable = vi
+      .fn((): Promise<BackupResult> => Promise.resolve({ kind: "prepared", backup: { code: SECOND_CODE, upload } }))
+      .mockResolvedValueOnce({ kind: "prepared", backup: { code: CODE, upload } });
+    const { unmount } = openPage({ enable });
     fireEvent.click(await screen.findByTestId(CREATE));
     fireEvent.change(await screen.findByTestId("recoveryCode.code.confirm.input"), { target: { value: CODE } });
     fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
     await waitFor(() => expect(upload).toHaveBeenCalledOnce());
-    return { answer: first.release, upload };
+    return { answer: first.release, upload, unmount };
   }
 
   const theCodeStands = () => expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
@@ -132,32 +147,95 @@ describe("the answer to I've written it down belongs to the account that pressed
     expect(screen.queryByTestId("recoveryCode.code.value")).toBeNull();
   });
 
-  it("answered once the presser is back, settings opens with its line", async () => {
+  // Control: heard after the answer, the other account ends the wait.
+  it("answered before this tab hears of the other account, nothing of it is left once it has", async () => {
+    const { answer } = await pressed();
+    const hearB = writeFromAnotherTab(B);
+    await answer(UPLOADED);
+    hearB();
+    await waitFor(() => expect(standing()).toEqual([REPLACE]));
+    switchInAnotherTab(A);
+    await waitFor(() => expect(standing()).toEqual([CREATE]));
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("recoveryCode.code.value")).toBeNull();
+  });
+
+  // The page starts over with the switch, so a first code's answer says
+  // nothing over a second one.
+  it("answered once the presser is back on a page started over, moves nothing", async () => {
     const { answer } = await pressed();
     switchInAnotherTab(B);
     switchInAnotherTab(A);
+    fireEvent.click(await screen.findByTestId(CREATE));
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(SECOND_CODE);
     await answer(UPLOADED);
-    expect(push.mock.calls).toEqual([[SAVED]]);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByTestId("recoveryCode.code.value")).toHaveTextContent(SECOND_CODE);
   });
 
-  // A fault's line is a thing said as well, so it waits for no other account either.
-  it.each<[string, UploadResult]>([
-    ["a success", UPLOADED],
-    ["no answer", { kind: "failed", cause: new TypeError("net") }],
-    ["a refusal", { kind: "refused", errors: [{ message: "no", code: "SIGNATURE_INVALID", field: null }] }],
-    ["the limit", { kind: "refused", errors: [{ message: "no", code: "RATE_LIMITED", field: null }] }],
-  ])("%s, come before this tab heard of the other account, moves and says nothing", async (_, late) => {
+  // A result hidden under another account is there again when the presser
+  // returns (SignOutConfirm.md:41).
+  it("a success, come before this tab heard of the other account, waits for the presser and then finishes", async () => {
     const { answer, upload } = await pressed();
-    writeFromAnotherTab(B);
+    const back = awayUnheard();
+    await answer(UPLOADED);
+    expect(push).not.toHaveBeenCalled();
+    theCodeStands();
+    expect(screen.queryByRole("alert")).toBeNull();
+    back();
+    await waitFor(() => expect(push.mock.calls).toEqual([[SAVED]]));
+    expect(screen.queryByTestId("recoveryCode.code.value")).toBeNull();
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  it("a press on a code whose success still waits sends nothing", async () => {
+    const { answer, upload } = await pressed();
+    const back = awayUnheard();
+    await answer(UPLOADED);
+    fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
+    await settle();
+    expect(upload).toHaveBeenCalledOnce();
+    back();
+    await waitFor(() => expect(push.mock.calls).toEqual([[SAVED]]));
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, UploadResult, string]>([
+    ["no answer", { kind: "failed", cause: new TypeError("net") }, "That didn't send. Try again."],
+    [
+      "a refusal",
+      { kind: "refused", errors: [{ message: "no", code: "SIGNATURE_INVALID", field: null }] },
+      "That didn't go through. Try again.",
+    ],
+    [
+      "the limit",
+      { kind: "refused", errors: [{ message: "no", code: "RATE_LIMITED", field: null }] },
+      "Limit reached for now. Try again in a little while.",
+    ],
+  ])("%s, come before this tab heard of the other account, waits for the presser and then says its line", async (_, late, line) => {
+    const { answer, upload } = await pressed();
+    const back = awayUnheard();
     await answer(late);
     expect(push).not.toHaveBeenCalled();
     theCodeStands();
     expect(screen.queryByRole("alert")).toBeNull();
-    // The presser returns before this tab hears of either: the press works again.
-    writeFromAnotherTab(A);
+    back();
+    expect((await screen.findByRole("alert")).textContent).toBe(line);
+    theCodeStands();
     fireEvent.click(screen.getByTestId("recoveryCode.code.done"));
     await waitFor(() => expect(push.mock.calls).toEqual([[SAVED]]));
     expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  // Control: green before the wait is built as well.
+  it("a success still waiting when the page is left moves nothing", async () => {
+    const { answer, unmount } = await pressed();
+    const back = awayUnheard();
+    await answer(UPLOADED);
+    unmount();
+    back();
+    await settle();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("come once this tab shows the other account, it leaves that one's page as it stands", async () => {
@@ -175,6 +253,105 @@ describe("the answer to I've written it down belongs to the account that pressed
     signOutInAnotherTab();
     await answer(UPLOADED);
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the answer to a press that makes a code belongs to the account that pressed", () => {
+  type Door = {
+    readonly custody: Custody;
+    readonly commit: string;
+    open(answer: () => Promise<BackupResult>): void;
+    press(): Promise<void>;
+  };
+  const CREATING: Door = {
+    custody: "seed",
+    commit: CREATE,
+    open: (enable) => void openPage({ enable }),
+    press: async () => void fireEvent.click(await screen.findByTestId(CREATE)),
+  };
+  const REPLACING: Door = {
+    custody: "backed",
+    commit: REPLACE,
+    open: (rekey) => void openPage({ rekey }),
+    async press() {
+      fireEvent.change(await screen.findByTestId("settings_rekey_code"), { target: { value: CODE } });
+      fireEvent.click(screen.getByTestId(REPLACE));
+    },
+  };
+
+  /** A presses at `door`, and the answer comes before this tab hears that B is active. */
+  async function answeredAway(door: Door, result: BackupResult) {
+    await place(A, door.custody);
+    await place(B, door.custody);
+    const first = held<BackupResult>();
+    const asked = vi.fn((): Promise<BackupResult> => first.answer);
+    door.open(asked);
+    await door.press();
+    expect(asked).toHaveBeenCalledOnce();
+    const back = awayUnheard();
+    await first.release(result);
+    await settle();
+    return { asked, back };
+  }
+
+  function nothingIsSaid(door: Door) {
+    expect(screen.queryByTestId("recoveryCode.code.value")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(standing()).toEqual([door.commit]);
+  }
+
+  const upload = () => Promise.resolve<UploadResult>({ kind: "uploaded" });
+
+  it.each<[string, Door]>([
+    ["a made code", CREATING],
+    ["a replaced code", REPLACING],
+  ])("%s waits for the presser and then opens", async (_, door) => {
+    const { back } = await answeredAway(door, { kind: "prepared", backup: { code: CODE, upload } });
+    nothingIsSaid(door);
+    back();
+    expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
+  });
+
+  const REFUSED: BackupResult = { kind: "refused", errors: [{ message: "no", code: "FORBIDDEN", field: null }] };
+  const FAILED: BackupResult = { kind: "failed", cause: new TypeError("net") };
+
+  it.each<[string, Door, BackupResult, string]>([
+    ["a create refused", CREATING, REFUSED, "That didn't go through. Try again."],
+    ["a create without an answer", CREATING, FAILED, "That didn't send. Try again."],
+    ["a replace refused", REPLACING, REFUSED, "That didn't go through. Try again."],
+    ["a replace without an answer", REPLACING, FAILED, "That didn't send. Try again."],
+    ["a code of the wrong length", REPLACING, { kind: "malformedCode" }, "A recovery code is 26 characters."],
+  ])("%s waits for the presser and then says its line", async (_, door, result, line) => {
+    const { back } = await answeredAway(door, result);
+    nothingIsSaid(door);
+    back();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
+  // What was read may have been the other account's backup, so neither verdict
+  // is kept: the press is free again and nothing is said of it.
+  it.each<[string, BackupResult]>([
+    ["a code that doesn't check out", { kind: "wrongCode" }],
+    ["no backup to replace", { kind: "noBackup" }],
+  ])("%s, found while another account was active, is never said and can be asked again", async (_, result) => {
+    const { asked, back } = await answeredAway(REPLACING, result);
+    nothingIsSaid(REPLACING);
+    back();
+    await settle();
+    nothingIsSaid(REPLACING);
+    fireEvent.click(screen.getByTestId(REPLACE));
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  // Control: the same two under the presser alone are said, as before.
+  it.each<[string, BackupResult, string]>([
+    ["a code that doesn't check out", { kind: "wrongCode" }, "That code doesn't check out."],
+    ["no backup to replace", { kind: "noBackup" }, "There's no backup on the server to replace."],
+  ])("%s, found while the presser is active, is said", async (_, result, line) => {
+    await place(A, "backed");
+    REPLACING.open(() => Promise.resolve(result));
+    await REPLACING.press();
+    expect(await screen.findByText(line)).toBeInTheDocument();
   });
 });
 
