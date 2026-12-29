@@ -1,6 +1,6 @@
 # ReplySealUploading · `spec:design:behavior-reply-seal-uploading`
 
-ALWAYS the line Uploading N of M — signing waits for the pictures. stands above Sign comment GIVEN the reply's pictures are uploading
+ALWAYS the line Uploading N of M — signing waits for the pictures., or Uploading N of M — signing waits for the picture. where M is 1, stands above Sign comment GIVEN the reply's pictures are uploading (jakob 2026-10-05)
 
 ALWAYS the line Uploading N of M — signing waits for the video. stands above Sign comment GIVEN the reply's clip is uploading
 

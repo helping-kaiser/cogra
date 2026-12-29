@@ -1,6 +1,6 @@
 # ComposeSealUploading · `spec:design:behavior-compose-seal-uploading`
 
-ALWAYS the line Uploading N of M — signing waits for the pictures. stands above Sign and publish GIVEN pictures are uploading
+ALWAYS the line Uploading N of M — signing waits for the pictures., or Uploading N of M — signing waits for the picture. where M is 1, stands above Sign and publish GIVEN pictures are uploading (jakob 2026-10-05)
 
 ALWAYS the line Uploading N of M — signing waits for the video. stands above Sign and publish GIVEN a clip is uploading
 
