@@ -15,7 +15,8 @@
 //
 // A TAB WHOSE ACCOUNT CHANGED ELSEWHERE LEAVES FROM HERE TOO, for every page at
 // once: while it goes where app-open lands, nothing of the page it held stands
-// (`session/tab-follows-account.ts`).
+// (`session/tab-follows-account.ts`). The pages under it take the account they
+// stand for from here (`useTabOpener`).
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -24,7 +25,7 @@ import { useLeavingDeleted } from "@/lib/deletion/deletion-status";
 import { useAccountFreeze } from "@/lib/session/account-freeze";
 import { useAuthPhase } from "@/lib/session/provider";
 import { SIGN_IN_ROUTE } from "@/lib/session/sign-in-ready";
-import { TabLanding, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
+import { TabLanding, TabOpenerContext, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
 
 import { AccountFrozen, type AccountFrozenStores } from "./account-frozen";
 
@@ -32,7 +33,7 @@ export function AccountFrozenGate({
   children,
   ...stores
 }: AccountFrozenStores & { children: ReactNode }) {
-  const following = useTabFollowsAccount();
+  const { opener, landing } = useTabFollowsAccount();
   const phase = useAuthPhase();
   const freeze = useAccountFreeze();
   const leavingDeleted = useLeavingDeleted();
@@ -52,8 +53,8 @@ export function AccountFrozenGate({
     if (leaving) router.replace(SIGN_IN_ROUTE);
   }, [leaving, router]);
 
-  if (following) return <TabLanding />;
+  if (landing !== null) return <TabLanding presses={landing.presses} />;
   if (frozen) return <AccountFrozen freeze={freeze} {...stores} />;
   if (leaving) return null;
-  return <>{children}</>;
+  return <TabOpenerContext value={opener}>{children}</TabOpenerContext>;
 }

@@ -61,7 +61,7 @@ import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-sign
 import { reportFault } from "@/lib/report-fault";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { readFates, writeFateOf } from "@/lib/didnt-sign/rows";
-import { useReaderIsApplicant } from "@/lib/session/reader-state";
+import { useReaderState } from "@/lib/session/reader-state";
 import { avatarExpectation } from "@/lib/compose/payload-expectation";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
@@ -89,8 +89,10 @@ import {
   type SigningProgress,
 } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate, type Expectation } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -131,6 +133,12 @@ function unansweredBy(outcome: Outcome<unknown>): ProfileChangeOutcome {
 /** What the gate reads of the upload, or null once the picture is up. */
 type GateReading = SealGate["reading"] | null;
 
+/**
+ * THE FLOW COMES TO STAND IN ITS OWN ACCOUNT'S TURN: what it asks once as it
+ * mounts, whose key is on this browser among it (`useKeyOnDevice`), is asked as
+ * the account this tab was opened as. Once it stands it stays, whichever
+ * account another tab makes active (SignOutConfirm.md:75).
+ */
 export function AvatarFlowScreen({
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
@@ -141,6 +149,36 @@ export function AvatarFlowScreen({
 }) {
   const signedIn = useSignedInOnly();
   const router = useRouter();
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Taken as the page opens: a change of account lets the held pick go
+  // (`held-picture.ts`), the one that ends the wait below included.
+  const [heldFile] = useState<File | null>(() => heldPicture());
+  // Adjusted during render (React's "adjusting state when a prop changes").
+  const [begun, setBegun] = useState(false);
+  if (!begun && signedIn && opener !== null && active === opener) setBegun(true);
+
+  useEffect(() => {
+    // Nothing picked — a reload, a typed address — leaves nothing to frame.
+    if (signedIn && heldFile === null) router.replace(OPENER);
+  }, [signedIn, heldFile, router]);
+
+  if (!begun || heldFile === null) return null;
+  return <AvatarFlow store={store} settlingPollMs={settlingPollMs} signedIn={signedIn} heldFile={heldFile} />;
+}
+
+function AvatarFlow({
+  store,
+  settlingPollMs,
+  signedIn,
+  heldFile,
+}: {
+  store: IdentityStore;
+  settlingPollMs: number;
+  signedIn: boolean;
+  heldFile: File;
+}) {
+  const router = useRouter();
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
@@ -150,27 +188,35 @@ export function AvatarFlowScreen({
   // has not landed Next stands inert under the settling line and the seal
   // never opens. The read and its lift are the profile edit's: an applicant's
   // profile reads PENDING until their Registration lands, which is no change
-  // of theirs, so only a member's read holds.
-  const applicant = useReaderIsApplicant();
+  // of theirs, so only a member's read holds, asked once the reader's state is
+  // read (below).
+  const reader = useReaderState();
   const changeSigning = useProfileChange()?.kind === "signing";
-  // THE PICTURE IS THE ACCOUNT'S THE FLOW WAS OPENED AS (auth.md "Multi-account
-  // device custody"), taken before its first read goes out. The hold's owner
-  // is what is asked, never whether it stayed: the owner back again goes on
-  // with its own picture. What was asked meanwhile is another matter: each
-  // read, upload and press has a hold of its own, and one the account changed
-  // under is used for nothing.
-  const opened = useRef<AccountHold | null>(null);
+  // THE PICTURE IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
+  // custody"). That account is what is asked, never whether it stayed active:
+  // back again, it goes on with its own picture. What was asked meanwhile is
+  // another matter: each read, upload and press has a hold of its own, and one
+  // the account changed under is used for nothing. `opened` is null once the
+  // flow is gone.
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Counted only where it was read for the opener, in its turn: another
+  // account's still stands as the opener comes back. A read that got no answer
+  // says neither.
+  const state = reader.settled && reader.account === opener && active === opener ? reader.accountState : null;
+  const applicant = state === "APPLICANT";
+  const mayBeHeld = state !== null && !applicant;
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
   useEffect(() => {
-    if (signedIn && opened.current === null) opened.current = holdAccount();
-  }, [signedIn]);
-  useEffect(
-    () => () => {
-      opened.current?.release();
+    opened.current = { owner: opener };
+    return () => {
       opened.current = null;
-    },
+    };
+  }, [opener]);
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
     [],
   );
-  const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
   /** Where the opener's profile stands; no answer where another account was active for any of it, or the flow is gone. */
   const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
     const account = holdAccount();
@@ -185,9 +231,9 @@ export function AvatarFlowScreen({
   }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
-  const settlingHeld = settling.held || changeSigning;
+  const settlingHeld = (settling.held && !applicant) || changeSigning;
   useEffect(() => {
-    if (!signedIn || applicant || changeSigning) return;
+    if (!signedIn || !mayBeHeld || changeSigning) return;
     let cancelled = false;
     void readStanding().then((outcome) => {
       if (!cancelled && readingOf(outcome) === "settling") holdSettling();
@@ -195,14 +241,12 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [readStanding, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, mayBeHeld, changeSigning, holdSettling]);
 
-  const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
   // file opens the crop empty under its line; nothing stands until it is read.
   const [pick, setPick] = useState<AvatarPick | null>(null);
   useEffect(() => {
-    if (heldFile === null) return;
     let cancelled = false;
     void screenAvatarPick(heldFile).then((answer) => {
       if (!cancelled) setPick(answer);
@@ -257,30 +301,36 @@ export function AvatarFlowScreen({
     return () => URL.revokeObjectURL(src);
   }, [src]);
 
+  // The opener's profile, asked in its turn, and again where another account
+  // was active for any of it; one read at a time, as the profile edit's own
+  // (`profile-edit-screen.tsx`). One that failed is the press's to ask again.
+  const answered = useRef(false);
+  const asking = useRef(false);
+  const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
-    // Nothing picked — a reload, a typed address — leaves nothing to frame.
-    if (signedIn && heldFile === null) router.replace(OPENER);
-  }, [signedIn, heldFile, router]);
-
-  useEffect(() => {
-    if (!signedIn || heldFile === null) return;
+    if (!signedIn || !openersTurn() || answered.current || asking.current) return;
+    asking.current = true;
     let cancelled = false;
     const account = holdAccount();
-    void guard
-      .run(() => fetchMyProfile(client))
-      .then((outcome) => {
-        // Read over a change of the account it is nobody's: the press reads it again.
-        if (cancelled || !account.still() || outcome.kind !== "success" || outcome.value === null) return;
-        profileNode.current = outcome.value.id;
-        setName(outcome.value.displayName.value ?? outcome.value.handle);
-        setHandle(outcome.value.handle);
-        setCurrentAvatar(outcome.value.avatar?.url ?? null);
-      })
-      .finally(() => account.release());
+    void guard.run(() => sentAsTheirs(account.still, () => fetchMyProfile(client))).then((outcome) => {
+      const theirs = account.still();
+      account.release();
+      asking.current = false;
+      if (cancelled || !theirs) {
+        setReadAgain((times) => times + 1);
+        return;
+      }
+      answered.current = true;
+      if (outcome.kind !== "success" || outcome.value === null) return;
+      profileNode.current = outcome.value.id;
+      setName(outcome.value.displayName.value ?? outcome.value.handle);
+      setHandle(outcome.value.handle);
+      setCurrentAvatar(outcome.value.avatar?.url ?? null);
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, heldFile]);
+  }, [client, guard, signedIn, openersTurn, opener, active, readAgain]);
 
   const picked: AvatarCropPicked | null =
     pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
@@ -299,9 +349,9 @@ export function AvatarFlowScreen({
     // The opener's alone, from its first byte to its answer: the asset is
     // whoever's session sent it. A hold of the upload's own, since a pressed
     // one outlives the screen.
-    const opener = openersTurn();
+    const asOpener = openersTurn();
     const account = holdAccount();
-    const theirs = () => opener && account.still();
+    const theirs = () => asOpener && account.still();
     const mine: Upload = {
       by: opened.current?.owner ?? null,
       answer: uploadEncodedPicture(client, guard, bytes, theirs, abort.signal)

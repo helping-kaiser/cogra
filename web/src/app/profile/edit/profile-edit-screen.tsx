@@ -36,7 +36,7 @@
 // (ProfileEdit.md:87, :89). Both are the server's answer to THIS press: no
 // earlier refusal is remembered to decide what Save does.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -45,10 +45,11 @@ import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { answeredFaultLine, firstRefusalMessage, outcomeFaultLine } from "@/lib/ui/error-messages";
 import { profileExpectation } from "@/lib/compose/payload-expectation";
 import { writeFateOf } from "@/lib/didnt-sign/rows";
-import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
+import { holdAccount, sentAsTheirs } from "@/lib/profile/account-hold";
 import {
   abortUnlessPressed,
   encodeProfilePicture,
+  PICTURE_NOT_UP,
   uploadEncodedPicture,
   type EncodedPicture,
   type PictureProblem,
@@ -65,8 +66,11 @@ import {
   displayNameProblem,
   websiteUrlProblem,
 } from "@/lib/profile/caps";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
+import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { TransportError } from "@/lib/ui/transport-error";
@@ -94,7 +98,7 @@ import {
 import type { SealGate } from "../change-seal";
 import { fetchMyProfileStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
-import { useReaderIsApplicant } from "@/lib/session/reader-state";
+import { useReaderState } from "@/lib/session/reader-state";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
 import { screenAvatarPick } from "@/lib/profile/avatar-pick";
 import { AvatarCrop, type AvatarCropPicked } from "./avatar-crop";
@@ -166,6 +170,12 @@ type Sealing =
       readonly summary: string;
     };
 
+/**
+ * THE EDIT COMES TO STAND IN ITS OWN ACCOUNT'S TURN: what it asks once as it
+ * mounts, whose key is on this browser among it (`useKeyOnDevice`), is asked as
+ * the account this tab was opened as. Once it stands it stays, whichever
+ * account another tab makes active (SignOutConfirm.md:75).
+ */
 export function ProfileEditScreen({
   store = identityStore,
   settlingPollMs = SETTLING_POLL_MS,
@@ -175,6 +185,61 @@ export function ProfileEditScreen({
   settlingPollMs?: number;
 }) {
   const signedIn = useSignedInOnly();
+  const router = useRouter();
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Adjusted during render (React's "adjusting state when a prop changes").
+  const [begun, setBegun] = useState(false);
+  if (!begun && signedIn && opener !== null && active === opener) setBegun(true);
+
+  if (begun) return <ProfileEditForm store={store} settlingPollMs={settlingPollMs} signedIn={signedIn} />;
+  if (!signedIn) return null;
+  return (
+    <EditPage onBack={() => router.push("/profile", { scroll: false })}>
+      <EditLoading />
+    </EditPage>
+  );
+}
+
+/** The edit's page: its pinned top, over what stands under it. */
+function EditPage({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <main
+      data-testid="profile-edit"
+      // SEVERAL FIELDS (display name, bio, website): the foot stays under the keyboard
+      // and the focused field takes the room (seam 388).
+      className={`mx-auto flex ${PINNED_PAGE_STILL} w-full max-w-2xl flex-col bg-surface text-on-surface`}
+    >
+      <HeaderBar
+        title="Edit profile"
+        backLabel="Back"
+        onBack={onBack}
+        testId="profile-edit-header"
+        node={part(NODE, "header")}
+        focusTitle
+      />
+      {children}
+    </main>
+  );
+}
+
+function EditLoading() {
+  return (
+    <p data-testid="profile-edit-loading" className="m-0 px-6 pt-2">
+      Loading…
+    </p>
+  );
+}
+
+function ProfileEditForm({
+  store,
+  settlingPollMs,
+  signedIn,
+}: {
+  store: IdentityStore;
+  settlingPollMs: number;
+  signedIn: boolean;
+}) {
   const router = useRouter();
   // EVERY WAY BACK IS A RETURN (Profile.md:121): the profile puts its list and
   // place back itself (`scroll-pin.ts`), so Next's scroll to the top is turned
@@ -189,13 +254,52 @@ export function ProfileEditScreen({
   // flight at a time. The profile reads PENDING while the last change is
   // unlanded (`User.landing`); a change this tab is still signing holds it
   // too. An applicant's profile reads PENDING until their Registration lands,
-  // which is no change of theirs, so only a member's open read holds.
-  const applicant = useReaderIsApplicant();
+  // which is no change of theirs, so only a member's open read holds, asked
+  // once the reader's state is read (below).
+  const reader = useReaderState();
   const changeSigning = useProfileChange()?.kind === "signing";
-  const readStanding = () => guard.run(() => fetchMyProfileStanding(client));
+  // THE EDIT IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
+  // custody"): what was typed as one account is never prepared or signed as
+  // another, whose profile it would change. That account is what a press
+  // asks, never whether it stayed active: back again, it goes on with what was
+  // typed (SignOutConfirm.md:75). What was asked meanwhile is another matter:
+  // each read, upload and press has a hold of its own, and one the account
+  // changed under is used for nothing (as `avatar-flow-screen.tsx` does).
+  // `opened` is null once the screen is gone.
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  // Counted only where it was read for the opener, in its turn: another
+  // account's still stands as the opener comes back. A read that got no answer
+  // says neither.
+  const state = reader.settled && reader.account === opener && active === opener ? reader.accountState : null;
+  const applicant = state === "APPLICANT";
+  const mayBeHeld = state !== null && !applicant;
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
+  useEffect(() => {
+    opened.current = { owner: opener };
+    return () => {
+      opened.current = null;
+    };
+  }, [opener]);
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
+    [],
+  );
+  /** Where the opener's profile stands; no answer where another account was active for any of it. */
+  const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
+    const hold = holdAccount();
+    const unread = { kind: "failed", cause: new Error("the profile is another account's") } as const;
+    try {
+      if (opened.current !== null && hold.owner !== opened.current.owner) return unread;
+      const outcome = await guard.run(() => fetchMyProfileStanding(client));
+      return hold.still() ? outcome : unread;
+    } finally {
+      hold.release();
+    }
+  }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
   const holdSettling = settling.hold;
-  const settlingHeld = settling.held || changeSigning;
+  const settlingHeld = (settling.held && !applicant) || changeSigning;
   // Which fields hold a staged change: a field typed in is staged, even when
   // typed back (ProfileEdit.md:41 — the staged change, never the bytes).
   const [staged, setStaged] = useState<StagedFields>(NOTHING_STAGED);
@@ -256,22 +360,6 @@ export function ProfileEditScreen({
   const gatedBound = useRef<{ readonly node: string; readonly fields: SentFields } | null>(null);
   // The writes whose last press may have approved them, with no word back.
   const unheard = useRef<readonly StagedWriteView[] | null>(null);
-  // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
-  // custody"), held from its opening to its leaving: what was typed as one
-  // account is never prepared or signed as another, whose profile it would
-  // change, nor after a switch away and back in between.
-  const opened = useRef<AccountHold | null>(null);
-  useEffect(() => {
-    if (signedIn && opened.current === null) opened.current = holdAccount();
-  }, [signedIn]);
-  useEffect(
-    () => () => {
-      opened.current?.release();
-      opened.current = null;
-    },
-    [],
-  );
-  const openedStill = () => opened.current?.still() === true;
   // The account's own id: the node a profile payload binds to.
   const [profileNode, setProfileNode] = useState<string | null>(null);
   // A picture on its crop screen, before Next hands it back to the row — or
@@ -293,54 +381,60 @@ export function ProfileEditScreen({
     return () => URL.revokeObjectURL(croppingSrc);
   }, [croppingSrc]);
 
+  // The profile the fields open with, the opener's own: asked in its turn, and
+  // again where another account was active for any of it. One read at a time:
+  // Apollo answers a query like one still out with that one's answer
+  // (`queryDeduplication`), which may be another account's.
+  const filled = useRef(false);
+  const asking = useRef(false);
+  const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !openersTurn() || filled.current || asking.current) return;
+    asking.current = true;
     let cancelled = false;
-    const account = holdAccount();
-    const opener = account.owner === opened.current?.owner;
-    void guard
-      .run(() => fetchMyProfile(client))
-      .then((outcome) => {
-        if (cancelled) return;
-        setLoading(false);
-        // Another account's profile, or one read over a change of it, is unread.
-        if (opener && account.still() && outcome.kind === "success" && outcome.value !== null) {
-          setProfileNode(outcome.value.id);
-          setDisplayName(outcome.value.displayName.value ?? "");
-          setBio(outcome.value.bio.value ?? "");
-          setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
-          setAvatarUrl(outcome.value.avatar?.url ?? null);
-          setHandle(outcome.value.handle);
-          setStandingName(outcome.value.displayName.value ?? outcome.value.handle);
-        } else {
-          setTransportFailed(true);
-        }
-      })
-      .finally(() => account.release());
+    const hold = holdAccount();
+    void guard.run(() => sentAsTheirs(hold.still, () => fetchMyProfile(client))).then((outcome) => {
+      const theirs = hold.still();
+      hold.release();
+      asking.current = false;
+      if (cancelled || !theirs) {
+        setReadAgain((times) => times + 1);
+        return;
+      }
+      filled.current = true;
+      setLoading(false);
+      if (outcome.kind === "success" && outcome.value !== null) {
+        setProfileNode(outcome.value.id);
+        setDisplayName(outcome.value.displayName.value ?? "");
+        setBio(outcome.value.bio.value ?? "");
+        setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
+        setAvatarUrl(outcome.value.avatar?.url ?? null);
+        setHandle(outcome.value.handle);
+        setStandingName(outcome.value.displayName.value ?? outcome.value.handle);
+      } else {
+        setTransportFailed(true);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn]);
+  }, [client, guard, signedIn, openersTurn, opener, active, readAgain]);
 
   // The edit's own read of where the profile stands, as it opens and again
   // once a change this tab was signing has answered: a taken change is
-  // unlanded from then on. A read without an answer holds nothing — the
+  // unlanded from then on. Asked again as the opener becomes the active account
+  // once more. A read without an answer holds nothing — the
   // server's refusal at `input` still holds the edit at the press.
   useEffect(() => {
-    if (!signedIn || applicant || changeSigning) return;
+    if (!signedIn || !mayBeHeld || changeSigning) return;
     let cancelled = false;
-    const account = holdAccount();
-    const opener = account.owner === opened.current?.owner;
-    void guard
-      .run(() => fetchMyProfileStanding(client))
-      .then((outcome) => {
-        if (!cancelled && opener && account.still() && readingOf(outcome) === "settling") holdSettling();
-      })
-      .finally(() => account.release());
+    void readStanding().then((outcome) => {
+      if (!cancelled && readingOf(outcome) === "settling") holdSettling();
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, mayBeHeld, changeSigning, holdSettling]);
 
   if (!signedIn) return null;
 
@@ -394,7 +488,7 @@ export function ProfileEditScreen({
     setRefusedMessage(null);
     setNameReserved(null);
     setTransportFailed(false);
-    if (!openedStill()) {
+    if (!openersTurn()) {
       setTransportFailed(true);
       return;
     }
@@ -405,7 +499,18 @@ export function ProfileEditScreen({
       return;
     }
     setSubmitting(true);
+    // FROM HERE THE PRESS DECIDES BY ITS OWN HOLD: a change of the account on
+    // its way, back again included, ends it with no seal.
+    const account = holdAccount();
+    try {
+      await prepareTheSeal(account.still);
+    } finally {
+      account.release();
+    }
+  };
 
+  /** What a press of Save does once it is taken: the change prepared and its seal opened, or its refusal said. */
+  const prepareTheSeal = async (stillTheirs: () => boolean) => {
     const fields: SentFields = {
       displayName: displayName.trim(),
       bio: sentBio(bio),
@@ -426,7 +531,7 @@ export function ProfileEditScreen({
       return;
     }
 
-    const bound = await boundToProfile(fields, openedStill);
+    const bound = await boundToProfile(fields, stillTheirs);
     if (bound.kind === "unread") {
       setSubmitting(false);
       if (bound.line !== null) setRefusedMessage(bound.line);
@@ -442,9 +547,9 @@ export function ProfileEditScreen({
       ...bound.fields,
       avatar: up !== null ? up.selection : avatar.kind === "cleared" ? ({ clear: true } as const) : ("unchanged" as const),
     };
-    const prepared = await guard.run(() => sentAsTheirs(openedStill, () => prepareProfileUpdate(client, sent)));
+    const prepared = await guard.run(() => sentAsTheirs(stillTheirs, () => prepareProfileUpdate(client, sent)));
     // Answered to another account, whatever it says: no seal opens over it.
-    if (!openedStill()) {
+    if (!stillTheirs()) {
       setSubmitting(false);
       setTransportFailed(true);
       return;
@@ -455,7 +560,7 @@ export function ProfileEditScreen({
       // never the bug notice. The same code also refuses an update that
       // changes nothing; a landed profile says that is what this was.
       const read = await readStanding();
-      if (!openedStill()) {
+      if (!stillTheirs()) {
         setSubmitting(false);
         setTransportFailed(true);
         return;
@@ -562,9 +667,9 @@ export function ProfileEditScreen({
     // THE PICTURE GOES UP AS THE ACCOUNT THE EDIT IS OF, asked here and again
     // once it is encoded. The upload has a hold of its own: a pressed one
     // outlives the edit, and the edit's hold.
-    const opener = openedStill();
+    const asOpener = openersTurn();
     const account = holdAccount();
-    const theirs = () => opener && account.still();
+    const theirs = () => asOpener && account.still();
     // The two legs run apart so the bytes are held between them.
     const mine: PictureAttempt = {
       choice,
@@ -575,6 +680,8 @@ export function ProfileEditScreen({
           if (pictureUpload.current === mine) mine.encoded = encoded;
           return uploadEncodedPicture(client, guard, encoded, theirs, abort.signal);
         })
+        // Answered over a change of the account it is not up: Retry sends it again.
+        .then((answer) => (answer.kind !== "uploaded" || theirs() ? answer : PICTURE_NOT_UP))
         .finally(() => account.release()),
       abort,
       pressed: false,
@@ -757,7 +864,7 @@ export function ProfileEditScreen({
         gate={gate}
         hasKey={keyHere}
         owner={() => opened.current?.owner ?? null}
-        stillTheirs={openedStill}
+        stillTheirs={openersTurn}
         onPress={(stands) => {
           // The press waits on the picture's upload, so it is the change's
           // from here on (ProfileEditSeal.md:41).
@@ -837,25 +944,8 @@ export function ProfileEditScreen({
   }
 
   return (
-    <main
-      data-testid="profile-edit"
-      // SEVERAL FIELDS (display name, bio, website): the foot stays under the keyboard
-      // and the focused field takes the room (seam 388).
-      className={`mx-auto flex ${PINNED_PAGE_STILL} w-full max-w-2xl flex-col bg-surface text-on-surface`}
-    >
-      <HeaderBar
-        title="Edit profile"
-        backLabel="Back"
-        onBack={backToProfile}
-        testId="profile-edit-header"
-        node={part(NODE, "header")}
-        focusTitle
-      />
-      {loading && (
-        <p data-testid="profile-edit-loading" className="m-0 px-6 pt-2">
-          Loading…
-        </p>
-      )}
+    <EditPage onBack={backToProfile}>
+      {loading && <EditLoading />}
       {!loading && transportFailed && displayName === "" && (
         <div className="px-6 pt-2">
           <TransportError testId="profile-edit-transport-error" />
@@ -991,7 +1081,7 @@ export function ProfileEditScreen({
         onClose={() => setWriteRuleHelp(false)}
         topic={HELP_TOPICS.whySigningWaitsOnPad}
       />
-    </main>
+    </EditPage>
   );
 }
 

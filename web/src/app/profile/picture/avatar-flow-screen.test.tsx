@@ -14,6 +14,7 @@ import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows
 import { holdPicture, heldPicture, releaseHeldPicture } from "@/lib/profile/held-picture";
 import { PROFILE_SIGNED, resetProfileChangeForTests } from "@/lib/profile/profile-change";
 import { readSignedProfile, resetSignedProfileForTests } from "@/lib/profile/signed-profile";
+import { settleReaderState } from "@/lib/session/reader-state";
 import { createTokenStore, tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -601,9 +602,22 @@ describe("the crop holds while the last change settles", () => {
   function drawHeld(pollMs: number) {
     renderWithProviders(
       <AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={pollMs} />,
-      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: "MEMBER" },
     );
   }
+
+  // Profile.md:131: the hold looks "never at whether their Registration has
+  // landed", which is what an applicant's PENDING says.
+  it("a_hold_already_taken_never_holds_an_account_that_turns_out_an_applicant", async () => {
+    installEncoder();
+    holdPicture(face());
+    server.use(myProfileHandler(), standingHandler(["PENDING"]));
+    drawHeld(60_000);
+    await screen.findByTestId("avatarCrop.settling.line");
+    act(() => settleReaderState("APPLICANT", "u1"));
+    expect(screen.queryByTestId("avatarCrop.settling.line")).toBeNull();
+    expect(screen.getByTestId("avatarCrop.next")).toBeEnabled();
+  });
 
   it("keeps Next inert under the settling line, the seal never opening", async () => {
     installEncoder();
@@ -659,6 +673,7 @@ describe("the crop holds while the last change settles", () => {
       renderWithProviders(<AvatarFlowScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={5} />, {
         store: signedInStore(),
         writeSigner: fakeWriteSigner(),
+        reader: "MEMBER",
       });
     };
 

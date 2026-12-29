@@ -50,7 +50,7 @@ export function ProfileEditSeal({
   hasKey: () => Promise<boolean>;
   /** The account the edit was opened as. */
   owner: () => string | null;
-  /** Whether the account the edit was opened as stayed the active one since. */
+  /** Whether the account the edit was opened as is the active one now. */
   stillTheirs: () => boolean;
   /** A press stands, or was refused after all: whose the picture's upload is meanwhile. */
   onPress?: (stands: boolean) => void;

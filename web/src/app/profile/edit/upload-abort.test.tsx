@@ -435,14 +435,26 @@ describe("the account changes while the edit holds a new picture", () => {
     return view;
   }
 
-  it.each(moves)("a_picture_framed_after_a_switch_%s_is_never_sent", async (_way, move) => {
+  it("a_picture_framed_after_a_switch_to_another_account_is_never_sent", async () => {
     installEncoder();
     await openEdit();
-    act(move);
+    act(() => becomes("u2"));
     await pick();
     await settle();
     expect(sent()).toBe(0);
     expect(screen.getByTestId("profileEdit.uploadError.message")).toHaveTextContent(/^One picture didn't upload\.$/);
+  });
+
+  // SignOutConfirm.md:75: its own account active again, the edit goes on.
+  it("a_picture_framed_after_a_switch_away_and_back_goes_up_as_the_edits_own", async () => {
+    installEncoder();
+    await openEdit();
+    act(awayAndBack);
+    await pick();
+    (await upload(0)).answer(200, uploaded("m-9"));
+    await settle();
+    expect(sent()).toBe(1);
+    expect(screen.queryByTestId("profileEdit.uploadError")).toBeNull();
   });
 
   it.each(moves)("a_switch_%s_while_the_picture_is_encoded_sends_nothing", async (_way, move) => {

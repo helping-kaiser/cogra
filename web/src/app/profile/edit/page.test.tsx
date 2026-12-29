@@ -14,6 +14,7 @@ import { fakeWriteSigner } from "@/test/registration";
 import { fakeIdentityStore } from "@/test/identity";
 import { stagedWriteState } from "@/test/staged-edits";
 import { meAttachedElsewhere } from "@/test/invites";
+import { settleReaderState } from "@/lib/session/reader-state";
 import { ProfileEditScreen } from "./profile-edit-screen";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
@@ -1216,9 +1217,21 @@ describe("the profile edit holds while the last change settles (ProfileEdit.md:1
   function draw(settlingPollMs?: number) {
     renderWithProviders(
       <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={settlingPollMs} />,
-      { store: signedInStore(), writeSigner: fakeWriteSigner() },
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: "MEMBER" },
     );
   }
+
+  // Profile.md:131: the hold looks "never at whether their Registration has
+  // landed", which is what an applicant's PENDING says.
+  it("a_hold_already_taken_never_holds_an_account_that_turns_out_an_applicant", async () => {
+    server.use(myProfileHandler(), standing(() => "PENDING"));
+    draw();
+    await screen.findByTestId("profileEdit.settling.line");
+    fireEvent.change(screen.getByTestId("profileEdit.bio.input"), { target: { value: "A new bio" } });
+    act(() => settleReaderState("APPLICANT", "u1"));
+    expect(screen.queryByTestId("profileEdit.settling.line")).toBeNull();
+    expect(screen.getByTestId("profileEdit.save")).toBeEnabled();
+  });
 
   it("opens held while the last change has not landed: Save inert under the line, the seal never opens", async () => {
     const seen: { input?: Record<string, unknown> } = {};
@@ -1941,7 +1954,8 @@ describe("the seal's gate over the new picture's upload", () => {
 
   // THE EDIT IS THE ACCOUNT'S THAT OPENED IT (auth.md "Multi-account device
   // custody"): what was typed as one account is never prepared or signed as
-  // another, nor after an away and back in between.
+  // another. The account back again goes on with it (SignOutConfirm.md:75); an
+  // act already on its way when the account changed does not.
   describe("the account changes while the edit stands open", () => {
     const becomes = (accountId: string) =>
       tokenStore.save({ accessToken: `access-${accountId}`, refreshToken: `refresh-${accountId}`, accountId });
@@ -1985,7 +1999,7 @@ describe("the seal's gate over the new picture's upload", () => {
     async function typedAsU1(answers: { up: boolean }, prepare: ReturnType<typeof preparingAfter>["handler"]) {
       const signer = fakeWriteSigner();
       server.use(activeProfile(answers), prepare);
-      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer });
+      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: signer, reader: "MEMBER" });
       if (answers.up) await waitFor(() => expect(screen.getByTestId("profileEdit.name.input")).toHaveValue("u1"));
       else await screen.findByTestId("profile-edit-transport-error");
       typeName();
@@ -2009,13 +2023,10 @@ describe("the seal's gate over the new picture's upload", () => {
       expect(prepare.calls.count).toBe(0);
     });
 
-    it.each([
-      ["another account is active", () => becomes("u2")],
-      ["the account went away and back", awayAndBack],
-    ])("save_prepares_nothing_once_%s", async (_when, moves) => {
+    it("save_prepares_nothing_once_another_account_is_active", async () => {
       const prepare = preparingAfter(() => {});
       const signer = await typedAsU1({ up: true }, prepare.handler);
-      moves();
+      becomes("u2");
       save();
       await savedNothing(signer);
       expect(prepare.calls.count).toBe(0);
@@ -2029,15 +2040,19 @@ describe("the seal's gate over the new picture's upload", () => {
       expect(prepare.calls.count).toBe(1);
     });
 
-    it("the_open_seal_signs_nothing_after_a_switch_away_and_back", async () => {
+    it("the_open_seal_signs_nothing_while_another_account_is_active_and_signs_once_its_own_is_back", async () => {
       const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
       save();
       const sign = await screen.findByTestId("profile-edit-seal-sign");
-      awayAndBack();
+      becomes("u2");
       fireEvent.click(sign);
       expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
       expect(signer.sign).not.toHaveBeenCalled();
       expect(window.localStorage.getItem("cogra.profileChangePressed.u1")).toBeNull();
+      expect(window.localStorage.getItem("cogra.profileChangePressed.u2")).toBeNull();
+      becomes("u1");
+      fireEvent.click(screen.getByTestId("profile-edit-seal-retry"));
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     });
 
     it("its_own_account_saves_and_signs_through_a_rotation_of_its_tokens", async () => {
@@ -2131,17 +2146,27 @@ describe("the seal's gate over the new picture's upload", () => {
     it("an_opening_profile_read_over_an_away_and_back_never_fills_the_edit", async () => {
       const text = (value: string) => ({ __typename: "ModeratedText", value, status: "NORMAL" });
       const theirs = { displayName: text("Bea"), bio: text("Bea's bio"), websiteUrl: text("bea.example"), avatar: null };
+      const mine = { displayName: text("Ada"), bio: text("Ada's bio"), websiteUrl: text("ada.example"), avatar: null };
+      /** Whether the form stood, or anything of the other account did, as each read was asked. */
+      const drawn: boolean[] = [];
       server.use(
         gqlLink.query("MyProfile", () => {
+          drawn.push(
+            screen.queryByTestId("profileEdit.name.input") !== null ||
+              screen.queryByTestId("profile-edit-transport-error") !== null,
+          );
+          if (drawn.length > 1)
+            return HttpResponse.json({ data: { me: { __typename: "User", id: "u1", handle: "ada", ...mine } } });
           awayAndBack();
           return HttpResponse.json({ data: { me: { __typename: "User", id: "u2", handle: "bea", ...theirs } } });
         }),
       );
       becomes("u1");
       renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
-      expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("");
-      expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("");
-      expect(screen.getByTestId("profile-edit-transport-error")).toBeInTheDocument();
+      expect(await screen.findByTestId("profileEdit.name.input")).toHaveValue("Ada");
+      expect(screen.getByTestId("profileEdit.bio.input")).toHaveValue("Ada's bio");
+      expect(screen.queryByTestId("profile-edit-transport-error")).toBeNull();
+      expect(drawn).toEqual([false, false]);
     });
 
     it("an_opening_standing_read_over_an_away_and_back_never_holds_the_edit", async () => {
@@ -2156,7 +2181,11 @@ describe("the seal's gate over the new picture's upload", () => {
         }),
       );
       becomes("u1");
-      renderWithProviders(<ProfileEditPage />, { store: signedInStore(), writeSigner: fakeWriteSigner() });
+      renderWithProviders(<ProfileEditPage />, {
+        store: signedInStore(),
+        writeSigner: fakeWriteSigner(),
+        reader: "MEMBER",
+      });
       await screen.findByTestId("profileEdit.name.input");
       await waitFor(() => expect(reads.count).toBe(1));
       await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
@@ -2172,23 +2201,63 @@ describe("the seal's gate over the new picture's upload", () => {
         window.dispatchEvent(new StorageEvent("storage", { key: "cogra.activeAccount", oldValue, newValue }));
     };
 
-    it("save_prepares_nothing_once_another_tab_went_away_and_back", async () => {
-      const prepare = preparingAfter(() => {});
-      const signer = await typedAsU1({ up: true }, prepare.handler);
-      awayAndBackElsewhere();
-      save();
-      await savedNothing(signer);
-      expect(prepare.calls.count).toBe(0);
+    const refreshed = gqlLink.mutation("RefreshSession", () => {
+      const user = { __typename: "User", id: tokenStore.activeAccountId()!, accountFreeze: null };
+      const auth = { __typename: "AuthSession", accessToken: "access-2", refreshToken: "refresh-2", user };
+      return HttpResponse.json({ data: { refreshSession: { __typename: "AuthPayload", auth, userErrors: [] } } });
     });
 
-    it("the_open_seal_signs_nothing_once_another_tab_went_away_and_back", async () => {
-      const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
-      save();
-      const sign = await screen.findByTestId("profile-edit-seal-sign");
-      awayAndBackElsewhere();
-      fireEvent.click(sign);
-      expect(await screen.findByTestId("profile-edit-seal-retry")).toBeInTheDocument();
-      expect(signer.sign).not.toHaveBeenCalled();
+    describe.each([
+      ["in this tab", awayAndBack],
+      ["in another tab", awayAndBackElsewhere],
+    ])("away and back %s before a press (SignOutConfirm.md:75)", (_where, moves) => {
+      it("save_prepares_what_was_typed_and_its_seal_signs_it", async () => {
+        const prepare = preparingAfter(() => {});
+        const signer = await typedAsU1({ up: true }, prepare.handler);
+        // Another tab's change drops this one's access token (`token-store.ts`).
+        server.use(refreshed);
+        moves();
+        save();
+        fireEvent.click(await screen.findByTestId("profile-edit-seal-sign"));
+        await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+        expect(prepare.calls.count).toBe(1);
+      });
+
+      it("the_open_seal_signs_the_change_it_holds", async () => {
+        const signer = await typedAsU1({ up: true }, preparingAfter(() => {}).handler);
+        save();
+        const sign = await screen.findByTestId("profile-edit-seal-sign");
+        moves();
+        fireEvent.click(sign);
+        await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      });
+    });
+
+    // The other account's profile has landed, which says nothing of this one's.
+    it("another_accounts_standing_never_lets_go_of_a_change_still_settling", async () => {
+      const asked: (string | null)[] = [];
+      server.use(
+        activeProfile({ up: true }),
+        gqlLink.query("MyProfileStanding", () => {
+          const id = tokenStore.activeAccountId();
+          asked.push(id);
+          const landing = { __typename: "Landing", state: id === "u1" ? "PENDING" : "LANDED" };
+          return HttpResponse.json({ data: { me: { __typename: "User", id, landing } } });
+        }),
+      );
+      becomes("u1");
+      renderWithProviders(
+        <ProfileEditScreen store={fakeIdentityStore({ keyOnDevice: true })} settlingPollMs={20} />,
+        { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: "MEMBER" },
+      );
+      await screen.findByTestId("profileEdit.settling.line");
+      becomes("u2");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      becomes("u1");
+      expect(screen.getByTestId("profileEdit.settling.line")).toBeInTheDocument();
+      const before = asked.length;
+      await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+      expect(screen.getByTestId("profileEdit.settling.line")).toBeInTheDocument();
     });
 
     /** The next profile read answers, the account gone away and back on its way. */

@@ -234,8 +234,25 @@ active (`lib/session/tab-follows-account.ts`, from the gate in front of
 the shell, `app/account-frozen-gate.tsx`). The account that opened the
 tab's page finds it as it was, with what was typed in it. For any other
 one the page goes, the press does nothing, and the tab opens at `/`. The
-way in and the pages behind a reset or deletion link stand for no account
-and stay.
+page that went never returns at its own address, whoever is signed in by
+then, so a page that acts as it opens acts once. The way in and the pages
+behind a reset or deletion link stand for no account and stay.
+
+**A page that only sends the reader on asks until it is left.** The router
+keeps one navigation on its way and drops it for a newer one, which may lead
+to the address already shown. The landing and the root therefore ask inside a
+transition and, still standing once it is over, ask again
+(`lib/session/go-until-gone.ts`).
+
+**A form belongs to the tab's own account.** The gate in front of the shell
+keeps the account the tab was opened as, and the composer route, the post
+edit, the profile edit and the picture flow take it from there
+(`useTabOpener`, `lib/session/tab-follows-account.ts`), never from who is
+active as they mount. A press asks whether that account is active now, so the
+form goes on after another tab went to a second account and back. Each
+request it sends has a hold of its own on the account
+(`lib/profile/account-hold.ts`), and one the account changed under is not
+gone on with.
 
 **Nothing leaves a tab before its session has settled.** The
 access token is per-tab memory, minted by a refresh, so a freshly

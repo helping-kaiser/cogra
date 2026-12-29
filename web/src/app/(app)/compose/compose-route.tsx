@@ -7,20 +7,52 @@
 // `vouch-ask-view.tsx`). Until the session's account read has answered, nothing
 // is drawn, so the wizard never shows for a moment before the answer
 // (`reader-state.ts`).
+//
+// THE DOOR IS THE TAB'S OWN ACCOUNT'S (`useTabOpener`). Another tab's change of
+// account is read anew by every tab, and is this tab's only once its reader
+// comes back to it (SignOutConfirm.md:75, :77): an edit that stands is not
+// taken down for the reading, since it keeps no draft to come back from. An
+// answer counts only where it was settled for the opener; another account's
+// moves nothing and is told to nobody, and still stands as the opener comes
+// back, until its own is read. The wizard does go: what was written stands in
+// its own account's draft.
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
+import type { IdentityStore } from "@/lib/identity/store";
 import { POST_LOCKED, useReaderState } from "@/lib/session/reader-state";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
+import { tokenStore } from "@/lib/session/token-store";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { PostEditRoute } from "./post-edit-route";
 import { ComposeWizard } from "./wizard/wizard-view";
 
-export function ComposeRoute() {
+export function ComposeRoute({
+  store,
+}: {
+  /** Test injection. */
+  store?: IdentityStore;
+} = {}) {
   const params = useSearchParams();
   const router = useRouter();
   const reader = useReaderState();
-  const applicant = reader.accountState === "APPLICANT";
+  const active = useSyncExternalStore(
+    tokenStore.subscribe,
+    () => tokenStore.activeAccountId(),
+    () => null,
+  );
+  const opener = useTabOpener();
+  const read = reader.settled && reader.account === opener && active === opener;
+  const applicant = read && reader.accountState === "APPLICANT";
+  // `?reference=` prefills a citation on a NEW post, so it stays with the
+  // wizard; only `?post=` names an existing post to edit.
+  const post = params.get("post");
+  // Adjusted during render (React's "adjusting state when a prop changes"),
+  // so nothing is drawn in between.
+  const [editing, setEditing] = useState<string | null>(null);
+  const edits = post !== null && !applicant && (editing === post || read) ? post : null;
+  if (editing !== edits) setEditing(edits);
 
   useEffect(() => {
     if (!applicant) return;
@@ -28,15 +60,13 @@ export function ComposeRoute() {
     router.replace("/");
   }, [applicant, router]);
 
-  if (!reader.settled || applicant) return null;
-  // `?reference=` prefills a citation on a NEW post, so it stays with the
-  // wizard; only `?post=` names an existing post to edit.
-  const post = params.get("post");
-  // Where the edit began, the origin token its menu row carried (`post-menu.ts`);
-  // `resume=1`, the return from a restore begun at its key-absent seal.
-  return post === null ? (
-    <ComposeWizard />
-  ) : (
-    <PostEditRoute postId={post} from={params.get("from")} resume={params.get("resume") === "1"} />
-  );
+  if (edits !== null) {
+    // Where the edit began, the origin token its menu row carried (`post-menu.ts`);
+    // `resume=1`, the return from a restore begun at its key-absent seal.
+    return (
+      <PostEditRoute postId={edits} from={params.get("from")} resume={params.get("resume") === "1"} store={store} />
+    );
+  }
+  if (post !== null || !read || applicant) return null;
+  return <ComposeWizard store={store} />;
 }
