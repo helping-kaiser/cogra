@@ -1136,7 +1136,11 @@ describe("a license picked in one account's sheet is filed under that account al
     await standsUnderA(arrived, LOGGED);
   });
 
-  it.each(["lost", "taken"] as const)("an older save %s after a later pick was filed leaves that pick its line", async (reply) => {
+  it.each([
+    ["lost", "under the next account"],
+    ["lost", "once the presser is back"],
+    ["taken", "once the presser is back"],
+  ] as const)("an older save %s %s leaves the later pick its line", async (reply, when) => {
     const { arrived, answers } = licenses(1);
     await openSettings();
     click("settings.writing.license");
@@ -1147,12 +1151,18 @@ describe("a license picked in one account's sheet is filed under that account al
     pick(CREDITED);
     const hear = writeFromAnotherTab(B);
     click("settings.licenseSheet.foot.done");
-    await answers[0](reply);
-    // What the server holds now: the older save, or what stood before it.
-    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(
-      reply === "taken" ? licenseName(LOGGED) : "Public domain",
-    );
     hear();
+    if (when === "once the presser is back") {
+      await settle();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
+      await answers[0](reply);
+      // The row reads what the server holds, the line keeps what was picked last.
+      expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent(
+        reply === "taken" ? licenseName(LOGGED) : "Public domain",
+      );
+      switchInAnotherTab(B);
+    } else await answers[0](reply);
     await standsUnderA(arrived, CREDITED);
   });
 });
