@@ -63,13 +63,20 @@
    the refresh line's box 4px under the edited line's 48px row, the house's
    gap for two stacked notice lines (`RowSigning`'s `two-acts`). On a video post both lines
    stand under the header, above the clip (question 7; the law's, not drawn
-   on `PostDetailVideo`). */
+   on `PostDetailVideo`).
+
+   THE `counts` CHIP (jakob 2026-12-29, answers 147, point 5): a count that
+   cannot be read leaves its line without the number, `Opinions on this` and
+   `Cited by`, each still the door to its sheet. `unread` is both,
+   `opinions-unread` the first alone, the other keeping its number. Both
+   are drawn scrolled, as the pick states are, the lines standing below the
+   frame at rest. */
 const PICK_SCROLL = 160;
 /* A GUEST'S PAGE (the `reader` chip): the post's anchor speaks the borrowed
    view's name, its hollow face the same for both readers. */
 export const NODE = "postDetail";
-export const PROPS = { read: { editor: "enum", options: ["as-opened", "changed", "refresh-failed", "changed-refresh-failed"], default: "as-opened" }, ...PICK_CHIP, ...READER_CHIP };
-export const VALS = `newerVersion: this.props.read === "changed" || this.props.read === "changed-refresh-failed" ? "block" : "none", refreshFailedShown: this.props.read === "refresh-failed" ? "block" : "none", bothShown: this.props.read === "changed-refresh-failed" ? "block" : "none", pickScrolled: this.props.pick === "none" ? "none" : "block", ${PICK_VALS}, ${READER_VALS}, ${readerNames([["readerPostName", "this post", undefined, undefined]])}`;
+export const PROPS = { read: { editor: "enum", options: ["as-opened", "changed", "refresh-failed", "changed-refresh-failed"], default: "as-opened" }, counts: { editor: "enum", options: ["read", "unread", "opinions-unread"], default: "read" }, ...PICK_CHIP, ...READER_CHIP };
+export const VALS = `newerVersion: this.props.read === "changed" || this.props.read === "changed-refresh-failed" ? "block" : "none", refreshFailedShown: this.props.read === "refresh-failed" ? "block" : "none", bothShown: this.props.read === "changed-refresh-failed" ? "block" : "none", pickScrolled: this.props.pick === "none" && this.props.counts === "read" ? "none" : "block", opinionsLine: this.props.counts === "read" ? "9 opinions on this post" : "Opinions on this", citedByLine: this.props.counts === "unread" ? "Cited by" : "Cited by ${CITING_ARTIFACTS.length}", ${PICK_VALS}, ${READER_VALS}, ${readerNames([["readerPostName", "this post", undefined, undefined]])}`;
 export function Screen() {
   return (
     <>
@@ -101,8 +108,9 @@ export function Screen() {
             <PostCard
               {...MIRA_GALLERY_POST}
               variant="detail"
+              opinions="{{opinionsLine}}"
               onOpenOpinions={() => {}}
-              citedBy={CITING_ARTIFACTS.length}
+              citedBy="{{citedByLine}}"
               onOpenCitedBy={() => {}}
               {...pick}
               stanceVantageHoles={pick.stancePendingPick ? undefined : { label: "{{readerPostName}}" }}

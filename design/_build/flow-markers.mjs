@@ -1750,8 +1750,9 @@ Object.assign(FLOW_MARKERS, {
     { n: 8, find: 'aria-label="2 comments"', tag: "button", all: true },
     { n: 9, find: 'aria-label="Share this post"', tag: "button", all: true },
     ...nav(10),
-    { n: 15, find: 'opinions on this post</span>', tag: "button", all: true },
-    { n: 16, find: '<span>Cited by ', tag: "button", all: true },
+    // The `counts` chip (jakob 2026-12-29, point 5): both lines are holes.
+    { n: 15, find: "{{opinionsLine}}", tag: "button", all: true },
+    { n: 16, find: "{{citedByLine}}", tag: "button", all: true },
     // The edited-while-you-read line (the `read` chip's `changed`, 2026-10-12).
     { n: 17, find: ">Edited since you opened it", tag: "button" },
   ],

@@ -484,7 +484,12 @@ export function PostCard({
           by having nothing to open. THE LINE IS ONE OF A POST'S TWO DOORS: the
           other is `Opinions on this` in the post's ⋮ menu, on every card and
           host, live or removed, where the row stands whatever the count is and
-          the empty sheet is reached. A comment has the row alone. */}
+          the empty sheet is reached. A comment has the row alone.
+
+          A COUNT THAT CANNOT BE READ LEAVES ITS WORDS (jakob 2026-12-29,
+          answers 147, point 5): nothing standing there would say nobody, so
+          the line stands without its number, `Opinions on this` and, below,
+          `Cited by`, still a door. The placer hands the line as a string. */}
       {/* THE COUNT RIDES INSIDE THE NAME (copy-voice, *The opinions list*; the
           K13 round). The line's own words are its accessible name — `8
           opinions on this post`, `Cited by 4` — because a door's name replaces
@@ -494,7 +499,7 @@ export function PostCard({
           pitch) and the later line takes the overlap; that is ACCEPTED under
           WCAG 2.5.8's spacing exception (jakob 2026-10-05), since 24px circles
           on the two lines stand clear of each other. */}
-      {!redacted && detail && opinions > 0 && (
+      {!redacted && detail && (typeof opinions === "string" || opinions > 0) && (
         <button
           type="button"
           onClick={onOpenOpinions ?? (() => {})}
@@ -517,7 +522,7 @@ export function PostCard({
           }}
           data-node={node && "opinions"}
         >
-          <span>{opinions === 1 ? "1 opinion on this post" : `${opinions} opinions on this post`}</span>
+          <span>{typeof opinions === "string" ? opinions : opinions === 1 ? "1 opinion on this post" : `${opinions} opinions on this post`}</span>
         </button>
       )}
       {/* WHAT CITES THIS, on the detail surface only (the topic round,
@@ -543,7 +548,7 @@ export function PostCard({
           menu, on every card and host, live or removed, where the row stands
           whatever the count is and the empty sheet is reached. A comment has
           the row alone. */}
-      {!redacted && detail && citedBy > 0 && (
+      {!redacted && detail && (typeof citedBy === "string" || citedBy > 0) && (
         <button
           type="button"
           onClick={onOpenCitedBy ?? (() => {})}
@@ -566,7 +571,7 @@ export function PostCard({
           }}
           data-node={node && "citedBy"}
         >
-          <span>Cited by {citedBy}</span>
+          {typeof citedBy === "string" ? <span>{citedBy}</span> : <span>Cited by {citedBy}</span>}
         </button>
       )}
       {/* THE MARKER IS A DOOR ONCE THERE IS SOMEWHERE TO GO (the change-histories
