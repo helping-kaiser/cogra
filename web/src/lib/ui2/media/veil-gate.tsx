@@ -17,7 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from "react-dom";
 
 import { setAlwaysUnveil } from "@/lib/api/settings-api";
-import { type ActPress, pressAs, useActSurface } from "@/lib/session/act-surface";
+import { type ActPress, pressAs, useActSurface, useOwnFailure } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
@@ -55,9 +55,11 @@ export function VeilGate({ children }: { children: ReactNode }) {
 
   const [asking, setAsking] = useState<Tap | null>(null);
   const [joining, setJoining] = useState<string | null | false>(false);
-  const [failure, setFailure] = useState<{ account: string; sheet: HTMLDialogElement | null } | null>(
-    null,
-  );
+  // The writer's own, shown under the writer alone and there again on their
+  // return (SignOutConfirm.md:41).
+  const [failed, setFailed] = useOwnFailure<{ account: string; sheet: HTMLDialogElement | null }>();
+  /** The sheet that closed under its line, which the page says from then on. */
+  const [left, setLeft] = useState<HTMLDialogElement | null>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
   const ask = useCallback<AskToUnveil>(
@@ -106,7 +108,8 @@ export function VeilGate({ children }: { children: ReactNode }) {
 
   const write = async (press: ActPress, writer: string, sheet: HTMLDialogElement | null) => {
     if (!press.still()) return;
-    setFailure(null);
+    setFailed(writer, null);
+    setLeft(null);
     const outcome = await press.run(() => setAlwaysUnveil(client, true));
     if (outcome.kind === "success") {
       // The writer signed out meanwhile, or another account in: the level in
@@ -114,9 +117,8 @@ export function VeilGate({ children }: { children: ReactNode }) {
       if (press.mine()) setAccountFilterLevel(outcome.value);
       return;
     }
-    // No answer and an answered refusal alike. The line is the writer's: kept
-    // unless another account took the place, and shown under the writer alone.
-    if (press.still()) setFailure({ account: writer, sheet });
+    // No answer and an answered refusal alike.
+    setFailed(writer, { account: writer, sheet });
   };
 
   const alwaysShow = () => {
@@ -133,18 +135,17 @@ export function VeilGate({ children }: { children: ReactNode }) {
   // commit that draws the line, so no close can fall between the two, which a
   // passive effect, run in a later task, allows. A sheet closed while the write
   // was on its way has had its event already, so its state is read as well.
-  const sheet = failure?.sheet ?? null;
+  const sheet = failed?.sheet ?? null;
   useLayoutEffect(() => {
     if (sheet === null) return;
-    const leave = () => setFailure((now) => (now === null ? null : { ...now, sheet: null }));
+    const leave = () => setLeft(sheet);
     sheet.addEventListener("close", leave);
     // Before paint, so the line is never drawn in the closed sheet.
     if (!sheet.open) leave();
     return () => sheet.removeEventListener("close", leave);
   }, [sheet]);
 
-  const failed = failure !== null && failure.account === account ? failure : null;
-  const inSheet = failed !== null && failed.sheet !== null && failed.sheet.isConnected ? failed.sheet : null;
+  const inSheet = sheet !== null && sheet !== left && sheet.isConnected ? sheet : null;
   const snackbar = (shown: boolean) => (
     <Snackbar
       errors
@@ -157,10 +158,10 @@ export function VeilGate({ children }: { children: ReactNode }) {
           ? undefined
           : {
               label: "Retry",
-              onAction: () => void write(pressAs(store, guard, failed.account), failed.account, failed.sheet),
+              onAction: () => void write(pressAs(store, guard, failed.account), failed.account, inSheet),
             }
       }
-      onDismiss={() => setFailure(null)}
+      onDismiss={() => setFailed(account, null)}
     />
   );
 

@@ -162,15 +162,18 @@ let allOps: Promise<void> = Promise.resolve();
 /** Runs whose commit answered, still settling what it came to, for tests. */
 const answeredRuns = new Set<Promise<unknown>>();
 
+/** One staged write's fate, asked as `owner`, the account that pressed. */
+export type KeptBatchFateReader = (writeId: string, owner: string) => Promise<WriteFate>;
+
 /**
  * Reads one staged write's fate on the server (`writeFateOf` over
  * `stagedWrite`), lent by the app (`KeptBatchRowSync`). Absent, a closed
  * batch that ends with no answer is the plain row.
  */
-let readFate: ((writeId: string) => Promise<WriteFate>) | null = null;
+let readFate: KeptBatchFateReader | null = null;
 
 /** Hands the store its fate read; answers the unregister. */
-export function registerKeptBatchFateReader(read: (writeId: string) => Promise<WriteFate>): () => void {
+export function registerKeptBatchFateReader(read: KeptBatchFateReader): () => void {
   readFate = read;
   return () => {
     if (readFate === read) readFate = null;
@@ -274,6 +277,7 @@ const EXPIRED = "STAGED_WRITE_EXPIRED";
  * word back; anything else is the plain row.
  */
 async function closedAnswer(
+  by: string,
   batch: Batch,
   outcome: Outcome<StanceCommit>,
 ): Promise<"taken" | "expired" | "noWordBack" | "failed"> {
@@ -283,7 +287,7 @@ async function closedAnswer(
   if (outcome.kind !== "failed") return "failed";
   const read = readFate;
   if (read === null || batch.staged === null || batch.staged.writeIds.length === 0) return "failed";
-  return closedOfflineVerdict(await readFates(read, batch.staged.writeIds));
+  return closedOfflineVerdict(await readFates((id) => read(id, by), batch.staged.writeIds));
 }
 
 /**
@@ -326,7 +330,7 @@ export function signKeptBatch(commit: KeptBatchCommit, entries: readonly KeptEnt
     // faces as they were"), before the row or the landing is written.
     batch.state = null;
     notify();
-    const answer = outcome.kind === "success" ? "taken" : batch.closed ? await closedAnswer(batch, outcome) : null;
+    const answer = outcome.kind === "success" ? "taken" : batch.closed ? await closedAnswer(by, batch, outcome) : null;
     if (answer === "taken") {
       // Taken: the picks leave their slot. A kept-batch row of the account
       // signed these same picks: it goes too.

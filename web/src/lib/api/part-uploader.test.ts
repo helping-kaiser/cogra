@@ -164,6 +164,66 @@ describe("sendAll", () => {
   });
 });
 
+// The parts of a long upload outlive the token, and a tab can change accounts
+// under them: each is asked about before it leaves.
+describe("the session a part leaves in", () => {
+  type Standing = "ready" | "unsettled" | "gone";
+  function under(standings: readonly Standing[], onSettle: () => void = () => {}) {
+    const sent: string[] = [];
+    const waits: number[] = [];
+    let asked = 0;
+    const uploader = createPartUploader({
+      origin: "",
+      accessToken: () => "tok",
+      refresh: async () => true,
+      settle: async () => {
+        onSettle();
+        const next = standings[Math.min(asked, standings.length - 1)]!;
+        asked += 1;
+        return next;
+      },
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+      random: () => 0,
+      fetchImpl: (async (url: string) => {
+        sent.push(url);
+        return ok();
+      }) as unknown as typeof fetch,
+    });
+    const run = (signal?: AbortSignal) => uploader.sendAll("up-1", new Blob([new Uint8Array(8) as BlobPart]), 4, 2, signal);
+    return { sent, waits, run };
+  }
+
+  it("waits out a token that could not be replaced, on the budget a dropped link has", async () => {
+    const h = under(["unsettled", "unsettled", "ready"]);
+    expect(await h.run()).toBeNull();
+    expect(h.sent).toEqual(["/media/uploads/up-1/parts/1", "/media/uploads/up-1/parts/2"]);
+    expect(h.waits).toEqual([delayMs(2, 0), delayMs(3, 0)]);
+  });
+
+  it("gives up once that budget is spent, with no part sent", async () => {
+    const h = under(["unsettled"]);
+    expect((await h.run())?.message).toBe("The upload could not reach the server.");
+    expect(h.sent).toEqual([]);
+    expect(h.waits).toHaveLength(MAX_ATTEMPTS - 1);
+  });
+
+  it("stops at once where the account that began it is gone", async () => {
+    const h = under(["ready", "gone"]);
+    expect(await h.run()).not.toBeNull();
+    expect(h.sent).toEqual(["/media/uploads/up-1/parts/1"]);
+    expect(h.waits).toEqual([]);
+  });
+
+  it("sends nothing where it was canceled while the session settled", async () => {
+    const cancel = new AbortController();
+    const h = under(["ready"], () => cancel.abort());
+    expect((await h.run(cancel.signal))?.message).toBe("The upload was canceled.");
+    expect(h.sent).toEqual([]);
+  });
+});
+
 describe("retry", () => {
   it("retries a transport fault on the equal-jitter schedule and succeeds", async () => {
     // Two network faults, then the part lands.

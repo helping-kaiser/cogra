@@ -44,7 +44,8 @@ import {
   type DidntSignMark,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { settledAs } from "@/lib/session/as-owner";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -221,6 +222,7 @@ export function DidntSignView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  const store = useTokenStore();
   const account = useActiveAccountId();
   const rows = useDidntSignRows(account);
   /** The row whose Retry runs, under the account that pressed it. */
@@ -267,12 +269,19 @@ export function DidntSignView() {
           return await retryDidntSignRow(current, {
             account: pressedAs,
             signer,
-            pending: () => guard.run(() => fetchViewerStagedWrites(client)),
+            // The row's account's, from here to its last word (auth.md
+            // "Multi-account device custody"): nothing is signed as another
+            // one, and nothing another one is answered is read as the row's.
+            asker: {
+              settled: async () => (await settledAs(guard, pressedAs, store)) !== "gone",
+              stands: () => store.activeAccountId() === pressedAs,
+            },
+            pending: () => guard.run(() => fetchViewerStagedWrites(client, pressedAs)),
             restage: (writeIds, expectation) =>
               updateDidntSignRow(pressedAs, row.id, {
                 retry: { kind: "staged", writeIds, expectation, ...(kept === undefined ? {} : { payload: kept }) },
               }),
-            fate: async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+            fate: async (id) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id, pressedAs))),
           });
         } finally {
           release?.();
