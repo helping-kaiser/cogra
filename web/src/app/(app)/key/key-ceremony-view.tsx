@@ -96,21 +96,27 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     },
   });
 
-  // Whether the account already has a recovery backup, asked once as the
-  // ceremony opens so the decline's ending need not wait on it: a declined
-  // key's attach makes none, so the answer stands for the whole ceremony, and
+  // Whether the account already has a recovery backup, asked as the ceremony
+  // opens: what a decline that kept no key falls back on where neither the slot
+  // nor its own read answers. No attach removes a backup, so a yes stays true,
   // for the account it was asked under.
   const stanceData = useStanceData();
+  // A read that throws did not answer either, and must not leave a press
+  // unanswered.
+  const askBackedUp = useCallback(
+    (): Promise<boolean | null> => stanceData.keyBackedUp().catch(() => null),
+    [stanceData],
+  );
   const backedUp = useRef<{ by: string | null; answer: Promise<boolean | null> } | null>(null);
   const backedUpRead = useCallback(
     (by: string | null) => {
       const kept = backedUp.current;
       if (kept !== null && (kept.by === null || kept.by === by)) return kept.answer;
-      const answer = stanceData.keyBackedUp();
+      const answer = askBackedUp();
       backedUp.current = { by, answer };
       return answer;
     },
-    [stanceData],
+    [askBackedUp],
   );
   useEffect(() => {
     void backedUpRead(account);
@@ -195,16 +201,40 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     } catch (cause) {
       answer = { kind: "failed", cause };
     }
+    const held = declined.current.get(press.by)?.held;
+    // The slot's own key says whether it has a backup (KeyDecline.md:15, :17):
+    // the account's may be of an earlier key. A yes stands unless the account,
+    // asked now, has no backup at all, for then this key has none either; an
+    // opening read that said so may be older than the backup. Where the slot
+    // does not say, a key this ceremony kept has none, and for any other the
+    // account's answers.
+    let backed: boolean | null = false;
+    if (answer.kind === "attached") {
+      backed = (await held?.backedUp()) ?? null;
+      if (press.mine()) {
+        if (backed === true) {
+          backed = (await askBackedUp()) !== false;
+        } else if (backed === null && held?.kept() !== true) {
+          backed = (await askBackedUp()) ?? (press.mine() && (await backedUpRead(press.by)));
+        }
+      }
+    }
     // Another tab's key stands in this one's place, whether the account has it
-    // attached yet or not (KeyDecline.md:25).
-    const replaced =
-      (answer.kind === "failed" || answer.kind === "attached") &&
-      declined.current.get(press.by)?.held.replaced() === true;
-    const backed = !replaced && answer.kind === "attached" && press.mine() && (await backedUpRead(press.by)) === true;
+    // attached yet or not (KeyDecline.md:25). Approved meanwhile ends in the
+    // feed, whatever key stands there.
+    const replaced = answer.kind !== "approvedMeanwhile" && (await held?.displaced()) === true;
     const ended = replaced || answer.kind === "attached" || answer.kind === "approvedMeanwhile";
-    if (ended ? !press.mine() : !press.still()) {
-      // A guest's or another account's by now: nothing of this answer is theirs.
-      if (pressing.current === press) {
+    // The account can have gone and come back while this press was out, its
+    // dialog closed and another press begun over the same key. That one then
+    // gives the ending, once. With none begun an ending is still said, "there
+    // again when it returns" (SignOutConfirm.md:41), while a fault's line and
+    // Retry went with the dialog they stand in.
+    const current = pressing.current === press;
+    const another = pressing.current !== null && !current;
+    if (another || (ended ? !press.mine() : !current || !press.still())) {
+      // Nothing is said here: another press has the ending, the fault's dialog
+      // is gone, or the reader is a guest or another account by now.
+      if (current) {
         pressing.current = null;
         setInProgress(false);
       }
@@ -217,11 +247,8 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     switch (answer.kind) {
       case "attached":
         // A decline over a key that already has a backup never says "no
-        // backup" (KeyDecline.md, point 4): the account's backup, read when
-        // the ceremony opened, picks the line. A read that did not answer
-        // keeps the no-backup line, the declined key being a new one but for
-        // the rare key the account already ran on.
-        carrySnackbar(backed ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
+        // backup" (KeyDecline.md:17).
+        carrySnackbar(backed === true ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
         flow.ensureAdvancing();
         router.replace(home);
         return;
@@ -258,7 +285,16 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
           // once another account is in is not said to it.
           if (!press.mine()) return null;
           const answer = await key.confirm();
+          // Another tab's key stands in this one's place: the void ending
+          // whatever the upload answered, never a line, a Retry or `Key made
+          // and backed up.` (RecoveryCode.md:37). Approved meanwhile
+          // ends in the feed, whatever key stands there.
+          const replaced = answer.kind !== "approvedMeanwhile" && (await held.replaced());
           if (!press.mine()) return null;
+          if (replaced) {
+            endVoid();
+            return null;
+          }
           switch (answer.kind) {
             case "backedUp":
               // RecoveryCode.md:33: back where the ceremony began, and the
@@ -281,12 +317,6 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
               endVoid();
               return null;
             default:
-              // Another tab's key stands in this one's place: the same ending,
-              // never a line or a Retry (RecoveryCode.md:37).
-              if (answer.kind === "failed" && held.replaced()) {
-                endVoid();
-                return null;
-              }
               return pressFaultLine(answer);
           }
         }}

@@ -40,18 +40,39 @@ import { createIdentityStore, identityStore, type IdentityStore, type KeyMateria
 import type { ActPress } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 
-/** One press's ceremony, and whether another tab's key was last seen where the key it saved had stood. */
+/** One press's ceremony, and whether another tab's key stands where the key it saved had stood. */
 export type HeldCeremony = {
   readonly ceremony: KeyCeremony;
-  /** An emptied slot is not a replaced key. */
-  replaced(): boolean;
+  /**
+   * Looks at the slot as the press's answer is in: once the key is attached the
+   * engine reads it no more, so what an earlier step saw may be old. An emptied
+   * slot is not a replaced key.
+   */
+  replaced(): Promise<boolean>;
+  /**
+   * The same for the declined road, and where no key was saved too: whether
+   * another key stands than the one this ceremony first saw there.
+   */
+  displaced(): Promise<boolean>;
+  /**
+   * Whether the slot's key has a backup, by the store's rule that its seed
+   * goes once one is up; null where no key stands or the slot cannot be read.
+   * Another account's upload can wipe the seed too, so a yes is the caller's to
+   * check against the account.
+   */
+  backedUp(): Promise<boolean | null>;
+  /** Whether any press over this ceremony has saved its key. */
+  kept(): boolean;
 };
 
 /**
  * The store as one press takes its steps: each refused unless the presser is
  * the account signed in, but for the rest of a keep already begun.
  */
-function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStore; replaced: () => boolean } {
+function heldStore(
+  store: IdentityStore,
+  press: ActPress,
+): { store: IdentityStore } & Omit<HeldCeremony, "ceremony"> {
   const held =
     <Args extends unknown[], T>(step: (...args: Args) => Promise<T>) =>
     async (...args: Args): Promise<T> => {
@@ -62,19 +83,48 @@ function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStor
   /** The public half of the key this press saved. */
   let saved: string | null = null;
   let replaced = false;
+  /** The public half of the first key seen in the slot, and whether another stood there at the last look. */
+  let first: string | null = null;
+  let changed = false;
   const publicHalf = (key: ActorKey) => toBase64(key.publicKeyBytes());
   const look = async (from: IdentityStore) => {
     const key = await from.actorKey();
     replaced = saved !== null && key !== null && publicHalf(key) !== saved;
+    if (key !== null) first ??= publicHalf(key);
+    changed = key !== null && publicHalf(key) !== first;
     return key;
   };
+  // Under another account nothing is said, so nothing is looked at. A read that
+  // fails is taken once more, at once. That recovers a failed open, one failed
+  // read, and a connection whose loss the store has heard of, which it opens
+  // again; not one that is gone while its `close` event is still to come, for
+  // the store holds on to it until then. Unreadable twice, the answer is null.
+  const twice = async <T>(read: () => Promise<T>): Promise<T | null> =>
+    press.mine() ? read().catch(read).catch(() => null) : null;
   const clearing = (clear: () => Promise<void>) => async () => {
     const key = await look(own);
     if (key === null || publicHalf(key) !== saved) throw new Error("the slot no longer holds the key this press saved");
     await clear();
   };
   return {
-    replaced: () => replaced,
+    // A slot still unreadable leaves what was last seen.
+    replaced: async () => {
+      await twice(() => look(own));
+      return replaced;
+    },
+    // Once a key is saved, that one is the ceremony's and `first` is history.
+    displaced: async () => {
+      await twice(() => look(own));
+      return saved === null ? changed : replaced;
+    },
+    // The key and its seed in one transaction, and only the yes or no leaves.
+    backedUp: () =>
+      twice(async () => {
+        if (press.by === null) return null;
+        const { hasActor, seed } = await own.custodyOf(press.by);
+        return hasActor ? seed === null : null;
+      }),
+    kept: () => saved !== null,
     store: {
       ...store,
       actorKey: held(() => look(store)),
@@ -105,9 +155,17 @@ export function useHeldCeremony(): (press: ActPress) => HeldCeremony {
   const guard = useAuthGuard();
   const scripted = useContext(ScriptedCeremony);
   return (press) => {
-    if (scripted !== null) return { ceremony: scripted, replaced: () => false };
-    const { store, replaced } = heldStore(identityStore, press);
+    if (scripted !== null) {
+      return {
+        ceremony: scripted,
+        replaced: async () => false,
+        displaced: async () => false,
+        backedUp: async () => null,
+        kept: () => false,
+      };
+    }
+    const { store, ...slot } = heldStore(identityStore, press);
     const ceremony = createKeyCeremony({ client, guard: { ...guard, run: (send) => press.run(send) }, store });
-    return { ceremony, replaced };
+    return { ceremony, ...slot };
   };
 }

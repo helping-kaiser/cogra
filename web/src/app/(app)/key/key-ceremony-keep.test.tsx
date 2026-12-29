@@ -23,11 +23,12 @@ import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore } from "@/lib/session/token-store";
 import { createStubStanceData } from "@/lib/stance/stub-stance-data";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeFlow } from "@/test/registration";
-import { KEY_MADE_AND_BACKED_UP, KeyCeremonyView, VOID_RECOVERY_CODE } from "./key-ceremony-view";
+import { KEY_MADE_AND_BACKED_UP, KEY_MADE_NO_BACKUP, KeyCeremonyView, VOID_RECOVERY_CODE } from "./key-ceremony-view";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
@@ -84,6 +85,8 @@ async function place(account: string, mark: number) {
   return held(account);
 }
 
+type Answered = "lost" | "INTERNAL" | "SIGNATURE_INVALID" | void;
+
 /** The server's side of A's account. */
 let server: {
   attached: string | null;
@@ -92,10 +95,25 @@ let server: {
   offline: boolean;
   attaches: string[];
   uploads: string[];
-  /** What happens while an upload is out; a `lost` one reaches nobody. */
-  whileUploading: (() => Promise<"lost" | void>) | null;
+  /** What happens while an upload is out; a `lost` one reaches nobody, any other word is the refusal's code. */
+  whileUploading: (() => Promise<Answered>) | null;
+  /** The same for an attach, which the server took before this but for a refused one. */
+  whileAttaching: (() => Promise<Answered>) | null;
+  refusesAttach: boolean;
+  /** What happens while the account status is out; it answers as the account stood when asked, and a `lost` one reaches nobody. */
+  whileAsked: (() => Promise<"lost" | void>) | null;
   askedBy: Set<string>;
 };
+
+const refusal = (field: string, payload: string, nothing: object, code: string) => ({
+  data: {
+    [field]: {
+      __typename: payload,
+      ...nothing,
+      userErrors: [{ __typename: "UserError", message: "no", code, field: null }],
+    },
+  },
+});
 
 const asked = (request: Request) => server.askedBy.add(request.headers.get("authorization") ?? "nobody");
 
@@ -117,21 +135,23 @@ startMswServer(
       },
     });
   }),
-  gqlLink.query("ApplicationStatus", ({ request }) => {
+  gqlLink.query("ApplicationStatus", async ({ request }) => {
     asked(request);
+    const { attached } = server;
+    if ((await server.whileAsked?.()) === "lost") return HttpResponse.error();
     return HttpResponse.json({
       data: {
         me: {
           __typename: "User",
           id: A,
           accountState: "APPLICANT",
-          actorPubkey: server.attached,
+          actorPubkey: attached,
           application: {
             __typename: "Application",
             id: "app-1",
             handle: "ada",
             emailVerified: true,
-            keyAttached: server.attached !== null,
+            keyAttached: attached !== null,
             approvedAt: server.approved ? "2026-12-02T00:00:00Z" : null,
             landedAt: null,
             createdAt: "2026-12-01T00:00:00Z",
@@ -141,12 +161,15 @@ startMswServer(
       },
     });
   }),
-  gqlLink.mutation("AttachActorKey", ({ request, variables }) => {
+  gqlLink.mutation("AttachActorKey", async ({ request, variables }) => {
     asked(request);
     if (server.offline) return HttpResponse.error();
     const key = (variables as { input: { actorPubkey: string } }).input.actorPubkey;
     server.attaches.push(key);
-    if (!server.approved) server.attached = key;
+    if (!server.approved && !server.refusesAttach) server.attached = key;
+    const said = await server.whileAttaching?.();
+    if (said === "lost") return HttpResponse.error();
+    if (said !== undefined) return HttpResponse.json(refusal("attachActorKey", "AttachActorKeyPayload", { user: null }, said));
     return HttpResponse.json({
       data: {
         attachActorKey: {
@@ -173,7 +196,9 @@ startMswServer(
   }),
   gqlLink.mutation("UploadKeyBackup", async ({ request, variables }) => {
     asked(request);
-    if ((await server.whileUploading?.()) === "lost") return HttpResponse.error();
+    const said = await server.whileUploading?.();
+    if (said === "lost") return HttpResponse.error();
+    if (said !== undefined) return HttpResponse.json(refusal("uploadKeyBackup", "UploadKeyBackupPayload", { ok: null }, said));
     server.uploads.push((variables as { input: { blob: string } }).input.blob);
     return HttpResponse.json({
       data: { uploadKeyBackup: { __typename: "UploadKeyBackupPayload", ok: true, userErrors: [] } },
@@ -190,9 +215,12 @@ async function repairAttach() {
   server.attached = (await held(A)).key;
 }
 
+/** The stores one read of the slot's whole custody spans. */
+const CUSTODY = "actor,pendingBackup,handshake";
+
 /** Where in the press the other tab acts: one custody write, or one read, as it starts or as it lands. */
 type Point = {
-  readonly write: "actor" | "pendingBackup" | "handshake";
+  readonly write: "actor" | "pendingBackup" | "handshake" | typeof CUSTODY;
   readonly when: "starts" | "lands";
   readonly reads?: true;
 };
@@ -230,6 +258,17 @@ function watchCustody() {
   });
 }
 
+/** The next `times` reads of the key, or of what `of` names, fail. */
+function readsFail(times: number, of: Point["write"] = "actor") {
+  plan = {
+    at: { write: of, when: "starts", reads: true },
+    act: () => {
+      if (times > 1) readsFail(times - 1, of);
+      throw new DOMException("the connection is gone", "InvalidStateError");
+    },
+  };
+}
+
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 let aBefore: Awaited<ReturnType<typeof held>>;
@@ -247,6 +286,9 @@ beforeEach(async () => {
     attaches: [],
     uploads: [],
     whileUploading: null,
+    whileAttaching: null,
+    refusesAttach: false,
+    whileAsked: null,
     askedBy: new Set(),
   };
   plan = null;
@@ -265,13 +307,13 @@ afterEach(() => {
   act(() => tokenStore.clear());
 });
 
-function open(from: string | null = null) {
+function open(from: string | null = null, stanceData = createStubStanceData({ noBackup: true })) {
   return renderWithProviders(
     <>
       <KeyCeremonyView from={from} />
       <CarriedSnackbar />
     </>,
-    { store: tokenStore, flow: fakeFlow().flow, stanceData: createStubStanceData({ noBackup: true }) },
+    { store: tokenStore, flow: fakeFlow().flow, stanceData },
   );
 }
 
@@ -666,4 +708,643 @@ it.each([
   expect(server.attached).toBe(key);
   expect(await sealedUnder(server.uploads[0]!, code)).toBe(key);
   await waitFor(async () => expect(await held(A)).toEqual({ key, seedOf: null, blob: null, handshakes: [] }));
+});
+
+// WHAT THE READER IS TOLD IS READ OFF THE SLOT AS IT STANDS AT THE ANSWER. The
+// ceremony's own steps look at it no more once the key is attached, so the
+// other tab's key may have come since.
+const emptied = () =>
+  custodyOf(A).restoreKeyMaterial({ account: A, actor: undefined, blob: undefined, handshakes: [] });
+
+/** Nothing said and nowhere gone: no snackbar, no fault line on either road. */
+function saidNothing() {
+  expect(replace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  expect(screen.queryByTestId("backup_code_fault")).toBeNull();
+  expect(screen.queryByTestId("key_decline_line")).toBeNull();
+}
+
+describe("the code road's answer once the key was attached", () => {
+  /** The code road's press, with `during` while its upload is out. */
+  async function pressedWithUpload(during: () => Promise<Answered>, from: string | null = null) {
+    server.whileUploading = during;
+    open(from);
+    await codeTypedBack();
+    pressDone();
+  }
+
+  /** `endsVoid`, whatever was uploaded: the other key stands, and no line or Retry. */
+  async function isToldVoid(home = "/") {
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    const said = (await screen.findByTestId("carried-snackbar")).textContent;
+    expect(said).toContain("That code doesn't work for this account. You can make a new one in settings.");
+    expect(said).not.toContain(KEY_MADE_AND_BACKED_UP);
+    expect(screen.queryByTestId("backup_code_fault")).toBeNull();
+    expect(screen.queryByText("Retry")).toBeNull();
+  }
+
+  it.each([
+    ["attached", true, null, "/"],
+    ["not attached yet", false, null, "/"],
+    ["attached, opened from settings", true, "settings", "/settings"],
+  ])("RecoveryCode.md:37 a backup that landed over another tab's key ends void, that key %s", async (_, attached, from, home) => {
+    let theirs: Slot | null = null;
+    await pressedWithUpload(async () => {
+      theirs = await replaced(attached);
+    }, from);
+    await isToldVoid(home);
+    expect(server.uploads).toHaveLength(1);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each(["SIGNATURE_INVALID", "INTERNAL", "lost"] as const)(
+    "RecoveryCode.md:37 an upload answered %s over another tab's key ends void at that press",
+    async (answered) => {
+      let theirs: Slot | null = null;
+      await pressedWithUpload(async () => {
+        theirs = await replaced();
+        return answered;
+      });
+      await isToldVoid();
+      expect(await held(A)).toEqual(theirs);
+    },
+  );
+
+  it("RecoveryCode.md:37 a key replaced after a fault: the retry the server refuses for good ends void", async () => {
+    await pressedWithUpload(async () => "lost");
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NO_ANSWER_LINE);
+    const theirs = await replaced();
+    server.whileUploading = async () => "SIGNATURE_INVALID";
+    pressDone();
+    await isToldVoid();
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("RecoveryCode.md:45 a refused upload over %s keeps its line, and the press stays the retry", async (_, meanwhile) => {
+    await pressedWithUpload(async () => {
+      await meanwhile();
+      return "SIGNATURE_INVALID";
+    });
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+
+    server.whileUploading = null;
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("RecoveryCode.md:33 a backup that landed over an emptied slot reads as before", async () => {
+    await pressedWithUpload(emptied);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it.each(["SIGNATURE_INVALID", undefined] as const)(
+    "SignOutConfirm.md:41 another account in by the answer (%s) is told nothing of it",
+    async (answered) => {
+      let hear = () => {};
+      let theirs: Slot | null = null;
+      await pressedWithUpload(async () => {
+        theirs = await replaced();
+        hear = writeFromAnotherTab(B);
+        return answered;
+      });
+      await waitFor(() => expect(theirs).not.toBeNull());
+      await settle();
+      hear();
+      saidNothing();
+      expect(await held(A)).toEqual(theirs);
+      await bUntouched();
+    },
+  );
+
+  it("SignOutConfirm.md:41 another account signing in while the slot is looked at is told nothing", async () => {
+    let hear = () => {};
+    await pressedWithUpload(async () => {
+      await replaced();
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+      return "SIGNATURE_INVALID";
+    });
+    await waitFor(() => expect(server.attaches).toHaveLength(1));
+    await settle();
+    // The slot was looked at once the refusal was in, and the other account came in then.
+    expect(plan).toBeNull();
+    hear();
+    saidNothing();
+    await bUntouched();
+  });
+});
+
+describe("the declined road's answer", () => {
+  /** The declined road's press, with `during` while its attach is out. */
+  function pressedWithAttach(during: () => Promise<Answered>, { refused = false, from = null as string | null } = {}) {
+    server.refusesAttach = refused;
+    server.whileAttaching = during;
+    open(from);
+    decline();
+  }
+
+  it.each([
+    ["attached", true, null, "/"],
+    ["not attached yet", false, null, "/"],
+    ["attached, opened from settings", true, "settings", "/settings"],
+  ])("KeyDecline.md:25 an attach that landed under another tab's key ends without a word, that key %s", async (_, attached, from, home) => {
+    let theirs: Slot | null = null;
+    pressedWithAttach(async () => {
+      theirs = await replaced(attached);
+    }, { from });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(home));
+    await endsSilently(theirs as unknown as Slot, home);
+  });
+
+  it.each(["INTERNAL", "lost"] as const)(
+    "KeyDecline.md:25 an attach answered %s over another tab's key ends without a word",
+    async (answered) => {
+      let theirs: Slot | null = null;
+      pressedWithAttach(
+        async () => {
+          theirs = await replaced();
+          return answered;
+        },
+        { refused: true },
+      );
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+      await endsSilently(theirs as unknown as Slot);
+      expect(screen.queryByTestId("key_decline_line")).toBeNull();
+      expect(screen.queryByText("Retry")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("KeyDecline.md:21 a refused attach over %s keeps its line and Retry", async (_, meanwhile) => {
+    pressedWithAttach(
+      async () => {
+        await meanwhile();
+        return "INTERNAL";
+      },
+      { refused: true },
+    );
+    expect((await screen.findByTestId("key_decline_line")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  });
+
+  it.each([
+    ["this press's key still in the slot", async () => {}],
+    ["an emptied slot", emptied],
+  ])("KeyDecline.md:15 an attach that landed over %s says so as before", async (_, meanwhile) => {
+    pressedWithAttach(meanwhile);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the slot is looked at is told nothing", async () => {
+    let hear = () => {};
+    pressedWithAttach(async () => {
+      await replaced();
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+    });
+    await waitFor(() => expect(server.attaches).toHaveLength(1));
+    await settle();
+    expect(plan).toBeNull();
+    hear();
+    saidNothing();
+    await bUntouched();
+  });
+});
+
+// A LOOK THAT CANNOT READ THE SLOT IS TAKEN ONCE MORE: one failed read is no
+// answer about the slot.
+describe("the slot cannot be read as the answer is in", () => {
+  it.each([
+    ["refused", "SIGNATURE_INVALID", 1],
+    // The look before the wipe reads first, and fails too.
+    ["landed", undefined, 2],
+  ] as const)("RecoveryCode.md:37 an upload that was %s over another tab's key still ends void", async (_, answered, fails) => {
+    let theirs: Slot | null = null;
+    server.whileUploading = async () => {
+      theirs = await replaced();
+      readsFail(fails);
+      return answered;
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
+    expect(plan).toBeNull();
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["landed", undefined],
+    ["was refused", "INTERNAL"],
+  ] as const)("KeyDecline.md:25 an attach that %s under another tab's key still ends without a word", async (_, answered) => {
+    let theirs: Slot | null = null;
+    server.refusesAttach = answered !== undefined;
+    server.whileAttaching = async () => {
+      theirs = await replaced();
+      readsFail(1);
+      return answered;
+    };
+    open();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await endsSilently(theirs as unknown as Slot);
+    expect(plan).toBeNull();
+  });
+
+  it("RecoveryCode.md:37 unreadable twice, the line stands and the next press ends void", async () => {
+    server.whileUploading = async () => {
+      await replaced();
+      readsFail(2);
+      return "SIGNATURE_INVALID";
+    };
+    open();
+    await codeTypedBack();
+    pressDone();
+    expect((await screen.findByTestId("backup_code_fault")).textContent).toContain(NOT_THROUGH_LINE);
+    server.whileUploading = async () => "SIGNATURE_INVALID";
+    pressDone();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(VOID_RECOVERY_CODE);
+  });
+});
+
+// "GIVEN THE KEY THIS DEVICE HOLDS" (KeyDecline.md:15, :17): the slot's own key
+// decides, whose seed stays beside it until a backup of that key is up. The
+// account's backup may be of another key.
+describe("which line a taken decline says", () => {
+  /** The account's backup as the ceremony opens, and as it is asked again; `asked` counts. */
+  function backupReads(opening: boolean | null, again: () => boolean | null) {
+    const stanceData = createStubStanceData();
+    const reads = { stanceData, asked: 0 };
+    stanceData.keyBackedUp = async () => (reads.asked++ === 0 ? opening : again());
+    return reads;
+  }
+
+  const said = async () => (await screen.findByTestId("carried-snackbar")).textContent;
+
+  /** Another tab's key attached since the ceremony opened: the decline keeps nothing over it. */
+  async function openedOverTheirs(
+    opening: boolean | null,
+    again: () => boolean | null,
+    { backed = false }: { backed?: boolean } = {},
+  ) {
+    const reads = backupReads(opening, again);
+    open(null, reads.stanceData);
+    await settle();
+    await replaced();
+    if (backed) await custodyOf(A).clearActorSeed();
+    return { reads, theirs: await held(A) };
+  }
+
+  it.each([
+    ["is there by now", false, true],
+    ["was there at the opening and is there still", true, true],
+    ["was there at the opening and the read does not answer", true, null],
+    ["was not there and the read does not answer", false, null],
+    ["is still not there", false, false],
+  ])("KeyDecline.md:15 kept no key, the slot's key with its seed, and the account's backup %s", async (_, opening, again) => {
+    const { theirs } = await openedOverTheirs(opening, () => again);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it.each([
+    ["is there by now", false, true],
+    ["was there at the opening and the read does not answer", true, null],
+    ["was not there and the read does not answer", false, null],
+  ])("KeyDecline.md:17 kept no key, the slot's key without its seed, and the account's backup %s", async (_, opening, again) => {
+    const { theirs } = await openedOverTheirs(opening, () => again, { backed: true });
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  // A SEED CAN GO WITHOUT A BACKUP OF ITS KEY: another account's upload from
+  // settings wipes whoever is active as it answers (backup.ts:164-165). An
+  // account that has no backup at all has none of this key.
+  it("KeyDecline.md:15 kept no key, the slot's key without its seed, and the account has no backup", async () => {
+    const { reads, theirs } = await openedOverTheirs(false, () => false, { backed: true });
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(reads.asked).toBe(2);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the account is asked over a key without its seed is told nothing", async () => {
+    let hear: (() => void) | null = null;
+    await openedOverTheirs(
+      false,
+      () => {
+        hear = writeFromAnotherTab(B);
+        return true;
+      },
+      { backed: true },
+    );
+    decline();
+    await settle();
+    expect(hear).not.toBeNull();
+    (hear as unknown as () => void)();
+    saidNothing();
+    await bUntouched();
+  });
+
+  // WHERE THE SLOT DOES NOT SAY, the account's backup is the next best answer.
+  it.each([
+    ["is there by now", false, true, KEY_MADE_AND_BACKED_UP],
+    ["was there at the opening and the read does not answer", true, null, KEY_MADE_AND_BACKED_UP],
+    ["was not there and the read does not answer", false, null, KEY_MADE_NO_BACKUP],
+    ["is still not there", false, false, KEY_MADE_NO_BACKUP],
+  ])("KeyDecline.md:17 kept no key, the slot's custody unreadable, and the account's backup %s", async (_, opening, again, line) => {
+    const { reads, theirs } = await openedOverTheirs(opening, () => again);
+    readsFail(2, CUSTODY);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(line);
+    expect(reads.asked).toBe(2);
+    expect(await held(A)).toEqual(theirs);
+  });
+
+  it("KeyDecline.md:17 kept no key and the slot emptied since: the account's backup says", async () => {
+    const { reads } = await openedOverTheirs(false, () => true);
+    server.whileAsked = emptied;
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(reads.asked).toBe(2);
+  });
+
+  it("a backup read that throws is one that did not answer, and the dialog is not locked by it", async () => {
+    await openedOverTheirs(true, () => {
+      throw new Error("no answer");
+    });
+    readsFail(2, CUSTODY);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the backup is asked is told nothing", async () => {
+    let hear: (() => void) | null = null;
+    await openedOverTheirs(false, () => {
+      hear = writeFromAnotherTab(B);
+      return true;
+    });
+    readsFail(2, CUSTODY);
+    decline();
+    await settle();
+    expect(plan).toBeNull();
+    expect(hear).not.toBeNull();
+    (hear as unknown as () => void)();
+    saidNothing();
+    await bUntouched();
+  });
+
+  it("KeyDecline.md:15 a custody read that fails once is taken again, and the account is not asked", async () => {
+    const { reads } = await openedOverTheirs(false, () => true);
+    readsFail(1, CUSTODY);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(reads.asked).toBe(1);
+  });
+
+  it("KeyDecline.md:15 a key this decline kept, its custody unreadable, has no backup", async () => {
+    server.whileAttaching = async () => readsFail(2, CUSTODY);
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the custody is read is told nothing", async () => {
+    let hear = () => {};
+    await openedOverTheirs(false, () => true);
+    plan = { at: { write: CUSTODY, when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+    decline();
+    await settle();
+    expect(plan).toBeNull();
+    hear();
+    saidNothing();
+    await bUntouched();
+  });
+
+  it("KeyDecline.md:15 a key this decline kept has no backup, whatever an earlier key's says", async () => {
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(server.attached).toBe((await held(A)).key);
+  });
+
+  it("KeyDecline.md:15 the same at the retry of an attach that reached nobody", async () => {
+    server.offline = true;
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await screen.findByTestId("key_decline_line");
+    server.offline = false;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  /** A decline whose attach lands while its answer, and the status read after it, are lost. */
+  async function landedUnheard(stanceData: ReturnType<typeof createStubStanceData>) {
+    server.whileAttaching = async () => {
+      server.whileAsked = async () => "lost";
+      return "lost";
+    };
+    const { client } = open(null, stanceData);
+    decline();
+    await screen.findByTestId("key_decline_line");
+    server.whileAttaching = null;
+    server.whileAsked = null;
+    const { key, seedOf } = await held(A);
+    expect([server.attached, seedOf]).toEqual([key, key]);
+    return client;
+  }
+
+  it("KeyDecline.md:17 a key this decline kept, backed up from settings before the Retry", async () => {
+    const client = await landedUnheard(createStubStanceData({ noBackup: false }));
+    const guard: AuthGuard = { run: (send) => send(), prime: async () => {}, refresh: async () => false };
+    const made = await createBackupManager({ client, guard, store: custodyOf(A) }).enable();
+    if (made.kind !== "prepared") throw new Error(`settings answered ${made.kind}`);
+    expect((await made.backup.upload()).kind).toBe("uploaded");
+
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+  });
+
+  it("KeyDecline.md:15 a key this decline kept, its seed wiped before the Retry, in an account with no backup", async () => {
+    await landedUnheard(createStubStanceData({ noBackup: true }));
+    await custodyOf(A).clearActorSeed();
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("KeyDecline.md:15 declined again after a reload, over the key the first decline kept, with an older key's backup", async () => {
+    await landedUnheard(createStubStanceData({ noBackup: false }));
+    cleanup();
+    open(null, createStubStanceData({ noBackup: false }));
+    await settle();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+});
+
+// "ANOTHER TAB REPLACED THE ACCOUNT'S KEY WHILE THE STEPS RAN" (KeyDecline.md:25)
+// also where this ceremony kept none: the key it first saw in the slot is the
+// account's, and another one stands there at the answer.
+describe("a decline that kept no key, over a slot another tab changes while it runs", () => {
+  it.each([
+    ["the account runs on the first key, the other attached", undefined, true],
+    ["the account runs on the first key, the other not attached yet", undefined, false],
+    ["the status is not read, the other attached", "lost", true],
+    ["the status is not read, the other not attached yet", "lost", false],
+  ] as const)("KeyDecline.md:25 ends without a word, %s", async (_, answered, attached) => {
+    server.attached = aBefore.key;
+    let theirs: Slot | null = null;
+    server.whileAsked = async () => {
+      server.whileAsked = null;
+      theirs = await replaced(attached);
+      return answered;
+    };
+    open();
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await endsSilently(theirs as unknown as Slot);
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    expect(server.attaches).toEqual([]);
+  });
+
+  it("KeyDecline.md:19 the first key still there: a status that is not read keeps its line and Retry", async () => {
+    server.attached = aBefore.key;
+    server.whileAsked = async () => "lost";
+    open();
+    decline();
+    expect((await screen.findByTestId("key_decline_line")).textContent).not.toBe("");
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+  });
+});
+
+// THE ACCOUNT CAN GO AWAY AND COME BACK WHILE ITS PRESS IS OUT. Its dialog closed
+// with it, so a second press can stand beside the first, over the same key.
+describe("a second press of the account while its first is out", () => {
+  /** Attaches the server took, each held until `answers[n]` lets the n-th go. */
+  function attachesHeld() {
+    const answers: ((said: Answered) => void)[] = [];
+    server.whileAttaching = () => new Promise<Answered>((resolve) => answers.push(resolve));
+    return answers;
+  }
+
+  /** The first press out, the account gone and back since. */
+  async function pressedAndBack() {
+    const answers = attachesHeld();
+    open();
+    decline();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    expect(screen.queryByTestId("key_decline")).toBeNull();
+    return answers;
+  }
+
+  async function pressedTwice() {
+    const answers = await pressedAndBack();
+    decline();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    return answers;
+  }
+
+  it("KeyDecline.md:13 the first press's fault leaves the second one's dialog as it is", async () => {
+    server.refusesAttach = true;
+    const answers = await pressedTwice();
+    answers[0]!("INTERNAL");
+    await settle();
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    fireEvent.click(screen.getByTestId("backup_decline_cancel"));
+    await settle();
+    expect(answers).toHaveLength(2);
+    expect(screen.getByTestId("key_decline")).toBeInTheDocument();
+
+    answers[1]!("INTERNAL");
+    expect((await screen.findByTestId("key_decline_line")).textContent).toContain(NOT_THROUGH_LINE);
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("Retry");
+  });
+
+  it.each([
+    ["the first answered first", 0, 1],
+    ["the second answered first", 1, 0],
+  ])("KeyDecline.md:15 both land, %s: the ceremony ends once, by the second", async (_, earlier, later) => {
+    const answers = await pressedTwice();
+    answers[earlier]!(undefined);
+    await settle();
+    expect(replace).toHaveBeenCalledTimes(earlier);
+    answers[later]!(undefined);
+    await settle();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("KeyDecline.md:19 the first landed and the second's answers lost: its line stands, and its Retry ends the ceremony", async () => {
+    const answers = await pressedTwice();
+    answers[0]!(undefined);
+    await settle();
+    server.whileAsked = async () => "lost";
+    answers[1]!("lost");
+    await screen.findByTestId("key_decline_line");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("carried-snackbar")).toBeNull();
+
+    server.whileAsked = null;
+    fireEvent.click(screen.getByTestId("backup_decline_confirm"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  // "its Signed … snackbar and its result stand under that account alone, hidden
+  // under another account and there again when it returns" (SignOutConfirm.md:41);
+  // "NEVER the dialog closes silently" (KeyDecline.md:15).
+  it("control: the account back without a second press is told that its key was made", async () => {
+    const answers = await pressedAndBack();
+    answers[0]!(undefined);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect((await screen.findByTestId("carried-snackbar")).textContent).toContain(KEY_MADE_NO_BACKUP);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("a fault that answers once its dialog is gone leaves no line in the next one", async () => {
+    server.refusesAttach = true;
+    const answers = await pressedAndBack();
+    answers[0]!("INTERNAL");
+    await settle();
+    fireEvent.click(screen.getByTestId("keyCeremony.later"));
+    expect(screen.queryByTestId("key_decline_line")).toBeNull();
+    expect(screen.getByTestId("backup_decline_confirm").textContent).toBe("I accept the risk");
+  });
 });
