@@ -853,10 +853,12 @@ the migrator checksums each one and refuses an edited file.
 - **No migration in between:** `deploy.sh --rollback-to <previous>`
   retags and restarts.
 - **Across a migration:** `deploy.sh --rollback-to <previous> --restore
-  <pre-deploy snapshot>` restores the pair taken before the deploy,
-  then starts the previous images. Writes made since that pair are
-  lost — which is why the pair is taken immediately before the
-  switch.
+  <pre-deploy snapshot>` restores the pair taken before the deploy
+  and ends with the instance stopped, no image switched yet. The
+  operator checks what happened since the snapshot (below), then starts
+  the previous images with the same command without `--restore`. Writes
+  made since that pair are lost — which is why the pair is taken
+  immediately before the switch.
 
 `restore.sh production <snapshot> --overwrite-production` is the same
 restore alone, for a disaster: it replaces the instance's database
