@@ -179,8 +179,13 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
 
   const setDeletion = useCallback(
     (deletion: AccountDeletion | null) => {
-      // Another account's read on its way is not this answer's to drop.
-      if (tokens.activeAccountId() === account) generation.current += 1;
+      // Under another account nothing of this answer is taken, not even a
+      // render: before this tab has heard of that one, a render would find it
+      // in the store and read its standing with the token of the last. The
+      // answer's own account is read anew when it returns.
+      const stored = tokens.activeAccountId();
+      if (stored !== null && stored !== account) return;
+      if (stored === account) generation.current += 1;
       setRead((current) =>
         current === null || current.account !== account
           ? current
