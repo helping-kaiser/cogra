@@ -184,7 +184,8 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
 
   const [read, setRead] = useState<Read | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [message, setMessage] = useState<string | null>(null);
+  /** The snackbar's line, and the account it was said to; null where nobody was signed in. */
+  const [message, setMessage] = useState<{ readonly line: string; readonly saidTo: string | null } | null>(null);
   /** The account on its way out, null while none is. */
   const [leaver, setLeaver] = useState<{ readonly account: string | null } | null>(null);
   const leaving = leaver !== null;
@@ -290,7 +291,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     setSeenDeadline(null);
     if (now >= seenDeadline) {
       setLeaver({ account });
-      setMessage(DELETED);
+      setMessage({ line: DELETED, saidTo: account });
     }
   }
 
@@ -331,7 +332,10 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     [client, setDeletion],
   );
 
-  const announce = useCallback((line: string) => setMessage(line), []);
+  const announce = useCallback(
+    (line: string) => setMessage({ line, saidTo: tokens.activeAccountId() }),
+    [tokens],
+  );
   const dismiss = useCallback(() => setMessage(null), []);
 
   const leaveDeleted = useCallback((pressedBy: string | null) => {
@@ -340,7 +344,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     const account = tokens.activeAccountId();
     if (account !== null && account !== pressedBy) return;
     setLeaver({ account: pressedBy });
-    setMessage(DELETED);
+    setMessage({ line: DELETED, saidTo: pressedBy });
     // THE SESSION ENDS AS ONE ENDED ELSEWHERE ENDS (the phone app's
     // `endLocalSession.end()`): the server ended every session with the account,
     // so this browser ends its own the same way, the tokens going inside it.
@@ -368,11 +372,10 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   // the gate may answer a later sign-out the ordinary way again (adjusted
   // during render, React's "adjusting state when a prop changes").
   if (leaving && phase === "signedOut" && pathname === BARE_VIEW) setLeaver(null);
-  // Another account signed in on the way: it is not leaving, and the line was not its own.
-  if (leaver !== null && phase === "signedIn" && account !== leaver.account) {
-    setLeaver(null);
-    setMessage(null);
-  }
+  // Another account signed in on the way: it is not leaving.
+  if (leaver !== null && phase === "signedIn" && account !== leaver.account) setLeaver(null);
+  // Nor is a line said to one account another's: it goes, and is not said again (SignOutConfirm.md:41).
+  if (message !== null && account !== null && account !== message.saidTo) setMessage(null);
   useEffect(() => {
     if (leaving && phase === "signedOut") router.replace(BARE_VIEW);
   }, [leaving, phase, router]);
@@ -385,7 +388,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   return (
     <StatusContext.Provider value={value}>
       {children}
-      <Snackbar testId="deletion-snackbar" message={message} onDismiss={dismiss} />
+      <Snackbar testId="deletion-snackbar" message={message?.line ?? null} onDismiss={dismiss} />
     </StatusContext.Provider>
   );
 }
