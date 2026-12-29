@@ -27,7 +27,8 @@
 // account is active nothing is read, sent up or signed for it; the opener back
 // again goes on with what was typed. Each read, upload and press has a hold of
 // its own (`account-hold.ts`), and what the account changed under is not gone on
-// with: a read is asked again, an upload starts again, a press is let go.
+// with: a read is asked again, an upload starts again, a press is let go and
+// says that nothing was sent.
 
 import { streamClipOf, streamHref } from "@/lib/reel/stream-origin";
 import { backFor, parsePostOrigin, postPageHref } from "@/lib/ui/back-origin";
@@ -462,6 +463,20 @@ export function PostEditRoute({
     [state, localPreviews],
   );
 
+  // What an upload in flight reads as it ends: a press the author took back
+  // meanwhile (a crop left, an edit changed) has nothing more to say.
+  const stillHeld = useRef(false);
+  useEffect(() => {
+    stillHeld.current = held;
+  }, [held]);
+  /** A held press whose account changed ends with nothing sent, and says so; the reader presses again. */
+  const letHeldPressGo = useCallback(() => {
+    standingPress.current?.hold.release();
+    standingPress.current = null;
+    setHeld(false);
+    if (!noWord.current) setFault(NO_ANSWER_LINE);
+  }, []);
+
   useEffect(() => {
     if (state === null || !openersTurn()) return;
     for (const asset of uploads) {
@@ -482,10 +497,10 @@ export function PostEditRoute({
         // as the opener's, and the press that waited on them is let go.
         started.current.delete(asset.id);
         dispatch({ type: "upload", id: asset.id, upload: { kind: "waiting" } });
-        if (standingPress.current?.waits === true && !standingPress.current.hold.still()) setHeld(false);
+        if (stillHeld.current && standingPress.current?.hold.still() !== true) letHeldPressGo();
       });
     }
-  }, [uploads, state, client, guard, openersTurn, opener, account]);
+  }, [uploads, state, client, guard, openersTurn, opener, account, letHeldPressGo]);
 
   const pendingUploads = state === null ? 0 : uploadsPending(state.gallery);
   const failedUploads = state === null ? 0 : uploadsFailed(state.gallery);
@@ -1092,8 +1107,7 @@ export function PostEditRoute({
     if (!letGo && (cropping !== null || pendingUploads > 0 || failedUploads > 0)) return;
     const release = setTimeout(() => {
       if (standingPress.current?.hold.still() !== true) {
-        endPress();
-        setHeld(false);
+        letHeldPressGo();
         return;
       }
       const counted = count === pressedCount.current;
