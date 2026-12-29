@@ -67,3 +67,5 @@ WHEN press Try again GIVEN part of the press landed -> only the rest is signed A
 ALWAYS Report a problem and Close stand under the notice, and never Discard the post, and the header's X is named Close, GIVEN the post itself landed and the rest was refused
 
 WHEN press Close GIVEN the notice stands and the post itself landed -> the seal closes AND the rest stands as one row on DidntSign AND NEVER a dialog asks
+
+WHEN press Discard the edit GIVEN the notice stands on a comment edit or a post edit and part of the edit landed -> the dialog Discard the rest? opens over the edit with What landed stays. The rest isn't kept. AND NEVER the dialog Discard the changes? opens (jakob 2026-12-29, answers 147, point 9)

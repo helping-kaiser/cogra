@@ -8573,9 +8573,10 @@ reply landed and the rest met a fault.
 Open, a question for jakob: what the reply's seal shows there, and what `Retry` signs.
 Waits for: his answer.
 
-### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28**
+### 447 · Leaving an edit that landed in part · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 Leaving an edit with changes asks `Discard the changes?` and says `Nothing is kept.` Where part of the edit
 landed, both are untrue: that part stands and cannot be discarded.
 Open, a question for jakob: what the question and its line read then.
-Waits for: his answer.
+Closed (jakob 2026-12-29, answers 147, point 9): it asks `Discard the rest?` over `What landed stays. The rest
+isn't kept.`, drawn as `DiscardConfirm`'s `over`.

@@ -5315,7 +5315,10 @@ edit asks only when it changed since it opened, and its title says what
 goes: `Discard the changes?`, over the shared dialog's `Nothing is
 kept.`, `Discard` and `Keep writing`. *Blessed, jakob 2026-10-02.* The
 post edit asks the same, in the same words, when its batch holds an act
-(jakob 2026-10-14).
+(jakob 2026-10-14). Where part of the edit landed, both ask only about what
+is left: `Discard the rest?` over `What landed stays. The rest isn't kept.`,
+the same two answers (jakob 2026-12-29, answers 147, point 9; **drawn** on
+`DiscardConfirm`'s `over`).
 
 **The body fork's ask** (`ComposeBodyDiscard`, jakob 2026-10-02, the
 fix-fix round's ruling 14). Switching halves with something in the body

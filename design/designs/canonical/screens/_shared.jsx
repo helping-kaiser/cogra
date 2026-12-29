@@ -3356,8 +3356,10 @@ function EditPickedRow({ faultHoles }) {
    copies are the `signing` chip's; `Sign the edit`'s rest and in-flight
    copies are the `signing` chip's too, its disabled copy the `upload` chip's
    `failed`, which overrides a slow signing (the board's VALS). */
-function editFootCount({ unchanged, faultHoles }) {
-  if (!faultHoles) return <ActsFooter count={unchanged ? 0 : 5} node="acts" />;
+/* `left` is what is left to sign on a board that draws an edit landed in part
+   without the chips (`DiscardConfirm`). */
+function editFootCount({ unchanged, faultHoles, left = 5 }) {
+  if (!faultHoles) return <ActsFooter count={unchanged ? 0 : left} node="acts" />;
   return (
     <>
       <div style={{ display: "{{footQuietShown}}", flexDirection: "column" }} {...chipCopy("signing", "none")}>
@@ -3553,7 +3555,7 @@ function LockedLicenseRow() {
   );
 }
 
-function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes } = {}) {
+function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes, left } = {}) {
   return (
     <>
       {/* From the press on Sign the edit the X and the arrow only close the
@@ -3636,7 +3638,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         {/* Five things: the edit, #saltmaps added, #coastroad withdrawn, and the
             citation's withdrawal at its two counter-records (`EditActs`). */}
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
-        {editFootCount({ unchanged, faultHoles: holes })}
+        {editFootCount({ unchanged, faultHoles: holes, left })}
         {editFootSign({ unchanged, faultHoles: holes })}
         {holes && editFault(["unsent", "refused", "no-word-back", "bug"])}
       </div>
@@ -3668,7 +3670,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
    pictures or one video (jakob 2026-11-10). The block's label, thumbnail and
    describe row stand only while a picture does; the add row stays the one
    `pictures.add`, its words a hole. */
-function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } = {}) {
+function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes, left = 5 } = {}) {
   const shown = (hole) => (bodyChip ? `{{${hole}}}` : "flex");
   return (
     <>
@@ -3820,7 +3822,7 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
             <EditElsewhereLine />
           </>
         ) : (
-          <ActsFooter count={5} node="acts" />
+          <ActsFooter count={left} node="acts" />
         )}
         {holes ? (
           <>

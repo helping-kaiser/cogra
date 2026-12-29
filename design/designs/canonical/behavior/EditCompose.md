@@ -146,7 +146,7 @@ WHEN press Remove it under the tags -> the refused pick is unstaged as its chip'
 
 WHEN the signing is refused for one staged act GIVEN the act's target landed -> the notice This shouldn't have happened takes the commit's place AND Try again, Report a problem and Discard the edit stand with it
 
-WHEN tap Discard the edit under the notice This shouldn't have happened -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
+WHEN tap Discard the edit under the notice This shouldn't have happened GIVEN nothing of the edit landed -> the discard dialog Discard the changes? opens over the edit with Nothing is kept. AND NEVER the changes are discarded unasked
 
 ALWAYS one edit of a post is in flight at a time, and an edit refused because the last one is still in flight is never answered with the bug notice
 
@@ -237,3 +237,5 @@ ALWAYS postEdit.tags.refused is one line reading N tags didn't land., as 2 tags 
 WHEN press Remove them under the tags -> every refused pick is unstaged as its chip's × unstages it AND the line goes AND the footer counts those acts off (jakob 2026-12-29, answers 147, point 7)
 
 ALWAYS postEdit.tags.refused stands alone under the tags, with Sign the edit in its place, no postEdit.fault and no Retry, and postEdit.acts counting the tag and the edit's own record both, GIVEN a tag of the edit never landed and the edit's own record was refused with it, whether or not another part of the edit landed (jakob 2026-12-29, answers 147, point 8)
+
+WHEN press the header's X, the header's back arrow or Discard the edit under the notice This shouldn't have happened GIVEN part of the edit landed and the rest did not -> the dialog Discard the rest? opens over the edit with What landed stays. The rest isn't kept., Keep writing and Discard its answers AND NEVER the rest is discarded unasked (jakob 2026-12-29, answers 147, point 9)
