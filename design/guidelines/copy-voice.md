@@ -2866,10 +2866,10 @@ your account keeps the address it has, and a reset still goes there.`
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
 - `Cancel the change` answers in the same place, above the commitment,
-  never by snackbar, and the change still stands: offline `That didn't
-  send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
-  line; refused with any other answer, `That didn't go through. Try
-  again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
+  never by snackbar, and the change still stands: offline `You're offline. Check
+  your connection and try again.` (jakob 2026-12-15; jakob 2026-12-28, answers
+  142, O); refused by the limit, `RATE_LIMITED`'s line; refused with any other
+  answer, `That didn't go through. Try again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob

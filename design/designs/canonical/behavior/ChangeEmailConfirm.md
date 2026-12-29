@@ -47,11 +47,11 @@ WHEN typing in Confirmation code GIVEN the field reads Too many tries — for sa
 
 WHEN tap Resend GIVEN the account's mail limit is reached -> the line Limit reached for now. Try again in a little while. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
 
-WHEN tap Resend GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again
+WHEN tap Resend GIVEN the reader is offline -> the line You're offline. Check your connection and try again. stands above Confirm the code AND NEVER a message is sent AND NEVER the snackbar reads Sent again (jakob 2026-12-28, answers 142, O)
 
 WHEN tap Cancel the change -> the change is called off AND settings returns AND the Email row reads the address alone AND the snackbar reads Change canceled — your email stays, then the account's address AND NEVER a dialog asks
 
-WHEN tap Cancel the change GIVEN the reader is offline -> the line That didn't send. Try again. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-15)
+WHEN tap Cancel the change GIVEN the reader is offline -> the line You're offline. Check your connection and try again. stands above Confirm the code, where Resend's offline line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-15; jakob 2026-12-28, answers 142, O)
 
 WHEN tap Cancel the change GIVEN the server answers RATE_LIMITED -> the line Limit reached for now. Try again in a little while. stands above Confirm the code, where Resend's limit line stands, AND the change still stands AND NEVER the snackbar answers (jakob 2026-12-16, point 8)
 
