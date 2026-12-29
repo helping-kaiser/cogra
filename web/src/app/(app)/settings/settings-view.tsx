@@ -25,6 +25,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
+import { failed, type Outcome } from "@/lib/api/outcome";
 import {
   fetchSettingsAccount,
   revokeOtherSessions,
@@ -104,7 +105,7 @@ import {
   settingsNoticeOf,
 } from "./settings-logic";
 import { SIGNING_OUT } from "./sign-out-confirm";
-import { closeThenFocus, type SignOutStores, useSignOut } from "./use-sign-out";
+import { closeThenFocus, type SignOutStores, useSignOut, withinForgetWait } from "./use-sign-out";
 
 const NODE: DataNode = { path: "settings" };
 const node = (tail: string): DataNode => part(NODE, tail);
@@ -263,8 +264,11 @@ export function SettingsView({
   const eraseRow = useRef<HTMLButtonElement | null>(null);
   const licenseRow = useRef<HTMLButtonElement | null>(null);
   const unveilRow = useRef<HTMLElement | null>(null);
+  /** The switch's presses made before its choice was read, until the store holds them; null while none is on its way. */
+  const earlyForget = useRef<Promise<void> | null>(null);
   const signOut = useSignOut({
     forget,
+    earlyForget,
     backedUp: account === null ? null : account.keyBackupCreatedAt != null,
     opener: signOutRow,
     store,
@@ -335,13 +339,20 @@ export function SettingsView({
       return next;
     });
 
+  /**
+   * `press.run`, where a refresh that throws (a browser that refuses the lock
+   * it runs under) is a request that never left: the press did not go through.
+   */
+  const sendAs = <T,>(press: ActPress, send: () => Promise<Outcome<T>>): Promise<Outcome<T>> =>
+    press.run(send).catch((cause: unknown) => failed(cause));
+
   const onRevoke = async (session: SessionView, index: number) => {
     const press = revoking === null ? pressedRow() : null;
     if (press === null) return;
     // A Retry asks the same revoke again: its line gives way to Revoke's wait.
     markRevokeFailed(session.id, false);
     setRevoking(press.by, session.id);
-    const outcome = await press.run(() => revokeSession(client, session.id));
+    const outcome = await sendAs(press, () => revokeSession(client, session.id));
     setRevoking(press.by, null);
     if (outcome.kind !== "success") {
       // No answer and an answered refusal alike: the row stays with its own
@@ -362,7 +373,7 @@ export function SettingsView({
     const press = elsewhereBusy === null ? pressedRow() : null;
     if (press === null) return;
     setElsewhereBusy(press.by, true);
-    const outcome = await press.run(() => revokeOtherSessions(client));
+    const outcome = await sendAs(press, () => revokeOtherSessions(client));
     setElsewhereBusy(press.by, null);
     if (outcome.kind !== "success") {
       setElsewhereFailed(press.by, true);
@@ -383,10 +394,12 @@ export function SettingsView({
   /**
    * Each account's saves on their way: the latest press, whose result alone is
    * laid, and the default the server is known to hold, which a failure puts
-   * back (undefined where the page had not read it).
+   * back (undefined where the page had not read it). A latest press that
+   * failed has nothing of its own to lay, so an earlier one taken after it
+   * reads as what the server holds.
    */
   const licenseSaves = useRef(
-    new Map<string | null, { latest: ActPress; out: number; held: License | null | undefined }>(),
+    new Map<string | null, { latest: ActPress; latestFailed: boolean; out: number; held: License | null | undefined }>(),
   );
 
   const saveLicense = async (license: License, press: ActPress | null) => {
@@ -403,22 +416,29 @@ export function SettingsView({
     const saves =
       before !== undefined && before.out > 0
         ? before
-        : { latest: press, out: 0, held: account === null ? undefined : (account.preferences?.defaultLicense ?? null) };
+        : {
+            latest: press,
+            latestFailed: false,
+            out: 0,
+            held: account === null ? undefined : (account.preferences?.defaultLicense ?? null),
+          };
     saves.latest = press;
+    saves.latestFailed = false;
     saves.out += 1;
     licenseSaves.current.set(press.by, saves);
     // A read-side comfort, saved optimistically (seam 044 K4.1): the row reads
     // the new default at once, and a failure reverts it and says so.
     lay(license);
     setLicenseFailed(press.by, null);
-    const outcome = await press.run(() => setDefaultLicense(client, license));
+    const outcome = await sendAs(press, () => setDefaultLicense(client, license));
     saves.out -= 1;
-    if (outcome.kind === "success") saves.held = license;
-    if (saves.latest !== press) return;
     if (outcome.kind === "success") {
-      lay(license);
+      saves.held = license;
+      if (saves.latest === press || saves.latestFailed) lay(license);
       return;
     }
+    if (saves.latest !== press) return;
+    saves.latestFailed = true;
     if (saves.held !== undefined) lay(saves.held);
     setLicenseFailed(press.by, license);
   };
@@ -444,7 +464,7 @@ export function SettingsView({
     // every veil in this tab answers it.
     if (press.mine()) setAccountFilterLevel(on ? UNVEIL_LEVEL : null);
     unveilSave.current.set(press.by, press);
-    const outcome = await press.run(() => setAlwaysUnveil(client, on));
+    const outcome = await sendAs(press, () => setAlwaysUnveil(client, on));
     if (unveilSave.current.get(press.by) !== press) return;
     if (outcome.kind === "success") {
       // Otherwise the level in this tab is a guest's or another account's;
@@ -476,27 +496,21 @@ export function SettingsView({
   /** The switch went back on a refused lock; its row says so until its next press (Settings.md:183). */
   const [forgetRefused, setForgetRefused] = useOwnFailure<true>();
 
-  const onForget = async () => {
-    const press = pressedRow();
-    if (press === null || press.by === null) return;
-    const turn = ++forgetPress.current;
-    // Pressed before the account's own choice was read, it turns that choice
-    // and no other's, once read.
-    let chosen = forget;
-    if (chosen === null) {
-      chosen = await store.isEphemeral().catch(() => false);
-      if (turn !== forgetPress.current || !press.mine()) return;
-    }
-    const next = !chosen;
-    layForget(press.by, next);
-    setForgetRefused(press.by, null);
+  /** Writes the switch's choice; answers whether the store took it. */
+  const writeForget = async (by: string, next: boolean): Promise<boolean> => {
+    layForget(by, next);
+    setForgetRefused(by, null);
     try {
       // The store writes to the account active at the call, just checked.
       await store.setEphemeral(next);
+      return true;
     } catch {
-      layForget(press.by, !next);
-      return;
+      layForget(by, !next);
+      return false;
     }
+  };
+
+  const lockForget = async (press: ActPress, by: string, turn: number, next: boolean) => {
     // The switch flips with no dialog and never waits on the network
     // (Settings.md:181): the lock follows behind — obtained when on, asked for
     // again at the next start when no answer came (auth.md "Device lock"),
@@ -505,7 +519,7 @@ export function SettingsView({
     if (!press.mine()) return;
     try {
       if (!next) {
-        await lock.discard(press.by);
+        await lock.discard(by);
         return;
       }
       const answer = await holdOwnLock(press, { lock, client, guard, tokens });
@@ -517,16 +531,43 @@ export function SettingsView({
     // REFUSED (Settings.md:183): the switch goes back, unless the reader has
     // moved on since (`forgetPress`) or another account is the active one.
     if (turn !== forgetPress.current || !press.mine()) return;
-    layForget(press.by, false);
-    setForgetRefused(press.by, true);
+    layForget(by, false);
+    setForgetRefused(by, true);
     try {
       await store.setEphemeral(false);
     } catch {
       // Still flagged, so the switch reads on.
       if (turn !== forgetPress.current) return;
-      layForget(press.by, true);
-      setForgetRefused(press.by, null);
+      layForget(by, true);
+      setForgetRefused(by, null);
     }
+  };
+
+  const onForget = async () => {
+    const press = pressedRow();
+    if (press === null || press.by === null) return;
+    const turn = ++forgetPress.current;
+    if (forget !== null) {
+      if (await writeForget(press.by, !forget)) await lockForget(press, press.by, turn, !forget);
+      return;
+    }
+    // Pressed before the account's own choice was read, it turns that choice
+    // and no other's, once read. What the reader does next does not take the
+    // press back: a Sign out waits for it, and so does another press.
+    const { by } = press;
+    const before = earlyForget.current;
+    const turned = (async () => {
+      await before;
+      if (!press.mine()) return null;
+      const next = !(await store.isEphemeral().catch(() => false));
+      return press.mine() && (await writeForget(by, next)) ? next : null;
+    })();
+    const landed = turned.then(() => {
+      if (earlyForget.current === landed) earlyForget.current = null;
+    });
+    earlyForget.current = landed;
+    const next = await turned;
+    if (next !== null) await lockForget(press, by, turn, next);
   };
 
   /**
@@ -542,6 +583,9 @@ export function SettingsView({
     setEraseOpen(false);
     forgetPress.current += 1;
     signOut.begin();
+    // A press of the switch still on its way is written first, never behind
+    // the erase.
+    if (earlyForget.current !== null) await withinForgetWait(earlyForget.current, undefined);
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
     await signOut.discardLock(press);
