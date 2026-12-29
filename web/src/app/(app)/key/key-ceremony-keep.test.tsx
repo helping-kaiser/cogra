@@ -921,8 +921,8 @@ describe("the declined road's answer", () => {
   });
 });
 
-// A LOOK THAT CANNOT READ THE SLOT IS TAKEN ONCE MORE: a dropped connection is
-// opened again by the next read.
+// A LOOK THAT CANNOT READ THE SLOT IS TAKEN ONCE MORE: one failed read is no
+// answer about the slot.
 describe("the slot cannot be read as the answer is in", () => {
   it.each([
     ["refused", "SIGNATURE_INVALID", 1],
@@ -1044,7 +1044,7 @@ describe("which line a taken decline says", () => {
     readsFail(2, CUSTODY);
     decline();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    plan = null;
+    expect(plan).toBeNull();
     expect(await said()).toContain(line);
     expect(reads.asked).toBe(2);
     expect(await held(A)).toEqual(theirs);
@@ -1066,7 +1066,7 @@ describe("which line a taken decline says", () => {
     readsFail(2, CUSTODY);
     decline();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    plan = null;
+    expect(plan).toBeNull();
     expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
   });
 
@@ -1079,9 +1079,40 @@ describe("which line a taken decline says", () => {
     readsFail(2, CUSTODY);
     decline();
     await settle();
-    plan = null;
+    expect(plan).toBeNull();
     expect(hear).not.toBeNull();
     (hear as unknown as () => void)();
+    saidNothing();
+    await bUntouched();
+  });
+
+  it("KeyDecline.md:15 a custody read that fails once is taken again, and the account is not asked", async () => {
+    const { reads } = await openedOverTheirs(false, () => true);
+    readsFail(1, CUSTODY);
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+    expect(reads.asked).toBe(1);
+  });
+
+  it("KeyDecline.md:15 a key this decline kept, its custody unreadable, has no backup", async () => {
+    server.whileAttaching = async () => readsFail(2, CUSTODY);
+    open(null, createStubStanceData({ noBackup: false }));
+    decline();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(plan).toBeNull();
+    expect(await said()).toContain(KEY_MADE_NO_BACKUP);
+  });
+
+  it("SignOutConfirm.md:41 another account signing in while the custody is read is told nothing", async () => {
+    let hear = () => {};
+    await openedOverTheirs(false, () => true);
+    plan = { at: { write: CUSTODY, when: "starts", reads: true }, act: () => void (hear = writeFromAnotherTab(B)) };
+    decline();
+    await settle();
+    expect(plan).toBeNull();
+    hear();
     saidNothing();
     await bUntouched();
   });

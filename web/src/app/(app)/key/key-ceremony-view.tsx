@@ -97,20 +97,26 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   });
 
   // Whether the account already has a recovery backup, asked as the ceremony
-  // opens: what a decline that kept no key falls back on where its own read
-  // does not answer. No attach removes a backup, so a yes stays true, for the
-  // account it was asked under.
+  // opens: what a decline that kept no key falls back on where neither the slot
+  // nor its own read answers. No attach removes a backup, so a yes stays true,
+  // for the account it was asked under.
   const stanceData = useStanceData();
+  // A read that throws did not answer either, and must not leave a press
+  // unanswered.
+  const askBackedUp = useCallback(
+    (): Promise<boolean | null> => stanceData.keyBackedUp().catch(() => null),
+    [stanceData],
+  );
   const backedUp = useRef<{ by: string | null; answer: Promise<boolean | null> } | null>(null);
   const backedUpRead = useCallback(
     (by: string | null) => {
       const kept = backedUp.current;
       if (kept !== null && (kept.by === null || kept.by === by)) return kept.answer;
-      const answer = stanceData.keyBackedUp();
+      const answer = askBackedUp();
       backedUp.current = { by, answer };
       return answer;
     },
-    [stanceData],
+    [askBackedUp],
   );
   useEffect(() => {
     void backedUpRead(account);
@@ -196,18 +202,20 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
       answer = { kind: "failed", cause };
     }
     const held = declined.current.get(press.by)?.held;
-    // A key this ceremony kept is new and has no backup, whatever the account
-    // has of an earlier one. Where it kept none, the account ran on the slot's
-    // key already, and another tab may have backed that up since the opening.
-    let backed = false;
-    if (answer.kind === "attached" && held?.kept() !== true && press.mine()) {
-      const now = await stanceData.keyBackedUp();
-      backed = (now ?? (press.mine() && (await backedUpRead(press.by)))) === true;
+    // The slot's own key says whether it has a backup (KeyDecline.md:15, :17):
+    // the account's may be of an earlier key. Where the slot does not say, a
+    // key this ceremony kept has none, and for any other the account's answers.
+    let backed: boolean | null = false;
+    if (answer.kind === "attached") {
+      backed = (await held?.backedUp()) ?? null;
+      if (backed === null && held?.kept() !== true && press.mine()) {
+        backed = (await askBackedUp()) ?? (press.mine() && (await backedUpRead(press.by)));
+      }
     }
     // Another tab's key stands in this one's place, whether the account has it
     // attached yet or not (KeyDecline.md:25). Approved meanwhile ends in the
     // feed, whatever key stands there.
-    const replaced = answer.kind !== "approvedMeanwhile" && (await held?.replaced()) === true;
+    const replaced = answer.kind !== "approvedMeanwhile" && (await held?.displaced()) === true;
     const ended = replaced || answer.kind === "attached" || answer.kind === "approvedMeanwhile";
     if (ended ? !press.mine() : !press.still()) {
       // A guest's or another account's by now: nothing of this answer is theirs.
@@ -225,7 +233,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
       case "attached":
         // A decline over a key that already has a backup never says "no
         // backup" (KeyDecline.md:17).
-        carrySnackbar(backed ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
+        carrySnackbar(backed === true ? KEY_MADE_AND_BACKED_UP : KEY_MADE_NO_BACKUP);
         flow.ensureAdvancing();
         router.replace(home);
         return;
