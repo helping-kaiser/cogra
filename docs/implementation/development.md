@@ -496,13 +496,18 @@ handle since. So copy the id from the first line, and use it for `show`
 and every later act.
 
 `cancel-deletion` ends the deletion the holder asked for, confirmed or not
-yet, as the holder's own cancel does, and prints which it was and when it
-was due. It is for an account whose holder cancelled after the backup a
-database was restored from. The mailed link stops working, and CoGra tells
+yet, as the holder's own cancel does. It prints which deletion is pending and
+when it is due, and reads the account's full handle from standard input under
+the same rules as `delete`. The mailed link stops working, and CoGra tells
 the holder nothing. While a freeze or a legal hold stands it is refused with
 an error, like the holder's own cancel, and nothing is written. With no
 deletion pending it answers `unchanged`; on an account that was deleted
-already it exits with an error. It takes the id alone and asks nothing.
+already it exits with an error. It takes the id alone.
+
+It is for an account whose holder cancelled after the backup a database was
+restored from. A deletion past its date is carried out as soon as the API
+starts, so the order after a restore is: `make migrate`, `cancel-deletion`
+with `DATABASE_URL` naming the restored database, and only then the API.
 
 **Do not use `delete` before the released web and Android clients know
 the removal agent `PLATFORM`**: an older one tells readers that the
@@ -558,13 +563,15 @@ the command again. Ordering a piece a second time
 is no error: it answers `unchanged` with the first order's case number.
 There is no way back.
 
-While the author's account is being deleted with its content, the first
-removal's mark stands, so `remove` says which mark readers will see instead
-of CoGra's own.
+While the author's account is being deleted by its holder with its content,
+the first removal's mark stands, so `remove` says that readers will see it as
+removed by its author or by CoGra. Where CoGra deletes the account they see
+CoGra's removal in either case; `show` tells the two apart.
 
 A piece can wear a mark and have parts standing: an author who removes only
 the newest version leaves the older ones and their pictures. `remove` takes
-such a piece. It says whose removal the mark is and how much still stands.
+such a piece. It says whose removal the mark is, how readers are told of it,
+and how much still stands.
 The rest is removed and archived under CoGra's name, and readers keep seeing
 the mark the piece has. The mark of an edit that never landed stops showing
 when the edit expires while a version under it still reads. If that is
