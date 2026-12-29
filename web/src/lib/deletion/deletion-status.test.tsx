@@ -12,6 +12,18 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { BorrowedViewBand } from "@/lib/ui/borrowed-view-band";
 import { CograBand } from "@/lib/ui/cogra-band";
 import { PageHeader } from "@/lib/ui/page-header";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import {
+  DONE,
+  FIRST,
+  heldAct,
+  refreshes,
+  refusedOnce,
+  SECOND,
+  settled as wait,
+  signedInAsFirst,
+  storedSession,
+} from "@/test/deletion-press";
 import { composeKeys, deviceThings, plantDeviceThings } from "@/test/device-things";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
@@ -390,7 +402,7 @@ describe("the device after an applicant's deletion", () => {
   });
 
   // Another tab signed another account in, or ended the session, while the
-  // answer was out: which account the server deleted is not certain here.
+  // answer was out. What becomes of the deleted account's things then is not ruled.
   it.each([
     ["another account signed in", { accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }],
     ["no session left", null],
@@ -403,8 +415,8 @@ describe("the device after an applicant's deletion", () => {
     if (session !== null) store.save(session);
     renderUnder(<Leave pressedBy="acct-1" />, store);
     fireEvent.click(screen.getByRole("button", { name: "leave" }));
-    await waitFor(() => expect(store.hasSession()).toBe(false));
     await settled();
+    expect(store.hasSession()).toBe(session !== null);
     expect([await deviceThings("acct-1"), await deviceThings("acct-2")]).toEqual(before);
   });
 
@@ -418,5 +430,115 @@ describe("the device after an applicant's deletion", () => {
     expect(await screen.findByTestId("deletion-snackbar")).toHaveTextContent("Your account is deleted.");
     await settled();
     expect(await deviceThings("acct-1")).toEqual(before);
+  });
+});
+
+// SignOutConfirm.md:41, :79: the deletion is the first account's, and what it
+// answers under a second one is hidden there. The pages' own presses are
+// `settings/delete/own-account.test.tsx`; here the way out and the band.
+describe("under a second account", () => {
+  /** Each account's own standing, by the token it is asked with. */
+  function standings(of: Record<string, () => unknown | Promise<unknown>>) {
+    return gqlLink.query("AccountDeletion", async ({ request }) => {
+      const account = request.headers.get("authorization")?.replace(/^Bearer access-/, "") ?? "";
+      const accountDeletion = (await of[account]?.()) ?? null;
+      return HttpResponse.json({
+        data: { me: { __typename: "User", id: account, accountFreeze: null, deletionPath: "BY_LINK", accountDeletion } },
+      });
+    });
+  }
+  const snackbarSaysNothing = () => expect(screen.getByTestId("deletion-snackbar-region")).toBeEmptyDOMElement();
+
+  it("signoutconfirm_md_41_a_deletion_answered_there_ends_nothing_and_says_nothing", async () => {
+    server.use(refreshes(), standings({}));
+    const { store, client } = renderUnder(<Leave pressedBy={FIRST} />, signedInAsFirst());
+    const ended = vi.spyOn(deviceLockOf(client), "endLocalSession");
+    switchInAnotherTab(SECOND);
+    await waitFor(() => expect(store.accessToken()).toBe(`access-${SECOND}`));
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await wait();
+    expect(storedSession()).toEqual([SECOND, `refresh-${SECOND}`]);
+    expect(store.accessToken()).toBe(`access-${SECOND}`);
+    expect(ended).not.toHaveBeenCalled();
+    snackbarSaysNothing();
+    // That account's own sign-out goes its ordinary way, not the deletion's.
+    signOutInAnotherTab();
+    await wait();
+    expect(replace).not.toHaveBeenCalled();
+    snackbarSaysNothing();
+  });
+
+  it("signoutconfirm_md_79_one_signed_in_while_the_first_session_ends_keeps_its_own", async () => {
+    server.use(refreshes(), standings({}));
+    const { client } = renderUnder(<Leave pressedBy={FIRST} />, signedInAsFirst());
+    let hears = () => {};
+    vi.spyOn(deviceLockOf(client), "endLocalSession").mockImplementation(async (_account, clearTokens) => {
+      hears = writeFromAnotherTab(SECOND);
+      clearTokens();
+      return "kept";
+    });
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await wait();
+    expect(storedSession()).toEqual([SECOND, `refresh-${SECOND}`]);
+    hears();
+    await wait();
+    snackbarSaysNothing();
+    signOutInAnotherTab();
+    await wait();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("signoutconfirm_md_79_a_band_s_refused_cancel_is_not_sent_again_as_it", async () => {
+    const { sentAs, handler } = refusedOnce("CancelAccountDeletion", SECOND);
+    server.use(refreshes(), handler, standings({ [FIRST]: () => grace(6), [SECOND]: () => grace(3) }));
+    const { store } = renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />, signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(store.accessToken()).toBe(`access-${SECOND}`));
+    await wait();
+    expect(sentAs).toEqual([FIRST]);
+    expect(screen.getByTestId("feed.deletionBand.line")).toHaveTextContent("Your account is deleted in 3 days.");
+    expect(screen.queryByTestId("feed.deletionBand.fault")).toBeNull();
+    snackbarSaysNothing();
+  });
+
+  it("signoutconfirm_md_77_a_band_s_cancel_pressed_before_the_tab_hears_sends_nothing", async () => {
+    const { sentAs, handler } = refusedOnce("CancelAccountDeletion", FIRST);
+    server.use(refreshes(), handler, standings({ [FIRST]: () => grace(6), [SECOND]: () => grace(3) }));
+    renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />, signedInAsFirst());
+    const cancel = await screen.findByTestId("feed.deletionBand.cancel");
+    writeFromAnotherTab(SECOND);
+    fireEvent.click(cancel);
+    await wait();
+    expect(sentAs).toEqual([]);
+    snackbarSaysNothing();
+  });
+
+  it("the_first_account_s_cancel_answered_there_leaves_its_own_read_standing", async () => {
+    const cancel = heldAct("CancelAccountDeletion");
+    let answers = () => {};
+    const asked = vi.fn();
+    server.use(
+      refreshes(),
+      cancel.handler,
+      standings({
+        [FIRST]: () => grace(6),
+        [SECOND]: async () => {
+          asked();
+          await new Promise<void>((resolve) => {
+            answers = resolve;
+          });
+          return grace(3);
+        },
+      }),
+    );
+    renderUnder(<CograBand deletionBandNode={{ path: "feed.deletionBand" }} />, signedInAsFirst());
+    fireEvent.click(await screen.findByTestId("feed.deletionBand.cancel"));
+    await waitFor(() => expect(cancel.sentAs).toEqual([FIRST]));
+    switchInAnotherTab(SECOND);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await cancel.answers(DONE.CancelAccountDeletion);
+    snackbarSaysNothing();
+    answers();
+    expect(await screen.findByTestId("feed.deletionBand.line")).toHaveTextContent("Your account is deleted in 3 days.");
   });
 });
