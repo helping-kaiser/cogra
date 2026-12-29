@@ -355,12 +355,13 @@ describe.each(PAGES)("%s, pressed with a token that says whose it is", (_name, p
     }
     const { store } = await open({ ...page, draw: () => <Redrawn /> });
     // The second account signs in here, and its standing is read.
-    run(() => store.save(session(SECOND)));
+    const second = session(SECOND);
+    run(() => store.save(second));
     await settled();
     // The first is stored again, unheard: the page finds it, the shell does not.
     writeFromAnotherTab(FIRST);
     fireEvent.click(screen.getByTestId("draws-again"));
-    expect(store.accessToken()).toBe(tokenOf(SECOND));
+    expect(store.accessToken()).toBe(second.accessToken);
     fireEvent.click(screen.getByTestId(page.commit));
     await settled();
     expect(sentAs).toEqual([]);
