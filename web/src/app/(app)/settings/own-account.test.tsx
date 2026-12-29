@@ -9,7 +9,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RestoreForm } from "@/app/(app)/restore/restore-form";
 import { AccountFrozen } from "@/app/account-frozen";
@@ -23,8 +23,8 @@ import type { HeldLock, IdentityStore, LockedRecord } from "@/lib/identity/store
 import { licenseName, type License } from "@/lib/license";
 import { guardOf } from "@/lib/session/browser-guard";
 import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
-import { setAccountFilterLevel } from "@/lib/settings/sensitive-content";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -156,6 +156,13 @@ const server = startMswServer(
   answered("RevokeOtherSessions", () => ({
     revokeOtherSessions: { __typename: "RevokeSessionsPayload", revokedCount: 1, userErrors: [] },
   })),
+  answered("SetPreferences", () => ({
+    setPreferences: {
+      __typename: "SetPreferencesPayload",
+      preferences: { __typename: "UserPreferences", contentFilteringSeverityLevel: 0, defaultLicense: null },
+      userErrors: [],
+    },
+  })),
 );
 
 const kept = {
@@ -247,28 +254,34 @@ function signedIn() {
   return tokens;
 }
 
-function Settings({ store }: { store: IdentityStore }) {
-  return <SettingsView {...kept} store={store} deviceLock={useEngine(store)} />;
+type Extra = {
+  erase?: () => Promise<void>;
+  leave?: (url: string) => void;
+  forgetKept?: (account: string) => Promise<void>;
+};
+
+function Settings({ store, ...extra }: { store: IdentityStore } & Extra) {
+  return <SettingsView {...kept} {...extra} store={store} deviceLock={useEngine(store)} />;
 }
 
 function TickedRestore({ store }: { store: IdentityStore }) {
   return <RestoreForm store={store} deviceLock={useEngine(store)} />;
 }
 
-function renderSettings(slots: Record<string, Slot>) {
+function renderSettings(slots: Record<string, Slot>, extra: Extra = {}) {
   const tokens = signedIn();
   const browser = browserOf(tokens, slots);
-  renderWithProviders(
+  const { unmount } = renderWithProviders(
     <AccountDeletionProvider>
-      <Settings store={browser.store} />
+      <Settings store={browser.store} {...extra} />
     </AccountDeletionProvider>,
     { store: tokens },
   );
-  return { tokens, ...browser };
+  return { tokens, unmount, ...browser };
 }
 
-async function openSettings(slots: Record<string, Slot> = { [A]: {}, [B]: {} }) {
-  const browser = renderSettings(slots);
+async function openSettings(slots: Record<string, Slot> = { [A]: {}, [B]: {} }, extra?: Extra) {
+  const browser = renderSettings(slots, extra);
   await waitFor(() => expect(screen.getByTestId("settings.credentials.email.value")).toHaveTextContent(`${A}@`));
   await settle();
   return browser;
@@ -715,6 +728,15 @@ describe("only the default license's latest press lays its result", () => {
     expect(screen.queryByTestId("settings-license-retry")).toBeNull();
   });
 
+  it("the second failing before the first was taken reads what the first saved, its own line standing", async () => {
+    const [first, second] = await twice();
+    await second("lost");
+    expect(reads()).toBe("Public domain");
+    await first("taken");
+    expect(reads()).toBe(licenseName(LOGGED));
+    expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+
   it("the second failing puts back what the first saved", async () => {
     const [first, second] = await twice();
     await first("taken");
@@ -729,5 +751,208 @@ describe("only the default license's latest press lays its result", () => {
     await second("lost");
     expect(reads()).toBe("Public domain");
     expect(screen.getByTestId("settings-license-retry")).toBeInTheDocument();
+  });
+});
+
+// ---- a save over a default the page never read ---------------------------------------------
+
+describe("a license pressed before the account's own default is read is not saved", () => {
+  const unread = () => server.use(gqlLink.query("SettingsAccount", () => new Promise<never>(() => {})));
+  const pressDone = async () => {
+    click("settings.writing.license");
+    click("settings.licenseSheet.foot.done");
+    await settle();
+  };
+
+  it("on a page whose read is still out", async () => {
+    unread();
+    renderSettings({ [A]: {}, [B]: {} });
+    await settle();
+    await pressDone();
+    expect(sent).toEqual([]);
+  });
+
+  it("after a change of account, while the next one's read is out", async () => {
+    await openSettings();
+    unread();
+    switchInAnotherTab(B);
+    await pressDone();
+    expect(sent).toEqual([]);
+  });
+});
+
+// ---- presses before this device has answered ------------------------------------------------
+
+describe("a press before this browser's own answers", () => {
+  /** B signed in with a key nobody backed up, its forget choice unread until `answer`. */
+  async function unreadChoice(extra?: Extra) {
+    const browser = await openSettings({ [A]: {}, [B]: { key: true, forget: false } }, extra);
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    browser.store.isEphemeral.mockImplementation(async () => {
+      await read;
+      return browser.own[B].isEphemeral();
+    });
+    switchInAnotherTab(B);
+    await settle();
+    return {
+      ...browser,
+      answer: async () => {
+        await act(async () => answer());
+        await settle();
+      },
+    };
+  }
+
+  it("the forget switch, then Sign out: the choice holds, and the only copy is asked for", async () => {
+    const browser = await unreadChoice();
+    click("settings.leaving.forget");
+    click("settings.leaving.leave");
+    await browser.answer();
+    expect(await browser.own[B].isEphemeral()).toBe(true);
+    expect(await screen.findByText("Sign out without a backup?")).toBeInTheDocument();
+    expect(operations()).not.toContain("RevokeSession");
+    expect(browser.tokens.activeAccountId()).toBe(B);
+  });
+
+  it("the forget switch, then the page left: the choice holds", async () => {
+    const browser = await unreadChoice();
+    click("settings.leaving.forget");
+    browser.unmount();
+    await browser.answer();
+    expect(await browser.own[B].isEphemeral()).toBe(true);
+  });
+
+  it("the forget switch twice: both presses land, in their order", async () => {
+    const browser = await unreadChoice();
+    click("settings.leaving.forget");
+    click("settings.leaving.forget");
+    await browser.answer();
+    expect(browser.store.setEphemeral.mock.calls).toEqual([[true], [false]]);
+    expect(screen.getByTestId("settings.leaving.forget")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("the forget switch, then Erase everything: the choice is written before the erase, never behind it", async () => {
+    const ran: string[] = [];
+    const erase = vi.fn(async () => {
+      ran.push("erase");
+    });
+    const browser = await unreadChoice({ erase, leave: vi.fn() });
+    browser.store.setEphemeral.mockImplementation(async () => {
+      ran.push("choice");
+    });
+    click("settings.leaving.forget");
+    click("settings.clearing.erase");
+    click("settings.dialog.erase");
+    await settle();
+    await browser.answer();
+    await waitFor(() => expect(erase).toHaveBeenCalled());
+    expect(ran).toEqual(["choice", "erase"]);
+  });
+
+  it.each([
+    ["Sign out", false],
+    ["the forget switch, then Sign out", true],
+  ])("%s: a browser that never answers does not keep the reader signed in", async (_name, early) => {
+    const browser = await unreadChoice();
+    if (early) click("settings.leaving.forget");
+    click("settings.leaving.leave");
+    await settle();
+    expect(sent).toEqual([]);
+    await waitFor(() => expect(browser.tokens.activeAccountId()).toBeNull(), { timeout: 5_000 });
+    expect(sent).toEqual([["RevokeSession", B]]);
+    expect(browser.store.purgeIfEphemeral).not.toHaveBeenCalled();
+  }, 10_000);
+
+  it("Sign out: a session ended meanwhile is not read as a browser without the key", async () => {
+    const forgetKept = vi.fn(async () => {});
+    const browser = await openSettings({ [A]: {}, [B]: { key: true, forget: true } }, { forgetKept });
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    browser.store.actorKey.mockImplementation(async () => {
+      await read;
+      return browser.tokens.activeAccountId() === null ? null : browser.own[B].actorKey();
+    });
+    switchInAnotherTab(B);
+    await settle();
+    click("settings.leaving.leave");
+    signOutInAnotherTab();
+    await act(async () => answer());
+    await settle();
+    expect(forgetKept).not.toHaveBeenCalled();
+    expect(kept.drafts.clear).not.toHaveBeenCalled();
+    expect(operations()).not.toContain("RevokeSession");
+  });
+});
+
+// ---- a session that cannot be settled ---------------------------------------------------------
+
+describe("a refresh that throws is a press that did not go through", () => {
+  // A browser with its site data blocked may refuse the lock a refresh runs under.
+  const refuseLocks = () =>
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { request: () => Promise.reject(new DOMException("no", "SecurityError")) },
+    });
+  const allowLocks = () => Reflect.deleteProperty(navigator, "locks");
+  afterEach(allowLocks);
+
+  /** An access token whose lifetime is over as soon as it is kept. */
+  const spent = () => {
+    const claims = { sub: A, iat: 0, exp: 30.001 };
+    return `e30.${btoa(JSON.stringify(claims)).replaceAll("=", "")}.x`;
+  };
+
+  it.each([
+    [
+      "Sign out everywhere else",
+      "RevokeOtherSessions",
+      () => click("settings.sessions.elsewhere"),
+      "settings-elsewhere-retry",
+    ],
+    [
+      "Revoke",
+      "RevokeSession",
+      () => fireEvent.click(secondSession().getByTestId("settings.sessions.session.revoke")),
+      `settings-session-${A}-phone-retry`,
+    ],
+    [
+      "Default license",
+      "SetPreferences",
+      () => {
+        click("settings.writing.license");
+        fireEvent.click(
+          screen.getByTestId(byNode("settings.licenseSheet.credit.tier", "2")).querySelector("input") as HTMLInputElement,
+        );
+        click("settings.licenseSheet.foot.done");
+      },
+      "settings-license-retry",
+    ],
+    [
+      "Always show",
+      "SetPreferences",
+      () => {
+        click("settings.sensitive.unveil");
+        click("settings.dialog.unveil");
+      },
+      "settings-unveil-retry",
+    ],
+  ])("%s: its line and Retry stand, nothing is left waiting, and Retry sends", async (_name, operation, press, retry) => {
+    const { tokens } = await openSettings();
+    act(() => tokens.save({ accessToken: spent(), refreshToken: `refresh-${A}`, accountId: A }));
+    await settle();
+    refuseLocks();
+    press();
+    expect(await screen.findByTestId(retry)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    expect(screen.getByTestId("settings.writing.license.value")).toHaveTextContent("Public domain");
+    expect(accountFilterLevel()).toBeNull();
+    allowLocks();
+    click(retry);
+    await waitFor(() => expect(sent).toEqual([[operation, A]]));
   });
 });
