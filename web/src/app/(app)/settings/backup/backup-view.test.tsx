@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 // Whether the account has a backup, which every screen here reads: it has one unless a test says otherwise.
 const accountWith = (backup: "none" | "one") =>
-  gqlLink.query("SettingsAccount", () => HttpResponse.json(settingsAccountOf(backup)));
+  gqlLink.query("SettingsAccount", () => HttpResponse.json(settingsAccountOf(backup, "acct-1")));
 const server = startMswServer(accountWith("one"));
 
 const CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEEE";

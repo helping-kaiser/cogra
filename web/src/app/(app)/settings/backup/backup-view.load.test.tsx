@@ -77,9 +77,13 @@ function held() {
   return { answer: () => answer, release: (as: Answer) => release(as) };
 }
 
-function openPage({ keyOnDevice = false, seed = null as Uint8Array | null } = {}) {
+function signedIn(account: string) {
   const store = createTokenStore();
-  store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
+  store.save({ accessToken: `access-${account}`, refreshToken: `refresh-${account}`, accountId: account });
+  return store;
+}
+
+function openPage({ keyOnDevice = false, seed = null as Uint8Array | null, store = signedIn(A) } = {}) {
   return renderWithProviders(<BackupView store={fakeIdentityStore({ keyOnDevice, seed })} />, { store });
 }
 
@@ -252,7 +256,7 @@ describe("the screen the answer opens, on a browser without the key", () => {
 
 describe("the read belongs to the account it was sent for", () => {
   it.each(["one", "none", "failed"] as const)(
-    "%s, answered after another tab changed the account and before this one heard, draws nothing",
+    "%s, answered after another tab changed the account and before this one heard, draws no screen",
     async (late) => {
       const read = held();
       answers[A] = read.answer;
@@ -263,7 +267,7 @@ describe("the read belongs to the account it was sent for", () => {
       read.release(late);
       await delivered();
       noScreenStands();
-      expect(screen.queryByTestId("settingsBackup.fault")).toBeNull();
+      expect(screen.getByTestId("settingsBackup.fault")).toBeInTheDocument();
       hear();
       await theMakeACodeScreen();
       expect(reads).toEqual([A, B]);
@@ -309,5 +313,89 @@ describe("the read belongs to the account it was sent for", () => {
     hear();
     await theReplaceScreen();
     expect(reads).toEqual([A, B]);
+  });
+
+  /** A's answer lands while the store names B, and the store is back on A before this tab hears of either. */
+  async function answeredInTheGap(read: ReturnType<typeof held>) {
+    const hearB = writeFromAnotherTab(B);
+    read.release("one");
+    await delivered();
+    const hearA = writeFromAnotherTab(A);
+    hearB();
+    hearA();
+  }
+
+  it.each([
+    ["the replace screen", "one", false, theReplaceScreen],
+    ["the make-a-code screen", "none", false, theMakeACodeScreen],
+    ["the standing notice", "none", true, theStandingNotice],
+  ] as const)("an answer dropped while the account went and came back leaves the fault, whose Retry can end in %s", async (_, answer, lost, stands) => {
+    if (lost) loseTheLock(A);
+    const read = held();
+    answers[A] = read.answer;
+    openPage();
+    await waitFor(() => expect(reads).toEqual([A]));
+    await answeredInTheGap(read);
+    const retry = await screen.findByTestId("settingsBackup.fault.retry");
+    noScreenStands();
+    answers[A] = () => answer;
+    fireEvent.click(retry);
+    await stands();
+    expect(reads).toEqual([A, A]);
+  });
+
+  it("a Retry whose answer is dropped the same way can be pressed again", async () => {
+    answers[A] = () => "failed";
+    openPage();
+    const read = held();
+    const retry = await screen.findByTestId("settingsBackup.fault.retry");
+    answers[A] = read.answer;
+    fireEvent.click(retry);
+    await waitFor(() => expect(reads).toEqual([A, A]));
+    await answeredInTheGap(read);
+    answers[A] = () => "one";
+    fireEvent.click(await screen.findByTestId("settingsBackup.fault.retry"));
+    await theReplaceScreen();
+    expect(reads).toEqual([A, A, A]);
+  });
+
+  // This tab still holds B's token when the page opens as A, so B is who answers.
+  it("another account's answer is never drawn, and stands as the fault", async () => {
+    const store = signedIn(B);
+    const hear = writeFromAnotherTab(A);
+    answers[B] = () => "one";
+    answers[A] = () => "none";
+    openPage({ store });
+    const retry = await screen.findByTestId("settingsBackup.fault.retry");
+    expect(reads).toEqual([B]);
+    noScreenStands();
+    hear();
+    fireEvent.click(retry);
+    await theMakeACodeScreen();
+    expect(reads).toEqual([B, A]);
+  });
+
+  it("another account's lost lock never ends this one", async () => {
+    loseTheLock(B);
+    answers[A] = () => "none";
+    openPage();
+    await theMakeACodeScreen();
+    writeFromAnotherTab(B);
+    // Opening the help draws the page again while the store names B.
+    fireEvent.click(screen.getByRole("button", { name: "Your key" }));
+    expect(screen.getByTestId("help-dialog")).toHaveAttribute("open");
+    await theMakeACodeScreen();
+    expect(screen.queryByText("This account can't sign anymore")).toBeNull();
+  });
+
+  it("this account's lost lock stands while the store names another", async () => {
+    loseTheLock(A);
+    answers[A] = () => "none";
+    openPage();
+    await theStandingNotice();
+    writeFromAnotherTab(B);
+    // The notice holds no control: a third account's notice draws the page again.
+    act(() => loseTheLock("acct-c"));
+    await theStandingNotice();
   });
 });

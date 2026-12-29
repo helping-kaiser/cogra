@@ -45,7 +45,7 @@ export function backupAnswers(backup: "none" | "one" | "failed") {
 export const BACKUP_MADE_AT = "2026-08-12T10:00:00Z";
 
 /** Settings' one read of the account (`SettingsAccount`), with a backup or without one. */
-export function settingsAccountOf(backup: "none" | "one", account = "u-viewer") {
+export function settingsAccountOf(backup: "none" | "one", account: string) {
   return {
     data: {
       me: {
