@@ -1,6 +1,7 @@
 #!/bin/bash
 # deploy.sh [--no-backup] HASH                 deploy the images built at HASH
 # deploy.sh --rollback-to HASH [--restore SNAPSHOT]
+# deploy.sh --rollback-to HASH --start-other-commit
 #
 # (deployment.md "Deploy", "Rollback".) For the instance this copy belongs
 # to (/usr/local/libexec/cogra/<instance>/). The images must already be loaded
@@ -22,7 +23,10 @@
 # pre-deploy pair (--restore), never a down-migration. That form restores
 # and ends there, with the instance stopped and no image switched: the
 # operator checks what happened since the snapshot, then starts HASH with
-# the same command without --restore, which restore.sh prints.
+# the same command without --restore, which restore.sh prints. That start
+# takes the commit the restore named and no other, unless
+# --start-other-commit says so (a disaster restore of an older pair onto
+# other images); one cut off before its end is not started at all.
 # The release-registry row is published by hand after a deploy, once the
 # new web build serves (deployment.md "Release publish").
 set -euo pipefail
@@ -30,24 +34,59 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 lock_instance
 
-usage() { die "usage: deploy.sh [--no-backup] HASH | deploy.sh --rollback-to HASH [--restore SNAPSHOT]"; }
+usage() { die "usage: deploy.sh [--no-backup] HASH | deploy.sh --rollback-to HASH [--restore SNAPSHOT | --start-other-commit]"; }
 rollback=no
 no_backup=no
 restore_snapshot=
+other_commit=no
 hash=
 while [ $# -gt 0 ]; do
   case $1 in
     --no-backup) no_backup=yes; shift ;;
     --rollback-to) rollback=yes; hash=${2:-}; shift 2 || usage ;;
     --restore) restore_snapshot=${2:?--restore needs a snapshot id}; shift 2 ;;
+    --start-other-commit) other_commit=yes; shift ;;
     -*) usage ;;
     *) [ -z "$hash" ] || usage; hash=$1; shift ;;
   esac
 done
-[ -n "$hash" ] || usage
+case $hash in ''|-*) usage ;; esac
 if [ -n "$restore_snapshot" ] && [ "$rollback" = no ]; then usage; fi
+if [ "$other_commit" = yes ] && { [ "$rollback" = no ] || [ -n "$restore_snapshot" ]; }; then usage; fi
 if [ "$rollback" = no ] && instance_held; then
   die "$COGRA_INSTANCE was restored and waits for its check: start it first with deploy.sh --rollback-to <commit>, the line the restore printed, then deploy. No such line, because the restore was cut off: run the same restore again (deployment.md \"Rollback\")"
+fi
+# The start after a restore: on the commit the restore named, and only once
+# it reached its end. A newer commit would migrate the restored data
+# forward, past the images the restore named.
+held_start=no
+if instance_held && [ -z "$restore_snapshot" ]; then
+  held_start=yes
+  record=$(hold_record)
+  named=$(hold_value commit)
+  from=$(hold_value snapshot)
+  case $(hold_value finished) in
+    no)
+      die "the restore of $from was cut off before its end: the database is the snapshot's, the media may not be yet. No commit starts it, --start-other-commit or not. Run it again to its end: sudo $COGRA_LIB/restore.sh production $from --overwrite-production${named:+ $named}" ;;
+    yes)
+      if [ -z "$named" ]; then
+        why="the restore of $from named no commit, because no images were deployed here"
+      elif [ "${hash:0:12}" != "$named" ]; then
+        why="the restore of $from named $named for the start, not $hash (sudo $COGRA_LIB/deploy.sh --rollback-to $named)"
+      else
+        why=
+      fi ;;
+    *)
+      why="$COGRA_INSTANCE is held after a restore, and $HOLD does not say on which commit it starts or whether the restore reached its end: go by the restore's own last line, and without one run the restore again" ;;
+  esac
+  if [ -n "$why" ]; then
+    [ "$other_commit" = yes ] \
+      || die "$why. Nothing was started. To start on $hash all the same, add --start-other-commit: you then answer for $hash fitting the restored data. It applies its own migrations to it, and only another restore undoes that"
+    log "WARNING: $why."
+    log "WARNING: starting on $hash all the same, as --start-other-commit says. Its migrations are applied to the restored data, and only another restore undoes that."
+  fi
+elif [ "$other_commit" = yes ]; then
+  die "$COGRA_INSTANCE waits for no start after a restore: --start-other-commit has nothing to override. Leave it out"
 fi
 mkdir -p "$COGRA_STATE"
 total_start=$SECONDS
@@ -128,6 +167,22 @@ if [ -z "$restore_snapshot" ]; then
     die "the database has $applied migrations applied and $hash carries $expected: rolling back across a migration needs --restore <pre-deploy snapshot> (see $COGRA_STATE/deploys.log)"
   fi
 fi
+# The count passes images of another line of development, which carry as
+# many migrations but not all of the database's; the API would refuse to
+# start on it, with the hold already gone. So a start after a restore
+# compares the migrations themselves.
+if [ "$held_start" = yes ]; then
+  # shellcheck disable=SC2016
+  have=$(podman run --rm --pull=never "${HELPER[@]}" --network none --entrypoint /bin/sh "localhost/cogra-api:$hash" \
+    -c 'cd /usr/share/cogra/migrations && ls' | sed -n 's/^\([0-9]*\)_.*\.sql$/\1/p' | sort) \
+    || die "cannot list the migrations localhost/cogra-api:$hash carries"
+  # shellcheck disable=SC2016
+  want=$(podman exec "$(ctr postgres)" sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT version FROM _sqlx_migrations"' | sort) \
+    || die "cannot read _sqlx_migrations from $(ctr postgres)"
+  unknown=$(comm -13 <(printf '%s\n' "$have") <(printf '%s\n' "$want"))
+  [ -z "$unknown" ] || die "the restored database has migrations $hash does not carry (${unknown//$'\n'/, }): its API would refuse to start. Nothing was started; start images that carry them"
+fi
 
 # From the stop on (armed before it, so a stop that fails part way is
 # covered) a failure leaves the instance stopped. Before the switch of
@@ -135,14 +190,20 @@ fi
 # a restore names itself what it left; after the switch, the way back is a
 # rollback, printed in full.
 switched=no
+api_up=no
 snapshot=
 on_exit() {
   local rc=$?
   [ "$rc" -eq 0 ] && return
   if [ -n "$restore_snapshot" ]; then
     log "the rollback to $hash did not finish and nothing was switched to it; restore.sh says above what it left and what to do"
-  elif instance_held; then
-    log "the start on $hash failed; $COGRA_INSTANCE stays stopped on its restored data: fix the cause and run the same command again"
+  elif [ "$held_start" = yes ] && [ "$api_up" = no ]; then
+    # Held again with the record it had, so no other commit starts it
+    # unasked, at a reboot or by hand.
+    hold_instance "$record" || log "ERROR: $COGRA_INSTANCE could not be held again: see systemctl status $(unit api)"
+    log "the start on $hash failed; $COGRA_INSTANCE is stopped and held on its restored data: fix the cause and run the same command again"
+  elif [ "$held_start" = yes ]; then
+    log "$hash runs on the restored data of $COGRA_INSTANCE, but its start did not finish: fix the cause, then $COGRA_LIB/deploy.sh --rollback-to $hash"
   elif [ "$switched" = no ]; then
     log "the deploy failed before the switch to $hash: starting $COGRA_INSTANCE again on its previous images"
     systemctl start "$(unit api)" "$(unit ranker)" "$(unit web)" "$(unit proxy)" \
@@ -190,6 +251,7 @@ if instance_held; then release_instance; fi
 # Notify=healthy: the start returns once the API is healthy, migrations
 # included.
 timed "api start (migrations)" systemctl start "$(unit api)"
+api_up=yes
 applied=$(migrations_applied) || die "cannot read _sqlx_migrations after the API's start"
 log "migrations: image carries $expected, database has $applied applied"
 [ "$applied" -eq "$expected" ] || die "the database has $applied migrations applied, the image carries $expected"

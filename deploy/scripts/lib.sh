@@ -65,8 +65,30 @@ deployed_image() { printf 'localhost/cogra-%s:deployed-%s' "$1" "$COGRA_INSTANCE
 # at every boot (the host reboots by itself after an OS update), and
 # starting the proxy starts web and API (Wants=). Masked, they cannot be
 # started by anything (systemctl(1), "mask"); --now stops what runs.
-hold_instance() { systemctl mask --now "$(unit web)" "$(unit ranker)" "$(unit api)"; }
-release_instance() { systemctl unmask "$(unit api)" "$(unit ranker)" "$(unit web)"; }
+#
+# HOLD is the hold's record: which commit the restore named for the start,
+# from which snapshot, and whether it reached its end (finished=yes|no).
+# A file beside deploys.log: it lies on the filesystem of the data it
+# speaks of. It is replaced whole (written aside, then renamed) and is on
+# the disk before the units are masked, so every hold a restore sets has
+# one. Read, never sourced.
+HOLD=$COGRA_STATE/restore-hold
+put_hold() {
+  if [ -z "$1" ]; then
+    rm -f "$HOLD"
+  else
+    printf '%s\n' "$1" >"$HOLD.new" && sync "$HOLD.new" && mv -f "$HOLD.new" "$HOLD" && sync "$COGRA_STATE"
+  fi
+}
+hold_record() { cat "$HOLD" 2>/dev/null || true; }
+hold_value() { hold_record | sed -n "s/^$1=//p"; }
+#   hold_instance RECORD
+hold_instance() {
+  put_hold "$1" \
+    && systemctl mask --now "$(unit web)" "$(unit ranker)" "$(unit api)" \
+    && sync /etc/systemd/system
+}
+release_instance() { systemctl unmask "$(unit api)" "$(unit ranker)" "$(unit web)" && rm -f "$HOLD"; }
 instance_held() { [ "$(systemctl is-enabled "$(unit api)" 2>/dev/null || true)" = masked ]; }
 
 # What every helper container a script starts shares with the units: the

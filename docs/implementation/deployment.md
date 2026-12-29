@@ -877,7 +877,8 @@ this order:
    `<database>_restore_new`; a dump that does not load, or holds no
    applied migration, ends the restore here;
 4. mask the three units, so nothing but the operator's own command
-   starts them on the restored data; end whatever is still connected to
+   starts them on the restored data, and record the commit to start on
+   ([Starting it](#starting-a-restored-instance)); end whatever is still connected to
    the live database, naming it in the log, and exchange the two
    databases by renaming both in one transaction;
 5. mirror the snapshot's buckets into the stores;
@@ -888,8 +889,7 @@ A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
 restore came, whether the units are stopped, and how to start them
 again without the restore. A restore cut off at any point is repeated
-with the same command, and not started instead: the media may not be the
-snapshot's yet. The repeat first removes the side database the cut-off
+with the same command. The repeat first removes the side database the cut-off
 run loaded; the lock refuses it while that run's last statement still
 runs in the container.
 
@@ -925,12 +925,36 @@ echo "UPDATE auth_account_deletions SET cancelled_at = now() WHERE user_id = '<a
   sudo podman exec -i cogra-<i>-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
+### Starting a restored instance
+
 The restore's last line is the start:
 `deploy.sh --rollback-to <commit>`, without `--restore`. Until then the
 three units are masked, so neither a reboot nor a start of the proxy
-starts them, and `deploy.sh <commit>` refuses.
+starts them, and `deploy.sh <commit>` refuses. The hold's record,
+`<data root>/cogra/state/restore-hold`, names the commit, the snapshot
+and whether the restore reached its end. It is written before the units
+are masked and removed when they are released.
 
-**After the start**, once the deletions and removals are done again,
+- **Another commit is refused:** a newer one would migrate the restored
+  data forward, and only another restore undoes that.
+  `--start-other-commit` starts it all the same, for the disaster
+  restore of an older pair onto other images. The operator then answers
+  for that commit fitting the data.
+- **A restore cut off after the exchange is not started at all**, with
+  that word or without it: the media may not be the snapshot's yet. The
+  refusal prints the command that repeats the restore.
+- **Images that lack a migration of the restored database are refused**
+  before anything starts, with that word or without it.
+- **A hold whose record is missing** (set by scripts that wrote none, or
+  the file is lost) starts only with `--start-other-commit`. Whether its
+  restore reached its end cannot be known then: the operator goes by the
+  restore's own last line, and without one repeats the restore.
+- **A start whose API does not come up** is stopped and held again, with
+  the same record.
+
+### After the start
+
+Once the deletions and removals are done again,
 `restore.sh clean` drops the replaced database; it refuses while the
 instance is still held. Nothing else ever drops one: not a later
 restore, which keeps its own beside it, and not a timer. Until then it is
@@ -1128,7 +1152,7 @@ need no data filesystem.
 | `install.sh <i>` | renders the carried `deploy/` tree for one instance; never overwrites an instance's env file except `proxy.env` |
 | `secret.sh` | creates one podman secret, prompted or generated, without a trailing newline; `--generate-missing` the random ones |
 | `bootstrap.sh` | the one-time genesis bootstrap, before the API's first start |
-| `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target |
+| `deploy.sh` | deploy and rollback; `--no-backup` to deploy without a target, `--start-other-commit` to start a restored instance on a commit its restore did not name |
 | `download.sh` | puts a file up at `/downloads/<name>`, replaces it, or takes it down with `--remove` |
 | `backup.sh` | one backup pair; prints the snapshot id; `--init` once per repository |
 | `restore.sh` | the restore drill, and the production restore; `changes` lists what happened since the snapshot, `clean` drops the replaced database |

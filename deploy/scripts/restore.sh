@@ -20,7 +20,9 @@
 #             requests as soon as the API starts, so the operator
 #             checks first what happened since the snapshot. The last line
 #             says how to start it: on COMMIT's images (deploy.sh names it),
-#             without COMMIT on the deployed ones. The replaced database is
+#             without COMMIT on the deployed ones. deploy.sh takes no
+#             other commit unasked, and none until a restore cut off after
+#             the exchange was repeated to its end. The replaced database is
 #             kept beside the restored one: it alone knows what happened
 #             since the snapshot.
 # changes     lists that again, from every replaced database still there.
@@ -181,6 +183,16 @@ if [ "$mode" = clean ]; then
 fi
 
 if [ "$mode" = production ]; then
+  # The commit the instance is started on afterwards, as the last line
+  # prints it and the hold remembers it. Empty when none was given and
+  # nothing is deployed here.
+  commit=${4:-$(revision_of "$(deployed_image api)" || true)}
+  commit=${commit:0:12}
+  if ! [[ $commit =~ ^[0-9A-Za-z_][0-9A-Za-z_.-]*$ ]]; then
+    [ -z "${4:-}" ] || die "$4 is no commit: nothing was changed"
+    commit=
+  fi
+  hold_text() { printf 'commit=%s\nsnapshot=%s\nfinished=%s' "$commit" "$snapshot" "$1"; }
   # Everything the restore needs up, before anything is changed.
   for c in "$(ctr postgres)" "$(ctr media)" "$(ctr media-held)"; do
     [ "$(podman container inspect --format '{{.State.Running}}' "$c" 2>/dev/null)" = true ] \
@@ -213,9 +225,13 @@ to_mapped_root "$work"
 # replaced (the database is), finished.
 phase=checking
 # Held already: an earlier restore's data waits for the operator, so a
-# failure of this one leaves it held.
+# failure of this one leaves it held, with the earlier one's record.
 was_held=no
-if instance_held; then was_held=yes; fi
+earlier_hold=
+if instance_held; then
+  was_held=yes
+  earlier_hold=$(hold_record)
+fi
 production_failed() {
   local side=1
   # The server knows whether the exchange was committed; a psql that failed
@@ -237,7 +253,12 @@ production_failed() {
   fi
   drop_side || log "the side database could not be removed; the next restore removes it"
   if [ "$was_held" = yes ]; then
-    log "the database and media of $COGRA_INSTANCE are as the earlier restore left them; its api, web and ranker stay stopped until deploy.sh --rollback-to starts them"
+    if [ "$phase" = exchanging ]; then put_hold "$earlier_hold"; fi
+    if [ "$(hold_value finished)" = no ]; then
+      log "the database and media of $COGRA_INSTANCE are as an earlier restore left them, which was cut off before its end; its api, web and ranker stay stopped until a restore reaches its end"
+    else
+      log "the database and media of $COGRA_INSTANCE are as the earlier restore left them; its api, web and ranker stay stopped until deploy.sh --rollback-to starts them"
+    fi
     return
   fi
   if [ "$phase" = exchanging ]; then release_instance; fi
@@ -257,6 +278,13 @@ trap cleanup EXIT
 # Only this instance's snapshots: a repository may hold another instance's
 # (another restic host), and `latest` alone or a bare id would restore it
 # (restic, "Restoring from backup": `latest` takes --host to narrow it).
+if [ "$mode:$snapshot" = production:latest ]; then
+  # By its id from here on: the hold's record and the line that repeats a
+  # cut-off restore must name this one, whatever is backed up meanwhile.
+  snapshot=$(restic_run -- snapshots --json --host "$P" latest | jq -r '.[0].short_id // empty') \
+    || die "cannot read the latest snapshot"
+  [ -n "$snapshot" ] || die "$P has no snapshot"
+fi
 if [ "$snapshot" = latest ]; then
   select=(latest --host "$P")
 else
@@ -337,7 +365,7 @@ if [ "$mode" = production ]; then
   [ -n "$since" ] || die "the dump of $snapshot does not say when it was made"
 
   phase=exchanging
-  hold_instance
+  hold_instance "$(hold_text no)"
   # shellcheck disable=SC2317 # called through timed
   exchange() {
     # One transaction, so there is no moment with no live database, however
@@ -371,13 +399,17 @@ SQL
   timed "live bucket restore" mirror_bucket "$P-media" "$MEDIA_BUCKET" "$restored/media" push "$net" cogra-media
   timed "carried bucket restore" mirror_bucket "$P-media" "$MEDIA_CARRIED_BUCKET" "$restored/media" push "$net" cogra-media
   timed "held bucket restore" mirror_bucket "$P-held" "$MEDIA_HELD_BUCKET" "$restored/held" push "$net" cogra-media-held
+  put_hold "$(hold_text yes)" || die "cannot write $HOLD, which says that this restore reached its end"
   phase=finished
   log "$COGRA_INSTANCE restored from $snapshot in $((SECONDS - total_start)) s; its api, web and ranker stay stopped"
   changes || true
-  commit=${4:-$(revision_of "$(deployed_image api)" || true)}
   log "check first what happened since the snapshot, as listed above (again: sudo $COGRA_LIB/restore.sh changes). A deletion request that is due is carried out as soon as it starts (deployment.md \"Rollback\")"
   log "the replaced database is kept, beside the restored one: $(restore_databases | paste -sd, -)"
-  log "then start it: sudo $COGRA_LIB/deploy.sh --rollback-to ${commit:0:12}"
+  if [ -n "$commit" ]; then
+    log "then start it: sudo $COGRA_LIB/deploy.sh --rollback-to $commit"
+  else
+    log "then start it: no images are deployed here, so you name the commit: sudo $COGRA_LIB/deploy.sh --rollback-to <commit> --start-other-commit"
+  fi
   exit 0
 fi
 
