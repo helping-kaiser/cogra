@@ -9,7 +9,7 @@
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { renderHook } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signOutKeepingLocked } from "@/app/(app)/settings/sign-out-locked";
@@ -290,11 +290,13 @@ describe("controls: what one account's press does, and a change the store alread
 
   it("control: where another account is signed in, the press itself answers null", () => {
     const { store, client } = tab();
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        SessionProvider,
-        { store, children: createElement(ApolloProvider, { client, children: createElement(AuthRuntimeProvider, null, children) }) },
-      );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <SessionProvider store={store}>
+        <ApolloProvider client={client}>
+          <AuthRuntimeProvider>{children}</AuthRuntimeProvider>
+        </ApolloProvider>
+      </SessionProvider>
+    );
     const { result } = renderHook(
       () => ({ row: useActPress(), dialog: useActSurface(true, { close: () => {} }) }),
       { wrapper },
