@@ -325,7 +325,7 @@ own backups.
 | `media-api-key`, `media-api-secret` | api (`MEDIA_ACCESS_KEY_ID`, `MEDIA_SECRET_ACCESS_KEY`), the backup | Imported into the live store by its init: read and write on the live and carried buckets, never owner. The id is `GK` and 24 hex characters, the secret 64 |
 | `held-rpc-secret`, `held-admin-token` | cogra-media-held (files), its init | The held store's own |
 | `held-api-key`, `held-api-secret` | api (`MEDIA_HELD_ACCESS_KEY_ID`, `MEDIA_HELD_SECRET_ACCESS_KEY`), the backup | Imported into the held store: read and write on the held bucket |
-| `session-signing-seed` | api (`SESSION_SIGNING_SEED`) | 32 bytes of hex. Rotating it signs every session out ([auth.md](auth.md#tokens)) |
+| `session-signing-seed` | api (`SESSION_SIGNING_SEED`) | 32 bytes of hex. A new seed ends no session: the access tokens already issued stop verifying (they live 15 minutes) and each client refreshes ([auth.md](auth.md#tokens)). It restarts the rate limits counted by a mail or network address ([auth.md](auth.md#per-endpoint-rate-limits)) |
 | `smtp-url` | api (`SMTP_URL`) | The mail provider's credential; it names the server by host name, not by an IPv6 literal. Where the hosting provider blocks outgoing ports 25 and 465, it submits on 587 with STARTTLS required: `smtp://<user>:<password>@<host>:587?tls=required` |
 | `genesis-password` | bootstrap, once | Afterwards an ordinary account password |
 | `restic-password` | the backup pair, the restore | Mounted as a file in the restic container; without it every backup is unreadable |
@@ -367,8 +367,8 @@ a typed value holding a carriage return is refused.
 `restic-password`, whose old value Postgres or the backup repository
 still holds, and `genesis-password` once the instance is bootstrapped
 (the genesis account's password then lives in the database and changes
-in the app); it asks before a new `session-signing-seed` signs
-everyone out.
+in the app); it asks before a new `session-signing-seed`, which
+restarts the address-counted rate limits and signs nobody out.
 
 The production values that differ from development, beside the
 origins and endpoints:
