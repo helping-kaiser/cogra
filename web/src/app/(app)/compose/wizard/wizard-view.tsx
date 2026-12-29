@@ -504,9 +504,12 @@ export function ComposeWizard({
   // seeds the fresh wizard only: a draft taken up keeps the license it was
   // written under, and a failed read leaves public domain standing. A read that
   // was never SENT, the tab's refresh having got no answer, is asked once more,
-  // which costs one more refresh. One that was sent is not: its late answer
-  // could change the license under a press.
-  const adoptedDraft = useRef(false);
+  // which costs one more refresh. One that was sent is not.
+  //
+  // `licenseStands`: no answer may change the license any more. A draft was
+  // taken up, the reader pressed Done on the license sheet (public domain is a
+  // choice too), or Sign and publish was pressed on what the seal showed.
+  const licenseStands = useRef(false);
   useEffect(() => {
     let cancelled = false;
     const ask = () => ownGuard.run(() => fetchDefaultLicense(client));
@@ -518,7 +521,7 @@ export function ComposeWizard({
         if (cancelled || outcome.kind !== "success" || outcome.value === null) return;
         const seed = outcome.value;
         setState((current) =>
-          adoptedDraft.current || !isPublicDomain(current.license)
+          licenseStands.current || !isPublicDomain(current.license)
             ? current
             : { ...current, license: { attribution: seed.attribution, provenance: seed.provenance } },
         );
@@ -1200,7 +1203,7 @@ export function ComposeWizard({
   // begun at the seal.
   function adopt(draft: WizardState) {
     // A taken-up draft keeps the license it was written under.
-    adoptedDraft.current = true;
+    licenseStands.current = true;
     // THE CITATION CROSSES THE RESTORE. The author reached this screen by
     // asking to cite a node (D20), and the draft answers a different question —
     // what they were writing last week. Taking it up must not undo the gesture
@@ -1292,6 +1295,7 @@ export function ComposeWizard({
 
   const sign = () => {
     if (signing) return;
+    licenseStands.current = true;
     setFault(null);
     if (uploadsPending(state) > 0) setHeld(true);
     else void submit();
@@ -1549,6 +1553,7 @@ export function ComposeWizard({
           // CHANGING A FACT clears a refusal reading (SealSigning.md): the seal
           // shows its plain commit again until the next press.
           onLicense={(license) => {
+            licenseStands.current = true;
             setFault(null);
             dispatch({ type: "license", license });
           }}
