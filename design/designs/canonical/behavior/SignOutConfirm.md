@@ -79,5 +79,3 @@ WHEN the reader returns to a web tab or presses in it GIVEN the browser's active
 ALWAYS no press in a web tab acts for an account other than the one the tab shows (jakob 2026-12-29, answers 147, point 12)
 
 ALWAYS the following of the browser's active account reaches every form that stands open in a web tab: the reply, a comment's edit, the profile's edit and its picture, the settings forms (handle, password, email, default license, always show, the session list, What your feed shows), the recovery code and the restore, the writes on Invites, the report sheet and the delete choice (jakob 2026-12-29, answers 147, point 12)
-
-WHEN the reader returns to a web tab or presses in it GIVEN the browser was signed out in the meantime -> the tab answers as a session ended elsewhere answers (SignInExpired.md) AND an act already pressed stays with the account that pressed it (jakob 2026-12-29, answers 147, point 12)
