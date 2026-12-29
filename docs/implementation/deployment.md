@@ -878,9 +878,9 @@ this order:
    applied migration, ends the restore here;
 4. mask the three units, so nothing but the operator's own command
    starts them on the restored data, and record the commit to start on
-   ([Starting it](#starting-a-restored-instance)); end whatever is still connected to
-   the live database, naming it in the log, and exchange the two
-   databases by renaming both in one transaction;
+   ([Starting it](#starting-a-restored-instance)); end whatever is still
+   connected to the live database, naming it in the log, and exchange
+   the two databases by renaming both in one transaction;
 5. mirror the snapshot's buckets into the stores;
 6. list what happened since the snapshot, read from the replaced
    database, which is kept as `<database>_replaced_<time>`.
@@ -889,16 +889,18 @@ A failure before step 4's transaction commits leaves the live
 database and media as they were; the last lines say how far the
 restore came, whether the units are stopped, and how to start them
 again without the restore. A restore cut off at any point is repeated
-with the same command. The repeat first removes the side database the cut-off
-run loaded; the lock refuses it while that run's last statement still
-runs in the container.
+with the same command. The repeat first removes the side database the
+cut-off run loaded; the lock refuses it while that run's last statement
+still runs in the container.
 
 **Before the start.** The restored database does not know what happened
 after its snapshot, and the API carries out a due deletion request as
 soon as it starts. So the operator first goes through what
 happened since the snapshot. The restore lists it, by id, and
 `restore.sh changes` lists it again; a replaced database that cannot be
-read says so, and then the operator's own record is what there is:
+read says so, and then the operator's own record is what there is.
+
+What CoGra did, and what a holder cancelled:
 
 - an account put under a legal hold since gets its hold back before the
   start: under a hold no due request is carried out
@@ -908,6 +910,27 @@ read says so, and then the operator's own record is what there is:
 - an account CoGra deleted and a piece CoGra removed since are there
   again, and are deleted and removed again after the start, by the same
   commands as the first time.
+
+What holders did themselves. No command repeats any of it in their name:
+`account delete` and `content remove` mark what they take as removed by
+CoGra, so neither is used for it.
+
+- An account deleted at its holder's request since is there again, login
+  included. Where the list says that the restored database knows the
+  request, the API carries it out again as soon as it starts. Otherwise
+  nothing does until the holder asks again; an applicant's account, too,
+  is deleted again only by its holder.
+- A deletion request made or confirmed since is not carried out on the
+  date the list shows, which is the one its holder was given: the
+  restored database does not know it. The holder asks again, and the 7
+  days count from the new confirmation. A request it knows unconfirmed
+  can still be confirmed by the same mailed link while that is open.
+- Where the list says that the restored database does not know that the
+  posts and comments go too, the request is carried out without them.
+  Until then the holder can add them by opening the mailed link again.
+- A post or comment its author removed since is public again from the
+  start until its author removes it again. The same holds for an earlier
+  version removed by itself.
 
 The API's container is not there to run a command in while the instance
 is stopped, so the hold is set from a container of its own, from the
