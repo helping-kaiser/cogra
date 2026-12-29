@@ -126,7 +126,11 @@ sudo /usr/local/libexec/cogra/<i>/download.sh --remove app-debug.apk   # take do
 
 ```bash
 sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous>                          # no migration since
-sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous> --restore <snapshot>     # across a migration
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous> --restore <snapshot>     # across a migration: ends stopped
+# check what happened since the snapshot, as the restore lists it (deployment.md "Rollback"), then the line it printed:
+sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <previous>
+# delete and remove again what the list names, then drop the replaced database:
+sudo /usr/local/libexec/cogra/<i>/restore.sh clean
 ```
 
 The pre-deploy snapshot of every deploy is in

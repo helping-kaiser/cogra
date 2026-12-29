@@ -60,6 +60,15 @@ unit() { printf '%s-%s.service' "$P" "$1"; }
 ctr() { printf '%s-%s' "$P" "$1"; }
 deployed_image() { printf 'localhost/cogra-%s:deployed-%s' "$1" "$COGRA_INSTANCE"; }
 
+# A restored instance stays stopped until the operator has checked it and
+# starts it (deploy.sh). A stop alone does not keep it so: the units start
+# at every boot (the host reboots by itself after an OS update), and
+# starting the proxy starts web and API (Wants=). Masked, they cannot be
+# started by anything (systemctl(1), "mask"); --now stops what runs.
+hold_instance() { systemctl mask --now "$(unit web)" "$(unit ranker)" "$(unit api)"; }
+release_instance() { systemctl unmask "$(unit api)" "$(unit ranker)" "$(unit web)"; }
+instance_held() { [ "$(systemctl is-enabled "$(unit api)" 2>/dev/null || true)" = masked ]; }
+
 # What every helper container a script starts shares with the units: the
 # service account's subordinate range (SubUIDMap=/SubGIDMap=) and the
 # instance's slice, so neither the account boundary nor the resource
@@ -345,6 +354,20 @@ mirror_bucket() {
   if [ "$direction" = push ]; then from="/data/$bucket"; to="s:$bucket"; fi
   rclone_run "$prefix" "$network" "$alias" -v "$dir:/data:z" -- \
     sync --metadata --s3-no-check-bucket --quiet "$from" "$to"
+}
+
+# The databases a production restore made beside the live one and that are
+# still there (restore.sh), one a line with its size: what a cut-off one
+# loaded (_restore_new), and every database one replaced (_replaced_<time>).
+restore_databases() {
+  # shellcheck disable=SC2016
+  podman exec -i "$(ctr postgres)" sh -c 'exec psql -XqtA -F " " -v ON_ERROR_STOP=1 \
+    -v live="$POSTGRES_DB" -U "$POSTGRES_USER" -d postgres' <<'SQL'
+SELECT datname, pg_size_pretty(pg_database_size(datname))
+  FROM pg_database
+ WHERE starts_with(datname, :'live' || '_restore_') OR starts_with(datname, :'live' || '_replaced_')
+ ORDER BY datname;
+SQL
 }
 
 # The three system actors the genesis bootstrap creates (the same test the
