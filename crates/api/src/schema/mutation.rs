@@ -27,6 +27,7 @@ use rand::RngCore;
 use rand::rngs::OsRng;
 use uuid::Uuid;
 
+use super::fault_class::FaultClass;
 use super::refusal::{self, email_not_verified, not_found, rate_limited, unauthenticated};
 use super::types::{
     AccountDeletion, Application, AuthSession, Dimension, ErrorCode, InviteLink,
@@ -279,16 +280,22 @@ fn carry_refusal(
 }
 
 /// A server fault as a mutation answers it. The log line names the
-/// mutation by its schema name; the answer says nothing of the cause.
-fn internal(operation: &'static str, e: impl std::fmt::Display) -> UserError {
-    tracing::error!(operation, error = %e, "mutation internal fault");
+/// mutation by its schema name and the fault by its class, never by the
+/// error's own text ([`FaultClass`]); the answer says nothing of the cause.
+fn internal(operation: &'static str, e: impl FaultClass) -> UserError {
+    tracing::error!(operation, class = e.class(), "mutation internal fault");
     UserError::new(ErrorCode::Internal, "internal error")
 }
 
 /// [`internal`] for one entry of a mutation's input list: the log line
 /// also says which.
-fn internal_at(operation: &'static str, index: usize, e: impl std::fmt::Display) -> UserError {
-    tracing::error!(operation, index, error = %e, "mutation internal fault");
+fn internal_at(operation: &'static str, index: usize, e: impl FaultClass) -> UserError {
+    tracing::error!(
+        operation,
+        index,
+        class = e.class(),
+        "mutation internal fault"
+    );
     UserError::new(ErrorCode::Internal, "internal error")
 }
 
@@ -1148,7 +1155,7 @@ fn session_refusal(operation: &'static str, e: resumable::SessionError) -> UserE
         resumable::SessionError::Refused(e) => {
             UserError::at(ErrorCode::BadInput, e.to_string(), vec!["uploadId".into()])
         }
-        resumable::SessionError::Internal(e) => internal(operation, e),
+        e @ resumable::SessionError::Internal(_) => internal(operation, e),
     }
 }
 
@@ -1222,7 +1229,9 @@ impl PrepareContentPayload {
             ContentError::Prepare(e) => {
                 UserError::from_onboarding(operation, &OnboardingError::from(e), "")
             }
-            e @ (ContentError::Reaped | ContentError::Internal(_)) => internal(operation, e),
+            e @ (ContentError::Reaped | ContentError::Storage(_) | ContentError::Internal(_)) => {
+                internal(operation, e)
+            }
         }])
     }
 }
