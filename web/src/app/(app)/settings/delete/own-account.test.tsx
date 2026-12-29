@@ -21,6 +21,7 @@ import {
   settled,
   signedInAsFirst,
   storedSession,
+  type Answer,
   type DeletionAct,
 } from "@/test/deletion-press";
 import { fakeIdentityStore } from "@/test/identity";
@@ -197,8 +198,8 @@ describe.each(PAGES)("%s", (_name, page) => {
   });
 
   it.each([
-    ["done", () => DONE[page.operation]],
-    ["refused", () => "FORBIDDEN"],
+    ["done", (): Answer => DONE[page.operation]],
+    ["refused", (): Answer => "FORBIDDEN"],
   ] as const)("signoutconfirm_md_41_answered_%s_under_the_second_account_it_says_and_moves_nothing", async (_how, answer) => {
     const act = heldAct(page.operation);
     server.use(act.handler);

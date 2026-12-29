@@ -28,6 +28,9 @@ export const DONE = {
 } as const;
 export type DeletionAct = keyof typeof DONE;
 
+/** What a held act is answered with: its data, or the code that refuses it. */
+export type Answer = Record<string, unknown> | string;
+
 /** A request answered while a deletion was confirmed meanwhile: that deletion, unchanged. */
 export const CONFIRMED_MEANWHILE = {
   requestAccountDeletion: {
@@ -41,7 +44,11 @@ const accountOf = (request: Request) =>
   request.headers.get("authorization")?.replace(/^Bearer access-/, "") ?? null;
 
 const says = (data: Record<string, unknown>) => HttpResponse.json<{ data: Record<string, unknown> }>({ data });
-const refuses = (code: string) => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code } }] });
+const refuses = (code: string) =>
+  HttpResponse.json<{ data: null; errors: { message: string; extensions: { code: string } }[] }>({
+    data: null,
+    errors: [{ message: "x", extensions: { code } }],
+  });
 
 export function signedInAsFirst() {
   const store = createTokenStore();
@@ -92,10 +99,10 @@ export function refusedOnce(operation: DeletionAct, stored: string) {
 /** `operation`, answered only when the test says so: with data, or refused under a code. */
 export function heldAct(operation: DeletionAct) {
   const sentAs: (string | null)[] = [];
-  let release: (answer: Record<string, unknown> | string) => void = () => {};
+  let release: (answer: Answer) => void = () => {};
   const handler = gqlLink.mutation(operation, async ({ request }) => {
     sentAs.push(accountOf(request));
-    const answer = await new Promise<Record<string, unknown> | string>((resolve) => {
+    const answer = await new Promise<Answer>((resolve) => {
       release = resolve;
     });
     return typeof answer === "string" ? refuses(answer) : says(answer);
@@ -103,7 +110,7 @@ export function heldAct(operation: DeletionAct) {
   return {
     sentAs,
     handler,
-    answers: async (answer: Record<string, unknown> | string) => {
+    answers: async (answer: Answer) => {
       release(answer);
       await settled();
     },
