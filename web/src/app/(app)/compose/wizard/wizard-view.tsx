@@ -256,7 +256,8 @@ export function ComposeWizard({
   // last one lands (ComposeSealUploading.md); the commit is inert from the
   // press either way, and both clocks count from it (SealSigning.md).
   const [held, setHeld] = useState(false);
-  const signing = busy || held;
+  // A press waiting on the key read has not answered either (ComposeSeal.md:3).
+  const signing = busy || held || awaitingKey;
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal.
@@ -837,7 +838,8 @@ export function ComposeWizard({
 
   const submit = async () => {
     if (keyOnDevice !== true) {
-      // A held press ends here too, or the header stays locked behind it.
+      // A held press ends here too, or the header stays locked behind it. With
+      // the key read still out, `awaitingKey` holds the seal until it answers.
       setHeld(false);
       setAwaitingKey(keyOnDevice === null);
       return;
