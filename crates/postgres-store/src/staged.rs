@@ -347,7 +347,13 @@ pub async fn insert(
 /// write: the row it left is the act's structure for a late landing
 /// ([`reap_expired`]), nothing to sign, relay or list.
 pub async fn load(pool: &PgPool, id: Uuid) -> Result<StagedWrite, StagedError> {
-    let (promotable, kept) = load_row(pool, id).await?;
+    let mut conn = pool.acquire().await?;
+    load_in(&mut conn, id).await
+}
+
+/// [`load`] on the caller's connection, for a caller that holds the row.
+pub async fn load_in(conn: &mut PgConnection, id: Uuid) -> Result<StagedWrite, StagedError> {
+    let (promotable, kept) = load_row(conn, id).await?;
     if kept {
         return Err(StagedError::NotFound(id));
     }
@@ -450,11 +456,12 @@ pub struct ReapedWrite {
 /// write lands from its carriage row: whole while the row is full,
 /// reduced once a redaction reduced it.
 pub async fn load_promotable(pool: &PgPool, id: Uuid) -> Result<Promotable, StagedError> {
-    Ok(load_row(pool, id).await?.0)
+    let mut conn = pool.acquire().await?;
+    Ok(load_row(&mut conn, id).await?.0)
 }
 
 /// The row as its landing reads it, and whether the GC kept it.
-async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedError> {
+async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool), StagedError> {
     let row = sqlx::query!(
         "SELECT id, actor_id, act_id, author, seq, family, middle,
                 target, p_d, p_i, settlement_ref, license, asserted_parents,
@@ -467,7 +474,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
          FROM staged_writes WHERE id = $1",
         id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(&mut *conn)
     .await?
     .ok_or(StagedError::NotFound(id))?;
     let kept = row.kept;
@@ -517,7 +524,7 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
             return Ok((Promotable::Reaped(Box::new(reaped)), kept));
         }
         (None, None, Some(_)) => {
-            let carriage = crate::content::act_payload(pool, &row.act_id)
+            let carriage = crate::content::act_payload(&mut *conn, &row.act_id)
                 .await?
                 .ok_or_else(|| corrupt("custodied pair missing from carriage"))?;
             let custodied = LandingWrite {
@@ -617,12 +624,12 @@ async fn load_row(pool: &PgPool, id: Uuid) -> Result<(Promotable, bool), StagedE
 /// target that has not expired — the in-flight half of a graph-derived
 /// read (auth.md "Reciprocation is the joiner's own act").
 ///
-/// Signed is the test every pending read uses: the pre-commitment reached
-/// the server, or the act is carried and signs with the vouch-in batch.
-/// A prepare nobody signed is no act in flight (see
-/// [`supersede_unsigned_targeting`]); the vouch card leaves at the
-/// signature and returns when a signed one expires (VouchBack.md:66). A
-/// landed row still counts — its record is in the mirror anyway.
+/// Signed is the test the shown stance uses (`stance::standing`): the
+/// approval reached the host or may have, or the act is carried and signs
+/// with the vouch-in batch. A prepare nobody signed and one only
+/// pre-committed are not signed; the vouch card leaves at the approval and
+/// returns when the write expires (VouchBack.md:66). A landed row still
+/// counts — its record is in the mirror anyway.
 pub async fn has_signed_targeting(
     pool: &PgPool,
     actor_id: Uuid,
@@ -633,7 +640,8 @@ pub async fn has_signed_targeting(
         r#"SELECT EXISTS(
                SELECT 1 FROM staged_writes
                WHERE actor_id = $1 AND family = $2 AND target = $3
-                 AND (pre_signed_at IS NOT NULL OR carried)
+                 AND (carried OR state IN ('relaying', 'landed')
+                      OR approved_at IS NOT NULL OR approval_sends_open > 0)
                  AND state <> 'expired'
            ) AS "exists!""#,
         actor_id,
@@ -718,10 +726,9 @@ async fn pending_targeting(
 /// the same step on the staging transaction.
 ///
 /// Unsigned means the pre-commitment never reached the server: the write
-/// carries no signature of the author's, as `stance::has_live_opinion_from` reads
-/// it, so it is no edit in flight — it is one a device refused to sign, or
-/// a prepare whose response was lost. Expiring it is what keeps the
-/// serialization whole: the pre-sign leg moves only a row still in
+/// carries no signature of the author's, so it is no edit in flight — it is
+/// one a device refused to sign, or a prepare whose response was lost.
+/// Expiring it is what keeps the serialization whole: the pre-sign leg moves only a row still in
 /// `awaiting_pre_sign`, so a superseded staging can never be signed beside
 /// its successor, and the chain never branches. Without it, an abandoned
 /// staging would hold the author's next edit until GC expires it, a
@@ -1453,42 +1460,83 @@ pub struct PromotedWrite {
     pub family: String,
 }
 
-/// Confirm: marks every staged write whose record landed in `epoch` as
-/// `landed`, returning the promoted rows. Matching is by the act
-/// identifier — a record landing after its staged write expired still
-/// promotes, display rows and all (the mirror governs; late landing
-/// wins). The payload it needs is still on the expired row: expiry stops
-/// serving the content. Past the reap, the row of a write whose approval
-/// was sent is still there ([`reap_expired`]): it promotes whole from its
-/// pair in carriage, or reduced when a redaction reaped it. Any other
-/// write has no row to match and its record stays unpromoted.
-pub async fn promote_landed(pool: &PgPool, epoch: i64) -> Result<Vec<PromotedWrite>, StagedError> {
-    let rows = sqlx::query!(
+/// Confirm: marks every staged write among an epoch's acts as `landed`,
+/// returning the promoted rows. Runs inside the ingestion's transaction
+/// ([`crate::mirror::ingest_epoch`]), so no committed state holds an
+/// act in the mirror while its staged write still counts as in flight. It
+/// is that transaction's first write, so each staged row is taken once, at
+/// the lock it ends on, rather than shared by the carriage step and then
+/// upgraded.
+///
+/// It cannot deadlock with a redaction, though the two take their rows in
+/// opposite orders: the redaction locks the act's carriage row first and
+/// the staged row second (`redaction::reduce_in`), and this transaction
+/// comes to the carriage row holding the staged one. That rests on three
+/// facts: the carriage step is an `INSERT ... ON CONFLICT DO NOTHING`,
+/// which does not wait on a committed row that is only locked; a redaction
+/// writes the carriage row only once it holds the staged row; and a
+/// redaction's transaction takes one act, so it never waits for a second
+/// staged row while holding a first. An ingestion statement that updates
+/// or locks an existing carriage row, or one transaction redacting several
+/// acts, would break it.
+///
+/// Another transaction that locks several staged rows can still take them
+/// in another order than this one (an applicant's deletion does,
+/// [`crate::auth::delete_applicant_account`]). PostgreSQL then ends one of
+/// the two; an ingestion ended so rolls back whole and the next pass runs
+/// it again.
+///
+/// Matching is by the act identifier — a record landing after its staged
+/// write expired still promotes, display rows and all (the mirror governs;
+/// late landing wins). The payload it needs is still on the expired row:
+/// expiry stops serving the content. Past the reap, the row of a write
+/// whose approval was sent is still there ([`reap_expired`]): it promotes
+/// whole from its pair in carriage, or reduced when a redaction reaped it.
+/// Any other write has no row to match and its record stays unpromoted.
+pub(crate) async fn promote_landed(
+    conn: &mut PgConnection,
+    act_ids: &[String],
+) -> Result<Vec<PromotedWrite>, sqlx::Error> {
+    sqlx::query_as!(
+        PromotedWrite,
         "UPDATE staged_writes
          SET state = 'landed', updated_at = NOW()
-         WHERE state <> 'landed'
-           AND act_id IN (SELECT record_id FROM mirror_records WHERE epoch = $1)
+         WHERE state <> 'landed' AND act_id = ANY($1)
          RETURNING id, actor_id, act_id, family",
-        epoch,
+        act_ids,
+    )
+    .fetch_all(conn)
+    .await
+}
+
+/// Marks every staged write that is not `landed` while the mirror holds
+/// its act, whatever its epoch, returning the marked rows. The mirror
+/// governs, and `promote_landed` marks an epoch's writes only while that
+/// epoch is ingested, so a row whose mark is missing behind the cursor is
+/// found by nothing else: left alone it counts beside its own record in
+/// every read that adds the acts in flight.
+///
+/// Every pass runs this, idle ones included, and landed rows are never
+/// collected, so it reads the unlanded rows alone, through
+/// `staged_writes_unlanded_idx`, and looks each one up in the mirror.
+pub async fn promote_mirrored(pool: &PgPool) -> Result<Vec<PromotedWrite>, StagedError> {
+    Ok(sqlx::query_as!(
+        PromotedWrite,
+        "UPDATE staged_writes s
+         SET state = 'landed', updated_at = NOW()
+         WHERE s.state <> 'landed'
+           AND EXISTS (SELECT 1 FROM mirror_records r WHERE r.record_id = s.act_id)
+         RETURNING s.id, s.actor_id, s.act_id, s.family",
     )
     .fetch_all(pool)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|r| PromotedWrite {
-            id: r.id,
-            actor_id: r.actor_id,
-            act_id: r.act_id,
-            family: r.family,
-        })
-        .collect())
+    .await?)
 }
 
 /// Landed profile updates whose version row is still pending: writes
-/// [`promote_landed`] marked `landed` whose confirm-side promotion never
+/// `promote_landed` marked `landed` whose confirm-side promotion never
 /// completed — it failed, or the pass that marked them ended before it
-/// ran. No later [`promote_landed`] returns them again, since they are
-/// already landed, so this is how the landing pass finds them.
+/// ran. No later pass marks them again, since they are already landed, so
+/// this is how the landing pass finds them.
 ///
 /// Driven from the pending side, which holds only in-flight updates: the
 /// row is named by the write's actor and authoring instant, as
@@ -1520,7 +1568,7 @@ pub async fn landed_with_pending_profile(pool: &PgPool) -> Result<Vec<PromotedWr
 }
 
 /// Landed content writes whose display row is still pending: a new post
-/// or comment, or an edit of one, that [`promote_landed`] marked `landed`
+/// or comment, or an edit of one, that `promote_landed` marked `landed`
 /// and whose confirm-side promotion never completed — the twin of
 /// [`landed_with_pending_profile`]. Every such write owns a pending
 /// version row: a new node's genesis version and an edit's version are
@@ -1979,14 +2027,19 @@ pub async fn reap_payload(conn: &mut PgConnection, act_id: &str) -> Result<u64, 
 /// row is the redaction's. Either way a late landing lands from the row,
 /// whole or reduced. Every other expired row is deleted: a write never
 /// sealed, sealed but never sent, a held approval never relayed, and an
-/// approved empty payload, which carries nothing a landing would need.
+/// approved empty payload, which carries nothing a landing would need. That
+/// last kind can go while its send is still open; nothing rests on the send
+/// being closed: the only write whose approval left that expires is one
+/// behind a dead dependency, which the host can never order, and the write
+/// expiring is already a stop of the server's re-send, whose pass deletes
+/// the approval bytes ([`stop_resending`]) — normally long before this
+/// reap, which comes `gc_after_epochs` epochs after the expiry.
 ///
-/// That last delete can take a row whose send is still open; nothing rests
-/// on the send being closed: the only write whose approval left that
-/// expires is one behind a dead dependency, which the host can never order,
-/// and the write expiring is already a stop of the server's re-send, whose
-/// pass deletes the approval bytes ([`stop_resending`]) — normally long
-/// before this reap, which comes `gc_after_epochs` epochs after the expiry.
+/// The delete waits for a removal by CoGra, which archives what an author
+/// signed before it takes it: the acts of a piece whose order is open
+/// ([`crate::content_removal`]) and every write of an account whose
+/// deletion CoGra claimed and has not finished stay until the run is over.
+/// No run waits for a row to be deleted, so none of them stays for good.
 ///
 /// The keeps and the delete are one transaction. The custody move locks
 /// each staged row `FOR UPDATE` before it writes carriage, the order a
@@ -2062,7 +2115,19 @@ pub async fn reap_expired_in(
          WHERE state = 'expired' AND expired_epoch + $2 <= $1
            AND kept_at IS NULL
            AND NOT ((approved_at IS NOT NULL OR approval_sends_open > 0)
-                    AND (payload IS NULL OR length(payload) > 0))",
+                    AND (payload IS NULL OR length(payload) > 0))
+           AND NOT EXISTS (
+               SELECT 1 FROM content_removals r
+               WHERE r.finished_at IS NULL AND r.author_id = staged_writes.actor_id
+                 AND r.node_id = staged_writes.target
+                 AND staged_writes.family =
+                     CASE r.kind WHEN 'post' THEN 'publish' ELSE 'review' END)
+           AND NOT EXISTS (
+               SELECT 1 FROM auth_account_deletions d
+               JOIN actors a ON a.id = d.user_id
+               WHERE d.user_id = staged_writes.actor_id
+                 AND d.cause IS NOT NULL AND d.executed_at IS NOT NULL
+                 AND a.handle <> 'redacted-user-' || a.id::text)",
         current_epoch,
         gc_after_epochs,
     )

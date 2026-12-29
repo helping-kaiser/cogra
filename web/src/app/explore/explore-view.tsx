@@ -72,6 +72,7 @@ import {
   SEARCH_ORDERS,
   type SearchFilterValue,
 } from "@/lib/search/search-filter";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { Button } from "@/lib/ui/button";
@@ -301,17 +302,19 @@ export function ExploreView({
         if (mine === request.current) setSlow(true);
       }, LOADING_LADDER_MS);
       void (async () => {
-        const outcome = await guard.run(() =>
-          fetchSearchPage(
-            client,
-            {
-              query: text,
-              kinds: wireKinds(value.kinds),
-              order: wireOrder(value.order),
-              viewer: reader,
-            },
-            null,
-          ),
+        const outcome = await guard.run(
+          () =>
+            fetchSearchPage(
+              client,
+              {
+                query: text,
+                kinds: wireKinds(value.kinds),
+                order: wireOrder(value.order),
+                viewer: reader,
+              },
+              null,
+            ),
+          PUBLIC_READ,
         );
         if (mine !== request.current) return;
         if (slowTimer.current !== null) clearTimeout(slowTimer.current);
@@ -375,14 +378,14 @@ export function ExploreView({
     const missing = searchPostIds(resultHits).filter((id) => !cards.current.has(id));
     if (missing.length === 0) return;
     let cancelled = false;
-    void readPostCards(client, missing).then((read) => {
+    void readPostCards(client, guard, missing).then((read) => {
       if (cancelled || read.kind !== "success") return;
       for (const card of read.value) cards.current.set(card.id, card);
     });
     return () => {
       cancelled = true;
     };
-  }, [client, resultHits]);
+  }, [client, guard, resultHits]);
 
   // A POST RESULT WHOSE CLIP IS AT LEAST AS TALL AS IT IS WIDE opens the list's
   // stream: the post results' clips in the results' order, the rows past the
@@ -401,6 +404,7 @@ export function ExploreView({
       startId: postId,
       more: searchPages(
         client,
+        guard,
         {
           query: results.query,
           kinds: wireKinds(results.filter.kinds),
@@ -408,7 +412,6 @@ export function ExploreView({
           viewer: reader,
         },
         results.endCursor,
-        (act) => guard.run(act),
       ),
       hasMore: results.hasNextPage && results.endCursor !== null,
     });
@@ -425,17 +428,19 @@ export function ExploreView({
     const answering = results;
     setLoadingMore(true);
     setMoreFailed(false);
-    const outcome = await guard.run(() =>
-      fetchSearchPage(
-        client,
-        {
-          query: answering.query,
-          kinds: wireKinds(answering.filter.kinds),
-          order: wireOrder(answering.filter.order),
-          viewer: reader,
-        },
-        answering.endCursor,
-      ),
+    const outcome = await guard.run(
+      () =>
+        fetchSearchPage(
+          client,
+          {
+            query: answering.query,
+            kinds: wireKinds(answering.filter.kinds),
+            order: wireOrder(answering.filter.order),
+            viewer: reader,
+          },
+          answering.endCursor,
+        ),
+      PUBLIC_READ,
     );
     setLoadingMore(false);
     if (mine !== request.current) return;

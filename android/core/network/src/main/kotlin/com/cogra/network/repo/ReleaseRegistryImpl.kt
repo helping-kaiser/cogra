@@ -1,7 +1,7 @@
 // The release registry over the real contract (api-spec.md `appVersions`).
 // The app reads its own component, ANDROID: "behind" has to mean a release
 // the store can actually offer this device (release-registry packet §4.2).
-// Anonymous like every read, so no guard wraps it.
+// It is open to a session whose token does not hold, so no guard wraps it.
 //
 // The list is one row per release, so the page is the documented maximum
 // and the walk follows `endCursor` while `hasNextPage` (api-spec.md

@@ -108,6 +108,38 @@ impl ServiceRig {
             .expect("ingests")
     }
 
+    /// Leaves the closed epoch's staged writes stranded: their records are
+    /// mirrored and the cursor stands past them, while the rows still read
+    /// `relaying` and their display rows are pending. The mark is taken
+    /// back by hand, so the state is the same whether or not mirroring an
+    /// epoch marks its writes. Returns the stranded writes' ids.
+    pub async fn close_and_strand(&self) -> Vec<Uuid> {
+        self.standin.close_epoch().await.expect("closes");
+        let cursor = mirror::last_ingested_epoch(&self.pool)
+            .await
+            .expect("reads cursor");
+        for package in &self
+            .boundary
+            .epochs_since(cursor)
+            .await
+            .expect("reads epochs")
+        {
+            mirror::ingest_epoch(&self.pool, package)
+                .await
+                .expect("mirrors");
+        }
+        sqlx::query_scalar(
+            "UPDATE staged_writes SET state = 'relaying'
+             WHERE state IN ('relaying', 'landed')
+               AND act_id IN (SELECT record_id FROM mirror_records WHERE epoch > $1)
+             RETURNING id",
+        )
+        .bind(cursor)
+        .fetch_all(&self.pool)
+        .await
+        .expect("strands")
+    }
+
     /// The first half of an ingestion pass alone (`ingest::ingest_pending`
     /// up to its promotions): every epoch since the cursor mirrored and its
     /// staged writes marked landed, and then the pass stops — as one does
@@ -128,13 +160,10 @@ impl ServiceRig {
             .expect("reads epochs");
         let mut promoted = Vec::new();
         for package in &packages {
-            mirror::ingest_epoch(&self.pool, package)
-                .await
-                .expect("mirrors");
             promoted.extend(
-                staged::promote_landed(&self.pool, package.epoch)
+                mirror::ingest_epoch(&self.pool, package)
                     .await
-                    .expect("promotes"),
+                    .expect("mirrors"),
             );
         }
         promoted

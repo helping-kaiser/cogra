@@ -50,6 +50,8 @@ import {
   TAG_NAME_RULE,
   TAG_PICKER_FOOTNOTE,
 } from "@/lib/topics/picker";
+import { PUBLIC_READ } from "@/lib/session/guard";
+import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 
 import { HelpDialog, HELP_TOPICS } from "../help-dialog";
@@ -93,6 +95,7 @@ export function TagPicker({
   debounceMs?: number;
 }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
   const [help, setHelp] = useState(false);
@@ -117,7 +120,7 @@ export function TagPicker({
     if (canonical === null) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void fetchTagNames(client, canonical).then((outcome) => {
+      void guard.run(() => fetchTagNames(client, canonical), PUBLIC_READ).then((outcome) => {
         // A miss or a fault leaves the first row alone to carry the pick —
         // the index only ever adds names, it never gates one. A fault says so
         // where the candidates were (TagPicker.md: the read that got no answer).
@@ -133,7 +136,7 @@ export function TagPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [client, canonical, debounceMs, attempt]);
+  }, [client, guard, canonical, debounceMs, attempt]);
 
   const staged = new Set(tags.map((tag) => tag.name));
   const atCap = cap !== null && tags.length >= cap;

@@ -465,12 +465,12 @@ fn rendered(
         "targetGraphId": read.node.to_string(),
         "pDirected": folded.p_d,
         "pInterest": folded.p_i,
-        "rawPDirected": standing.sum.p_d,
-        "rawPInterest": standing.sum.p_i,
+        "rawPDirected": read.netted.sum.p_d,
+        "rawPInterest": read.netted.sum.p_i,
         "recordCount": standing.sum.records,
         "inert": folded.is_inert(),
         "severed": standing.is_severed(),
-        "severanceCost": standing.severance_cost(),
+        "severanceCost": read.netted.severance_cost(),
         "projected": pick.map(|(p_d, p_i)| {
             let net = standing.sum.project(p_d, p_i);
             json!({

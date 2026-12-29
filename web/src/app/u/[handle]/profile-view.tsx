@@ -71,6 +71,7 @@ import { usePinnedPlace, type ScrollPlace } from "@/lib/ui/scroll-pin";
 import { useThreadArrival, useThreadOverList, type NamedThread } from "@/app/comments/thread-over-list";
 import { COMMENTS_NODE, ProfileCommentsList } from "./profile-comments";
 import { POSTS_NODE, ProfilePostsList } from "./profile-posts";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
@@ -310,7 +311,7 @@ export function ProfileScreen({
       };
       if (which === "posts") {
         // THE POSTS VIEW pages the same way the chronicle does, on its own read.
-        const outcome = await fetchProfilePosts(client, authorId, after);
+        const outcome = await guard.run(() => fetchProfilePosts(client, authorId, after), PUBLIC_READ);
         if (request !== rowsRequest.current) return;
         setRowsLoading(false);
         if (outcome.kind === "success") {
@@ -327,7 +328,7 @@ export function ProfileScreen({
       }
       if (which === "comments") {
         // THE COMMENTS VIEW pages the same way, on its own read.
-        const outcome = await fetchProfileComments(client, authorId, after);
+        const outcome = await guard.run(() => fetchProfileComments(client, authorId, after), PUBLIC_READ);
         if (request !== rowsRequest.current) return;
         setRowsLoading(false);
         if (outcome.kind === "success") {
@@ -342,7 +343,7 @@ export function ProfileScreen({
         }
         return;
       }
-      const outcome = await fetchProfileChronicle(client, authorId, after, mine);
+      const outcome = await guard.run(() => fetchProfileChronicle(client, authorId, after, mine), PUBLIC_READ);
       if (request !== rowsRequest.current) return;
       setRowsLoading(false);
       if (outcome.kind === "success") {
@@ -362,7 +363,7 @@ export function ProfileScreen({
         failed();
       }
     },
-    [client],
+    [client, guard],
   );
 
   // Which refresh is the live one, so only the newest pull says it failed.
@@ -379,7 +380,7 @@ export function ProfileScreen({
       const outcome =
         handle === null
           ? await guard.run(() => fetchMyProfile(client))
-          : await fetchProfileByHandle(client, handle);
+          : await guard.run(() => fetchProfileByHandle(client, handle), PUBLIC_READ);
       if (cancelled) return;
       setLoading(false);
       setRetrying(false);
@@ -403,14 +404,13 @@ export function ProfileScreen({
         } else if (list !== "keep") {
           void loadRows(loaded.id, list, null, mine, pulled);
         }
-        void fetchProfileFigures(client, loaded.id).then((counted) => {
+        void guard.run(() => fetchProfileFigures(client, loaded.id), PUBLIC_READ).then((counted) => {
           if (!cancelled) setFigures(counted.kind === "success" ? counted.value : null);
         });
-      } else if (outcome.kind === "refused") {
-        // The own-profile read refused: the session is gone; the
-        // phase flip handles it.
-        setNotFound(true);
       } else {
+        // A refusal is about the asker, never about the profile: only an
+        // answered null says there is none. (The own profile of a session that
+        // has ended leaves the screen with its phase.)
         setTransportFailed(true);
         // A pull over a tab's list that reached no server is the same failed
         // refresh as its list's re-read failing.
@@ -653,14 +653,14 @@ export function ProfileScreen({
     const missing = chroniclePostIds(rows).filter((id) => !streamCards.current.has(id));
     if (missing.length === 0) return;
     let cancelled = false;
-    void readPostCards(client, missing).then((read) => {
+    void readPostCards(client, guard, missing).then((read) => {
       if (cancelled || read.kind !== "success") return;
       for (const card of read.value) streamCards.current.set(card.id, card);
     });
     return () => {
       cancelled = true;
     };
-  }, [client, rows]);
+  }, [client, guard, rows]);
   const openChronicleStream = (row: ChronicleRow): boolean => {
     const tapped = row.postId === null ? undefined : streamCards.current.get(row.postId);
     if (profile === null || tapped === undefined || !isStreamClip(tapped)) return false;
@@ -673,7 +673,7 @@ export function ProfileScreen({
         .map((id) => streamCards.current.get(id))
         .filter((card): card is StreamCard => card !== undefined),
       startId: tapped.id,
-      more: endCursor === null ? null : chronicleOrigin({ client, authorId: profile.id, after: endCursor, own }),
+      more: endCursor === null ? null : chronicleOrigin({ client, guard, authorId: profile.id, after: endCursor, own }),
       hasMore,
     });
     if (row.commentId !== null) session.open({ comment: row.commentId, reply: false, landing: null, from: null });
@@ -693,7 +693,7 @@ export function ProfileScreen({
       rows: posts,
       startId,
       more:
-        endCursor === null ? null : profileOrigin({ client, authorId: profile.id, after: endCursor }),
+        endCursor === null ? null : profileOrigin({ client, guard, authorId: profile.id, after: endCursor }),
       hasMore,
     });
   };

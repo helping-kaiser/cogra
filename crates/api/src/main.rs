@@ -22,8 +22,9 @@ use tracing_subscriber::EnvFilter;
 /// The session-signing key (auth.md "Access token"): from
 /// `SESSION_SIGNING_SEED` (32 bytes, hex). A release build refuses to
 /// start without it ([`api::boot::session_seed_required`]). Absent in a
-/// dev build, an ephemeral key is generated — sessions then die with the
-/// process, which is loud enough to notice and harmless locally.
+/// dev build, an ephemeral key is generated — every restart then makes the
+/// access tokens already issued unusable (sessions stay and refresh),
+/// which is harmless locally.
 fn auth_config() -> anyhow::Result<AuthConfig> {
     match std::env::var("SESSION_SIGNING_SEED") {
         Ok(hex_seed) => {
@@ -35,13 +36,14 @@ fn auth_config() -> anyhow::Result<AuthConfig> {
             Ok(AuthConfig::from_seed(seed)?)
         }
         Err(_) if api::boot::session_seed_required() => anyhow::bail!(
-            "SESSION_SIGNING_SEED must be set in a release build: an ephemeral key would sign \
-             every session out at each restart"
+            "SESSION_SIGNING_SEED must be set in a release build: an ephemeral key would make \
+             every issued access token unusable and restart the address rate limits at each \
+             restart"
         ),
         Err(_) => {
             tracing::warn!(
                 "SESSION_SIGNING_SEED not set; using an ephemeral session key — \
-                 sessions will not survive a restart"
+                 access tokens will not survive a restart (sessions stay and refresh)"
             );
             Ok(AuthConfig::ephemeral()?)
         }
@@ -52,8 +54,8 @@ fn auth_config() -> anyhow::Result<AuthConfig> {
 /// surface, the L1 stand-in behind the seam, and the background loops —
 /// mirror ingestion, the dev epoch clock, the account reaper (auth.md
 /// "Reaper"), the auth-throttle GC sweep (auth.md "Rate limiting"), the
-/// media orphan sweep, the account-deletion executor (erasure.md §5), and
-/// the media ingest workers.
+/// media orphan sweep, the executors of account deletions and of CoGra's
+/// own removals (erasure.md §5), and the media ingest workers.
 ///
 /// The server serves without ffmpeg too: every upload already within the
 /// video target is unaffected, and one that needs re-encoding fails with
@@ -173,10 +175,19 @@ async fn main() -> anyhow::Result<()> {
         ),
     );
 
-    let deletion_interval = api::boot::env_positive_secs("ACCOUNT_DELETION_INTERVAL_SECS", 60)?;
+    let deletion_interval = api::operator_removal::interval_secs()?;
     api::boot::spawn_supervised(
         "account-deletion executor",
         api::deletion::executor_loop(
+            boundary.clone(),
+            pool.clone(),
+            areas.clone(),
+            deletion_interval,
+        ),
+    );
+    api::boot::spawn_supervised(
+        "executor of CoGra's removals",
+        api::operator_removal::executor_loop(
             boundary.clone(),
             pool.clone(),
             areas.clone(),

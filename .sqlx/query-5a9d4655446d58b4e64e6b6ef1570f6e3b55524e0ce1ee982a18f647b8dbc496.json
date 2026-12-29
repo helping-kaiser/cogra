@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT decode(u.original_data->>'envelope', 'hex') AS \"envelope!\",\n                  ARRAY(SELECT m.media_id FROM retention_archive_media m\n                        WHERE m.archive_id = u.id) AS \"media!\"\n           FROM actors a\n           JOIN retention_archive u\n             ON starts_with(u.original_id, 'act:' || a.realization_address || ':')\n           WHERE a.id = $1\n             AND position(replace($2::uuid::text, '-', '') IN u.original_data->>'envelope') > 0\n             AND EXISTS (SELECT 1 FROM retention_archive_media m WHERE m.archive_id = u.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "envelope!",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 1,
+        "name": "media!",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5a9d4655446d58b4e64e6b6ef1570f6e3b55524e0ce1ee982a18f647b8dbc496"
+}

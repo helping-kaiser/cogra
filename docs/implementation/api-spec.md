@@ -172,13 +172,18 @@ an edit is a new update record the fold reads. The only erasure
 in the system is **payload removal** (full → reduced), reached
 through the moderation flow and the self-service erasure
 mutations — `removeContent` and the account-deletion trio below
-([erasure.md](../instances/erasure.md)) — never through a
+([erasure.md](../instances/erasure.md)) — or CoGra's own removals,
+which no mutation reaches; never through a
 generic delete on ordinary writes
 ([substrate.md §7](../primitive/substrate.md#7-payload-carriage)).
 
 ### Viewer context rides the request, not the arguments
 
-Reads need no authentication. When a request *does* carry an auth
+Reads need no authentication. A token that a request does present has
+to hold: one that does not verify, has expired, or whose session has
+ended is refused `UNAUTHENTICATED` on every operation but those
+[auth.md "Access token"](auth.md#access-token) names as open, never
+served as an anonymous request. When a request *does* carry an auth
 token, the resolved viewer lives in the GraphQL execution context
 — never passed as a field argument. Its only two jobs are the
 field-level authorization above and `me` resolution, plus the one
@@ -673,7 +678,7 @@ enum AccountFreeze { ORDINARY HOLD }
  `UserError` both draw from it. Grows as gestures add expected failures."
 enum ErrorCode {
   # Transport faults — carried in errors[].extensions.code
-  UNAUTHENTICATED              # no / invalid access token where one is required, or one whose session has ended
+  UNAUTHENTICATED              # a viewer was needed and the request carried no access token, or it presented one that does not hold
   FORBIDDEN                    # authenticated but not eligible (actAs, field-auth)
   EMAIL_NOT_VERIFIED           # acting before the address is proven
   ACCOUNT_FROZEN               # a write of an account CoGra froze; `extensions.accountFreeze` names the kind
@@ -1754,10 +1759,10 @@ type Removal {
 }
 
 "Who removed the payload. AUTHOR: `removeContent`. ACCOUNT: the
- author's account deletion with the content sweep. PLATFORM: CoGra,
- which deleted the author's account (auth.md \"Deletion by CoGra\").
- MODERATION: a passed moderation verdict (the moderation half,
- post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
+ author's account deletion with the content sweep. PLATFORM: CoGra
+ itself, with this piece alone (erasure.md §5) or with the author's
+ whole account (auth.md \"Deletion by CoGra\"). MODERATION: a passed
+ moderation verdict (the moderation half, post-MVP). AUTHOR and ACCOUNT both read `Removed by its author`;
  the data keeps them distinct."
 enum RemovalAgent { AUTHOR ACCOUNT PLATFORM MODERATION }
 
@@ -2888,14 +2893,16 @@ type LegalText {
 The root `Query` is deliberately small — a handful of entry points;
 everything else hangs off the returned nodes through their fields
 and the generic record access. Reads need no authentication; `me`
-resolves to null when the request is anonymous rather than erroring.
+resolves to null when the request carries no access token rather than
+erroring, and a token that does not hold is refused on every one of
+them but the open ones ([auth.md "Access token"](auth.md#access-token)).
 
 ```graphql
 type Query {
   "Resolve the request's auth token to the viewer's own User node.
-   Null when the request is unauthenticated — this is the one query
-   a client cannot express generically, since it does not yet know
-   its own id."
+   Null when the request carries no access token; one that does not
+   hold is refused. This is the one query a client cannot express
+   generically, since it does not yet know its own id."
   me: User
 
   "The actor whose view this reader browses from — a feed is rooted
@@ -2906,8 +2913,8 @@ type Query {
    the invite link they registered through — whoever's vouch lands
    them — from the moment the account exists, whatever they stage; a
    landed member keeps that issuer's view until they hold a live
-   **Opinion**, signed toward any target — landed or in flight
-   (VouchBack.md:15): one whose netted bundle toward its target has
+   **Opinion** toward any target, landed or in flight from its
+   approval (VouchBack.md:15): one whose netted bundle toward its target has
    neither parameter at zero. An inert Opinion (either parameter
    zero) never ends it, since a feed rooted in routing-inert edges
    ranks nothing; nor does an Affinity (VouchBack.md:19); a live
@@ -4301,10 +4308,15 @@ not the storage — a bundle summing to `2.4` on valence folds to
 `1.0`, and the `2.4` is what a walk back to zero actually walks.
 Severance is priced off it: `severanceCost` is
 `⌈max(|Σ_d|, |Σ_i|)⌉`, which the folded pair alone cannot yield.
-Clients recompute the landing the same way, folding `raw + pick`
-locally under the drag so the pad answers with no round trip
-([stance-control.md "Two numbers, never one"](../../design/guidelines/stance-control.md#two-numbers-never-one)); `projected` gives a caller the same
-fold server-side in the read that already fetched the bundle.
+The raw sums count what a walk-back nets, which can differ from
+what is shown ("Two counts", below).
+Clients fold `raw + pick` locally under the drag, so the pad
+answers with no round trip
+([stance-control.md "Two numbers, never one"](../../design/guidelines/stance-control.md#two-numbers-never-one)).
+`projected` folds the pick onto the shown standing, server-side, in
+the read that already fetched the bundle. The two differ only while
+an act of the viewer's own is signed once and not approved: the
+local fold includes that act, `projected` does not.
 
 **Severed is the bundle's history, not its pair.** A bundle at
 `(0, 0)` is one of two standings. **Severed** — walked back to
@@ -4329,14 +4341,37 @@ reading it beside `recordCount` and `severed`.
 
 The field is `viewerStance(pick: StancePickInput, includePending:
 Boolean! = true)` on every stance-able node. `includePending`
-carries the same meaning and default as the content listings: the
-reader chooses the **L1 view** — only what has landed — or the
-**L2 view**, which also counts the viewer's own acts in flight
-from the pre-commitment onward. Severance computes its batch
-against the L2 view, so severing and refetching reads `(0, 0)` at
-once rather than an epoch later. The faces at one depth of a
-document share one batch, a constant number of reads whatever the
-page's size.
+chooses the **L1 view** — only what has landed — or the
+**L2 view**, the default, which also counts the viewer's own acts
+in flight. The faces at one depth of a document share one batch, a
+constant number of reads whatever the page's size.
+
+**Two counts.** In the L2 view a bundle serves two counts of the
+viewer's acts in flight, and they differ while an act is signed
+once and not approved:
+
+- **What is shown** — `pDirected`, `pInterest`, `recordCount`,
+  `inert`, `severed` and `projected` — counts an act from its
+  approval. An act that is only pre-signed, or whose approval was
+  refused, is not shown; one sent and not yet confirmed
+  (`APPROVAL_UNCONFIRMED`) is, and a pick carried with an
+  application is from staging.
+- **What a walk-back nets** — `rawPDirected`, `rawPInterest` and
+  `severanceCost` — counts an act from its first signature, since
+  an act signed once can still be approved and land, and a pick
+  carried with an application from staging, signed or not.
+
+`prepareSeverance` computes its batch and its refusal from the
+second count. The L2 view's raw sums and cost are therefore exactly
+what it stages when nothing moves between the read and the prepare,
+and a second walk-back of what a first one already nets is refused
+while the first is only signed once. The raw sums are
+never to be read as what is shown: `rawPDirected` can differ from
+`pDirected` by an act not approved yet, not only by the clip. Once
+a walk-back and everything it nets are approved, refetching reads
+`(0, 0)` at once rather than an epoch later. In the L1 view both
+counts are the landed one, while `prepareSeverance` still nets the
+acts in flight.
 
 **The borrowed view's stance.** `borrowedStance: BorrowedStance`
 sits beside `viewerStance` on every stance-able node and serves a
@@ -4366,10 +4401,11 @@ null for every other viewer and for no session. It is the Publish
 sibling of `viewerStance`, with the difference that makes it
 necessary: `viewerStance` excludes payload-marked records, and
 every Publish is payload-marked, so the authoring bundle is
-invisible to it. `includePending` carries the same meaning and
-default as on `viewerStance`: the L1 view folds only what has
-landed, the L2 view also counts the viewer's own Publish acts in
-flight from the pre-commitment onward.
+invisible to it. `includePending` defaults to true and chooses
+between the L1 view, which folds only what has landed, and the L2
+view, which also counts the viewer's own Publish acts in flight.
+They count from the pre-commitment onward, where the post itself
+starts being served, not from the approval as a shown stance does.
 
 ### Content authoring
 
@@ -4637,7 +4673,7 @@ input PreparePostInput {
  surface stages them beside the edit and seals the whole batch
  under one signature, one act count, all or none. A removed post
  takes no edit: the edit would become its newest version and put
- words back where its author took them away, so it is refused
+ words back where they were removed, so it is refused
  BAD_INPUT at `id` — at prepare, and again at the pre-sign leg
  for an edit prepared while the removal ran. One edit per post and
  author is in flight (substrate.md §9), prepares arriving at the

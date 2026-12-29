@@ -367,9 +367,8 @@ class AccountRepositoryImpl @Inject constructor(private val client: ApolloClient
         }
     }
 
-    // Rides the guard like the public-graph reads do: the answer differs
-    // per reader, so a signed-in viewer's stale token must refresh rather
-    // than silently demote them to the anonymous answer.
+    // Rides the guard like the public-graph reads do: a signed-in viewer's
+    // stale token is refused here too, and the guard refreshes it.
     override suspend fun borrowedView(): Outcome<ActorRef?> = guard.run {
         client.query(BorrowedViewQuery()).fetch().map { data ->
             data.borrowedView?.let {

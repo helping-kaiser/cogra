@@ -7,7 +7,8 @@
 //
 //   · `x`, `y`, `zoom` — the library's own controlled inputs. `x`/`y` are the
 //     media's offset in CONTAINER pixels, which is the library's coordinate
-//     system, not ours; nothing outside the frame should interpret them.
+//     system, not ours; nothing outside the frame should interpret them. They
+//     mean something only on the stage they were counted on, which `on` names.
 //   · `area` — the framed rectangle of the SOURCE, in the source's own pixels,
 //     handed back by `onCropComplete`. This is the only part the encoder reads,
 //     and being in source pixels makes it independent of the viewport that
@@ -21,6 +22,9 @@
 //     together, the pair also yields the source's own extent
 //     (`area.width * 100 / areaPercent.width`), which is what lets a thumbnail
 //     anywhere downstream show the framing without decoding the picture first.
+//     It is unrounded, so on a stage of any other size the library's inputs are
+//     derived from it (`placeIn`): THE FRAMING IS THIS SHARE OF THE PICTURE, and
+//     the offset and the zoom are how one stage draws it.
 //
 // ONE CROP MODEL, EVERY CROP (jakob 2026-11-11, seam 301: "fixed frame with
 // mooving and zooming image"; sizes ComposeCrop.md, CoverCrop.md, AvatarCrop.md).
@@ -34,6 +38,9 @@
 // (the picture just covers the frame), never the contained 1×.
 
 import { POST_SHAPES } from "./aspect";
+
+/** Where the picture stands under the frame, in the library's units. */
+export type Place = { readonly x: number; readonly y: number; readonly zoom: number };
 
 /** A rectangle of the source picture, in the source's own pixels. */
 export type CropArea = {
@@ -63,7 +70,14 @@ export type Crop = {
    * `area`, and re-measured with it whenever the shape changes (`reshape`).
    */
   readonly areaPercent: CropArea | null;
+  /**
+   * What `x`, `y` and `zoom` were counted on: the stage's width and the
+   * frame's, in CSS pixels. Absent on a framing no stage has measured.
+   */
+  readonly on?: CountedOn;
 };
+
+export type CountedOn = { readonly stage: number; readonly frame: number };
 
 /**
  * The zoom track's two ends, as shares of the frame's fill: the floor is the
@@ -74,8 +88,9 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 10;
 
 /**
- * Untouched. Its zoom of 1 is the whole picture in the stage, under the floor
- * of almost every frame: the frame raises it to the fill on first sight.
+ * Never framed: no rectangle, and nothing it was counted on. The frame opens it
+ * at its fill, centred (`placeIn`), whatever the shape, and hands back a
+ * measured framing from then on.
  */
 export const CENTERED: Crop = { x: 0, y: 0, zoom: 1, area: null, areaPercent: null };
 
@@ -98,6 +113,8 @@ export function sameCrop(a: Crop, b: Crop): boolean {
     a.x === b.x &&
     a.y === b.y &&
     a.zoom === b.zoom &&
+    a.on?.stage === b.on?.stage &&
+    a.on?.frame === b.on?.frame &&
     sameArea(a.area, b.area) &&
     sameArea(a.areaPercent, b.areaPercent)
   );
@@ -114,7 +131,7 @@ export type Size = { readonly width: number; readonly height: number };
 
 /**
  * The picture as the library lays it at 1× in the stage — react-easy-crop
- * 6.2.4 `computeSizes`, `objectFit: "contain"`: fitted whole into the box, and never
+ * 6.2.5 `computeSizes`, `objectFit: "contain"`: fitted whole into the box, and never
  * scaled past its own pixels (a picture smaller than the box stands at its own
  * size).
  */
@@ -144,10 +161,27 @@ export const CROP_STAGE: Readonly<Record<CropKind, Size>> = {
 };
 
 /**
- * The column's gutter. The post's frame spans the stage; the cover's and the
- * circle stand between the gutters (CropViewport.jsx `inset`).
+ * The gutter beside the frame on a 390 stage. The post's frame spans the
+ * stage; the cover's and the circle stand between the gutters
+ * (CropViewport.jsx `inset`), which grow and shrink with it (`frameOf`).
  */
 export const CROP_GUTTER = 24;
+
+/** Under this a stage never stands; the page scrolls instead (every crop's sidecar). */
+export const STAGE_MIN_HEIGHT = 240;
+
+/**
+ * The stage's width in a column `column` wide where the window leaves it `room`
+ * in height: null where the column's width fits, else the width that keeps the
+ * proportion in that height, in whole pixels so the frame is measured exactly
+ * where it stands, and never one under `STAGE_MIN_HEIGHT` high.
+ */
+export function cappedWidth(kind: CropKind, column: number, room: number): number | null {
+  const board = CROP_STAGE[kind];
+  const across = board.width / board.height;
+  const width = Math.max(Math.floor(room * across), Math.ceil(STAGE_MIN_HEIGHT * across));
+  return width < column ? width : null;
+}
 
 /** A frame inside its stage: where it stands and how large it is, in CSS pixels. */
 export type Frame = Size & { readonly left: number; readonly top: number };
@@ -164,10 +198,15 @@ export function stageOf(kind: CropKind, width: number): Size {
  * cover or the circle, at the ratio EXACTLY — what is cut is what is uploaded,
  * so the frame never rounds to a board's whole pixel — and centred.
  * A ratio too tall for the stage stands at the stage's height instead.
+ *
+ * THE FRAME SCALES WITH THE STAGE at every width, whether the window caps it
+ * or not: the boards' figures are those at a 390 column (CoverCrop.md:15, :17;
+ * ReplyCrop.md:13, :15; AvatarCrop.md:13, :15).
  */
 export function frameOf(kind: CropKind, ratio: number, stageWidth: number): Frame {
   const stage = stageOf(kind, stageWidth);
-  const across = kind === "post" ? stageWidth : stageWidth - 2 * CROP_GUTTER;
+  const board = CROP_STAGE[kind].width;
+  const across = kind === "post" ? stageWidth : (stageWidth * (board - 2 * CROP_GUTTER)) / board;
   const width = Math.min(across, stage.height * ratio);
   const height = width / ratio;
   return { width, height, left: (stageWidth - width) / 2, top: (stage.height - height) / 2 };
@@ -234,7 +273,7 @@ export function sourceOf(crop: Crop): Size | null {
  * What the frame shows for a framing, in both units — the rectangle the
  * library reports through `onCropComplete` for it.
  *
- * react-easy-crop 6.2.4 `computeCroppedArea` at rotation 0 with the position
+ * react-easy-crop 6.2.5 `computeCroppedArea` at rotation 0 with the position
  * restricted, line for line: the library does not export it, and a picture
  * that is not on the stage has no cropper to ask. Its `aspect` is the frame's
  * own (`getAspect()` takes the `cropSize`'s when one is given, as the frame
@@ -273,15 +312,52 @@ export function measuredArea(
 }
 
 /**
+ * Whether `crop`'s numbers cannot be taken for `here` and its share of the
+ * picture can: they were counted on another stage or frame, or they name none,
+ * as a framing saved before `on` existed does.
+ */
+export function countedElsewhere(crop: Crop, here: CountedOn): boolean {
+  const { on, areaPercent } = crop;
+  return (on === undefined || on.stage !== here.stage || on.frame !== here.frame) && usableArea(areaPercent);
+}
+
+/**
+ * Where a framing's picture stands on THIS stage: `picture` as laid at 1×,
+ * under a frame `here.frame` wide.
+ *
+ * Counted here, its own numbers are the answer, to the last digit. Counted on
+ * another stage, or on none it names, they are derived from the share of the
+ * picture the frame showed: the zoom that puts the same share across the frame,
+ * and the offset that puts the share's centre under the frame's. A picture
+ * never framed stands centred at the fill.
+ */
+export function placeIn(crop: Crop, picture: Size, here: CountedOn, floor: number): Place {
+  const { x, y, zoom, area, areaPercent } = crop;
+  if (countedElsewhere(crop, here) && areaPercent !== null) {
+    const kept = here.frame / ((picture.width * areaPercent.width) / 100);
+    const off = (start: number, length: number, laid: number) => (0.5 - (start + length / 2) / 100) * laid * kept;
+    return {
+      x: off(areaPercent.x, areaPercent.width, picture.width),
+      y: off(areaPercent.y, areaPercent.height, picture.height),
+      zoom: kept,
+    };
+  }
+  const neverFramed = area === null && crop.on === undefined && x === 0 && y === 0 && zoom === CENTERED.zoom;
+  return neverFramed ? { x: 0, y: 0, zoom: floor } : { x, y, zoom };
+}
+
+/**
  * The framing a picture keeps when the post's shape changes to ratio `to`:
  * the frame changes around the picture, never the picture (ComposeCrop.md:19-23).
  *
- * THE STAGE DOES NOT CHANGE, so the picture's laid size does not either, and
- * the zoom and the offset — the picture's centre from the stage's, in CSS
+ * THE STAGE DOES NOT CHANGE with the shape, so the picture's laid size does not
+ * either, and the zoom and the offset — the picture's centre from the stage's, in CSS
  * pixels — simply stay. Only the new frame's own bounds move them, each by the
  * least it asks: the zoom rises to the new frame's fill where it stood below
  * it (never further, and never down), and the offset shifts just enough that
- * no edge of the picture comes inside the frame.
+ * no edge of the picture comes inside the frame. A framing counted on a stage
+ * of another width, or on none it names, is drawn on this one first from its
+ * share of the picture (`placeIn`).
  *
  * The old shape's measured rectangle is replaced by the new frame's
  * (`measuredArea`) — the one the library reports once the picture is on the
@@ -302,9 +378,11 @@ export function reshape(crop: Crop, to: number, stageWidth: number | null): Crop
   const frame = frameOf("post", to, stageWidth);
   // The ceiling is the same under every post shape (`zoomBounds`), so holding
   // the zoom can only ever raise it here.
-  const zoom = holdZoom(crop.zoom, bounds);
-  const held = { zoom, ...holdOffset(crop, picture, frame, zoom) };
-  return { ...held, ...measuredArea(held, picture, frame, source) };
+  const on = { stage: stageWidth, frame: frame.width };
+  const place = placeIn(crop, picture, on, bounds.floor);
+  const zoom = holdZoom(place.zoom, bounds);
+  const held = { zoom, ...holdOffset(place, picture, frame, zoom) };
+  return { ...held, ...measuredArea(held, picture, frame, source), on };
 }
 
 /**

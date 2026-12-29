@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kind, content_id, node_id, author_id, cause, case_number, operator,\n                ordered_at, finished_at\n         FROM content_removals WHERE finished_at IS NULL\n         ORDER BY ordered_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "content_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "node_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "author_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "cause",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "case_number",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "operator",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "ordered_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "71e2b972f1fae1eaa8f2691e8abfd77337b84b8b5140d6c517b16670063412ab"
+}

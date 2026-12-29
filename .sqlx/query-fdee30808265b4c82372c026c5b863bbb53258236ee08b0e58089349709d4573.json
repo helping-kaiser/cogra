@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM auth_rate_limits WHERE scope = $1 AND key = $2",
+  "query": "DELETE FROM auth_rate_limits WHERE scope = $1 AND opaque_key = $2",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "8ab0451116bc0047b1272ecc6c0000058c53ceb7a5726080f96943a794dac484"
+  "hash": "fdee30808265b4c82372c026c5b863bbb53258236ee08b0e58089349709d4573"
 }

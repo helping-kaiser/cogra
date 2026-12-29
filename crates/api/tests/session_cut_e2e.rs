@@ -26,7 +26,6 @@ const REVOKE_SESSION: &str = "mutation($input: RevokeSessionInput!) {
     revokeSession(input: $input) { session { id } userErrors { code field } }
 }";
 const REVOKE_OTHERS: &str = "mutation { revokeOtherSessions { revokedCount userErrors { code } } }";
-const ME: &str = "{ me { id } }";
 const ME_SESSIONS: &str = "{ me { sessions { id isCurrent } } }";
 
 /// One full session — both tokens and the session id.
@@ -78,12 +77,6 @@ async fn refresh(rig: &WireRig, refresh: &str) -> Option<Login> {
     (!auth.is_null()).then(|| login_from(auth))
 }
 
-/// Whether the access token still speaks for a viewer on its next
-/// request: `me` reads the viewer, and is null for none.
-async fn signed_in(rig: &WireRig, access: &str) -> bool {
-    !rig.gql(Some(access), ME, json!({})).await["me"].is_null()
-}
-
 /// Resets the account's password through its mailed link.
 async fn reset_password(rig: &WireRig) {
     rig.gql(
@@ -115,13 +108,13 @@ async fn sign_out_cuts_its_access_token_at_the_next_request(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
     let here = log_in(&rig, MEMBER_PASSWORD).await;
-    assert!(signed_in(&rig, &here.access).await);
+    assert!(rig.signed_in(&here.access).await);
 
     let out = rig
         .gql(Some(&here.access), REVOKE_SESSION, json!({ "input": {} }))
         .await;
     assert_eq!(out["revokeSession"]["userErrors"], json!([]), "{out}");
-    assert!(!signed_in(&rig, &here.access).await);
+    assert!(!rig.signed_in(&here.access).await);
 }
 
 /// A session revoked from the session list of another device is cut at
@@ -144,8 +137,8 @@ async fn a_session_revoked_from_the_list_is_cut_at_its_next_request(pool: PgPool
         )
         .await;
     assert_eq!(revoked["revokeSession"]["userErrors"], json!([]));
-    assert!(!signed_in(&rig, &gone.access).await);
-    assert!(signed_in(&rig, &here.access).await);
+    assert!(!rig.signed_in(&gone.access).await);
+    assert!(rig.signed_in(&here.access).await);
 }
 
 /// "Sign out everywhere else" is exactly true from the moment it answers:
@@ -164,9 +157,9 @@ async fn sign_out_everywhere_else_cuts_every_other_session_at_once(pool: PgPool)
 
     let revoked = rig.gql(Some(&here.access), REVOKE_OTHERS, json!({})).await;
     assert_eq!(revoked["revokeOtherSessions"]["revokedCount"], json!(2));
-    assert!(!signed_in(&rig, &a.access).await);
-    assert!(!signed_in(&rig, &b.access).await);
-    assert!(signed_in(&rig, &here.access).await);
+    assert!(!rig.signed_in(&a.access).await);
+    assert!(!rig.signed_in(&b.access).await);
+    assert!(rig.signed_in(&here.access).await);
 }
 
 /// A password change signs out every other device at its next request and
@@ -189,8 +182,8 @@ async fn a_password_change_cuts_the_other_sessions_at_once(pool: PgPool) {
         )
         .await;
     assert_eq!(changed["changePassword"]["ok"], json!(true));
-    assert!(!signed_in(&rig, &elsewhere.access).await);
-    assert!(signed_in(&rig, &here.access).await);
+    assert!(!rig.signed_in(&elsewhere.access).await);
+    assert!(rig.signed_in(&here.access).await);
 }
 
 /// A password reset ends every session, each refused at its next request.
@@ -205,9 +198,10 @@ async fn a_password_reset_cuts_every_session_at_once(pool: PgPool) {
     let b = log_in(&rig, MEMBER_PASSWORD).await;
 
     reset_password(&rig).await;
-    assert!(!signed_in(&rig, &a.access).await);
-    assert!(!signed_in(&rig, &b.access).await);
-    assert!(signed_in(&rig, &log_in(&rig, NEW_PASSWORD).await.access).await);
+    assert!(!rig.signed_in(&a.access).await);
+    assert!(!rig.signed_in(&b.access).await);
+    let fresh = log_in(&rig, NEW_PASSWORD).await;
+    assert!(rig.signed_in(&fresh.access).await);
 }
 
 /// Reuse detection ends every session of the account, the replayer's
@@ -232,9 +226,9 @@ async fn reuse_detection_cuts_every_session_at_once(pool: PgPool) {
     .expect("backdates the rotation past the grace");
 
     assert!(refresh(&rig, &stolen.refresh).await.is_none());
-    assert!(!signed_in(&rig, &rotated.access).await);
-    assert!(!signed_in(&rig, &stolen.access).await);
-    assert!(!signed_in(&rig, &bystander.access).await);
+    assert!(!rig.signed_in(&rotated.access).await);
+    assert!(!rig.signed_in(&stolen.access).await);
+    assert!(!rig.signed_in(&bystander.access).await);
 }
 
 /// The executed deletion ends every session; an access token the account
@@ -250,8 +244,8 @@ async fn an_executed_deletion_cuts_every_session_at_once(pool: PgPool) {
     let b = log_in(&rig, MEMBER_PASSWORD).await;
 
     rig.execute_deletion(user).await;
-    assert!(!signed_in(&rig, &a.access).await);
-    assert!(!signed_in(&rig, &b.access).await);
+    assert!(!rig.signed_in(&a.access).await);
+    assert!(!rig.signed_in(&b.access).await);
 }
 
 /// A refresh moves the session to a new token, never ends it: the access
@@ -274,9 +268,9 @@ async fn a_refresh_keeps_the_session_and_its_older_access_token(pool: PgPool) {
         .expect("the grace replay answers");
     assert_eq!(replayed.session, second.session);
 
-    assert!(signed_in(&rig, &first.access).await);
-    assert!(signed_in(&rig, &second.access).await);
-    assert!(signed_in(&rig, &replayed.access).await);
+    assert!(rig.signed_in(&first.access).await);
+    assert!(rig.signed_in(&second.access).await);
+    assert!(rig.signed_in(&replayed.access).await);
 
     let listed = rig.gql(Some(&first.access), ME_SESSIONS, json!({})).await;
     assert_eq!(
@@ -292,8 +286,8 @@ async fn a_refresh_keeps_the_session_and_its_older_access_token(pool: PgPool) {
         json!(second.session),
         "{out}"
     );
-    assert!(!signed_in(&rig, &second.access).await);
-    assert!(!signed_in(&rig, &first.access).await);
+    assert!(!rig.signed_in(&second.access).await);
+    assert!(!rig.signed_in(&first.access).await);
 }
 
 /// "Sign out everywhere else" sent with an access token older than the
@@ -312,8 +306,8 @@ async fn sign_out_everywhere_else_with_an_older_token_keeps_the_caller(pool: PgP
 
     let revoked = rig.gql(Some(&first.access), REVOKE_OTHERS, json!({})).await;
     assert_eq!(revoked["revokeOtherSessions"]["revokedCount"], json!(1));
-    assert!(signed_in(&rig, &second.access).await);
-    assert!(!signed_in(&rig, &other.access).await);
+    assert!(rig.signed_in(&second.access).await);
+    assert!(!rig.signed_in(&other.access).await);
     assert!(refresh(&rig, &second.refresh).await.is_some());
 }
 
@@ -420,20 +414,16 @@ async fn an_applicant_deletion_racing_a_refresh_completes(pool: PgPool) {
     }
 }
 
-/// A guest request carries no bearer and reads as the guest it is; one
-/// whose bearer does not verify is a guest too, and the check that cuts
-/// revoked sessions never turns either into a refusal.
+/// A guest request carries no bearer and reads as the guest it is: the
+/// check that cuts revoked sessions never turns it into a refusal.
 ///
-/// A request with no bearer, or one that does not verify, reads as a guest whatever the session check would say.
+/// A request with no bearer reads as a guest whatever the session check would say.
 /// ´claim:auth:a-guest-request-is-untouched-by-the-session-check´
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_guest_request_is_untouched_by_the_session_check(pool: PgPool) {
     let rig = WireRig::unlimited(pool);
     rig.seed_member("alice", EMAIL).await;
-    let guest = rig.gql_raw(None, ME, json!({})).await;
+    let guest = rig.gql_raw(None, "{ me { id } }", json!({})).await;
     assert!(guest.get("errors").is_none(), "{guest}");
     assert!(guest["data"]["me"].is_null());
-    let forged = rig.gql_raw(Some("not-a-token"), ME, json!({})).await;
-    assert!(forged.get("errors").is_none(), "{forged}");
-    assert!(forged["data"]["me"].is_null());
 }

@@ -120,7 +120,7 @@ production_failed() {
   esac
   drop_side || log "the side database could not be removed; the next restore removes it"
   if [ "$phase" = loading ]; then
-    log "the live database and media of $COGRA_INSTANCE were not changed, no unit was stopped"
+    log "the live database and media of $COGRA_INSTANCE were not changed; this restore stopped no unit"
   else
     log "the live database and media of $COGRA_INSTANCE were not changed; its api, web and ranker are stopped: run the same command again, or systemctl start $(unit api) $(unit ranker) $(unit web)"
   fi

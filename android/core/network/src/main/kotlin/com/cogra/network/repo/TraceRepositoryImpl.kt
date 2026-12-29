@@ -41,8 +41,8 @@ class TraceRepositoryImpl @Inject constructor(
     private val guard: AuthGuard,
 ) : TraceRepository {
 
-    // Public reads; they ride the guard so a signed-in reader's stale token
-    // refreshes rather than reading as a guest. The client keeps no
+    // Public reads; they ride the guard so a signed-in reader's stale token,
+    // which the API refuses here too, refreshes. The client keeps no
     // normalized cache, so every open is a real fetch (PR-39).
     override suspend fun trace(viewer: String, target: String): TraceFetch =
         when (val read = guard.run { client.query(FeedTraceQuery(viewer = viewer, target = target)).fetch() }) {

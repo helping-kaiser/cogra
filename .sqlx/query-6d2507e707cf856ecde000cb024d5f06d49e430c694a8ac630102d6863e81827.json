@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM staged_writes\n         WHERE state = 'expired' AND expired_epoch + $2 <= $1\n           AND kept_at IS NULL\n           AND NOT ((approved_at IS NOT NULL OR approval_sends_open > 0)\n                    AND (payload IS NULL OR length(payload) > 0))\n           AND NOT EXISTS (\n               SELECT 1 FROM content_removals r\n               WHERE r.finished_at IS NULL AND r.author_id = staged_writes.actor_id\n                 AND r.node_id = staged_writes.target\n                 AND staged_writes.family =\n                     CASE r.kind WHEN 'post' THEN 'publish' ELSE 'review' END)\n           AND NOT EXISTS (\n               SELECT 1 FROM auth_account_deletions d\n               JOIN actors a ON a.id = d.user_id\n               WHERE d.user_id = staged_writes.actor_id\n                 AND d.cause IS NOT NULL AND d.executed_at IS NOT NULL\n                 AND a.handle <> 'redacted-user-' || a.id::text)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d2507e707cf856ecde000cb024d5f06d49e430c694a8ac630102d6863e81827"
+}

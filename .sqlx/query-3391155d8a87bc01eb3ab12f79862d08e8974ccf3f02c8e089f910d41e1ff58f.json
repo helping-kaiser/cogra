@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, count)\n        VALUES ($1, $2, now(), 1)\n        ON CONFLICT (scope, opaque_key) DO UPDATE SET\n            count = CASE\n                WHEN r.window_start <= now() - make_interval(secs => $3)\n                THEN 1 ELSE r.count + 1 END,\n            window_start = CASE\n                WHEN r.window_start <= now() - make_interval(secs => $3)\n                THEN now() ELSE r.window_start END\n        RETURNING count\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3391155d8a87bc01eb3ab12f79862d08e8974ccf3f02c8e089f910d41e1ff58f"
+}

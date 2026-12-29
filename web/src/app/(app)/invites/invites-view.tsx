@@ -100,6 +100,7 @@ import {
   secondLine,
   type ApplicationGroup,
 } from "@/lib/invites/queue";
+import { type ActPress, useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -179,9 +180,11 @@ export function InvitesView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
   const [closing, setClosing] = useState<Closing | null>(null);
-  const [revoking, setRevoking] = useState<{ id: string; slow: boolean } | null>(null);
+  // The account's whose press it was, and shown under it alone (SignOutConfirm.md:41).
+  const [revokeWait, setRevoking] = useState<{ id: string; slow: boolean; press: ActPress } | null>(null);
+  const revoking = revokeWait?.press.by === account ? revokeWait : null;
   // The revoke's fault: its answered line, or undefined for no answer (TransportError's own).
-  const [revokeFault, setRevokeFault] = useState<{ readonly line: string | undefined } | null>(null);
+  const [revokeFault, setRevokeFault] = useOwnFailure<{ readonly line: string | undefined }>();
   // What an ask link handed over on the way here: its snackbar, and the row
   // to stand at (VouchAsk.md:17, :27, :31). Read in the first render, taken
   // once the page stands.
@@ -198,6 +201,7 @@ export function InvitesView({
     takeInvitesNotice();
   }, []);
   const opener = useRef<HTMLElement | null>(null);
+  const pressed = useActPress();
 
   const notify = useCallback((message: ReactNode) => {
     tokens.current += 1;
@@ -303,23 +307,28 @@ export function InvitesView({
 
   const onRevoke = async (link: InviteLinkView, index: number) => {
     if (revoking !== null) return;
-    setRevokeFault(null);
-    setRevoking({ id: link.id, slow: false });
+    const press = pressed();
+    if (press === null) return;
+    setRevokeFault(press.by, null);
+    setRevoking({ id: link.id, slow: false, press });
     const timer = setTimeout(
-      () => setRevoking((current) => (current?.id === link.id ? { id: link.id, slow: true } : current)),
+      () => setRevoking((current) => (current?.press === press ? { ...current, slow: true } : current)),
       REVOKING_AFTER_MS,
     );
-    const outcome = await guard.run(() => revokeInviteLink(client, link.id));
+    const done = () => setRevoking((current) => (current?.press === press ? null : current));
+    const outcome = await press.run(() => revokeInviteLink(client, link.id));
     clearTimeout(timer);
-    if (outcome.kind === "success") {
+    if (outcome.kind === "success" && press.mine()) {
       focusAfter.current = { section: "link", index };
       await refresh();
-      setRevoking(null);
-      notify(INVITE_REVOKED);
-    } else {
-      // The card stays (:59).
-      setRevoking(null);
-      setRevokeFault({ line: outcomeFaultLine(outcome) ?? undefined });
+      done();
+      if (press.mine()) notify(INVITE_REVOKED);
+      return;
+    }
+    done();
+    // The card stays (:59).
+    if (outcome.kind !== "success") {
+      setRevokeFault(press.by, { line: outcomeFaultLine(outcome) ?? undefined });
     }
   };
 
@@ -327,17 +336,17 @@ export function InvitesView({
   // a closing outlives the dialog it was pressed in.
   const closings = useClosings();
 
-  const sendClose = async (asked: Closing): Promise<CloseResult> => {
+  const sendClose = async (asked: Closing, press: ActPress): Promise<CloseResult> => {
     const outcome =
       asked.kind === "one"
-        ? await guard.run(() => rejectApplication(client, asked.application.id))
-        : await guard.run(() => rejectLinkApplications(client, asked.group.linkId));
+        ? await press.run(() => rejectApplication(client, asked.application.id))
+        : await press.run(() => rejectLinkApplications(client, asked.group.linkId));
     if (outcome.kind !== "success") return { ok: false, fault: outcomeFaultLine(outcome) ?? DIDNT_SEND };
     // A kept approval's close drops the kept vouch; nothing is signed
     // (RejectConfirm.md:7, Invites.md:89).
     const closed = asked.kind === "one" ? [asked.application] : asked.group.rows;
     await dropKeptApprovals(
-      account,
+      press.by,
       closed.map((application) => application.id),
     );
     return { ok: true };
@@ -543,7 +552,7 @@ export function InvitesView({
             keepLabel={KEEP_IT}
             closings={closings}
             closingKey={closingKeyOf(closing)}
-            send={() => sendClose(closing)}
+            send={(press) => sendClose(closing, press)}
             onTaken={(dialogUp) => onClosed(closing, dialogUp)}
             onClose={() => setClosing(null)}
           />
@@ -556,7 +565,7 @@ export function InvitesView({
             keepLabel={KEEP_THEM}
             closings={closings}
             closingKey={closingKeyOf(closing)}
-            send={() => sendClose(closing)}
+            send={(press) => sendClose(closing, press)}
             onTaken={(dialogUp) => onClosed(closing, dialogUp)}
             onClose={() => setClosing(null)}
           />

@@ -48,6 +48,7 @@ import { SEEN_ATTRIBUTE, useSeenTracker } from "@/lib/history/seen-tracker";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { sheetBeneathAsk } from "@/lib/legal/left-screen";
+import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useRegistrationProgress } from "@/lib/signing/provider";
@@ -344,12 +345,12 @@ function BorrowedView({
   // Re-read when the session flips, not only on mount: the answer is
   // per-reader, so a sign-in or a sign-out under a mounted feed would
   // otherwise leave the previous reader's name under the bar. The guard
-  // rides along for the same reason the other reads use it — a stale
-  // access token must refresh rather than demote an applicant to the
-  // anonymous answer.
+  // rides along for the same reason the other reads use it: a token that
+  // no longer holds is refused, and must refresh rather than leave the
+  // band without its name.
   useEffect(() => {
     let cancelled = false;
-    void guard.run(() => fetchBorrowedView(client)).then(async (outcome) => {
+    void guard.run(() => fetchBorrowedView(client), PUBLIC_READ).then(async (outcome) => {
       if (cancelled) return;
       // A read that did not answer names nobody: the band is an honesty
       // label over a feed already on screen, not a thing to guess at.
@@ -552,12 +553,14 @@ export function FeedView({
       // the own view from the next refresh (blessing 57).
       resolveViewer: async () => {
         if (!alive.current) return gone();
-        const borrowed = await guard.run(() => fetchBorrowedView(client));
+        const borrowed = await guard.run(() => fetchBorrowedView(client), PUBLIC_READ);
         if (borrowed.kind !== "success") return borrowed;
         return success(borrowed.value?.id ?? reader);
       },
-      rank: (viewer, args) => (alive.current ? fetchFeedRanking(client, viewer, args) : gone()),
-      hydrate: (ids, kinds) => (alive.current ? fetchFeedWindow(client, ids, kinds) : gone()),
+      rank: (viewer, args) =>
+        alive.current ? guard.run(() => fetchFeedRanking(client, viewer, args), PUBLIC_READ) : gone(),
+      hydrate: (ids, kinds) =>
+        alive.current ? guard.run(() => fetchFeedWindow(client, ids, kinds), PUBLIC_READ) : gone(),
       seen: async () => {
         await seenRecord.use(reader);
         return seenRecord;
@@ -952,14 +955,14 @@ export function FeedView({
           feed === null || endCursor === null
             ? null
             : feedOrigin(feed, Number(endCursor), {
-                hydrate: (ids, kinds) => fetchFeedWindow(client, ids, kinds),
+                hydrate: (ids, kinds) => guard.run(() => fetchFeedWindow(client, ids, kinds), PUBLIC_READ),
                 hides,
                 current: (item) => currentOf(client, item),
               }),
         hasMore: hasNextPage,
       });
     },
-    [client, endCursor, hasNextPage, hides, shown],
+    [client, guard, endCursor, hasNextPage, hides, shown],
   );
 
   return (

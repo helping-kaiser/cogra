@@ -117,9 +117,17 @@ pub struct StanceProjection {
 /// sums it came from. Clients recompute the landing locally under the
 /// drag, and cost surfaces price severance against the sum, so the
 /// history beyond the clip has to reach them (design.md §8.3).
+///
+/// The raw sums and the severance cost are not the shown standing's: they
+/// are what a walk-back prepared now would net, which counts the viewer's
+/// own acts from their first signature. Every other field is the shown
+/// standing, which counts them from the approval.
 pub struct StanceBundle {
     target: String,
+    /// What is shown.
     standing: common::l1::fold::Standing,
+    /// What a walk-back nets ([`crate::stance::TargetBundle::netted`]).
+    netted: common::l1::fold::Standing,
     pick: Option<(f64, f64)>,
 }
 
@@ -147,12 +155,12 @@ impl StanceBundle {
     /// sum is unbounded by construction, and clipping it here would
     /// serve the folded number twice.
     async fn raw_p_directed(&self) -> f64 {
-        self.standing.sum.p_d
+        self.netted.sum.p_d
     }
 
     /// The raw connection sum, before the clip.
     async fn raw_p_interest(&self) -> f64 {
-        self.standing.sum.p_i
+        self.netted.sum.p_i
     }
 
     /// How many records the bundle folds — every record counts, an
@@ -181,10 +189,7 @@ impl StanceBundle {
     /// 1 for a bundle an empty sign left at `(0, 0)`. Zero when nothing
     /// stands, or the bundle is already severed.
     async fn severance_cost(&self) -> i32 {
-        self.standing
-            .severance_cost()
-            .try_into()
-            .unwrap_or(i32::MAX)
+        self.netted.severance_cost().try_into().unwrap_or(i32::MAX)
     }
 
     /// Where the supplied `pick` would land the bundle; null when the
@@ -395,6 +400,7 @@ pub(crate) async fn viewer_stance(
     Ok(loader.load_one(key).await?.map(|read| StanceBundle {
         target: read.node.to_string(),
         standing: read.standing,
+        netted: read.netted,
         pick: pick.map(|p| (p.p_directed.0, p.p_interest.0)),
     }))
 }
@@ -443,7 +449,8 @@ pub(crate) async fn viewer_bookmarked_at(
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum ErrorCode {
-    /// The request needed an authenticated viewer and had none.
+    /// The request needed an authenticated viewer and had none, or it
+    /// presented an access token that does not hold.
     Unauthenticated,
     /// The viewer is not eligible for the field or gesture.
     Forbidden,
@@ -3188,8 +3195,9 @@ pub enum PayloadState {
 }
 
 /// Who removed a node's payload. AUTHOR: `removeContent`. ACCOUNT: the
-/// author's account deletion with the content sweep. PLATFORM: CoGra, which
-/// deleted the author's account. MODERATION: a passed moderation verdict.
+/// author's account deletion with the content sweep. PLATFORM: CoGra
+/// itself, with this piece alone or with the author's whole account.
+/// MODERATION: a passed moderation verdict.
 /// AUTHOR and ACCOUNT both read `Removed by its author`; the data keeps
 /// them distinct.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -3209,16 +3217,16 @@ impl RemovalAgent {
         match reason {
             postgres_store::removal::AUTHOR_REMOVAL => Self::Author,
             postgres_store::removal::ACCOUNT_REMOVAL => Self::Account,
-            _ if platform_deletion(reason) => Self::Platform,
+            _ if by_cogra(reason) => Self::Platform,
             _ => Self::Moderation,
         }
     }
 }
 
-/// Whether a tombstone's reason says CoGra deleted the account. Which of
-/// the two causes it was is recorded and never served, so every answer
-/// goes through here and none tells them apart.
-fn platform_deletion(reason: &str) -> bool {
+/// Whether a tombstone's reason says CoGra removed it. Which of the two
+/// causes it was is recorded and never served, so every answer goes
+/// through here and none tells them apart.
+fn by_cogra(reason: &str) -> bool {
     postgres_store::removal::PlatformCause::of_removal_reason(reason).is_some()
 }
 
@@ -3247,7 +3255,7 @@ impl AccountRemovalAgent {
     fn of(reason: &str) -> Option<Self> {
         match reason {
             postgres_store::removal::ACCOUNT_REMOVAL => Some(Self::Holder),
-            _ if platform_deletion(reason) => Some(Self::Platform),
+            _ if by_cogra(reason) => Some(Self::Platform),
             _ => None,
         }
     }

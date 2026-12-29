@@ -215,7 +215,8 @@ reduced payload state
 
 Which flows trigger removal on a Post — a moderation verdict, the
 author's own per-content removal, the author's account deletion
-(content-level) — and the Postgres-side tombstone and archive
+(content-level), CoGra's own removal of the Post or deletion of the
+account — and the Postgres-side tombstone and archive
 mechanics live in [moderation.md](moderation.md),
 [erasure.md](erasure.md), and
 [retention-archive.md](../primitive/retention-archive.md). A full

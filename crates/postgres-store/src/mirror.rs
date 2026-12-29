@@ -217,16 +217,24 @@ impl PackageRows {
     }
 }
 
+/// Appends one epoch to the mirror and moves the cursor to it, marking the
+/// staged writes whose records it holds `landed` in the same transaction
+/// (`staged::promote_landed`) and returning them for the flows that run on
+/// landing.
+///
 /// The payload mark is CoGra's, read off its own carriage: the published
 /// record carries none, and a host that never holds the content pair
 /// cannot tell an empty payload from a full one (layer1-interface.md §8.2,
 /// "Verified act"; §8.4, "Payload state"). A record is marked exactly when
 /// its act has a carriage row, full or reduced — a full-empty payload has
-/// none. The staged carriage of the epoch's acts is promoted first, on
-/// this transaction, so the mark every fold and notification reads is set
-/// before the record is visible; on a rebuild the carriage already stands
+/// none. The staged carriage of the epoch's acts is promoted ahead of the
+/// records, on this transaction, so the mark every fold and notification
+/// reads is set before the record is visible; on a rebuild the carriage already stands
 /// and the same marks come back (`content::promote_staged_carriage`).
-pub async fn ingest_epoch(pool: &PgPool, package: &EpochPackage) -> Result<(), MirrorError> {
+pub async fn ingest_epoch(
+    pool: &PgPool,
+    package: &EpochPackage,
+) -> Result<Vec<crate::staged::PromotedWrite>, MirrorError> {
     package.check_order_of_record()?;
     let mut tx = pool.begin().await?;
     let cursor = sqlx::query_scalar!(
@@ -241,6 +249,7 @@ pub async fn ingest_epoch(pool: &PgPool, package: &EpochPackage) -> Result<(), M
         });
     }
     let rows = PackageRows::build(package)?;
+    let landed = crate::staged::promote_landed(&mut tx, &rows.record_id).await?;
     crate::content::promote_staged_carriage(&mut tx, &rows.record_id).await?;
     let floor = &rows.floor;
     sqlx::query!(
@@ -332,7 +341,7 @@ pub async fn ingest_epoch(pool: &PgPool, package: &EpochPackage) -> Result<(), M
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(())
+    Ok(landed)
 }
 
 /// Whether any accepted record of the family by the author is in the

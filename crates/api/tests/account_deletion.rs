@@ -1130,7 +1130,7 @@ async fn an_applicant_deletes_at_once_and_every_session_dies(pool: PgPool) {
         vec!["REFRESH_TOKEN_INVALID"]
     );
     assert!(
-        me(&rig, &noa.token).await.is_null(),
+        !rig.signed_in(&noa.token).await,
         "the access token reads no account"
     );
     let again = rig

@@ -274,8 +274,8 @@ class SessionGateTest {
         val sessions = wire(tokens)
         // The rotation dies in transport; the session itself is intact.
         server.enqueue(MockResponse().setResponseCode(503))
-        // What a gate that sent the dead token anyway would be answered with:
-        // a working-looking guest read.
+        // Never taken: an answer waits here for a gate that sent the dead
+        // token anyway.
         revoked(0)
 
         val outcome = sessions.revokeOtherSessions()

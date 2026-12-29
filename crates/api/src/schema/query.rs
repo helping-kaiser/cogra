@@ -203,7 +203,8 @@ impl Query {
     }
 
     /// The viewer's own account, resolved from the request's auth token.
-    /// Null when the request is unauthenticated.
+    /// Null when the request carries no access token; one that does not hold
+    /// is refused.
     async fn me(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<User>> {
         let Some(viewer) = ctx.data::<Option<Viewer>>()?.as_ref().copied() else {
             return Ok(None);

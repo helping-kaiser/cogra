@@ -7,9 +7,61 @@
 //! Counted limits, rate-limit charges, and the login backoff share the
 //! `auth_rate_limits` table; every state change is an atomic upsert, so
 //! concurrent attempts never race.
+//!
+//! The compiler refuses a plain string as a key:
+//!
+//! ```compile_fail
+//! use postgres_store::{PgPool, rate_limit};
+//!
+//! fn count(pool: &PgPool) {
+//!     let _ = rate_limit::count_in_window(pool, "login_ip", "203.0.113.7", 900.0);
+//! }
+//! ```
+//!
+//! An id is one:
+//!
+//! ```no_run
+//! use postgres_store::{PgPool, rate_limit};
+//!
+//! fn count(pool: &PgPool, link: uuid::Uuid) {
+//!     let key = rate_limit::LimitKey::id(link);
+//!     let _ = rate_limit::count_in_window(pool, "register_link", &key, 86_400.0);
+//! }
+//! ```
+
+use std::fmt;
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
+use uuid::Uuid;
+
+/// What a throttle row is keyed by: an id, or the 32 bytes of a digest.
+///
+/// It is the only key the functions below take, and nothing builds it from
+/// text, so the compiler keeps an address typed as a string out of the
+/// table. That a digest is a *keyed* one, which a copy of the table cannot
+/// be tested against, is up to whoever computes it.
+pub struct LimitKey(String);
+
+impl LimitKey {
+    /// The key of a limit counted by an account or an invite link.
+    pub fn id(id: Uuid) -> Self {
+        Self(id.to_string())
+    }
+
+    /// The key of a limit counted by something the table must not hold;
+    /// stored as lowercase hex.
+    pub fn digest(digest: [u8; 32]) -> Self {
+        Self(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    }
+}
+
+/// Never the key itself, so none ends up in a log.
+impl fmt::Debug for LimitKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LimitKey(..)")
+    }
+}
 
 /// Counts an attempt against a fixed window and returns the count this
 /// attempt landed at: 1 when the window was fresh or expired, else the
@@ -19,14 +71,14 @@ use sqlx::PgPool;
 pub async fn count_in_window(
     pool: &PgPool,
     scope: &str,
-    key: &str,
+    key: &LimitKey,
     window_secs: f64,
 ) -> Result<i32, sqlx::Error> {
     let row = sqlx::query!(
         r#"
-        INSERT INTO auth_rate_limits AS r (scope, key, window_start, count)
+        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, count)
         VALUES ($1, $2, now(), 1)
-        ON CONFLICT (scope, key) DO UPDATE SET
+        ON CONFLICT (scope, opaque_key) DO UPDATE SET
             count = CASE
                 WHEN r.window_start <= now() - make_interval(secs => $3)
                 THEN 1 ELSE r.count + 1 END,
@@ -36,7 +88,7 @@ pub async fn count_in_window(
         RETURNING count
         "#,
         scope,
-        key,
+        key.0.as_str(),
         window_secs,
     )
     .fetch_one(pool)
@@ -49,7 +101,7 @@ pub async fn count_in_window(
 #[derive(Debug, Clone, Copy)]
 pub struct Charge<'a> {
     pub scope: &'a str,
-    pub key: &'a str,
+    pub key: &'a LimitKey,
     pub window_secs: f64,
     pub n: i32,
     pub limit: i32,
@@ -65,15 +117,15 @@ pub struct Charge<'a> {
 /// sets over the same windows cannot deadlock.
 pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<bool, sqlx::Error> {
     let mut ordered = charges.to_vec();
-    ordered.sort_by(|a, b| (a.scope, a.key).cmp(&(b.scope, b.key)));
+    ordered.sort_by(|a, b| (a.scope, &a.key.0).cmp(&(b.scope, &b.key.0)));
     let mut tx = pool.begin().await?;
     for charge in ordered {
         let charged = sqlx::query_scalar!(
             r#"
-            INSERT INTO auth_rate_limits AS r (scope, key, window_start, count)
+            INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, count)
             SELECT $1::text, $2::text, now(), $4::int4
             WHERE $4::int4 <= $5::int4
-            ON CONFLICT (scope, key) DO UPDATE SET
+            ON CONFLICT (scope, opaque_key) DO UPDATE SET
                 count = CASE
                     WHEN r.window_start <= now() - make_interval(secs => $3::float8)
                     THEN $4::int4 ELSE r.count + $4::int4 END,
@@ -86,7 +138,7 @@ pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<
             RETURNING count
             "#,
             charge.scope,
-            charge.key,
+            charge.key.0.as_str(),
             charge.window_secs,
             charge.n,
             charge.limit,
@@ -107,16 +159,16 @@ pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<
 pub async fn blocked_until(
     pool: &PgPool,
     scope: &str,
-    key: &str,
+    key: &LimitKey,
 ) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
     let row = sqlx::query!(
         r#"
         SELECT blocked_until
         FROM auth_rate_limits
-        WHERE scope = $1 AND key = $2 AND blocked_until > now()
+        WHERE scope = $1 AND opaque_key = $2 AND blocked_until > now()
         "#,
         scope,
-        key,
+        key.0.as_str(),
     )
     .fetch_optional(pool)
     .await?;
@@ -131,21 +183,21 @@ pub async fn blocked_until(
 pub async fn record_failure(
     pool: &PgPool,
     scope: &str,
-    key: &str,
+    key: &LimitKey,
     threshold: i32,
     base_secs: f64,
     cap_secs: f64,
 ) -> Result<i32, sqlx::Error> {
     let row = sqlx::query!(
         r#"
-        INSERT INTO auth_rate_limits AS r (scope, key, window_start, failures, blocked_until)
+        INSERT INTO auth_rate_limits AS r (scope, opaque_key, window_start, failures, blocked_until)
         VALUES (
             $1, $2, now(), 1,
             CASE WHEN 1 >= $3
                 THEN now() + make_interval(secs => least($5, $4 * power(2, (1 - $3)::float8)))
             END
         )
-        ON CONFLICT (scope, key) DO UPDATE SET
+        ON CONFLICT (scope, opaque_key) DO UPDATE SET
             failures = r.failures + 1,
             window_start = now(),
             blocked_until = CASE WHEN r.failures + 1 >= $3
@@ -154,7 +206,7 @@ pub async fn record_failure(
         RETURNING failures
         "#,
         scope,
-        key,
+        key.0.as_str(),
         threshold,
         base_secs,
         cap_secs,
@@ -166,11 +218,11 @@ pub async fn record_failure(
 
 /// Clears a backoff key — a successful attempt ends the consecutive
 /// run.
-pub async fn clear(pool: &PgPool, scope: &str, key: &str) -> Result<(), sqlx::Error> {
+pub async fn clear(pool: &PgPool, scope: &str, key: &LimitKey) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "DELETE FROM auth_rate_limits WHERE scope = $1 AND key = $2",
+        "DELETE FROM auth_rate_limits WHERE scope = $1 AND opaque_key = $2",
         scope,
-        key,
+        key.0.as_str(),
     )
     .execute(pool)
     .await?;

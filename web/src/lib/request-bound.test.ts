@@ -104,7 +104,8 @@ describe("no answer reaches the device", () => {
     silentNetwork();
     const bytes = 109_088;
     const blob = new Blob([new Uint8Array(bytes)], { type: "image/webp" });
-    const picture = track(uploadEncodedPicture(client(), passThrough, { kind: "encoded", blob, uploadDigest: "00" }));
+    const encoded = { kind: "encoded", blob, uploadDigest: "00" } as const;
+    const picture = track(uploadEncodedPicture(client(), passThrough, encoded, () => true));
     await vi.advanceTimersByTimeAsync(0);
     const xhr = FakeXhr.made[0]!;
     xhr.bodySent();

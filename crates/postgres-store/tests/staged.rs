@@ -338,8 +338,9 @@ async fn out_of_order_transitions_are_refused_with_the_actual_state(pool: PgPool
 }
 
 /// Promotion lands exactly the staged writes whose records arrived in the
-/// epoch and leaves the rest where they were; a second pass over the same
-/// epoch promotes nothing further.
+/// epoch and leaves the rest where they were. A second pass over the same
+/// epoch, as a mirror rebuild runs it, and the repair of missed marks both
+/// find nothing left to promote.
 ///
 /// Promotion lands exactly the writes whose records arrived, and a second pass over one epoch promotes nothing further.
 /// ´claim:staged:promotion-lands-what-arrived-and-nothing-twice´
@@ -349,19 +350,14 @@ async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: Pg
     let landed = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
     let waiting = stage(&pool, actor_id, &proposal("alice", 1), 0).await;
 
-    mirror::ingest_epoch(
-        &pool,
-        &EpochPackage {
-            epoch: 1,
-            asserted_at: chrono::Utc::now(),
-            records: vec![published("alice", 0, Family::Opinion, 1, 1)],
-            closure: Default::default(),
-        },
-    )
-    .await
-    .expect("ingest");
+    let package = EpochPackage {
+        epoch: 1,
+        asserted_at: chrono::Utc::now(),
+        records: vec![published("alice", 0, Family::Opinion, 1, 1)],
+        closure: Default::default(),
+    };
+    let promoted = mirror::ingest_epoch(&pool, &package).await.expect("ingest");
 
-    let promoted = staged::promote_landed(&pool, 1).await.expect("promotes");
     assert_eq!(promoted.len(), 1);
     assert_eq!(promoted[0].id, landed);
     assert_eq!(promoted[0].actor_id, actor_id);
@@ -376,12 +372,12 @@ async fn promotion_lands_exactly_the_staged_writes_whose_records_arrive(pool: Pg
         StagedState::AwaitingPreSign
     );
 
-    assert!(
-        staged::promote_landed(&pool, 1)
-            .await
-            .expect("p")
-            .is_empty()
-    );
+    assert!(staged::promote_mirrored(&pool).await.expect("p").is_empty());
+    mirror::reset(&pool).await.expect("reset");
+    let again = mirror::ingest_epoch(&pool, &package)
+        .await
+        .expect("ingests the epoch again");
+    assert!(again.is_empty(), "a second pass promotes nothing further");
 }
 
 /// The two-phase GC: a write past its bound expires while a fresher one
@@ -646,7 +642,7 @@ async fn a_record_landing_after_the_reap_promotes_from_custody(pool: PgPool) {
     expire_regardless_of_sends(&pool, id, 8).await;
     staged::reap_expired(&pool, 16, 8).await.expect("gc");
 
-    mirror::ingest_epoch(
+    let promoted = mirror::ingest_epoch(
         &pool,
         &EpochPackage {
             epoch: 1,
@@ -665,7 +661,6 @@ async fn a_record_landing_after_the_reap_promotes_from_custody(pool: PgPool) {
     .expect("reads");
     assert!(marked, "the record reads marked from its first read");
 
-    let promoted = staged::promote_landed(&pool, 1).await.expect("promotes");
     assert_eq!(promoted.len(), 1);
     assert_eq!(promoted[0].id, id);
     match staged::load_promotable(&pool, id).await.expect("loads") {
@@ -733,8 +728,7 @@ async fn land_late(pool: &PgPool, seq: u64) -> Vec<staged::PromotedWrite> {
         },
     )
     .await
-    .expect("ingest");
-    staged::promote_landed(pool, 1).await.expect("promotes")
+    .expect("ingest")
 }
 
 /// A custodied row keeps the dependency opening an ordering fraud proof
@@ -1285,7 +1279,7 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
         "the payload outlives expiry, so a late landing has something to promote"
     );
 
-    mirror::ingest_epoch(
+    let promoted = mirror::ingest_epoch(
         &pool,
         &EpochPackage {
             epoch: 1,
@@ -1296,7 +1290,6 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
     )
     .await
     .expect("ingest");
-    let promoted = staged::promote_landed(&pool, 1).await.expect("promotes");
     assert_eq!(promoted.len(), 1);
     assert_eq!(
         staged::load(&pool, id).await.expect("loads").state,
@@ -1304,12 +1297,13 @@ async fn a_record_landing_after_expiry_still_promotes(pool: PgPool) {
     );
 }
 
-/// A staged write answers only once its author signed it — pre-signed, or
-/// carried to sign with the vouch-in batch — for its own actor at its own
-/// target; a prepare nobody signed is no act in flight, and once expired a
-/// signed one is a tombstone and answers no longer.
+/// A staged write answers only once its author approved it, or while it is
+/// carried to sign with the vouch-in batch, for its own actor at its own
+/// target; a prepare nobody signed and one only pre-signed are no signed
+/// act, and once expired an approved one is a tombstone and answers no
+/// longer.
 ///
-/// A staged write answers only once signed or carried, only for its own actor at its own target, and never once expired.
+/// A staged write answers only once approved or carried, only for its own actor at its own target, and never once expired.
 /// ´claim:staged:a-signed-write-answers-only-for-its-author-at-its-target´
 #[sqlx::test(migrations = "../../migrations")]
 async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool) {
@@ -1332,6 +1326,14 @@ async fn has_signed_targeting_sees_only_signed_writes_at_the_target(pool: PgPool
     staged::record_pre_signed(&pool, id, &pre_parts())
         .await
         .expect("pre-sign");
+    assert!(
+        !signed(actor_id, "prof:bob").await,
+        "one of the two signatures is no approval"
+    );
+    staged::record_sealed(&pool, id, &sealed_act(&proposal("alice", 0)))
+        .await
+        .expect("seals");
+    staged::record_relaying(&pool, id).await.expect("relays");
     assert!(signed(actor_id, "prof:bob").await);
     assert!(!signed(actor_id, "prof:carol").await);
     assert!(!signed(other_id, "prof:bob").await);

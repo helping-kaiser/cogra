@@ -30,7 +30,9 @@ import { useHoldBeneathAsk, useLeftScreen } from "@/lib/legal/left-screen";
 import { DASH, flagFigure } from "@/lib/score/figure";
 import { adoptTrace, heldViewer } from "@/lib/score/standing";
 import { useScoreReader } from "@/lib/score/use-standing";
+import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 import { useAuthPhase } from "@/lib/session/provider";
+import { useAuthGuard } from "@/lib/session/runtime";
 import type { TraceCover } from "@/lib/score/cover";
 import {
   CLIPPED_RECORDS,
@@ -130,17 +132,19 @@ function lenderOf(read: Answered): string | null {
  */
 async function readTrace(
   client: ReturnType<typeof useApolloClient>,
+  guard: AuthGuard,
   open: Pick<TraceOpen, "targetId" | "cover" | "viewer">,
   reader: string | null,
 ): Promise<Outcome<Answered | null>> {
   let viewer = open.viewer ?? heldViewer(reader);
   if (viewer === null) {
-    const borrowed = await fetchBorrowedView(client);
+    const borrowed = await guard.run(() => fetchBorrowedView(client), PUBLIC_READ);
     if (borrowed.kind !== "success") return borrowed;
     viewer = borrowed.value?.id ?? reader;
   }
   if (viewer === null) return success(null);
-  const traced = await fetchFeedTrace(client, viewer, open.targetId);
+  const from = viewer;
+  const traced = await guard.run(() => fetchFeedTrace(client, from, open.targetId), PUBLIC_READ);
   if (traced.kind !== "success") return traced;
   if (traced.value === null) return success(null);
   const answer = traced.value;
@@ -156,13 +160,14 @@ async function readTrace(
       if (node.id !== null && (node.id !== open.targetId || open.cover === null)) ids.add(node.id);
     }
   }
-  const nodes = await fetchTraceNodes(client, [...ids]);
+  const nodes = await guard.run(() => fetchTraceNodes(client, [...ids]), PUBLIC_READ);
   if (nodes.kind !== "success") return nodes;
   return success({ kind: "answered", viewer, answer, nodes: nodes.value });
 }
 
 export function TraceView({ address, level }: { address: TraceAddress; level: TraceLevel }) {
   const client = useApolloClient();
+  const guard = useAuthGuard();
   const router = useRouter();
   const reader = useScoreReader();
   const phase = useAuthPhase();
@@ -185,7 +190,7 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
 
   const run = useCallback(() => {
     holdTraceRead(open.targetId, { kind: "loading" });
-    void readTrace(client, open, reader).then((outcome) => {
+    void readTrace(client, guard, open, reader).then((outcome) => {
       const done: TraceRead =
         outcome.kind === "success"
           ? (outcome.value ?? { kind: "failed", offline: false })
@@ -199,7 +204,7 @@ export function TraceView({ address, level }: { address: TraceAddress; level: Tr
       holdTraceRead(open.targetId, done);
       setRead(done);
     });
-  }, [client, open, reader]);
+  }, [client, guard, open, reader]);
 
   const retry = () => {
     setRead({ kind: "loading" });

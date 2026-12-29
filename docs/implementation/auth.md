@@ -634,8 +634,9 @@ auth step; auth's involvement ends at landing.
 The prompt derives from the graph, not from client state: the
 viewer-only `User.hasReciprocated` field is true iff the joiner's
 reciprocal Opinion exists — confirmed in the record mirror, or in
-flight as one of the viewer's signed staged writes; a prepare nobody
-has signed is not in flight. The confirmed check
+flight as one of the viewer's staged writes, from its approval on; a
+prepare nobody has signed and one only pre-signed do not count, and one
+carried with the application does. The confirmed check
 latches: once the mirror shows the Opinion, `reciprocated_at` is
 set on the landed application row and the mirror is not queried
 again. The latch is a derived cache that cannot diverge — the
@@ -658,7 +659,7 @@ parameter zero); a member whose Opinions are all inert keeps the
 view, since a feed rooted in them ranks nothing. It latches
 `first_opinion_at` on the landed application row once the mirror
 shows that live Opinion, and an in-flight one ends the borrowing
-without latching.
+from its approval, without latching.
 
 **Reads may repair, never decide.** The poll's re-staging and the
 reciprocation and first-opinion latches are writes inside query
@@ -770,7 +771,9 @@ CoGra can freeze an account, in one of two kinds:
 
 - an **ordinary freeze** stops the account from writing;
 - a **legal hold** does the same, and nothing of the account is deleted
-  or unlocked while it stands.
+  or unlocked while it stands. CoGra can still remove a single post or
+  comment of it, since the original stays in the archive
+  ([erasure.md §5](../instances/erasure.md#5-the-self-service-triggers)).
 
 A freeze is CoGra's own account state, set by the operator's `account`
 command ([development.md](development.md#the-account-cli)): never a
@@ -920,7 +923,8 @@ contribution:
 - When the deadline executes the deletion, the credentials are
   redacted and all of the account's refresh tokens revoked in the
   same transaction. An outstanding access token resolves to no
-  viewer from then on: a request carrying it is unauthenticated.
+  viewer from then on: a request carrying it is refused ("Access
+  token").
 - An executed deletion takes the account off every vouch surface: its
   waiting applications leave the approval queues and its unlanded
   rows leave its inviter's link listing (both filtered on read,
@@ -1051,7 +1055,13 @@ password alongside the new one. An authenticated session is not enough
 on its own — the gesture re-proves the credential: the server
 re-verifies the current hash, applies the breach check, rotates the
 hash, and revokes the account's *other* refresh tokens. The same
-security-event handling as a reset, minus the email round-trip.
+security-event handling as a reset, minus the email round-trip. What
+the server verified first it asks again under the account lock as it
+writes. If the account was deleted meanwhile, or a reset or another
+session's change ended this session, the change answers as a signed-out
+session; under a freeze that has landed it answers `ACCOUNT_FROZEN`; if
+the same session has already replaced the password it answers
+`INVALID_CREDENTIALS`. None of these writes anything.
 
 ### Email change
 
@@ -1153,11 +1163,23 @@ pattern; rationale for this project below.
   refresh row the token was minted with, the chain of successors
   is followed to the session's live row, and a session revoked for
   any reason, run out, or gone with its account — or an account
-  whose deletion executed — resolves to no viewer, and the request
-  is unauthenticated. The live row is the viewer's session from
-  then on, so an access token minted before a refresh still speaks
-  for the session as it stands. One statement per request that
-  carries a bearer; a guest's request reads nothing.
+  whose deletion executed — resolves to no viewer. The live row is
+  the viewer's session from then on, so an access token minted
+  before a refresh still speaks for the session as it stands. One
+  statement per request that carries a bearer; a guest's request
+  reads nothing.
+- **A token that does not hold.** A request that presents a bearer
+  whose signature or shape does not verify, that has expired, or
+  whose session is not live is refused `UNAUTHENTICATED`, also on the
+  reads that serve visitors, and is never answered as a visitor's
+  ([RFC 6750 §3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)):
+  a client refreshes on that code. The answer is one for every
+  reason. Only a request with no bearer is a visitor's. Refreshing,
+  signing in, joining, the steps a mailed or shared link opens to a
+  visitor, and the public documents stay open to such a request, and
+  it reads there as one with no viewer. They are listed in one table
+  in code (`crates/api/src/bearer_gate.rs`), and an operation the
+  table does not name is refused.
 
 ### Refresh token
 
@@ -1526,7 +1548,13 @@ spec commits to *which* endpoints are limited; specific
 thresholds are an implementation choice — the defaults are the
 `RATE_LIMIT_*` knobs in [development.md](development.md). Limiter
 state lives in Postgres (one atomic upsert per attempt), so
-limits survive restarts and hold across instances.
+limits survive restarts and hold across instances. A row holds no
+address: a limit counted by a mail or network address is keyed by the
+address's HMAC-SHA-256 under a key derived from the session-signing
+seed. A new seed starts these limits afresh, and a dev build without one
+draws a new seed at every start. A limit counted by account or by invite
+link holds that id in clear. A row idle for a day is deleted, which ends
+a run of consecutive failures; no counted window is longer than that.
 
 - Login attempts — limited per IP, successes included, and per
   submitted address by an exponential backoff on consecutive
