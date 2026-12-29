@@ -195,12 +195,12 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     } catch (cause) {
       answer = { kind: "failed", cause };
     }
+    const backed = answer.kind === "attached" && press.mine() && (await backedUpRead(press.by)) === true;
     // Another tab's key stands in this one's place, whether the account has it
-    // attached yet or not (KeyDecline.md:25).
+    // attached yet or not (KeyDecline.md:25). Approved meanwhile, what stands
+    // there was put back by the ceremony itself.
     const replaced =
-      (answer.kind === "failed" || answer.kind === "attached") &&
-      declined.current.get(press.by)?.held.replaced() === true;
-    const backed = !replaced && answer.kind === "attached" && press.mine() && (await backedUpRead(press.by)) === true;
+      answer.kind !== "approvedMeanwhile" && (await declined.current.get(press.by)?.held.replaced()) === true;
     const ended = replaced || answer.kind === "attached" || answer.kind === "approvedMeanwhile";
     if (ended ? !press.mine() : !press.still()) {
       // A guest's or another account's by now: nothing of this answer is theirs.
@@ -258,7 +258,16 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
           // once another account is in is not said to it.
           if (!press.mine()) return null;
           const answer = await key.confirm();
+          // Another tab's key stands in this one's place: the void ending
+          // whatever the upload answered, never a line, a Retry or `Key made
+          // and backed up.` (RecoveryCode.md:37). Approved meanwhile, what
+          // stands there was put back by the ceremony itself.
+          const replaced = answer.kind !== "approvedMeanwhile" && (await held.replaced());
           if (!press.mine()) return null;
+          if (replaced) {
+            endVoid();
+            return null;
+          }
           switch (answer.kind) {
             case "backedUp":
               // RecoveryCode.md:33: back where the ceremony began, and the
@@ -281,12 +290,6 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
               endVoid();
               return null;
             default:
-              // Another tab's key stands in this one's place: the same ending,
-              // never a line or a Retry (RecoveryCode.md:37).
-              if (answer.kind === "failed" && held.replaced()) {
-                endVoid();
-                return null;
-              }
               return pressFaultLine(answer);
           }
         }}
