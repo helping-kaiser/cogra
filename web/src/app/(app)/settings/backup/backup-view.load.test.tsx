@@ -30,7 +30,7 @@ type Answer = "none" | "one" | "failed" | "INTERNAL";
 let answers: Record<string, () => Answer | Promise<Answer>> = {};
 let reads: string[] = [];
 
-const server = startMswServer(
+startMswServer(
   gqlLink.query("SettingsAccount", async ({ request }) => {
     const account = (request.headers.get("authorization") ?? "").replace("Bearer access-", "");
     reads.push(account);
