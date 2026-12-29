@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -192,9 +192,10 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 /** The reply as A opens it. */
-function openReply({ signer = {}, identity = fakeIdentityStore({ keyOnDevice: true }) }: {
+function openReply({ signer = {}, identity = fakeIdentityStore({ keyOnDevice: true }), onLeave = vi.fn() }: {
   signer?: Partial<WriteSigner>;
   identity?: IdentityStore;
+  onLeave?: () => void;
 } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
@@ -211,7 +212,7 @@ function openReply({ signer = {}, identity = fakeIdentityStore({ keyOnDevice: tr
         snippet: "The light.",
       }}
       store={identity}
-      onLeave={vi.fn()}
+      onLeave={onLeave}
       onSigned={onSigned}
     />,
     { store, writeSigner: fakeWriteSigner(signer) },
@@ -316,6 +317,96 @@ describe("a press waiting for the key's read", () => {
   });
 });
 
+describe("a press held for the uploads, whose key turns out not to be here", () => {
+  const noKey = () => {
+    const identity = fakeIdentityStore({ keyOnDevice: false });
+    return { identity, key: holdKeyRead(identity) };
+  };
+
+  /** The header answers: past the label's swap a press still held would refuse it. */
+  async function theHeaderIsFree() {
+    await settle(300);
+    expect(screen.getByTestId("reply-key-absent")).toBeInTheDocument();
+    press("header-leave");
+    expect(screen.getByTestId("reply-discard-confirm")).toHaveAttribute("open");
+  }
+
+  it("leaves the header free, the key's answer before the last upload", async () => {
+    const bytes = gate();
+    const sentAs = uploads({ before: () => bytes.passed });
+    const { identity, key } = noKey();
+    openReply({ identity });
+    await pick(aPicture());
+    await toSeal();
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    press("reply-sign");
+    await act(() => key.answer("none"));
+    await screen.findByTestId("reply-key-absent");
+    await bytes.open();
+    await theHeaderIsFree();
+  });
+
+  it("leaves the header free, the last upload before the key's answer", async () => {
+    const bytes = gate();
+    const sentAs = uploads({ before: () => bytes.passed });
+    const { identity, key } = noKey();
+    openReply({ identity });
+    await pick(aPicture());
+    await toSeal();
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    press("reply-sign");
+    await bytes.open();
+    await settle(250);
+    await act(() => key.answer("none"));
+    await screen.findByTestId("reply-key-absent");
+    await theHeaderIsFree();
+  });
+});
+
+describe("a press with nobody signed in", () => {
+  it("sends nothing and says that it did not send, and Retry goes once its own account is back", async () => {
+    const askedAs = prepares();
+    const sign = vi.fn(async () => done);
+    const onSigned = openReply({ signer: { sign } });
+    await toSeal();
+    await settle();
+    signOutInAnotherTab();
+    press("reply-sign");
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't send. Try again.");
+    press("reply-retry");
+    await settle(250);
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent("That didn't send. Try again.");
+    expect(askedAs).toEqual([]);
+    expect(sign).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    press("reply-retry");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(askedAs).toEqual([A]);
+  });
+
+  it("Retry then waits for a picture still on its way: no reply goes without it", async () => {
+    const bytes = gate();
+    const sentAs = uploads({ before: () => bytes.passed });
+    const askedAs = prepares();
+    const onSigned = openReply();
+    await pick(aPicture());
+    await toSeal();
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    await settle();
+    signOutInAnotherTab();
+    press("reply-sign");
+    await screen.findByTestId("reply-transport-error");
+    switchInAnotherTab(A);
+    press("reply-retry");
+    await settle(250);
+    expect(askedAs).toEqual([]);
+    await bytes.open();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(askedAs).toEqual([A]);
+    expect(sentAs).toEqual([A]);
+  });
+});
+
 describe("a press while another account is active", () => {
   it("does nothing", async () => {
     const askedAs = prepares();
@@ -417,7 +508,7 @@ describe("the account changes while the prepare is out", () => {
 });
 
 describe("the account changes under an upload", () => {
-  it("a picture still being encoded is not stored as the second account's: it reads as failed, and Retry sends it as the first's", async () => {
+  it("a picture still being encoded is not stored as the second account's: it waits, and goes as the first's once that one is back", async () => {
     const encoding = gate();
     const read = installEncoder(() => encoding.passed);
     const sentAs = uploads();
@@ -428,11 +519,60 @@ describe("the account changes under an upload", () => {
     await encoding.open();
     await settle();
     expect(sentAs).toEqual([]);
-    expect(screen.getByTestId(/^reply-media-error-/)).toHaveTextContent("One picture didn't upload.");
+    expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
     switchInAnotherTab(A);
-    fireEvent.click(screen.getByTestId(/^reply-media-retry-/));
     await waitFor(() => expect(sentAs).toEqual([A]));
     await waitFor(() => expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull());
+  });
+
+  it("a picture caught by a change away and back goes up by itself, once", async () => {
+    const encoding = gate();
+    const read = installEncoder(() => encoding.passed);
+    const sentAs = uploads();
+    openReply();
+    await pick(aPicture());
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    awayAndBack();
+    await encoding.open();
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    await settle(250);
+    expect(sentAs).toEqual([A]);
+    expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
+  });
+
+  it("a clip caught by a change away and back goes up by itself, once", async () => {
+    const preparing = gate();
+    strip.passed = preparing.passed;
+    const sentAs = uploads();
+    openReply();
+    await pick(aClip());
+    await waitFor(() => expect(strip.asked).toBe(1));
+    awayAndBack();
+    await preparing.open();
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    await settle(250);
+    expect(sentAs).toEqual([A]);
+  });
+
+  it("a press held for a picture that a change not heard of stopped is let go: the picture goes up at the return, and nothing is signed", async () => {
+    const encoding = gate();
+    const read = installEncoder(() => encoding.passed);
+    const sentAs = uploads();
+    const askedAs = prepares();
+    openReply();
+    await pick(aPicture());
+    await toSeal();
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    press("reply-sign");
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…"));
+    writeFromAnotherTab(B);
+    await encoding.open();
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
+    switchInAnotherTab(A);
+    await waitFor(() => expect(sentAs).toEqual([A]));
+    await settle(250);
+    expect(askedAs).toEqual([]);
+    expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
   });
 
   it("a refused token with the second account stored sends no picture again as it", async () => {
@@ -444,8 +584,9 @@ describe("the account changes under an upload", () => {
     });
     openReply();
     await pick(aPicture());
-    await screen.findByTestId(/^reply-media-error-/);
-    await settle();
+    await waitFor(() => expect(sentAs).not.toEqual([]));
+    await settle(250);
+    expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
     expect(sentAs).toEqual([A]);
   });
 
@@ -456,7 +597,7 @@ describe("the account changes under an upload", () => {
     await pick(aPicture());
     await settle(250);
     expect(sentAs).toEqual([]);
-    expect(screen.getByTestId(/^reply-media-error-/)).toBeInTheDocument();
+    expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
   });
 
   it("a clip still being prepared is not stored as the second account's", async () => {
@@ -475,12 +616,13 @@ describe("the account changes under an upload", () => {
 
 describe("the account changes while the signing is out", () => {
   /** A's reply is taken while B is active; the seal then stands free, saying nothing. */
-  async function takenUnderB(change: () => void) {
+  async function takenUnderB(change: () => void, back: () => void = () => switchInAnotherTab(A)) {
     const out = gate();
     const askedAs = prepares();
     const sign = vi.fn(async () => (await out.passed, done));
     const signAgain = vi.fn(async () => done);
-    const onSigned = openReply({ signer: { sign, signAgain } });
+    const onLeave = vi.fn();
+    const onSigned = openReply({ signer: { sign, signAgain }, onLeave });
     await toSeal();
     press("reply-sign");
     await waitFor(() => expect(sign).toHaveBeenCalledOnce());
@@ -490,9 +632,93 @@ describe("the account changes while the signing is out", () => {
     expect(onSigned).not.toHaveBeenCalled();
     expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
     expect(screen.queryByTestId("reply-transport-error")).toBeNull();
-    switchInAnotherTab(A);
-    return { askedAs, sign, signAgain, onSigned };
+    back();
+    return { askedAs, sign, signAgain, onSigned, onLeave };
   }
+
+  /** The first account is active again, and this tab is not told of it. */
+  const backUntold = () => void writeFromAnotherTab(A);
+
+  it.each(CHANGES.slice(0, 2))(
+    "a reply taken meanwhile closes onto the thread as its own account returns, once, a change %s",
+    async (_, change) => {
+      const { signAgain, onSigned } = await takenUnderB(change);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      switchInAnotherTab(B);
+      switchInAnotherTab(A);
+      await settle();
+      expect(onSigned).toHaveBeenCalledOnce();
+      expect(signAgain).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["focus", () => window.dispatchEvent(new Event("focus"))],
+    ["visibilitychange", () => document.dispatchEvent(new Event("visibilitychange"))],
+    ["pageshow", () => window.dispatchEvent(new Event("pageshow"))],
+  ] as const)("the reader's return to the tab brings it too, where no word of the change came: %s", async (_, comesBack) => {
+    const { onSigned } = await takenUnderB(CHANGES[1][1], backUntold);
+    await settle();
+    expect(onSigned).not.toHaveBeenCalled();
+    act(() => void comesBack());
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(onSigned).toHaveBeenCalledOnce();
+  });
+
+  it("a press that comes first closes onto the thread, and asks and prepares nothing", async () => {
+    const { askedAs, signAgain, onSigned } = await takenUnderB(CHANGES[1][1], backUntold);
+    press("reply-sign");
+    await settle(250);
+    expect(onSigned).toHaveBeenCalledOnce();
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(askedAs).toEqual([A]);
+  });
+
+  it("an X that comes first closes onto the thread, and asks for no discard", async () => {
+    const { onSigned, onLeave } = await takenUnderB(CHANGES[1][1], backUntold);
+    press("header-leave");
+    await settle();
+    expect(screen.getByTestId("reply-discard-confirm")).not.toHaveAttribute("open");
+    expect(onSigned).toHaveBeenCalledOnce();
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it("nothing opens while nobody is signed in; once the first account signs in again it closes onto the thread", async () => {
+    const { onSigned } = await takenUnderB(CHANGES[0][1], signOutInAnotherTab);
+    await settle(250);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    expect(onSigned).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(onSigned).toHaveBeenCalledOnce();
+  });
+
+  it("with nobody signed in, a press after a taken reply sends nothing and says nothing false", async () => {
+    const { askedAs, signAgain, onSigned } = await takenUnderB(CHANGES[0][1], signOutInAnotherTab);
+    press("reply-sign");
+    await settle(250);
+    expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+    expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(askedAs).toEqual([A]);
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  it("with nobody signed in, the X after a taken reply leaves without asking for a discard", async () => {
+    const { onLeave } = await takenUnderB(CHANGES[0][1], signOutInAnotherTab);
+    press("header-leave");
+    expect(screen.getByTestId("reply-discard-confirm")).not.toHaveAttribute("open");
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it("nor does the arrow off the first stage ask", async () => {
+    const { onLeave } = await takenUnderB(CHANGES[0][1], signOutInAnotherTab);
+    press("reply-back");
+    await screen.findByTestId("reply-words");
+    press("header-back");
+    expect(screen.getByTestId("reply-discard-confirm")).not.toHaveAttribute("open");
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
 
   it.each(CHANGES.slice(0, 2))(
     "a reply taken meanwhile opens nothing under the second account, and is never prepared twice, a change %s",
@@ -500,7 +726,8 @@ describe("the account changes while the signing is out", () => {
       const { askedAs, sign, signAgain, onSigned } = await takenUnderB(change);
       press("reply-sign");
       await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
-      expect(signAgain).toHaveBeenCalledWith(["w1"], expect.anything());
+      expect(signAgain).not.toHaveBeenCalled();
+      expect(onSigned).toHaveBeenCalledOnce();
       expect(sign).toHaveBeenCalledOnce();
       expect(askedAs).toEqual([A]);
     },
