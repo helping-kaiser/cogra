@@ -22,7 +22,7 @@ import { pressFaultLine } from "@/lib/ui/recovery-code";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { RecoveryCodeScreen } from "@/lib/ui2/recovery-code-screen";
-import { useHeldCeremony } from "./held-ceremony";
+import { type HeldCeremony, useHeldCeremony } from "./held-ceremony";
 
 const SCREEN: DataNode = { path: "keyCeremony" };
 
@@ -69,7 +69,11 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   const home = ceremonyBackHref(from);
 
   const [inProgress, setInProgress] = useState(false);
-  const [prepared, setPrepared] = useState<{ readonly key: PreparedKey; readonly press: ActPress } | null>(null);
+  const [prepared, setPrepared] = useState<{
+    readonly key: PreparedKey;
+    readonly press: ActPress;
+    readonly held: HeldCeremony;
+  } | null>(null);
   const recoveryCode = prepared?.key.code ?? null;
   const [confirmingDecline, setConfirmingDecline] = useState(false);
   const [askingReady, setAskingReady] = useState(false);
@@ -146,7 +150,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   // retry: an attach whose answer was lost may have landed, and a fresh mint
   // would replace what may already be the account's only bound key. Held per
   // account: no other one's press ever attaches it.
-  const declined = useRef(new Map<string | null, DeclinedKey>());
+  const declined = useRef(new Map<string | null, { readonly key: DeclinedKey; readonly held: HeldCeremony }>());
 
   // `Create my recovery code` asks first (KeyConfirm.md:3): nothing is made
   // and no code shows until `Show my code` answers.
@@ -163,9 +167,10 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     if (press === null) return;
     setAskingReady(false);
     setInProgress(true);
-    const key = await ceremonyOf(press).prepareBackedKey();
+    const held = ceremonyOf(press);
+    const key = await held.ceremony.prepareBackedKey();
     setInProgress(false);
-    if (press.mine()) setPrepared({ key, press });
+    if (press.mine()) setPrepared({ key, press, held });
   };
 
   // `I accept the risk` (KeyDecline.md:13-21): the dialog stays up until the
@@ -178,22 +183,35 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     setInProgress(true);
     let answer: DeclineAnswer;
     try {
-      const key = declined.current.get(press.by) ?? (await ceremonyOf(press).createActorKey());
-      declined.current.set(press.by, key);
+      let own = declined.current.get(press.by);
+      if (own === undefined) {
+        const held = ceremonyOf(press);
+        own = { key: await held.ceremony.createActorKey(), held };
+        declined.current.set(press.by, own);
+      }
       answer = press.still()
-        ? await key.attach()
+        ? await own.key.attach()
         : { kind: "failed", cause: new Error("the account changed before the act was sent") };
     } catch (cause) {
       answer = { kind: "failed", cause };
     }
-    const backed = answer.kind === "attached" && press.mine() && (await backedUpRead(press.by)) === true;
-    const ended = answer.kind === "attached" || answer.kind === "approvedMeanwhile";
+    // Another tab's key stands in this one's place, whether the account has it
+    // attached yet or not (KeyDecline.md:25).
+    const replaced =
+      (answer.kind === "failed" || answer.kind === "attached") &&
+      declined.current.get(press.by)?.held.replaced() === true;
+    const backed = !replaced && answer.kind === "attached" && press.mine() && (await backedUpRead(press.by)) === true;
+    const ended = replaced || answer.kind === "attached" || answer.kind === "approvedMeanwhile";
     if (ended ? !press.mine() : !press.still()) {
       // A guest's or another account's by now: nothing of this answer is theirs.
       if (pressing.current === press) {
         pressing.current = null;
         setInProgress(false);
       }
+      return;
+    }
+    if (replaced) {
+      router.replace(home);
       return;
     }
     switch (answer.kind) {
@@ -226,7 +244,11 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   };
 
   if (prepared !== null) {
-    const { key, press } = prepared;
+    const { key, press, held } = prepared;
+    const endVoid = () => {
+      carrySnackbar(VOID_RECOVERY_CODE);
+      router.replace(home);
+    };
     return (
       <RecoveryCodeScreen
         testId="backup_code"
@@ -256,10 +278,15 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
               // attached, back where it began, and the snackbar there says
               // the code is void (RecoveryCode.md; ApplicantWaiting's
               // `ending` = `void-code`) — never `Key made and backed up.`.
-              carrySnackbar(VOID_RECOVERY_CODE);
-              router.replace(home);
+              endVoid();
               return null;
             default:
+              // Another tab's key stands in this one's place: the same ending,
+              // never a line or a Retry (RecoveryCode.md:37).
+              if (answer.kind === "failed" && held.replaced()) {
+                endVoid();
+                return null;
+              }
               return pressFaultLine(answer);
           }
         }}

@@ -20,20 +20,35 @@
 // this device already holds, and would answer the presser's next press as if
 // the code had never sealed it. So these three steps take a store pinned to the
 // presser, which no change of account can turn to another slot.
+//
+// ANOTHER TAB OF THE SAME ACCOUNT MAY PUT ITS OWN KEY THERE. That key stands
+// (KeyCeremony.md:35): what is parked beside it is no leftover, so a clear is
+// taken only while the slot holds the key this press saved, and this press's
+// key is never saved over it. The check and the clear are two transactions; a
+// key put there between them still loses what it parked.
 
 import { useApolloClient } from "@apollo/client/react";
 import { createContext, useContext } from "react";
 
+import type { ActorKey } from "@/lib/crypto/actor-key";
+import { toBase64 } from "@/lib/crypto/bytes";
 import { createKeyCeremony, type KeyCeremony } from "@/lib/identity/key-ceremony";
 import { createIdentityStore, identityStore, type IdentityStore, type KeyMaterial } from "@/lib/identity/store";
 import type { ActPress } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 
+/** One press's ceremony, and whether another tab's key was last seen where the key it saved had stood. */
+export type HeldCeremony = {
+  readonly ceremony: KeyCeremony;
+  /** An emptied slot is not a replaced key. */
+  replaced(): boolean;
+};
+
 /**
  * The store as one press takes its steps: each refused unless the presser is
  * the account signed in, but for the rest of a keep already begun.
  */
-function heldStore(store: IdentityStore, press: ActPress): IdentityStore {
+function heldStore(store: IdentityStore, press: ActPress): { store: IdentityStore; replaced: () => boolean } {
   const held =
     <Args extends unknown[], T>(step: (...args: Args) => Promise<T>) =>
     async (...args: Args): Promise<T> => {
@@ -41,15 +56,37 @@ function heldStore(store: IdentityStore, press: ActPress): IdentityStore {
       return step(...args);
     };
   const own = createIdentityStore({ activeAccountId: () => press.by });
+  /** The public half of the key this press saved. */
+  let saved: string | null = null;
+  let replaced = false;
+  const publicHalf = (key: ActorKey) => toBase64(key.publicKeyBytes());
+  const look = async (from: IdentityStore) => {
+    const key = await from.actorKey();
+    replaced = saved !== null && key !== null && publicHalf(key) !== saved;
+    return key;
+  };
+  const clearing = (clear: () => Promise<void>) => async () => {
+    const key = await look(own);
+    if (key === null || publicHalf(key) !== saved) throw new Error("the slot no longer holds the key this press saved");
+    await clear();
+  };
   return {
-    ...store,
-    actorKey: held(() => store.actorKey()),
-    keyMaterial: held(() => store.keyMaterial()),
-    saveActor: held((seed: Uint8Array, retainSeed: boolean) => own.saveActor(seed, retainSeed)),
-    clearPendingBackupBlob: () => own.clearPendingBackupBlob(),
-    clearHandshakes: () => own.clearHandshakes(),
-    restoreKeyMaterial: held((material: KeyMaterial) => store.restoreKeyMaterial(material)),
-    clearActorSeed: held(() => store.clearActorSeed()),
+    replaced: () => replaced,
+    store: {
+      ...store,
+      actorKey: held(() => look(store)),
+      keyMaterial: held(() => store.keyMaterial()),
+      saveActor: held(async (seed: Uint8Array, retainSeed: boolean) => {
+        if (replaced) throw new Error("another tab's key stands where this press's stood");
+        const key = await own.saveActor(seed, retainSeed);
+        saved = publicHalf(key);
+        return key;
+      }),
+      clearPendingBackupBlob: clearing(() => own.clearPendingBackupBlob()),
+      clearHandshakes: clearing(() => own.clearHandshakes()),
+      restoreKeyMaterial: held((material: KeyMaterial) => store.restoreKeyMaterial(material)),
+      clearActorSeed: held(() => store.clearActorSeed()),
+    },
   };
 }
 
@@ -57,15 +94,14 @@ function heldStore(store: IdentityStore, press: ActPress): IdentityStore {
 export const ScriptedCeremony = createContext<KeyCeremony | null>(null);
 
 /** The ceremony for one press, every step of it held to the presser. */
-export function useHeldCeremony(): (press: ActPress) => KeyCeremony {
+export function useHeldCeremony(): (press: ActPress) => HeldCeremony {
   const client = useApolloClient();
   const guard = useAuthGuard();
   const scripted = useContext(ScriptedCeremony);
-  return (press) =>
-    scripted ??
-    createKeyCeremony({
-      client,
-      guard: { ...guard, run: (send) => press.run(send) },
-      store: heldStore(identityStore, press),
-    });
+  return (press) => {
+    if (scripted !== null) return { ceremony: scripted, replaced: () => false };
+    const { store, replaced } = heldStore(identityStore, press);
+    const ceremony = createKeyCeremony({ client, guard: { ...guard, run: (send) => press.run(send) }, store });
+    return { ceremony, replaced };
+  };
 }
