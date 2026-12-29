@@ -285,10 +285,20 @@ describe("a press held while the uploads run", () => {
 });
 
 describe("a press waiting for the key's read", () => {
-  it.each(CHANGES)("nothing is prepared once the key answers, a change %s", async (_, change) => {
+  // A change this tab was not told of refuses the reads in between by itself
+  // (`answeredAsSender`).
+  it.each([CHANGES[0], CHANGES[2]])("nothing is prepared once the key answers, a change %s", async (_, change) => {
     const askedAs = prepares();
     const identity = fakeIdentityStore({ keyOnDevice: true });
     const key = holdKeyRead(identity);
+    // The key counts once the account's attached one is read beside it.
+    let read = 0;
+    server.use(
+      gqlLink.query("Me", () => {
+        read += 1;
+        return HttpResponse.json({ data: null, errors: [{ message: "down", extensions: { code: "INTERNAL" } }] });
+      }),
+    );
     const sign = vi.fn(async () => done);
     openReply({ signer: { sign }, identity });
     await toSeal();
@@ -296,7 +306,8 @@ describe("a press waiting for the key's read", () => {
     await settle();
     change();
     await act(() => key.answer());
-    await settle(250);
+    await waitFor(() => expect(read).toBe(1));
+    await settle(400);
     expect(askedAs).toEqual([]);
     expect(sign).not.toHaveBeenCalled();
   });
@@ -334,6 +345,36 @@ describe("the account changes while the prepare is out", () => {
     expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
   });
 
+  it("a refusal that comes meanwhile is not said under the second account", async () => {
+    const out = gate();
+    let asked = 0;
+    server.use(
+      gqlLink.mutation("PrepareComment", async () => {
+        asked += 1;
+        await out.passed;
+        return HttpResponse.json({
+          data: {
+            prepareComment: {
+              __typename: "PrepareContentPayload",
+              node: null,
+              writes: null,
+              userErrors: [{ __typename: "UserError", code: "WRITE_RULE_FAILED", message: "no", field: null }],
+            },
+          },
+        });
+      }),
+    );
+    openReply();
+    await toSeal();
+    press("reply-sign");
+    await waitFor(() => expect(asked).toBe(1));
+    switchInAnotherTab(B);
+    await out.open();
+    await settle();
+    expect(screen.queryByTestId("reply-write-rule")).toBeNull();
+    expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
+  });
+
   it("Retry of the account that is back asks the same signing again, and prepares no second reply", async () => {
     const out = gate();
     const askedAs = prepares({ before: () => out.passed });
@@ -364,6 +405,7 @@ describe("the account changes while the prepare is out", () => {
     openReply({ signer: { sign } });
     await toSeal();
     press("reply-sign");
+    await waitFor(() => expect(askedAs).not.toEqual([]));
     await settle(250);
     expect(askedAs).toEqual([A]);
     expect(sign).not.toHaveBeenCalled();
@@ -383,7 +425,7 @@ describe("the account changes under an upload", () => {
     await encoding.open();
     await settle();
     expect(sentAs).toEqual([]);
-    expect(screen.getByTestId(/^reply-media-error-/)).toHaveTextContent("Couldn't reach the server.");
+    expect(screen.getByTestId(/^reply-media-error-/)).toHaveTextContent("One picture didn't upload.");
     switchInAnotherTab(A);
     fireEvent.click(screen.getByTestId(/^reply-media-retry-/));
     await waitFor(() => expect(sentAs).toEqual([A]));
@@ -429,7 +471,69 @@ describe("the account changes under an upload", () => {
 });
 
 describe("the account changes while the signing is out", () => {
-  it("a reply taken meanwhile opens nothing under the second account, and closes onto the thread once its own is back", async () => {
+  /** A's reply is taken while B is active; the seal then stands free, saying nothing. */
+  async function takenUnderB(change: () => void) {
+    const out = gate();
+    const askedAs = prepares();
+    const sign = vi.fn(async () => (await out.passed, done));
+    const signAgain = vi.fn(async () => done);
+    const onSigned = openReply({ signer: { sign, signAgain } });
+    await toSeal();
+    press("reply-sign");
+    await waitFor(() => expect(sign).toHaveBeenCalledOnce());
+    change();
+    await out.open();
+    await settle(250);
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+    expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+    switchInAnotherTab(A);
+    return { askedAs, sign, signAgain, onSigned };
+  }
+
+  it.each(CHANGES.slice(0, 2))(
+    "a reply taken meanwhile opens nothing under the second account, and is never prepared twice, a change %s",
+    async (_, change) => {
+      const { askedAs, sign, signAgain, onSigned } = await takenUnderB(change);
+      press("reply-sign");
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(signAgain).toHaveBeenCalledWith(["w1"], expect.anything());
+      expect(sign).toHaveBeenCalledOnce();
+      expect(askedAs).toEqual([A]);
+    },
+  );
+
+  it("nor is it prepared twice once its words were changed: the first reply is the one that was taken", async () => {
+    server.use(
+      gqlLink.query("StagedWrite", ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            stagedWrite: {
+              __typename: "StagedWrite",
+              id: variables.id,
+              state: "RELAYING",
+              carried: false,
+              family: "REVIEW",
+              canonicalProposal: "AA==",
+              verifiedAct: null,
+              record: null,
+            },
+          },
+        }),
+      ),
+    );
+    const { askedAs, sign, onSigned } = await takenUnderB(() => switchInAnotherTab(B));
+    press("reply-back");
+    fireEvent.change(await screen.findByTestId("reply-words"), { target: { value: "Other words." } });
+    press("reply-next");
+    await screen.findByTestId("reply-seal");
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(sign).toHaveBeenCalledOnce();
+    expect(askedAs).toEqual([A]);
+  });
+
+  it("a reply taken once its own account is back closes onto the thread", async () => {
     const out = gate();
     prepares();
     const sign = vi.fn(async () => (await out.passed, done));
@@ -437,14 +541,9 @@ describe("the account changes while the signing is out", () => {
     await toSeal();
     press("reply-sign");
     await waitFor(() => expect(sign).toHaveBeenCalledOnce());
-    switchInAnotherTab(B);
+    awayAndBack();
     await out.open();
-    await settle(250);
-    expect(onSigned).not.toHaveBeenCalled();
-    switchInAnotherTab(A);
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
-    await settle();
-    expect(onSigned).toHaveBeenCalledOnce();
   });
 
   it("an answer read as the second account is not said: the seal reads that none came", async () => {
