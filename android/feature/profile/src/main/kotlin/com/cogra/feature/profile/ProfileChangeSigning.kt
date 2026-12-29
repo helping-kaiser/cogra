@@ -13,11 +13,11 @@ import com.cogra.domain.profile.SignedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.profile.SignedProfileFields
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.Expectation
 import com.cogra.domain.signing.KnownMedia
 import com.cogra.domain.signing.NoActorKeyException
 import com.cogra.domain.signing.SentProfile
-import com.cogra.domain.signing.WriteResult
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.signing.profileExpectation
 import com.cogra.domain.signing.profileUpdate
@@ -43,7 +43,9 @@ internal fun changeOf(s: ProfileEditUiState, preparedFor: String?): ProfileChang
 /** What a profile change signs with: the repositories, the device's key store and the active account. */
 internal class ProfileChangeDeps(
     val repository: ProfileRepository,
-    val writes: WriteSigner,
+    val signer: WriteSigner,
+    /** The staged writes, read where an approval got no word back. */
+    val stagedWrites: WriteRepository,
     val head: SignedProfile,
     val identity: IdentityStore,
     val active: suspend () -> String?,
@@ -83,8 +85,68 @@ internal class ProfileChangeSigning(
     /** The batch went to [WriteSigner.sign] once: from then on it is asked again, never signed anew. */
     @Volatile private var signedOnce = false
 
-    /** Asks the server to prepare this change: null once it passed, else the refusal's reading. */
-    suspend fun prepare(repository: ProfileRepository): ProfileChangeOutcome? = when (
+    /** Its approval got no word back and may still land: the next press asks the server first (NetworkError.md:15). */
+    @Volatile private var unheard = false
+
+    /** Some press of it lost an answer: its approval may be out, or arrive late, whatever a later press is told. */
+    @Volatile private var answerLost = false
+
+    /** Some approval of it may have left this device with no word back, whatever was read since. */
+    @Volatile var approvalMayHaveLeft = false
+        private set
+
+    /** A press of it is under way. */
+    @Volatile private var underWay = false
+
+    /** Its material's: a press's, or the clearing's once the seal was left. */
+    private val claim = MaterialClaim()
+
+    /**
+     * The change this edit's seal was left over before this one, if any: where the server
+     * still holds it signed and it says the same, it is this change ([takesOver]).
+     */
+    @Volatile var leftBefore: ProfileChangeSigning? = null
+
+    /** The change to remember once a newer Save makes its own: this one once signed, else the one before it. */
+    val askable: ProfileChangeSigning? get() = if (signedOnce) this else leftBefore
+
+    /** What the seal leaves behind once it is left free; null once an approval of it may have left. */
+    fun leftBehind(writes: WriteRepository): LeftBehind? {
+        val staged = batch?.takeUnless { underWay || unheard || approvalMayHaveLeft } ?: return null
+        return LeftBehind(preparedFor, staged.map { it.id }, writes, claim.left())
+    }
+
+    /**
+     * ONE CHANGE IS IN FLIGHT, AND IT MAY BE THIS VERY ONE: left free with its
+     * pre-signature on the server, it refuses every further prepare, and only signing it
+     * finishes it. Where [leftBefore] says exactly what this change says, for the same
+     * account, and is read as not taken, its batch and all that is known of it become this
+     * change's, and the commit asks that same signing again. Another change's is never taken over.
+     */
+    private suspend fun takesOver(writes: WriteRepository, pressing: StillPressing): Boolean {
+        val first = leftBefore?.takeIf {
+            it.preparedFor == preparedFor && it.profileId == profileId && it.sent == sent
+        } ?: return false
+        val staged = first.batch ?: return false
+        if (writes.standOf(staged.map { it.id }, pressing) != Stand.NotTaken) return false
+        // From here on a clearing still on its way for the first one is refused.
+        if (!first.claim.press()) return false
+        signedOnce = first.signedOnce
+        answerLost = first.answerLost
+        approvalMayHaveLeft = first.approvalMayHaveLeft
+        batch = staged
+        return true
+    }
+
+    /**
+     * Asks the server to prepare this change: null once it passed, or once the change in
+     * flight that refused it is this one left before ([takesOver]); else the refusal's reading.
+     */
+    suspend fun prepare(
+        repository: ProfileRepository,
+        writes: WriteRepository,
+        pressing: StillPressing,
+    ): ProfileChangeOutcome? = when (
         val outcome = repository.prepareProfileUpdate(
             displayName = sent.displayName,
             bio = sent.bio,
@@ -97,23 +159,46 @@ internal class ProfileChangeSigning(
             null
         }
         is Outcome.Refused -> refusalOf(outcome.errors)
-        is Outcome.Failed -> ProfileChangeOutcome.Offline
+            .takeUnless { it == ProfileChangeOutcome.RefusedAtInput && takesOver(writes, pressing) }
+        is Outcome.Failed -> ProfileChangeOutcome.NotSent
     }
 
     suspend fun sign(
         pressing: StillPressing,
         deps: ProfileChangeDeps,
         progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
+        underWay = true
+        return try {
+            // Let go before or not, the same batch is asked: where its material went, it is pre-signed
+            // afresh, and the claim answers only once every removal of the old one is over.
+            claim.press()
+            pressed(pressing, deps, progress)
+        } finally {
+            underWay = false
+        }
+    }
+
+    private suspend fun pressed(
+        pressing: StillPressing,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
     ): ProfileChangeOutcome = with(deps) {
         // Prepared for one account, signed only by it (auth.md "Multi-account
         // device custody"; the device would refuse it anyway, IntentCheck.kt).
-        if (!pressing.holds() || active() != preparedFor) return ProfileChangeOutcome.Foreign
+        if (!pressing.holds() || active() != preparedFor) {
+            // Over no word back nothing is asked under another account, and the line stands.
+            return if (unheard) ProfileChangeOutcome.NoWordBack else ProfileChangeOutcome.Foreign
+        }
         progress.kept(kept)
         // Pressed GIVEN the key is not on this device: the notice, and nothing
         // signed (ProfileEditSeal.md:65; the post edit's twin check).
-        if (identity.actorSeed() == null) return ProfileChangeOutcome.KeyAbsent
+        if (identity.actorSeed() == null) {
+            val asked = batch?.takeIf { unheard } ?: return ProfileChangeOutcome.KeyAbsent
+            return withoutTheKey(asked.map { it.id }, pressing, deps, progress)
+        }
         val prepared = batch ?: run {
-            prepare(repository)?.let { return it }
+            prepare(repository, stagedWrites, pressing)?.let { return it }
             // The account may have changed while the prepare ran.
             if (!pressing.holds()) return ProfileChangeOutcome.Foreign
             batch ?: return ProfileChangeOutcome.Offline
@@ -121,26 +206,66 @@ internal class ProfileChangeSigning(
         // What the server staged is the row's BEFORE the first signature: a
         // closed change's Retry asks this same signing again, never a fresh one.
         progress.staged(prepared.map { it.id }, kept)
+        signPrepared(prepared, pressing, deps, progress)
+    }
+
+    /** The staged batch signed, or — asked before — the same signing again. */
+    private suspend fun signPrepared(
+        prepared: List<PreparedWriteView>,
+        pressing: StillPressing,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
         // One profile update on this device's own profile, its payload held
         // to the fields this form sent and the avatar this device uploaded
         // (PayloadExpectation.kt).
         val expected = Expectation(listOf(profileUpdate(profileExpectation(profileId, sent, ledger))))
-        val signing = head.begin()
-        val results = try {
-            if (signedOnce) {
-                writes.signAgain(prepared.map { it.id }, expected)
-            } else {
-                writes.sign(prepared, expected).also { signedOnce = true }
-            }
+        val signing = deps.head.begin()
+        val ids = prepared.map { it.id }
+        val again = suspend { deps.signer.signAgain(ids, expected) }
+        val outcome = try {
+            val results = if (signedOnce) again() else deps.signer.sign(prepared, expected).also { signedOnce = true }
+            val lostBefore = unheard || answerLost
+            answerLost = answerLost || results.lostAnAnswer()
+            approvalMayHaveLeft = approvalMayHaveLeft || results.approvalMayHaveLeft()
+            deps.stagedWrites.whatBecameOf(ids, results, lostBefore, pressing, again.takeIf { unheard })
         } catch (_: NoActorKeyException) {
-            // The key went between the press and the signing: nothing was signed.
-            return ProfileChangeOutcome.KeyAbsent
+            // The key went between the press and the signing: nothing was signed now, and a
+            // first signing that may land is still asked after. The key is the session's to
+            // open: a session that ended over a signing already sent says nothing of the key.
+            return if (unheard || (signedOnce && !pressing.holds())) {
+                withoutTheKey(ids, pressing, deps, progress)
+            } else {
+                ProfileChangeOutcome.KeyAbsent
+            }
         }
-        if (!results.all { it is WriteResult.Done }) return outcomeOfUntaken(results)
+        return concluded(outcome, signing, deps)
+    }
+
+    /** The Retry over no word back, the key gone ([askedWithoutTheKey]): its row asks the same writes. */
+    private suspend fun withoutTheKey(
+        ids: List<String>,
+        pressing: StillPressing,
+        deps: ProfileChangeDeps,
+        progress: ProfileChangeProgress,
+    ): ProfileChangeOutcome {
+        progress.staged(ids, kept)
+        val signing = deps.head.begin()
+        return concluded(deps.stagedWrites.askedWithoutTheKey(ids, pressing), signing, deps)
+    }
+
+    /** What the signing came to: whether a word is still owed and, taken, the change laid over the head. */
+    private suspend fun concluded(
+        outcome: ProfileChangeOutcome,
+        signing: SignedProfile.Signing,
+        deps: ProfileChangeDeps,
+    ): ProfileChangeOutcome {
+        unheard = outcome == ProfileChangeOutcome.NoWordBack
+        approvalMayHaveLeft = approvalMayHaveLeft || unheard
         // Taken: the profile shows the change from the return's first frame
         // (ProfileEditSeal.md:45) — exactly the fields it set.
-        head.lay(signing, profileId, fields)
-        ProfileChangeOutcome.Taken
+        if (outcome == ProfileChangeOutcome.Taken) deps.head.lay(signing, profileId, fields)
+        return outcome
     }
 }
 

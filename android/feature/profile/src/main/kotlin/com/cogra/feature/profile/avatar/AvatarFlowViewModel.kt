@@ -13,12 +13,16 @@ import com.cogra.domain.repo.ProfileRepository
 import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.WriteSigner
 import com.cogra.domain.store.IdentityStore
+import com.cogra.feature.profile.DeviceNetwork
 import com.cogra.feature.profile.ProfileChangeOutcome
 import com.cogra.feature.profile.ProfileChangeSeed
 import com.cogra.feature.profile.ProfileChanges
 import com.cogra.feature.profile.ProfileSealFault
+import com.cogra.feature.profile.letGo
+import com.cogra.feature.profile.over
 import com.cogra.feature.profile.seed
 import com.cogra.feature.profile.standingSeed
+import com.cogra.feature.profile.unansweredFault
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +62,9 @@ class AvatarFlowViewModel @Inject constructor(
     private val identity: IdentityStore,
     private val changes: ProfileChanges,
     /** The staged writes' states, read when a Retry asks the same signing again. */
-    stagedWrites: WriteRepository,
+    private val stagedWrites: WriteRepository,
+    /** Asked where a press got no answer and nothing of it left the device. */
+    private val network: DeviceNetwork,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -83,6 +89,28 @@ class AvatarFlowViewModel @Inject constructor(
     /** The signing this seal started, which its Retry asks again (SealSigning.md:31). */
     private val again = AvatarSameSigning(signer, stagedWrites, identity, changes::active)
 
+    /** The change closed on: its row signs it from here on, so nothing of it is ever let go. */
+    private var handedOver = false
+
+    /**
+     * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
+     * and the change goes on as its row's. Free, what the server holds unsigned of it is
+     * let go (NetworkError.md:87), and the framing stays as it is.
+     *
+     * Drawn as signing with nothing to close, the press has not begun yet, or its answer
+     * is not drawn yet: nothing is let go under it. The route leaves, and once the flow is
+     * [gone] the press either began and closes, or never begins or has its answer.
+     */
+    private fun leaveSeal(gone: Boolean = false) {
+        if (handedOver) return
+        if (_state.value.locked && changes.close()) {
+            handedOver = true
+            return
+        }
+        if (_state.value.signing && !gone) return
+        appScope.letGo(again.leftBehind(), identity, changes::active)
+    }
+
     /**
      * A new pick starts the flow afresh. The route hands its pick in again
      * each time the destination re-enters composition — back from the report
@@ -92,7 +120,10 @@ class AvatarFlowViewModel @Inject constructor(
      */
     fun onPicked(uri: String) {
         if (_state.value.uri == uri) return
+        // No newer picture beside a change that may still land (NetworkError.md:19).
+        if (_state.value.fault == ProfileSealFault.NoWordBack) return
         dropUpload()
+        if (!_state.value.locked) leaveSeal()
         _state.value = AvatarFlowState(uri = uri)
     }
 
@@ -135,6 +166,7 @@ class AvatarFlowViewModel @Inject constructor(
     fun onCropCommitted(spec: CropSpec) = _state.update {
         when {
             it.crop == spec -> it
+            it.fault == ProfileSealFault.NoWordBack -> it
             // A new framing makes the finished upload the wrong picture:
             // leaving the crop again has to send the one now framed.
             it.upload is AvatarUpload.Done -> it.copy(crop = spec, upload = AvatarUpload.Idle)
@@ -165,10 +197,9 @@ class AvatarFlowViewModel @Inject constructor(
      * on (:69): "not handled", so the route leaves.
      */
     fun onBack(): Boolean {
-        if (_state.value.signing) {
-            changes.close()
-            return false
-        }
+        val locked = _state.value.locked
+        leaveSeal()
+        if (locked) return false
         val back = _state.value.retreated() ?: return false
         _state.value = back
         return true
@@ -185,36 +216,51 @@ class AvatarFlowViewModel @Inject constructor(
          */
         fun onSign() {
             if (!_state.value.canSign) return
-            _state.update { it.copy(signing = true, fault = null) }
+            // A Retry over no word back keeps its line, and the lock, until the answer.
+            _state.update { it.copy(signing = true, fault = it.fault.takeIf { _ -> it.locked }) }
             val pending = attempt
             val act = AvatarChangeSigning(
                 upload = { pending.await() },
                 framed = { framed },
-                deps = AvatarSigningDeps(profiles, signer, signedProfile, identity),
+                deps = AvatarSigningDeps(profiles, signer, again.reads, signedProfile, identity),
                 again = again,
             )
             val profiles = profiles
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             viewModelScope.launch {
-                val outcome = changes.sign(seed, act::sign)
-                _state.update { it.answered(outcome) }
+                if (!changes.mayAskAgain()) {
+                    // Another account is active: nothing is asked under it, and the line stands.
+                    _state.update { it.copy(signing = false) }
+                    return@launch
+                }
+                val outcome = changes.sign(seed) { pressing, progress ->
+                    // A change of its own, also where an earlier one was closed on: that one's row
+                    // left at this press, so leaving the seal now closes, or lets go, anew.
+                    handedOver = false
+                    again.during { act.sign(pressing, progress) }
+                }
+                _state.update { it.answered(outcome.over(again.approvalMayBeOut), network) }
+                // The answer itself may lead back to the crop: the seal is left all the same.
+                if (_state.value.step == AvatarStep.Crop) leaveSeal()
             }
         }
 
         /** The header X: the flow is left (:65), or, from the press, the seal closes and the change goes on (:69). */
-        fun onLeave() {
-            if (_state.value.signing) changes.close()
-        }
+        fun onLeave() = leaveSeal()
 
         /** The upload gate's Retry: the upload again, the gate running, nothing signed until a press (:23). */
         fun onRetryUpload() = startUpload()
 
         /** A notice's `Not now`: the seal as it stood before the press (:47, :55); the bug's, the crop (:51). */
-        fun onNotNow() = _state.update {
-            if (it.fault == ProfileSealFault.Bug) {
-                it.copy(step = AvatarStep.Crop, fault = null)
-            } else {
-                it.copy(fault = null)
+        fun onNotNow() {
+            if (_state.value.fault == ProfileSealFault.Bug) leaveSeal()
+            _state.update {
+                when (it.fault) {
+                    ProfileSealFault.Bug -> it.copy(step = AvatarStep.Crop, fault = null)
+                    // No notice stands, and nothing here frees a change that may land.
+                    ProfileSealFault.NoWordBack -> it
+                    else -> it.copy(fault = null)
+                }
             }
         }
     }
@@ -229,7 +275,7 @@ class AvatarFlowViewModel @Inject constructor(
      * back to the crop drops nothing.
      */
     private fun dropUpload() {
-        if (_state.value.signing) return
+        if (_state.value.locked) return
         upload?.cancel()
         attempt = noUpload()
         framed = null
@@ -275,7 +321,8 @@ class AvatarFlowViewModel @Inject constructor(
      * with the seal.
      */
     override fun onCleared() {
-        if (_state.value.signing) changes.close() else dropUpload()
+        dropUpload()
+        leaveSeal(gone = true)
     }
 }
 
@@ -291,12 +338,17 @@ internal const val SETTLING_POLL_MS = 3_000L
 private const val TRANSPORT_CANCELLED = "The upload could not reach the server."
 
 /** The seal as the signing's answer leaves it. */
-private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowState = when (outcome) {
-    ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
+private fun AvatarFlowState.answered(
+    outcome: ProfileChangeOutcome,
+    network: DeviceNetwork,
+): AvatarFlowState = when (outcome) {
+    ProfileChangeOutcome.Taken -> copy(signing = false, fault = null, saved = true)
     // The held press drops; the gate says why, and Sign the change reads itself again (:21).
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
-        copy(signing = false)
-    ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+        copy(signing = false, fault = null)
+    ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent ->
+        copy(signing = false, fault = network.unansweredFault(outcome))
+    ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
@@ -305,11 +357,12 @@ private fun AvatarFlowState.answered(outcome: ProfileChangeOutcome): AvatarFlowS
     ProfileChangeOutcome.Bug, ProfileChangeOutcome.NameReserved -> copy(signing = false, fault = ProfileSealFault.Bug)
     // An expiry on the open seal closes it, the feed's card standing for the account that
     // pressed (`ProfileChanges`), NEVER the bug notice and NEVER a row (AvatarSeal.md:93).
-    ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
+    ProfileChangeOutcome.Expired -> copy(signing = false, fault = null, expired = true)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // One change in flight (ProfileEditSeal.md:91, Profile.md:133): back to the
     // crop's own hold, never the bug notice (AvatarCrop.md:27-33); the press's
     // caller starts the watch.
-    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, step = AvatarStep.Crop, settling = true)
+    ProfileChangeOutcome.RefusedAtInput ->
+        copy(signing = false, fault = null, step = AvatarStep.Crop, settling = true)
 }

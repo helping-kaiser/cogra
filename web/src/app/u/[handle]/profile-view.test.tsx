@@ -22,6 +22,7 @@ import { hiddenHandlers, hiddenLog } from "@/test/hidden";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock } from "@/test/key-gone";
 import { expectAfter, expectQuietMoreFault } from "@/test/more-fault";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { refreshUnanswered, tabWithoutToken } from "@/test/no-token-tab";
 import { fakeIdentityStore } from "@/test/identity";
 import { meAttachedElsewhere } from "@/test/invites";
 import { renderWithProviders } from "@/test/providers";
@@ -1265,6 +1266,20 @@ describe("ProfileScreen", () => {
     const store = createTokenStore();
     store.save({ accessToken: "held", refreshToken: "r", accountId: "u1" });
     renderWithProviders(<ProfileScreen handle={handle} />, { store });
+    expect(await screen.findByTestId("profile-transport-error")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-not-found")).toBeNull();
+  });
+
+  // The session stands, and the tab holds no token its refresh could replace: a
+  // visitor has no profile of their own, and that null is not the reader's.
+  it("the reader's own profile stands on the fault with Retry where the refresh got no answer", async () => {
+    server.use(
+      gqlLink.query("MyProfile", () => HttpResponse.json({ data: { me: null } })),
+      gqlLink.query("Me", () => HttpResponse.json({ data: { me: null } })),
+      refreshUnanswered(),
+    );
+    renderWithProviders(<ProfileScreen handle={null} />, { store: tabWithoutToken("u1") });
     expect(await screen.findByTestId("profile-transport-error")).toBeInTheDocument();
     expect(screen.getByTestId("profile-retry")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-not-found")).toBeNull();

@@ -8,6 +8,7 @@ import com.cogra.domain.AuthTokens
 import com.cogra.domain.MediaAssetView
 import com.cogra.domain.Outcome
 import com.cogra.domain.StagedWriteView
+import com.cogra.domain.WriteState
 import com.cogra.domain.didntsign.DidntSignRows
 import com.cogra.domain.media.CropSpec
 import com.cogra.domain.profile.SignedProfile
@@ -25,6 +26,7 @@ import com.cogra.domain.testing.TEST_PROFILE_ID
 import com.cogra.domain.testing.fakeUpload
 import com.cogra.domain.testing.testProfile
 import com.cogra.feature.profile.ProfileChanges
+import com.cogra.feature.profile.ScriptedApproval
 import com.cogra.feature.profile.ScriptedProfiles
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -62,8 +64,35 @@ abstract class AvatarFlowHarness {
     /** No approval reaches the server while set. */
     protected var approvesUnanswered = false
 
+    /** How the next approvals end, once scripted. */
+    protected var approval: ScriptedApproval? = null
+
+    /** Every approval sent, by its staged write. */
+    protected val approves = mutableListOf<String>()
+
+    /** What the server holds of the one staged write now. */
+    protected fun serverSays(state: WriteState) {
+        val held = sealer.staged.values.single()
+        sealer.staged[held.id] = held.copy(state = state)
+    }
+
     /** No read of a staged write is answered while set. */
     protected var readsUnanswered = false
+
+    /** Every read of a staged write. */
+    protected val reads = mutableListOf<String>()
+
+    /** What changes while a read is on its way: run as each one goes out, handed its number, from 1. */
+    protected var onRead: (Int) -> Unit = {}
+
+    /** The next reads' answers, in place of what the server holds. */
+    protected val readAnswers = ArrayDeque<Outcome<StagedWriteView?>>()
+
+    /** Whether the session a read is asked in owns the write: the server answers anyone else with null. */
+    protected var askedAsOwner: () -> Boolean = { true }
+
+    /** An approval hangs until the test lets it through. */
+    protected var approveGate: CompletableDeferred<Unit>? = null
     protected val writes = object : WriteRepository by sealer {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             writesGate?.await()
@@ -74,19 +103,34 @@ abstract class AvatarFlowHarness {
             return Outcome.Failed(IOException("the answer was lost"))
         }
 
-        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> =
-            if (approvesUnanswered) {
-                Outcome.Failed(IOException("no answer"))
-            } else {
-                sealer.approveAct(stagedWriteId, signatureBase64)
+        override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            approves += stagedWriteId
+            approveGate?.await()
+            approval?.let { scripted ->
+                scripted.holds?.let(::serverSays)
+                return scripted.answer
             }
+            if (approvesUnanswered) return Outcome.Failed(IOException("no answer"))
+            return sealer.approveAct(stagedWriteId, signatureBase64)
+        }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
             writesGate?.await()
+            reads += id
+            onRead(reads.size)
             if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
-            return sealer.stagedWrite(id)
+            readAnswers.removeFirstOrNull()?.let { return it }
+            if (!askedAsOwner()) return Outcome.Success(null)
+            val held = sealer.stagedWrite(id)
+            return if (held == Outcome.Success(null)) Outcome.Success(unsubmitted[id]) else held
         }
     }
+
+    /** The prepared writes no submit reached, as the server serves them; empty unless [servesUnsubmitted]. */
+    private val unsubmitted = mutableMapOf<String, StagedWriteView>()
+
+    /** A write prepared and never submitted reads back as awaiting its pre-signature. */
+    protected var servesUnsubmitted = false
 
     protected val profiles = ScriptedProfiles(
         sealer,
@@ -97,7 +141,14 @@ abstract class AvatarFlowHarness {
             bio = "Old bio",
             websiteUrl = "https://example.test",
         ),
-    )
+    ) { prepared ->
+        if (servesUnsubmitted) {
+            prepared.forEach {
+                unsubmitted[it.id] =
+                    StagedWriteView(it.id, WriteState.AWAITING_PRE_SIGN, it.family, it.canonicalProposal, null, null)
+            }
+        }
+    }
     protected val media = ScriptedMedia()
     protected val processor = ScriptedProcessor()
     protected val session = FakeTokenStore().apply { tokens.value = AuthTokens("a", "r", TEST_PROFILE_ID) }
@@ -105,6 +156,9 @@ abstract class AvatarFlowHarness {
     protected val didntSignStore = InMemoryDidntSignStore()
     protected val rows = DidntSignRows(didntSignStore, writes)
     protected val changes = ProfileChanges(session, TestScope(dispatcher), rows)
+
+    /** The device itself has no network at all, as its system says. */
+    protected var noNetwork = false
 
     protected fun viewModel(custody: IdentityStore = identity) = AvatarFlowViewModel(
         profiles,
@@ -115,6 +169,7 @@ abstract class AvatarFlowHarness {
         custody,
         changes,
         writes,
+        { noNetwork },
         TestScope(dispatcher),
     )
 

@@ -32,6 +32,7 @@ import {
   loseTheLock,
 } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { refreshEnds, refreshOvertaken, refreshUnanswered, tabWithoutToken } from "@/test/no-token-tab";
 import { renderWithProviders } from "@/test/providers";
 import { stanceHandlers } from "@/test/stance";
 import {
@@ -2860,6 +2861,78 @@ describe("the Didn't sign door card (Feed.md:3)", () => {
     expect(await screen.findByTestId("compose-expired")).toBeInTheDocument();
     await waitFor(async () => expect((await readExpiredCards("acct-1")).map((card) => card.kind)).toEqual(["post"]));
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  // A tab that holds no token asks its refresh first. Where that leaves it
+  // without one of the reader's, the sweep has no word of any act: the null a
+  // visitor is answered took the row, and with it the one way back to the act.
+  describe("from a tab that holds no token", () => {
+    /** Past every read the feed's opening starts, and the custody writes behind them. */
+    async function opened() {
+      await screen.findByTestId(byNode("feed.card", "p1"));
+      await act(async () => {
+        await settleFetches();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    }
+
+    /** A profile change taken earlier, whose landing the feed asks after as it opens. */
+    const WATCHED = JSON.stringify({ watching: [["w-taken"]] });
+
+    it.each([
+      ["gets no answer", refreshUnanswered],
+      ["ends the session", refreshEnds],
+    ])("keeps the row and raises no card where its refresh %s", async (_, refresh) => {
+      window.localStorage.setItem("cogra.profileChangeFate.acct-1", WATCHED);
+      await addDidntSignRow("acct-1", staged("w-1", "post"));
+      const refreshed = vi.fn();
+      server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWrites({}), refresh(refreshed));
+      renderWithProviders(<FeedView />, { store: tabWithoutToken() });
+      await opened();
+      expect(refreshed).toHaveBeenCalled();
+      expect((await listDidntSignRows("acct-1")).map((row) => row.state)).toEqual(["failed"]);
+      expect(await readExpiredCards("acct-1")).toEqual([]);
+      expect(window.localStorage.getItem("cogra.profileChangeFate.acct-1")).toBe(WATCHED);
+    });
+
+    it("keeps the row where another account signs in while the refresh is out", async () => {
+      await addDidntSignRow("acct-1", staged("w-1", "post"));
+      const store = tabWithoutToken();
+      server.use(...rankedFeed([post("p1", "First")]), meHandler(), stagedWrites({}), refreshOvertaken(store));
+      renderWithProviders(<FeedView />, { store });
+      await opened();
+      expect(store.activeAccountId()).toBe("acct-2");
+      expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+      expect(await readExpiredCards("acct-1")).toEqual([]);
+    });
+  });
+
+  // The sweep asks one write after the other, and the account can change
+  // between two of them: the next is asked with the new account's own live
+  // token, whose null says nothing of the first account's act.
+  it("keeps the rows the sweep had not asked after yet when another account signs in", async () => {
+    await addDidntSignRow("acct-1", staged("w-second", "post"));
+    await addDidntSignRow("acct-1", staged("w-first", "post"));
+    const store = signedInStore();
+    const asked: string[] = [];
+    server.use(
+      ...rankedFeed([post("p1", "First")]),
+      meHandler(),
+      gqlLink.query("StagedWrite", ({ variables }) => {
+        asked.push(variables.id as string);
+        store.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" });
+        return HttpResponse.json({ data: { stagedWrite: null } });
+      }),
+    );
+    renderWithProviders(<FeedView />, { store });
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await act(async () => {
+      await settleFetches();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await listDidntSignRows("acct-1")).toHaveLength(2);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+    expect(asked).toHaveLength(1);
   });
 
   it("asks the server nothing for a row with nothing staged, and keeps it inside its hour", async () => {

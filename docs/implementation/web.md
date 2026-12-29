@@ -260,6 +260,24 @@ and stops with it. A picture or a clip waits out its refresh
 before the upload is asked, so that the bytes are not sent twice;
 it reaches the gate as a new request of the tab as it then stands.
 
+**An account's own things are asked after as that account.** A tab
+that holds no token cannot be told from a visitor's by its request,
+and some of the nulls a visitor is given would be read as facts: a
+staged write that is gone, a profile that is not there. Those reads
+are marked in `lib/api` (`ASKED_AS_ACCOUNT`: the staged writes, the
+reader's own profile and its standing) with the account they are
+about, or as the one standing when they are asked. The gate sends
+them with a token of that account while its session stands, and they
+fail otherwise, as a request without an answer where only the token
+is wanting. So a `Didn't sign` row stays, an approval keeps its
+material on the device, and the own profile stands on its fault with
+Retry. A row's Retry, a kept batch signed again and the parts of a
+long upload are bound to their account the same way
+(`lib/session/as-owner.ts`): each asks once the session has settled,
+before every request. A part waits for a token that holds on the
+budget it has for a dropped link, and the upload ends where another
+account, or none, stands.
+
 A signed-out visitor pays no round trip for it — the
 stored refresh token is read synchronously — and the refresh
 mutation itself is the one operation that does not wait, because

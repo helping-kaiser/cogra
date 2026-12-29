@@ -108,6 +108,13 @@ data class AvatarFlowState(
         get() = (upload as? AvatarUpload.Failed)?.limited == true
 
     /**
+     * The change is out and may land: while it signs, and while its approval has no
+     * word back. The way out only closes the seal (NetworkError.md:13, :19).
+     */
+    val locked: Boolean
+        get() = signing || fault == ProfileSealFault.NoWordBack
+
+    /**
      * Whether `Sign the change` takes a press: on the seal, not already
      * signing, and not over a failed or refused upload. A press while the
      * upload runs is taken and waits for it (AvatarSeal.md:13).

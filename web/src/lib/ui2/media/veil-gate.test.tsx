@@ -12,6 +12,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import { accountFilterLevel, setAccountFilterLevel } from "@/lib/settings/sensitive-content";
 import { CommentFeedCard, type CommentFeedView } from "@/lib/ui/comment-feed-card";
 import { BodyRegion, VeilPart, sensitiveSignature } from "@/lib/ui/post-media";
+import { signOutInAnotherTab, switchInAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { profileComment } from "@/test/profile-comment";
@@ -265,5 +266,93 @@ describe("a guest's tap on a veil (GuestGate.md)", () => {
     expect(screen.getByTestId(`${testId}-veil`)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("join-prompt-dismiss"));
     expect(screen.getByTestId(`${testId}-veil`)).toBeInTheDocument();
+  });
+});
+
+// SignOutConfirm.md:41: an act's result stands under the account that pressed
+// it alone, hidden under another account and there again when it returns.
+describe("a switch write answered after its writer's place changed", () => {
+  const answered = (reply: "ok" | "refused") => ({
+    data: {
+      setPreferences: {
+        __typename: "SetPreferencesPayload",
+        preferences:
+          reply === "ok" ? { __typename: "UserPreferences", defaultLicense: null, contentFilteringSeverityLevel: 0 } : null,
+        userErrors: reply === "ok" ? [] : [{ __typename: "UserError", code: "INTERNAL", message: "no", field: null }],
+      },
+    },
+  });
+
+  /** `Always show` pressed on `veil`, its write out until the answer. */
+  async function writeOut(veil: string) {
+    let release: (reply: "ok" | "refused") => void = () => {};
+    const sent = vi.fn();
+    server.use(
+      gqlLink.mutation("SetPreferences", async () => {
+        sent();
+        return HttpResponse.json(answered(await new Promise<"ok" | "refused">((resolve) => (release = resolve))));
+      }),
+    );
+    fireEvent.click(veilButton(veil));
+    fireEvent.click(answer("always"));
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    return async (reply: "ok" | "refused") => {
+      release(reply);
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    };
+  }
+
+  const line = () => screen.queryByTestId(byNode("feed.snackbar.message"));
+
+  it("an answered refusal says nothing to the guest, and its line stands when the writer returns", async () => {
+    renderWithProviders(<Posts />, { store: signedIn() });
+    const reply = await writeOut("media");
+    signOutInAnotherTab();
+    await reply("refused");
+    expect(line()).toBeNull();
+    expect(accountFilterLevel()).toBeNull();
+    switchInAnotherTab("acct-1");
+    await waitFor(() => expect(line()).toHaveTextContent(/^That didn't go through\.$/));
+    expect(screen.getByTestId(byNode("feed.snackbar.action"))).toHaveTextContent("Retry");
+  });
+
+  it("a veil in a sheet keeps its line in that sheet through the writer's sign-out and return", async () => {
+    renderWithProviders(
+      <VeilGate>
+        <dialog open data-testid="sheet">
+          <BodyRegion veiled testId="row" nodeId="comment-1" signature={SIGNATURE}>
+            <p>a comment</p>
+          </BodyRegion>
+        </dialog>
+      </VeilGate>,
+      { store: signedIn() },
+    );
+    const reply = await writeOut("row");
+    signOutInAnotherTab();
+    await reply("refused");
+    expect(line()).toBeNull();
+    switchInAnotherTab("acct-1");
+    await waitFor(() => expect(line()).toBeInTheDocument());
+    expect(screen.getByTestId("sheet")).toContainElement(line());
+  });
+
+  it("another account taking over meanwhile sees neither the level nor the line, and the writer finds the line again", async () => {
+    renderWithProviders(<Posts />, { store: signedIn() });
+    const reply = await writeOut("media");
+    switchInAnotherTab("acct-2");
+    await reply("refused");
+    expect(line()).toBeNull();
+    expect(accountFilterLevel()).toBeNull();
+    switchInAnotherTab("acct-1");
+    await waitFor(() => expect(line()).toHaveTextContent(/^That didn't go through\.$/));
+  });
+
+  it("another account taking over meanwhile keeps its own veils over a write that went through", async () => {
+    renderWithProviders(<Posts />, { store: signedIn() });
+    const reply = await writeOut("media");
+    switchInAnotherTab("acct-2");
+    await reply("ok");
+    expect(accountFilterLevel()).toBeNull();
+    expect(screen.getByTestId("other-veil")).toBeInTheDocument();
   });
 });

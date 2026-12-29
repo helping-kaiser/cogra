@@ -36,12 +36,14 @@ import {
   registerProfileChangeFateReader,
 } from "@/lib/profile/profile-change";
 import { profileChangeFeeder, profileEditFeeder } from "@/lib/profile/profile-change-feeder";
+import { guardAs, settledAs } from "@/lib/session/as-owner";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
+import type { WriteSigner } from "@/lib/signing/write-signer";
 
-import { registerDidntSignFeeder, registerDidntSignKind } from "./retry";
+import { registerDidntSignFeeder, registerDidntSignKind, type DidntSignFeeder } from "./retry";
 import { keepExpiredCards } from "./expired-cards";
 import { resolveDidntSignInFlight, updateDidntSignRow, writeFateOf, type ExpiredDidntSignRow } from "./rows";
 
@@ -64,6 +66,16 @@ export function raiseExpiredCards(account: string, expired: readonly ExpiredDidn
   keepExpiredCards(account, expired);
 }
 
+/**
+ * A feeder whose fresh signing is the row's account's at every request, not
+ * only where the feeder reads the active account between them: the session can
+ * change under the refresh a request waits on, and what is prepared, sent and
+ * signed afterwards would be the other account's own.
+ */
+function asRowOwner(build: (owner: string | null) => DidntSignFeeder): DidntSignFeeder {
+  return { ...build(null), signAfresh: (row, context) => build(context.account).signAfresh(row, context) };
+}
+
 export function DidntSignSync() {
   const client = useApolloClient();
   const guard = useAuthGuard();
@@ -72,28 +84,39 @@ export function DidntSignSync() {
   const account = useActiveAccountId();
 
   useEffect(() => {
+    const as = (owner: string | null) => (owner === null ? guard : guardAs(guard, owner));
+    const signAs =
+      (owner: string | null): WriteSigner["sign"] =>
+      async (writes, expected) =>
+        owner === null || (await settledAs(guard, owner)) !== "gone"
+          ? signer.sign(writes, expected)
+          : writes.map((write) => ({ kind: "failed", id: write.id, cause: new Error("the act is another account's") }));
     const feeder = registerDidntSignFeeder(
-      profileChangeFeeder({
-        activeAccount: () => tokenStore.activeAccountId(),
-        upload: (picture) => uploadEncodedPicture(client, guard, picture, () => true),
-        prepare: (mediaId) => guard.run(() => prepareAvatarChange(client, { mediaId })),
-        sign: (writes, expected) => signer.sign(writes, expected),
-        keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
-        superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
-        taken: noteProfileChangeSignedAfresh,
-      }),
+      asRowOwner((by) =>
+        profileChangeFeeder({
+          activeAccount: () => tokenStore.activeAccountId(),
+          upload: (picture) => uploadEncodedPicture(client, as(by), picture, () => true),
+          prepare: (mediaId) => as(by).run(() => prepareAvatarChange(client, { mediaId })),
+          sign: signAs(by),
+          keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+          superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
+          taken: noteProfileChangeSignedAfresh,
+        }),
+      ),
     );
     // The gated profile edit's rows: its fields and its picture, signed together.
     const editFeeder = registerDidntSignFeeder(
-      profileEditFeeder({
-        activeAccount: () => tokenStore.activeAccountId(),
-        upload: (picture) => uploadEncodedPicture(client, guard, picture, () => true),
-        prepare: (sent) => guard.run(() => prepareProfileUpdate(client, sent)),
-        sign: (writes, expected) => signer.sign(writes, expected),
-        keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
-        superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
-        taken: noteProfileEditSignedAfresh,
-      }),
+      asRowOwner((by) =>
+        profileEditFeeder({
+          activeAccount: () => tokenStore.activeAccountId(),
+          upload: (picture) => uploadEncodedPicture(client, as(by), picture, () => true),
+          prepare: (sent) => as(by).run(() => prepareProfileUpdate(client, sent)),
+          sign: signAs(by),
+          keep: (owner, rowId, patch) => updateDidntSignRow(owner, rowId, patch),
+          superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
+          taken: noteProfileEditSignedAfresh,
+        }),
+      ),
     );
     const fates = registerProfileChangeFateReader(async (id) =>
       writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
@@ -114,7 +137,7 @@ export function DidntSignSync() {
   useEffect(() => {
     if (phase !== "signedIn" || account === null || !claimInFlightAsk(account)) return;
     void resolveDidntSignInFlight(account, async (id) =>
-      writeFateOf(await guard.run(() => fetchStagedWrite(client, id))),
+      writeFateOf(await guard.run(() => fetchStagedWrite(client, id, account))),
     )
       .then((expired) => raiseExpiredCards(account, expired))
       .catch(() => {});
