@@ -1194,6 +1194,7 @@ describe("a press before this browser's own answers", () => {
     switchInAnotherTab(A);
     await settle();
     click("settings.leaving.forget");
+    await settle();
     switchInAnotherTab(B);
     click("settings.leaving.forget");
     await waitFor(async () => expect(await browser.own[B].isEphemeral()).toBe(true));
