@@ -68,6 +68,25 @@ export type SignOutStores = {
 };
 
 /**
+ * How long a sign-out waits for this browser to say whether it is to forget
+ * the account: storage that never answers must not keep the reader signed in.
+ */
+const FORGET_CHOICE_WAIT_MS = 3_000;
+
+/** `answer`, or `otherwise` once the wait for the forget choice is over. */
+export async function withinForgetWait<T>(answer: Promise<T>, otherwise: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(otherwise), FORGET_CHOICE_WAIT_MS);
+  });
+  try {
+    return await Promise.race([answer, over]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Close a dialog, THEN hand focus back to the row that raised it. Under an open
  * modal `<dialog>` the page is inert (HTML Standard, `showModal()`: everything
  * outside the blocking modal dialog is inert), so `focus()` on the row while the
@@ -102,6 +121,7 @@ export type SignOut = {
 
 export function useSignOut({
   forget,
+  earlyForget,
   backedUp,
   opener,
   store = identityStore,
@@ -115,6 +135,8 @@ export function useSignOut({
 }: SignOutStores & {
   /** The don't-remember switch; null until the account's own answer. */
   forget: boolean | null;
+  /** A press of that switch still on its way to the store; null while there is none. */
+  earlyForget?: RefObject<Promise<void> | null>;
   /** Whether the account's own read says it has a backup; null without a read. */
   backedUp: boolean | null;
   /** What was pressed, where focus returns when a dialog closes. */
@@ -293,17 +315,28 @@ export function useSignOut({
     // The switch waits the same way: not known yet is not "remembered".
     // Each answer is the presser's: the store reads for the account active at
     // the call, so none is asked for, or acted on, under another one.
+    // A session that ended meanwhile answers for nobody, so "no key here" is
+    // then no answer either: nothing is decided on what was read.
     let key = keyOnDevice;
     let clears = forget;
-    if (clears === null || (clears && key === "resolving")) {
+    const awaited = clears === null || (clears && key === "resolving");
+    if (awaited) {
       start(press);
-      clears ??= await store.isEphemeral().catch(() => false);
-      if (!press.still()) {
+      if (clears === null) {
+        const choice = async () => {
+          await earlyForget?.current;
+          return press.mine() && (await store.isEphemeral());
+        };
+        // Past the wait the choice is unknown: the session ends and nothing
+        // is cleared.
+        clears = await withinForgetWait(choice().catch(() => false), false);
+      }
+      if (!press.mine()) {
         release();
         return;
       }
       if (clears && key === "resolving") key = await readKey();
-      if (!press.still()) {
+      if (!press.mine()) {
         release();
         return;
       }
@@ -313,10 +346,11 @@ export function useSignOut({
     // read, an absent retained seed still proves the upload happened
     // (`store.ts`), and anything else is unknown — which asks.
     let backed = backedUp ?? false;
-    if (backedUp === null && keyHere) {
+    const asksSeed = backedUp === null && keyHere;
+    if (asksSeed) {
       backed = await store.actorSeed().then((seed) => seed === null, () => false);
     }
-    if (!press.still()) {
+    if (awaited || asksSeed ? !press.mine() : !press.still()) {
       release();
       return;
     }
