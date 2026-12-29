@@ -82,8 +82,9 @@ function noticesOf(account: string | null): SecurityNotices {
 /**
  * An answer hidden under another account is there again when its own returns
  * (SignOutConfirm.md:41): `give` runs once `there` says so, in the same step as
- * that check, and is asked again at each word of the session. Resolves with
- * what it gave, or with null once `life`, the page the press stood on, is over.
+ * that check, and is asked again at each word of the session, and as the tab
+ * comes back, since a word can be lost. Resolves with what it gave, or with
+ * null once `life`, the page the press stood on, is over.
  */
 function onceThere<T>(
   session: Pick<TokenStore, "subscribe">,
@@ -94,17 +95,23 @@ function onceThere<T>(
   return new Promise((resolve) => {
     let over = false;
     let unsubscribe = () => {};
+    /** Aborted as the wait ends, which removes every listener below. */
+    const waiting = new AbortController();
     const ask = () => {
       if (over || !(life.aborted || there())) return;
       over = true;
       unsubscribe();
-      life.removeEventListener("abort", ask);
+      waiting.abort();
       resolve(life.aborted ? null : give());
     };
     ask();
     if (over) return;
+    const { signal } = waiting;
     unsubscribe = session.subscribe(ask);
-    life.addEventListener("abort", ask);
+    life.addEventListener("abort", ask, { signal });
+    document.addEventListener("visibilitychange", ask, { signal });
+    window.addEventListener("focus", ask, { signal });
+    window.addEventListener("pageshow", ask, { signal });
     // A word that came before the subscription is not missed.
     ask();
   });
