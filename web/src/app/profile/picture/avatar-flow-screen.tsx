@@ -89,8 +89,10 @@ import {
   type SigningProgress,
 } from "@/lib/profile/profile-change";
 import type { SignedProfileChange } from "@/lib/profile/signed-profile";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate, type Expectation } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -153,23 +155,26 @@ export function AvatarFlowScreen({
   // of theirs, so only a member's read holds.
   const applicant = useReaderIsApplicant();
   const changeSigning = useProfileChange()?.kind === "signing";
-  // THE PICTURE IS THE ACCOUNT'S THE FLOW WAS OPENED AS (auth.md "Multi-account
-  // device custody"), taken before its first read goes out. The hold's owner
-  // is what is asked, never whether it stayed: the owner back again goes on
-  // with its own picture. What was asked meanwhile is another matter: each
-  // read, upload and press has a hold of its own, and one the account changed
-  // under is used for nothing.
-  const opened = useRef<AccountHold | null>(null);
+  // THE PICTURE IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
+  // custody"). That account is what is asked, never whether it stayed active:
+  // back again, it goes on with its own picture. What was asked meanwhile is
+  // another matter: each read, upload and press has a hold of its own, and one
+  // the account changed under is used for nothing. `opened` is null once the
+  // flow is gone.
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
   useEffect(() => {
-    if (signedIn && opened.current === null) opened.current = holdAccount();
-  }, [signedIn]);
-  useEffect(
-    () => () => {
-      opened.current?.release();
+    opened.current = { owner: opener };
+    return () => {
       opened.current = null;
-    },
-    [],
-  );
+    };
+  }, [opener]);
+  // Whether the opener has been the active account while this screen stood: the
+  // profile is read from then on. Adjusted during render (React's "adjusting
+  // state when a prop changes").
+  const [begun, setBegun] = useState(false);
+  if (!begun && signedIn && active === opener) setBegun(true);
   const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
   /** Where the opener's profile stands; no answer where another account was active for any of it, or the flow is gone. */
   const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
@@ -195,7 +200,7 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [readStanding, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, applicant, changeSigning, holdSettling, opener, active]);
 
   const [heldFile] = useState<File | null>(() => heldPicture());
   // THE PICK IS SCREENED BEFORE THE CROP STANDS (AvatarCrop.md:51): a refused
@@ -263,9 +268,13 @@ export function AvatarFlowScreen({
   }, [signedIn, heldFile, router]);
 
   useEffect(() => {
-    if (!signedIn || heldFile === null) return;
-    let cancelled = false;
+    if (!signedIn || heldFile === null || !begun) return;
     const account = holdAccount();
+    if (account.owner !== opened.current?.owner) {
+      account.release();
+      return;
+    }
+    let cancelled = false;
     void guard
       .run(() => fetchMyProfile(client))
       .then((outcome) => {
@@ -280,7 +289,7 @@ export function AvatarFlowScreen({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn, heldFile]);
+  }, [client, guard, signedIn, heldFile, begun]);
 
   const picked: AvatarCropPicked | null =
     pick === null ? null : pick.kind === "refused" ? pick : src === null ? null : { kind: "fine", src };
@@ -299,9 +308,9 @@ export function AvatarFlowScreen({
     // The opener's alone, from its first byte to its answer: the asset is
     // whoever's session sent it. A hold of the upload's own, since a pressed
     // one outlives the screen.
-    const opener = openersTurn();
+    const asOpener = openersTurn();
     const account = holdAccount();
-    const theirs = () => opener && account.still();
+    const theirs = () => asOpener && account.still();
     const mine: Upload = {
       by: opened.current?.owner ?? null,
       answer: uploadEncodedPicture(client, guard, bytes, theirs, abort.signal)

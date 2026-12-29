@@ -83,6 +83,7 @@ import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { editHoldKey, holdEditForRestore, RESUME_EDIT, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
@@ -231,19 +232,25 @@ export function PostEditRoute({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
-  // The account it opened for is what a press asks, never whether it stayed.
-  const opened = useRef<AccountHold | null>(null);
+  // The tab's own account is what a press asks, never whether it stayed active;
+  // null once the edit is gone.
+  const opener = useTabOpener();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
   /** The press that stands, from its key's read to its signing's end; `waits` while an upload holds it. */
   const standingPress = useRef<{ readonly hold: AccountHold; waits: boolean } | null>(null);
   useEffect(() => {
-    if (opened.current === null) opened.current = holdAccount();
+    opened.current = { owner: opener };
     return () => {
-      opened.current?.release();
       opened.current = null;
+    };
+  }, [opener]);
+  useEffect(
+    () => () => {
       // One that signs goes on when the edit is gone, and lets go itself.
       if (standingPress.current?.waits === true) standingPress.current.hold.release();
-    };
-  }, []);
+    },
+    [],
+  );
   const openersTurn = useCallback(
     () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
     [],
@@ -420,7 +427,7 @@ export function PostEditRoute({
       cancelled = true;
     };
     // Asked again as the opener becomes the active account once more.
-  }, [client, guard, postId, holdSettling, resume, openersTurn, account, readAgain]);
+  }, [client, guard, postId, holdSettling, resume, openersTurn, opener, account, readAgain]);
 
   const rows = useMemo(
     () =>
@@ -478,7 +485,7 @@ export function PostEditRoute({
         if (standingPress.current?.waits === true && !standingPress.current.hold.still()) setHeld(false);
       });
     }
-  }, [uploads, state, client, guard, openersTurn, account]);
+  }, [uploads, state, client, guard, openersTurn, opener, account]);
 
   const pendingUploads = state === null ? 0 : uploadsPending(state.gallery);
   const failedUploads = state === null ? 0 : uploadsFailed(state.gallery);

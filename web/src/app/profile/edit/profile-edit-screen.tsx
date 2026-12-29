@@ -66,8 +66,10 @@ import {
   displayNameProblem,
   websiteUrlProblem,
 } from "@/lib/profile/caps";
+import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useSignedInOnly } from "@/lib/session/signed-in-only";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { expectation, profileUpdate } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -194,35 +196,37 @@ export function ProfileEditScreen({
   // which is no change of theirs, so only a member's open read holds.
   const applicant = useReaderIsApplicant();
   const changeSigning = useProfileChange()?.kind === "signing";
-  // THE EDIT IS THE ACCOUNT'S IT WAS OPENED AS (auth.md "Multi-account device
+  // THE EDIT IS THE TAB'S OWN ACCOUNT'S (auth.md "Multi-account device
   // custody"): what was typed as one account is never prepared or signed as
-  // another, whose profile it would change. The hold's owner is what a press
-  // asks, never whether it stayed: the owner back again goes on with what was
+  // another, whose profile it would change. That account is what a press
+  // asks, never whether it stayed active: back again, it goes on with what was
   // typed (SignOutConfirm.md:75). What was asked meanwhile is another matter:
   // each read, upload and press has a hold of its own, and one the account
   // changed under is used for nothing (as `avatar-flow-screen.tsx` does).
-  const opened = useRef<AccountHold | null>(null);
+  // `opened` is null once the screen is gone.
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
   useEffect(() => {
-    if (signedIn && opened.current === null) opened.current = holdAccount();
-  }, [signedIn]);
-  useEffect(
-    () => () => {
-      opened.current?.release();
+    opened.current = { owner: opener };
+    return () => {
       opened.current = null;
-    },
+    };
+  }, [opener]);
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
     [],
   );
-  const openersTurn = () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner;
   /** Where the opener's profile stands; no answer where another account was active for any of it. */
   const readStanding = useCallback(async (): ReturnType<typeof fetchMyProfileStanding> => {
-    const account = holdAccount();
+    const hold = holdAccount();
     const unread = { kind: "failed", cause: new Error("the profile is another account's") } as const;
     try {
-      if (opened.current !== null && account.owner !== opened.current.owner) return unread;
+      if (opened.current !== null && hold.owner !== opened.current.owner) return unread;
       const outcome = await guard.run(() => fetchMyProfileStanding(client));
-      return account.still() ? outcome : unread;
+      return hold.still() ? outcome : unread;
     } finally {
-      account.release();
+      hold.release();
     }
   }, [client, guard]);
   const settling = useSettlingHold({ initiallyHeld: false, read: readStanding, pollMs: settlingPollMs });
@@ -309,38 +313,49 @@ export function ProfileEditScreen({
     return () => URL.revokeObjectURL(croppingSrc);
   }, [croppingSrc]);
 
+  // The profile the fields open with, the opener's own: asked in its turn, and
+  // again where another account was active for any of it. One read at a time:
+  // Apollo answers a query like one still out with that one's answer
+  // (`queryDeduplication`), which may be another account's.
+  const filled = useRef(false);
+  const asking = useRef(false);
+  const [readAgain, setReadAgain] = useState(0);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !openersTurn() || filled.current || asking.current) return;
+    asking.current = true;
     let cancelled = false;
-    const account = holdAccount();
-    const opener = account.owner === opened.current?.owner;
-    void guard
-      .run(() => fetchMyProfile(client))
-      .then((outcome) => {
-        if (cancelled) return;
-        setLoading(false);
-        // Another account's profile, or one read over a change of it, is unread.
-        if (opener && account.still() && outcome.kind === "success" && outcome.value !== null) {
-          setProfileNode(outcome.value.id);
-          setDisplayName(outcome.value.displayName.value ?? "");
-          setBio(outcome.value.bio.value ?? "");
-          setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
-          setAvatarUrl(outcome.value.avatar?.url ?? null);
-          setHandle(outcome.value.handle);
-          setStandingName(outcome.value.displayName.value ?? outcome.value.handle);
-        } else {
-          setTransportFailed(true);
-        }
-      })
-      .finally(() => account.release());
+    const hold = holdAccount();
+    void guard.run(() => sentAsTheirs(hold.still, () => fetchMyProfile(client))).then((outcome) => {
+      const theirs = hold.still();
+      hold.release();
+      asking.current = false;
+      if (cancelled || !theirs) {
+        setReadAgain((times) => times + 1);
+        return;
+      }
+      filled.current = true;
+      setLoading(false);
+      if (outcome.kind === "success" && outcome.value !== null) {
+        setProfileNode(outcome.value.id);
+        setDisplayName(outcome.value.displayName.value ?? "");
+        setBio(outcome.value.bio.value ?? "");
+        setWebsiteUrl(outcome.value.websiteUrl.value ?? "");
+        setAvatarUrl(outcome.value.avatar?.url ?? null);
+        setHandle(outcome.value.handle);
+        setStandingName(outcome.value.displayName.value ?? outcome.value.handle);
+      } else {
+        setTransportFailed(true);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [client, guard, signedIn]);
+  }, [client, guard, signedIn, openersTurn, opener, active, readAgain]);
 
   // The edit's own read of where the profile stands, as it opens and again
   // once a change this tab was signing has answered: a taken change is
-  // unlanded from then on. A read without an answer holds nothing — the
+  // unlanded from then on. Asked again as the opener becomes the active account
+  // once more. A read without an answer holds nothing — the
   // server's refusal at `input` still holds the edit at the press.
   useEffect(() => {
     if (!signedIn || applicant || changeSigning) return;
@@ -351,7 +366,7 @@ export function ProfileEditScreen({
     return () => {
       cancelled = true;
     };
-  }, [readStanding, signedIn, applicant, changeSigning, holdSettling]);
+  }, [readStanding, signedIn, applicant, changeSigning, holdSettling, opener, active]);
 
   if (!signedIn) return null;
 
@@ -584,9 +599,9 @@ export function ProfileEditScreen({
     // THE PICTURE GOES UP AS THE ACCOUNT THE EDIT IS OF, asked here and again
     // once it is encoded. The upload has a hold of its own: a pressed one
     // outlives the edit, and the edit's hold.
-    const opener = openersTurn();
+    const asOpener = openersTurn();
     const account = holdAccount();
-    const theirs = () => opener && account.still();
+    const theirs = () => asOpener && account.still();
     // The two legs run apart so the bytes are held between them.
     const mine: PictureAttempt = {
       choice,

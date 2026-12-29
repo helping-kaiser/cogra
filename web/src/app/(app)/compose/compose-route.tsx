@@ -8,7 +8,7 @@
 // is drawn, so the wizard never shows for a moment before the answer
 // (`reader-state.ts`).
 //
-// THE DOOR IS THE ACCOUNT'S IT OPENED FOR. Another tab's change of account is
+// THE DOOR IS THE TAB'S OWN ACCOUNT'S (`useTabOpener`). Another tab's change of account is
 // read anew by every tab, and is this tab's only once its reader comes back to
 // it (SignOutConfirm.md:75, :77): an edit that stands is not taken down for the
 // reading, since it keeps no draft to come back from. An answer counts only
@@ -21,6 +21,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { IdentityStore } from "@/lib/identity/store";
 import { POST_LOCKED, useReaderState } from "@/lib/session/reader-state";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { PostEditRoute } from "./post-edit-route";
@@ -40,15 +41,14 @@ export function ComposeRoute({
     () => tokenStore.activeAccountId(),
     () => null,
   );
-  // Both adjusted during render (React's "adjusting state when a prop
-  // changes"), so nothing is drawn in between.
-  const [opener, setOpener] = useState<string | null>(null);
-  if (opener === null && active !== null) setOpener(active);
+  const opener = useTabOpener();
   const read = reader.settled && reader.account === opener && active === opener;
   const applicant = read && reader.accountState === "APPLICANT";
   // `?reference=` prefills a citation on a NEW post, so it stays with the
   // wizard; only `?post=` names an existing post to edit.
   const post = params.get("post");
+  // Adjusted during render (React's "adjusting state when a prop changes"),
+  // so nothing is drawn in between.
   const [editing, setEditing] = useState<string | null>(null);
   const edits = post !== null && !applicant && (editing === post || read) ? post : null;
   if (editing !== edits) setEditing(edits);

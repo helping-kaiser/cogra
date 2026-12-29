@@ -20,12 +20,13 @@
 // Nobody signed in is no other account; those pages leave by their own gates.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 import { isPageVisible } from "@/lib/ui/page-visibility";
 import { useGoUntilGone } from "./go-until-gone";
-import { useAuthPhase, useTokenStore } from "./provider";
+import { useActiveAccountId, useAuthPhase, useTokenStore } from "./provider";
+import { tokenStore } from "./token-store";
 
 /** Where app-open lands: the root sends each reader on to their own first page (`root-view.tsx`). */
 const APP_OPEN = "/";
@@ -43,18 +44,48 @@ const standsForNoAccount = (pathname: string) => OF_NO_ACCOUNT.has(pathname) || 
 /** What a press reaches a control as; `keyup` and `click` end one. */
 const PRESS_EVENTS = ["pointerdown", "mousedown", "click", "keydown", "keyup", "submit"] as const;
 
+/** What the gate answers for the tab's pages; undefined where no gate stands over them. */
+export const TabOpenerContext = createContext<string | null | undefined>(undefined);
+
 /**
- * The tab's landing for another account while it is on its way, null otherwise:
- * its page is gone until then, and `TabLanding` stands in its place.
+ * THE ACCOUNT THIS TAB'S PAGES STAND FOR, null until one is signed in. A form
+ * takes it from here and never from who is active as it mounts: it can come to
+ * stand while another tab's account is active, and the tab is its opener's
+ * still (SignOutConfirm.md:75). Without a gate, the first account that was
+ * active under the caller.
  */
-export function useTabFollowsAccount(): { readonly presses: number } | null {
+export function useTabOpener(): string | null {
+  const gates = useContext(TabOpenerContext);
+  const active = useSyncExternalStore(
+    tokenStore.subscribe,
+    () => tokenStore.activeAccountId(),
+    () => null,
+  );
+  // Adjusted during render (React's "adjusting state when a prop changes").
+  const [first, setFirst] = useState<string | null>(null);
+  if (gates === undefined && first === null && active !== null) setFirst(active);
+  return gates === undefined ? first : gates;
+}
+
+/**
+ * The account this tab's pages were opened as, and the tab's landing for
+ * another one while it is on its way, null otherwise: its page is gone until
+ * then, and `TabLanding` stands in its place.
+ */
+export function useTabFollowsAccount(): {
+  readonly opener: string | null;
+  readonly landing: { readonly presses: number } | null;
+} {
   const store = useTokenStore();
   const router = useRouter();
   const pathname = usePathname();
   const phase = useAuthPhase();
   const ofNoAccount = standsForNoAccount(pathname);
-  /** The account this tab's pages were opened as; null until one is signed in. */
-  const opener = useRef<string | null>(null);
+  const active = useActiveAccountId();
+  // Null until one is signed in; a page of no account follows whoever is.
+  // Adjusted during render, so a page never stands before its opener is known.
+  const [opener, setOpener] = useState<string | null>(null);
+  if ((ofNoAccount || opener === null) && opener !== active) setOpener(active);
   /** Where the landing began, and the presses made since; null while the tab stands. */
   const [landing, setLanding] = useState<{ readonly from: string; readonly presses: number } | null>(null);
   // Arrived, or moved on with nobody signed in and no account to land for: that
@@ -69,19 +100,11 @@ export function useTabFollowsAccount(): { readonly presses: number } | null {
     landing !== null && (pathname === APP_OPEN || (phase === "signedOut" && pathname !== landing.from));
   if (over) setLanding(null);
 
-  useEffect(() => {
-    const follow = () => {
-      if (ofNoAccount || opener.current === null) opener.current = store.activeAccountId();
-    };
-    follow();
-    return store.subscribe(follow);
-  }, [store, ofNoAccount]);
-
   /** Asks who is active; another account than the opener starts the landing. */
   const leftForAnother = useEffectEvent((): boolean => {
     if (landing !== null) return true;
-    const active = store.activeAccountId();
-    if (ofNoAccount || opener.current === null || active === null || active === opener.current) return false;
+    const now = store.activeAccountId();
+    if (ofNoAccount || opener === null || now === null || now === opener) return false;
     // The page is gone before anything on it can hear of the other account.
     flushSync(() => setLanding({ from: pathname, presses: 0 }));
     store.hearSwitch();
@@ -125,7 +148,7 @@ export function useTabFollowsAccount(): { readonly presses: number } | null {
     };
   }, []);
 
-  return over ? null : landing;
+  return { opener, landing: over ? null : landing };
 }
 
 /**
