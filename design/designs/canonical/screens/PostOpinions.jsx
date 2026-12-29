@@ -47,10 +47,15 @@
    rows not yet in, `Loading…`, or not coming, `Can't reach the server —
    opinions can't load right now.` over an outlined `Retry`, in the rows' place,
    the sheet at its final height. From every door, a comment's sheet too.
-   Named `loading`, `fault` and its `retry`. */
+   Named `loading`, `fault` and its `retry`.
+
+   THE `height` CHIP IS THE DOOR THAT KNEW NO NUMBER (jakob 2026-12-29, answers
+   147, point 4): `full` is the sheet at its full height at once, whatever
+   arrives (`SheetFill`). `list` = `few` is a short answer, two rows, to see
+   the empty rest under it; with `load` = `loading` the wait stands there. */
 export const NODE = "postDetail";
-export const PROPS = { list: { editor: "enum", options: ["rows", "empty"], default: "rows" }, ...REFS_LOAD_CHIP };
-export const VALS = `${REFS_LOAD_VALS}, rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none"`;
+export const PROPS = { list: { editor: "enum", options: ["rows", "few", "empty"], default: "rows" }, ...REFS_LOAD_CHIP, ...SHEET_HEIGHT_CHIP };
+export const VALS = `${REFS_LOAD_VALS}, ${SHEET_HEIGHT_VALS}, laterRowsShown: this.props.list === "few" ? "none" : "block", rowsShown: this.props.list === "empty" ? "none" : "flex", emptyShown: this.props.list === "empty" ? "block" : "none"`;
 export function Screen() {
   return (
     <>
@@ -64,18 +69,20 @@ export function Screen() {
         <SheetTitle node="title">Opinions on this post</SheetTitle>
         <div style={{ display: "{{rowsShown}}", flexDirection: "column", overflow: "hidden" }}>
           <RefsSheetRows noun="opinions">
-            {POST_OPINION_HOLDERS.map(({ actorId, ...holder }) =>
-              holder.redacted ? (
+            {POST_OPINION_HOLDERS.map(({ actorId, ...holder }, index) => {
+              const row = holder.redacted ? (
                 <StanceRow key={actorId} {...holder} onOpen={() => {}} node="redactedOpinion" nodeKey={actorId} />
               ) : (
                 <StanceRow key={holder.handle} {...holder} onOpen={() => {}} node="opinion" nodeKey={holder.id} />
-              ),
-            )}
+              );
+              return index < 2 ? row : <div key={row.key} style={{ display: "{{laterRowsShown}}" }}>{row}</div>;
+            })}
           </RefsSheetRows>
         </div>
         <div style={{ display: "{{emptyShown}}", padding: "0 24px 8px" }} data-node-chip="list" data-node-key="empty">
           <EmptyState title="No opinions yet" node="empty" />
         </div>
+        <SheetFill />
       </BottomSheet>
     </>
   );

@@ -31,3 +31,11 @@ ALWAYS settingsBackup.notice reads This account can't sign anymore over Its only
 WHEN tap the notice's ? GIVEN the key is not on this device and the account has no backup -> the Your key dialog opens over the screen
 
 ALWAYS the header back arrow is the make-a-code screen's one way out GIVEN the key is not on this device
+
+ALWAYS settingsBackup.notice reads Your key isn't on this browser on the web and Your key isn't in this app in the app, over the same sentences, GIVEN the key is not on this device and the account has no backup (round 90, by the form of KeyElsewhereNoBackup.md)
+
+WHEN tap Recovery code GIVEN the key is not on this device and whether the account has a backup is not read yet -> nothing stands under the header for 200ms AND settingsBackup.loading, Loading…, then stands in the page's place until the answer AND NEVER a skeleton or a spinner appears AND NEVER a page is drawn on a guess (jakob 2026-12-29, answers 147, point 6)
+
+WHEN the read whether the account has a backup does not arrive GIVEN the key is not on this device -> settingsBackup.fault stands in the page's place, reading Can't reach the server — your recovery code can't load right now. in the failure voice over settingsBackup.fault.retry, Retry, outlined AND NEVER settingsBackup.notice, settingsBackup.title or settingsBackup.create stands (jakob 2026-12-29, answers 147, point 6)
+
+WHEN tap settingsBackup.fault.retry -> the backup is read again AND the fault stands until the read is 200ms late AND settingsBackup.loading then stands in its place until the answer (jakob 2026-12-29, answers 147, point 6)

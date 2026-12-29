@@ -79,3 +79,7 @@ ALWAYS a way back to a screen the reader left with a sheet up finds that sheet u
 ALWAYS the back arrow takes its list's own label GIVEN the page was reached from postDetail.refsSheet or postDetail.citedBySheet raised from a card on a list
 
 ALWAYS the back arrow reads Back to your draft GIVEN the post was opened from composeDetails.published (jakob 2026-12-23, answers 139, 2)
+
+ALWAYS postDetail.card.opinions and postDetail.card.citedBy each keep their words and their place, without the number, GIVEN its count cannot be read, a line whose count was read keeping its number (jakob 2026-12-29, answers 147, point 5)
+
+WHEN tap postDetail.card.opinions or postDetail.card.citedBy GIVEN its count cannot be read -> the line's own sheet opens over the post, postDetail.opinionsSheet or postDetail.citedBySheet, as it opens from the line with its number (jakob 2026-12-29, answers 147, point 5)

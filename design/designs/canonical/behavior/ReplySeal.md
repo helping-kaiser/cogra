@@ -49,3 +49,9 @@ WHEN tap the seal's back arrow or Back GIVEN Sign comment was not pressed -> the
 WHEN press Sign comment -> Back reads Close in its place from the press itself AND the header X is named Close AND NEVER Close dims
 
 WHEN press Close, the header back arrow, the header X or the system's Back GIVEN Sign comment was pressed and has not answered -> the seal closes AND the reply goes on, its wait and its answer on the parent it answers, where the new reply settles as SigningAfterClose draws them AND NEVER the act is cancelled
+
+WHEN the signing answers that the reply itself landed and the rest was refused by a fault of ours -> replySeal.footer.notice takes the place of Sign comment, reading That's a fault on our side, not yours. Telling us helps us fix it. under its title AND each landed row reads Landed in its count's slot AND the total counts only the rest AND Try again signs only the rest AND NEVER a landed part is signed again, as SealFaultBug.md has it (jakob 2026-12-29, answers 147, point 11)
+
+ALWAYS replySeal.footer.report and replySeal.footer.back, Close, stand under the notice, and never Discard the reply, and the header's X is named Close, GIVEN the reply itself landed and the rest was refused (jakob 2026-12-29, answers 147, point 11)
+
+WHEN press Close GIVEN the reply itself landed and the rest was refused -> the seal closes AND the rest stands as one row on DidntSign AND NEVER a dialog asks (jakob 2026-12-29, answers 147, point 11)

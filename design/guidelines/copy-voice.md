@@ -1350,7 +1350,10 @@ a quick answer never flashes a word.
   change's row, with no `Retry`; a post refused for a citation or tag
   after `Close` reads `A citation or tag was refused. Open it to see.` on
   its row, with no `Retry`, the row opening its draft at its seal where
-  the refusal stands (jakob 2026-12-11, A3); an upload the server stopped
+  the refusal stands (jakob 2026-12-11, A3); an opinion's, a walk-back's or a vouch's row whose
+  approval never left carries `Drop it` beside `Retry`, which lets the act go
+  without a word (jakob 2026-12-28, answers 143; **drawn** as `rows` =
+  `drop-it`); an upload the server stopped
   with its limit after `Close` reads `Limit reached for now.` on its row,
   with `Retry` (jakob 2026-12-17). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
@@ -1903,7 +1906,9 @@ the review fixes' lines, jakob 2026-10-01), all of them (the last flags cleared 
   review-pending), the crop's
   `this picture`, centred on its stage, for a picture an edit already holds
   (`ReplyCrop`'s and `ComposeCrop`'s `held`; jakob 2026-12-28, P; the noun
-  review-pending), and the feed's
+  review-pending), the recovery-code page's `your recovery code` where the
+  server does not say whether a backup exists (`SettingsBackupNone`'s
+  `load`; *blessed (jakob 2026-12-29, answers 147, point 6)*), and the feed's
   `the feed` under its head cards (`Feed`'s and `ApplicantFeed`'s `load`;
   *blessed (jakob 2026-11-30, 18c, 9, 16e)*) — the feed's noun is never
   `posts`, which the filter can make untrue; a failed refresh with posts
@@ -2135,6 +2140,13 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   under *No answer at all*). The one-line places never carry a waiting
   time (jakob 2026-12-11). *(The layout new 2026-10-28, blessed (jakob
   2026-11-10); the words jakob 2026-12-11.)*
+- The half-signed act's notice — no fault and no code: the pad opened on a
+  target where an act of the reader was signed once on this device and its
+  approval was never sent. It stands in the limit notice's place and reads
+  `Your last opinion here didn't finish signing. Sign it or drop it first.`,
+  `walk-back` or `vouch` for `opinion` as the act was one, with `Drop it` and
+  `Sign it` under it; dropped, nothing is said (jakob 2026-12-28, answers
+  143). **Drawn** on `PadFailed`'s `half-signed` and `half-signed-walk-back`.
 - **The signing limit's waiting time** — *copy-only*, waiting for a
   waiting time on the wire: the signing limit answers `WRITE_RULE_FAILED`
   and carries none today. With a known time the notice's fact reads
@@ -2176,7 +2188,12 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     their tags, `Sign the edit` standing, and with more than one tag on
     the row the refused chip wears the error ring (jakob 2026-11-17, his
     19). **Drawn** on `EditCompose`'s and `CommentEdit`'s `tag` chip,
-    `refused`.
+    `refused`. More than one refused tag of an edit is one line, `2 tags
+    didn't land.` with `Remove them`, the ring on every refused chip
+    (jakob 2026-12-29, answers 147, point 7; **drawn** on the same chip,
+    `several`). With the edit's own record refused too, the tag's line
+    stands alone and `Sign the edit` stays, no `Retry` (point 8; **drawn**
+    on their `part` = `both-refused`).
   - **Any other refusal** — a bug the picking stage should have
     blocked. A notice in the commit's place, never the failure voice:
     `This shouldn't have happened` over `That's a fault on our side,
@@ -2190,7 +2207,15 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     `That's a fault on our side, not yours. Telling us helps us fix it.`,
     the landed rows read `Landed`, and with the post itself out `Close`
     stands in `Discard the post`'s place (jakob 2026-12-28, G; **drawn** on
-    `SealFaultBug`'s `landed` = `part`). At comment
+    `SealFaultBug`'s `landed` = `part`). A reply that is out reads the
+    same, `Close` in `Discard the reply`'s place (jakob 2026-12-29, answers
+    147, point 11; **drawn** on `ReplySeal`'s `state` = `bug-part-landed`).
+    Where a tag or a citation was taken and its new post was not, the
+    notice drops its claim and nothing else changes: no row reads
+    `Landed`, `Discard the post` stays, and its ask ends after `The draft
+    goes, with its pictures, tags and citations.` (point 10; **drawn** on
+    `SealFaultBug`'s and `SealDiscardConfirm`'s `landed` = `tag-alone`).
+    At comment
     scale the way out names what is lost (jakob 2026-10-02): `Discard
     the reply` on a reply's seal, `Discard the edit` on a comment edit —
     never `Discard the post` — and it asks first, one grammar with the
@@ -4609,6 +4634,12 @@ comment`. *Opinion* throughout, never *stance* — the reader's word
 (*Naming*, above) — and the count is bare beside it, the row's own words
 having already said what was counted.
 
+**A count that cannot be read** leaves its line on the post's page without
+the number, `Opinions on this` and `Cited by`, each still the door to its
+sheet: no line at all would say nobody (jakob 2026-12-29, answers 147, point
+5; **drawn** on `PostDetail`'s `counts`). The stream's menu rows read the
+same.
+
 **The empty sheet**: `No opinions yet`. An empty state says one thing
 (jakob 2026-11-12): what is empty, and nothing after it. It never scolds and it carries no `error`
 colour; a comment nobody has answered is not a fault.
@@ -5292,7 +5323,10 @@ edit asks only when it changed since it opened, and its title says what
 goes: `Discard the changes?`, over the shared dialog's `Nothing is
 kept.`, `Discard` and `Keep writing`. *Blessed, jakob 2026-10-02.* The
 post edit asks the same, in the same words, when its batch holds an act
-(jakob 2026-10-14).
+(jakob 2026-10-14). Where part of the edit landed, both ask only about what
+is left: `Discard the rest?` over `What landed stays. The rest isn't kept.`,
+the same two answers (jakob 2026-12-29, answers 147, point 9; **drawn** on
+`DiscardConfirm`'s `over`).
 
 **The body fork's ask** (`ComposeBodyDiscard`, jakob 2026-10-02, the
 fix-fix round's ruling 14). Switching halves with something in the body

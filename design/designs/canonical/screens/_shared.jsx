@@ -2460,6 +2460,11 @@ const REPLY_CITATION = "Tide tables and the third headland";
      2026-12-28, G): `partLanded`'s card over the same notice, its fact
      without `Nothing was signed`, and `Close` in the discard's place, the
      post being out (`SealFaultBug`'s `landed` chip).
+   - `bugTagAlone` — `bug` where a tag or a citation of the new post was taken
+     and the post itself was not (jakob 2026-12-29, answers 147, point 10):
+     that part cannot stand without the post and lapses by itself, so the
+     seal reads as `bug` reads, save the fact's `Nothing was signed`
+     (`SealFaultBug`'s and `SealDiscardConfirm`'s `landed` chip).
    - `writeRule` — the write rule's refusal: nothing failed and nothing was
      spent, so the commit's place takes `NoticePanel`, and the way out keeps
      the draft (`WriteRuleFailed`). */
@@ -2599,13 +2604,13 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             </NoticePanel>
             <Button variant="text" style={{ width: "100%" }}>Keep the draft, sign later</Button>
           </>
-        ) : state === "bug" || state === "bugPartLanded" ? (
+        ) : state === "bug" || state === "bugPartLanded" || state === "bugTagAlone" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
                 reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
-              <NoticeLine>{state === "bugPartLanded" ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
+              <NoticeLine>{state === "bug" ? SEAL_BUG_FACT : SEAL_BUG_PART_FACT}</NoticeLine>
               <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
             </NoticePanel>
             <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
@@ -2784,14 +2789,17 @@ const replyCitedRow = (fault) => ({
    (`ReplySeal`'s VALS). */
 const REPLY_TAG_SETS = { none: [], two: SEAL_TAGS, seven: SEAL_TAGS_MANY };
 
-function replySealCard({ named, cited, tags, refused, tagRefused = false, node }) {
-  const acts = 1 + tags.length + cited;
+/* `partLanded` (jakob 2026-12-29, answers 147, point 11): the reply and its
+   tags are out and its citation was refused by a fault of ours, `NetworkError`'s
+   part-landed card at reply scale. */
+function replySealCard({ named, cited, tags, refused, tagRefused = false, partLanded = false, node }) {
+  const acts = partLanded ? cited : 1 + tags.length + cited;
   return (
     <ActsCard
       node={node}
       rows={[
-        { label: "Comment", value: named.act, count: "1", countNoun: "comment" },
-        ...(tags.length ? [sealTagsRow(tags, tagRefused ? { message: SEAL_UNLANDED_TAG, onRemove: () => {} } : undefined)] : []),
+        { label: "Comment", value: named.act, count: "1", countNoun: "comment", ...(partLanded ? LANDED : null) },
+        ...(tags.length ? [{ ...sealTagsRow(tags, tagRefused ? { message: SEAL_UNLANDED_TAG, onRemove: () => {} } : undefined), ...(partLanded ? LANDED : null) }] : []),
         ...(cited === 1 ? [replyCitedRow(refused ? { message: SEAL_UNLANDED_CITATION, onRemove: () => {} } : undefined)] : cited > 1 ? [citedRow(cited)] : []),
         ...ADD_ROWS,
       ]}
@@ -2804,17 +2812,21 @@ function replySealCard({ named, cited, tags, refused, tagRefused = false, node }
    foot keyed `bug` as every other `state` value's foot is, a box-less
    wrapper so not a pixel moves, the panel its `notice` (`title`, `body`,
    `retry`), then `report` and `discard` — the edits' `fault` `bug` names. */
-function ReplySealBugFoot({ named = false } = {}) {
+function ReplySealBugFoot({ named = false, partLanded = false } = {}) {
   const n = (segment) => (named ? segment : undefined);
   const foot = (
     <>
       <NoticePanel title={SEAL_BUG_TITLE} node={n("notice")}>
-        <NoticeLine node={n("body")}>{SEAL_BUG_FACT}</NoticeLine>
+        <NoticeLine node={n("body")}>{partLanded ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
         <Button variant="inverse" style={{ width: "100%" }} node={n("retry")}>Try again</Button>
       </NoticePanel>
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
         <Button variant="text" style={{ width: "100%" }} node={n("report")}>Report a problem</Button>
-        <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
+        {partLanded ? (
+          <Button variant="text" style={{ width: "100%" }} node={n("back")}>Close</Button>
+        ) : (
+          <Button variant="text" style={{ width: "100%" }} node={n("discard")}>Discard the reply</Button>
+        )}
       </div>
     </>
   );
@@ -2844,6 +2856,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
     ["bug", "stBug"],
     ["tag-refused", "stTagRefused"],
     ["signing", "stSigning"],
+    ["bug-part-landed", "stBugPart"],
   ];
   const TAG_HOLES = { none: "tagsNone", two: "tagsTwo", seven: "tagsSeven" };
   return (
@@ -2869,7 +2882,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
                     ? replySealCard({ named, cited: 0, tags: [SEAL_TAGS[0]], tagRefused: true, node: "acts" })
                     : Object.entries(REPLY_TAG_SETS).map(([set, staged]) => (
                         <div key={set} style={{ display: `{{${TAG_HOLES[set]}}}`, flexDirection: "column" }} {...copy("tags", set)}>
-                          {replySealCard({ named, cited: value === "refused" ? 1 : 0, tags: staged, refused: value === "refused", node: "acts" })}
+                          {replySealCard({ named, cited: value === "refused" || value === "bug-part-landed" ? 1 : 0, tags: staged, refused: value === "refused", partLanded: value === "bug-part-landed", node: "acts" })}
                         </div>
                       ))}
                 </div>
@@ -2903,9 +2916,9 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
         ) : chipped ? (
           <>
             {REPLY_STATES.map(([value, hole]) =>
-              value === "bug" ? (
+              value === "bug" || value === "bug-part-landed" ? (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column", gap: 12 }} {...copy("state", value)}>
-                  <ReplySealBugFoot named />
+                  <ReplySealBugFoot named partLanded={value === "bug-part-landed"} />
                 </div>
               ) : (
                 <div key={value} style={{ display: `{{${hole}}}`, flexDirection: "column" }} {...copy("state", value)}>
@@ -3188,15 +3201,26 @@ function ComposeDetailsBody({
    field's (`SearchBar`'s `error` outline) — so the reader sees which. The
    `tag` chip's `refused` draws it on `EditCompose` and `CommentEdit`; the
    ring rides a box-less wrapper, so at `landed` the row is drawn as before
-   (`{{tagRing}}`, `{{tagRefusedShown}}`). */
+   (`{{tagRing}}`, `{{tagRefusedShown}}`). MORE THAN ONE REFUSED TAG IS ONE
+   LINE (jakob 2026-12-29, answers 147, point 7): `2 tags didn't land.` with
+   `Remove them`, every refused chip ringed, the `tag` chip's `several`; a
+   drawn copy, carrying no name. A ringed chip that leads its row stands in
+   by the ring's 1px, which the scrolling box would cut. */
 // The ring holds the pill to the row (`maxWidth`, `minWidth`), so a
 // 128-character tag is cut with "…" inside it, its × kept (long-text audit).
 const EDIT_TAG_RING = { display: "inline-flex", maxWidth: "100%", minWidth: 0, borderRadius: "var(--radius-full)", outline: "{{tagRing}}" };
-function editTagRefusedLine() {
+function editTagRefusedLine(several = false) {
   return (
-    <div style={{ display: "{{tagRefusedShown}}" }}>
-      <UploadErrorLine message={SEAL_UNLANDED_TAG} onRemove={() => {}} node="refused" />
-    </div>
+    <>
+      <div style={{ display: "{{tagRefusedShown}}" }}>
+        <UploadErrorLine message={SEAL_UNLANDED_TAG} onRemove={() => {}} node="refused" />
+      </div>
+      {several && (
+        <div style={{ display: "{{tagSeveralShown}}" }}>
+          <UploadErrorLine message="2 tags didn't land." several onRemove={() => {}} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -3345,8 +3369,10 @@ function EditPickedRow({ faultHoles }) {
    copies are the `signing` chip's; `Sign the edit`'s rest and in-flight
    copies are the `signing` chip's too, its disabled copy the `upload` chip's
    `failed`, which overrides a slow signing (the board's VALS). */
-function editFootCount({ unchanged, faultHoles }) {
-  if (!faultHoles) return <ActsFooter count={unchanged ? 0 : 5} node="acts" />;
+/* `left` is what is left to sign on a board that draws an edit landed in part
+   without the chips (`DiscardConfirm`). */
+function editFootCount({ unchanged, faultHoles, left = 5 }) {
+  if (!faultHoles) return <ActsFooter count={unchanged ? 0 : left} node="acts" />;
   return (
     <>
       <div style={{ display: "{{footQuietShown}}", flexDirection: "column" }} {...chipCopy("signing", "none")}>
@@ -3407,13 +3433,15 @@ function editWithdrawn(holes, line) {
 
 /* AN EDIT THAT LANDED IN PART (jakob 2026-12-28, G): the footer counts only
    what is left. The `part` chip of `EditCompose` and `CommentEdit` draws it, a
-   drawn copy carrying no name. */
+   drawn copy carrying no name. `both-refused` leaves two, the tag and the
+   edit's own record; the `tag` chip's `several` stages one act more than the
+   board at rest (jakob 2026-12-29, answers 147, points 7 and 8). */
 function editFootPart() {
-  return (
-    <div style={{ display: "{{footPartShown}}", flexDirection: "column" }}>
-      <ActsFooter count={1} />
+  return [["footPartShown", 1], ["footBothShown", 2], ["footSeveralShown", 6]].map(([hole, count]) => (
+    <div key={hole} style={{ display: `{{${hole}}}`, flexDirection: "column" }}>
+      <ActsFooter count={count} />
     </div>
-  );
+  ));
 }
 
 function editFootSign({ unchanged, faultHoles }) {
@@ -3540,7 +3568,7 @@ function LockedLicenseRow() {
   );
 }
 
-function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes } = {}) {
+function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes, tagHoles = holes, left } = {}) {
   return (
     <>
       {/* From the press on Sign the edit the X and the arrow only close the
@@ -3581,8 +3609,13 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
               ) : (
                 <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
               )}
+              {holes && (
+                <span style={{ ...EDIT_TAG_RING, display: "{{tagThirdShown}}", marginLeft: 1 }}>
+                  <TopicRemovable topic="tidemarket" onEdit={() => {}} node="tag" />
+                </span>
+              )}
             </div>
-            {tagHoles && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine(holes)}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
             {!unchanged && editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
@@ -3618,7 +3651,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
         {/* Five things: the edit, #saltmaps added, #coastroad withdrawn, and the
             citation's withdrawal at its two counter-records (`EditActs`). */}
         <EditGate holes={holes} faultHoles={holes} done={1} total={2} />
-        {editFootCount({ unchanged, faultHoles: holes })}
+        {editFootCount({ unchanged, faultHoles: holes, left })}
         {editFootSign({ unchanged, faultHoles: holes })}
         {holes && editFault(["unsent", "refused", "no-word-back", "bug"])}
       </div>
@@ -3650,7 +3683,7 @@ function EditComposeBody({ unchanged = false, holes = false, targetHoles = holes
    pictures or one video (jakob 2026-11-10). The block's label, thumbnail and
    describe row stand only while a picture does; the add row stays the one
    `pictures.add`, its words a hole. */
-function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } = {}) {
+function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes, left = 5 } = {}) {
   const shown = (hole) => (bodyChip ? `{{${hole}}}` : "flex");
   return (
     <>
@@ -3742,14 +3775,20 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-node="tags">
             <FieldLabel node="label">Tags</FieldLabel>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+              {holes ? (
+                <span style={{ ...EDIT_TAG_RING, outline: "{{tagFirstRing}}", marginLeft: "{{tagFirstInset}}" }}>
+                  <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+                </span>
+              ) : (
+                <TopicRemovable topic="glovebox" onEdit={() => {}} node="tag" />
+              )}
               {tagHoles && (
                 <span style={{ ...EDIT_TAG_RING, display: "{{tagSecondShown}}" }}>
                   <TopicRemovable topic="saltmaps" onEdit={() => {}} node="tag" />
                 </span>
               )}
             </div>
-            {tagHoles && editTagRefusedLine()}
+            {tagHoles && editTagRefusedLine(holes)}
             <InlineAction size="sm" selfStart node="add">+ Add a tag</InlineAction>
             {editWithdrawn(tagHoles, <WithdrawnLine name="#coastroad" node="withdrawn" />)}
           </div>
@@ -3796,7 +3835,7 @@ function CommentEditBody({ holes = false, bodyChip = false, tagHoles = holes } =
             <EditElsewhereLine />
           </>
         ) : (
-          <ActsFooter count={5} node="acts" />
+          <ActsFooter count={left} node="acts" />
         )}
         {holes ? (
           <>
@@ -7399,6 +7438,19 @@ function ProfileTabRefreshFault({ pad = "0 16px" }) {
    2026-12-28, answers 142, X10). */
 const REFS_LOAD_CHIP = { load: { editor: "enum", options: ["loaded", "loading", "failed"], default: "loaded" } };
 const REFS_LOAD_VALS = `refsRowsVisible: this.props.load === "loaded" ? "visible" : "hidden", refsLoadingShown: this.props.load === "loading" ? "block" : "none", refsFailedShown: this.props.load === "failed" ? "block" : "none"`;
+/* A SHEET WHOSE DOOR KNEW NO NUMBER (jakob 2026-12-29, answers 147, point 4,
+   "for now"): opened from a card's, a comment's or the stream's menu, the
+   Cited by and the opinions sheet cannot know how many rows are coming, so
+   they open at their full height at once and keep it, whatever arrives. Full
+   is each sheet's drawn class, 88% for a post's and 62% for a comment's over
+   the thread. The `height` chip's `full` draws it: this filler takes every
+   pixel the content leaves under the sheet's own ceiling, and gives all of it
+   back before a row gives any. */
+const SHEET_HEIGHT_CHIP = { height: { editor: "enum", options: ["rows", "full"], default: "rows" } };
+const SHEET_HEIGHT_VALS = `sheetFillShown: this.props.height === "full" ? "block" : "none"`;
+function SheetFill() {
+  return <div aria-hidden="true" style={{ display: "{{sheetFillShown}}", flex: "0 1000000 2000px", minHeight: 0 }} />;
+}
 function RefsSheetRows({ children, noun = "references" }) {
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", overflow: "hidden" }}>

@@ -11,3 +11,5 @@ ALWAYS the empty sheet never scolds and wears no error colour
 ALWAYS the comment's postDetail.opinionsSheet orders and draws its rows as the post's postDetail.opinionsSheet does GIVEN opinions are held on the comment
 
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND postDetail.threadSheet stands open beneath it as it was
+
+ALWAYS the comment's postDetail.opinionsSheet opens at its full height at once, 62% of the screen, and keeps it whatever arrives, its rows, No opinions yet, Loading… or the fault, a comment's menu carrying no number (jakob 2026-12-29, answers 147, point 4, for now)

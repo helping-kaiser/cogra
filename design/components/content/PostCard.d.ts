@@ -170,8 +170,10 @@ export interface PostCardProps {
    * register, opening the sheet that lists the holders. At zero there is no row
    * — a tap that can only open an empty list is a tap spent on nothing; a
    * comment's door is its ⋮ menu instead, where the row always stands.
+   * A string is the whole line, for a count that cannot be read: `Opinions on
+   * this`, still a door.
    */
-  opinions?: number;
+  opinions?: number | string;
   /** Opens the opinions-on-this-post sheet. */
   onOpenOpinions?: () => void;
   /**
@@ -179,9 +181,10 @@ export interface PostCardProps {
    * which counts what this post points at. DETAIL VARIANT ONLY, and only above
    * zero, in the opinions row's own register. Never folded into `references`:
    * that count is the tags-and-references sheet's length, and this is a
-   * different list by different authors.
+   * different list by different authors. A string is the whole line, for a
+   * count that cannot be read: `Cited by`, still a door.
    */
-  citedBy?: number;
+  citedBy?: number | string;
   /** Opens the "Cited by" sheet. */
   onOpenCitedBy?: () => void;
   /** The post's media items, rendered full-bleed via `MediaGallery`. */

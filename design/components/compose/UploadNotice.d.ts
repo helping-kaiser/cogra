@@ -50,6 +50,8 @@ export interface UploadErrorLineProps {
   onUndo?: () => void;
   /** `false` drops `Remove it` (and `Undo`) where the screen's own Undo already unstages the pick (jakob 2026-12-21, F4). Default `true`. */
   removable?: boolean;
+  /** The line counts more than one failed thing, so its way out reads `Remove them`. Default `false`. */
+  several?: boolean;
   /** The data-node name its placer gives the line (design ⇄ impl seam 002; renders as attributes only). Given one, it also names `message`, `retry` and `remove` (or `undo`). */
   node?: string;
 }

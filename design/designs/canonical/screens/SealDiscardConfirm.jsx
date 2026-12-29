@@ -16,15 +16,26 @@
    doing what they meant to.
 
    THE STAGE BENEATH IS `ComposeSealBody` in its bug state, the same body
-   `SealFaultBug` draws, so the dialog sits over the real screen. */
+   `SealFaultBug` draws, so the dialog sits over the real screen.
+
+   A TAG TAKEN, ITS NEW POST NOT (jakob 2026-12-29, answers 147, point 10): the
+   `landed` chip's `tag-alone`. Something was signed, so the body ends after
+   what the draft takes with it, over the seal as `SealFaultBug` draws it. */
+export const PROPS = { landed: { editor: "enum", options: ["none", "tag-alone"], default: "none" } };
+export const VALS = `noneLandedShown: this.props.landed === "none" ? "contents" : "none", tagAloneShown: this.props.landed === "tag-alone" ? "contents" : "none", discardBody: this.props.landed === "tag-alone" ? "The draft goes, with its pictures, tags and citations." : "The draft goes, with its pictures, tags and citations. Nothing was signed, so nothing else changes."`;
 export function Screen() {
   return (
     <>
-      <ComposeSealBody state="bug" />
+      <div style={{ display: "{{noneLandedShown}}" }}>
+        <ComposeSealBody state="bug" />
+      </div>
+      <div style={{ display: "{{tagAloneShown}}" }}>
+        <ComposeSealBody state="bugTagAlone" />
+      </div>
       <DialogSurface
         onScrimPress={() => {}}
         title="Discard this post?"
-        body="The draft goes, with its pictures, tags and citations. Nothing was signed, so nothing else changes."
+        body="{{discardBody}}"
         actions={
           <>
             <Button variant="text">Discard it</Button>

@@ -51,3 +51,5 @@ ALWAYS frozen.keyAbsent stands under frozen.line in frozen.export's place, readi
 ALWAYS frozen.leave is the one control on the frozen screen, with no pointer to another place and no restore, GIVEN this device holds no key (jakob 2026-12-28, answers 142, C)
 
 ALWAYS frozen.keyAbsent is announced politely, as a status, and never takes the failure voice GIVEN it comes to stand after the screen was first drawn (round 90, by the form of AvatarCrop.md and CommentEdit.md)
+
+WHEN the frozen screen opens GIVEN a phone that cannot tell whether it keeps a key -> frozen.export draws nothing AND NEVER frozen.keyAbsent stands on a guess AND NEVER Sign out waits on it (jakob 2026-12-29, answers 147, point 3)
