@@ -341,8 +341,11 @@ a credential its two consumers read differently — the API and the
 store its key was imported into — refuses every request. `secret.sh
 --generate-missing` creates every random credential the instance
 lacks (the table's first six rows) in the forms Garage uses; the
-others by name: `secret.sh restic-password --random 32` generated,
-`secret.sh smtp-url` from the prompt.
+typed ones by name, from the prompt: `secret.sh smtp-url`. The
+operator makes `restic-password` in the password manager first and
+pastes it in, and `secret.sh` refuses to generate it: a password that
+is only on the server is lost with the server, and with it every
+backup and every spare copy of one.
 
 A secret that exists changes only through `secret.sh <name> --replace`
 (prompt or `--random`): it stops the units whose Quadlet file names
@@ -360,9 +363,10 @@ replacement fails (the import, the key listing, the signed call), the
 old pair goes back into the secrets and no key is deleted, so the API
 returns on its old key, and the command says so. Run again after an
 interruption, it ends the same way. Typed secrets (`smtp-url`,
-`genesis-password`) take no `--random`, and the seed, the RPC secrets
-and the admin tokens must be 64 hex characters before anything stops;
-a typed value holding a carriage return is refused.
+`genesis-password`, `restic-password`) take no `--random`, and the
+seed, the RPC secrets and the admin tokens must be 64 hex characters
+before anything stops; a typed value holding a carriage return is
+refused.
 `--replace` refuses `postgres-password` and
 `restic-password`, whose old value Postgres or the backup repository
 still holds, and `genesis-password` once the instance is bootstrapped

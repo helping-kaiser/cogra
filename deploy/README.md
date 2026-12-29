@@ -80,7 +80,7 @@ Once a backup target exists (D-5):
 
 ```bash
 sudoedit /etc/cogra/<i>/backup.env                                     # RESTIC_REPOSITORY
-sudo /usr/local/libexec/cogra/<i>/secret.sh restic-password --random 32
+sudo /usr/local/libexec/cogra/<i>/secret.sh restic-password                # over ssh -t: from your password manager, never generated here
 sudo /usr/local/libexec/cogra/<i>/backup.sh --init
 sudo systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer   # nightly pair; monthly drill
 sudo /usr/local/libexec/cogra/<i>/backup.sh --tag first && sudo /usr/local/libexec/cogra/<i>/restore.sh drill

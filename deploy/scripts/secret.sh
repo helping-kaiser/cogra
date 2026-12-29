@@ -119,9 +119,11 @@ case $name in
   -*) die "$usage" ;;
 esac
 # Typed secrets: a generated value is one their reader cannot use (hex is
-# no SMTP URL) or a password nobody was shown.
+# no SMTP URL), a password nobody was shown, or the backup store's: made
+# on the server and kept nowhere else, it is lost with the server, and every
+# backup and spare with it.
 case $name in
-  smtp-url|genesis-password)
+  smtp-url|genesis-password|restic-password)
     [ -z "$bytes" ] || die "$P-$name is typed, never generated: give no --random and type it at the prompt" ;;
 esac
 
