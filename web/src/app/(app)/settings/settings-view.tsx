@@ -162,6 +162,31 @@ const CLEARING_FOOTNOTE_MADE =
 const CLEARING_FOOTNOTE_NONE =
   "Your key lives only in this browser, and it has no recovery code yet. Clear CoGra's data here and the key is erased with it — your account is gone for good. Your draft, any kept picks and the choices kept on this device go too, and you're signed out. What you've seen comes back when you sign in.";
 
+/** An account's facts with another default license, its other preferences as they were. */
+function withLicense(account: SettingsAccount, license: License | null): SettingsAccount {
+  return {
+    ...account,
+    preferences: {
+      contentFilteringSeverityLevel: account.preferences?.contentFilteringSeverityLevel ?? null,
+      defaultLicense: license === null ? null : { ...license },
+    },
+  };
+}
+
+/** One account's saves of its default license, counted in the order they were sent. */
+type LicenseSaves = {
+  /** The latest press, whose result alone is laid. */
+  latest: ActPress;
+  latestFailed: boolean;
+  sent: number;
+  /** How many are still out. */
+  out: number;
+  /** The newest save the server took, or 0. */
+  taken: number;
+  /** The default the server is known to hold, which a failure puts back. */
+  held: License | null;
+};
+
 /** A full load of the sign-in, so nothing this tab held in memory outlives the erase. */
 function hardNavigate(url: string) {
   window.location.replace(url);
@@ -200,14 +225,27 @@ export function SettingsView({
   // press leaves on it: each waits, fails and is retried under its presser
   // alone (SignOutConfirm.md:41, :43).
   const [readFailed, setReadFailed] = useOwnFailure<true>();
-  const readAccount = useCallback(async () => {
-    const outcome = await guard.run(() => fetchSettingsAccount(client));
-    return outcome.kind === "success" ? outcome.value : null;
-  }, [client, guard]);
+  const licenseSaves = useRef(new Map<string | null, LicenseSaves>());
+  const readThrough = useCallback(
+    async (run: ActPress["run"]) => {
+      const by = tokens.activeAccountId();
+      const before = licenseSaves.current.get(by)?.taken ?? 0;
+      const outcome = await run(() => fetchSettingsAccount(client)).catch((cause: unknown) => failed(cause));
+      if (outcome.kind !== "success") return null;
+      // A license taken while the read was out may be newer than what it saw.
+      const saves = licenseSaves.current.get(by);
+      return saves === undefined || saves.taken === before ? outcome.value : withLicense(outcome.value, saves.held);
+    },
+    [client, tokens],
+  );
+  const readAccount = useCallback(() => readThrough((send) => guard.run(send)), [guard, readThrough]);
   const levelRead = useRef(false);
-  const [account, changeAccount] = useOwnFact<SettingsAccount>(readAccount, (by, answer) => {
+  const [account, changeAccount, layAccount] = useOwnFact<SettingsAccount>(readAccount, (by, answer) => {
     setReadFailed(by, answer === null ? true : null);
-    if (answer === null || levelRead.current) return;
+    if (answer === null) return;
+    const saves = licenseSaves.current.get(by);
+    if (saves !== undefined) saves.held = answer.preferences?.defaultLicense ?? null;
+    if (levelRead.current) return;
     // The account's own answer, so a choice made on another device
     // reads here (Settings.md: it follows the account). A later account's is
     // read by the tab's own sync (`account-preferences-sync.tsx`).
@@ -391,50 +429,47 @@ export function SettingsView({
 
   const currentLicense: License = account?.preferences?.defaultLicense ?? PUBLIC_DOMAIN;
 
-  /**
-   * Each account's saves on their way: the latest press, whose result alone is
-   * laid, and the default the server is known to hold, which a failure puts
-   * back. A latest press that failed has nothing of its own to lay, so an
-   * earlier one taken after it reads as what the server holds.
-   */
-  const licenseSaves = useRef(
-    new Map<string | null, { latest: ActPress; latestFailed: boolean; out: number; held: License | null }>(),
-  );
-
-  const saveLicense = async (license: License, press: ActPress | null) => {
-    // The sheet stood on a default the page had not read: saving it would
-    // write that over the account's own.
-    if (account === null || press === null) return;
-    const lay = (defaultLicense: License | null) =>
-      changeAccount(press.by, (current) => ({
-        ...current,
-        preferences: {
-          contentFilteringSeverityLevel: current.preferences?.contentFilteringSeverityLevel ?? null,
-          defaultLicense: defaultLicense === null ? null : { ...defaultLicense },
-        },
-      }));
-    const before = licenseSaves.current.get(press.by);
-    const saves =
-      before !== undefined && before.out > 0
-        ? before
-        : {
-            latest: press,
-            latestFailed: false,
-            out: 0,
-            held: account.preferences?.defaultLicense ?? null,
-          };
+  /** Saves `license` over what `own`, the presser's own read, says the account holds. */
+  const saveLicense = async (license: License, press: ActPress, own: SettingsAccount | null) => {
+    // A default nobody read is never saved over: the press did not go through.
+    if (own === null) {
+      setLicenseFailed(press.by, license);
+      return;
+    }
+    const lay = (held: License | null) => changeAccount(press.by, (current) => withLicense(current, held));
+    const saves: LicenseSaves = licenseSaves.current.get(press.by) ?? {
+      latest: press,
+      latestFailed: false,
+      sent: 0,
+      out: 0,
+      taken: 0,
+      held: null,
+    };
+    if (saves.out === 0) saves.held = own.preferences?.defaultLicense ?? null;
     saves.latest = press;
     saves.latestFailed = false;
     saves.out += 1;
+    const nth = ++saves.sent;
     licenseSaves.current.set(press.by, saves);
     // A read-side comfort, saved optimistically (seam 044 K4.1): the row reads
     // the new default at once, and a failure reverts it and says so.
     lay(license);
     setLicenseFailed(press.by, null);
-    const outcome = await sendAs(press, () => setDefaultLicense(client, license));
+    let asked = false;
+    const outcome = await sendAs(press, async (): Promise<Outcome<unknown>> => {
+      // Sent again after a refused token, an older save would overwrite the newer.
+      if (asked && saves.latest !== press) return failed(new Error("a newer save took its place"));
+      asked = true;
+      return setDefaultLicense(client, license);
+    });
     saves.out -= 1;
     if (outcome.kind === "success") {
+      // Answered late: the server has replaced it since.
+      if (nth < saves.taken) return;
+      saves.taken = nth;
       saves.held = license;
+      // A latest press that failed has nothing of its own to lay, so an
+      // earlier one taken after it reads as what the server holds.
       if (saves.latest === press || saves.latestFailed) lay(license);
       return;
     }
@@ -442,6 +477,28 @@ export function SettingsView({
     saves.latestFailed = true;
     lay(saves.held);
     setLicenseFailed(press.by, license);
+  };
+
+  /** The newest Retry: it alone sends once the account it waits for is read. */
+  const licenseRetry = useRef(0);
+
+  /**
+   * The failed row's Retry. An account that came back is being read again, or
+   * that read failed: the press then reads it itself, so it is never dead, and
+   * the line stands until the save is sent.
+   */
+  const onRetryLicense = async (license: License) => {
+    const press = pressedRow();
+    if (press === null || press.by === null) return;
+    const turn = ++licenseRetry.current;
+    let own = account;
+    if (own === null) {
+      own = await readThrough(press.run);
+      if (own === null || turn !== licenseRetry.current || !press.mine()) return;
+      layAccount(press.by, own);
+      setReadFailed(press.by, null);
+    }
+    await saveLicense(license, press, own);
   };
 
   // ------------------------------------------------------- sensitive content
@@ -679,7 +736,8 @@ export function SettingsView({
             <SettingsRow
               label="Default license"
               value={account === null ? undefined : licenseName(currentLicense)}
-              onOpen={() => setLicenseOpen(true)}
+              // The sheet opens on the account's own default (SettingsLicense.md:13), so not before it is read.
+              onOpen={account === null ? undefined : () => setLicenseOpen(true)}
               rowRef={licenseRow}
               node={node("writing.license")}
             />
@@ -688,11 +746,11 @@ export function SettingsView({
               label="Default license"
               status="That didn't go through."
               statusTone="error"
-              value={licenseName(currentLicense)}
+              value={account === null ? undefined : licenseName(currentLicense)}
               inert
               trailing={
                 <InlineAction
-                  onClick={() => void saveLicense(licenseFailed, pressedRow())}
+                  onClick={() => void onRetryLicense(licenseFailed)}
                   testId="settings-license-retry"
                 >
                   Retry
@@ -1067,10 +1125,15 @@ export function SettingsView({
           license={currentLicense}
           onDone={(license) => {
             const press = pressedLicense();
-            if (press === null) return;
+            if (press === null) {
+              // Another account is signed in, unheard yet: the sheet closes with
+              // the change, and what was picked waits for its presser's Retry.
+              setLicenseFailed(readingAccount, license);
+              return;
+            }
             setLicenseOpen(false);
             licenseRow.current?.focus();
-            void saveLicense(license, press);
+            void saveLicense(license, press, account);
           }}
           onDiscard={() => {
             setLicenseOpen(false);
