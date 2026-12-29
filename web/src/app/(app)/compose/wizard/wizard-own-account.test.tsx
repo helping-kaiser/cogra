@@ -9,6 +9,7 @@ import { HttpResponse } from "msw/http";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { UserError } from "@/lib/api/outcome";
 import { createComposeDraftStore, type ComposeDraftStore } from "@/lib/compose/draft-store";
 import { intentOf } from "@/lib/compose/same-signing";
 import { createSealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
@@ -200,7 +201,7 @@ function fates(of: (as: string | null, id: string) => string | null | Promise<st
 }
 
 const done = (state: "RELAYING" | "LANDED"): WriteResult[] => [{ kind: "done", id: "w1", state }];
-const refusedAs = (code: string): WriteResult[] => [
+const refusedAs = (code: UserError["code"]): WriteResult[] => [
   { kind: "refused", id: "w1", errors: [{ message: "no", code, field: null }] },
 ];
 
