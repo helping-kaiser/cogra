@@ -20,6 +20,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { HeaderBar } from "@/lib/ui2/header-bar";
 import { HelpDot } from "@/lib/ui2/help-dot";
+import { reportFault } from "@/lib/report-fault";
 import { useReportProblem } from "@/lib/report/report-problem-layer";
 import { HelpDialog, HELP_TOPICS, type HelpTopic } from "@/lib/ui2/help-dialog";
 import { DialogSurface } from "@/lib/ui2/dialog-surface";
@@ -809,8 +810,16 @@ export function ComposeWizard({
 
   // ---- signing -------------------------------------------------------------
 
+  // Signs nothing: the seal reads what it reads of any step without an answer.
+  const unsigned = () => {
+    setBusy(false);
+    setFault({ kind: "offline" });
+  };
+
   const submit = async () => {
     if (keyOnDevice !== true) {
+      // A held press ends here too, or the header stays locked behind it.
+      setHeld(false);
       setAwaitingKey(keyOnDevice === null);
       return;
     }
@@ -828,6 +837,11 @@ export function ComposeWizard({
     const hold = holdAccount();
     try {
       await signAs(press, () => press.mine() && hold.still());
+    } catch (cause) {
+      // A step threw on this device (the key store refusing a write, say). An
+      // attempt already begun is still in the state, so Retry asks it again.
+      reportFault("post: signing", cause);
+      unsigned();
     } finally {
       hold.release();
     }
@@ -835,12 +849,6 @@ export function ComposeWizard({
 
   /** `unmoved`: the press's account is the active one, and was all along. */
   const signAs = async (press: ActPress, unmoved: () => boolean) => {
-    // Signs nothing: the seal reads what it reads of any step without an answer.
-    const unsigned = () => {
-      setBusy(false);
-      setFault({ kind: "offline" });
-    };
-
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -995,8 +1003,9 @@ export function ComposeWizard({
     }
     // Still cleared here, after the seal: `clear` is what retires a save
     // already reading blobs when the post was signed (draft-store.ts). Asked
-    // again: the seal was awaited.
-    if (press.still()) await drafts.clear(account);
+    // again: the seal was awaited. A clear that fails takes nothing back: the
+    // post is out, and its page opens.
+    if (press.still()) await drafts.clear(account).catch(() => {});
     // ComposeLanded is the POST'S OWN PAGE carrying a confirmation, not the
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that. Never over
@@ -1025,7 +1034,7 @@ export function ComposeWizard({
     // and the seal shows the fault line with Retry (same-signing.ts).
     if (expiredWhole(results)) {
       // An expired batch is no signing to ask again: the kept draft carries none.
-      await drafts.save({ ...state, attempt: null }, account);
+      await drafts.save({ ...state, attempt: null }, account).catch(() => {});
       setState((current) => ({ ...current, attempt: null }));
       // The card stands in the account's did-not-land cards, arriving now so
       // the cards stand newest first (ComposeExpired.md:3, :19), sealed with
@@ -1035,7 +1044,7 @@ export function ComposeWizard({
       return;
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
-    await drafts.save({ ...state, attempt }, account);
+    await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfResults(results, state.references));
   };
 
