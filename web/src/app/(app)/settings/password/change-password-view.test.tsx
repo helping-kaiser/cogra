@@ -382,3 +382,125 @@ describe("ChangePassword", () => {
     expect(screen.getByTestId("changePassword.header.back")).toHaveAccessibleName("Back to settings");
   });
 });
+
+// SignOutConfirm.md:39-41, :81: the change belongs to the account that pressed
+// it. Another tab signs a second account in while this one has not heard.
+describe("ChangePassword under another account", () => {
+  const B = "acct-2";
+  const REFUSED = { data: null, errors: [{ message: "x", extensions: { code: "UNAUTHENTICATED" } }] };
+
+  /** A refresh answers with whatever session is stored, as the server does. */
+  const refreshes = () =>
+    gqlLink.mutation("RefreshSession", ({ variables }) => {
+      const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+      return HttpResponse.json({
+        data: {
+          refreshSession: {
+            __typename: "RefreshSessionPayload",
+            auth: {
+              __typename: "AuthSession",
+              accessToken: `fresh-${id}`,
+              refreshToken: `refresh-${id}`,
+              user: { __typename: "User", id, accountFreeze: null },
+            },
+            userErrors: [],
+          },
+        },
+      });
+    });
+
+  const changed = (body: Record<string, unknown>) =>
+    HttpResponse.json({ data: { changePassword: { __typename: "ChangePasswordPayload", ...body } } });
+  const WRONG = {
+    ok: null,
+    userErrors: [{ __typename: "UserError", message: "x", code: "INVALID_CREDENTIALS", field: ["currentPassword"] }],
+  };
+
+  const commit = () => screen.getByTestId("changePassword.commit.action");
+  function fill() {
+    type("current", "the current one");
+    typeNew(GOOD);
+  }
+  /** Presses, and waits for the commit to go busy and come back. */
+  async function pressAndLand() {
+    press();
+    await waitFor(() => expect(commit()).toHaveTextContent("Changing password…"));
+    await waitFor(() => expect(commit()).toHaveTextContent(/^Change password$/));
+  }
+  const noLines = () => {
+    expect(screen.queryByTestId("changePassword.current.support")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("commit-fault")).not.toBeInTheDocument();
+  };
+
+  it("a refused token is never sent again as the next account, and nothing is said to it", async () => {
+    let calls = 0;
+    server.use(
+      refreshes(),
+      gqlLink.mutation("ChangePassword", async () => {
+        calls += 1;
+        if (calls > 1) return changed(WRONG);
+        await delay(400);
+        writeFromAnotherTab(B);
+        return HttpResponse.json(REFUSED);
+      }),
+    );
+    renderPage();
+    fill();
+    await pressAndLand();
+    expect(calls).toBe(1);
+    noLines();
+  });
+
+  it("a change taken while the next account is active moves that account nowhere", async () => {
+    server.use(
+      gqlLink.mutation("ChangePassword", async () => {
+        await delay(400);
+        writeFromAnotherTab(B);
+        return changed({ ok: true, userErrors: [] });
+      }),
+    );
+    renderPage();
+    fill();
+    await pressAndLand();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a wrong current password answered while the next account is active is not said to it", async () => {
+    server.use(
+      gqlLink.mutation("ChangePassword", async () => {
+        await delay(400);
+        writeFromAnotherTab(B);
+        return changed(WRONG);
+      }),
+    );
+    renderPage();
+    fill();
+    await pressAndLand();
+    noLines();
+  });
+
+  it("a press made before this tab hears of the change sends nothing and changes nothing", async () => {
+    let calls = 0;
+    server.use(
+      refreshes(),
+      gqlLink.mutation("ChangePassword", () => {
+        calls += 1;
+        return changed(WRONG);
+      }),
+    );
+    renderPage();
+    fill();
+    writeFromAnotherTab(B);
+    press();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settleFetches();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls).toBe(0);
+    noLines();
+    expect(commit()).toHaveTextContent(/^Change password$/);
+    expect(input("current")).toHaveValue("the current one");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
