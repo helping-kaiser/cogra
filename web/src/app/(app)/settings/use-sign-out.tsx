@@ -113,6 +113,8 @@ export type SignOut = {
   stop(): void;
   /** Gives up the opt-in's lock with the opt-in (sign-out-custody §3.3), while the presser is the account. */
   discardLock(press: ActPress): Promise<void>;
+  /** Revokes this session, whatever becomes of the request. */
+  revokeOwn(press: ActPress): Promise<void>;
   /** The two questions, drawn over the host. */
   dialogs: ReactNode;
   /** The slot's answer the press reads, for a host that shows it too. */
@@ -286,13 +288,24 @@ export function useSignOut({
     }
   };
 
+  /**
+   * This session's own revocation, best effort: an unreachable server never
+   * blocks signing out (auth.md "Sign-out"), nor does a request that could not
+   * even leave, its refresh having thrown.
+   */
+  const revokeOwn = async (press: ActPress) => {
+    try {
+      await press.run(() => revokeSession(client, null));
+    } catch {
+      // the session ends on this device regardless
+    }
+  };
+
   /** Answers whether the presser's dialog is still the one that waits on it. */
   const endSession = async (purge: boolean, press: ActPress): Promise<boolean> => {
     start(press);
-    // Best-effort self-revocation: an unreachable server never blocks signing
-    // out (auth.md "Sign-out").
     if (purge) await discardLock(press);
-    await press.run(() => revokeSession(client, null));
+    await revokeOwn(press);
     if (purge) await purgeCustody(press);
     // THE RECENT SEARCHES GO WITH EVERY SIGN-OUT (Explore.md:31): a shared
     // browser never shows the next reader what this one looked for.
@@ -483,6 +496,7 @@ export function useSignOut({
     begin: () => setSigningOut(true),
     stop: release,
     discardLock,
+    revokeOwn,
     dialogs,
     keyOnDevice,
   };

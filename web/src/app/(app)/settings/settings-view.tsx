@@ -647,7 +647,7 @@ export function SettingsView({
     // The erase gains one step (sign-out-custody §3.5 ERASE): the lock's
     // server half is discarded while a session still exists to name it.
     await signOut.discardLock(press);
-    await press.run(() => revokeSession(client, null));
+    await signOut.revokeOwn(press);
     // The browser and its session are another account's by now: neither is this
     // reader's to clear.
     if (!press.still()) {
