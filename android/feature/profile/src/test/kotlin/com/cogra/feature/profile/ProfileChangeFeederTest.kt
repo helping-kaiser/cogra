@@ -49,7 +49,8 @@ import java.io.IOException
 class ProfileChangeFeederTest : ProfileEditHarness() {
 
     private val signer = WriteSigner(writes, identity)
-    private val feeder = ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows, changes)
+    private val feeder =
+        ProfileChangeFeeder(profiles, media, signer, signedProfile, identity, session, rows, changes, writes)
     private val viewer = ScriptedViewerStagedWrites()
     private val picture = ProcessedPicture(byteArrayOf(1, 2, 3, 4), 100, 100)
     private val m1: KnownMedia = fakeUpload("m1").known()
@@ -157,6 +158,25 @@ class ProfileChangeFeederTest : ProfileEditHarness() {
         assertThat(writes.submits).containsExactly("w1")
         // The asset is the row's: a Retry never uploads it again.
         assertThat(keptOf(rows.rows(TEST_PROFILE_ID).single())?.asset?.mediaId).isEqualTo("m1")
+    }
+
+    /** The row's fresh signing whose approval got no word back leaves the row reading so (DidntSign.md:65). */
+    @Test
+    fun signAfreshWhoseOutcomeIsUnknownIsNoWordBackNeverAPlainFailure() = runTest(dispatcher) {
+        writes.approval = ScriptedApproval.Unheard
+        val edit = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+        assertThat(feeder.signAfresh(edit, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.NO_WORD_BACK)
+        assertThat(profiles.prepareCalls).isEqualTo(1)
+    }
+
+    /** Its approval never left: a plain failure, asked after as one, never no word back (NetworkError.md:11). */
+    @Test
+    fun signAfreshThatNeverLeftTheDeviceIsUnansweredNeverNoWordBack() = runTest(dispatcher) {
+        writes.submitOutcome = Outcome.Failed(IOException("no answer"))
+        writes.readsUnanswered = true
+        val edit = rowOf(DidntSignRetry.Unstaged(editKept.content()))
+        assertThat(feeder.signAfresh(edit, Staging(TEST_PROFILE_ID))).isEqualTo(RetryAnswer.UNANSWERED)
+        assertThat(writes.approves).isEmpty()
     }
 
     @Test

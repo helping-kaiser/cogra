@@ -66,8 +66,16 @@ abstract class ProfileEditHarness {
         override suspend fun submitProposal(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
             submits += stagedWriteId
             submitGate?.await()
+            if (submitAnswersLost > 0) {
+                submitAnswersLost -= 1
+                inner.submitProposal(stagedWriteId, signatureBase64)
+                return Outcome.Failed(IOException("the answer was lost"))
+            }
             return submitOutcome ?: inner.submitProposal(stagedWriteId, signatureBase64)
         }
+
+        /** How many submits the server takes while their answers are lost. */
+        var submitAnswersLost = 0
 
         /** The approval leaves and its answer is lost: the server holds it unconfirmed, the device hears nothing. */
         var approvalLost = false
@@ -75,7 +83,43 @@ abstract class ProfileEditHarness {
         /** How that approval came back: no answer, or a fault that decides nothing. */
         var approvalFault: Exception = IOException("the answer was lost")
 
+        /** How the next approvals end, once scripted. */
+        var approval: ScriptedApproval? = null
+
+        /** An approval hangs until the test lets it through. */
+        var approveGate: CompletableDeferred<Unit>? = null
+
+        /** Every approval sent, by its staged write. */
+        val approves = mutableListOf<String>()
+
+        /** No read of a staged write is answered while set. */
+        var readsUnanswered = false
+
+        /** Every read of a staged write. */
+        val reads = mutableListOf<String>()
+
+        /** What changes while a read is on its way: run as each one goes out, handed its number, from 1. */
+        var onRead: (Int) -> Unit = {}
+
+        /** The next reads' answers, in place of what the server holds. */
+        val readAnswers = ArrayDeque<Outcome<StagedWriteView?>>()
+
+        /** Whether the session a read is asked in owns the write: the server answers anyone else with null. */
+        var askedAsOwner: () -> Boolean = { true }
+
+        /** What the server holds of the one staged write now. */
+        fun serverSays(state: WriteState) {
+            val held = inner.staged.values.single()
+            inner.staged[held.id] = held.copy(state = state)
+        }
+
         override suspend fun approveAct(stagedWriteId: String, signatureBase64: String): Outcome<StagedWriteView> {
+            approves += stagedWriteId
+            approveGate?.await()
+            approval?.let { scripted ->
+                scripted.holds?.let(::serverSays)
+                return scripted.answer
+            }
             if (!approvalLost) return inner.approveAct(stagedWriteId, signatureBase64)
             val held = inner.staged[stagedWriteId]
             if (held != null) inner.staged[stagedWriteId] = held.copy(state = WriteState.APPROVAL_UNCONFIRMED)
@@ -83,6 +127,11 @@ abstract class ProfileEditHarness {
         }
 
         override suspend fun stagedWrite(id: String): Outcome<StagedWriteView?> {
+            reads += id
+            onRead(reads.size)
+            if (readsUnanswered) return Outcome.Failed(IOException("no answer"))
+            readAnswers.removeFirstOrNull()?.let { return it }
+            if (!askedAsOwner()) return Outcome.Success(null)
             inner.staged[id]?.let { return Outcome.Success(it) }
             val view = served[id] ?: return Outcome.Success(null)
             return Outcome.Success(
@@ -124,6 +173,9 @@ abstract class ProfileEditHarness {
     /** Every entry of the account, in-flight ones included. */
     protected suspend fun entriesOf(account: String = TEST_PROFILE_ID) = didntSignStore.entries(account)
 
+    /** The device itself has no network at all, as its system says. */
+    protected var noNetwork = false
+
     protected fun viewModel() = ProfileEditViewModel(
         profiles,
         media,
@@ -132,6 +184,8 @@ abstract class ProfileEditHarness {
         signedProfile,
         changes,
         identity,
+        writes,
+        { noNetwork },
         TestScope(dispatcher),
     )
 

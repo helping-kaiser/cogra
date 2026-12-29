@@ -87,6 +87,8 @@ class ProfileEditReservedNameTest {
         SignedProfile(session, TestScope(dispatcher)),
         testProfileChanges(session, TestScope(dispatcher)),
         identity,
+        sealer,
+        { false },
         TestScope(dispatcher),
     )
 

@@ -19,6 +19,7 @@ import com.cogra.domain.media.MediaRepository
 import com.cogra.domain.media.ProcessedPicture
 import com.cogra.domain.profile.SignedProfile
 import com.cogra.domain.repo.ProfileRepository
+import com.cogra.domain.repo.WriteRepository
 import com.cogra.domain.signing.KnownMedia
 import com.cogra.domain.signing.SentProfile
 import com.cogra.domain.signing.WriteResult
@@ -136,8 +137,12 @@ enum class ProfileEditStage { Form, Seal }
  * ([Offline]) or the device's own refusal ([NotThrough], copy-voice's answered
  * refusal), or the mail address not verified yet ([UnverifiedEmail],
  * NetworkError.md:43) — the write rule's notice, the bug's, or the key-absent notice.
+ * [NoWordBack] is the approval that may still land: its line stands with Retry
+ * and Close, and the seal stays locked under it (NetworkError.md:11).
+ * [NoNetwork] is [Offline] where the device itself has no network and nothing left
+ * it: its own line, and the same freedom under it (NetworkError.md:93, :95).
  */
-enum class ProfileSealFault { Offline, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
+enum class ProfileSealFault { Offline, NoNetwork, NoWordBack, NotThrough, UnverifiedEmail, WriteRule, Bug, KeyAbsent }
 
 /** The edit's three fields, in the edit's order — what a typed change stages. */
 enum class ProfileField { DisplayName, Bio, Website }
@@ -209,6 +214,14 @@ data class ProfileEditUiState(
      */
     val settling: Boolean = false,
 ) {
+    /**
+     * The change is out and may land: while it signs, and while its approval has no
+     * word back. Nothing may be edited, dropped or prepared beside it, and the way
+     * out only closes the seal (NetworkError.md:13, :19).
+     */
+    val locked: Boolean
+        get() = signing || fault == ProfileSealFault.NoWordBack
+
     /** A picture is still on its way: a Save opens the seal over its gate (ProfileEditSeal.md:23). */
     val imagesPending: Boolean
         get() = avatar is ProfileImageState.Picked
@@ -299,6 +312,10 @@ class ProfileEditViewModel @Inject constructor(
     private val signedProfile: SignedProfile,
     private val changes: ProfileChanges,
     private val identity: IdentityStore,
+    /** The staged writes, read where an approval got no word back. */
+    private val stagedWrites: WriteRepository,
+    /** Asked where a press got no answer and nothing of it left the device. */
+    private val network: DeviceNetwork,
     /**
      * Where the new picture's upload runs. A press on the gated seal waits on it
      * as part of the signing, which outlives the seal (ProfileEditSeal.md:81), so
@@ -506,7 +523,7 @@ class ProfileEditViewModel @Inject constructor(
      * (ProfileEditSeal.md:41).
      */
     private fun dropPictureUpload() {
-        if (_state.value.signing) return
+        if (_state.value.locked) return
         pictureUpload?.cancel()
         pictureAttempt = noAttempt()
         pictureFramed = null
@@ -546,6 +563,38 @@ class ProfileEditViewModel @Inject constructor(
     private var prepared: ProfileChangeSigning? = null
 
     /**
+     * Some approval of this edit may have left this device. Kept for as long as the
+     * edit stands, not per Save: a second Save makes a new change that knows nothing of
+     * the first, and changed or not it is the same edit, whose first approval may land.
+     */
+    private var approvalMayBeOut = false
+
+    /** The change closed on: its row signs it from here on, so nothing of it is ever let go. */
+    private var handedOver = false
+
+    /**
+     * THE SEAL IS LEFT, by any way out. From the press, or over no word back, it closes
+     * and the change goes on as its row's. Free, what the server holds unsigned of it is
+     * let go (NetworkError.md:87), and the edit stays as it is.
+     *
+     * Drawn as signing with nothing to close, the press has not begun yet, or its answer
+     * is not drawn yet: nothing is let go under it. The route leaves, and once the edit is
+     * [gone] the press either began and closes, or never begins or has its answer.
+     */
+    private fun leaveSeal(gone: Boolean = false) {
+        if (handedOver) return
+        if (_state.value.locked && changes.close()) {
+            handedOver = true
+            return
+        }
+        if (_state.value.signing && !gone) return
+        appScope.letGo(prepared?.leftBehind(stagedWrites), identity, changes::active)
+    }
+
+    /** The change this edit's seal was last left over, which the same edit saved again may finish. */
+    private var leftBefore: ProfileChangeSigning? = null
+
+    /**
      * Save: the form's checks, then the server is asked to prepare the change,
      * and the change's seal opens once the preparation passes — nothing is
      * signed before the seal's own commit (ProfileEdit.md:55). A refusal there
@@ -566,6 +615,7 @@ class ProfileEditViewModel @Inject constructor(
             return
         }
         if (s.displayNameTooLong || s.bioTooLong || s.websiteUrlTooLong) return
+        leftBefore = prepared?.askable ?: leftBefore
         prepared = null
         // THE SEAL OPENS OVER A PICTURE THAT IS NOT UP (ProfileEditSeal.md:23, :29):
         // its gate reads the upload, running or already failed, and nothing is
@@ -577,10 +627,11 @@ class ProfileEditViewModel @Inject constructor(
         }
         _state.update { it.copy(preparing = true, gated = false) }
         viewModelScope.launch {
-            val change = changeOf(s, preparedFor = changes.active())
+            val change = changeOf(s, preparedFor = changes.active()).also { it.leftBefore = leftBefore }
+            val saving = StillPressing { change.preparedFor != null && changes.active() == change.preparedFor }
             // A refusal at `input` is read against the standing profile first: one
             // change in flight holds the edit, never the bug notice (ProfileEditSeal.md:93).
-            val refused = change.prepare(profiles)?.let { settledReading(it) }
+            val refused = change.prepare(profiles, stagedWrites, saving)?.let { settledReading(it) }
             // The form moved while the server prepared: the seal would read back
             // what the preparation does not hold. Nothing opens; the next Save
             // prepares what the form says then.
@@ -589,7 +640,7 @@ class ProfileEditViewModel @Inject constructor(
                 return@launch
             }
             if (refused.opensTheSeal()) prepared = change
-            _state.update { it.atSave(refused) }
+            _state.update { it.atSave(refused?.over(approvalMayBeOut), network) }
         }
     }
 
@@ -610,16 +661,25 @@ class ProfileEditViewModel @Inject constructor(
             if (s.sealGate == SealGate.Failed || s.sealGate == SealGate.Refused) return
             val ready = prepared
             if (ready == null && !s.gated) return
-            _state.update { it.copy(signing = true, fault = null) }
-            val deps = ProfileChangeDeps(profiles, signer, signedProfile, identity, changes::active)
+            // A Retry over no word back keeps its line, and the lock, until the answer.
+            _state.update { it.copy(signing = true, fault = it.fault.takeIf { _ -> it.locked }) }
+            val deps = ProfileChangeDeps(profiles, signer, stagedWrites, signedProfile, identity, changes::active)
             val standing = s.standing
             val seed: suspend () -> ProfileChangeSeed = { standing ?: profiles.standingSeed() }
             val picture = pictureAttempt
             val framed = { pictureFramed }
             val form = s
             viewModelScope.launch {
+                if (!changes.mayAskAgain()) {
+                    // Another account is active: nothing is asked under it, and the line stands.
+                    _state.update { it.copy(signing = false) }
+                    return@launch
+                }
                 val preparedFor = changes.active()
                 val outcome = changes.sign(seed) { pressing, progress ->
+                    // A change of its own, also where an earlier one was closed on: that one's row
+                    // left at this press, so leaving the seal now closes, or lets go, anew.
+                    handedOver = false
                     val change = ready ?: run {
                         // THE PRESS WAITS FOR THE PICTURE, then prepares and signs
                         // (ProfileEditSeal.md:23). The change is kept for its row FIRST, the
@@ -644,7 +704,11 @@ class ProfileEditViewModel @Inject constructor(
                     }
                     change.sign(pressing, deps, progress)
                 }
-                _state.update { it.answered(settledReading(outcome)) }
+                approvalMayBeOut = approvalMayBeOut || prepared?.approvalMayHaveLeft == true
+                val read = settledReading(outcome).over(approvalMayBeOut)
+                _state.update { it.answered(read, network) }
+                // The answer itself may lead back to the form: the seal is left all the same.
+                if (_state.value.stage == ProfileEditStage.Form) leaveSeal()
             }
         }
 
@@ -657,11 +721,12 @@ class ProfileEditViewModel @Inject constructor(
         fun onBack(): Boolean {
             val s = _state.value
             return when {
-                s.signing -> {
-                    changes.close()
+                s.locked -> {
+                    leaveSeal()
                     false
                 }
                 s.stage == ProfileEditStage.Seal -> {
+                    leaveSeal()
                     _state.update { it.copy(stage = ProfileEditStage.Form, fault = null, gated = false) }
                     true
                 }
@@ -670,20 +735,22 @@ class ProfileEditViewModel @Inject constructor(
         }
 
         /** The header X: the flow is left (:77), or, from the press, the seal closes and the change goes on (:81). */
-        fun onLeave() {
-            if (_state.value.signing) changes.close()
-        }
+        fun onLeave() = leaveSeal()
 
         /**
          * A notice's `Not now`: the write rule's brings the seal back as it stood
          * before the press (:57); the bug's returns the profile edit as it was
          * left (:65).
          */
-        fun onNotNow() = _state.update {
-            if (it.fault == ProfileSealFault.Bug) {
-                it.copy(stage = ProfileEditStage.Form, fault = null)
-            } else {
-                it.copy(fault = null)
+        fun onNotNow() {
+            if (_state.value.fault == ProfileSealFault.Bug) leaveSeal()
+            _state.update {
+                when (it.fault) {
+                    ProfileSealFault.Bug -> it.copy(stage = ProfileEditStage.Form, fault = null)
+                    // No notice stands, and nothing here frees a change that may land.
+                    ProfileSealFault.NoWordBack -> it
+                    else -> it.copy(fault = null)
+                }
             }
         }
     }
@@ -695,13 +762,10 @@ class ProfileEditViewModel @Inject constructor(
      * rotation never reaches here: the entry's ViewModel outlives it.
      */
     override fun onCleared() {
-        if (_state.value.signing) {
-            // A held press goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
-            changes.close()
-        } else {
-            // Unpressed, the picture's upload has nobody to answer and stops with the edit.
-            dropPictureUpload()
-        }
+        // Unpressed, the picture's upload has nobody to answer and stops with the edit. A held press
+        // goes on after the edit is gone: its row keeps the framed bytes it was pressed with.
+        if (!_state.value.locked) dropPictureUpload()
+        leaveSeal(gone = true)
     }
 
     internal companion object {
@@ -789,13 +853,16 @@ private fun ProfileChangeOutcome?.opensTheSeal(): Boolean =
  * fault in the commit's place, as before Save asked the server — the law draws
  * no form shape for it — and its Retry prepares this one change.
  */
-private fun ProfileEditUiState.atSave(refused: ProfileChangeOutcome?): ProfileEditUiState = when (refused) {
+private fun ProfileEditUiState.atSave(
+    refused: ProfileChangeOutcome?,
+    network: DeviceNetwork,
+): ProfileEditUiState = when (refused) {
     null -> copy(preparing = false, stage = ProfileEditStage.Seal, fault = null)
     ProfileChangeOutcome.NameReserved -> copy(preparing = false, nameReserved = true, nameRefused = true)
     ProfileChangeOutcome.WriteRule -> copy(preparing = false, writeRuleRefused = true)
     // One change in flight: Save holds under the settling line, the seal never opens (ProfileEdit.md:103).
     ProfileChangeOutcome.RefusedAtInput -> copy(preparing = false, settling = true)
-    else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused)
+    else -> copy(preparing = false, stage = ProfileEditStage.Seal).answered(refused, network)
 }
 
 /** The form still says what [then] said: the same fields, the same picture, the same staged parts. */
@@ -804,30 +871,36 @@ private fun ProfileEditUiState.sameForm(then: ProfileEditUiState): Boolean =
         avatar == then.avatar && staged == then.staged
 
 /** The seal as the signing's answer leaves it. */
-private fun ProfileEditUiState.answered(outcome: ProfileChangeOutcome): ProfileEditUiState = when (outcome) {
-    ProfileChangeOutcome.Taken -> copy(signing = false, saved = true)
+private fun ProfileEditUiState.answered(
+    outcome: ProfileChangeOutcome,
+    network: DeviceNetwork,
+): ProfileEditUiState = when (outcome) {
+    ProfileChangeOutcome.Taken -> copy(signing = false, fault = null, saved = true)
     // The name's own line stands under its field, on the form, and Save dims
     // until the name changes (ProfileEdit.md:87).
     ProfileChangeOutcome.NameReserved ->
-        copy(signing = false, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
-    ProfileChangeOutcome.Offline -> copy(signing = false, fault = ProfileSealFault.Offline)
+        copy(signing = false, fault = null, stage = ProfileEditStage.Form, nameReserved = true, nameRefused = true)
+    ProfileChangeOutcome.Offline, ProfileChangeOutcome.NotSent ->
+        copy(signing = false, fault = network.unansweredFault(outcome))
+    ProfileChangeOutcome.NoWordBack -> copy(signing = false, fault = ProfileSealFault.NoWordBack)
     ProfileChangeOutcome.NotThrough -> copy(signing = false, fault = ProfileSealFault.NotThrough)
     ProfileChangeOutcome.UnverifiedEmail -> copy(signing = false, fault = ProfileSealFault.UnverifiedEmail)
     ProfileChangeOutcome.WriteRule -> copy(signing = false, fault = ProfileSealFault.WriteRule)
     // An expiry on the open seal closes it, the feed's card standing for the account
     // that pressed (`ProfileChanges`), NEVER the bug notice (ProfileEditSeal.md:89).
-    ProfileChangeOutcome.Expired -> copy(signing = false, expired = true)
+    ProfileChangeOutcome.Expired -> copy(signing = false, fault = null, expired = true)
     ProfileChangeOutcome.Bug -> copy(signing = false, fault = ProfileSealFault.Bug)
     // Another account is active: nothing was prepared or signed for it.
     ProfileChangeOutcome.Foreign -> copy(signing = false)
     // One change in flight, read at the press: back to the edit under the settling line,
     // never the bug notice (ProfileEditSeal.md:93, ProfileEdit.md:103).
-    ProfileChangeOutcome.RefusedAtInput -> copy(signing = false, stage = ProfileEditStage.Form, settling = true)
+    ProfileChangeOutcome.RefusedAtInput ->
+        copy(signing = false, fault = null, stage = ProfileEditStage.Form, settling = true)
     // The key-absent notice takes the commit's place (ProfileEditSeal.md:67).
     ProfileChangeOutcome.KeyAbsent -> copy(signing = false, fault = ProfileSealFault.KeyAbsent)
     // The edit signs a picture already uploaded; it never waits on one.
     ProfileChangeOutcome.UploadFailed, ProfileChangeOutcome.UploadLimited, ProfileChangeOutcome.PictureRefused ->
-        copy(signing = false)
+        copy(signing = false, fault = null)
 }
 
 /**
@@ -860,15 +933,22 @@ internal fun refusalOf(errors: List<UserError>): ProfileChangeOutcome = when {
 internal fun outcomeOfUntaken(results: List<WriteResult>): ProfileChangeOutcome {
     val refused = results.filterIsInstance<WriteResult.Refused>().firstOrNull()
     return when {
+        // THE SERVER ITSELF DOES NOT KNOW (api-spec.md `approveActs`): never a refusal,
+        // so never the bug notice over a change that may still land.
+        results.any { it.outcomeUnknown() } -> ProfileChangeOutcome.NoWordBack
         // EVERY WRITE COLLECTED UNLANDED is the whole change's answer
         // (ProfileEditSeal.md:89-:91); beside a write still undecided it reads
         // as that write.
         results.isNotEmpty() && results.all { it.expired() } -> ProfileChangeOutcome.Expired
         refused != null -> refusalOf(refused.errors)
         results.answeredNo() -> ProfileChangeOutcome.NotThrough
+        results.approvalNeverLeft() -> ProfileChangeOutcome.NotSent
         else -> ProfileChangeOutcome.Offline
     }
 }
 
 private fun WriteResult.expired(): Boolean =
     this is WriteResult.Refused && errors.any { it.code == ErrorCode.STAGED_WRITE_EXPIRED }
+
+private fun WriteResult.outcomeUnknown(): Boolean =
+    this is WriteResult.Refused && errors.any { it.code == ErrorCode.APPROVAL_OUTCOME_UNKNOWN }
