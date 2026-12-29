@@ -54,7 +54,7 @@ import {
   type DeletionStanding,
 } from "@/lib/api/deletion-api";
 import { failed, unauthenticated, type Outcome } from "@/lib/api/outcome";
-import { pressAs, useActPress, type ActPress } from "@/lib/session/act-surface";
+import { holdsAnothersToken, pressAs, useActPress, type ActPress } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
@@ -201,6 +201,13 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     () => (off && answered !== null ? { ...answered, deletion: null } : answered),
     [off, answered],
   );
+  // Drawn before this tab has heard of the account it is drawn for: the token
+  // in hand is still the last one's, and goes as the switch is heard.
+  const unheard = useSyncExternalStore(
+    tokens.subscribe,
+    () => holdsAnothersToken(tokens, account),
+    () => false,
+  );
 
   const refresh = useCallback(async (): Promise<Outcome<DeletionStanding>> => {
     // A signed-out reader has no account to ask about (a mail link opened
@@ -209,7 +216,12 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     const asked = ++generation.current;
     const reading = account;
     latestFor.current = reading;
-    const outcome = await guard.run(() => fetchDeletionStanding(client));
+    // Asked with another account's token it would be that one's standing.
+    const outcome = await guard.run(async () =>
+      holdsAnothersToken(tokens, reading)
+        ? failed(new Error("the token in hand is another account's"))
+        : fetchDeletionStanding(client),
+    );
     if (outcome.kind === "success" && asked === generation.current) {
       calledOff.drop(reading);
       if (outcome.value.deletion === null) bandCancels.forgetFault(reading);
@@ -217,17 +229,18 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       setNow(Date.now());
     }
     return outcome;
-  }, [phase, account, client, guard, bandCancels, calledOff]);
+  }, [phase, account, tokens, client, guard, bandCancels, calledOff]);
 
   useEffect(() => {
-    if (phase !== "signedIn") return;
+    // Read once a token of this account's can be had, not before.
+    if (phase !== "signedIn" || unheard) return;
     void refresh();
     const onVisible = () => {
       if (document.visibilityState !== "hidden") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [phase, refresh]);
+  }, [phase, unheard, refresh]);
 
   const standingDeletion = standing?.deletion ?? null;
   useEffect(() => {
