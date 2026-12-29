@@ -127,11 +127,15 @@ async function openWizard({
   );
 }
 
-/** A's kept draft taken up, standing at its seal. */
+/**
+ * A's kept draft taken up, standing at its seal, the coalescing save run: what
+ * a slot holds after a press is the press's own doing.
+ */
 async function atSeal(opened: Opened = {}) {
   await openWizard({ own: draftOf(), ...opened });
   fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
   await screen.findByTestId("wizard-seal-acts");
+  await settle(250);
 }
 
 const press = (id: string) => fireEvent.click(screen.getByTestId(id));
@@ -202,6 +206,8 @@ const refusedAs = (code: string): WriteResult[] => [
 
 const theirsStands = async () => expect((await slotOf(B).load())?.title).toBe(THEIRS);
 
+// The request chain refuses the late answer to a read by itself
+// (`answeredAsSender`); this holds the whole press to it.
 describe("the account changes while the graph ids are out", () => {
   it.each(CHANGES)("nothing is prepared and nothing signed, a change %s", async (_, change) => {
     const out = gate();
@@ -404,15 +410,23 @@ describe("a Retry over a signing already begun", () => {
   it("the first post already landing opens no page once the account changed", async () => {
     const out = gate();
     const askedAs = prepares();
-    let asked = 0;
-    fates(async () => {
-      asked += 1;
-      await out.passed;
-      return "RELAYING";
+    const keeping = vi.fn();
+    fates(() => "RELAYING");
+    await atSeal({
+      own: { ...begun, words: "Other words." },
+      drafts: (real) => ({
+        ...real,
+        save: async (...args) => {
+          if (args[0].attempt === null) {
+            keeping();
+            await out.passed;
+          }
+          await real.save(...args);
+        },
+      }),
     });
-    await atSeal({ own: { ...begun, words: "Other words." } });
     press("wizard-sign");
-    await waitFor(() => expect(asked).toBe(1));
+    await waitFor(() => expect(keeping).toHaveBeenCalled());
     switchInAnotherTab(B);
     await out.open();
     await settle(250);

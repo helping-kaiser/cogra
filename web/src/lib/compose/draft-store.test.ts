@@ -3,10 +3,13 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { idbTransact } from "@/lib/idb-transact";
 import {
+  STORE,
   createComposeDraftStore,
   draftIsWorthKeeping,
   draftSummary,
+  open,
   type ComposeDraftStore,
 } from "./draft-store";
 import { emptyWizard, postRequestOf, wizardReducer, type WizardState } from "./wizard";
@@ -278,6 +281,17 @@ describe("the local draft", () => {
     expect((await composeDraftStore.load())!.title).toBe("B's own");
     account = ACCOUNT_A;
     expect(await composeDraftStore.load()).toBeNull();
+  });
+
+  // A late write of plaintext would undo a device lock (sign-out-custody §3.5).
+  it("nor in any slot at all", async () => {
+    account = ACCOUNT_B;
+    await composeDraftStore.save(draft(picked("a0")), ACCOUNT_A);
+    const keys = await idbTransact(open(indexedDB), STORE, "readonly", "the test", (store) => {
+      const all = store.getAllKeys();
+      return () => all.result;
+    });
+    expect(keys).toEqual([]);
   });
 
   it("a clear for an account no longer active clears nobody's draft", async () => {
