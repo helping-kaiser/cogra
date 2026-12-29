@@ -2460,6 +2460,11 @@ const REPLY_CITATION = "Tide tables and the third headland";
      2026-12-28, G): `partLanded`'s card over the same notice, its fact
      without `Nothing was signed`, and `Close` in the discard's place, the
      post being out (`SealFaultBug`'s `landed` chip).
+   - `bugTagAlone` — `bug` where a tag or a citation of the new post was taken
+     and the post itself was not (jakob 2026-12-29, answers 147, point 10):
+     that part cannot stand without the post and lapses by itself, so the
+     seal reads as `bug` reads, save the fact's `Nothing was signed`
+     (`SealFaultBug`'s and `SealDiscardConfirm`'s `landed` chip).
    - `writeRule` — the write rule's refusal: nothing failed and nothing was
      spent, so the commit's place takes `NoticePanel`, and the way out keeps
      the draft (`WriteRuleFailed`). */
@@ -2599,13 +2604,13 @@ function ComposeSealBody({ cited = 1, tags = SEAL_TAGS, state, chipped = false }
             </NoticePanel>
             <Button variant="text" style={{ width: "100%" }}>Keep the draft, sign later</Button>
           </>
-        ) : state === "bug" || state === "bugPartLanded" ? (
+        ) : state === "bug" || state === "bugPartLanded" || state === "bugTagAlone" ? (
           <>
             {/* Not a fault in `--error`, and not the write rule's notice: the
                 reader did nothing wrong and nothing was signed, so it is the
                 tertiary panel, and its words own the bug. */}
             <NoticePanel title={SEAL_BUG_TITLE}>
-              <NoticeLine>{state === "bugPartLanded" ? SEAL_BUG_PART_FACT : SEAL_BUG_FACT}</NoticeLine>
+              <NoticeLine>{state === "bug" ? SEAL_BUG_FACT : SEAL_BUG_PART_FACT}</NoticeLine>
               <Button variant="inverse" style={{ width: "100%" }}>Try again</Button>
             </NoticePanel>
             <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>

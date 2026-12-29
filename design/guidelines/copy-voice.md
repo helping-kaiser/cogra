@@ -2207,7 +2207,15 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
     `That's a fault on our side, not yours. Telling us helps us fix it.`,
     the landed rows read `Landed`, and with the post itself out `Close`
     stands in `Discard the post`'s place (jakob 2026-12-28, G; **drawn** on
-    `SealFaultBug`'s `landed` = `part`). At comment
+    `SealFaultBug`'s `landed` = `part`). A reply that is out reads the
+    same, `Close` in `Discard the reply`'s place (jakob 2026-12-29, answers
+    147, point 11; **drawn** on `ReplySeal`'s `state` = `bug-part-landed`).
+    Where a tag or a citation was taken and its new post was not, the
+    notice drops its claim and nothing else changes: no row reads
+    `Landed`, `Discard the post` stays, and its ask ends after `The draft
+    goes, with its pictures, tags and citations.` (point 10; **drawn** on
+    `SealFaultBug`'s and `SealDiscardConfirm`'s `landed` = `tag-alone`).
+    At comment
     scale the way out names what is lost (jakob 2026-10-02): `Discard
     the reply` on a reply's seal, `Discard the edit` on a comment edit —
     never `Discard the post` — and it asks first, one grammar with the

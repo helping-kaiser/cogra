@@ -69,3 +69,7 @@ ALWAYS Report a problem and Close stand under the notice, and never Discard the 
 WHEN press Close GIVEN the notice stands and the post itself landed -> the seal closes AND the rest stands as one row on DidntSign AND NEVER a dialog asks
 
 WHEN press Discard the edit GIVEN the notice stands on a comment edit or a post edit and part of the edit landed -> the dialog Discard the rest? opens over the edit with What landed stays. The rest isn't kept. AND NEVER the dialog Discard the changes? opens (jakob 2026-12-29, answers 147, point 9)
+
+ALWAYS every row of the acts card and the total read as before the press, no row reading Landed, GIVEN the notice stands, a tag or a citation of the new post was taken and the post itself was not (jakob 2026-12-29, answers 147, point 10)
+
+ALWAYS Report a problem and Discard the post stand under the notice, and never Close, over the fact without the words that nothing was signed, GIVEN a tag or a citation of the new post was taken and the post itself was not (jakob 2026-12-29, answers 147, point 10)

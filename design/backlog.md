@@ -8557,13 +8557,14 @@ through.` of a card, a row or a band (`ApplicantFeed.md:63`, `FeedDeleting.md:21
 `SettingsDeleting.md:17`) say offline too. They keep their words until he answers.
 Waits for: a lane.
 
-### 445 · A tag or a citation landed, the post itself did not · *design* · **filed 2026-12-28**
+### 445 · A tag or a citation landed, the post itself did not · *design* · **filed 2026-12-28** · **closed 2026-12-29**
 
 A post's press can land in part: a tag or a citation is taken and the post's own act is not. `SealFaultBug`
 (`landed` = `part`) drops `Nothing was signed` where part of a press landed; no line says what a tag or a
 citation that landed without its post reads, or where the reader meets it.
 Open, a question for jakob: what the seal says then, and what its way out does.
-Waits for: his answer.
+Closed (jakob 2026-12-29, answers 147, point 10): the seal reads as if nothing had landed, without `Nothing
+was signed`, drawn as `tag-alone` on `SealFaultBug`'s and `SealDiscardConfirm`'s `landed`.
 
 ### 446 · A reply's seal with a part landed and a fault · *design* · **filed 2026-12-28**
 

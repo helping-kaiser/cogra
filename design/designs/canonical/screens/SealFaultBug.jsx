@@ -44,9 +44,15 @@
    card is `NetworkError`'s `part-landed`, each landed row reading `Landed`
    and the total counting the rest; `Try again` signs only the rest. A post
    that is out has no draft to discard, so `Close` stands in `Discard the
-   post`'s place, the X is named so, and the rest is one row on `DidntSign`. */
-export const PROPS = { landed: { editor: "enum", options: ["none", "part"], default: "none" } };
-export const VALS = `noneLandedShown: this.props.landed === "none" ? "contents" : "none", partLandedShown: this.props.landed === "part" ? "contents" : "none"`;
+   post`'s place, the X is named so, and the rest is one row on `DidntSign`.
+
+   A TAG TAKEN, ITS NEW POST NOT (jakob 2026-12-29, answers 147, point 10): the
+   chip's `tag-alone`. The tag cannot stand without the post and lapses by
+   itself, so the seal reads as if nothing had landed: every row as before, no
+   `Landed`, `Discard the post` staying. Only `Nothing was signed` goes, being
+   untrue. */
+export const PROPS = { landed: { editor: "enum", options: ["none", "part", "tag-alone"], default: "none" } };
+export const VALS = `noneLandedShown: this.props.landed === "none" ? "contents" : "none", partLandedShown: this.props.landed === "part" ? "contents" : "none", tagAloneShown: this.props.landed === "tag-alone" ? "contents" : "none"`;
 export function Screen() {
   return (
     <>
@@ -55,6 +61,9 @@ export function Screen() {
       </div>
       <div style={{ display: "{{partLandedShown}}" }}>
         <ComposeSealBody state="bugPartLanded" cited={2} />
+      </div>
+      <div style={{ display: "{{tagAloneShown}}" }}>
+        <ComposeSealBody state="bugTagAlone" />
       </div>
     </>
   );
