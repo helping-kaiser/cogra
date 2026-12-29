@@ -21,16 +21,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { RecoveryCode as RecoveryCodeCodec } from "@/lib/crypto/key-backup";
 import { createBackupManager, type BackupManager, type PreparedBackup } from "@/lib/identity/backup";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { pressAs, useActPress } from "@/lib/session/act-surface";
+import { pressAs } from "@/lib/session/act-surface";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { createSecurityNotices, securityNotices, type SecurityNotices } from "@/lib/session/security-notices";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { failedCallLine, fallbackMessage, WRONG_CODE_LINE } from "@/lib/ui/error-messages";
@@ -67,6 +68,15 @@ function replaceLead(madeAt: string | null): string {
   return madeAt === null ? lead : `${lead} Your current code was made on ${dateline(madeAt)}.`;
 }
 
+/**
+ * The notices this browser keeps of `account`, whichever account the store
+ * names meanwhile; heard as the shared ones are.
+ */
+function noticesOf(account: string | null): SecurityNotices {
+  const own = createSecurityNotices({ accounts: { activeAccountId: () => account, subscribe: () => () => {} } });
+  return { ...own, subscribe: securityNotices.subscribe };
+}
+
 type BackupViewProps = {
   /** Test injection. */
   store?: IdentityStore;
@@ -89,7 +99,6 @@ function AccountBackup({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const session = useTokenStore();
-  const press = useActPress();
   const router = useRouter();
   const [builtBackup] = useState<BackupManager>(() => createBackupManager({ client, guard, store }));
   const backup = injectedBackup ?? builtBackup;
@@ -100,7 +109,7 @@ function AccountBackup({
   const [unread, setUnread] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const lockLost = useKeyWentWithItsLock();
+  const lockLost = useKeyWentWithItsLock(useMemo(() => noticesOf(account), [account]));
   const [busy, setBusy] = useState(false);
   const [newCode, setNewCode] = useState<PreparedBackup | null>(null);
   const [current, setCurrent] = useState("");
@@ -124,18 +133,22 @@ function AccountBackup({
 
   useEffect(() => {
     // Sent for this account alone, and drawn under it alone: the store can
-    // name another before this tab hears of it (`act-surface.ts`).
+    // name another before this tab hears of it (`act-surface.ts`), and the
+    // token in hand can still be another's. Any other answer did not arrive
+    // for this page, so the fault and its Retry stand, never an endless wait.
     const read = pressAs(session, guard, account);
     void read.run(() => fetchSettingsAccount(client, { own: true })).then((outcome) => {
-      if (!read.mine()) return;
       setRetrying(false);
-      if (outcome.kind === "success") setAnswer({ madeAt: outcome.value.keyBackupCreatedAt ?? null });
-      else setUnread(true);
+      if (read.mine() && outcome.kind === "success" && outcome.value.id === account) {
+        setAnswer({ madeAt: outcome.value.keyBackupCreatedAt ?? null });
+      } else {
+        setUnread(true);
+      }
     });
   }, [client, guard, session, account, attempt]);
 
   const onRetry = () => {
-    if (retrying || press() === null) return;
+    if (retrying || !pressAs(session, guard, account).still()) return;
     setRetrying(true);
     setAttempt((n) => n + 1);
   };
