@@ -814,6 +814,61 @@ in the password manager opens the backups. The server's retention does
 not reach a spare: it holds what it held on its day until the operator
 deletes it.
 
+### Back from a spare
+
+An instance of which the server has nothing left comes back from the
+spare, the password that opens it, the administrator's files
+([Backups](#backups), "What"), and the images of the commit in the spare:
+the `rev:` tag that `$R snapshots` shows. The host is set up first (B-1 to
+B-4). The operator keeps the spare until the instance has made a backup
+of its own.
+
+1. The instance file, `install.sh`, the env files and the images, as at a
+   first install (B-5, B-7). The `deploy/` tree is as new as the lost
+   server's or newer; the commit of the images may carry an older one.
+   `secret.sh restic-password` and `secret.sh smtp-url` from the password
+   manager, `secret.sh --generate-missing` for the rest; no
+   `genesis-password`.
+2. The spare into the empty store, from the folder that holds `spare`:
+
+   ```bash
+   tar -C spare -cf - restic | ssh <host> 'sudo tar -C <data root>/backups -xf - &&
+     sudo chown -R --reference=<data root>/cogra/backup <data root>/backups/restic &&
+     sudo chmod -R go= <data root>/backups/restic'
+   ```
+
+3. The empty database and stores, the restore, and the start:
+
+   ```bash
+   sudo systemctl start cogra-<i>-postgres cogra-<i>-media-init cogra-<i>-media-held-init
+   sudo /usr/local/libexec/cogra/<i>/restore.sh production latest --overwrite-production <commit>
+   # the operator's own record, before the start (Rollback)
+   sudo /usr/local/libexec/cogra/<i>/deploy.sh --rollback-to <commit>
+   ```
+
+4. The timers and the first backup (B-12, B-15, without `--init`), the
+   drill (B-16), the files at `/downloads`, and `restore.sh clean`.
+
+**Neither `bootstrap.sh` nor any backup runs before the start.** The
+restore brings its own genesis; where `deploy.sh` says that the instance is
+not bootstrapped, the restore has not run. `backup.sh --init` makes a store
+of its own, and the spare unpacked over it cannot be read. A backup of the
+empty instance is the newest snapshot, and retention counts back from it:
+it removes a spare more than 30 days old from the store.
+
+**What only the operator knows.** The database the restore replaced was
+empty, so nothing on the server tells what happened after the spare was
+taken, whatever `restore.sh changes` prints. The operator goes by a record
+of their own: accounts deleted, frozen or held, pieces removed.
+
+**Which secrets have to be the lost server's:** `restic-password` alone.
+`smtp-url` has to be one the mail provider accepts. A new
+`postgres-password` and new store secrets change nothing for anyone: the
+database and the stores are new. Under a new `session-signing-seed` the
+sessions go on ([Configuration](#configuration)). Passwords, sessions and
+the host seal seed are in the database, and the media keep their
+addresses.
+
 ### Restore drill
 
 `restore.sh drill [snapshot]` restores a snapshot into a scratch

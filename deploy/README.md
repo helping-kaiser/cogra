@@ -88,6 +88,10 @@ sudo systemctl enable --now cogra-<i>-backup.timer cogra-<i>-restore-drill.timer
 sudo /usr/local/libexec/cogra/<i>/backup.sh --tag first && sudo /usr/local/libexec/cogra/<i>/restore.sh drill
 ```
 
+When the server is lost, the instance comes back from the spare copy:
+deployment.md "Back from a spare", never `bootstrap.sh` or `backup.sh
+--init` first.
+
 ## Every release
 
 After build and ship. `install.sh` re-renders every file; a changed
