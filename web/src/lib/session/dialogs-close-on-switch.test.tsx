@@ -938,6 +938,8 @@ describe("SignOutConfirm.md:43 another account never presses the first account's
     await screen.findByTestId(retry);
     switchInAnotherTab(B);
     await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
+    // The next account's own read has landed: nothing is saved before it.
+    await screen.findByTestId("settings.writing.license.value");
     click(row);
     click(commit);
     await screen.findByTestId(retry);
