@@ -451,7 +451,8 @@ behind state.
 Freezes an account, ends the freeze
 ([auth.md "A frozen account"](auth.md#a-frozen-account)), and deletes a
 frozen account for good
-([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). Operator state
+([auth.md "Deletion by CoGra"](auth.md#deletion-by-cogra)). It also cancels
+the deletion a holder asked for. Operator state
 like a release row, so it is written by this binary against whatever
 `DATABASE_URL` names; the running server follows a freeze at the
 account's next request, and finishes a deletion within about a minute.
@@ -463,6 +464,7 @@ cargo run -p api --bin account -- release-hold <handle|id>  # the hold becomes a
 cargo run -p api --bin account -- unfreeze <handle|id>      # ends whichever stands
 cargo run -p api --bin account -- show [id]                 # what stands, every earlier freeze, its deletion
 cargo run -p api --bin account -- delete <handle|id> --cause <rules|legal>  # a frozen account, for good
+cargo run -p api --bin account -- cancel-deletion <id>      # ends the deletion its holder asked for
 ```
 
 Each act can be repeated. `freeze` on a held account and `release-hold`
@@ -492,6 +494,15 @@ finished. The handle is redacted then: the command answers
 `no such account` with an error, or finds whoever has taken the freed
 handle since. So copy the id from the first line, and use it for `show`
 and every later act.
+
+`cancel-deletion` ends the deletion the holder asked for, confirmed or not
+yet, as the holder's own cancel does, and prints which it was and when it
+was due. It is for an account whose holder cancelled after the backup a
+database was restored from. The mailed link stops working, and CoGra tells
+the holder nothing. While a freeze or a legal hold stands it is refused with
+an error, like the holder's own cancel, and nothing is written. With no
+deletion pending it answers `unchanged`; on an account that was deleted
+already it exits with an error. It takes the id alone and asks nothing.
 
 **Do not use `delete` before the released web and Android clients know
 the removal agent `PLATFORM`**: an older one tells readers that the
