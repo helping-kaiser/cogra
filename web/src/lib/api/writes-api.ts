@@ -16,6 +16,7 @@ import {
   type RecordFamily,
   type StagedWriteState,
 } from "@/__generated__/graphql";
+import { ASKED_AS_ACCOUNT } from "@/lib/apollo-link";
 import { failed, fetchOutcome, payloadOutcome, success, viewerField, type Outcome } from "./outcome";
 import { readToEnd } from "./pagination";
 
@@ -177,13 +178,32 @@ export async function prepareSeverance(
   return success(outcome.value.map(stagedFromPrepared));
 }
 
-/** null: the id names no staged write of this session's actor (or it is long gone). */
+/**
+ * How an account's own writes are asked after: as `owner`, or as the account
+ * standing now. One that names its owner shares no request already out (Apollo
+ * joins reads by their query alone, whoever they were sent as).
+ */
+const askedAs = (owner: string | undefined) =>
+  owner === undefined
+    ? { [ASKED_AS_ACCOUNT]: true }
+    : { [ASKED_AS_ACCOUNT]: owner, queryDeduplication: false };
+
+/**
+ * null: the id names no staged write of this session's actor (or it is long
+ * gone). Asked as `owner`, or as the account standing now, and never as nobody.
+ */
 export async function fetchStagedWrite(
   client: ApolloClient,
   id: string,
+  owner?: string,
 ): Promise<Outcome<StagedWriteView | null>> {
   const fetched = await fetchOutcome(() =>
-    client.query({ query: StagedWriteDocument, variables: { id }, fetchPolicy: "network-only" }),
+    client.query({
+      query: StagedWriteDocument,
+      variables: { id },
+      fetchPolicy: "network-only",
+      context: askedAs(owner),
+    }),
   );
   if (fetched.kind !== "success") return fetched;
   return success(fetched.value.stagedWrite === null ? null : toView(fetched.value.stagedWrite));
@@ -196,9 +216,9 @@ const VIEWER_WRITES_MAX_PAGES = 20;
  * The viewer's staged writes in every state, across devices
  * (`User.stagedWrites`), read to its last page. A set longer than the read
  * takes is no answer: a caller deciding that nothing is staged must never
- * decide it from part of the set.
+ * decide it from part of the set. Asked as `owner`, as `fetchStagedWrite` is.
  */
-export async function fetchViewerStagedWrites(client: ApolloClient): Promise<Outcome<StagedWriteView[]>> {
+export async function fetchViewerStagedWrites(client: ApolloClient, owner?: string): Promise<Outcome<StagedWriteView[]>> {
   const read = await readToEnd(
     (after) =>
       viewerField(
@@ -207,6 +227,7 @@ export async function fetchViewerStagedWrites(client: ApolloClient): Promise<Out
             query: ViewerStagedWritesPageDocument,
             variables: { after },
             fetchPolicy: "network-only",
+            context: askedAs(owner),
           }),
         (data) => data.me?.stagedWrites,
       ),

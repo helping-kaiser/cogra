@@ -22,7 +22,9 @@
 // uploads leave once, with a token that holds, instead of coming back refused.
 // What was asked as its account stops here where that refresh left the account
 // without its session: only an operation no account asks goes on
-// (`ASKED_AS_NOBODY`).
+// (`ASKED_AS_NOBODY`). A tab that held no token at all has nothing to judge
+// by, so a read whose null would be taken for a fact about the account carries
+// `ASKED_AS_ACCOUNT`, and goes as that account or not at all.
 //
 // SETTLED IS NOT SIGNED IN. `prime` resolves three ways and all three are
 // settlements — a token already in hand, a refresh that produced one, and a
@@ -76,7 +78,7 @@ import type { TokenStore } from "@/lib/session/token-store";
  * as a function because the guard refreshes *through* the client whose chain
  * this is (`session/browser-guard.ts` ties the knot).
  */
-export type SessionReadiness = (asNobody: boolean) => Promise<void>;
+export type SessionReadiness = (asNobody: boolean, askedBy: string | true | null) => Promise<void>;
 
 /** Marks the refresh mutation, the one operation the readiness gate lets by. */
 export const SKIP_SESSION_READINESS = "cograSkipSessionReadiness";
@@ -90,6 +92,15 @@ export const SKIP_SESSION_READINESS = "cograSkipSessionReadiness";
  * read inside a signing, which has to stop with its account.
  */
 export const ASKED_AS_NOBODY = "cograAskedAsNobody";
+
+/**
+ * Marks a read of an account's own things whose null the reader takes for a
+ * fact (a staged write that is gone, a profile that is not there): the account
+ * asked after, or `true` for the one standing as it is asked. The server gives
+ * a visitor null too, so the gate sends such a read with that account's token
+ * or not at all. Every other read goes unmarked, a visitor's page among them.
+ */
+export const ASKED_AS_ACCOUNT = "cograAskedAsAccount";
 
 /**
  * An access token the operation carries INSTEAD of the tab's — the device
@@ -112,7 +123,11 @@ export function authorizedLink(
       return { headers: { ...prevContext.headers, authorization: `Bearer ${explicit}` } };
     }
     if (prevContext[SKIP_SESSION_READINESS] !== true) {
-      await ready(prevContext[ASKED_AS_NOBODY] === true);
+      const askedBy: unknown = prevContext[ASKED_AS_ACCOUNT];
+      await ready(
+        prevContext[ASKED_AS_NOBODY] === true,
+        askedBy === true || typeof askedBy === "string" ? askedBy : null,
+      );
     }
     const accessToken = store.accessToken();
     if (accessToken === null) return {};

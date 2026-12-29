@@ -17,6 +17,7 @@ import {
   type ProfileChronicleQuery,
   type UserProfileQuery,
 } from "@/__generated__/graphql";
+import { ASKED_AS_ACCOUNT } from "@/lib/apollo-link";
 import { removalMark } from "@/lib/content/removal";
 import type { CommentFeedView } from "@/lib/ui/comment-feed-card";
 import { fetchOutcome, payloadOutcome, success, type Outcome } from "./outcome";
@@ -124,6 +125,7 @@ export async function fetchProfileByHandle(
   return success(fetched.value.user ?? null);
 }
 
+/** The reader's own profile, asked as the account standing now and never as nobody. */
 export async function fetchMyProfile(
   client: ApolloClient,
 ): Promise<Outcome<ProfileView | null>> {
@@ -131,6 +133,7 @@ export async function fetchMyProfile(
     client.query({
       query: MyProfileDocument,
       fetchPolicy: "network-only",
+      context: { [ASKED_AS_ACCOUNT]: true },
     }),
   );
   if (fetched.kind !== "success") return fetched;

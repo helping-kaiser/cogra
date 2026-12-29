@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerDidntSignFeeder, registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
-import { createTokenStore, tokenStore } from "@/lib/session/token-store";
+import { createTokenStore, tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { keptBatchPayload, keptBatchSigning } from "@/lib/stance/kept-batch";
 import { keptBatchKindHooks } from "@/lib/stance/kept-batch-row";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -21,7 +21,9 @@ import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
 import { byNode } from "@/test/data-node";
+import { settleFetches } from "@/test/fetch";
 import { gqlLink, startMswServer } from "@/test/msw";
+import { refreshOvertaken, refreshUnanswered, tabWithoutToken } from "@/test/no-token-tab";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 
@@ -37,7 +39,7 @@ let pendingAsked = 0;
 let fateState = "AWAITING_APPROVAL";
 /** How often a single write's fate was asked. */
 let fateAsked = 0;
-startMswServer(
+const server = startMswServer(
   gqlLink.query("ViewerStagedWritesPage", () => {
     pendingAsked += 1;
     return HttpResponse.json({
@@ -576,6 +578,68 @@ describe("Retry on a staged act (DidntSign.md:33-39, :63)", () => {
     fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
     await screen.findByTestId("didntSign.empty");
     expect(signer.signAgain).toHaveBeenCalledWith(["w-1", "w-2"], EXPECTATION);
+  });
+});
+
+// A Retry is the row's account's, from the press to its last word: what another
+// account, or nobody, is answered says nothing of the row and changes nothing.
+describe("a Retry whose account is not the one that would be asked", () => {
+  const lost = () =>
+    vi.fn(async (ids: readonly string[]) =>
+      ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") })),
+    );
+  function mountAs(store: TokenStore, signAgain: WriteSigner["signAgain"]) {
+    renderWithProviders(<DidntSignView />, { store, writeSigner: fakeWriteSigner({ signAgain }) });
+  }
+  const settled = () =>
+    act(async () => {
+      await settleFetches();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+  it("a no-word-back row keeps its sentence where the tab has no token to ask with", async () => {
+    server.use(
+      gqlLink.query("StagedWrite", () => HttpResponse.json({ data: { stagedWrite: null } })),
+      refreshUnanswered(),
+    );
+    await addDidntSignRow("acct-1", { ...POST_ROW, state: "noWordBack" });
+    const signAgain = lost();
+    mountAs(tabWithoutToken(), signAgain);
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settled();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("noWordBack");
+  });
+
+  it("signs nothing, and leaves the row as it was, where another account signs in before the signer is asked", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    const store = tabWithoutToken();
+    server.use(refreshOvertaken(store));
+    const signAgain = lost();
+    mountAs(store, signAgain);
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(store.activeAccountId()).toBe("acct-2"));
+    await settled();
+    expect(signAgain).not.toHaveBeenCalled();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failed");
+  });
+
+  it("marks nothing on the row where the refusal came to another account", async () => {
+    await addDidntSignRow("acct-1", POST_ROW);
+    const store = signedIn();
+    mountAs(
+      store,
+      vi.fn(async (ids: readonly string[]) => {
+        store.save({ accessToken: "b", refreshToken: "rb", accountId: "acct-2" });
+        return ids.map(
+          (id): WriteResult => ({ kind: "refused", id, errors: [{ code: "NOT_FOUND", message: "gone", field: null }] }),
+        );
+      }),
+    );
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    await waitFor(() => expect(store.activeAccountId()).toBe("acct-2"));
+    await settled();
+    expect((await listDidntSignRows("acct-1"))[0]!.state).toBe("failed");
   });
 });
 
