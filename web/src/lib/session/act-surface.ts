@@ -73,7 +73,9 @@ export function pressAs(
   const barred = (): Error | null => {
     if (!still()) return new Error("the account changed before the act was sent");
     if (wanting()) return new NoTokenToAskWith();
-    return by !== null && holdsAnothersToken(store, by) ? new Error("the token in hand is another account's") : null;
+    // Any token is another's to nobody, one that does not say whose it is too.
+    const anothers = by === null ? store.accessToken() !== null : holdsAnothersToken(store, by);
+    return anothers ? new Error("the token in hand is another account's") : null;
   };
   return {
     by,
@@ -91,7 +93,12 @@ export function pressAs(
           if (wanting()) await guard.prime();
           // A sign-out this tab has not heard yet leaves its token in hand:
           // nobody's press goes out as nobody, and its refusal is the answer.
-          if (by === null) store.dropEndedSession();
+          // Once dropped, the session settles again ahead of the check: behind
+          // a refresh still out, another account can sign in meanwhile.
+          if (by === null && store.accessToken() !== null) {
+            store.dropEndedSession();
+            if (store.accessToken() === null) await guard.prime();
+          }
           const bar = barred();
           return bar === null ? send() : failed(bar);
         });
