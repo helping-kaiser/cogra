@@ -1350,7 +1350,10 @@ a quick answer never flashes a word.
   change's row, with no `Retry`; a post refused for a citation or tag
   after `Close` reads `A citation or tag was refused. Open it to see.` on
   its row, with no `Retry`, the row opening its draft at its seal where
-  the refusal stands (jakob 2026-12-11, A3); an upload the server stopped
+  the refusal stands (jakob 2026-12-11, A3); an opinion's, a walk-back's or a vouch's row whose
+  approval never left carries `Drop it` beside `Retry`, which lets the act go
+  without a word (jakob 2026-12-28, answers 143; **drawn** as `rows` =
+  `drop-it`); an upload the server stopped
   with its limit after `Close` reads `Limit reached for now.` on its row,
   with `Retry` (jakob 2026-12-17). The page empty reads `Nothing here yet.`
   **Drawn** on `DidntSign`. A failure while its surface still stands open
@@ -2135,6 +2138,13 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
   under *No answer at all*). The one-line places never carry a waiting
   time (jakob 2026-12-11). *(The layout new 2026-10-28, blessed (jakob
   2026-11-10); the words jakob 2026-12-11.)*
+- The half-signed act's notice — no fault and no code: the pad opened on a
+  target where an act of the reader was signed once on this device and its
+  approval was never sent. It stands in the limit notice's place and reads
+  `Your last opinion here didn't finish signing. Sign it or drop it first.`,
+  `walk-back` or `vouch` for `opinion` as the act was one, with `Drop it` and
+  `Sign it` under it; dropped, nothing is said (jakob 2026-12-28, answers
+  143). **Drawn** on `PadFailed`'s `half-signed` and `half-signed-walk-back`.
 - **The signing limit's waiting time** — *copy-only*, waiting for a
   waiting time on the wire: the signing limit answers `WRITE_RULE_FAILED`
   and carries none today. With a known time the notice's fact reads
