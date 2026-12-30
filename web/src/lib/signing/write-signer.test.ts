@@ -1404,7 +1404,7 @@ describe("write signer", () => {
     // approval: said while the browser holds no mark of the write, and not
     // once another tab has left one.
     const pick = () => expectation([stanceRecord(PERSON, 0.4, 0.2)]);
-    const stance =(id: string, state: StagedWriteState = "AWAITING_PRE_SIGN") => stanceView(id, state, 0.4, 0.2);
+    const stance = (id: string, state: StagedWriteState = "AWAITING_PRE_SIGN") => stanceView(id, state, 0.4, 0.2);
     const released = async (id: string) => {
       const served = await stanceView(id, "AWAITING_PRE_SIGN", 0.4, 0.2, new Uint8Array(), COMPLETION);
       await carried.save(id, await carriedDigest(decoded(served)));
