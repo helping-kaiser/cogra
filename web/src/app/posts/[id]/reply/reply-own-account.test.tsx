@@ -14,7 +14,7 @@ import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { captureFrames, captureFrameZero } from "@/lib/ui2/media/video";
 import { accountRead } from "@/test/account-read";
-import { signOutInAnotherTab,switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
 import { gqlLink, startMswServer } from "@/test/msw";
