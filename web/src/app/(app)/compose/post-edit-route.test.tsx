@@ -4236,9 +4236,13 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
     serve(post);
     const asked: (string | null)[] = [];
     server.use(
-      gqlLink.query("PostEditStanding", () => {
-        asked.push(activeNow());
-        const state = activeNow() === A ? "PENDING" : "LANDED";
+      gqlLink.query("PostEditStanding", ({ request }) => {
+        // Who it was sent as: the switch can land before it is answered.
+        const sent = request.headers.get("authorization");
+        const as =
+          sent === "Bearer access-1" || sent === `Bearer access-${A}` ? A : sent === `Bearer access-${B}` ? B : null;
+        asked.push(as);
+        const state = as === A ? "PENDING" : "LANDED";
         return HttpResponse.json({
           data: { post: { __typename: "Post", id: "p1", landing: { __typename: "Landing", state }, removal: null } },
         });
