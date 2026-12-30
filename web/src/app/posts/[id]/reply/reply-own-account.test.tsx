@@ -13,7 +13,8 @@ import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { captureFrames, captureFrameZero } from "@/lib/ui2/media/video";
-import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { accountRead } from "@/test/account-read";
+import { signOutInAnotherTab,switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -1144,6 +1145,9 @@ describe("a clip, its cover, and the run that carries them", () => {
   async function aLandedClip({ fails }: { fails?: (nth: number) => boolean } = {}) {
     const identity = fakeIdentityStore({ keyOnDevice: true });
     const key = holdKeyRead(identity);
+    // The key counts once the account's attached one is read beside it.
+    const account = accountRead(() => "MEMBER");
+    server.use(account.handler);
     const { sent, answer } = uploadsInHand({ fails });
     const asked = vi.fn();
     prepares({ asked });
@@ -1151,7 +1155,12 @@ describe("a clip, its cover, and the run that carries them", () => {
     const onSigned = openReply({ signer: { sign }, identity });
     await pick(aClip());
     await answer(1);
-    return { sent, answer, asked, sign, onSigned, keyAnswers: () => act(() => key.answer()) };
+    const keyAnswers = async () => {
+      await act(() => key.answer());
+      await waitFor(() => expect(account.asked).toHaveLength(1));
+      await settle();
+    };
+    return { sent, answer, asked, sign, onSigned, keyAnswers };
   }
 
   // A PRESS THAT WAITS FOR THE KEY'S READ is not yet past the uploads: what it
