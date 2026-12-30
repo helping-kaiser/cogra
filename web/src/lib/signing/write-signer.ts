@@ -54,7 +54,30 @@ export type WriteResult =
   /** The device refused to sign a failing verification; material cleared. */
   | { kind: "rejectedByDevice"; id: string; reason: string }
   /** Transport fault; material kept, resume() retries. */
-  | { kind: "failed"; id: string; cause: unknown };
+  | {
+      kind: "failed";
+      id: string;
+      cause: unknown;
+      /**
+       * True only where this browser, at the moment the result is built, knows
+       * of no approval of this write having left it: no tab has said that it
+       * started the call that hands one to the server, answered or not.
+       * ABSENT MEANS THE APPROVAL MAY HAVE LEFT, and every doubt leaves it
+       * absent.
+       *
+       * What it cannot know: a tab that started its approval in this same
+       * instant, whose word is still on its way here (the standard gives no
+       * bound for that delivery), and another DEVICE of the account, which may
+       * have approved a write both can sign (a Registration each finds by its
+       * status poll). Nor does it say what comes later: the material is kept,
+       * and a resume() in any tab may still approve.
+       *
+       * SO IT IS NEVER, BY ITSELF, LICENCE to prepare the act afresh or to
+       * promise that nothing will happen. A consumer asks the same signing
+       * again, or reads the write from the server first.
+       */
+      approvalNeverLeft?: boolean;
+    };
 
 export type WriteSigner = {
   /**
@@ -165,6 +188,108 @@ export const TERMINAL_REFUSALS: ReadonlySet<UserError["code"]> = new Set([
   "WRITE_RULE_FAILED",
 ]);
 
+/**
+ * The states of a write whose act is not sealed. An approval signs the seal,
+ * so a write the server reads in one of these had none before that read
+ * (postgres-store staged.rs: no state after the seal leads back to one).
+ */
+const UNSEALED: ReadonlySet<StagedWriteState> = new Set(["CARRIED", "AWAITING_PRE_SIGN", "SEALING"]);
+
+/**
+ * What this page knows, by staged-write id: the writes it has taken up at
+ * all, and those whose approval call it, or another tab of this browser, has
+ * started. Shared by every signer of the page, and never cleared: an approval
+ * that left stays left.
+ */
+const takenUp = new Set<string>();
+const approvalStarted = new Set<string>();
+
+/**
+ * Where the browser's tabs tell each other that an approval call is about to
+ * start. The stored material is every tab's to resume, so this page's own
+ * memory is not enough. A message is the staged-write id and nothing else.
+ */
+const APPROVALS_CHANNEL = "cogra.approvalStarted";
+
+/** Undefined until the first signer opens it; null where this browser has none. */
+let approvals: BroadcastChannel | null | undefined;
+
+/**
+ * This page may have missed what the others said: only a fully active page is
+ * sent messages (HTML, "eligible for messaging"), and a frozen one gets them
+ * late. Nothing is claimed any more of a write it had taken up by then.
+ */
+function wentDeaf(): void {
+  for (const id of takenUp) approvalStarted.add(id);
+}
+
+/** Joins the channel, once per page. Never throws: a browser without one signs as ever. */
+function openApprovals(): void {
+  if (approvals !== undefined) return;
+  approvals = null;
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel: BroadcastChannel & { unref?: () => void } = new BroadcastChannel(APPROVALS_CHANNEL);
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (typeof event.data === "string") approvalStarted.add(event.data);
+    };
+    channel.onmessageerror = wentDeaf;
+    // Server rendering makes a signer too, and Node's channel would hold the process open.
+    channel.unref?.();
+    if (typeof addEventListener === "function") addEventListener("pagehide", wentDeaf);
+    if (typeof document !== "undefined") document.addEventListener("freeze", wentDeaf);
+    approvals = channel;
+  } catch {
+    // Refused: as if there were none.
+  }
+}
+
+/** Marks an approval call about to start, here and in the browser's other tabs. */
+function startApproval(id: string): void {
+  approvalStarted.add(id);
+  try {
+    approvals?.postMessage(id);
+  } catch {
+    // The other tabs go untold; the signing does not wait on them.
+  }
+}
+
+/**
+ * The ids of `writes` no approval can have left for, by the state each view
+ * carries. A view this signer just read (`readNow`) is the server's word; one
+ * a caller hands in is trusted on its first use only, since after that it no
+ * longer says what became of the write.
+ */
+function unapprovedOf(writes: readonly StagedWriteView[], readNow: boolean): ReadonlySet<string> {
+  const unapproved = new Set<string>();
+  for (const { id, state } of writes) {
+    if (UNSEALED.has(state) && (readNow || !takenUp.has(id))) unapproved.add(id);
+  }
+  for (const { id } of writes) takenUp.add(id);
+  return unapproved;
+}
+
+/**
+ * A write that failed before its own approval call. `unapproved` is what was
+ * known when this pass began; a pass running beside it, in this tab or
+ * another, may have started the approval since.
+ *
+ * Where the tabs cannot hear each other, any of them may have resumed stored
+ * material unheard. The field then needs `noMaterial`: this device holds none
+ * for the write, so no tab can have approved it.
+ */
+function failedBeforeApproval(
+  id: string,
+  cause: unknown,
+  unapproved: boolean,
+  noMaterial = false,
+): WriteResult {
+  const othersHeard = approvals !== undefined && approvals !== null;
+  return unapproved && (othersHeard || noMaterial) && !approvalStarted.has(id)
+    ? { kind: "failed", id, cause, approvalNeverLeft: true }
+    : { kind: "failed", id, cause };
+}
+
 function synthesized(code: UserError["code"], message: string): UserError {
   return { code, message, field: null };
 }
@@ -180,6 +305,7 @@ export function createWriteSigner(deps: {
   /** Injectable for tests; production uses the real timer. */
   sleep?: (ms: number) => Promise<void>;
 }): WriteSigner {
+  openApprovals();
   const { client, guard, store, carried } = deps;
   const carriedGate = deps.carriedGate ?? CARRIED_LANDING_ALWAYS_READY;
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -221,8 +347,12 @@ export function createWriteSigner(deps: {
     id: string,
     pre: PreSignedProposal,
     staged: StagedWriteView,
+    unapprovedBefore: boolean,
   ): Promise<WriteResult> {
     let current = staged;
+    // A read that finds the write past AWAITING_APPROVAL has seen an approval.
+    const stillUnapproved = () => UNSEALED.has(current.state) || current.state === "AWAITING_APPROVAL";
+    let unapproved = unapprovedBefore && stillUnapproved();
     let attempts = 0;
     while (current.verifiedAct === null) {
       if (current.state === "EXPIRED") {
@@ -233,16 +363,17 @@ export function createWriteSigner(deps: {
       await sleep(SEAL_POLL_DELAY_MS);
       const read = await guard.run(() => fetchStagedWrite(client, id));
       if (read.kind === "refused") return refuseKeeping(id, read.errors);
-      if (read.kind === "failed") return { kind: "failed", id, cause: read.cause };
+      if (read.kind === "failed") return failedBeforeApproval(id, read.cause, unapproved);
       if (read.value === null) {
         return { kind: "failed", id, cause: new Error("staged write vanished mid-seal") };
       }
       current = read.value;
+      unapproved = unapproved && stillUnapproved();
     }
 
     const hostKey = await hostPublicKey(client);
     if (hostKey.kind === "refused") return refuseKeeping(id, hostKey.errors);
-    if (hostKey.kind === "failed") return { kind: "failed", id, cause: hostKey.cause };
+    if (hostKey.kind === "failed") return failedBeforeApproval(id, hostKey.cause, unapproved);
 
     let approvalSignature: string;
     try {
@@ -255,13 +386,15 @@ export function createWriteSigner(deps: {
       // survive: `rejectedByDevice` clears it, and a reader who opens the same
       // account in a browser that can verify would find the write already
       // spent by a check that never ran.
-      if (e instanceof CryptoUnavailableError) return { kind: "failed", id, cause: e };
+      if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved);
       if (e instanceof HandshakeError || e instanceof WireError) {
         return reject(id, e.message);
       }
       throw e;
     }
 
+    // From here on the approval may have left, whatever comes back.
+    startApproval(id);
     const approved = await guard.run(() => approveAct(client, id, approvalSignature));
     if (approved.kind === "refused") return refuse(id, approved.errors);
     if (approved.kind === "failed") return { kind: "failed", id, cause: approved.cause };
@@ -272,14 +405,15 @@ export function createWriteSigner(deps: {
     key: ActorKey,
     id: string,
     pre: PreSignedProposal,
+    unapproved: boolean,
   ): Promise<WriteResult> {
     const submitted = await guard.run(() => submitProposal(client, id, preCommitmentSignature(pre)));
     if (submitted.kind === "refused") return refuse(id, submitted.errors);
-    if (submitted.kind === "failed") return { kind: "failed", id, cause: submitted.cause };
-    return approveFrom(key, id, pre, submitted.value);
+    if (submitted.kind === "failed") return failedBeforeApproval(id, submitted.cause, unapproved);
+    return approveFrom(key, id, pre, submitted.value, unapproved);
   }
 
-  async function signOne(key: ActorKey, staged: StagedWriteView): Promise<WriteResult> {
+  async function signOne(key: ActorKey, staged: StagedWriteView, unapproved: boolean): Promise<WriteResult> {
     const id = staged.id;
     const pre = await store.handshake(id);
     switch (staged.state) {
@@ -287,25 +421,25 @@ export function createWriteSigner(deps: {
         if (pre !== null) {
           // The submit response was lost: re-send THIS device's material
           // — both stored nonces, never fresh ones.
-          return submitAndApprove(key, id, pre);
+          return submitAndApprove(key, id, pre, unapproved);
         }
         let fresh: PreSignedProposal;
         try {
           fresh = await key.preSign(decodeProposal(fromBase64(staged.canonicalProposal)));
         } catch (e) {
-          if (e instanceof CryptoUnavailableError) return { kind: "failed", id, cause: e };
+          if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved, true);
           if (e instanceof WireError || e instanceof HandshakeError) return reject(id, e.message);
           throw e;
         }
         await store.saveHandshake(id, fresh);
-        return submitAndApprove(key, id, fresh);
+        return submitAndApprove(key, id, fresh, unapproved);
       }
       case "SEALING":
       case "AWAITING_APPROVAL":
       // Sent with no answer recorded: the SAME approval again settles it —
       // RELAYING, or the host's refusal (Android: WriteSigner.kt:310).
       case "APPROVAL_UNCONFIRMED": {
-        if (pre !== null) return approveFrom(key, id, pre, staged);
+        if (pre !== null) return approveFrom(key, id, pre, staged, unapproved);
         // Pre-signed by another device, or custody was cleared. Not a
         // device rejection — the expiry re-stage recovers an unsent approval;
         // an unconfirmed one waits for the server to report its fate.
@@ -355,13 +489,15 @@ export function createWriteSigner(deps: {
   }
 
   async function resumeOne(key: ActorKey, id: string): Promise<WriteResult> {
+    // Taken up before the read: a page that goes deaf while it waits must count it.
+    takenUp.add(id);
     const pre = await store.handshake(id);
     if (pre === null) {
       return { kind: "failed", id, cause: new Error("no handshake material for this id") };
     }
     const read = await current(id);
     if (read.kind === "ended") return read.result;
-    return signOne(key, read.staged);
+    return signOne(key, read.staged, unapprovedOf([read.staged], true).has(id));
   }
 
   /**
@@ -407,10 +543,11 @@ export function createWriteSigner(deps: {
   function withoutKey(
     id: string,
     answer: { kind: "absent" } | { kind: "foreign" } | { kind: "unknown"; cause: unknown },
+    unapproved: boolean,
   ): WriteResult {
     switch (answer.kind) {
       case "absent":
-        return { kind: "failed", id, cause: new Error("no actor key on this device") };
+        return failedBeforeApproval(id, new Error("no actor key on this device"), unapproved);
       case "foreign":
         // LOUD, AND NOT SPENT. The write is intact server-side and a
         // restore of the account's own key finishes it, so this keeps
@@ -419,7 +556,7 @@ export function createWriteSigner(deps: {
           synthesized("FORBIDDEN", "the key on this device is not this account's"),
         ]);
       case "unknown":
-        return { kind: "failed", id, cause: answer.cause };
+        return failedBeforeApproval(id, answer.cause, unapproved);
     }
   }
 
@@ -459,8 +596,12 @@ export function createWriteSigner(deps: {
   }
 
   /** Every write of the batch failed on an environment fault: nothing decided, nothing spent. */
-  function failedAll(writes: readonly StagedWriteView[], cause: unknown): WriteResult[] {
-    return writes.map((staged) => ({ kind: "failed", id: staged.id, cause }));
+  function failedAll(
+    writes: readonly StagedWriteView[],
+    cause: unknown,
+    unapproved: ReadonlySet<string>,
+  ): WriteResult[] {
+    return writes.map((staged) => failedBeforeApproval(staged.id, cause, unapproved.has(staged.id)));
   }
 
   /**
@@ -469,7 +610,7 @@ export function createWriteSigner(deps: {
    * its digest, dependencies excluded — for the landing to sign against.
    * Nothing is pre-signed.
    */
-  async function keepCarried(staged: StagedWriteView): Promise<WriteResult> {
+  async function keepCarried(staged: StagedWriteView, unapproved: boolean): Promise<WriteResult> {
     try {
       const proposal = decodeProposal(fromBase64(staged.canonicalProposal));
       await carried.save(staged.id, await carriedDigest(proposal));
@@ -477,7 +618,7 @@ export function createWriteSigner(deps: {
       // The check already decoded these bytes, so what is left is the
       // environment or custody failing — not a verdict on the write. The
       // write stays carried server-side either way.
-      return { kind: "failed", id: staged.id, cause: e };
+      return failedBeforeApproval(staged.id, e, unapproved, true);
     }
     return { kind: "carried", id: staged.id };
   }
@@ -485,17 +626,18 @@ export function createWriteSigner(deps: {
   async function signChecked(
     writes: readonly StagedWriteView[],
     intent: Expectation | RegistrationExemption,
+    unapproved: ReadonlySet<string>,
   ): Promise<WriteResult[]> {
     if (writes.length === 0) return [];
     const answer = await accountKey();
-    if (answer.kind !== "key") return writes.map((staged) => withoutKey(staged.id, answer));
+    if (answer.kind !== "key") return writes.map((staged) => withoutKey(staged.id, answer, unapproved.has(staged.id)));
     let refusal: string | null;
     try {
       refusal = await intentRefusal(answer.key, writes, intent);
     } catch (e) {
       // A browser that cannot hash learned nothing about the batch —
       // the same environment-fault rule as the approve step.
-      if (e instanceof CryptoUnavailableError) return failedAll(writes, e);
+      if (e instanceof CryptoUnavailableError) return failedAll(writes, e, unapproved);
       throw e;
     }
     if (refusal !== null) return rejectAll(writes, refusal);
@@ -503,8 +645,8 @@ export function createWriteSigner(deps: {
     for (const staged of writes) {
       results.push(
         staged.state === "CARRIED" && intent.kind === "expectation"
-          ? await keepCarried(staged)
-          : await signOne(answer.key, staged),
+          ? await keepCarried(staged, unapproved.has(staged.id))
+          : await signOne(answer.key, staged, unapproved.has(staged.id)),
       );
     }
     return results;
@@ -558,23 +700,24 @@ export function createWriteSigner(deps: {
 
   async function signReleased(writes: readonly StagedWriteView[]): Promise<WriteResult[]> {
     if (writes.length === 0) return [];
+    const unapproved = unapprovedOf(writes, false);
     const answer = await accountKey();
-    if (answer.kind !== "key") return writes.map((staged) => withoutKey(staged.id, answer));
+    if (answer.kind !== "key") return writes.map((staged) => withoutKey(staged.id, answer, unapproved.has(staged.id)));
     let refusal: string | null;
     try {
       refusal = await carriedRefusal(writes);
     } catch (e) {
-      if (e instanceof CryptoUnavailableError) return failedAll(writes, e);
+      if (e instanceof CryptoUnavailableError) return failedAll(writes, e, unapproved);
       throw e;
     }
     // The expectations are NOT cleared by a refusal: the write stays released
     // server-side and is checked against them again on the next poll.
     if (refusal !== null) return rejectAll(writes, refusal);
     const readiness = await carriedGate(writes);
-    if (readiness.kind !== "ready") return failedAll(writes, new Error(readiness.reason));
+    if (readiness.kind !== "ready") return failedAll(writes, new Error(readiness.reason), unapproved);
     const results: WriteResult[] = [];
     for (const staged of writes) {
-      const result = await signOne(answer.key, staged);
+      const result = await signOne(answer.key, staged, unapproved.has(staged.id));
       if (expectationSpent(result)) await carried.clear(staged.id);
       results.push(result);
     }
@@ -583,12 +726,12 @@ export function createWriteSigner(deps: {
 
   return {
     async signStaged(staged, intent) {
-      const [result] = await signChecked([staged], intent);
+      const [result] = await signChecked([staged], intent, unapprovedOf([staged], false));
       return result;
     },
 
     sign(writes, expected) {
-      return signChecked(writes, expected);
+      return signChecked(writes, expected, unapprovedOf(writes, false));
     },
 
     // THE SAME PREDICATE AS SIGNING (`keyUsable`, through `accountKey`): a
@@ -612,23 +755,30 @@ export function createWriteSigner(deps: {
       const ids = await store.handshakeIds();
       if (ids.length === 0) return [];
       const answer = await accountKey();
-      if (answer.kind !== "key") return ids.map((id) => withoutKey(id, answer));
+      // No write was read back, so nothing is known of an earlier approval.
+      if (answer.kind !== "key") return ids.map((id) => withoutKey(id, answer, false));
       const results: WriteResult[] = [];
       for (const id of ids) results.push(await resumeOne(answer.key, id));
       return results;
     },
 
     async signAgain(ids, expected) {
+      for (const id of ids) takenUp.add(id);
       const reads: Awaited<ReturnType<typeof current>>[] = [];
       for (const id of ids) reads.push(await current(id));
       const staged: StagedWriteView[] = [];
       for (const read of reads) if (read.kind === "staged") staged.push(read.staged);
-      if (staged.length === reads.length) return signChecked(staged, expected);
+      const unapproved = unapprovedOf(staged, true);
+      if (staged.length === reads.length) return signChecked(staged, expected, unapproved);
       return reads.map(
         (read, i): WriteResult =>
           read.kind === "ended"
             ? read.result
-            : { kind: "failed", id: ids[i], cause: new Error("the batch was not read whole; nothing signed") },
+            : failedBeforeApproval(
+                ids[i],
+                new Error("the batch was not read whole; nothing signed"),
+                unapproved.has(ids[i]),
+              ),
       );
     },
   };
