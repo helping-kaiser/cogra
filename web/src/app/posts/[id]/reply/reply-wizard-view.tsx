@@ -131,6 +131,34 @@ function guardHeld(guard: AuthGuard, owner: string | null, hold: AccountHold, to
 const faceOf = (state: Pick<ReplyState, "cover" | "autoCover">): string | null =>
   (state.cover ?? state.autoCover)?.id ?? null;
 
+/**
+ * What a press on the seal confirms, as one text to compare. The clip's cover
+ * is left out: the seal never shows it, and one chosen anew is waited for.
+ */
+const confirmedOf = (state: ReplyState): string =>
+  intentOf({
+    words: state.words,
+    media: state.media.map(({ id, altText }) => ({ id, altText })),
+    tags: state.tags,
+    references: state.references,
+    license: state.license,
+    stance: state.stance,
+    sensitive: state.sensitive,
+    sensitiveReason: state.sensitiveReason,
+  });
+
+/** Calls `cameBack` at each return of the reader to the tab; answers the unsubscribe. */
+function onReturnToTab(cameBack: () => void): () => void {
+  document.addEventListener("visibilitychange", cameBack);
+  window.addEventListener("focus", cameBack);
+  window.addEventListener("pageshow", cameBack);
+  return () => {
+    document.removeEventListener("visibilitychange", cameBack);
+    window.removeEventListener("focus", cameBack);
+    window.removeEventListener("pageshow", cameBack);
+  };
+}
+
 export function ReplyWizard({
   target,
   postId = null,
@@ -172,6 +200,8 @@ export function ReplyWizard({
   const [awaitingKey, setAwaitingKey] = useState(false);
   /** The hold of a press that waits, for the last upload or for the key's read. */
   const waiting = useRef<AccountHold | null>(null);
+  /** What that press confirmed, once it waited for the key's read; null before (`confirmedOf`). */
+  const confirmed = useRef<string | null>(null);
   const releaseWaiting = useCallback(() => {
     waiting.current?.release();
     waiting.current = null;
@@ -258,15 +288,7 @@ export function ReplyWizard({
     effectiveCover(state.cover, state.autoCover)?.upload.kind === "waiting";
   useEffect(() => {
     if (!awaitsOpener) return;
-    const cameBack = () => setReturns((times) => times + 1);
-    document.addEventListener("visibilitychange", cameBack);
-    window.addEventListener("focus", cameBack);
-    window.addEventListener("pageshow", cameBack);
-    return () => {
-      document.removeEventListener("visibilitychange", cameBack);
-      window.removeEventListener("focus", cameBack);
-      window.removeEventListener("pageshow", cameBack);
-    };
+    return onReturnToTab(() => setReturns((times) => times + 1));
   }, [awaitsOpener]);
 
   /** Closes onto the thread with a reply taken meanwhile, once; false where there is none, or its account is away. */
@@ -518,7 +540,10 @@ export function ReplyWizard({
     returns,
   ]);
 
+  /** Counts the covers chosen, so a picture read after a later choice is dropped. */
+  const coverChoice = useRef(0);
   const chooseCover = (file: Blob, frame: number) => {
+    coverChoice.current += 1;
     if (video === undefined) return;
     // A new face is a new upload: the old one may already be on the server, and
     // it is attached to nothing, so the sweeper takes it. The clip goes up
@@ -535,6 +560,11 @@ export function ReplyWizard({
           })
         : current,
     );
+  };
+  const pickCover = async (file: File) => {
+    const mine = (coverChoice.current += 1);
+    const held = await holdBytes(file);
+    if (coverChoice.current === mine) chooseCover(held ?? file, COVER_FROM_PICTURE);
   };
 
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>(NO_REFUSALS);
@@ -641,6 +671,8 @@ export function ReplyWizard({
 
   // ---- signing -------------------------------------------------------------
 
+  const uploads = sealUploads(state);
+
   /**
    * A press begins; null where another account is active, and nothing happens.
    * With nobody signed in it goes on, sends nothing (`signAs`) and says so. A
@@ -659,13 +691,26 @@ export function ReplyWizard({
   };
 
   const keepWaiting = (hold: AccountHold) => {
-    if (waiting.current !== hold) waiting.current?.release();
+    if (waiting.current !== hold) {
+      waiting.current?.release();
+      confirmed.current = null;
+    }
     waiting.current = hold;
+  };
+
+  /** A press goes on: held while the reply's bytes still move, signed once they have landed. */
+  const proceed = (hold: AccountHold) => {
+    // With nobody signed in nothing goes up either: `signAs` says so.
+    if (uploads.pending > 0 && hold.owner === opener) {
+      keepWaiting(hold);
+      setHeld(true);
+    } else void submit(hold);
   };
 
   const submit = async (hold: AccountHold) => {
     if (keyOnDevice === null) {
       keepWaiting(hold);
+      confirmed.current ??= confirmedOf(state);
       setAwaitingKey(true);
       return;
     }
@@ -683,10 +728,15 @@ export function ReplyWizard({
     }
   };
 
-  /** The waiting press goes on, unless its account changed meanwhile, back again included. */
+  /**
+   * The waiting press goes on, unless its account changed meanwhile, back again
+   * included, or the reply is no longer the one it confirmed as it came to wait
+   * for the key's read: the composer stays open through that wait.
+   */
   const goOn = () => {
     const hold = waiting.current;
-    if (hold?.still() === true) void submit(hold);
+    const asConfirmed = confirmed.current === null || confirmed.current === confirmedOf(state);
+    if (hold?.still() === true && asConfirmed) proceed(hold);
     else letGo();
   };
 
@@ -881,13 +931,15 @@ export function ReplyWizard({
 
   // ---- the gate ------------------------------------------------------------
 
-  const uploads = sealUploads(state);
   // A HELD PRESS signs the moment the last upload lands, with no second press;
   // an upload that fails drops it, and the commit reads `Sign comment` again
   // (ReplySealUploading.md:15-17). The drop happens during render, the state
   // an upload's own outcome leaves behind (React, "adjusting some state when
-  // a prop changes").
-  if (held && uploads.failed > 0) setHeld(false);
+  // a prop changes"). So does one still waiting for the key's read.
+  if (uploads.failed > 0) {
+    if (held) setHeld(false);
+    if (awaitingKey) setAwaitingKey(false);
+  }
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
   // Released only as the account that pressed (`goOn`).
@@ -924,7 +976,8 @@ export function ReplyWizard({
   // A CHANGE OF THE ACCOUNT LETS A WAITING PRESS GO, back again included
   // (SignOutConfirm.md:79): nothing is released for it later. The store tells of
   // a change it reads; one gone and back before this tab was told is in the
-  // notice alone (`account-hold.ts`), whose own listener came first.
+  // notice alone (`account-hold.ts`), whose own listener came first. The notice
+  // itself can be lost, so the reader's return asks too.
   const hear = useEffectEvent(() => {
     if (waiting.current?.still() === false) letGo();
   });
@@ -937,7 +990,9 @@ export function ReplyWizard({
     const onNotice = () => hear();
     const unsubscribe = tokenStore.subscribe(onNotice);
     window.addEventListener("storage", onNotice);
+    const stopAsking = onReturnToTab(onNotice);
     return () => {
+      stopAsking();
       unsubscribe();
       window.removeEventListener("storage", onNotice);
     };
@@ -953,10 +1008,7 @@ export function ReplyWizard({
     if (uploads.failed > 0) {
       // Only Retry reaches this: the gate's own line stands again, saying why.
       hold.release();
-    } else if (uploads.pending > 0 && hold.owner === opener) {
-      keepWaiting(hold);
-      setHeld(true);
-    } else void submit(hold);
+    } else proceed(hold);
   };
 
   // The failed upload's Retry re-runs the gate; nothing signs until Sign
@@ -1075,9 +1127,7 @@ export function ReplyWizard({
               }}
               // The face joins as its own bytes (`holdBytes`), so its upload
               // and every Retry of it read what was picked.
-              onPickCover={(file) =>
-                void holdBytes(file).then((held) => chooseCover(held ?? file, COVER_FROM_PICTURE))
-              }
+              onPickCover={(file) => void pickCover(file)}
               onDismissRefusal={(id) =>
                 setRefusals((current) => current.filter((refusal) => refusal.id !== id))
               }

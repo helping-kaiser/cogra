@@ -12,7 +12,8 @@ import { emptyReply, replyReducer, type ReplyAction, type ReplyTarget } from "@/
 import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
-import { captureFrameZero } from "@/lib/ui2/media/video";
+import { captureFrames, captureFrameZero } from "@/lib/ui2/media/video";
+import { accountRead } from "@/test/account-read";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
@@ -1129,5 +1130,276 @@ describe("a clip, its cover, and the run that carries them", () => {
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
     expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m2", null)));
     expect(sent).toHaveLength(2);
+  });
+
+  /** A picture whose bytes are read only once `reading` lets them. */
+  function aSlowPicture(reading: { passed: Promise<void> }) {
+    const face = aPicture();
+    Object.defineProperty(face, "arrayBuffer", {
+      value: async () => (await reading.passed, new Uint8Array([1, 2, 3]).buffer),
+    });
+    return face;
+  }
+
+  /** The reply with its clip landed as `m1`, the key's read still out. */
+  async function aLandedClip({ fails }: { fails?: (nth: number) => boolean } = {}) {
+    const identity = fakeIdentityStore({ keyOnDevice: true });
+    const key = holdKeyRead(identity);
+    // The key counts once the account's attached one is read beside it.
+    const account = accountRead(() => "MEMBER");
+    server.use(account.handler);
+    const { sent, answer } = uploadsInHand({ fails });
+    const asked = vi.fn();
+    prepares({ asked });
+    const sign = vi.fn(async () => done);
+    const onSigned = openReply({ signer: { sign }, identity });
+    await pick(aClip());
+    await answer(1);
+    const keyAnswers = async () => {
+      await act(() => key.answer());
+      await waitFor(() => expect(account.asked).toHaveLength(1));
+      await settle();
+    };
+    return { sent, answer, asked, sign, onSigned, keyAnswers };
+  }
+
+  // A PRESS THAT WAITS FOR THE KEY'S READ is not yet past the uploads: what it
+  // confirmed is signed whole or not at all (ReplySealUploading.md:29).
+  describe("a press waiting for the key's read, and a clip that waits again", () => {
+    it("a cover chosen meanwhile holds the press for the pair: nothing is signed before it lands, then the reply once, with the clip", async () => {
+      const { sent, answer, asked, sign, onSigned, keyAnswers } = await aLandedClip();
+      await toSeal();
+      press("reply-sign");
+      press("reply-back");
+      await chooseCover(aPicture());
+      await waitFor(() => expect(sent).toHaveLength(2));
+      await keyAnswers();
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      await answer(2);
+      await settle(250);
+      expect(asked).not.toHaveBeenCalled();
+      await answer(3);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      await settle(250);
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+      expect(sign).toHaveBeenCalledOnce();
+      expect(sent).toHaveLength(3);
+    });
+
+    it("so does a cover whose bytes were still being read at the press, and the seal reads as it signs", async () => {
+      const reading = gate();
+      const { sent, answer, asked, sign, onSigned, keyAnswers } = await aLandedClip();
+      await chooseCover(aSlowPicture(reading));
+      await toSeal();
+      press("reply-sign");
+      await reading.open();
+      await waitFor(() => expect(sent).toHaveLength(2));
+      await keyAnswers();
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…");
+      await answer(2);
+      await answer(3);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+      expect(sign).toHaveBeenCalledOnce();
+    });
+
+    it("a cover that fails to go up drops the press, and its Retry signs nothing before the next one", async () => {
+      const { answer, asked, onSigned, keyAnswers } = await aLandedClip({ fails: (nth) => nth === 2 });
+      await toSeal();
+      press("reply-sign");
+      press("reply-back");
+      await chooseCover(aPicture());
+      await answer(2);
+      fireEvent.click(await screen.findByTestId(/^reply-media-retry-/));
+      await keyAnswers();
+      await answer(3);
+      await answer(4);
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      press("reply-next");
+      await screen.findByTestId("reply-seal");
+      press("reply-sign");
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m4", "m3")));
+    });
+
+    const otherWords = () =>
+      void fireEvent.change(screen.getByTestId("reply-words"), { target: { value: "Other words." } });
+
+    it.each([
+      ["its words changed", otherWords],
+      ["its clip removed", () => void removeClip()],
+    ])("a reply that is no longer the one confirmed is not signed as the key answers: %s", async (_, change) => {
+      const { asked, onSigned, keyAnswers } = await aLandedClip();
+      await toSeal();
+      press("reply-sign");
+      press("reply-back");
+      change();
+      await keyAnswers();
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      press("reply-next");
+      await screen.findByTestId("reply-seal");
+      press("reply-sign");
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    it("nor as the last upload lands, where the words changed after the key answered", async () => {
+      const { answer, asked, keyAnswers } = await aLandedClip();
+      await toSeal();
+      press("reply-sign");
+      press("reply-back");
+      await chooseCover(aPicture());
+      await keyAnswers();
+      await settle();
+      otherWords();
+      await answer(2);
+      await answer(3);
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      press("reply-next");
+      await screen.findByTestId("reply-seal");
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+    });
+
+    it("control: with the clip landed and nothing changed, the press signs once as the key answers", async () => {
+      const { sent, asked, sign, onSigned, keyAnswers } = await aLandedClip();
+      await toSeal();
+      press("reply-sign");
+      await settle(250);
+      expect(asked).not.toHaveBeenCalled();
+      await keyAnswers();
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m1", null)));
+      expect(sign).toHaveBeenCalledOnce();
+      expect(sent).toHaveLength(1);
+    });
+
+    it("control: a press with nobody signed in is not held for the clip: it says that it did not send", async () => {
+      const { sent, asked, keyAnswers } = await aLandedClip();
+      await chooseCover(aPicture());
+      await waitFor(() => expect(sent).toHaveLength(2));
+      await toSeal();
+      signOutInAnotherTab();
+      press("reply-sign");
+      await settle();
+      await keyAnswers();
+      expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't send. Try again.");
+      expect(asked).not.toHaveBeenCalled();
+    });
+  });
+
+  // THE NOTICE OF A SIGN-OUT CAN BE LOST, so the reader's return asks a waiting
+  // press whether its account still stands (SignOutConfirm.md:73, :79).
+  describe("a press that waits with no upload out, at the reader's return", () => {
+    /** The session ended by another tab, and this tab is told nothing. */
+    const signOutUntold = () => {
+      window.localStorage.removeItem("cogra.refreshToken");
+      window.localStorage.removeItem("cogra.activeAccount");
+    };
+
+    const RETURNS = [
+      ["focus", () => window.dispatchEvent(new Event("focus"))],
+      ["visibilitychange", () => document.dispatchEvent(new Event("visibilitychange"))],
+      ["pageshow", () => window.dispatchEvent(new Event("pageshow"))],
+    ] as const;
+
+    /** Pressed while the clip's frames are still being read: no upload has begun. */
+    async function heldBeforeAnyUpload() {
+      const frames = gate();
+      vi.mocked(captureFrames).mockImplementationOnce(async () => (await frames.passed, []));
+      const { sent, answer } = uploadsInHand();
+      const asked = vi.fn();
+      prepares({ asked });
+      const onSigned = openReply();
+      await pick(aClip());
+      await toSeal();
+      press("reply-sign");
+      await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…"));
+      expect(sent).toEqual([]);
+      return { frames, sent, answer, asked, onSigned };
+    }
+
+    it.each(RETURNS)("is let go where its account was signed out unheard, and nothing is sent: %s", async (_, comesBack) => {
+      const { frames, sent, answer, asked, onSigned } = await heldBeforeAnyUpload();
+      signOutUntold();
+      await frames.open();
+      await settle(250);
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…");
+      act(() => void comesBack());
+      await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
+      expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+      expect(sent).toEqual([]);
+      // Its account signs in again: the clip goes up, and the press stays gone.
+      switchInAnotherTab(A);
+      await answer(1);
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      expect(onSigned).not.toHaveBeenCalled();
+    });
+
+    it("so is one that waits for the key's read", async () => {
+      const { asked, onSigned, keyAnswers } = await aLandedClip();
+      await toSeal();
+      press("reply-sign");
+      signOutUntold();
+      act(() => void window.dispatchEvent(new Event("focus")));
+      writeFromAnotherTab(A);
+      await keyAnswers();
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      expect(onSigned).not.toHaveBeenCalled();
+    });
+
+    it.each(RETURNS)("control: with its own account active it stands, and signs once: %s", async (_, comesBack) => {
+      const { frames, sent, answer, asked, onSigned } = await heldBeforeAnyUpload();
+      act(() => void comesBack());
+      await settle(250);
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…");
+      await frames.open();
+      await answer(1);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m1", null)));
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  describe("two covers chosen, the first one's bytes read last", () => {
+    it.each([
+      ["a second picture", () => chooseCover(aPicture())],
+      [
+        "a frame of the clip",
+        async () => {
+          fireEvent.click(await screen.findByTestId("reply-cover-frame-0"));
+          await settle();
+        },
+      ],
+    ])("the later choice stands, and is what a held press signs: %s", async (_, chooseTheSecond) => {
+      vi.mocked(captureFrames).mockImplementationOnce(async () => [FRAME]);
+      const reading = gate();
+      const { sent, answer } = uploadsInHand();
+      const asked = vi.fn();
+      prepares({ asked });
+      const onSigned = openReply();
+      await pick(aClip());
+      await answer(1);
+      await chooseCover(aSlowPicture(reading));
+      await chooseTheSecond();
+      await waitFor(() => expect(sent).toHaveLength(2));
+      await toSeal();
+      press("reply-sign");
+      await reading.open();
+      await settle(250);
+      expect(sent).toHaveLength(2);
+      await answer(2);
+      await answer(3);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+      expect(sent).toHaveLength(3);
+    });
   });
 });
