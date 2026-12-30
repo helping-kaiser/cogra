@@ -9,7 +9,7 @@ import { HttpResponse } from "msw/http";
 import { useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TabOpenerContext, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
+import { TabLanding, TabOpenerContext, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
 import { createTokenStore } from "@/lib/session/token-store";
 import { accessTokenLasting } from "@/test/access-token";
 import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
@@ -91,7 +91,7 @@ beforeEach(() => {
 /** The gate's part in this: it says whom the tab's pages stand for (`account-frozen-gate.tsx`). */
 function Tab({ children }: { children: ReactNode }) {
   const { opener, landing } = useTabFollowsAccount();
-  if (landing !== null) return null;
+  if (landing !== null) return <TabLanding presses={landing.presses} />;
   return <TabOpenerContext value={opener}>{children}</TabOpenerContext>;
 }
 
