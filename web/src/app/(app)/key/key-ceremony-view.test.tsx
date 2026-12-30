@@ -158,6 +158,34 @@ describe("KeyCeremonyView", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  // A making that throws shows no code, and the page's two controls answer
+  // again. The throw itself leaves the press unhandled, so the test takes it.
+  it("answers Not now and Create my recovery code again after the key's making throws", async () => {
+    const cause = new Error("making failed");
+    const ceremony = fakeCeremony();
+    vi.mocked(ceremony.prepareBackedKey).mockRejectedValueOnce(cause);
+    const rejections: unknown[] = [];
+    const caught = (reason: unknown) => void rejections.push(reason);
+    process.on("unhandledRejection", caught);
+    try {
+      renderWithProviders(<KeyCeremonyView />, { store: signedInStore(), ceremony });
+      fireEvent.click(screen.getByTestId("keyCeremony.create"));
+      fireEvent.click(screen.getByTestId("key_confirm_show"));
+      await waitFor(() => expect(rejections).toEqual([cause]));
+
+      fireEvent.click(screen.getByTestId("keyCeremony.later"));
+      expect(screen.getByTestId("key_decline")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("backup_decline_cancel"));
+
+      fireEvent.click(screen.getByTestId("keyCeremony.create"));
+      fireEvent.click(screen.getByTestId("key_confirm_show"));
+      expect(await screen.findByTestId("recoveryCode.code.value")).toHaveTextContent(CODE);
+      expect(ceremony.prepareBackedKey).toHaveBeenCalledTimes(2);
+    } finally {
+      process.off("unhandledRejection", caught);
+    }
+  });
+
   // facts-63 road 3: nothing this screen makes exists before the code is typed
   // back (KeyCeremony.md:17, RecoveryCode.md:33, :41) — so a tab closed while
   // the code shows leaves the account exactly as it stood.
