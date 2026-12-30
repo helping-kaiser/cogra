@@ -1514,9 +1514,9 @@ product puts the picture first.
 "Avoid adding icons to snackbars". The error snackbar (`Snackbar`'s
 `tone="error"`) puts Material's `error` glyph before its message, in
 `--error-on-snackbar`, because an error must look different from a
-confirmation (jakob 2026-12-09). Its reach is one surface: a failure
+confirmation (jakob 2026-12-09). Its reach is narrow: a failure
 rides the snackbar only where a surface has no calm place of its own for
-a line, today the stream alone; everywhere else a failure keeps its line
+a line, today the stream and the window `Show sensitive content?` whose `Always show` does not turn the switch on (jakob 2026-12-21, O-V3); everywhere else a failure keeps its line
 on the surface it happened on (`NetworkError`). With `Retry` it stays
 until answered or dismissed, without an action it leaves after 10
 seconds, and either can be swiped away sooner; where there is no swipe,

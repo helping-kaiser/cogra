@@ -20,7 +20,7 @@ ALWAYS the foot reads the license summary the seal's license row reads
 
 WHEN press Done -> the sheet closes AND the staged pair is saved as the account's default license AND the Default license row reads it AND focus returns to the row
 
-WHEN the default's save does not go through -> the default reverts to what it was AND the Default license row reads That didn't go through. with Retry, in the hold's row vehicle, as a read-side comfort that fails reads (copy-voice, *Faults by code*)
+WHEN the default's save does not go through -> the default reverts to what it was AND the Default license row reads That didn't go through. with Retry, in the hold's row vehicle (copy-voice, *A read-side comfort that fails*)
 
 ALWAYS a new post starts from the account's default license
 
