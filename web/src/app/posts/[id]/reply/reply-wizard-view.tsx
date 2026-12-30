@@ -258,7 +258,8 @@ export function ReplyWizard({
   // moment the last one lands (ReplySealUploading.md:9-15); the commit is
   // inert from the press either way, and both clocks count from it.
   const [held, setHeld] = useState(false);
-  const signing = busy || held;
+  // A press waiting on the key read has not answered either (SealSigning.md).
+  const signing = busy || held || awaitingKey;
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal (`SealFault`).
@@ -1033,6 +1034,10 @@ export function ReplyWizard({
   // and keep their face, because leaving mid-sign would orphan the outcome
   // (ReplySealUploading.md:11, SealSigning.md).
   const locked = state.step === "seal" && swapped;
+  // While a press waits for the key's read no step leads back from the press
+  // itself, as on the post's seal. One held for the uploads alone keeps its
+  // ways back until the swap (ReplySealUploading.md:29).
+  const keptForKey = state.step === "seal" && awaitingKey;
 
   // ---- the frame -----------------------------------------------------------
 
@@ -1091,7 +1096,7 @@ export function ReplyWizard({
             // silently, which is the exact thing the confirm exists to prevent, so
             // it is reported rather than quietly patched.
             onBack={() => {
-              if (!locked) stepBack();
+              if (!locked && !keptForKey) stepBack();
             }}
             onLeave={() => {
               if (!locked) leave();
@@ -1195,7 +1200,9 @@ export function ReplyWizard({
               onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtReply)}
               onNotNow={() => setFault(null)}
               onReport={openReport}
-              onBack={back}
+              onBack={() => {
+                if (!keptForKey) back();
+              }}
               onDiscard={leave}
               onRestoreKey={() => {
                 // THE REPLY WAITS IN MEMORY FOR THE TRIP, never on the device
