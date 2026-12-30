@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { composeDraftStore } from "@/lib/compose/draft-store";
 import { emptyWizard } from "@/lib/compose/wizard";
 import { settleReaderState, unsettleReaderState } from "@/lib/session/reader-state";
-import { TabOpenerContext, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
+import { TabLanding, TabOpenerContext, useTabFollowsAccount } from "@/lib/session/tab-follows-account";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
@@ -90,7 +90,8 @@ const settle = (ms = 80) => act(() => new Promise<void>((resolve) => setTimeout(
 /** The gate's part in this: whom the tab's pages stand for, and that a landing takes them away (`account-frozen-gate.tsx`). */
 function Tab({ children }: { children: ReactNode }) {
   const { opener, landing } = useTabFollowsAccount();
-  if (landing !== null || place.path !== "/compose") return null;
+  if (landing !== null) return <TabLanding presses={landing.presses} />;
+  if (place.path !== "/compose") return null;
   return <TabOpenerContext value={opener}>{children}</TabOpenerContext>;
 }
 
