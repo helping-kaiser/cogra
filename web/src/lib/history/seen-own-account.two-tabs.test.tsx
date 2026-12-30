@@ -35,6 +35,8 @@ const askedAs = (request: Request) =>
 let sent: [as: string, ids: string[]][] = [];
 /** Every page of the seen-list it was asked for: as whom, and after which cursor. */
 let paged: [as: string, after: string | null][] = [];
+/** The accounts whose pages get no answer the tab can use. */
+let pagesFail = new Set<string>();
 /** What happens elsewhere while the server holds a call. */
 let whileRefreshing: () => void = () => {};
 let whileMarking: (as: string) => void = () => {};
@@ -110,6 +112,7 @@ startMswServer(
     const as = askedAs(request);
     const after = (variables.after as string | null | undefined) ?? null;
     paged.push([as, after]);
+    if (pagesFail.has(as)) return new HttpResponse(null, { status: 503 });
     if (as === "guest") return HttpResponse.json({ data: { me: null } });
     const { entries, next } = logPage(as, after);
     return HttpResponse.json({
@@ -137,6 +140,7 @@ beforeEach(() => {
   resetSeenQueueForTests();
   sent = [];
   paged = [];
+  pagesFail = new Set();
   whileRefreshing = () => {};
   whileMarking = () => {};
   ended = new Set();
@@ -437,5 +441,82 @@ describe("the seen record's sync, as another tab changes the account", () => {
       [A, "a-next"],
     ]);
     expect(await kept(A)).toEqual({ ids: ["a1", "a2", "a3"], watermark: "2026-12-20T12:00:00.000Z" });
+  });
+});
+
+describe("the seen record's sync, as its account becomes active again in the same page load", () => {
+  const WHOLE = { ids: ["a1", "a2", "a3"], watermark: "2026-12-20T12:00:00.000Z" };
+  const askedFor = (account: string) => paged.filter(([as]) => as === account).map(([, after]) => after);
+
+  /** The first account's sync, begun and over. */
+  async function syncedAsA(): Promise<void> {
+    renderWithProviders(<SeenRecordSync />, { store: signedInAsA() });
+    await waitFor(() => expect(askedFor(A)).not.toEqual([]));
+    await settle();
+  }
+
+  async function becomesActive(account: string): Promise<void> {
+    switchInAnotherTab(account);
+    await settle();
+  }
+
+  it("asks once more where the sync had failed, at every return until one ends well", async () => {
+    pagesFail.add(A);
+    await syncedAsA();
+    expect(askedFor(A)).toEqual([null]);
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null]);
+    await becomesActive(B);
+    pagesFail.clear();
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null, null, "a-next"]);
+    expect(await kept(A)).toEqual(WHOLE);
+    // It has ended well now: no more of it in this page load.
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null, null, "a-next"]);
+    expect(askedFor(B)).toEqual([null]);
+  });
+
+  it("finishes the list a change of accounts cut short", async () => {
+    const add = seenRecord.add.bind(seenRecord);
+    vi.spyOn(seenRecord, "add").mockImplementationOnce(async (account, ids) => {
+      await add(account, ids);
+      switchInAnotherTab(B);
+    });
+    await syncedAsA();
+    expect(askedFor(A)).toEqual([null]);
+    await becomesActive(A);
+    expect(await kept(A)).toEqual(WHOLE);
+  });
+
+  // A control: a sync that ended well is the page load's one.
+  it("asks nothing more where the sync had ended well", async () => {
+    await syncedAsA();
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, "a-next"]);
+    expect(askedFor(B)).toEqual([null]);
+  });
+
+  // A control: neither the clock nor anything short of a change asks again.
+  it("asks nothing more while the account simply stays active after a failure", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      pagesFail.add(A);
+      await syncedAsA();
+      expect(askedFor(A)).toEqual([null]);
+      // Another tab rotates the same account's session, and the reader comes back.
+      switchInAnotherTab(A);
+      setsPageVisibility("hidden");
+      setsPageVisibility("visible");
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await settle();
+      expect(askedFor(A)).toEqual([null]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
