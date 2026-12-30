@@ -53,7 +53,7 @@ import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
-import { failed, type Outcome } from "@/lib/api/outcome";
+import { failed, success, type Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -72,7 +72,7 @@ import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-ci
 import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
-import { fetchKnownMedia } from "@/lib/api/media-api";
+import { fetchKnownMedia, type KnownMedia } from "@/lib/api/media-api";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { editExpectation } from "@/lib/compose/intent";
@@ -232,6 +232,9 @@ function pressedNow(batch: Omit<PressedEdit, "pressedAt">): PressedEdit {
 function writeRuleIn(errors: readonly UserError[]): boolean {
   return errors.some((error) => error.code === "WRITE_RULE_FAILED");
 }
+
+/** What stands on the chips while nothing of a press may be said. */
+const NOTHING_SAID: Readonly<Record<number, string>> = {};
 
 /**
  * `guard`, sending as `owner` while `theirs` says so or not at all, the replay
@@ -410,6 +413,14 @@ function LoadedCommentEditor({
   /** One sending of the press that stands. */
   const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
     guardHeld(guard, opener, tokens, pressStill).run(send, options);
+  /**
+   * A read of the press that may take several requests, only the first of them
+   * the press's own check: an answer that spanned a change is not used.
+   */
+  const readAsPressed = async <T,>(read: () => Promise<Outcome<T>>): Promise<Outcome<T>> => {
+    const outcome = await asPressed(read);
+    return pressStill() ? outcome : failed(new Error("the account changed under the read"));
+  };
   // THE HOLD (CommentEdit.md:161-171): the comment as the edit opens on it
   // says whether its last change landed — an unlanded edit, or a comment not
   // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
@@ -490,6 +501,36 @@ function LoadedCommentEditor({
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>([]);
+  /** The account of an edit taken while it was away: the edit ends as signed once it is back. */
+  const [ending, setEnding] = useState<{ readonly owner: string | null } | null>(null);
+  const given = useRef(false);
+  // WHAT A PRESS ANSWERED STANDS UNDER ITS OWN ACCOUNT ALONE, hidden under
+  // another one and there again when it returns (SignOutConfirm.md:41).
+  const sayable = account === null || account === opener;
+  const hasAnswer =
+    failedLine !== null ||
+    unheard ||
+    fault !== null ||
+    refusal !== null ||
+    countChanged ||
+    Object.keys(tagErrors).length > 0 ||
+    Object.keys(referenceErrors).length > 0;
+  // THE READER'S RETURN TO THE TAB draws again, and so asks who is active,
+  // while something here waits for the opener: the notice of a change can be lost.
+  const [returns, setReturns] = useState(0);
+  const awaitsOpener = ending !== null || (!sayable && hasAnswer);
+  useEffect(() => {
+    if (!awaitsOpener) return;
+    const cameBack = () => setReturns((times) => times + 1);
+    document.addEventListener("visibilitychange", cameBack);
+    window.addEventListener("focus", cameBack);
+    window.addEventListener("pageshow", cameBack);
+    return () => {
+      document.removeEventListener("visibilitychange", cameBack);
+      window.removeEventListener("focus", cameBack);
+      window.removeEventListener("pageshow", cameBack);
+    };
+  }, [awaitsOpener]);
   // A picture back from the picker for the clip's face, standing in the
   // cover's crop until Next sets it or the back arrow lets it go.
   const [cropping, setCropping] = useState<PickedAsset | null>(null);
@@ -562,6 +603,8 @@ function LoadedCommentEditor({
         return;
       }
       const mark = outcome.value;
+      // It may have been asked again by a change of account, over a read that failed.
+      setMarkFailed(false);
       // The read lands as the switch itself, so arriving marked is not a
       // change the editor offers to sign; what the author set since stands.
       setEditing((current) => ({
@@ -754,16 +797,54 @@ function LoadedCommentEditor({
    * The signing was taken: the edit settles IN THE THREAD (`CommentEdit` → the
    * thread). The batch is let go of last, so a close that throws still knows it.
    *
-   * Under another account nothing moves and nothing is said (SignOutConfirm.md:41),
-   * as the composer's ways out go only for their presser (`wizard-view.tsx`,
-   * `press.mine()`). The batch is kept, so a later press asks this signing again
-   * and prepares no second edit.
+   * Under another account nothing moves and nothing is said, and the edit ends so
+   * once its own is back (`giveEnding`; SignOutConfirm.md:41).
    */
   const taken = () => {
     end();
-    if (tokenStore.activeAccountId() !== standingPress.current?.hold.owner) return;
+    const owner = standingPress.current?.hold.owner ?? null;
+    if (tokenStore.activeAccountId() !== owner) {
+      setUnheard(false);
+      closeWhatIsOpen();
+      setEnding({ owner });
+      return;
+    }
     onSigned();
     attempt.current = null;
+  };
+
+  /** Ends the edit as signed where it was taken meanwhile, once; false where its account is still away. */
+  const giveEnding = (): boolean => {
+    if (ending === null || tokenStore.activeAccountId() !== ending.owner) return false;
+    if (given.current) return true;
+    given.current = true;
+    try {
+      onSigned();
+      attempt.current = null;
+    } catch (cause) {
+      // The server took it and the close itself threw: never a free edit (`submit`).
+      reportFault("comment edit: closing a signed edit", cause);
+      // Out of the effect this may run in.
+      void Promise.resolve().then(() => {
+        given.current = false;
+        setEnding(null);
+        setUnheard(true);
+      });
+    }
+    return true;
+  };
+  const whenBack = useEffectEvent(giveEnding);
+  useEffect(() => {
+    whenBack();
+  }, [ending, account, returns]);
+
+  /**
+   * The ways out of an edit already taken: it ends as signed, never asked about
+   * nor discarded. Nothing happens under another account; with nobody signed in
+   * it only leaves.
+   */
+  const leaveTaken = () => {
+    if (!giveEnding() && tokenStore.activeAccountId() === null) onLeave();
   };
 
   /**
@@ -834,7 +915,7 @@ function LoadedCommentEditor({
     setUnheard(false);
     const record = pressed.current?.record ?? null;
     if (record !== null) {
-      const listed = await asPressed(() => fetchViewerStagedWrites(client));
+      const listed = await readAsPressed(() => fetchViewerStagedWrites(client, opener ?? undefined));
       if (listed.kind !== "success") {
         end();
         unanswered(listed);
@@ -848,6 +929,17 @@ function LoadedCommentEditor({
     }
     attempt.current = null;
     return true;
+  };
+
+  /** The kept pictures' digests, each asked as the press's account or not at all. */
+  const readKeptMedia = async (): Promise<Outcome<ReadonlyMap<string, KnownMedia>>> => {
+    const known = new Map<string, KnownMedia>();
+    for (const id of new Set(keptMediaIds(editing.gallery))) {
+      const read = await readAsPressed(() => fetchKnownMedia(client, [id]));
+      if (read.kind !== "success") return read;
+      for (const [of, media] of read.value) known.set(of, media);
+    }
+    return success(known);
   };
 
   /**
@@ -895,7 +987,7 @@ function LoadedCommentEditor({
     // the edit touches — read before anything is staged, so the batch is
     // checked against them before its first pre-signature (intent.ts).
     const parentUuid = parentId ?? postId;
-    const graphIds = await asPressed(() =>
+    const graphIds = await readAsPressed(() =>
       fetchGraphIds(client, [
         comment.id,
         parentUuid,
@@ -927,7 +1019,7 @@ function LoadedCommentEditor({
     // of the asset each names, read back by id (payload-expectation.ts).
     let record: ExpectedWrite | null = null;
     if (editing.recordStaged) {
-      const kept = await asPressed(() => fetchKnownMedia(client, keptMediaIds(editing.gallery)));
+      const kept = await readKeptMedia();
       if (kept.kind !== "success") {
         end();
         unanswered(kept);
@@ -1138,7 +1230,7 @@ function LoadedCommentEditor({
     await settle(await signer.sign(writes, expected));
   };
 
-  const readGraphIds = (ids: readonly string[]) => asPressed(() => fetchGraphIds(client, ids));
+  const readGraphIds = (ids: readonly string[]) => readAsPressed(() => fetchGraphIds(client, ids));
 
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
@@ -1166,7 +1258,7 @@ function LoadedCommentEditor({
     const batch = pressed.current;
     if (batch !== null && recordExpired(results, batch.record)) {
       // A read that does not answer proves nothing: the fault below stands.
-      const listed = await asPressed(() => fetchViewerStagedWrites(client));
+      const listed = await readAsPressed(() => fetchViewerStagedWrites(client, opener ?? undefined));
       const mine = attempt.current?.writes ?? [];
       if (batch.record !== null && listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
         setBusy(false);
@@ -1312,6 +1404,10 @@ function LoadedCommentEditor({
   }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
 
   const press = () => {
+    if (ending !== null) {
+      giveEnding();
+      return;
+    }
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
@@ -1356,6 +1452,10 @@ function LoadedCommentEditor({
   // count the sign guard reads: an empty batch leaves at once, and a batch
   // holding an act is asked before anything is discarded (DiscardConfirm.md).
   const leave = () => {
+    if (ending !== null) {
+      leaveTaken();
+      return;
+    }
     if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
@@ -1371,6 +1471,10 @@ function LoadedCommentEditor({
    * browser can sign an edit its author discarded. No press starts meanwhile.
    */
   const discard = () => {
+    if (ending !== null) {
+      leaveTaken();
+      return;
+    }
     const kept = attempt.current;
     if (kept === null) {
       onLeave();
@@ -1500,8 +1604,8 @@ function LoadedCommentEditor({
         references={editing.references}
         loadedTags={editing.loadedTags}
         loadedReferences={editing.loadedReferences}
-        tagErrors={tagErrors}
-        referenceErrors={referenceErrors}
+        tagErrors={sayable ? tagErrors : NOTHING_SAID}
+        referenceErrors={sayable ? referenceErrors : NOTHING_SAID}
         sensitive={editing.sensitive}
         sensitiveReason={editing.sensitiveReason}
         markRead={editing.markRead}
@@ -1520,8 +1624,8 @@ function LoadedCommentEditor({
         settling={settling.held}
         elsewhere={elsewhere}
         slow={slow}
-        countChanged={countChanged}
-        fault={fault}
+        countChanged={sayable && countChanged}
+        fault={sayable ? fault : null}
         refusals={refusals}
         cropping={
           cropping === null
@@ -1544,8 +1648,8 @@ function LoadedCommentEditor({
                 onBack: leaveCrop,
               }
         }
-        refusal={refusal}
-        failedLine={failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
+        refusal={sayable ? refusal : null}
+        failedLine={sayable ? (failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)) : null}
         onWords={(draft) => update(() => ({ draft }), true)}
         onSensitive={(sensitive) => {
           if (!signingOut) update(() => ({ sensitive, switchMoved: true }), true);
