@@ -33,6 +33,8 @@ let sent: string[];
 let refreshing: "answered" | "unanswered" | "ended";
 /** What happens elsewhere while a refresh is out. */
 let meanwhile: () => void;
+/** What the server's answer to a refresh of A's waits on. */
+let answersA: Promise<void> | undefined;
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -47,6 +49,7 @@ beforeEach(() => {
   sent = [];
   refreshing = "answered";
   meanwhile = () => {};
+  answersA = undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
@@ -58,6 +61,7 @@ beforeEach(() => {
         const account = String(body.variables.input?.refreshToken).replace(/^refresh-/, "");
         sent.push(`RefreshSession of ${account}`);
         meanwhile();
+        if (account === A) await answersA;
         if (refreshing === "unanswered") return new Response("", { status: 503 });
         const userErrors = [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }];
         return json({
@@ -139,7 +143,70 @@ describe("a press by nobody, after a sign-out this tab has not heard", () => {
   });
 });
 
+describe("a press by nobody, while a refresh of the ended session is still out", () => {
+  /** The press, its leftover token dropped and A's refresh unanswered until `answer`; `ahead` runs before it. */
+  async function pressedBehindRefresh(ahead: (at: ReturnType<typeof tab>) => void = () => {}) {
+    const at = tab();
+    let answer = () => {};
+    answersA = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const refreshed = at.guard.refresh(at.store.accessToken());
+    await vi.waitFor(() => expect(sent).toEqual([`RefreshSession of ${A}`]));
+    signedOutUnheard();
+    ahead(at);
+    const outcome = at.press(null);
+    await vi.waitFor(() => expect(at.store.accessToken()).toBeNull());
+    return { ...at, outcome, answer, refreshed };
+  }
+
+  it("is not sent as the account that signs in before that refresh ends", async () => {
+    const { outcome, answer } = await pressedBehindRefresh();
+    writeFromAnotherTab(B);
+    answer();
+    const { kind } = await outcome;
+    expect(sent).toEqual([`RefreshSession of ${A}`, `RefreshSession of ${B}`]);
+    expect(kind).toBe("failed");
+  });
+
+  it("is not sent with the token of an account that signed in and out again meanwhile", async () => {
+    const { outcome, answer, store } = await pressedBehindRefresh(({ store: tokens, guard }) => {
+      // Another request of this tab waits for a token ahead of the press, and gets B's.
+      void guard.refresh(null);
+      const stop = tokens.subscribe(() => {
+        const token = tokens.accessToken();
+        if (token === null || accountOf(token) !== B) return;
+        stop();
+        signedOutUnheard();
+      });
+    });
+    writeFromAnotherTab(B);
+    answer();
+    const { kind } = await outcome;
+    expect(sent).toEqual([`RefreshSession of ${A}`, `RefreshSession of ${B}`]);
+    expect(kind).toBe("failed");
+    expect(store.activeAccountId()).toBeNull();
+  });
+
+  it("control: goes out as nobody where nobody signs in", async () => {
+    const { outcome, answer, refreshed, store } = await pressedBehindRefresh();
+    answer();
+    expect(await refreshed).toBe(false);
+    expect(hasCode(await outcome, "UNAUTHENTICATED")).toBe(true);
+    expect(sent).toEqual([`RefreshSession of ${A}`, "UnhideActor as nobody"]);
+    expect(store.hasSession()).toBe(false);
+  });
+});
+
 describe("controls: what stays as it was", () => {
+  it("control: a guest's press settles the session once, with no request of its own", async () => {
+    const { store, guard, act } = tab("guest");
+    const prime = vi.fn(() => guard.prime());
+    await pressAs(store, { run: guard.run, prime }, null).run(act);
+    expect(prime).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual(["UnhideActor as nobody"]);
+  });
+
   it("control: a guest's press goes out once, as nobody", async () => {
     const { press } = tab("guest");
     expect(hasCode(await press(null), "UNAUTHENTICATED")).toBe(true);
