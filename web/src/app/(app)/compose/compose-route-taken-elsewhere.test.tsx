@@ -1,7 +1,8 @@
 // A POST SIGNED IN THE COMPOSER AND TAKEN WHILE ITS ACCOUNT IS AWAY
 // (SignOutConfirm.md:41, :77). The composer goes as the tab hears of another
 // account (`compose-route.tsx`), so what stands here is the whole page: the
-// real wizard, in its route, in a tab that follows the account.
+// real wizard, in its route, behind the member pages' own gate, in a tab that
+// follows the account.
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
@@ -20,6 +21,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
+import AppLayout from "../layout";
 import { ComposeRoute } from "./compose-route";
 
 const { push, replace, place } = vi.hoisted(() => ({
@@ -136,7 +138,9 @@ async function signedOver(change: () => void, results: WriteResult[] = [{ kind: 
   const sign = vi.fn(async () => (await out, results));
   renderWithProviders(
     <Tab>
-      <ComposeRoute store={fakeIdentityStore({ keyOnDevice: true })} />
+      <AppLayout>
+        <ComposeRoute store={fakeIdentityStore({ keyOnDevice: true })} />
+      </AppLayout>
     </Tab>,
     { store, writeSigner: fakeWriteSigner({ sign }), reader: "MEMBER" },
   );
@@ -151,11 +155,8 @@ async function signedOver(change: () => void, results: WriteResult[] = [{ kind: 
 }
 
 describe("a post taken while its account is away, in the composer's route", () => {
-  it.each([
-    ["to another account", () => switchTo(B)],
-    ["to nobody signed in", signOut],
-  ])("opens once its account is back, a change %s that took the composer away", async (_, change) => {
-    await signedOver(change);
+  it("opens once its account is back, a change that took the composer away", async () => {
+    await signedOver(() => switchTo(B));
     expect(screen.queryByTestId("wizard-sign")).toBeNull();
     expect(push).not.toHaveBeenCalled();
     switchTo(A);
@@ -198,8 +199,10 @@ describe("a post taken while its account is away, in the composer's route", () =
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("is kept nowhere once the sign-in took the page's place", async () => {
+  // The member pages go as the tab hears of a sign-out (`(app)/layout.tsx`).
+  it("is kept nowhere once a sign-out took the page and the sign-in stands in its place", async () => {
     await signedOver(signOut);
+    expect(replace).toHaveBeenCalledWith("/login");
     arriveAt("/login");
     switchTo(A);
     arriveAt("/compose");
