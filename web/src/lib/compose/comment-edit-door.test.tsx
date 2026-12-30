@@ -12,7 +12,7 @@ import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
 import { TabOpenerContext, useTabFollowsAccount, useTabOpener } from "@/lib/session/tab-follows-account";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { signOutInAnotherTab, switchInAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -45,13 +45,15 @@ vi.mock("next/navigation", async () => {
 const A = "acct-a";
 const B = "acct-b";
 
-function ask(id: string, over: Partial<CommentEditAsk> = {}) {
+/** What A's own card asks for; `author` is null where the comment names none. */
+function ask(id: string, author: string | null = A) {
   const onLeave = vi.fn<() => void>();
   const onSigned = vi.fn<() => void>();
   const asked: CommentEditAsk = {
     comment: {
       __typename: "Comment",
       id,
+      author: author === null ? null : { __typename: "User", id: author },
       content: { __typename: "ModeratedText", value: "The headland.", status: "NORMAL" },
       attachments: [],
       attachmentsStatus: "NORMAL",
@@ -68,7 +70,6 @@ function ask(id: string, over: Partial<CommentEditAsk> = {}) {
     targetLabel: "The long way home",
     onLeave,
     onSigned,
-    ...over,
   };
   return { asked, onLeave, onSigned };
 }
@@ -169,6 +170,37 @@ describe("the door, over an editor that stands in", () => {
     expect(edit("c2")).toBeInTheDocument();
   });
 
+  it("asked_for_again_the_standing_edit_still_closes_as_its_signing_answers", () => {
+    const { asked, onSigned } = ask("c1");
+    mount(A, [asked]);
+    openFromCard("c1");
+    // The exits the signing began with.
+    const signing = committed.mock.calls[0]?.[0];
+    openFromCard("c1");
+    act(() => signing?.onSigned());
+    expect(edit()).toBeNull();
+    expect(onSigned).toHaveBeenCalledTimes(1);
+  });
+
+  // A sign-in in another tab that this one was not told of: the card reads the
+  // account from the store, and the tab stands for nobody yet.
+  it.each([
+    ["its_author_signed_in", A, A],
+    ["the_store_moved_on_before_the_press", A, B],
+    ["no_author_named", null, A],
+  ] as const)("an_edit_opened_before_the_tab_stood_for_anyone_goes_too_%s", (_what, author, stored) => {
+    const { asked, onLeave, onSigned } = ask("c1", author);
+    const { standsFor } = mount(null, [asked]);
+    writeFromAnotherTab(stored);
+    openFromCard("c1");
+    expect(edit()).toBeInTheDocument();
+    standsFor(B);
+    expect(edit()).toBeNull();
+    expect(committed.mock.calls.map(([, opener]) => opener)).not.toContain(B);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
   // The rest are controls: green before the door let an edit go too.
   it("control_the_same_edit_stands_while_nobody_is_signed_in_and_when_its_account_is_back", () => {
     const { asked, onLeave } = ask("c1");
@@ -184,11 +216,15 @@ describe("the door, over an editor that stands in", () => {
     expect(onLeave).not.toHaveBeenCalled();
   });
 
-  it("control_an_edit_opened_before_the_tab_stood_for_anyone_stays", () => {
-    const { standsFor } = mount(null, [ask("c1").asked]);
+  it("control_another_comments_edit_takes_the_standing_ones_place", () => {
+    const first = ask("c1");
+    mount(A, [first.asked, ask("c2").asked]);
     openFromCard("c1");
-    standsFor(A, B);
-    expect(edit()).toBeInTheDocument();
+    openFromCard("c2");
+    expect(edit("c1")).toBeNull();
+    expect(edit("c2")).toBeInTheDocument();
+    expect(first.onLeave).not.toHaveBeenCalled();
+    expect(first.onSigned).not.toHaveBeenCalled();
   });
 
   it("control_with_no_gate_over_the_door_a_change_of_account_takes_nothing", () => {
@@ -196,6 +232,14 @@ describe("the door, over an editor that stands in", () => {
     mount(undefined, [ask("c1").asked]);
     openFromCard("c1");
     signOutInAnotherTab();
+    switchInAnotherTab(B);
+    expect(edit()).toBeInTheDocument();
+  });
+
+  it("control_with_no_gate_over_the_door_a_sign_in_not_heard_of_takes_nothing", () => {
+    mount(undefined, [ask("c1").asked]);
+    writeFromAnotherTab(A);
+    openFromCard("c1");
     switchInAnotherTab(B);
     expect(edit()).toBeInTheDocument();
   });
@@ -391,5 +435,19 @@ describe("the door, over the comment's own editor in a tab that follows the acco
     await settle();
     expect(prepared).toEqual([]);
     expect(sign).not.toHaveBeenCalled();
+  });
+
+  // By keyboard the card behind the edit can still be reached.
+  it("asked_for_again_while_it_signs_the_edit_closes_as_signed_once", async () => {
+    const { onSigned, prepared, sign, theServerTakesIt } = await openEdit();
+    fireEvent.click(screen.getByTestId("commentEdit.sign"));
+    await waitFor(() => expect(sign).toHaveBeenCalledTimes(1));
+    openFromCard("c1");
+    await theServerTakesIt();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(commits()).toHaveLength(0);
+    expect(onSigned).toHaveBeenCalledTimes(1);
+    expect(prepared).toEqual([A]);
   });
 });
