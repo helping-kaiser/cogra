@@ -557,10 +557,15 @@ describe("a signing answered under another account", () => {
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     await settle();
     expect(onSigned).not.toHaveBeenCalled();
-    // No word of the return: the author changes the edit first.
-    writeFromAnotherTab(A);
+    // Changed while its account is away. Then the return this tab has no word
+    // of: nothing is drawn between it and the press, so the press ends the edit.
     await addTag("headlands");
-    await pressSign();
+    expect(commit()).toBeEnabled();
+    writeFromAnotherTab(A);
+    expect(onSigned).not.toHaveBeenCalled();
+    fireEvent.click(commit());
+    // At once, with nothing asked of the server first.
+    expect(onSigned).toHaveBeenCalledTimes(1);
     await settle();
     expect(onSigned).toHaveBeenCalledTimes(1);
     expect(signer.signAgain).not.toHaveBeenCalled();
