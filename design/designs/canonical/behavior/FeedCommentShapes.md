@@ -40,7 +40,7 @@ WHEN feed.commentCard.target is tapped GIVEN it names a comment -> the post's co
 
 WHEN feed.commentCard is tapped outside feed.commentCard.target and its own controls -> the post's comment section opens scrolled to that comment
 
-WHEN feed.commentCard.target is tapped GIVEN the post it answers was removed or is a deleted account's -> the post opens AND its detail shows the mark in the content's place
+WHEN feed.commentCard.target is tapped GIVEN the post it answers was removed, by itself or with its author's deleted account -> the post opens AND its detail shows the mark in the content's place
 
 ALWAYS the compact veil takes a veiled feed.commentCard's words and feed.commentCard.target stays readable
 
