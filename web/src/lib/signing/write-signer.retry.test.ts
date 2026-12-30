@@ -619,6 +619,33 @@ function prepareApproval(host: Host): Prepared {
   return { kind: "staged", writes: [write], expected: expectation([stanceRecord(APPLICANT, 0.5, 0.5)]) };
 }
 
+// ---- the browser's own storage -----------------------------------------------
+
+/** What the tests need of a Storage (HTML, "The Storage interface"). */
+class BrowserStorage {
+  private readonly kept = new Map<string, string>();
+  get length() {
+    return this.kept.size;
+  }
+  key(index: number): string | null {
+    return [...this.kept.keys()][index] ?? null;
+  }
+  getItem(key: string): string | null {
+    return this.kept.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.kept.set(key, value);
+  }
+  removeItem(key: string) {
+    this.kept.delete(key);
+  }
+  entries() {
+    return [...this.kept];
+  }
+}
+
+const markKey = (id: string) => `cogra.approvalStarted.${id}`;
+
 // ---- the sequence ------------------------------------------------------------
 
 type Attempt = { kind: "refused"; errors: UserError[] } | { kind: "signed"; results: WriteResult[] };
@@ -631,6 +658,8 @@ describe("Retry after a parked signing, then Resume", () => {
 
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
+    // Node has no Web Storage of its own; the browser's is one store every tab shares.
+    vi.stubGlobal("localStorage", new BrowserStorage());
     store = createIdentityStore({ activeAccountId: () => "acct-1" });
     const saved = await store.saveActor(DEVICE_SEED.slice(), true);
     host = new Host(await ActorKey.generate(), saved.publicKeyBytes());
@@ -1102,7 +1131,7 @@ describe("Retry after a parked signing, then Resume", () => {
   /**
    * Another page of this browser: the signer's modules evaluated afresh
    * (`vi.resetModules`, then a dynamic import), so nothing in memory is shared
-   * with this file's page. Custody and the runtime's BroadcastChannel are.
+   * with this file's page. Custody and the browser's storage are.
    */
   async function anotherPage() {
     vi.resetModules();
@@ -1132,9 +1161,6 @@ describe("Retry after a parked signing, then Resume", () => {
     };
   }
 
-  /** A message already posted is delivered as a task of its own; this waits past it. */
-  const delivered = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
-
   /** A guard whose submit gets no answer, after `meanwhile` ran. The account read before it passes. */
   function submitHangs(meanwhile: () => Promise<void>): AuthGuard {
     let calls = 0;
@@ -1163,7 +1189,6 @@ describe("Retry after a parked signing, then Resume", () => {
       guard: submitHangs(async () => {
         host.approveAnswerLost.add(id);
         resumed = await other.resume();
-        await delivered();
       }),
     });
     const results = await here.sign(prepared.writes, prepared.expected);
@@ -1186,7 +1211,6 @@ describe("Retry after a parked signing, then Resume", () => {
           host.releaseSeals();
           host.approveFault.add(id);
           resumed = await other.resume();
-          await delivered();
           // The server knows of no approval: this tab's next read says AWAITING_APPROVAL.
           expect(host.row(id).state).toBe("AWAITING_APPROVAL");
           if (step === "the host's key") {
@@ -1204,63 +1228,257 @@ describe("Retry after a parked signing, then Resume", () => {
     },
   );
 
-  it("an approval is announced to the other tabs before its call, by its staged-write id alone", async () => {
-    const posted: { message: unknown; approvalsBefore: number }[] = [];
-    vi.stubGlobal(
-      "BroadcastChannel",
-      class {
-        onmessage: unknown = null;
-        postMessage(message: unknown) {
-          posted.push({ message, approvalsBefore: host.approvals.length });
-        }
-        close() {}
-      },
-    );
-    const page = (await anotherPage()).signer();
+  it("another tab starts its approval at the very moment this one's submit fails: this one does not say none left", async () => {
     const prepared = staged(prepareReply(host));
-    const results = await page.sign(prepared.writes, prepared.expected);
-    expect(results.map((r) => r.kind)).toEqual(["done"]);
-    expect(posted).toEqual([{ message: idsOf(prepared)[0], approvalsBefore: 0 }]);
+    const [id] = idsOf(prepared);
+    let approving = () => {};
+    const otherApproves = new Promise<void>((resolve) => (approving = resolve));
+    let hereDone: Promise<WriteResult[]> = Promise.resolve([]);
+    let calls = 0;
+    const other = (await anotherPage()).signer({
+      guard: {
+        ...passthroughGuard,
+        run: async (block) => {
+          calls += 1;
+          // The account, the write, the submit, and fourth the approval: this
+          // tab fails and answers between its start and its request.
+          if (calls === 4) {
+            approving();
+            await hereDone;
+          }
+          return block();
+        },
+      },
+    });
+    let resumed: Promise<WriteResult[]> = Promise.resolve([]);
+    const here = anotherSigner({
+      guard: submitHangs(async () => {
+        resumed = other.resume();
+        await otherApproves;
+      }),
+    });
+    hereDone = here.sign(prepared.writes, prepared.expected);
+    const results = await hereDone;
+    expect(calls).toBe(4);
+    expect(host.approvals).toEqual([]);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+    expect((await resumed).map((r) => r.kind)).toEqual(["done"]);
+    expect(host.approvals).toEqual([id]);
   });
 
-  it.each(["pagehide", "freeze"])(
-    "a page that went deaf (%s) during a signing no longer says of it that no approval left, and says it again of the next",
-    async (event) => {
-      // Only a fully active page is sent messages, and a frozen one hears late.
-      const pageEvents = new EventTarget();
-      const documentEvents = new EventTarget();
-      vi.stubGlobal("addEventListener", pageEvents.addEventListener.bind(pageEvents));
-      vi.stubGlobal("document", documentEvents);
-      const page = await anotherPage();
-      const first = staged(prepareReply(host));
-      const overtaken = page.signer({
-        guard: submitHangs(async () => {
-          (event === "freeze" ? documentEvents : pageEvents).dispatchEvent(new Event(event));
-        }),
-      });
-      expect(neverLeft(await overtaken.sign(first.writes, first.expected))).toEqual([undefined]);
+  it.each(["the account's read", "the submit"])(
+    "a page frozen between reading a write and signing it, while another tab approved it: a fault at %s does not say none left",
+    async (step) => {
+      const prepared = staged(prepareReply(host));
+      const [id] = idsOf(prepared);
+      // A page that is not fully active is sent nothing (HTML, "eligible for messaging").
+      const messages = globalThis.BroadcastChannel;
+      vi.stubGlobal(
+        "BroadcastChannel",
+        class {
+          postMessage() {}
+        },
+      );
+      const frozen = (await anotherPage()).signer();
+      vi.stubGlobal("BroadcastChannel", messages);
+      host.approveAnswerLost.add(id);
+      await signer.sign(prepared.writes, prepared.expected);
+      expect(host.approvals).toEqual([id]);
 
-      const next = staged(prepareReply(host));
-      host.submitFault.add(next.writes[0].id);
-      expect(neverLeft(await page.signer().sign(next.writes, next.expected))).toEqual([true]);
+      if (step === "the submit") host.submitFault.add(id);
+      else server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      const results = await frozen.sign(prepared.writes, prepared.expected);
+      expect(results.map((r) => r.kind)).toEqual(["failed"]);
+      expect(neverLeft(results)).toEqual([undefined]);
     },
   );
 
-  // Without a channel no tab hears another, and any tab can resume stored
-  // material: only a write this device holds none for is still known.
-  describe.each([
-    ["missing", undefined],
-    [
-      "refused",
+  /** The browser's storage as it stands: this test's stand-in for it. */
+  const browserStorage = () => globalThis.localStorage as unknown as BrowserStorage;
+
+  it("an approval is marked before its call, by its staged-write id and the time alone", async () => {
+    const atCall: [string, string][][] = [];
+    const page = (await anotherPage()).signer({
+      guard: {
+        ...passthroughGuard,
+        run: async (block) => {
+          atCall.push(browserStorage().entries());
+          return block();
+        },
+      },
+    });
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    const results = await page.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["done"]);
+    const mark = [markKey(id), expect.stringMatching(/^\d{13}$/)];
+    // The account's read, the submit, the approval.
+    expect(atCall).toEqual([[], [], [mark]]);
+    expect(browserStorage().entries()).toEqual([mark]);
+  });
+
+  it("a write that failed before its approval leaves no mark", async () => {
+    const prepared = staged(prepareReply(host));
+    host.submitFault.add(prepared.writes[0].id);
+    expect(neverLeft(await signer.sign(prepared.writes, prepared.expected))).toEqual([true]);
+    expect(browserStorage().entries()).toEqual([]);
+  });
+
+  it.each(["", "null", "{", "someone else's"])(
+    "a mark whose value (%j) is not this signer's is still a mark, and one of another write is not",
+    async (value) => {
+      const marked = staged(prepareReply(host));
+      browserStorage().setItem(markKey(marked.writes[0].id), value);
+      host.submitFault.add(marked.writes[0].id);
+      expect(neverLeft(await signer.sign(marked.writes, marked.expected))).toEqual([undefined]);
+
+      const other = staged(prepareReply(host));
+      host.submitFault.add(other.writes[0].id);
+      expect(neverLeft(await signer.sign(other.writes, other.expected))).toEqual([true]);
+    },
+  );
+
+  it("server rendering: a signer is made with no window and no storage, and opens nothing", async () => {
+    vi.stubGlobal("localStorage", undefined);
+    const opened = vi.fn();
+    vi.stubGlobal(
+      "BroadcastChannel",
       class {
         constructor() {
-          throw new Error("no channel here");
+          opened();
         }
       },
+    );
+    expect(typeof window).toBe("undefined");
+    (await anotherPage()).signer();
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  // ---- a storage that takes no more writes ----
+
+  class FullStorage extends BrowserStorage {
+    override setItem() {
+      throw new DOMException("full", "QuotaExceededError");
+    }
+  }
+
+  it("a page whose mark could not be written signs as ever, and says of no write any more that none left", async () => {
+    vi.stubGlobal("localStorage", new FullStorage());
+    const page = (await anotherPage()).signer();
+    const first = staged(prepareReply(host));
+    expect((await page.sign(first.writes, first.expected)).map((r) => r.kind)).toEqual(["done"]);
+    const next = staged(prepareReply(host));
+    host.submitFault.add(next.writes[0].id);
+    const results = await page.sign(next.writes, next.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("KNOWN LIMIT: an approval another tab could not mark is not seen here", async () => {
+    const storage = globalThis.localStorage;
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    const other = (await anotherPage()).signer();
+    const here = anotherSigner({
+      guard: submitHangs(async () => {
+        vi.stubGlobal("localStorage", new FullStorage());
+        await other.resume();
+        vi.stubGlobal("localStorage", storage);
+      }),
+    });
+    const results = await here.sign(prepared.writes, prepared.expected);
+    expect(host.approvals).toEqual([id]);
+    expect(neverLeft(results)).toEqual([true]);
+  });
+
+  // ---- how long a mark is kept ----
+
+  describe("the age of a mark and of a page", () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const START = 1_800_000_000_000;
+    const at = (time: number) => vi.spyOn(Date, "now").mockReturnValue(time);
+
+    it("a page that opens drops the marks older than two weeks, and nothing else", async () => {
+      at(START);
+      const storage = browserStorage();
+      storage.setItem(markKey("old"), String(START - 15 * DAY));
+      storage.setItem("cogra.other", String(START - 15 * DAY));
+      storage.setItem(markKey("older"), String(START - 90 * DAY));
+      storage.setItem(markKey("young"), String(START - 13 * DAY));
+      storage.setItem(markKey("empty"), "");
+      storage.setItem(markKey("foreign"), "1");
+      (await anotherPage()).signer();
+      expect(storage.entries().map(([key]) => key)).toEqual([
+        "cogra.other",
+        markKey("young"),
+        markKey("empty"),
+        markKey("foreign"),
+      ]);
+    });
+
+    it("a mark dropped for its age frees no claim: the page that read the write before it is older still", async () => {
+      at(START);
+      const waiting = (await anotherPage()).signer();
+      const prepared = staged(prepareReply(host));
+      const [id] = idsOf(prepared);
+      at(START + 60_000);
+      await (await anotherPage()).signer().sign(prepared.writes, prepared.expected);
+      expect(host.approvals).toEqual([id]);
+      at(START + 15 * DAY);
+      (await anotherPage()).signer();
+      expect(browserStorage().getItem(markKey(id))).toBeNull();
+
+      server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      const results = await waiting.sign(prepared.writes, prepared.expected);
+      expect(results.map((r) => r.kind)).toEqual(["failed"]);
+      expect(neverLeft(results)).toEqual([undefined]);
+    });
+
+    it.each([
+      ["six days after it opened", 6 * DAY, true],
+      ["a week after it opened", 7 * DAY, undefined],
+      ["by a clock set back before it opened", -1, undefined],
+    ])("a page asked %s", async (_when, age, says) => {
+      at(START);
+      const page = (await anotherPage()).signer();
+      at(START + age);
+      const prepared = staged(prepareReply(host));
+      host.submitFault.add(prepared.writes[0].id);
+      expect(neverLeft(await page.sign(prepared.writes, prepared.expected))).toEqual([says]);
+    });
+  });
+
+  // Where the marks cannot be read, any tab may have resumed stored material
+  // unseen: only a write this device holds none for is still known.
+  describe.each<[string, PropertyDescriptor]>([
+    ["missing", { value: undefined }],
+    [
+      "refused",
+      {
+        get() {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        },
+      },
     ],
-  ])("a browser whose channel between tabs is %s", (_name, channel) => {
+    [
+      "unreadable",
+      {
+        value: {
+          get length(): number {
+            throw new Error("no reads here");
+          },
+          getItem() {
+            throw new Error("no reads here");
+          },
+          setItem() {},
+        },
+      },
+    ],
+  ])("a browser whose storage is %s", (_name, storage) => {
     beforeEach(() => {
-      vi.stubGlobal("BroadcastChannel", channel);
+      // `vi.stubGlobal` takes no getter; `unstubAllGlobals` removes this one too.
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, ...storage });
     });
 
     it("signs as ever", async () => {
