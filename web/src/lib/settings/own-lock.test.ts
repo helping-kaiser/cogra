@@ -27,7 +27,7 @@ let settling: () => void;
 function ask(...answers: HoldAnswer[]) {
   const hold = vi.fn<(account: string, token?: string) => Promise<HoldAnswer>>(async () => answers.shift() ?? REFUSED);
   const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => {} };
-  const press = pressAs({ activeAccountId: () => active }, guard, A);
+  const press = pressAs({ activeAccountId: () => active, accessToken: () => token }, guard, A);
   const answer = holdOwnLock(press, {
     lock: { hold },
     client: {} as ApolloClient,

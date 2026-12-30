@@ -38,9 +38,19 @@ export type DeletionStanding = {
   deletion: AccountDeletion | null;
 };
 
+/**
+ * Asked in a request of its own: Apollo joins a read to one of the same query
+ * still out, whoever that was sent as, and its answer can be older than an act
+ * answered since.
+ */
 export function fetchDeletionStanding(client: ApolloClient): Promise<Outcome<DeletionStanding>> {
   return viewerField(
-    () => client.query({ query: AccountDeletionDocument, fetchPolicy: "network-only" }),
+    () =>
+      client.query({
+        query: AccountDeletionDocument,
+        fetchPolicy: "network-only",
+        context: { queryDeduplication: false },
+      }),
     (data) =>
       data.me === null || data.me === undefined
         ? null

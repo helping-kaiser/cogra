@@ -21,6 +21,10 @@
 //
 // NO TYPED CONFIRMATION, NO PASSWORD, NO ARE-YOU-SURE (DeleteAccount.md:13):
 // the friction is the mailed link.
+//
+// AN ACT IS THE ACCOUNT'S THAT PRESSED IT (SignOutConfirm.md:41): it is sent as
+// that account or not at all, its wait and its fault stand under it alone, and
+// its answer moves the page only while it is the one signed in.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,6 +38,7 @@ import { SWEEP_HINT, SWEEP_LABEL } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import type { BackupManager } from "@/lib/identity/backup";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -116,16 +121,16 @@ export function DeleteAccountView({
   backup?: BackupManager;
 } = {}) {
   const client = useApolloClient();
-  const guard = useAuthGuard();
+  const pressed = useActPress();
   const router = useRouter();
   const status = useAccountDeletion();
-  const account = useActiveAccountId();
   const refresh = status.refresh;
   const facts = useAccountFacts(store);
 
   const [sweep, setSweep] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [fault, setFault] = useState<string | null>(null);
+  const [waiting, setWaiting] = useOwnFailure<true>();
+  const [fault, setFault] = useOwnFailure<string>();
+  const busy = waiting !== null;
   const slow = useSlowAnswer(busy);
 
   // The screen reads what stands now: the path can change under an open
@@ -144,11 +149,14 @@ export function DeleteAccountView({
 
   const onSend = async () => {
     if (busy) return;
-    setBusy(true);
-    setFault(null);
-    const outcome = await guard.run(() => requestAccountDeletion(client, sweep));
-    setBusy(false);
+    const press = pressed();
+    if (press === null) return;
+    setWaiting(press.by, true);
+    setFault(press.by, null);
+    const outcome = await press.run(() => requestAccountDeletion(client, sweep));
+    setWaiting(press.by, null);
     if (outcome.kind === "success") {
+      if (!press.mine()) return;
       // A request raced into a confirmed grace answers that deletion and
       // changes nothing; its page is the grace page.
       if (outcome.value !== null) {
@@ -160,23 +168,25 @@ export function DeleteAccountView({
       return;
     }
     // The choice stays as it was, and the commit is the retry (DeleteAccount.md:21).
-    setFault(faultOf(outcome));
-    if (outcome.kind === "refused") void refresh();
+    setFault(press.by, faultOf(outcome));
+    if (outcome.kind === "refused" && press.mine()) void refresh();
   };
 
   const onDelete = async () => {
     if (busy) return;
-    setBusy(true);
-    setFault(null);
-    const outcome = await guard.run(() => deleteApplicantAccount(client));
-    setBusy(false);
+    const press = pressed();
+    if (press === null) return;
+    setWaiting(press.by, true);
+    setFault(press.by, null);
+    const outcome = await press.run(() => deleteApplicantAccount(client));
+    setWaiting(press.by, null);
     if (outcome.kind === "success") {
-      // The account this press was drawn under, not the one signed in by now.
-      status.leaveDeleted(account);
+      // The account this was pressed and sent as, not the one signed in by now.
+      status.leaveDeleted(press.by);
       return;
     }
-    setFault(faultOf(outcome));
-    if (outcome.kind === "refused") void refresh();
+    setFault(press.by, faultOf(outcome));
+    if (outcome.kind === "refused" && press.mine()) void refresh();
   };
 
   return (

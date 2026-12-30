@@ -23,7 +23,7 @@ import { pendingBody } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
 import type { BackupManager } from "@/lib/identity/backup";
 import type { IdentityStore } from "@/lib/identity/store";
-import { useTokenStore } from "@/lib/session/provider";
+import { useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { formFaultLine } from "@/lib/ui/error-messages";
 import { KeyStep } from "@/lib/ui2/key-step";
@@ -43,10 +43,12 @@ export function DeleteAccountPendingView({
 } = {}) {
   const router = useRouter();
   const status = useAccountDeletion();
-  const tokens = useTokenStore();
+  const pressed = useActPress();
   const refresh = status.refresh;
-  const [canceling, setCanceling] = useState(false);
-  const [fault, setFault] = useState<string | null>(null);
+  /** The Cancel's wait and its fault, their presser's alone (SignOutConfirm.md:41). */
+  const [waiting, setWaiting] = useOwnFailure<true>();
+  const [fault, setFault] = useOwnFailure<string>();
+  const canceling = waiting !== null;
   const slow = useSlowAnswer(canceling);
   /** Set once this page's own Cancel landed, so the empty standing it leaves is not read as "nothing to show". */
   const [canceled, setCanceled] = useState(false);
@@ -67,19 +69,20 @@ export function DeleteAccountPendingView({
 
   const onCancel = async () => {
     if (canceling) return;
-    setCanceling(true);
-    setFault(null);
-    const pressedBy = tokens.activeAccountId();
-    const outcome = await status.cancel();
-    setCanceling(false);
-    // The answer is the account's that pressed; whoever is here now is not moved by it.
-    if (tokens.activeAccountId() !== pressedBy) return;
+    const press = pressed();
+    if (press === null) return;
+    setWaiting(press.by, true);
+    setFault(press.by, null);
+    const outcome = await status.cancel(press);
+    setWaiting(press.by, null);
     if (outcome.kind === "success") {
+      // The answer is the account's that pressed; whoever is here now is not moved by it.
+      if (!press.mine()) return;
       setCanceled(true);
       router.push("/settings?done=deletionCanceled");
       return;
     }
-    setFault(formFaultLine(outcome));
+    setFault(press.by, formFaultLine(outcome));
   };
 
   return (

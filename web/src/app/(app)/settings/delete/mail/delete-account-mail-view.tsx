@@ -23,6 +23,7 @@ import { fetchSettingsAccount } from "@/lib/api/settings-api";
 import { DeletionCommit } from "@/lib/deletion/deletion-commit";
 import { mailBody, resentTo } from "@/lib/deletion/deletion-copy";
 import { useAccountDeletion } from "@/lib/deletion/deletion-status";
+import { useActPress, useOwnFailure } from "@/lib/session/act-surface";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { part, type DataNode } from "@/lib/ui/data-node";
 import { formFaultLine } from "@/lib/ui/error-messages";
@@ -39,14 +40,17 @@ const node = (tail: string) => part(NODE, tail);
 export function DeleteAccountMailView() {
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const pressed = useActPress();
   const router = useRouter();
   const status = useAccountDeletion();
   const includeContent = useSearchParams().get("content") === "1";
 
   const [email, setEmail] = useState<string | null>(null);
   const [readFailed, setReadFailed] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [fault, setFault] = useState<string | null>(null);
+  /** The Resend's wait and its fault, their presser's alone (SignOutConfirm.md:41). */
+  const [waiting, setWaiting] = useOwnFailure<true>();
+  const [fault, setFault] = useOwnFailure<string>();
+  const resending = waiting !== null;
   const [snackbar, setSnackbar] = useState<string | null>(null);
   const slow = useSlowAnswer(resending);
   const dismiss = useCallback(() => setSnackbar(null), []);
@@ -60,11 +64,14 @@ export function DeleteAccountMailView() {
 
   const onResend = async () => {
     if (resending) return;
-    setResending(true);
-    setFault(null);
-    const outcome = await guard.run(() => requestAccountDeletion(client, includeContent));
-    setResending(false);
+    const press = pressed();
+    if (press === null) return;
+    setWaiting(press.by, true);
+    setFault(press.by, null);
+    const outcome = await press.run(() => requestAccountDeletion(client, includeContent));
+    setWaiting(press.by, null);
     if (outcome.kind === "success") {
+      if (!press.mine()) return;
       if (outcome.value !== null) {
         // Confirmed meanwhile: the request changed nothing, and the grace page is where it stands.
         status.setDeletion(outcome.value);
@@ -77,12 +84,12 @@ export function DeleteAccountMailView() {
     }
     // The spent rate limit's line stands above the Resend, which stays (DeleteAccountMail.md:15).
     if (hasCode(outcome, "RATE_LIMITED")) {
-      setFault(NOT_A_RETRY_LIMIT_LINE);
+      setFault(press.by, NOT_A_RETRY_LIMIT_LINE);
       return;
     }
     // Offline and INTERNAL each stand their line above Resend the link, which
     // stays the retry; never a snackbar (DeleteAccountMail.md:17, :27).
-    setFault(formFaultLine(outcome));
+    setFault(press.by, formFaultLine(outcome));
   };
 
   return (

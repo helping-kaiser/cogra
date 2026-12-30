@@ -16,7 +16,8 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { failed, type Outcome } from "@/lib/api/outcome";
-import type { AuthGuard } from "./guard";
+import { accountOf } from "./access-expiry";
+import { NoTokenToAskWith, type AuthGuard } from "./guard";
 import { useActiveAccountId, useTokenStore } from "./provider";
 import { useAuthGuard } from "./runtime";
 import type { TokenStore } from "./token-store";
@@ -35,12 +36,28 @@ export type ActPress = {
    * is said or laid where a guest or another account would read it.
    */
   mine(): boolean;
-  /** `guard.run`, sending only while no other account is signed in, its replay included. */
+  /**
+   * `guard.run`, sending only while no other account is signed in and with no
+   * other account's token, its replay included. Where the presser's session
+   * stands and two refreshes bring it no token, nothing is sent. It always
+   * answers: a throw anywhere inside is a press that did not go through.
+   */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
 
+/**
+ * Whether the token in hand is another account's than `account`: a switch this
+ * tab has not heard yet can leave one beside a session it does not belong to.
+ * One that does not say whose it is passes.
+ */
+export function holdsAnothersToken(store: Pick<TokenStore, "accessToken">, account: string | null): boolean {
+  const token = store.accessToken();
+  const named = token === null ? null : accountOf(token);
+  return named !== null && named !== account;
+}
+
 export function pressAs(
-  store: Pick<TokenStore, "activeAccountId">,
+  store: Pick<TokenStore, "activeAccountId" | "accessToken">,
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
@@ -48,17 +65,38 @@ export function pressAs(
     const now = store.activeAccountId();
     return now === null || now === by;
   };
+  const mine = () => by !== null && store.activeAccountId() === by;
+  /** The presser's session stands and its token could not be had. */
+  const wanting = () => mine() && store.accessToken() === null;
+  /** Why the act may not leave with the token in hand; null where it may. */
+  const barred = (): Error | null => {
+    if (!still()) return new Error("the account changed before the act was sent");
+    if (wanting()) return new NoTokenToAskWith();
+    return by !== null && holdsAnothersToken(store, by) ? new Error("the token in hand is another account's") : null;
+  };
   return {
     by,
     still,
-    mine: () => by !== null && store.activeAccountId() === by,
-    run: (send) =>
-      guard.run(async () => {
-        // The session settles first, so no refresh stands between the check
-        // and the request reading its token.
-        await guard.prime();
-        return still() ? send() : failed(new Error("the account changed before the act was sent"));
-      }),
+    mine,
+    run: async (send) => {
+      try {
+        return await guard.run(async () => {
+          // The session settles here, before the check: the request chain
+          // refreshes again where it finds no token (`SessionGate.ready`), and
+          // takes whichever account's session is stored by then. A first refresh
+          // without an answer is asked once more, so a network back a moment
+          // later still takes the act.
+          await guard.prime();
+          if (wanting()) await guard.prime();
+          const bar = barred();
+          return bar === null ? send() : failed(bar);
+        });
+      } catch (cause) {
+        // A browser that refuses a refresh its lock, the one ahead of the
+        // sending or the one the guard's replay costs (`guard.ts`).
+        return failed(cause);
+      }
+    },
   };
 }
 

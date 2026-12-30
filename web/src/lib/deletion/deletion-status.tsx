@@ -34,7 +34,17 @@
 // deadline for any other reason lands here too.
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import {
@@ -43,7 +53,8 @@ import {
   type AccountDeletion,
   type DeletionStanding,
 } from "@/lib/api/deletion-api";
-import { unauthenticated, type Outcome } from "@/lib/api/outcome";
+import { failed, unauthenticated, type Outcome } from "@/lib/api/outcome";
+import { holdsAnothersToken, pressAs, useActPress, type ActPress } from "@/lib/session/act-surface";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import type { DataNode } from "@/lib/ui/data-node";
@@ -71,19 +82,91 @@ export type AccountDeletionStatus = {
   refresh(): Promise<Outcome<DeletionStanding>>;
   /** Takes a deletion a mutation answered, without another read. */
   setDeletion(deletion: AccountDeletion | null): void;
-  /** Calls the deletion off; on success the band and the row clear everywhere. */
-  cancel(): Promise<Outcome<true>>;
+  /** Calls the presser's deletion off; on success the band and the row clear everywhere. */
+  cancel(press: ActPress): Promise<Outcome<true>>;
+  /** Where each account's Cancel on the band stands. */
+  readonly bandCancels: BandCancels;
   /** Says one line in the shell's snackbar, over whatever surface stands. */
   announce(message: string): void;
   /**
    * The applicant's account is gone: end the session, land on the bare view,
    * and leave this browser as the don't-remember switch says. `pressedBy` is
-   * the account the deletion was pressed under.
+   * the account the deletion was pressed under and sent as. While another one
+   * is signed in, nothing ends and nothing is said (SignOutConfirm.md:41).
    */
   leaveDeleted(pressedBy: string | null): void;
   /** True from `leaveDeleted` until the bare view is reached. */
   readonly leaving: boolean;
 };
+
+/**
+ * `retrying` is waiting too, its last fault still standing until the answer is
+ * in (FeedDeleting.md:25). `moot` is waiting on a deletion that is gone: it
+ * ends without a fault, which would stand on a later deletion nobody canceled.
+ */
+type BandCancel = "waiting" | "failed" | "retrying" | "moot";
+
+const isOut = (stands: BandCancel | null) => stands !== null && stands !== "failed";
+
+/**
+ * THE BAND'S CANCEL, ONE FOR EACH ACCOUNT (SignOutConfirm.md:41): its wait and
+ * its fault show under the account that pressed alone, and are there again when
+ * that one returns, though the band stood down meanwhile. The provider keeps
+ * them, and only a band renders on them, never the provider: it would find an
+ * account this tab has not heard of yet in the store (`setDeletion`).
+ */
+type BandCancels = {
+  subscribe(listener: () => void): () => void;
+  of(account: string | null): BandCancel | null;
+  set(account: string | null, stands: BandCancel | null): void;
+  /** The deletion that Cancel was about no longer stands. */
+  forgetFault(account: string | null): void;
+};
+
+function createBandCancels(): BandCancels {
+  const cancels = new Map<string | null, BandCancel>();
+  const listeners = new Set<() => void>();
+  const of = (account: string | null) => cancels.get(account) ?? null;
+  const set = (account: string | null, stands: BandCancel | null) => {
+    if (stands === null) cancels.delete(account);
+    else cancels.set(account, stands);
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    of,
+    set,
+    forgetFault(account) {
+      const stands = of(account);
+      if (stands !== null) set(account, isOut(stands) ? "moot" : null);
+    },
+  };
+}
+
+/**
+ * THE DELETIONS CALLED OFF WHILE ANOTHER ACCOUNT WAS SIGNED IN, by their own
+ * account: it finds its deletion gone when it returns, whether or not a read
+ * answers then (SignOutConfirm.md:41). Kept beside React's state, so keeping
+ * one renders nothing; the provider asks as the session changes. What is taken
+ * for the account afterwards replaces it.
+ */
+type CalledOff = {
+  holds(account: string | null): boolean;
+  keep(account: string | null): void;
+  drop(account: string | null): void;
+};
+
+function createCalledOff(): CalledOff {
+  const accounts = new Set<string | null>();
+  return {
+    holds: (account) => accounts.has(account),
+    keep: (account) => void accounts.add(account),
+    drop: (account) => void accounts.delete(account),
+  };
+}
 
 const StatusContext = createContext<AccountDeletionStatus | null>(null);
 
@@ -101,38 +184,77 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
 
   const [read, setRead] = useState<Read | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [message, setMessage] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** The snackbar's line, and the account it was said to; null where nobody was signed in. */
+  const [message, setMessage] = useState<{ readonly line: string; readonly saidTo: string | null } | null>(null);
+  /** The account on its way out, null while none is. */
+  const [leaver, setLeaver] = useState<{ readonly account: string | null } | null>(null);
+  const leaving = leaver !== null;
+  const [bandCancels] = useState(createBandCancels);
+  const [calledOff] = useState(createCalledOff);
   /** The latest write wins: a read that left before a mutation answered must not undo it. */
   const generation = useRef(0);
+  /** The account the latest read is for. */
+  const latestFor = useRef<string | null>(null);
 
   // Another account's answer is never this one's: the standing is keyed by
   // the account it was read for, and reads null for anyone else.
-  const standing = phase === "signedIn" && read !== null && read.account === account ? read.standing : null;
+  const answered = phase === "signedIn" && read !== null && read.account === account ? read.standing : null;
+  const off = useSyncExternalStore(
+    tokens.subscribe,
+    () => calledOff.holds(account),
+    () => false,
+  );
+  const standing = useMemo(
+    () => (off && answered !== null ? { ...answered, deletion: null } : answered),
+    [off, answered],
+  );
+  // Drawn before this tab has heard of the account it is drawn for: the token
+  // in hand is still the last one's, and goes as the switch is heard.
+  const unheard = useSyncExternalStore(
+    tokens.subscribe,
+    () => holdsAnothersToken(tokens, account),
+    () => false,
+  );
 
   const refresh = useCallback(async (): Promise<Outcome<DeletionStanding>> => {
     // A signed-out reader has no account to ask about (a mail link opened
     // without a session); nothing goes out.
     if (phase !== "signedIn") return unauthenticated();
+    // Kept from before a switch, it would undo the read of the account there now.
+    const stored = tokens.activeAccountId();
+    if (stored !== null && stored !== account) return failed(new Error("the account changed before the read was sent"));
     const asked = ++generation.current;
     const reading = account;
-    const outcome = await guard.run(() => fetchDeletionStanding(client));
+    latestFor.current = reading;
+    // Asked with another account's token it would be that one's standing.
+    const outcome = await guard.run(async () =>
+      holdsAnothersToken(tokens, reading)
+        ? failed(new Error("the token in hand is another account's"))
+        : fetchDeletionStanding(client),
+    );
     if (outcome.kind === "success" && asked === generation.current) {
+      calledOff.drop(reading);
+      if (outcome.value.deletion === null) bandCancels.forgetFault(reading);
       setRead({ account: reading, standing: outcome.value });
       setNow(Date.now());
     }
     return outcome;
-  }, [phase, account, client, guard]);
+  }, [phase, account, tokens, client, guard, bandCancels, calledOff]);
 
   useEffect(() => {
     if (phase !== "signedIn") return;
+    // The switch is heard here, since its event may never come; then it is read.
+    if (unheard) {
+      tokens.hearSwitch();
+      return;
+    }
     void refresh();
     const onVisible = () => {
       if (document.visibilityState !== "hidden") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [phase, refresh]);
+  }, [phase, unheard, tokens, refresh]);
 
   const standingDeletion = standing?.deletion ?? null;
   useEffect(() => {
@@ -168,14 +290,29 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   if (phase === "signedOut" && seenDeadline !== null) {
     setSeenDeadline(null);
     if (now >= seenDeadline) {
-      setLeaving(true);
-      setMessage(DELETED);
+      setLeaver({ account });
+      setMessage({ line: DELETED, saidTo: account });
     }
   }
 
   const setDeletion = useCallback(
     (deletion: AccountDeletion | null) => {
-      generation.current += 1;
+      // Under another account nothing of this answer shows, not even by a
+      // render: before this tab has heard of that one, a render would find it
+      // in the store. A deletion called off is kept for its own account's
+      // return, and a read of that account still out must not undo it; the
+      // other account's read goes on.
+      const stored = tokens.activeAccountId();
+      if (stored !== null && stored !== account) {
+        if (deletion !== null) return;
+        calledOff.keep(account);
+        bandCancels.forgetFault(account);
+        if (latestFor.current === account) generation.current += 1;
+        return;
+      }
+      if (stored === account) generation.current += 1;
+      calledOff.drop(account);
+      if (deletion === null) bandCancels.forgetFault(account);
       setRead((current) =>
         current === null || current.account !== account
           ? current
@@ -183,63 +320,75 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
       );
       setNow(Date.now());
     },
-    [account],
+    [account, tokens, bandCancels, calledOff],
   );
 
-  const cancel = useCallback(async () => {
-    const outcome = await guard.run(() => cancelAccountDeletion(client));
-    if (outcome.kind === "success") setDeletion(null);
-    return outcome;
-  }, [client, guard, setDeletion]);
+  const cancel = useCallback(
+    async (press: ActPress) => {
+      const outcome = await press.run(() => cancelAccountDeletion(client));
+      if (outcome.kind === "success") setDeletion(null);
+      return outcome;
+    },
+    [client, setDeletion],
+  );
 
-  const announce = useCallback((line: string) => setMessage(line), []);
+  const announce = useCallback(
+    (line: string) => setMessage({ line, saidTo: tokens.activeAccountId() }),
+    [tokens],
+  );
   const dismiss = useCallback(() => setMessage(null), []);
 
   const leaveDeleted = useCallback((pressedBy: string | null) => {
-    setLeaving(true);
-    setMessage(DELETED);
+    // The deletion was sent as its presser or not at all (`press.run`). Another
+    // account signed in by now keeps its session and hears nothing of it.
+    const account = tokens.activeAccountId();
+    if (account !== null && account !== pressedBy) return;
+    setLeaver({ account: pressedBy });
+    setMessage({ line: DELETED, saidTo: pressedBy });
     // THE SESSION ENDS AS ONE ENDED ELSEWHERE ENDS (the phone app's
     // `endLocalSession.end()`): the server ended every session with the account,
     // so this browser ends its own the same way, the tokens going inside it.
     // Then a "don't remember" account's things go from this browser, and a
     // remembered one's stay (DeleteAccount.md:33, :37; `device-removal.ts`).
-    const account = tokens.activeAccountId();
     if (account === null) {
       tokens.clear();
       return;
     }
-    const end = () => deviceLock.endLocalSession(account, () => tokens.clear()).catch(() => tokens.clear());
-    // Another tab changed the account while the answer was out: which one the
-    // server deleted is no longer certain here, so nothing is removed.
-    if (pressedBy !== account) {
-      void end();
-      return;
-    }
+    // Asked again as it clears: the ending waits, and another tab can sign
+    // another account in meanwhile.
+    const { still } = pressAs(tokens, guard, pressedBy);
+    const clear = () => {
+      if (still()) tokens.clear();
+    };
     void (async () => {
       // A switch that cannot be read removes nothing.
       const remove = await removalFor(account).catch(() => null);
-      await end();
+      await deviceLock.endLocalSession(account, clear).catch(clear);
       await remove?.();
     })().catch(() => undefined);
-  }, [tokens, deviceLock]);
+  }, [tokens, guard, deviceLock]);
 
   // Signed out by the deletion, the reader goes to the bare view; once there,
   // the gate may answer a later sign-out the ordinary way again (adjusted
   // during render, React's "adjusting state when a prop changes").
-  if (leaving && phase === "signedOut" && pathname === BARE_VIEW) setLeaving(false);
+  if (leaving && phase === "signedOut" && pathname === BARE_VIEW) setLeaver(null);
+  // Another account signed in on the way: it is not leaving.
+  if (leaver !== null && phase === "signedIn" && account !== leaver.account) setLeaver(null);
+  // Nor is a line said to one account another's: it goes, and is not said again (SignOutConfirm.md:41).
+  if (message !== null && account !== null && account !== message.saidTo) setMessage(null);
   useEffect(() => {
     if (leaving && phase === "signedOut") router.replace(BARE_VIEW);
   }, [leaving, phase, router]);
 
   const value = useMemo<AccountDeletionStatus>(
-    () => ({ standing, now, refresh, setDeletion, cancel, announce, leaveDeleted, leaving }),
-    [standing, now, refresh, setDeletion, cancel, announce, leaveDeleted, leaving],
+    () => ({ standing, now, refresh, setDeletion, cancel, bandCancels, announce, leaveDeleted, leaving }),
+    [standing, now, refresh, setDeletion, cancel, bandCancels, announce, leaveDeleted, leaving],
   );
 
   return (
     <StatusContext.Provider value={value}>
       {children}
-      <Snackbar testId="deletion-snackbar" message={message} onDismiss={dismiss} />
+      <Snackbar testId="deletion-snackbar" message={message?.line ?? null} onDismiss={dismiss} />
     </StatusContext.Provider>
   );
 }
@@ -290,11 +439,7 @@ export function DeletionBandSlot({ node, bleed = false }: { node?: DataNode; ble
   return <StandingBand status={status} deletion={deletion} node={node} bleed={bleed} />;
 }
 
-/**
- * The band while it stands. Its Cancel's own state goes with it: an account's
- * standing is null for any other until that one's is read, so the next
- * account's band never opens on this one's failed Cancel.
- */
+/** The band while it stands, with its own account's Cancel. */
 function StandingBand({
   status,
   deletion,
@@ -306,31 +451,31 @@ function StandingBand({
   node?: DataNode;
   bleed: boolean;
 }) {
-  const tokens = useTokenStore();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const pressed = useActPress();
+  const account = useActiveAccountId();
+  const { bandCancels } = status;
+  const read = () => bandCancels.of(account);
+  const stands = useSyncExternalStore(bandCancels.subscribe, read, read);
 
   const onCancel = async () => {
-    if (busy) return;
-    setBusy(true);
-    const pressedBy = tokens.activeAccountId();
-    const outcome = await status.cancel();
+    const press = pressed();
+    if (press === null) return;
+    const stood = bandCancels.of(press.by);
+    if (isOut(stood)) return;
+    bandCancels.set(press.by, stood === "failed" ? "retrying" : "waiting");
+    // Settled whatever breaks: a wait left standing would refuse every later press.
+    const outcome = await status.cancel(press).catch(failed);
+    const over = outcome.kind === "success" || bandCancels.of(press.by) === "moot";
+    bandCancels.set(press.by, over ? null : "failed");
     // The answer is the account's that pressed; whoever is here now hears nothing of it.
-    if (tokens.activeAccountId() !== pressedBy) return;
-    setBusy(false);
-    if (outcome.kind === "success") {
-      setFailed(false);
-      status.announce(CANCELED);
-    } else {
-      setFailed(true);
-    }
+    if (outcome.kind === "success" && press.mine()) status.announce(CANCELED);
   };
 
   return (
     <DeletionBand
       line={bandLine(deletion, status.now)}
-      busy={busy}
-      failed={failed}
+      busy={isOut(stands)}
+      failed={stands === "failed" || stands === "retrying"}
       onCancel={() => void onCancel()}
       node={node}
       className={bleed ? "-mx-6" : undefined}
