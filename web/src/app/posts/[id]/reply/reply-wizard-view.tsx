@@ -625,6 +625,9 @@ export function ReplyWizard({
   // one more: a Back press on the composer reaches the thread through the
   // arrow's own leave — asking first when something is written — rather
   // than taking the reader off the page the thread is on.
+  // IT ALSO LETS A WAITING PRESS GO, which the arrow does not
+  // (ReplySealUploading.md, jakob 2026-12-30): only a pop the reader made is
+  // answered here. A request already out waits no longer, and goes on.
   // A picker belongs to the seal that opened it; a step back leaves it unshown.
   const pickerOpen = picking !== null && state.step === "seal";
   useStageHistory({
@@ -633,6 +636,7 @@ export function ReplyWizard({
     // the way its own arrow does (the post wizard's rule).
     level: stepIndex(state) + 1 + (pickerOpen ? 1 : 0),
     onBack: () => {
+      letGo();
       if (pickerOpen) setPicking(null);
       else stepBack();
     },
