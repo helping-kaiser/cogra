@@ -170,6 +170,14 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
   const endings = useRef(new Map<string, TakenEnding>());
   const [endingWaits, setEndingWaits] = useState(false);
 
+  // A code screen is up, or its key in the making, from the press of `Show my
+  // code`: read synchronously, since a kept ending may be half given by then.
+  const codeScreen = useRef(false);
+  // What a kept ending waits for: a tab out of sight, since a snackbar leaves
+  // by itself, and a code screen, which never comes back to this page and whose
+  // own ending says that its code is void (RecoveryCode.md:37).
+  const mustWait = () => codeScreen.current || !isPageVisible();
+
   const keepEnding = (by: string | null, kind: TakenEnding["kind"]) => {
     if (by === null) return;
     const kept = endings.current.get(by);
@@ -217,6 +225,9 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     // while another press is out, that one gives it as it ends.
     if (ending.given) return true;
     if (store.activeAccountId() !== by || (pressing.current !== null && pressing.current !== own)) return false;
+    // With no press to give it, what stood in its way before the reads may have
+    // come since.
+    if (own === null && mustWait()) return false;
     ending.given = true;
     setEndingWaits([...endings.current.values()].some(({ given }) => !given));
     setDeclineLine(null);
@@ -234,11 +245,9 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     return true;
   };
 
-  // The ending kept for the account signed in, with no press to give it. A tab
-  // out of sight waits, since a snackbar leaves by itself; so does a code
-  // screen, whose own ending says that its code is void (RecoveryCode.md:37).
+  // The ending kept for the account signed in, with no press to give it.
   const giveKept = () => {
-    if (pressing.current !== null || prepared !== null || !isPageVisible()) return;
+    if (pressing.current !== null || mustWait()) return;
     void giveEnding(store.activeAccountId(), null);
   };
   const onReturn = useEffectEvent(giveKept);
@@ -285,10 +294,19 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     if (press === null) return;
     setAskingReady(false);
     setInProgress(true);
+    codeScreen.current = true;
+    const noCodeScreen = () => {
+      codeScreen.current = false;
+      giveKept();
+    };
     const held = ceremonyOf(press);
-    const key = await held.ceremony.prepareBackedKey();
+    const key = await held.ceremony.prepareBackedKey().catch((cause: unknown) => {
+      noCodeScreen();
+      throw cause;
+    });
     setInProgress(false);
     if (press.mine()) setPrepared({ key, press, held });
+    else noCodeScreen();
   };
 
   // `I accept the risk` (KeyDecline.md:13-21): the dialog stays up until the
