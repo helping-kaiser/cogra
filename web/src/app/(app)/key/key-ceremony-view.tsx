@@ -267,12 +267,13 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     };
   }, [endingWaits]);
 
-  // Already attached and not mid-ceremony: nothing to do here, but for an
-  // ending this account is still owed, which leaves the page itself.
+  // Already attached and not mid-ceremony: nothing to do here, but for a kept
+  // ending, which leaves the page itself. The report does not name its account:
+  // while anyone's ending waits the page stays, or that ending goes with it.
   const attached = progress?.kind === "awaitingApproval" && progress.keyAttached;
   const onAttached = useEffectEvent(() => {
-    const by = store.activeAccountId();
-    if (by !== null && endings.current.has(by)) giveKept();
+    const active = store.activeAccountId();
+    if ([...endings.current].some(([by, { given }]) => !given || by === active)) giveKept();
     else router.replace("/");
   });
   useEffect(() => {
