@@ -24,8 +24,12 @@ WHEN tap chats.bottomBar.feedSlot -> the feed opens
 
 WHEN tap chats.bottomBar.searchSlot -> Explore opens
 
-WHEN tap chats.bottomBar.composeSlot -> a new post's pick stage opens
+WHEN tap chats.bottomBar.composeSlot GIVEN the reader is a member, their key on this device or elsewhere -> a new post's pick stage opens
 
 WHEN tap chats.bottomBar.walletSlot -> the wallet's coming-soon door opens
 
 WHEN tap chats.bottomBar.profileSlot -> the reader's own profile opens
+
+WHEN tap chats.bottomBar.composeSlot GIVEN the reader is an applicant or a turned-down applicant -> the snackbar reads You can post once you're in. AND NEVER the wizard opens (jakob 2026-11-13, N1)
+
+ALWAYS chats.bottomBar.composeSlot wears the locked look, visibly inactive at the disabled opacity and still tappable, GIVEN the reader is an applicant or a turned-down applicant (jakob 2026-11-13, N1)

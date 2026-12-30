@@ -23,3 +23,7 @@ WHEN tap wallet.bottomBar.walletSlot GIVEN the page is at its top -> NEVER anyth
 WHEN press Android's system Back on the wallet's coming-soon page -> Feed's root opens for the reader's state AND NEVER the app leaves from the Wallet tab
 
 WHEN press the browser's back on the wallet's coming-soon page -> the browser's own history decides where it goes
+
+WHEN tap wallet.bottomBar.composeSlot GIVEN the reader is an applicant or a turned-down applicant -> the snackbar reads You can post once you're in. AND NEVER the wizard opens (jakob 2026-11-13, N1)
+
+ALWAYS wallet.bottomBar.composeSlot wears the locked look, visibly inactive at the disabled opacity and still tappable, GIVEN the reader is an applicant or a turned-down applicant (jakob 2026-11-13, N1)
