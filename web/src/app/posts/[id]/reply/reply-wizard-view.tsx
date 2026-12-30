@@ -544,8 +544,11 @@ export function ReplyWizard({
 
   /** Counts the covers chosen, so a picture read after a later choice is dropped. */
   const coverChoice = useRef(0);
+  /** The clip whose chosen cover picture is still being read, before it joins. */
+  const [coverReadFor, setCoverReadFor] = useState<string | null>(null);
   const chooseCover = (file: Blob, frame: number) => {
     coverChoice.current += 1;
+    setCoverReadFor(null);
     if (video === undefined) return;
     // A new face is a new upload: the old one may already be on the server, and
     // it is attached to nothing, so the sweeper takes it. The clip goes up
@@ -565,6 +568,7 @@ export function ReplyWizard({
   };
   const pickCover = async (file: File) => {
     const mine = (coverChoice.current += 1);
+    setCoverReadFor(video?.id ?? null);
     const held = await holdBytes(file);
     if (coverChoice.current === mine) chooseCover(held ?? file, COVER_FROM_PICTURE);
   };
@@ -684,7 +688,13 @@ export function ReplyWizard({
 
   // ---- signing -------------------------------------------------------------
 
-  const uploads = sealUploads(state);
+  const joined = sealUploads(state);
+  // A COVER STILL BEING READ HAS NOT LANDED: the clip counts as one thing, its
+  // face included, so a press waits for the read and then for the upload.
+  const uploads =
+    joined.failed === 0 && video !== undefined && coverReadFor === video.id
+      ? { ...joined, pending: 1, done: 0 }
+      : joined;
 
   /**
    * A press begins; null where another account is active, and nothing happens.
