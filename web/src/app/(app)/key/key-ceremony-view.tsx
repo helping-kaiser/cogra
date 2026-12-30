@@ -197,7 +197,9 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     if (!mine() || slot === false || (slot === null && held.kept())) return false;
     const answer = await askBackedUp();
     if (answer !== null) {
-      if (mine()) ending.deniedBackup = !answer;
+      // A no is about this key only where the slot could be read: another
+      // read may find it backed up since. A yes takes back any earlier no.
+      if (mine() && (answer || slot === true)) ending.deniedBackup = !answer;
       return answer;
     }
     if (ending.deniedBackup) return false;
