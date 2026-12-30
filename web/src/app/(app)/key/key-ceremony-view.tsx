@@ -305,6 +305,7 @@ export function KeyCeremonyView({ from = null }: { from?: string | null }) {
     const held = ceremonyOf(press);
     const key = await held.ceremony.prepareBackedKey().catch((cause: unknown) => {
       noCodeScreen();
+      setInProgress(false);
       throw cause;
     });
     setInProgress(false);
