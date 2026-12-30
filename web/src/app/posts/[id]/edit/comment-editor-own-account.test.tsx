@@ -7,20 +7,20 @@
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type { CommentView } from "@/lib/api/content-api";
 import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
-import { switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
-import { citable, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
+import { citable, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
 // The device's upload digest, pinned so the server can echo it (test/media-echo.ts).
@@ -32,6 +32,8 @@ vi.mock("@/lib/api/media-api", async (importOriginal) => ({
 const A = "acct-a";
 const B = "acct-b";
 const PLAIN = "That didn't send. Try again.";
+const NOT_THROUGH = "That didn't go through. Try again.";
+const NO_WORD = "Can't reach the server — this may or may not have gone through.";
 const SETTLING = "Your last change is still settling.";
 
 const accountOf = (request: Request) =>
@@ -209,30 +211,32 @@ function openEdit({
   signer = {},
   target = comment(),
   identity = fakeIdentityStore({ keyOnDevice: true }),
+  onSigned = vi.fn<() => void>(),
 }: {
   signer?: Partial<WriteSigner>;
   target?: CommentView;
   identity?: IdentityStore;
+  onSigned?: Mock<() => void>;
 } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
-  const onSigned = vi.fn();
+  const onLeave = vi.fn();
   const writeSigner = fakeWriteSigner(signer);
-  renderWithProviders(
+  const { unmount } = renderWithProviders(
     <CommentEditor
       store={identity}
       comment={target}
       parentId={null}
       postId="p1"
       targetLabel="The long way home"
-      onLeave={vi.fn()}
+      onLeave={onLeave}
       onSigned={onSigned}
       onRemoved={vi.fn()}
       settlingPollMs={20}
     />,
     { store, writeSigner },
   );
-  return { onSigned, signer: writeSigner };
+  return { onSigned, onLeave, signer: writeSigner, unmount };
 }
 
 const commit = () => screen.getByTestId("commentEdit.sign");
@@ -261,6 +265,13 @@ const CLAIMS = [
   ["citation", addCitation, "PrepareReference"],
 ] as const;
 
+async function newWords() {
+  fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "The far headland." } });
+}
+
+const leave = () => fireEvent.click(screen.getByTestId("commentEdit.header.leave"));
+const discardAsked = () => screen.getByTestId("comment-edit-discard-confirm").hasAttribute("open");
+
 async function pickPicture() {
   const input = await screen.findByTestId("comment-edit-media-input");
   const file = new File([new Uint8Array([1, 2, 3])], "a.jpg", { type: "image/jpeg" });
@@ -274,6 +285,11 @@ describe.each(CLAIMS)("an edit that changes only a %s", (_what, change, prepare)
     const { signer, onSigned } = openEdit();
     await change();
     await pressSign();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await settle();
+    // Nothing of A's press is said while B is active, and it is there again for A.
+    expect(screen.queryByText(PLAIN)).toBeNull();
+    switchInAnotherTab(A);
     expect(await screen.findByText(PLAIN)).toBeInTheDocument();
     expect(asked).toEqual([`${prepare} ${A}`]);
     expect(signer.sign).not.toHaveBeenCalled();
@@ -285,6 +301,10 @@ describe.each(CLAIMS)("an edit that changes only a %s", (_what, change, prepare)
     const { signer, onSigned } = openEdit();
     await change();
     await pressSign();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await settle();
+    expect(screen.queryAllByText(PLAIN)).toHaveLength(moves === awayAndBack ? 1 : 0);
+    switchInAnotherTab(A);
     expect(await screen.findByText(PLAIN)).toBeInTheDocument();
     expect(asked).toEqual([`${prepare} ${A}`]);
     expect(signer.sign).not.toHaveBeenCalled();
@@ -419,14 +439,109 @@ describe("a signing answered under another account", () => {
       // Never busy for good: the commit rests.
       expect(commit()).toHaveTextContent("Sign the edit");
       expect(commit()).toBeEnabled();
+      // Its own account back, the edit ends as signed with no press.
       switchInAnotherTab(A);
-      await pressSign();
       await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
-      expect(signer.signAgain).toHaveBeenCalledTimes(1);
+      // Once: no later change, return or press gives it again.
+      awayAndBack();
+      fireEvent.focus(window);
+      await pressSign();
+      await settle();
+      expect(onSigned).toHaveBeenCalledTimes(1);
+      expect(signer.signAgain).not.toHaveBeenCalled();
       expect(signer.sign).toHaveBeenCalledTimes(1);
       expect(asked).toEqual([`PrepareTag ${A}`]);
     },
   );
+
+  /** An edit of one tag, taken while B was active; nothing of it is given yet. */
+  async function takenUnderB(over: Parameters<typeof openEdit>[0] = {}) {
+    const asked = prepares();
+    const signer = answeredOver(() => switchInAnotherTab(B), done);
+    const identity = fakeIdentityStore({ keyOnDevice: true });
+    const cleared = vi.spyOn(identity, "clearHandshake");
+    const edit = openEdit({ signer, identity, ...over });
+    await addTag();
+    await pressSign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(edit.onSigned).not.toHaveBeenCalled();
+    const nothingMore = () => {
+      expect(signer.signAgain).not.toHaveBeenCalled();
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+      expect(cleared).not.toHaveBeenCalled();
+      expect(asked).toEqual([`PrepareTag ${A}`]);
+    };
+    return { ...edit, nothingMore };
+  }
+
+  it.each([
+    ["visibilitychange", () => fireEvent(document, new Event("visibilitychange"))],
+    ["focus", () => fireEvent.focus(window)],
+    ["pageshow", () => fireEvent(window, new Event("pageshow"))],
+  ] as const)("taken_ends_as_signed_at_a_return_seen_only_by_%s", async (_word, comesBack) => {
+    const { onSigned, nothingMore } = await takenUnderB();
+    writeFromAnotherTab(A);
+    comesBack();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    nothingMore();
+  });
+
+  it.each([
+    ["the_x", leave],
+    ["a_press", () => fireEvent.click(commit())],
+  ] as const)("taken_ends_as_signed_at_%s_where_no_word_of_the_return_came", async (_what, acts) => {
+    const { onSigned, onLeave, nothingMore } = await takenUnderB();
+    writeFromAnotherTab(A);
+    acts();
+    await settle();
+    expect(onSigned).toHaveBeenCalledTimes(1);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(discardAsked()).toBe(false);
+    nothingMore();
+  });
+
+  it("taken_the_x_does_nothing_while_the_other_account_is_active", async () => {
+    const { onSigned, onLeave, nothingMore } = await takenUnderB();
+    leave();
+    await settle();
+    expect(discardAsked()).toBe(false);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+    nothingMore();
+  });
+
+  it("taken_the_x_leaves_with_no_question_where_nobody_is_signed_in", async () => {
+    const { onSigned, onLeave, nothingMore } = await takenUnderB();
+    signOutInAnotherTab();
+    leave();
+    await settle();
+    expect(discardAsked()).toBe(false);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
+    nothingMore();
+  });
+
+  it("taken_a_close_that_throws_reads_no_word_back_and_never_a_free_edit", async () => {
+    const onSigned = vi.fn((): void => {
+      throw new Error("the host broke");
+    });
+    await takenUnderB({ onSigned });
+    switchInAnotherTab(A);
+    expect(await screen.findByText(NO_WORD)).toBeInTheDocument();
+    expect(onSigned).toHaveBeenCalledTimes(1);
+  });
+
+  // A control: green before the ending was remembered too.
+  it("taken_gives_nothing_once_the_edit_is_gone", async () => {
+    const { onSigned, unmount, nothingMore } = await takenUnderB();
+    unmount();
+    switchInAnotherTab(A);
+    fireEvent.focus(window);
+    await settle();
+    expect(onSigned).not.toHaveBeenCalled();
+    nothingMore();
+  });
 
   it("taken_and_then_changed_closes_as_taken_and_prepares_nothing_more", async () => {
     server.use(stagedWriteState("RELAYING"));
@@ -438,10 +553,12 @@ describe("a signing answered under another account", () => {
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
     await settle();
     expect(onSigned).not.toHaveBeenCalled();
-    switchInAnotherTab(A);
+    // No word of the return: the author changes the edit first.
+    writeFromAnotherTab(A);
     await addTag("headlands");
     await pressSign();
-    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(onSigned).toHaveBeenCalledTimes(1);
     expect(signer.signAgain).not.toHaveBeenCalled();
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(asked).toEqual([`PrepareTag ${A}`]);
@@ -456,6 +573,10 @@ describe("a signing answered under another account", () => {
     openEdit({ signer });
     await addTag();
     await pressSign();
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(screen.queryByText(PLAIN)).toBeNull();
+    switchInAnotherTab(A);
     expect(await screen.findByText(PLAIN)).toBeInTheDocument();
     expect(screen.queryByTestId("commentEdit.fault.notice")).toBeNull();
   });
@@ -483,7 +604,162 @@ describe("a signing answered under another account", () => {
   });
 });
 
+describe("what a press answered over a change", () => {
+  const refusedTag = (code: string) => ({
+    writes: [],
+    userErrors: [{ __typename: "UserError", code, field: null, message: "no" }],
+  });
+  const twoWrites = {
+    writes: ["w1", "w2"].map((id) => ({
+      __typename: "PreparedWrite",
+      id,
+      family: "TAG",
+      canonicalProposal: "cHJvcG9zYWw=",
+      gcAfterEpochs: 8,
+    })),
+    userErrors: [],
+  };
+
+  it.each([
+    ["no_answer", null, () => screen.queryByText(PLAIN)],
+    ["a_refusal_on_a_chip", refusedTag("NOT_FOUND"), () => screen.queryByText(/isn't there any more/)],
+    ["a_refusal_of_the_whole_edit", refusedTag("INTERNAL"), () => screen.queryByText(NOT_THROUGH)],
+    ["the_write_rule", refusedTag("WRITE_RULE_FAILED"), () => screen.queryByTestId("comment-edit-write-rule")],
+    ["another_count", twoWrites, () => screen.queryByText(/The count changed while you were editing/)],
+  ] as const)("%s_stands_under_its_own_account_alone", async (_what, answer, said) => {
+    let asks = 0;
+    server.use(
+      gqlLink.mutation("PrepareTag", () => {
+        asks += 1;
+        switchInAnotherTab(B);
+        return answer === null
+          ? HttpResponse.error()
+          : HttpResponse.json({ data: { prepareTag: { __typename: "PreparePayload", ...answer } } });
+      }),
+    );
+    const { signer } = openEdit();
+    await addTag();
+    await pressSign();
+    await waitFor(() => expect(asks).toBe(1));
+    await settle();
+    expect(said()).toBeNull();
+    // Back again with no word of it but the reader's own return.
+    writeFromAnotherTab(A);
+    fireEvent.focus(window);
+    await waitFor(() => expect(said()).toBeInTheDocument());
+    expect(signer.sign).not.toHaveBeenCalled();
+  });
+
+  it("no_word_back_stands_under_its_own_account_alone_and_the_form_stays_locked", async () => {
+    prepares();
+    const sign = vi.fn(async (writes: readonly { id: string }[]): Promise<WriteResult[]> => {
+      switchInAnotherTab(B);
+      return writes.map(({ id }) => ({
+        kind: "refused",
+        id,
+        errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+      }));
+    });
+    openEdit({ signer: { sign } });
+    await addTag();
+    await pressSign();
+    await waitFor(() => expect(sign).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(screen.queryByText(NO_WORD)).toBeNull();
+    expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Close");
+    switchInAnotherTab(A);
+    expect(await screen.findByText(NO_WORD)).toBeInTheDocument();
+  });
+});
+
 describe("what the edit reads on its own", () => {
+  it("a_mark_read_after_a_failed_read_takes_its_fault_line_away", async () => {
+    let fails = true;
+    server.use(
+      gqlLink.query("CommentSelfMark", ({ variables }) => (fails ? HttpResponse.error() : unmarked(variables.id))),
+    );
+    openEdit();
+    expect(await screen.findByTestId("comment-edit-mark-failed")).toBeInTheDocument();
+    fails = false;
+    switchInAnotherTab(B);
+    await settle();
+    switchInAnotherTab(A);
+    await waitFor(() => expect(screen.queryByTestId("comment-edit-mark-failed")).toBeNull());
+    await addTag();
+    await waitFor(() => expect(commit()).toBeEnabled());
+  });
+
+  it("the_kept_pictures_are_asked_after_as_its_own_account_or_not_at_all", async () => {
+    const askedAs: (string | null)[] = [];
+    server.use(
+      gqlLink.query("MediaAttachmentStatus", ({ request, variables }) => {
+        askedAs.push(accountOf(request));
+        if (askedAs.length === 2) switchInAnotherTab(B);
+        return HttpResponse.json({ data: { mediaAttachment: echoedMedia(String(variables.id)) } });
+      }),
+    );
+    const asked = prepares();
+    openEdit({ target: comment({ attachments: ["m1", "m2", "m3"].map((id) => echoedMedia(id)) }) });
+    await newWords();
+    await pressSign();
+    await waitFor(() => expect(askedAs.length).toBeGreaterThan(1));
+    await settle();
+    expect(askedAs).toEqual([A, A]);
+    expect(asked).toEqual([]);
+  });
+
+  it("its_staged_writes_read_over_a_change_let_go_of_no_edit", async () => {
+    // The first signing expired because another edit of the comment was
+    // prepared elsewhere; the read that says so comes over a change.
+    server.use(
+      stagedWriteState("EXPIRED"),
+      gqlLink.query("ViewerStagedWritesPage", () => {
+        switchInAnotherTab(B);
+        server.use(
+          viewerStagedWrites([
+            stagedEdit({ id: "elsewhere", state: "AWAITING_APPROVAL", seq: 5 }),
+            stagedEdit({ id: "w1", state: "EXPIRED", seq: 4 }),
+          ]),
+        );
+        return HttpResponse.json({
+          data: {
+            me: {
+              __typename: "User",
+              id: "u2",
+              stagedWrites: {
+                __typename: "StagedWriteConnection",
+                edges: [],
+                pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        });
+      }),
+    );
+    const asked = prepares();
+    const sign = vi.fn(async (writes: readonly { id: string }[]): Promise<WriteResult[]> =>
+      writes.map(({ id }) => ({ kind: "failed", id, cause: new Error("offline") })),
+    );
+    const signAgain = vi.fn(async (ids: readonly string[]): Promise<WriteResult[]> =>
+      ids.map((id) => ({
+        kind: "refused",
+        id,
+        errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
+      })),
+    );
+    openEdit({ signer: { sign, signAgain } });
+    await newWords();
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await settle(150);
+    switchInAnotherTab(A);
+    fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
+    await settle(150);
+    expect(asked).toEqual([`PrepareCommentEdit ${A}`]);
+    expect(screen.getByTestId("commentEdit.elsewhere")).toBeInTheDocument();
+  });
+
   it("another_accounts_standing_never_lets_a_held_edit_go", async () => {
     const askedAs: (string | null)[] = [];
     server.use(
