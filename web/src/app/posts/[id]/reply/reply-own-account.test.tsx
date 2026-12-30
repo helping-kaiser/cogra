@@ -7,9 +7,12 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
+import { emptyReply, replyReducer, type ReplyAction, type ReplyTarget } from "@/lib/compose/reply-wizard";
 import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
+import { captureFrameZero } from "@/lib/ui2/media/video";
 import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { echoedMedia } from "@/test/media-echo";
@@ -102,14 +105,17 @@ const refusedToken = () =>
   });
 
 /** Answers the prepare, and says as whom each one was asked. */
-function prepares({ before = () => Promise.resolve(), refuse = () => false }: {
+function prepares({ before = () => Promise.resolve(), refuse = () => false, asked = () => {} }: {
   before?: () => Promise<void>;
   refuse?: () => boolean;
+  /** What each one asked for. */
+  asked?: (input: unknown) => void;
 } = {}) {
   const askedAs: (string | null)[] = [];
   server.use(
-    gqlLink.mutation("PrepareComment", async ({ request }) => {
+    gqlLink.mutation("PrepareComment", async ({ request, variables }) => {
       askedAs.push(accountOf(request));
+      asked(variables.input);
       if (refuse()) return refusedToken();
       await before();
       return HttpResponse.json<{ data: Record<string, unknown> }>({
@@ -191,26 +197,30 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const TARGET: ReplyTarget = {
+  id: "p1",
+  kind: "post",
+  label: "The long way home",
+  authorHandle: "ada",
+  authorName: "Ada",
+  avatarUrl: null,
+  snippet: "The light.",
+};
+
 /** The reply as A opens it. */
-function openReply({ signer = {}, identity = fakeIdentityStore({ keyOnDevice: true }), onLeave = vi.fn() }: {
+function openReply({ signer = {}, identity = fakeIdentityStore({ keyOnDevice: true }), onLeave = vi.fn(), postId = null }: {
   signer?: Partial<WriteSigner>;
   identity?: IdentityStore;
   onLeave?: () => void;
+  postId?: string | null;
 } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
   const onSigned = vi.fn();
   renderWithProviders(
     <ReplyWizard
-      target={{
-        id: "p1",
-        kind: "post",
-        label: "The long way home",
-        authorHandle: "ada",
-        authorName: "Ada",
-        avatarUrl: null,
-        snippet: "The light.",
-      }}
+      target={TARGET}
+      postId={postId}
       store={identity}
       onLeave={onLeave}
       onSigned={onSigned}
@@ -590,14 +600,17 @@ describe("the account changes under an upload", () => {
     expect(sentAs).toEqual([A]);
   });
 
-  it("a picture whose upload starts after the change is not sent as the second account's", async () => {
+  it("a picture whose upload starts after the change is not sent as the second account's: it goes up as the first's once that one is back", async () => {
     const sentAs = uploads();
     openReply();
     switchInAnotherTab(B);
     await pick(aPicture());
     await settle(250);
+    expect(screen.getByTestId("reply-add-media")).toHaveTextContent("1 of 4");
     expect(sentAs).toEqual([]);
     expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
+    switchInAnotherTab(A);
+    await waitFor(() => expect(sentAs).toEqual([A]));
   });
 
   it("a clip still being prepared is not stored as the second account's", async () => {
@@ -723,7 +736,11 @@ describe("the account changes while the signing is out", () => {
   it.each(CHANGES.slice(0, 2))(
     "a reply taken meanwhile opens nothing under the second account, and is never prepared twice, a change %s",
     async (_, change) => {
-      const { askedAs, sign, signAgain, onSigned } = await takenUnderB(change);
+      const { askedAs, sign, signAgain, onSigned } = await takenUnderB(change, () => {});
+      press("reply-sign");
+      await settle(250);
+      expect(onSigned).not.toHaveBeenCalled();
+      backUntold();
       press("reply-sign");
       await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
       expect(signAgain).not.toHaveBeenCalled();
@@ -733,7 +750,26 @@ describe("the account changes while the signing is out", () => {
     },
   );
 
+  /** Other words in the reply, from its seal and back to it. */
+  async function changeTheWords() {
+    press("reply-back");
+    fireEvent.change(await screen.findByTestId("reply-words"), { target: { value: "Other words." } });
+    press("reply-next");
+    await screen.findByTestId("reply-seal");
+  }
+
   it("nor is it prepared twice once its words were changed: the first reply is the one that was taken", async () => {
+    const { askedAs, sign, onSigned } = await takenUnderB(() => switchInAnotherTab(B), () => {});
+    await changeTheWords();
+    expect(onSigned).not.toHaveBeenCalled();
+    backUntold();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(sign).toHaveBeenCalledOnce();
+    expect(askedAs).toEqual([A]);
+  });
+
+  it("a signing a change left without its answer is read first once the words were changed, and no second reply is prepared", async () => {
     server.use(
       gqlLink.query("StagedWrite", ({ variables }) =>
         HttpResponse.json({
@@ -752,11 +788,18 @@ describe("the account changes while the signing is out", () => {
         }),
       ),
     );
-    const { askedAs, sign, onSigned } = await takenUnderB(() => switchInAnotherTab(B));
-    press("reply-back");
-    fireEvent.change(await screen.findByTestId("reply-words"), { target: { value: "Other words." } });
-    press("reply-next");
-    await screen.findByTestId("reply-seal");
+    const out = gate();
+    const askedAs = prepares();
+    const sign = vi.fn(async () => (await out.passed, unanswered));
+    const onSigned = openReply({ signer: { sign } });
+    await toSeal();
+    press("reply-sign");
+    await waitFor(() => expect(sign).toHaveBeenCalledOnce());
+    awayAndBack();
+    await out.open();
+    await screen.findByTestId("reply-retry");
+    await changeTheWords();
+    expect(onSigned).not.toHaveBeenCalled();
     press("reply-sign");
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
     expect(sign).toHaveBeenCalledOnce();
@@ -808,5 +851,283 @@ describe("the account changes while the signing is out", () => {
     expect(clearHandshake).not.toHaveBeenCalled();
     expect(askedAs).toEqual([A]);
     expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
+  });
+});
+
+// A CLIP AND ITS COVER GO UP AS ONE RUN, and a run answers for the pair it was
+// started with alone. A run whose clip was removed, or whose cover was chosen
+// anew, says nothing more, and nothing it leaves waits for good.
+describe("a clip, its cover, and the run that carries them", () => {
+  const FRAME = new Blob([new Uint8Array([9])], { type: "image/png" });
+
+  afterEach(() => {
+    vi.mocked(captureFrameZero).mockImplementation(async () => null);
+    forgetHeldReply();
+  });
+
+  /** The clip's own first frame is found, and rides with it as its cover. */
+  const withAFrame = () => vi.mocked(captureFrameZero).mockImplementation(async () => FRAME);
+
+  /** Every upload waits for its own answer; the first answered is `m1`, by the order they were sent in. */
+  function uploadsInHand({ fails = () => false }: { fails?: (nth: number) => boolean } = {}) {
+    const sent: { as: string | null; answer: () => Promise<void> }[] = [];
+    server.use(
+      gqlLink.mutation("UploadMedia", async ({ request }) => {
+        const own = gate();
+        sent.push({ as: accountOf(request), answer: own.open });
+        const nth = sent.length;
+        await own.passed;
+        if (fails(nth)) return HttpResponse.error();
+        return HttpResponse.json({
+          data: { uploadMedia: { __typename: "UploadMediaPayload", media: echoedMedia(`m${nth}`), userErrors: [] } },
+        });
+      }),
+    );
+    return {
+      sent,
+      /** Waits for the upload to be sent, then answers it. */
+      async answer(nth: number) {
+        await waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(nth));
+        await sent[nth - 1]!.answer();
+        await settle();
+      },
+    };
+  }
+
+  async function chooseCover(face: File) {
+    const input = screen.getByTestId("reply-cover-file-input");
+    Object.defineProperty(input, "files", { value: [face], configurable: true });
+    fireEvent.change(input);
+    await settle();
+  }
+
+  const removeClip = () => fireEvent.click(screen.getByLabelText("Remove this video"));
+
+  /** The one clip the reply was prepared with, and its cover. */
+  const attached = (clip: string, cover: string | null) => ({
+    attachments: [expect.objectContaining({ mediaId: clip, coverMediaId: cover })],
+  });
+
+  const theCountEnds = () => waitFor(() => expect(screen.queryByTestId("reply-seal-blocked")).toBeNull());
+
+  it("a removed clip's stopped run leaves the next clip's cover landed, and a press held for that clip signs", async () => {
+    withAFrame();
+    const preparing = gate();
+    strip.passed = preparing.passed;
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    await waitFor(() => expect(strip.asked).toBe(1));
+    awayAndBack();
+    removeClip();
+    strip.passed = Promise.resolve();
+    await pick(aClip());
+    await answer(2);
+    await waitFor(() => expect(sent).toHaveLength(3));
+    // The first clip's run comes to its next step, and is refused there.
+    await preparing.open();
+    await settle();
+    await toSeal();
+    press("reply-sign");
+    await answer(3);
+    await theCountEnds();
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+    expect(sent).toHaveLength(3);
+  });
+
+  it.each([
+    ["the change is heard of", () => switchInAnotherTab(A)],
+    [
+      "the reader returns to the tab",
+      () => {
+        writeFromAnotherTab(A);
+        act(() => void window.dispatchEvent(new Event("focus")));
+      },
+    ],
+  ])("a cover chosen with nobody signed in goes up with its clip once the account is back: %s", async (_, back) => {
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    signOutInAnotherTab();
+    await chooseCover(aPicture());
+    await answer(1);
+    expect(sent).toHaveLength(1);
+    back();
+    await answer(2);
+    await answer(3);
+    await toSeal();
+    await theCountEnds();
+    expect(sent.map(({ as }) => as)).toEqual([A, A, A]);
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+  });
+
+  it("an earlier cover's late answer leaves the later cover's: the reply is signed with the picture that stands", async () => {
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    await chooseCover(aPicture());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await chooseCover(aPicture());
+    // The later cover, then its clip.
+    await answer(3);
+    await answer(4);
+    // The earlier one, then the clip its run still sends.
+    await answer(2);
+    await answer(5);
+    await toSeal();
+    await theCountEnds();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m4", "m3")));
+    expect(sent.map(({ as }) => as)).toEqual([A, A, A, A, A]);
+  });
+
+  it("a cover still being read as its clip is replaced does not join the next clip", async () => {
+    const reading = gate();
+    const face = aPicture();
+    Object.defineProperty(face, "arrayBuffer", {
+      value: async () => (await reading.passed, new Uint8Array([1, 2, 3]).buffer),
+    });
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    await chooseCover(face);
+    removeClip();
+    await pick(aClip());
+    await answer(2);
+    await reading.open();
+    await settle();
+    await toSeal();
+    await theCountEnds();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m2", null)));
+    expect(sent).toHaveLength(2);
+  });
+
+  it("a reply back from the restore whose clip landed without its first frame sends the pair, and its count ends", async () => {
+    const digest = "ee".repeat(32);
+    const steps: readonly ReplyAction[] = [
+      { type: "words", words: "Words of the first account." },
+      { type: "pick", assets: [{ id: "v1", file: aClip(), kind: "video" }] },
+      {
+        type: "autoCover",
+        cover: { id: "f1", file: FRAME, frame: 0, upload: { kind: "failed", message: "no", retryable: true } },
+      },
+      {
+        type: "upload",
+        id: "v1",
+        upload: { kind: "done", mediaId: "m0", media: { digest, uploadDigest: digest, mime: "video/mp4" } },
+      },
+      { type: "advance" },
+    ];
+    const { sent, answer } = uploadsInHand();
+    holdReplyForRestore(A, "p1", steps.reduce(replyReducer, emptyReply(TARGET)));
+    openReply({ postId: "p1" });
+    await screen.findByTestId("reply-seal");
+    await answer(1);
+    await answer(2);
+    await theCountEnds();
+    expect(sent.map(({ as }) => as)).toEqual([A, A]);
+  });
+
+  // Controls: the same before and after.
+
+  it("control: a clip stopped by a change away and back goes up again with its cover, once", async () => {
+    withAFrame();
+    const preparing = gate();
+    strip.passed = preparing.passed;
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    await waitFor(() => expect(strip.asked).toBe(1));
+    awayAndBack();
+    await preparing.open();
+    await answer(2);
+    await answer(3);
+    await toSeal();
+    await theCountEnds();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m3", "m2")));
+    expect(sent.map(({ as }) => as)).toEqual([A, A, A]);
+  });
+
+  it("control: a cover stopped by the change waits with its clip, and the pair goes up once the account is back", async () => {
+    withAFrame();
+    const encoding = gate();
+    const read = installEncoder(() => encoding.passed);
+    const { sent, answer } = uploadsInHand();
+    openReply();
+    await pick(aClip());
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    switchInAnotherTab(B);
+    await encoding.open();
+    await settle();
+    expect(sent).toEqual([]);
+    expect(screen.queryByTestId(/^reply-media-error-/)).toBeNull();
+    switchInAnotherTab(A);
+    await answer(1);
+    await answer(2);
+    await toSeal();
+    await theCountEnds();
+    expect(sent.map(({ as }) => as)).toEqual([A, A]);
+  });
+
+  it("control: with one account, a cover chosen after the clip landed sends the cover and the clip again, once each", async () => {
+    withAFrame();
+    const { sent, answer } = uploadsInHand();
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    await answer(2);
+    await chooseCover(aPicture());
+    await answer(3);
+    await answer(4);
+    await toSeal();
+    await theCountEnds();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m4", "m3")));
+    expect(sent).toHaveLength(4);
+  });
+
+  it("control: a first frame that did not go up fails its clip, and Retry sends the clip without it", async () => {
+    withAFrame();
+    const { sent, answer } = uploadsInHand({ fails: (nth) => nth === 1 });
+    const asked = vi.fn();
+    prepares({ asked });
+    const onSigned = openReply();
+    await pick(aClip());
+    await answer(1);
+    expect(await screen.findByTestId(/^reply-media-error-/)).toHaveTextContent("The cover didn't upload.");
+    fireEvent.click(screen.getByTestId(/^reply-media-retry-/));
+    await answer(2);
+    await toSeal();
+    await theCountEnds();
+    press("reply-sign");
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(attached("m2", null)));
+    expect(sent).toHaveLength(2);
   });
 });
