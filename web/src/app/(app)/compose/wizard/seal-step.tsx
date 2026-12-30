@@ -212,9 +212,15 @@ export function SealStep({
       : "words";
   const heading = state.title.trim() === "" ? "Untitled" : state.title;
   // Inert for the label swap's duration, never dimmed (SealSigning.md): a
-  // press on a way out or a fact's action does nothing then.
+  // press on the way out does nothing then.
   const guard = (act: () => void) => () => {
     if (!swapped) act();
+  };
+  // A fact's action is inert from the press itself, undimmed too: a commit
+  // still working leaves "nothing free to change" (NetworkError.md:11), and a
+  // sheet opened before the swap would change what a waiting press signs.
+  const guardFact = (act: () => void) => () => {
+    if (!signing) act();
   };
   const refusedTarget =
     fault?.kind === "row"
@@ -233,7 +239,7 @@ export function SealStep({
       value: tagsFold.value,
       count: state.tags.length,
       countNoun: "tag",
-      open: { label: manageTagsLabel(state.tags.length), onOpen: guard(() => onSheet("tags")) },
+      open: { label: manageTagsLabel(state.tags.length), onOpen: guardFact(() => onSheet("tags")) },
       testId: "wizard-open-tags",
     });
   } else if (state.tags.length > 0) {
@@ -274,7 +280,7 @@ export function SealStep({
       value: `${count} cited`,
       count,
       countNoun: "citation",
-      open: { label: `Manage the ${count} citations`, onOpen: guard(() => onSheet("cited")) },
+      open: { label: `Manage the ${count} citations`, onOpen: guardFact(() => onSheet("cited")) },
       // Under a count the refused citation is named only by Remove it's name.
       fault:
         refusedTarget !== undefined
@@ -304,7 +310,7 @@ export function SealStep({
           value={licenseName(state.license)}
           action="Change"
           testId="wizard-open-license"
-          onAction={guard(() => onSheet("license"))}
+          onAction={guardFact(() => onSheet("license"))}
           // Key absent: everything the signature would commit is still read
           // back, but the license is the only term left to change — the board
           // draws one row, last (ComposeKeyAbsent.jsx).
@@ -319,14 +325,14 @@ export function SealStep({
               value={<AttachmentReadout pDirected={state.pDirected} testId="wizard-stance-value" />}
               action="Adjust"
               testId="wizard-open-stance"
-              onAction={guard(() => onSheet("stance"))}
+              onAction={guardFact(() => onSheet("stance"))}
             />
             <FactRow
               label="Sensitive"
               value={state.sensitive ? "Marked" : "Not marked"}
               action={state.sensitive ? "Change" : "Mark"}
               testId="wizard-open-sensitive"
-              onAction={guard(() => onSheet("sensitive"))}
+              onAction={guardFact(() => onSheet("sensitive"))}
               last
             />
           </>
