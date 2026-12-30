@@ -99,3 +99,5 @@ ALWAYS Can't reach the server — this may or may not have gone through. stays, 
 ALWAYS the no-answer line stands as it reads GIVEN the device cannot tell that it is offline (jakob 2026-12-28, answers 142, O)
 
 ALWAYS a read's Can't reach the server — … line and a card's, a row's or a band's That didn't go through. keep their words GIVEN the device is offline (jakob 2026-12-28, answers 142, O)
+
+WHEN a part of what one press confirmed cannot go out, an upload that failed or a part refused before the sending -> nothing of it is sent AND the reader reads why it failed and has a way to fix it AND NEVER a part of a signed bundle goes out without the rest (jakob 2026-12-30, answers 149, 9)
