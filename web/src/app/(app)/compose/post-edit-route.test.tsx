@@ -4357,7 +4357,7 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
       expect(push.mock.calls).toEqual([[LANDING]]);
       expect(prepared).toEqual([A]);
       expect(signer.sign).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId("post-edit-discard-confirm")).toBeNull();
+      expect(screen.getByTestId("post-edit-discard-confirm")).not.toHaveAttribute("open");
     });
 
     it("a_change_in_the_instant_the_post_is_read_again_opens_nothing_until_the_return", async () => {
