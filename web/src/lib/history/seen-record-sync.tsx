@@ -8,14 +8,16 @@
 // ONCE PER ACCOUNT PER PAGE LOAD (`claimSync`). A switch back to an account
 // already synced in this load asks no second time: mid-session seeing on
 // another device waits for this device's next open (OS-22). A sync that
-// failed is not retried here either — the next open tries again, and the
-// watermark it left makes that cheap.
+// failed, one that a change of accounts cut short among them, has not been
+// done: it is asked once more each time its account becomes active again in
+// this load, until one ends well (`runClaimedSync`). No timer asks, and
+// nothing does while the account simply stays active.
 //
 // EVERY PAGE IS THE READER'S OR NONE (`guardAs`): another tab can change the
 // account between two of them, and the sync files what it is handed under the
 // reader it began for. A page that failed for want of a token alone is asked
 // once more: the refresh it waited on can have been the last account's, or have
-// got no answer, and the sync has no other try in this load.
+// got no answer, and the sync has no other try while its account stays active.
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
@@ -26,7 +28,7 @@ import { NoTokenToAskWith } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { seenRecord } from "./seen-record";
-import { claimSync, syncSeenRecord } from "./seen-sync";
+import { claimSync, runClaimedSync } from "./seen-sync";
 
 export function SeenRecordSync() {
   const client = useApolloClient();
@@ -41,7 +43,7 @@ export function SeenRecordSync() {
     void seenRecord.use(reader);
     if (reader === null || !claimSync(reader)) return;
     const asReader = guardAs(guard, reader, store);
-    void syncSeenRecord(seenRecord, reader, async (after) => {
+    void runClaimedSync(seenRecord, reader, async (after) => {
       const ask = () => asReader.run(() => fetchSeenPage(client, after));
       const page = await ask();
       return page.kind === "failed" && page.cause instanceof NoTokenToAskWith ? ask() : page;

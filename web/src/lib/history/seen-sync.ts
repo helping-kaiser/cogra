@@ -7,14 +7,15 @@
 //   list: that IS the one-time seed (OS-22), newest pages first so the first
 //   feed's cut is right for recent seeing. Every later sync is typically one
 //   page.
-// - WHEN: at app open and at sign-in — once per account per page load — and
-//   never on the feed path, never per fetch (jakob's "little refetching").
-//   Seeing on another device mid-session waits for this device's next open:
-//   the accepted MVP looseness.
+// - WHEN: at app open and at sign-in — once per account per page load, one that
+//   failed asked again when its account next becomes active — and never on the
+//   feed path, never per fetch (jakob's "little refetching"). Seeing on
+//   another device mid-session waits for this device's next open: the accepted
+//   MVP looseness.
 // - HOW FAR IT TRUSTS ITSELF: the watermark moves only when a sync reaches it
 //   (or the list's end). A sync cut short keeps every page it took in — the
 //   ids are already written — but leaves the watermark where it was, so the
-//   next open pages down to it again and nothing between is skipped.
+//   next sync pages down to it again and nothing between is skipped.
 //
 // The stop compares instants as instants, never as strings: two renderings
 // of one instant must not read as two. An entry exactly AT the watermark is
@@ -34,15 +35,38 @@ export type FetchSeenPage = (after: string | null) => Promise<Outcome<SeenPage>>
 /** What a sync came to. `pages` is how many reads it made. */
 export type SyncResult = { readonly kind: "done" | "failed"; readonly pages: number };
 
-// The accounts this page load has already synced (or is syncing): the sync
-// runs once per account per load, at its first open or sign-in.
-let claimed = new Set<string>();
+// The accounts this page load has already synced (or is syncing), each with a
+// mark of the claim it stands by: one claim is one run, and a run gives back
+// its own claim alone.
+let claimed = new Map<string, symbol>();
 
-/** True the first time `account` asks in this page load, false after. */
+/** True where `account`'s sync is still to run in this page load; the caller runs it. */
 export function claimSync(account: string): boolean {
   if (claimed.has(account)) return false;
-  claimed.add(account);
+  claimed.set(account, Symbol());
   return true;
+}
+
+/**
+ * Runs the sync `account` has just been claimed for. One that did not end well
+ * gives the claim back, so the account's next `claimSync` answers true again;
+ * nothing here asks by itself. A claim made since is another run's
+ * (`forgetSeen` freed the account in between) and stays.
+ */
+export async function runClaimedSync(
+  record: SeenRecord,
+  account: string,
+  fetchPage: FetchSeenPage,
+): Promise<SyncResult> {
+  const claim = claimed.get(account);
+  let done = false;
+  try {
+    const result = await syncSeenRecord(record, account, fetchPage);
+    done = result.kind === "done";
+    return result;
+  } finally {
+    if (!done && claimed.get(account) === claim) claimed.delete(account);
+  }
 }
 
 /**
@@ -57,7 +81,7 @@ export async function forgetSeen(record: SeenRecord, account: string): Promise<v
 
 /** Forget every claim — module state, reset per test. */
 export function resetSeenSyncForTests(): void {
-  claimed = new Set();
+  claimed = new Map();
 }
 
 function instant(at: string): number {
@@ -92,7 +116,7 @@ export async function syncSeenRecord(
     try {
       await record.add(account, fresh);
     } catch {
-      // Not durable this time: the watermark stays, so the next open re-reads.
+      // Not durable this time: the watermark stays, so the next sync re-reads.
       return { kind: "failed", pages };
     }
     if (reached || !page.value.hasNextPage || page.value.endCursor === null) break;
