@@ -43,3 +43,5 @@ WHEN press Close, the header back arrow, the header X or the system's Back GIVEN
 WHEN an upload fails GIVEN the seal was closed after Sign and publish was pressed -> nothing is signed AND the feed head's wait goes AND the draft stays on this device AND the post stands as a row on DidntSign AND the feed's head carries its door card
 
 ALWAYS the gate line reads Limit reached for now. Signing waits for it. followed by Retry, in the place of One picture didn't upload. or The video didn't upload., GIVEN the server refused the upload with RATE_LIMITED past the client's bounded re-sends, waiting helping where an immediate retry does not (jakob 2026-12-16, point 25, in its short form)
+
+WHEN press the browser's back on the web GIVEN Sign and publish was pressed while the uploads ran and still waits for them -> the browser's own history decides where the reader stands AND the waiting press is let go AND the uploads go on AND NEVER anything is signed until Sign and publish is pressed again (jakob 2026-12-30, answers 149, 9)

@@ -16,7 +16,7 @@ WHEN press Close, the header back arrow or the header X GIVEN the commit was pre
 
 ALWAYS the fact rows stay readable GIVEN the commit reads its in-flight label
 
-WHEN the signing has not answered 200ms after the press -> every fact row's Change, Adjust and Mark refuse a press AND NEVER they dim
+WHEN the commit is pressed GIVEN the signing has not answered -> every fact row's Change, Adjust and Mark refuse a press, from the press itself, AND NEVER they dim (jakob 2026-12-30, answers 149, 8)
 
 WHEN press Android's system Back GIVEN the commit was pressed and has not answered -> the seal closes as Close closes it AND the signing goes on, its wait and its answer where it lands, as SigningAfterClose draws them AND NEVER the signing is abandoned
 

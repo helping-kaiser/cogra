@@ -29,3 +29,5 @@ WHEN press Sign comment GIVEN an upload is running -> Back reads Close in its pl
 WHEN press Close, the header back arrow, the header X or the system's Back GIVEN Sign comment was pressed while the uploads ran -> the seal closes AND the uploads finish AND the signing proceeds once the last upload lands AND its wait and its answer stand on the parent it answers, where the new reply settles as SigningAfterClose draws them AND NEVER the reply is cancelled
 
 WHEN an upload fails GIVEN the seal was closed after Sign comment was pressed -> nothing is signed AND the wait on the parent it answers goes AND the reply stands as a row on DidntSign AND the feed's head carries its door card
+
+WHEN press the browser's back on the web GIVEN Sign comment was pressed while the uploads ran and still waits for them -> the browser's own history decides where the reader stands AND the waiting press is let go AND the uploads go on AND NEVER anything is signed until Sign comment is pressed again (jakob 2026-12-30, answers 149, 9)
