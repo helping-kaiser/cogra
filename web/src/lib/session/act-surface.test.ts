@@ -17,7 +17,7 @@ type Session = { account: string | null; token: string | null };
 function press(by: string | null, session: Session, ...settlings: ((session: Session) => void)[]) {
   const prime = vi.fn(async () => settlings.shift()?.(session));
   const guard = { run: <T,>(block: () => Promise<T>) => block(), prime };
-  const store = { activeAccountId: () => session.account, accessToken: () => session.token };
+  const store = { activeAccountId: () => session.account, accessToken: () => session.token, dropEndedSession: () => {} };
   const send = vi.fn(async (): Promise<Outcome<string>> => success("sent"));
   return { prime, send, answer: () => pressAs(store, guard, by).run(send) };
 }

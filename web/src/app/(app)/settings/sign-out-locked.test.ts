@@ -111,10 +111,17 @@ async function onlyCopy(w: World, { holdLock = true } = {}) {
   return seed;
 }
 
+/** The tab's session as a press reads it. */
+const sessionOf = (w: World) => ({
+  activeAccountId: () => w.active.account,
+  accessToken: () => "access",
+  dropEndedSession: () => {},
+});
+
 function keepThemLocked(w: World, revoked: string[] = []) {
   return signOutKeepingLocked({
     press: pressAs(
-      { activeAccountId: () => w.active.account, accessToken: () => "access" },
+      sessionOf(w),
       { run: (send) => send(), prime: async () => {} },
       A,
     ),
@@ -228,7 +235,7 @@ describe("another account signs in while the locked sign-out runs", () => {
     const calls = { revoked: 0, cleared: 0 };
     const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => at.prime?.() };
     const outcome = signOutKeepingLocked({
-      press: pressAs({ activeAccountId: () => w.active.account, accessToken: () => "access" }, guard, A),
+      press: pressAs(sessionOf(w), guard, A),
       hold: async () => {
         const answer = await w.engine.hold(A);
         at.hold?.();

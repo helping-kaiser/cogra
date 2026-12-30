@@ -38,9 +38,10 @@ export type ActPress = {
   mine(): boolean;
   /**
    * `guard.run`, sending only while no other account is signed in and with no
-   * other account's token, its replay included. Where the presser's session
-   * stands and two refreshes bring it no token, nothing is sent. It always
-   * answers: a throw anywhere inside is a press that did not go through.
+   * other account's token, its replay included; a press by nobody carries no
+   * token at all. Where the presser's session stands and two refreshes bring
+   * it no token, nothing is sent. It always answers: a throw anywhere inside
+   * is a press that did not go through.
    */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
@@ -57,7 +58,7 @@ export function holdsAnothersToken(store: Pick<TokenStore, "accessToken">, accou
 }
 
 export function pressAs(
-  store: Pick<TokenStore, "activeAccountId" | "accessToken">,
+  store: Pick<TokenStore, "activeAccountId" | "accessToken" | "dropEndedSession">,
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
@@ -72,7 +73,9 @@ export function pressAs(
   const barred = (): Error | null => {
     if (!still()) return new Error("the account changed before the act was sent");
     if (wanting()) return new NoTokenToAskWith();
-    return by !== null && holdsAnothersToken(store, by) ? new Error("the token in hand is another account's") : null;
+    // Any token is another's to nobody, one that does not say whose it is too.
+    const anothers = by === null ? store.accessToken() !== null : holdsAnothersToken(store, by);
+    return anothers ? new Error("the token in hand is another account's") : null;
   };
   return {
     by,
@@ -88,6 +91,14 @@ export function pressAs(
           // later still takes the act.
           await guard.prime();
           if (wanting()) await guard.prime();
+          // A sign-out this tab has not heard yet leaves its token in hand:
+          // nobody's press goes out as nobody, and its refusal is the answer.
+          // Once dropped, the session settles again ahead of the check: behind
+          // a refresh still out, another account can sign in meanwhile.
+          if (by === null && store.accessToken() !== null) {
+            store.dropEndedSession();
+            if (store.accessToken() === null) await guard.prime();
+          }
           const bar = barred();
           return bar === null ? send() : failed(bar);
         });
