@@ -14,7 +14,16 @@
 // own editor, whose return is the thread's (`comments-sheet.tsx`).
 
 import type { CommentFieldsFragment } from "@/__generated__/graphql";
-import { createContext, useCallback, useContext, useState, type ComponentType, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 
 import type { Removal } from "@/lib/api/removal-api";
 import { TabOpenerContext } from "@/lib/session/tab-follows-account";
@@ -108,6 +117,17 @@ export function CommentEditDoor({
   const request = asked?.request ?? null;
   // A signing may answer after its edit is gone; a later edit stays open.
   const close = () => setAsked((standing) => (standing === asked ? null : standing));
+  // The ask as last committed, for the one exit that opens a page: a ref written
+  // after commit, never during render (as `comment-editor.tsx`'s `latest`). A
+  // layout effect, so no answer comes between the edit's change and it; null
+  // once the door itself is gone.
+  const drawn = useRef(asked);
+  useLayoutEffect(() => {
+    drawn.current = asked;
+    return () => {
+      drawn.current = null;
+    };
+  }, [asked]);
   return (
     <Door.Provider value={open}>
       {children}
@@ -124,11 +144,15 @@ export function CommentEditDoor({
             request.onSigned();
           }}
           // Off the thread there is no post page under the edit: it leaves,
-          // and the post's page opens, its read carrying the mark.
+          // and the post's page opens, its read carrying the mark. Late, it
+          // opens no page under the edit that took its place, and where no edit
+          // stands any more it does nothing.
           onRemoved={() => {
+            const standing = drawn.current;
             close();
+            if (standing === null) return;
             request.onLeave();
-            openPost?.(request.postId, request.threadFrom ?? null);
+            if (standing === asked) openPost?.(request.postId, request.threadFrom ?? null);
           }}
         />
       )}
