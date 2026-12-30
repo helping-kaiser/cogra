@@ -93,6 +93,8 @@ beforeEach(() => {
 /** Every edit drawn, and the account the tab stood for as it was. */
 const committed = vi.fn<(request: CommentEditRequest, opener: string | null) => void>();
 
+const REMOVAL = { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" } as const;
+
 /** An editor of one field and its three exits. */
 function StandIn(request: CommentEditRequest) {
   const opener = useTabOpener();
@@ -108,7 +110,7 @@ function StandIn(request: CommentEditRequest) {
       </button>
       <button
         type="button"
-        onClick={() => request.onRemoved({ __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" })}
+        onClick={() => request.onRemoved(REMOVAL)}
       >
         removed
       </button>
@@ -118,6 +120,8 @@ function StandIn(request: CommentEditRequest) {
 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const edit = (id = "c1") => screen.queryByTestId(`edit-${id}`);
+/** The exits the first edit drawn was given: what a signing it began ends on. */
+const firstExits = () => committed.mock.calls[0]?.[0];
 
 describe("the door, over an editor that stands in", () => {
   /** The tab, standing for `first` until `standsFor` says otherwise; undefined is no gate over it. */
@@ -126,14 +130,18 @@ describe("the door, over an editor that stands in", () => {
     const tree = (opener: string | null | undefined) => (
       <TabOpenerContext value={opener}>
         <CommentEditDoor editor={StandIn} openPost={openPost}>
-          {asks.map((asked) => (
-            <Card key={asked.comment.id} asked={asked} />
+          {asks.map((asked, at) => (
+            <Card key={`${at}-${asked.comment.id}`} asked={asked} />
           ))}
         </CommentEditDoor>
       </TabOpenerContext>
     );
-    const { rerender } = render(tree(first));
-    return { openPost, standsFor: (...openers: (string | null)[]) => openers.forEach((opener) => rerender(tree(opener))) };
+    const { rerender, unmount } = render(tree(first));
+    return {
+      openPost,
+      standsFor: (...openers: (string | null)[]) => openers.forEach((opener) => rerender(tree(opener))),
+      unmount,
+    };
   }
 
   it.each([
@@ -200,6 +208,132 @@ describe("the door, over an editor that stands in", () => {
     expect(onLeave).not.toHaveBeenCalled();
     expect(onSigned).not.toHaveBeenCalled();
   });
+
+  // A removal opens its post's page (CommentEdit.md:175) for the edit that
+  // stands alone: nobody asked for a page under a later one.
+  it("replaced_by_another_comments_edit_a_late_removal_opens_no_page_and_the_later_edit_stays", () => {
+    const first = ask("c1");
+    const later = ask("c2");
+    const { openPost } = mount(A, [first.asked, later.asked]);
+    openFromCard("c1");
+    const replaced = firstExits();
+    openFromCard("c2");
+    act(() => replaced?.onRemoved(REMOVAL));
+    expect(edit("c2")).toBeInTheDocument();
+    expect(openPost).not.toHaveBeenCalled();
+    expect(first.onLeave).toHaveBeenCalledTimes(1);
+    expect(first.onSigned).not.toHaveBeenCalled();
+    expect(later.onLeave).not.toHaveBeenCalled();
+    expect(later.onSigned).not.toHaveBeenCalled();
+  });
+
+  // Its going said nothing and moved nothing (SignOutConfirm.md:77); its late
+  // answer does not either.
+  it.each([
+    ["under_the_other_account", [null, B]],
+    ["once_its_own_is_back", [null, B, null, A]],
+  ] as const)("let_go_for_another_account_a_late_removal_opens_nothing_and_tells_no_exit_%s", (_when, openers) => {
+    const { asked, onLeave, onSigned } = ask("c1");
+    const { openPost, standsFor } = mount(A, [asked]);
+    openFromCard("c1");
+    const gone = firstExits();
+    standsFor(...openers);
+    expect(edit()).toBeNull();
+    act(() => gone?.onRemoved(REMOVAL));
+    expect(edit()).toBeNull();
+    expect(openPost).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  // The tab's landing for another account takes the shell, and the door with it.
+  it("gone_with_the_door_itself_a_late_removal_opens_nothing_and_tells_no_exit", () => {
+    const { asked, onLeave, onSigned } = ask("c1");
+    const { openPost, unmount } = mount(A, [asked]);
+    openFromCard("c1");
+    const gone = firstExits();
+    unmount();
+    act(() => gone?.onRemoved(REMOVAL));
+    expect(openPost).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  // Controls: green before a late removal was held to the edit that stands.
+  it("control_replaced_by_another_comments_edit_a_late_signing_leaves_the_later_edit_open", () => {
+    const first = ask("c1");
+    const later = ask("c2");
+    const { openPost } = mount(A, [first.asked, later.asked]);
+    openFromCard("c1");
+    const replaced = firstExits();
+    openFromCard("c2");
+    act(() => replaced?.onSigned());
+    expect(edit("c2")).toBeInTheDocument();
+    expect(first.onSigned).toHaveBeenCalledTimes(1);
+    expect(later.onLeave).not.toHaveBeenCalled();
+    expect(later.onSigned).not.toHaveBeenCalled();
+    expect(openPost).not.toHaveBeenCalled();
+  });
+
+  it("control_opened_before_the_tab_stood_for_anyone_the_edit_stays_once_the_tab_hears_of_the_same_account", () => {
+    const { asked, onLeave, onSigned } = ask("c1");
+    const { standsFor } = mount(null, [asked]);
+    writeFromAnotherTab(A);
+    openFromCard("c1");
+    const words = screen.getByLabelText("words");
+    fireEvent.change(words, { target: { value: "The far headland." } });
+    standsFor(A);
+    expect(screen.getByLabelText("words")).toBe(words);
+    expect(words).toHaveValue("The far headland.");
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  it("control_asked_for_again_then_left_the_edit_closes_and_tells_the_card_once", () => {
+    const { asked, onLeave, onSigned } = ask("c1");
+    const { openPost } = mount(A, [asked]);
+    openFromCard("c1");
+    const exits = firstExits();
+    openFromCard("c1");
+    act(() => exits?.onLeave());
+    expect(edit()).toBeNull();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(openPost).not.toHaveBeenCalled();
+  });
+
+  it("control_asked_for_again_then_removed_the_edit_closes_onto_the_posts_page_once", () => {
+    const { asked, onLeave, onSigned } = ask("c1");
+    const { openPost } = mount(A, [asked]);
+    openFromCard("c1");
+    const exits = firstExits();
+    openFromCard("c1");
+    act(() => exits?.onRemoved(REMOVAL));
+    expect(edit()).toBeNull();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(openPost).toHaveBeenCalledExactlyOnceWith("p1", "history");
+  });
+
+  it.each(["onLeave", "onSigned", "onRemoved"] as const)(
+    "control_asked_for_again_from_another_card_the_first_cards_exits_run_and_the_second_cards_never_%s",
+    (exit) => {
+      const first = ask("c1");
+      const second = ask("c1");
+      mount(A, [first.asked, second.asked]);
+      const cards = screen.getAllByRole("button", { name: "open c1" });
+      expect(cards).toHaveLength(2);
+      cards.forEach((card) => fireEvent.click(card));
+      // As the edit stands after the second ask.
+      const exits = committed.mock.lastCall?.[0];
+      act(() => (exit === "onRemoved" ? exits?.onRemoved(REMOVAL) : exits?.[exit]()));
+      expect(edit()).toBeNull();
+      expect(first.onLeave).toHaveBeenCalledTimes(exit === "onSigned" ? 0 : 1);
+      expect(first.onSigned).toHaveBeenCalledTimes(exit === "onSigned" ? 1 : 0);
+      expect(second.onLeave).not.toHaveBeenCalled();
+      expect(second.onSigned).not.toHaveBeenCalled();
+    },
+  );
 
   // The rest are controls: green before the door let an edit go too.
   it("control_the_same_edit_stands_while_nobody_is_signed_in_and_when_its_account_is_back", () => {
