@@ -23,7 +23,7 @@ import { postBackingHandler } from "@/test/backing";
 import { byNode } from "@/test/data-node";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { meAttachedElsewhere, meHandler } from "@/test/invites";
-import { switchInAnotherTab } from "@/test/another-tab";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { backupAnswers, forgetTheLostLock, KEY_GONE_LAW, loseTheLock, NO_BACKUP_LAW } from "@/test/key-gone";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { echoedMedia } from "@/test/media-echo";
@@ -4256,5 +4256,160 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
     await settled(100);
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(asked).not.toContain(B);
+  });
+
+  // The result stands under the account that pressed alone, "hidden under
+  // another account and there again when it returns" (SignOutConfirm.md:41).
+  describe("an edit taken while its account is away", () => {
+    const LANDING = "/posts/p1?edited=1";
+    const AWAY = [
+      ["heard_of", () => switchInAnotherTab(B)],
+      ["not_heard_of_yet", () => void writeFromAnotherTab(B)],
+      ["to_nobody_signed_in", signOutInAnotherTab],
+    ] as const;
+    const returned = () => fireEvent(window, new Event("focus"));
+    const taken: WriteResult[] = [{ kind: "done", id: "w0", state: "RELAYING" }];
+
+    /** A presses, `change` comes while the signing is out, and then its answer. */
+    async function signedOver(
+      change: () => void,
+      { results = taken, from }: { results?: WriteResult[]; from?: string } = {},
+    ) {
+      serve(editablePost());
+      let answer: () => void = () => {};
+      const out = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      const signer = draw({ from, signer: fakeWriteSigner({ sign: vi.fn(async () => (await out, results)) }) });
+      await typeTitle();
+      fireEvent.click(sign());
+      await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(1));
+      change();
+      await act(async () => answer());
+      await settled();
+      return signer;
+    }
+
+    /** Counts the post's reads from here on; `during` runs inside the first. */
+    function readsOfThePost(during: () => void = () => {}) {
+      const as: (string | null)[] = [];
+      server.use(
+        gqlLink.query("PostDetail", () => {
+          as.push(activeNow());
+          if (as.length === 1) during();
+          return HttpResponse.json({ data: editablePost() });
+        }),
+      );
+      return as;
+    }
+
+    it.each(AWAY)("nothing_opens_and_nothing_is_said_a_change_%s", async (_way, change) => {
+      await signedOver(change);
+      returned();
+      await settled();
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("postEdit.fault.retry")).toBeNull();
+    });
+
+    it.each(AWAY)("the_post_opens_once_its_author_is_back_and_never_again_a_change_%s", async (_way, change) => {
+      await signedOver(change);
+      push.mockClear();
+      const reads = readsOfThePost();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([[LANDING]]));
+      // As at any taken edit, the page opens on the post read again.
+      expect(reads).toEqual([A]);
+      switchInAnotherTab(B);
+      switchInAnotherTab(A);
+      returned();
+      await settled();
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("an_edit_begun_in_the_stream_returns_to_it_once_its_author_is_back", async () => {
+      await signedOver(() => switchInAnotherTab(B), { from: "stream:p1/saved" });
+      expect(push).not.toHaveBeenCalled();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([["/reel/p1"]]));
+    });
+
+    it("the_post_opens_as_the_author_comes_back_to_a_tab_told_of_no_change", async () => {
+      await signedOver(() => void writeFromAnotherTab(B));
+      push.mockClear();
+      writeFromAnotherTab(A);
+      await settled();
+      expect(push).not.toHaveBeenCalled();
+      returned();
+      returned();
+      await settled();
+      expect(push.mock.calls).toEqual([[LANDING]]);
+    });
+
+    it.each([
+      ["sign", () => fireEvent.click(sign())],
+      ["leave", () => fireEvent.click(screen.getByLabelText(EDIT_LEAVE_LABEL))],
+    ])("a_press_on_%s_in_a_tab_told_of_no_change_opens_the_post_and_signs_nothing_more", async (_what, presses) => {
+      const signer = await signedOver(() => void writeFromAnotherTab(B));
+      push.mockClear();
+      writeFromAnotherTab(A);
+      presses();
+      await settled();
+      expect(push.mock.calls).toEqual([[LANDING]]);
+      expect(prepared).toEqual([A]);
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId("post-edit-discard-confirm")).toBeNull();
+    });
+
+    it("a_change_in_the_instant_the_post_is_read_again_opens_nothing_until_the_return", async () => {
+      await signedOver(() => void readsOfThePost(() => switchInAnotherTab(B)));
+      expect(push).not.toHaveBeenCalled();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([[LANDING]]));
+    });
+
+    it("an_author_gone_again_while_the_return_reads_the_post_finds_it_at_the_next_return", async () => {
+      await signedOver(() => switchInAnotherTab(B));
+      push.mockClear();
+      const reads = readsOfThePost(() => switchInAnotherTab(B));
+      switchInAnotherTab(A);
+      await waitFor(() => expect(reads).toHaveLength(1));
+      await settled();
+      expect(push).not.toHaveBeenCalled();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([[LANDING]]));
+      await settled();
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("an_edit_that_is_gone_opens_nothing_at_the_return", async () => {
+      await signedOver(() => switchInAnotherTab(B));
+      push.mockClear();
+      cleanup();
+      switchInAnotherTab(A);
+      returned();
+      await settled();
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("control_a_failed_signing_opens_nothing_at_the_return", async () => {
+      await signedOver(() => switchInAnotherTab(B), {
+        results: [{ kind: "refused", id: "w0", errors: [{ message: "no", code: "NOT_FOUND", field: null }] }],
+      });
+      switchInAnotherTab(A);
+      returned();
+      await settled();
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("control_with_no_change_the_post_is_read_once_and_opens_once", async () => {
+      let reads: (string | null)[] = [];
+      await signedOver(() => {
+        reads = readsOfThePost();
+      });
+      returned();
+      await settled();
+      expect(reads).toEqual([A]);
+      expect(push.mock.calls).toEqual([[LANDING]]);
+    });
   });
 });

@@ -918,6 +918,171 @@ describe("what the composer asks of itself goes out as the account it opened for
   });
 });
 
+// The result stands under the account that pressed alone, "hidden under another
+// account and there again when it returns" (SignOutConfirm.md:41): its post
+// opens once that account is active again in the tab, and never twice.
+describe("a post taken while its account is away", () => {
+  const AWAY = [...CHANGES, ["to nobody signed in", signOutInAnotherTab]] as const;
+  const returned = () => fireEvent(window, new Event("focus"));
+
+  /** A presses, `change` comes while the signing is out, and then its answer. */
+  async function signedOver(change: () => void, results: WriteResult[] = done("RELAYING")) {
+    const out = gate();
+    const askedAs = prepares();
+    const sign = vi.fn(async () => (await out.passed, results));
+    await atSeal({ signer: { sign } });
+    press("wizard-sign");
+    await waitFor(() => expect(sign).toHaveBeenCalledOnce());
+    change();
+    await out.open();
+    await settle(250);
+    return { askedAs, sign };
+  }
+
+  it.each(AWAY)("nothing opens and nothing is said, a change %s", async (_, change) => {
+    await signedOver(change);
+    returned();
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("wizard-retry")).toBeNull();
+    await theirsStands();
+  });
+
+  it.each(AWAY)("opens once its account is back, and never again, a change %s", async (_, change) => {
+    await signedOver(change);
+    push.mockClear();
+    switchInAnotherTab(A);
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    switchInAnotherTab(B);
+    switchInAnotherTab(A);
+    returned();
+    await settle();
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens as the reader comes back to a tab that was told of no change", async () => {
+    await signedOver(() => void writeFromAnotherTab(B));
+    push.mockClear();
+    writeFromAnotherTab(A);
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+    returned();
+    returned();
+    expect(push.mock.calls).toEqual([[POST]]);
+  });
+
+  it("a press in a tab that was told of no change opens it and signs nothing more", async () => {
+    const { askedAs, sign } = await signedOver(() => void writeFromAnotherTab(B));
+    push.mockClear();
+    writeFromAnotherTab(A);
+    press("wizard-sign");
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    expect(askedAs).toEqual([A]);
+    expect(sign).toHaveBeenCalledOnce();
+  });
+
+  it("the X in a tab that was told of no change opens it and does not leave for the feed", async () => {
+    await signedOver(() => void writeFromAnotherTab(B));
+    push.mockClear();
+    writeFromAnotherTab(A);
+    fireEvent.click(screen.getByLabelText(/^Leave/));
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+  });
+
+  it.each([
+    ["taken", async () => {}],
+    ["refused", () => Promise.reject(new Error("no room"))],
+  ])("a change in the instant the draft is sealed away, the seal %s: it opens at the return", async (_, end) => {
+    const out = gate();
+    prepares();
+    const seal = vi.fn();
+    await atSeal({
+      signer: { sign: async () => done("RELAYING") },
+      seals: (real) => ({
+        ...real,
+        seal: async () => {
+          seal();
+          await out.passed;
+          await end();
+        },
+      }),
+    });
+    press("wizard-sign");
+    await waitFor(() => expect(seal).toHaveBeenCalledOnce());
+    switchInAnotherTab(B);
+    await out.open();
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    await theirsStands();
+  });
+
+  it("a first post already landing under changed words opens at the return, and the words stay A's draft", async () => {
+    const out = gate();
+    fates(() => "RELAYING");
+    const saving = vi.fn();
+    const attempt = { node: "post-1", writes: ["w1"], intent: intentOf(postRequestOf(draftOf())) };
+    await atSeal({
+      own: draftOf({ words: "Other words.", attempt }),
+      drafts: (real) => ({
+        ...real,
+        save: async (...args) => {
+          if (args[0].attempt === null) {
+            saving();
+            await out.passed;
+          }
+          await real.save(...args);
+        },
+      }),
+    });
+    press("wizard-sign");
+    await waitFor(() => expect(saving).toHaveBeenCalled());
+    switchInAnotherTab(B);
+    await out.open();
+    await settle(250);
+    expect(push).not.toHaveBeenCalled();
+    switchInAnotherTab(A);
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    expect((await slotOf(A).load())?.words).toBe("Other words.");
+    await theirsStands();
+  });
+
+  it.each([
+    ["no answer", [{ kind: "failed", id: "w1", cause: new Error("no answer") }]],
+    ["an expiry", refusedAs("STAGED_WRITE_EXPIRED")],
+    ["a refusal", refusedAs("BAD_INPUT")],
+  ] as readonly (readonly [string, WriteResult[]])[])("CONTROL: %s opens nothing at the return", async (_, results) => {
+    await signedOver(() => switchInAnotherTab(B), results);
+    switchInAnotherTab(A);
+    returned();
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("CONTROL: an account back before the answer comes sees its post open at once, and once", async () => {
+    await signedOver(() => {
+      switchInAnotherTab(B);
+      switchInAnotherTab(A);
+    });
+    returned();
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+  });
+
+  it("CONTROL: with no change the post opens once, whatever the tab does after", async () => {
+    await signedOver(() => {});
+    returned();
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+  });
+});
+
 describe("an account that never changed", () => {
   it("posts, seals its draft away and opens the post", async () => {
     const askedAs = prepares();
