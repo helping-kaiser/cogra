@@ -25,10 +25,10 @@
 // WHILE IT SIGNS, IT HOLDS THE READER AS THE POST'S SEAL DOES (`ReplySeal.jsx`,
 // SealSigning.md, ReplySealUploading.md): the commit is inert from the press,
 // never dimmed, and every row's door refuses with it; past 200ms it reads
-// `Signing comment…` and every way out refuses a press; past 5s the subline under the total says
-// the network is slow. A press made while the reply's bytes still move is
-// HELD — the commit stays enabled through the gate, and only a failed upload
-// closes it, the gate line's fault reading saying why.
+// `Signing comment…` and every way out refuses a press; past 5s the subline
+// under the total says the network is slow. A press made while the reply's
+// bytes still move is HELD — the commit stays enabled through the gate, and
+// only a failed upload closes it, the gate line's fault reading saying why.
 //
 // WHAT BECAME OF THE PRESS IS THE FOOT'S, at comment scale (ReplySeal.md:19-21,
 // the post seal's failure pack): no answer at all puts the fault line, an

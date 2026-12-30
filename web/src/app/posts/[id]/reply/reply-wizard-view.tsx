@@ -200,11 +200,12 @@ export function ReplyWizard({
   const [awaitingKey, setAwaitingKey] = useState(false);
   /** The hold of a press that waits, for the last upload or for the key's read. */
   const waiting = useRef<AccountHold | null>(null);
-  /** What that press confirmed, once it waited for the key's read; null before (`confirmedOf`). */
-  const confirmed = useRef<string | null>(null);
+  /** The reply as it stood at that press, which is what it confirmed (`confirmedOf`). */
+  const confirmed = useRef<ReplyState | null>(null);
   const releaseWaiting = useCallback(() => {
     waiting.current?.release();
     waiting.current = null;
+    confirmed.current = null;
   }, []);
 
   // A modal dialog over the surface that raised it, so it announces itself as
@@ -645,6 +646,7 @@ export function ReplyWizard({
   });
 
   const pick = async (files: readonly File[]) => {
+    const before = waiting.current;
     const outcome = await screenPick(
       files,
       { hasVideo: isVideoReply(state), count: state.media.length },
@@ -654,14 +656,20 @@ export function ReplyWizard({
       setRefusals((current) => [...current, ...outcome.refusals]);
     }
     if (outcome.accepted.length === 0) return;
-    dispatch({
+    const joins: ReplyAction = {
       type: "pick",
       assets: outcome.accepted.map((file) => ({
         id: crypto.randomUUID(),
         file,
         kind: outcome.kind,
       })),
-    });
+    };
+    dispatch(joins);
+    // Picked before the press that waits now, it is part of what that press
+    // confirmed: only the reading of its bytes ended later.
+    if (confirmed.current !== null && waiting.current !== before) {
+      confirmed.current = replyReducer(confirmed.current, joins);
+    }
   };
 
   const retry = (id: string) => {
@@ -695,12 +703,12 @@ export function ReplyWizard({
     return null;
   };
 
+  /** Keeps `hold`'s press waiting; the first time is the press itself, and what stands then is what it confirmed. */
   const keepWaiting = (hold: AccountHold) => {
-    if (waiting.current !== hold) {
-      waiting.current?.release();
-      confirmed.current = null;
-    }
+    if (waiting.current === hold) return;
+    waiting.current?.release();
     waiting.current = hold;
+    confirmed.current = state;
   };
 
   /** A press goes on: held while the reply's bytes still move, signed once they have landed. */
@@ -715,7 +723,6 @@ export function ReplyWizard({
   const submit = async (hold: AccountHold) => {
     if (keyOnDevice === null) {
       keepWaiting(hold);
-      confirmed.current ??= confirmedOf(state);
       setAwaitingKey(true);
       return;
     }
@@ -735,12 +742,12 @@ export function ReplyWizard({
 
   /**
    * The waiting press goes on, unless its account changed meanwhile, back again
-   * included, or the reply is no longer the one it confirmed as it came to wait
-   * for the key's read: the composer stays open through that wait.
+   * included, or the reply is no longer the one it confirmed: the seal's own way
+   * back keeps a held press, and leads to where the words can be changed.
    */
   const goOn = () => {
     const hold = waiting.current;
-    const asConfirmed = confirmed.current === null || confirmed.current === confirmedOf(state);
+    const asConfirmed = confirmed.current !== null && confirmedOf(confirmed.current) === confirmedOf(state);
     if (hold?.still() === true && asConfirmed) proceed(hold);
     else letGo();
   };
