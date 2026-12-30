@@ -19,8 +19,15 @@
 // pick (a comment's pictures never crop), a clip's new face once the cover's
 // crop hands it back, and a press of Sign while they run is HELD until the
 // last lands; a failure drops it (CommentEdit.md, CommentEditVideo.md).
+//
+// THE EDIT IS THE ACCOUNT'S THAT OPENED IT (SignOutConfirm.md:41, :75, :79),
+// as the post's edit is (`post-edit-route.tsx`): another tab can change the
+// active account while it stands. A tag or a citation is any member's to add,
+// so the server would take one sent as the wrong account. Each read, upload
+// and press therefore has a hold of its own (`account-hold.ts`) and goes out as
+// the opener or not at all.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { commentEditHoldKey, holdEditForRestore, peekHeldEdit, takeHeldEdit } from "@/lib/compose/edit-restore-hold";
 import type { AssetUpload } from "@/lib/compose/wizard";
 import { useApolloClient } from "@apollo/client/react";
@@ -40,9 +47,13 @@ import {
 } from "@/lib/ui/error-messages";
 import { bestEffort, reportFault } from "@/lib/report-fault";
 import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
+import { guardAs } from "@/lib/session/as-owner";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
+import { tokenStore, type TokenStore } from "@/lib/session/token-store";
+import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
-import type { Outcome } from "@/lib/api/outcome";
+import { failed, success, type Outcome } from "@/lib/api/outcome";
 import type { Removal } from "@/lib/api/removal-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
@@ -61,13 +72,13 @@ import { askUnlandedCitation, unlandedCitation } from "@/lib/compose/unlanded-ci
 import type { WriteResult } from "@/lib/signing/write-signer";
 import type { UserError } from "@/lib/api/outcome";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
-import { fetchKnownMedia } from "@/lib/api/media-api";
+import { fetchKnownMedia, type KnownMedia } from "@/lib/api/media-api";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { editExpectation } from "@/lib/compose/intent";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import { commentEdit, type Expectation, type ExpectedWrite } from "@/lib/signing/intent";
-import { PUBLIC_READ } from "@/lib/session/guard";
+import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { signedValues, tagChanges, type TagDraft } from "@/lib/topics/draft";
@@ -222,6 +233,18 @@ function writeRuleIn(errors: readonly UserError[]): boolean {
   return errors.some((error) => error.code === "WRITE_RULE_FAILED");
 }
 
+/** What stands on the chips while nothing of a press may be said. */
+const NOTHING_SAID: Readonly<Record<number, string>> = {};
+
+/**
+ * `guard`, sending as `owner` while `theirs` says so or not at all, the replay
+ * after a refused token included. What may not go answers `failed`.
+ */
+function guardHeld(guard: AuthGuard, owner: string | null, tokens: TokenStore, theirs: () => boolean): AuthGuard {
+  const owned = owner === null ? guard : guardAs(guard, owner, tokens);
+  return { ...owned, run: (send, options) => owned.run(() => sentAsTheirs(theirs, send), options) };
+}
+
 type CommentEditorProps = {
   /** The comment as any read serves it — the thread's, or a card's off the thread (`comment-edit-door.tsx`). */
   comment: CommentFieldsFragment;
@@ -322,14 +345,22 @@ function resumedEditing(editing: Editing): Editing {
  * it loaded (`referenceChanges`). Until then the edit's own header stands with
  * the house `Loading…` past 200ms (readme §4, *Loading*), and a read with no
  * answer says the house line over `Retry`, as the thread's read does.
+ *
+ * Rows that come while another account is active are not opened on: they are
+ * read again once the edit's own is back. An edit that stands stays.
  */
 export function CommentEditor(props: CommentEditorProps) {
   const { comment, onLeave } = props;
+  const opener = useTabOpener();
+  const active = useActiveAccountId();
+  const [stands, setStands] = useState(false);
   const cited = useReferencesOnOpen({
-    open: true,
+    // A session that ended reads on as the visitor the tab then is.
+    open: stands || active === null || active === opener,
     node: { kind: "Comment", id: comment.id },
     count: comment.referenceCount,
   });
+  if (!stands && cited.references !== null) setStands(true);
   const late = useWaitedPast(cited.references === null && !cited.failed, SLOW_ANSWER_MS);
   if (cited.references !== null) {
     return <LoadedCommentEditor {...props} comment={{ ...comment, references: cited.references }} />;
@@ -353,10 +384,60 @@ function LoadedCommentEditor({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const signer = useWriteSigner();
+  const tokens = useTokenStore();
+  // The tab's own account is what a press asks, never whether it stayed active;
+  // null once the edit is gone.
+  const opener = useTabOpener();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
+  /** The press that stands, from its key's read to its signing's end; `waits` while an upload holds it. */
+  const standingPress = useRef<{ readonly hold: AccountHold; waits: boolean } | null>(null);
+  useEffect(() => {
+    opened.current = { owner: opener };
+    return () => {
+      opened.current = null;
+    };
+  }, [opener]);
+  useEffect(
+    () => () => {
+      // One that signs goes on when the edit is gone, and lets go itself.
+      if (standingPress.current?.waits === true) standingPress.current.hold.release();
+    },
+    [],
+  );
+  const openersTurn = useCallback(
+    () => opened.current !== null && tokenStore.activeAccountId() === opened.current.owner,
+    [],
+  );
+  /** Whether the press that stands is still its account's to go on with. */
+  const pressStill = () => standingPress.current?.hold.still() === true;
+  /** One sending of the press that stands. */
+  const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
+    guardHeld(guard, opener, tokens, pressStill).run(send, options);
+  /**
+   * A read of the press that may take several requests, only the first of them
+   * the press's own check: an answer that spanned a change is not used.
+   */
+  const readAsPressed = async <T,>(read: () => Promise<Outcome<T>>): Promise<Outcome<T>> => {
+    const outcome = await asPressed(read);
+    return pressStill() ? outcome : failed(new Error("the account changed under the read"));
+  };
   // THE HOLD (CommentEdit.md:161-171): the comment as the edit opens on it
   // says whether its last change landed — an unlanded edit, or a comment not
   // landed itself, leaves it PENDING — and a held edit re-reads until it lands.
-  const readStanding = () => guard.run(() => fetchEditStanding(client, "comment", comment.id), PUBLIC_READ);
+  // Its read answers nothing where another account was active for any of it.
+  const readStanding = async (): ReturnType<typeof fetchEditStanding> => {
+    const hold = holdAccount();
+    const theirs = () => hold.owner === opener && hold.still();
+    try {
+      const outcome = await guardHeld(guard, opener, tokens, theirs).run(
+        () => fetchEditStanding(client, "comment", comment.id),
+        PUBLIC_READ,
+      );
+      return theirs() ? outcome : failed(new Error("another account is active"));
+    } finally {
+      hold.release();
+    }
+  };
   const settling = useSettlingHold({
     initiallyHeld: isPending(comment),
     read: readStanding,
@@ -420,6 +501,36 @@ function LoadedCommentEditor({
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>([]);
+  /** The account of an edit taken while it was away: the edit ends as signed once it is back. */
+  const [ending, setEnding] = useState<{ readonly owner: string | null } | null>(null);
+  const given = useRef(false);
+  // WHAT A PRESS ANSWERED STANDS UNDER ITS OWN ACCOUNT ALONE, hidden under
+  // another one and there again when it returns (SignOutConfirm.md:41).
+  const sayable = account === null || account === opener;
+  const hasAnswer =
+    failedLine !== null ||
+    unheard ||
+    fault !== null ||
+    refusal !== null ||
+    countChanged ||
+    Object.keys(tagErrors).length > 0 ||
+    Object.keys(referenceErrors).length > 0;
+  // THE READER'S RETURN TO THE TAB draws again, and so asks who is active,
+  // while something here waits for the opener: the notice of a change can be lost.
+  const [returns, setReturns] = useState(0);
+  const awaitsOpener = ending !== null || (!sayable && hasAnswer);
+  useEffect(() => {
+    if (!awaitsOpener) return;
+    const cameBack = () => setReturns((times) => times + 1);
+    document.addEventListener("visibilitychange", cameBack);
+    window.addEventListener("focus", cameBack);
+    window.addEventListener("pageshow", cameBack);
+    return () => {
+      document.removeEventListener("visibilitychange", cameBack);
+      window.removeEventListener("focus", cameBack);
+      window.removeEventListener("pageshow", cameBack);
+    };
+  }, [awaitsOpener]);
   // A picture back from the picker for the clip's face, standing in the
   // cover's crop until Next sets it or the back arrow lets it go.
   const [cropping, setCropping] = useState<PickedAsset | null>(null);
@@ -470,9 +581,19 @@ function LoadedCommentEditor({
   const markRead = editing.markRead;
   useEffect(() => {
     if (markRead) return;
+    // A session that ended reads on as the visitor the tab then is.
+    if (tokenStore.activeAccountId() !== null && !openersTurn()) return;
     let cancelled = false;
-    void guard.run(() => fetchCommentSelfMark(client, comment.id)).then((outcome) => {
+    const hold = holdAccount();
+    const asOwner = guardHeld(guard, hold.owner, tokens, hold.still);
+    void asOwner.run(() => fetchCommentSelfMark(client, comment.id)).then((outcome) => {
+      const theirs = hold.still();
+      hold.release();
       if (cancelled) return;
+      if (!theirs) {
+        setMarkAsk((asked) => asked + 1);
+        return;
+      }
       if (outcome.kind !== "success") {
         setMarkFailed(true);
         return;
@@ -482,6 +603,8 @@ function LoadedCommentEditor({
         return;
       }
       const mark = outcome.value;
+      // It may have been asked again by a change of account, over a read that failed.
+      setMarkFailed(false);
       // The read lands as the switch itself, so arriving marked is not a
       // change the editor offers to sign; what the author set since stands.
       setEditing((current) => ({
@@ -494,7 +617,8 @@ function LoadedCommentEditor({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, comment.id, markRead, markAsk]);
+    // Asked again as the opener becomes the active account once more.
+  }, [client, guard, tokens, comment.id, markRead, markAsk, openersTurn, opener, account]);
 
   // ---- the bytes the edit takes ---------------------------------------------
 
@@ -535,7 +659,7 @@ function LoadedCommentEditor({
    * outright, when the clip goes faceless rather than failing on it forever:
    * a taken face is silent, and a failed one counts as none (`effectiveCover`).
    */
-  const sendClip = async (asset: PickedAsset, taken: CoverAsset | null) => {
+  const sendClip = async (asOpener: AuthGuard, asset: PickedAsset, taken: CoverAsset | null) => {
     // A frame that already landed stays landed, and one refused outright is
     // left as it failed — `effectiveCover` reads a failed taken face as none —
     // so only the clip goes again.
@@ -543,7 +667,7 @@ function LoadedCommentEditor({
       taken !== null &&
       (taken.upload.kind === "done" || (taken.upload.kind === "failed" && !taken.upload.retryable))
     ) {
-      await runVideoUpload(client, guard, asset, null, step(asset.id), () => {}, COMMENT_SCALE);
+      await runVideoUpload(client, asOpener, asset, null, step(asset.id), () => {}, COMMENT_SCALE);
       return;
     }
     // A frame whose upload failed retryably rides the leg again (its own steps
@@ -558,7 +682,7 @@ function LoadedCommentEditor({
     }
     await runVideoUpload(
       client,
-      guard,
+      asOpener,
       asset,
       face,
       step(asset.id),
@@ -568,21 +692,27 @@ function LoadedCommentEditor({
   };
 
   useEffect(() => {
+    if (!openersTurn()) return;
     for (const asset of uploads) {
       if (asset.upload.kind !== "waiting" || started.current.has(asset.id)) continue;
       started.current.add(asset.id);
+      // One the account changes under before its bytes leave ends as a failed
+      // upload, its Retry sending it as the opener's.
+      const hold = holdAccount();
+      const asOpener = guardHeld(guard, opener, tokens, hold.still);
       if (kindOf(asset) === "video") {
-        void sendClip(asset, addedClip?.asset.id === asset.id ? addedClip.autoCover : null);
+        const taken = addedClip?.asset.id === asset.id ? addedClip.autoCover : null;
+        void sendClip(asOpener, asset, taken).finally(() => hold.release());
         continue;
       }
       // A comment's pictures keep their own shape (no ratio); a clip's face
       // is cut to the comment pager's square.
       const ratio = clip?.newCover?.id === asset.id ? COMMENT_COVER_RATIO : undefined;
-      void runUpload(client, guard, asset, ratio, step(asset.id));
+      void runUpload(client, asOpener, asset, ratio, step(asset.id)).finally(() => hold.release());
     }
     // `sendClip` and `step` close over nothing that changes but the setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uploads, clip, addedClip, client, guard]);
+  }, [uploads, clip, addedClip, client, guard, tokens, openersTurn, opener, account]);
 
   const pendingUploads = uploadsPending(editing.gallery);
   const failedUploads = uploadsFailed(editing.gallery);
@@ -652,16 +782,69 @@ function LoadedCommentEditor({
     if (!noWord.current) setFailedLine(outcomeFaultLine(outcome) ?? NO_ANSWER_LINE);
   };
 
-  const fateOf = async (id: string) => writeFateOf(await guard.run(() => fetchStagedWrite(client, id)));
+  const readWrite = (id: string) => asPressed(() => fetchStagedWrite(client, id, opener ?? undefined));
+  const fateOf = async (id: string) => writeFateOf(await readWrite(id));
+
+  /** Whether the press may sign; where its account changed under it, the edit reads that nothing went out. */
+  const maySign = () => {
+    if (pressStill()) return true;
+    end();
+    if (!noWord.current) setFailedLine(NO_ANSWER_LINE);
+    return false;
+  };
 
   /**
    * The signing was taken: the edit settles IN THE THREAD (`CommentEdit` → the
    * thread). The batch is let go of last, so a close that throws still knows it.
+   *
+   * Under another account nothing moves and nothing is said, and the edit ends so
+   * once its own is back (`giveEnding`; SignOutConfirm.md:41).
    */
   const taken = () => {
     end();
+    const owner = standingPress.current?.hold.owner ?? null;
+    if (tokenStore.activeAccountId() !== owner) {
+      setUnheard(false);
+      closeWhatIsOpen();
+      setEnding({ owner });
+      return;
+    }
     onSigned();
     attempt.current = null;
+  };
+
+  /** Ends the edit as signed where it was taken meanwhile, once; false where its account is still away. */
+  const giveEnding = (): boolean => {
+    if (ending === null || tokenStore.activeAccountId() !== ending.owner) return false;
+    if (given.current) return true;
+    given.current = true;
+    try {
+      onSigned();
+      attempt.current = null;
+    } catch (cause) {
+      // The server took it and the close itself threw: never a free edit (`submit`).
+      reportFault("comment edit: closing a signed edit", cause);
+      // Out of the effect this may run in.
+      void Promise.resolve().then(() => {
+        given.current = false;
+        setEnding(null);
+        setUnheard(true);
+      });
+    }
+    return true;
+  };
+  const whenBack = useEffectEvent(giveEnding);
+  useEffect(() => {
+    whenBack();
+  }, [ending, account, returns]);
+
+  /**
+   * The ways out of an edit already taken: it ends as signed, never asked about
+   * nor discarded. Nothing happens under another account; with nobody signed in
+   * it only leaves.
+   */
+  const leaveTaken = () => {
+    if (!giveEnding() && tokenStore.activeAccountId() === null) onLeave();
   };
 
   /**
@@ -673,11 +856,15 @@ function LoadedCommentEditor({
    * otherwise the edit already reads the answer.
    */
   const retired = async (remembered: SigningAttempt, intent: string, expected: Expectation): Promise<boolean> => {
+    if (!maySign()) return false;
     const asked = await askAgain(
       {
         signer,
-        read: (id) => guard.run(() => fetchStagedWrite(client, id)),
-        retire: (id) => store.clearHandshake(id),
+        read: readWrite,
+        // An answer to another account gives up nothing: the batch may land yet.
+        retire: async (id) => {
+          if (pressStill()) await store.clearHandshake(id);
+        },
       },
       remembered,
       intent,
@@ -728,7 +915,7 @@ function LoadedCommentEditor({
     setUnheard(false);
     const record = pressed.current?.record ?? null;
     if (record !== null) {
-      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const listed = await readAsPressed(() => fetchViewerStagedWrites(client, opener ?? undefined));
       if (listed.kind !== "success") {
         end();
         unanswered(listed);
@@ -742,6 +929,17 @@ function LoadedCommentEditor({
     }
     attempt.current = null;
     return true;
+  };
+
+  /** The kept pictures' digests, each asked as the press's account or not at all. */
+  const readKeptMedia = async (): Promise<Outcome<ReadonlyMap<string, KnownMedia>>> => {
+    const known = new Map<string, KnownMedia>();
+    for (const id of new Set(keptMediaIds(editing.gallery))) {
+      const read = await readAsPressed(() => fetchKnownMedia(client, [id]));
+      if (read.kind !== "success") return read;
+      for (const [of, media] of read.value) known.set(of, media);
+    }
+    return success(known);
   };
 
   /**
@@ -789,7 +987,7 @@ function LoadedCommentEditor({
     // the edit touches — read before anything is staged, so the batch is
     // checked against them before its first pre-signature (intent.ts).
     const parentUuid = parentId ?? postId;
-    const graphIds = await guard.run(() =>
+    const graphIds = await readAsPressed(() =>
       fetchGraphIds(client, [
         comment.id,
         parentUuid,
@@ -821,7 +1019,7 @@ function LoadedCommentEditor({
     // of the asset each names, read back by id (payload-expectation.ts).
     let record: ExpectedWrite | null = null;
     if (editing.recordStaged) {
-      const kept = await guard.run(() => fetchKnownMedia(client, keptMediaIds(editing.gallery)));
+      const kept = await readKeptMedia();
       if (kept.kind !== "success") {
         end();
         unanswered(kept);
@@ -854,7 +1052,7 @@ function LoadedCommentEditor({
     let recordId: string | null = null;
     const citations = new Map<string, ReferenceDraft>();
     if (editing.recordStaged) {
-      const prepared = await guard.run(() => prepareCommentEdit(client, sent));
+      const prepared = await asPressed(() => prepareCommentEdit(client, sent));
       if (prepared.kind === "failed") {
         end();
         unanswered(prepared);
@@ -899,7 +1097,7 @@ function LoadedCommentEditor({
     }
 
     for (const change of recordRefused ? [] : changes) {
-      const prepared = await guard.run(() =>
+      const prepared = await asPressed(() =>
         prepareTag(client, {
           target: comment.id,
           name: change.tag.name,
@@ -940,7 +1138,7 @@ function LoadedCommentEditor({
     // One Reference act per added or re-tuned reference; a removal is a
     // WITHDRAWAL, whose counter-records the server assembles (D11).
     for (const change of recordRefused ? [] : referenceChangeList) {
-      const prepared = await guard.run(() =>
+      const prepared = await asPressed(() =>
         change.kind === "reference"
           ? prepareReference(client, {
               artifact: comment.id,
@@ -1018,14 +1216,21 @@ function LoadedCommentEditor({
       return;
     }
 
+    if (!maySign()) return;
+
     // The batch is remembered BEFORE it is signed, so a press after a signing
     // that did not answer asks this one again (same-signing.ts).
     attempt.current = { node: comment.id, writes: writes.map((write) => write.id), intent };
-    pressed.current = pressedNow({ record: recordId, cited: citations, expected, account });
+    pressed.current = pressedNow({
+      record: recordId,
+      cited: citations,
+      expected,
+      account: standingPress.current?.hold.owner ?? null,
+    });
     await settle(await signer.sign(writes, expected));
   };
 
-  const readGraphIds = (ids: readonly string[]) => guard.run(() => fetchGraphIds(client, ids));
+  const readGraphIds = (ids: readonly string[]) => readAsPressed(() => fetchGraphIds(client, ids));
 
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
@@ -1046,12 +1251,14 @@ function LoadedCommentEditor({
       setBusy(false);
       return;
     }
+    // What the signer was answered as another account is not this edit's answer.
+    if (!maySign()) return;
     // A lock that stood goes here: the server holds no approval of the batch out.
     setUnheard(false);
     const batch = pressed.current;
     if (batch !== null && recordExpired(results, batch.record)) {
       // A read that does not answer proves nothing: the fault below stands.
-      const listed = await guard.run(() => fetchViewerStagedWrites(client));
+      const listed = await readAsPressed(() => fetchViewerStagedWrites(client, opener ?? undefined));
       const mine = attempt.current?.writes ?? [];
       if (batch.record !== null && listed.kind === "success" && editedElsewhere(batch.record, mine, listed.value)) {
         setBusy(false);
@@ -1121,7 +1328,14 @@ function LoadedCommentEditor({
     end();
   };
 
+  /** The press is over: signed, refused, or let go before it signed. */
+  const endPress = () => {
+    standingPress.current?.hold.release();
+    standingPress.current = null;
+  };
+
   const submit = async () => {
+    if (standingPress.current !== null) standingPress.current.waits = false;
     try {
       await signTheEdit();
     } catch (cause) {
@@ -1133,8 +1347,32 @@ function LoadedCommentEditor({
         setUnheard(true);
         end();
       }
+    } finally {
+      endPress();
     }
   };
+
+  /** A held press whose account changed is let go: nothing is released later, and the commit rests again. */
+  const letHeldPressGo = () => {
+    endPress();
+    setHeld(false);
+  };
+  // LET GO AT THE CHANGE ITSELF. The store tells of a change it reads; one gone
+  // and back before this tab was told is in the notice alone (`account-hold.ts`),
+  // which the hold's own listener hears first.
+  const heard = useEffectEvent(() => {
+    if (!pressStill()) letHeldPressGo();
+  });
+  useEffect(() => {
+    if (!held) return;
+    const onNotice = () => heard();
+    const unsubscribe = tokenStore.subscribe(onNotice);
+    window.addEventListener("storage", onNotice);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("storage", onNotice);
+    };
+  }, [held]);
 
   // The last upload landing releases a held press into `submit`, which takes
   // it over as `busy` (it clears `held`). A crop standing open holds it too: the
@@ -1143,6 +1381,10 @@ function LoadedCommentEditor({
   useEffect(() => {
     if (!held || cropping !== null || pendingUploads > 0 || failedUploads > 0) return;
     const release = setTimeout(() => {
+      if (!pressStill()) {
+        letHeldPressGo();
+        return;
+      }
       const counted = count === pressedCount.current;
       if (counted && pressable) {
         void submit();
@@ -1162,10 +1404,16 @@ function LoadedCommentEditor({
   }, [held, cropping, pendingUploads, failedUploads, count, pressable]);
 
   const press = () => {
+    if (ending !== null) {
+      giveEnding();
+      return;
+    }
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && !pressable) return;
+    // Another account's press is not this edit's (SignOutConfirm.md:79).
+    if (!openersTurn()) return;
     pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
@@ -1179,14 +1427,22 @@ function LoadedCommentEditor({
     // the changes as they were (CommentEdit.md:147).
     pressing.current = true;
     setAsking(true);
+    endPress();
+    const mine = { hold: holdAccount(), waits: false };
+    standingPress.current = mine;
     void (async () => {
-      if (keyOnDevice === false || (await store.actorKey()) === null) {
+      const keyHere = keyOnDevice !== false && (await store.actorKey()) !== null;
+      if (!maySign()) return;
+      if (!keyHere) {
         setKeyAbsent(true);
         return;
       }
-      if (!noWord.current && !bytesUp()) setHeld(true);
-      else await submit();
+      if (!noWord.current && !bytesUp()) {
+        mine.waits = true;
+        setHeld(true);
+      } else await submit();
     })().finally(() => {
+      if (!mine.waits && standingPress.current === mine) endPress();
       pressing.current = false;
       setAsking(false);
     });
@@ -1196,6 +1452,10 @@ function LoadedCommentEditor({
   // count the sign guard reads: an empty batch leaves at once, and a batch
   // holding an act is asked before anything is discarded (DiscardConfirm.md).
   const leave = () => {
+    if (ending !== null) {
+      leaveTaken();
+      return;
+    }
     if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
@@ -1211,6 +1471,10 @@ function LoadedCommentEditor({
    * browser can sign an edit its author discarded. No press starts meanwhile.
    */
   const discard = () => {
+    if (ending !== null) {
+      leaveTaken();
+      return;
+    }
     const kept = attempt.current;
     if (kept === null) {
       onLeave();
@@ -1340,8 +1604,8 @@ function LoadedCommentEditor({
         references={editing.references}
         loadedTags={editing.loadedTags}
         loadedReferences={editing.loadedReferences}
-        tagErrors={tagErrors}
-        referenceErrors={referenceErrors}
+        tagErrors={sayable ? tagErrors : NOTHING_SAID}
+        referenceErrors={sayable ? referenceErrors : NOTHING_SAID}
         sensitive={editing.sensitive}
         sensitiveReason={editing.sensitiveReason}
         markRead={editing.markRead}
@@ -1360,8 +1624,8 @@ function LoadedCommentEditor({
         settling={settling.held}
         elsewhere={elsewhere}
         slow={slow}
-        countChanged={countChanged}
-        fault={fault}
+        countChanged={sayable && countChanged}
+        fault={sayable ? fault : null}
         refusals={refusals}
         cropping={
           cropping === null
@@ -1384,8 +1648,8 @@ function LoadedCommentEditor({
                 onBack: leaveCrop,
               }
         }
-        refusal={refusal}
-        failedLine={failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)}
+        refusal={sayable ? refusal : null}
+        failedLine={sayable ? (failedLine ?? (unheard && !signing ? NO_WORD_BACK_LINE : null)) : null}
         onWords={(draft) => update(() => ({ draft }), true)}
         onSensitive={(sensitive) => {
           if (!signingOut) update(() => ({ sensitive, switchMoved: true }), true);
