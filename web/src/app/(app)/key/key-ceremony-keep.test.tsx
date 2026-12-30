@@ -102,6 +102,8 @@ let server: {
   whileUploading: (() => Promise<Answered>) | null;
   /** The same for an attach, which the server took before this but for a refused one. */
   whileAttaching: (() => Promise<Answered>) | null;
+  /** Attaches let go of, by whatever held them. */
+  attachesAnswered: number;
   refusesAttach: boolean;
   /** What happens while the account status is out; it answers as the account stood when asked, and a `lost` one reaches nobody. */
   whileAsked: (() => Promise<"lost" | void>) | null;
@@ -174,6 +176,7 @@ const msw = startMswServer(
     server.attaches.push(key);
     if (!server.approved && !server.refusesAttach) server.attached = key;
     const said = await server.whileAttaching?.();
+    server.attachesAnswered += 1;
     if (said === "lost") return HttpResponse.error();
     if (said !== undefined) return HttpResponse.json(refusal("attachActorKey", "AttachActorKeyPayload", { user: null }, said));
     return HttpResponse.json({
@@ -293,6 +296,7 @@ beforeEach(async () => {
     uploads: [],
     whileUploading: null,
     whileAttaching: null,
+    attachesAnswered: 0,
     refusesAttach: false,
     whileAsked: null,
     askedBy: new Set(),
@@ -1119,7 +1123,7 @@ describe("which line a taken decline says", () => {
   // The app's own chain under the page: its store, its guard, its link and its
   // read of the account's backup, with tokens that name their account as the
   // server's do.
-  it("KeyDecline.md:17 the account back unheard with the other one's token in hand: that one's backup is not asked for it", async () => {
+  it("control: KeyDecline.md:17 the account back unheard with the other one's token in hand: that one's backup is not asked for it", async () => {
     accessTokenOf = (account) => accessTokenLasting(900, { sub: account });
     act(() => tokenStore.save({ accessToken: accessTokenOf(A), refreshToken: `refresh-${A}`, accountId: A }));
     const askedAs: (string | null)[] = [];
@@ -1177,6 +1181,30 @@ describe("which line a taken decline says", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
     expect(reads.asked).toBe(2);
+  });
+
+  // A "no" said over a slot that could not be read is not one about its key.
+  it("KeyDecline.md:17 the account had no backup while the slot was unreadable, and the key is backed up by the return: a read without an answer says so", async () => {
+    let asked = 0;
+    await openedOverTheirs(false, () => {
+      asked += 1;
+      if (asked > 1) return null;
+      // Another account comes in, unheard, once this answer is in.
+      plan = { at: { write: "actor", when: "starts", reads: true }, act: () => void writeFromAnotherTab(B) };
+      return false;
+    });
+    readsFail(2, CUSTODY);
+    decline();
+    await settle();
+    expect([asked > 0, plan]).toEqual([true, null]);
+    saidNothing();
+
+    await custodyOf(A).clearActorSeed();
+    writeFromAnotherTab(A);
+    fireEvent.focus(window);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(await said()).toContain(KEY_MADE_AND_BACKED_UP);
+    expect(replace).toHaveBeenCalledTimes(1);
   });
 
   it("a backup read that throws is one that did not answer, and the dialog is not locked by it", async () => {
@@ -1544,7 +1572,7 @@ describe("a second press of the account while its first is out", () => {
     it.each([
       ["Go back", "backup_decline_cancel"],
       ["control: a new press", "backup_decline_confirm"],
-    ])("nothing heard of either change, the dialog opened again and %s: said once", async (_, control) => {
+    ])("nothing heard of either change, opening the dialog again gives the ending, %s after it: said once", async (_, control) => {
       await landedUnheardOf();
       fireEvent.click(screen.getByTestId("keyCeremony.later"));
       fireEvent.click(screen.getByTestId(control));
@@ -1557,6 +1585,143 @@ describe("a second press of the account while its first is out", () => {
       act(() => flow.emit({ kind: "awaitingApproval", emailVerified: true, keyAttached: true, keyOnDevice: true }));
       await toldOnce(KEY_MADE_NO_BACKUP, "/settings");
       expect(replace).not.toHaveBeenCalledWith("/");
+    });
+
+    const ATTACHED = { kind: "awaitingApproval", emailVerified: true, keyAttached: true, keyOnDevice: true } as const;
+
+    it.each([
+      [
+        "nobody",
+        () => {
+          window.localStorage.removeItem("cogra.refreshToken");
+          window.localStorage.removeItem("cogra.activeAccount");
+        },
+      ],
+      ["another account", () => void writeFromAnotherTab(B)],
+    ])("KeyDecline.md:15 the registration loop found the key attached, and %s is signed in unheard as the attach answers: said at the return", async (_, leaves) => {
+      const flow = fakeFlow();
+      const answers = await pressedOnce("settings", flow);
+      act(() => flow.emit(ATTACHED));
+      leaves();
+      answers[0]!(undefined);
+      await settle();
+      saidNothing();
+
+      writeFromAnotherTab(A);
+      fireEvent.focus(window);
+      await toldOnce(KEY_MADE_NO_BACKUP, "/settings");
+    });
+
+    it("KeyDecline.md:15 the other account's own loop finds its key attached: the ending still waits for the return", async () => {
+      const flow = fakeFlow();
+      const answers = await pressedOnce("settings", flow);
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      act(() => flow.emit(ATTACHED));
+      await settle();
+      saidNothing();
+
+      switchInAnotherTab(A);
+      await toldOnce(KEY_MADE_NO_BACKUP, "/settings");
+    });
+
+    /**
+     * Landed under another account over a key whose seed is gone, the account
+     * back and asked about its backup; `answer` says that there is one, to this
+     * and to every later question.
+     */
+    async function askedAtTheReturn() {
+      const stanceData = createStubStanceData();
+      const asked: ((backup: boolean) => void)[] = [];
+      let holds = false;
+      stanceData.keyBackedUp = () => (holds ? new Promise((resolve) => asked.push(resolve)) : Promise.resolve(true));
+      const answers = await pressedOnce(null, undefined, stanceData);
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      await custodyOf(A).clearActorSeed();
+      holds = true;
+      switchInAnotherTab(A);
+      // The page's own question as the account comes in, and the ending's.
+      await waitFor(() => expect(asked).toHaveLength(2));
+      return async () => {
+        holds = false;
+        for (const resolve of asked.splice(0)) resolve(true);
+        await settle();
+      };
+    }
+
+    it("the tab hidden while the ending is read: said once the reader is there to read it", async () => {
+      const answer = await askedAtTheReturn();
+      act(() => setsPageVisibility("hidden"));
+      await answer();
+      saidNothing();
+      act(() => setsPageVisibility("visible"));
+      await toldOnce(KEY_MADE_AND_BACKED_UP);
+    });
+
+    it("RecoveryCode.md:37 a code screen opened while the ending is read: it stays, and ends void", async () => {
+      const answer = await askedAtTheReturn();
+      const code = await codeTypedBack();
+      await answer();
+      saidNothing();
+      expect(screen.getByTestId("recoveryCode.code.value").textContent === code).toBe(true);
+      pressDone();
+      await toldOnce(VOID_RECOVERY_CODE);
+    });
+
+    /** `Show my code` pressed, its key held in the making; the answer lets it be made. */
+    async function showPressed() {
+      const derive = crypto.subtle.deriveBits.bind(crypto.subtle);
+      let made: (() => void) | null = null;
+      vi.spyOn(crypto.subtle, "deriveBits").mockImplementationOnce(async (...how) => {
+        await new Promise<void>((resolve) => (made = resolve));
+        return derive(...how);
+      });
+      fireEvent.click(screen.getByTestId("keyCeremony.create"));
+      fireEvent.click(screen.getByTestId("key_confirm_show"));
+      await waitFor(() => expect(made).not.toBeNull());
+      return made as unknown as () => void;
+    }
+
+    it("RecoveryCode.md:37 the code's key still in the making as the ending is read: the code screen comes and stays", async () => {
+      const answer = await askedAtTheReturn();
+      const make = await showPressed();
+      await answer();
+      saidNothing();
+      make();
+      await screen.findByTestId("recoveryCode.code.value");
+      await settle();
+      saidNothing();
+    });
+
+    it("control: the account away before its code could show: no code screen comes, and the ending is said at the return", async () => {
+      const answers = await pressedAndBack();
+      const make = await showPressed();
+      switchInAnotherTab(B);
+      answers[0]!(undefined);
+      await settle();
+      make();
+      await settle();
+      expect(screen.queryByTestId("recoveryCode.code.value")).toBeNull();
+      saidNothing();
+      switchInAnotherTab(A);
+      await toldOnce(KEY_MADE_NO_BACKUP);
+    });
+
+    // The page is drawn for the account all along, so neither its return nor
+    // the dialog's opening is seen: only the closing asks.
+    it("control: KeyDecline.md:15 the account away and back unheard while the ending is read: Go back gives it", async () => {
+      const answer = await askedAtTheReturn();
+      writeFromAnotherTab(B);
+      await answer();
+      writeFromAnotherTab(A);
+      fireEvent.click(screen.getByTestId("keyCeremony.later"));
+      await settle();
+      saidNothing();
+      fireEvent.click(screen.getByTestId("backup_decline_cancel"));
+      await toldOnce(KEY_MADE_AND_BACKED_UP);
     });
 
     it("the account back while the tab is hidden: said once the reader is there to read it", async () => {
@@ -1617,6 +1782,7 @@ describe("a second press of the account while its first is out", () => {
       switchInAnotherTab(A);
       fireEvent.focus(window);
       await settle();
+      expect(server.attachesAnswered).toBe(1);
       expect(screen.getByTestId("recoveryCode.code.value").textContent === code).toBe(true);
       saidNothing();
     });
