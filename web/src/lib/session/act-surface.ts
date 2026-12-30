@@ -38,9 +38,10 @@ export type ActPress = {
   mine(): boolean;
   /**
    * `guard.run`, sending only while no other account is signed in and with no
-   * other account's token, its replay included. Where the presser's session
-   * stands and two refreshes bring it no token, nothing is sent. It always
-   * answers: a throw anywhere inside is a press that did not go through.
+   * other account's token, its replay included; a press by nobody carries no
+   * token at all. Where the presser's session stands and two refreshes bring
+   * it no token, nothing is sent. It always answers: a throw anywhere inside
+   * is a press that did not go through.
    */
   run<T>(send: () => Promise<Outcome<T>>): Promise<Outcome<T>>;
 };
@@ -57,7 +58,7 @@ export function holdsAnothersToken(store: Pick<TokenStore, "accessToken">, accou
 }
 
 export function pressAs(
-  store: Pick<TokenStore, "activeAccountId" | "accessToken">,
+  store: Pick<TokenStore, "activeAccountId" | "accessToken" | "dropEndedSession">,
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
@@ -88,6 +89,9 @@ export function pressAs(
           // later still takes the act.
           await guard.prime();
           if (wanting()) await guard.prime();
+          // A sign-out this tab has not heard yet leaves its token in hand:
+          // nobody's press goes out as nobody, and its refusal is the answer.
+          if (by === null) store.dropEndedSession();
           const bar = barred();
           return bar === null ? send() : failed(bar);
         });
