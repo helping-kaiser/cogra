@@ -5,7 +5,9 @@
 // later. A tag or a citation is any member's to add, so the server refuses
 // none of what would go out as the wrong one.
 
+import { InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Kind } from "graphql";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -212,11 +214,13 @@ function openEdit({
   target = comment(),
   identity = fakeIdentityStore({ keyOnDevice: true }),
   onSigned = vi.fn<() => void>(),
+  cache,
 }: {
   signer?: Partial<WriteSigner>;
   target?: CommentView;
   identity?: IdentityStore;
   onSigned?: Mock<() => void>;
+  cache?: InMemoryCache;
 } = {}) {
   const store = createTokenStore();
   store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
@@ -234,7 +238,7 @@ function openEdit({
       onRemoved={vi.fn()}
       settlingPollMs={20}
     />,
-    { store, writeSigner },
+    { store, writeSigner, cache },
   );
   return { onSigned, onLeave, signer: writeSigner, unmount };
 }
@@ -672,6 +676,28 @@ describe("what a press answered over a change", () => {
   });
 });
 
+/**
+ * Makes B the active account between two requests: once the `nth` answer to
+ * `name` is taken, and before the next is asked. A change while a query is out
+ * is no case of its own: the client's chain refuses that answer (`apollo-link.ts`).
+ */
+function movesAfter(name: string, nth: number) {
+  const cache = new InMemoryCache();
+  const write: InMemoryCache["write"] = cache.write.bind(cache);
+  const moved = vi.fn(() => switchInAnotherTab(B));
+  let answers = 0;
+  cache.write = (options) => {
+    const written = write(options);
+    const [asked] = options.query.definitions;
+    if (asked?.kind === Kind.OPERATION_DEFINITION && asked.name?.value === name) {
+      answers += 1;
+      if (answers === nth) queueMicrotask(moved);
+    }
+    return written;
+  };
+  return { cache, moved };
+}
+
 describe("what the edit reads on its own", () => {
   it("a_mark_read_after_a_failed_read_takes_its_fault_line_away", async () => {
     let fails = true;
@@ -694,15 +720,15 @@ describe("what the edit reads on its own", () => {
     server.use(
       gqlLink.query("MediaAttachmentStatus", ({ request, variables }) => {
         askedAs.push(accountOf(request));
-        if (askedAs.length === 2) switchInAnotherTab(B);
         return HttpResponse.json({ data: { mediaAttachment: echoedMedia(String(variables.id)) } });
       }),
     );
     const asked = prepares();
-    openEdit({ target: comment({ attachments: ["m1", "m2", "m3"].map((id) => echoedMedia(id)) }) });
+    const { cache, moved } = movesAfter("MediaAttachmentStatus", 2);
+    openEdit({ target: comment({ attachments: ["m1", "m2", "m3"].map((id) => echoedMedia(id)) }), cache });
     await newWords();
     await pressSign();
-    await waitFor(() => expect(askedAs.length).toBeGreaterThan(1));
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1));
     await settle();
     expect(askedAs).toEqual([A, A]);
     expect(asked).toEqual([]);
@@ -710,26 +736,23 @@ describe("what the edit reads on its own", () => {
 
   it("its_staged_writes_read_over_a_change_let_go_of_no_edit", async () => {
     // The first signing expired because another edit of the comment was
-    // prepared elsewhere; the read that says so comes over a change.
+    // prepared elsewhere; the account changes between the two pages that say so.
+    const askedAs: (string | null)[] = [];
+    const { cache, moved } = movesAfter("ViewerStagedWritesPage", 1);
     server.use(
       stagedWriteState("EXPIRED"),
-      gqlLink.query("ViewerStagedWritesPage", () => {
-        switchInAnotherTab(B);
-        server.use(
-          viewerStagedWrites([
-            stagedEdit({ id: "elsewhere", state: "AWAITING_APPROVAL", seq: 5 }),
-            stagedEdit({ id: "w1", state: "EXPIRED", seq: 4 }),
-          ]),
-        );
+      gqlLink.query("ViewerStagedWritesPage", ({ request, variables }) => {
+        askedAs.push(accountOf(request));
+        const more = (variables.after ?? null) === null;
         return HttpResponse.json({
           data: {
             me: {
               __typename: "User",
-              id: "u2",
+              id: "u1",
               stagedWrites: {
                 __typename: "StagedWriteConnection",
                 edges: [],
-                pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+                pageInfo: { __typename: "PageInfo", hasNextPage: more, endCursor: more ? "page-1" : null },
               },
             },
           },
@@ -747,12 +770,19 @@ describe("what the edit reads on its own", () => {
         errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
       })),
     );
-    openEdit({ signer: { sign, signAgain } });
+    openEdit({ signer: { sign, signAgain }, cache });
     await newWords();
     await pressSign();
     fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
-    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1));
     await settle(150);
+    expect(askedAs).toEqual([A]);
+    server.use(
+      viewerStagedWrites([
+        stagedEdit({ id: "elsewhere", state: "AWAITING_APPROVAL", seq: 5 }),
+        stagedEdit({ id: "w1", state: "EXPIRED", seq: 4 }),
+      ]),
+    );
     switchInAnotherTab(A);
     fireEvent.click(await screen.findByTestId("commentEdit.fault.retry"));
     await settle(150);
