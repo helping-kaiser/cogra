@@ -124,6 +124,13 @@ function guardHeld(guard: AuthGuard, owner: string | null, hold: AccountHold, to
   return { ...owned, run: (send, options) => owned.run(() => sentAsTheirs(theirs, send), options) };
 }
 
+/**
+ * The id of the cover the clip stands with, the author's or the silent still.
+ * A still that did not go up stays the clip's: its own run says so last.
+ */
+const faceOf = (state: Pick<ReplyState, "cover" | "autoCover">): string | null =>
+  (state.cover ?? state.autoCover)?.id ?? null;
+
 export function ReplyWizard({
   target,
   postId = null,
@@ -189,6 +196,20 @@ export function ReplyWizard({
     (action: ReplyAction) => setState((current) => replyReducer(current, action)),
     [],
   );
+  /**
+   * What is said of `clip` standing with the cover `face`: passed on only while
+   * both still stand, asked of the reply as it is by then, so a run that was
+   * replaced changes nothing.
+   */
+  const dispatchFor = useCallback(
+    (clip: string, face: string | null, action: ReplyAction) =>
+      setState((current) =>
+        current.media.some((asset) => asset.id === clip) && faceOf(current) === face
+          ? replyReducer(current, action)
+          : current,
+      ),
+    [],
+  );
 
   const [sheet, setSheet] = useState<ReplySheet>("none");
   // THE PICKERS STAND IN THE COMPOSER'S PLACE (round 27, seam 253; TagPicker.md,
@@ -231,7 +252,10 @@ export function ReplyWizard({
   // THE READER'S RETURN TO THE TAB asks again who is active, while something
   // here waits for the opener: the notice of a change can be lost.
   const [returns, setReturns] = useState(0);
-  const awaitsOpener = takenReply !== null || state.media.some((asset) => asset.upload.kind === "waiting");
+  const awaitsOpener =
+    takenReply !== null ||
+    state.media.some((asset) => asset.upload.kind === "waiting") ||
+    effectiveCover(state.cover, state.autoCover)?.upload.kind === "waiting";
   useEffect(() => {
     if (!awaitsOpener) return;
     const cameBack = () => setReturns((times) => times + 1);
@@ -267,11 +291,12 @@ export function ReplyWizard({
   // picked: "they upload while you write". The ref guards React's double mount
   // in development, which would otherwise upload every picture twice.
   const started = useRef(new Set<string>());
-  /** The hold of each asset's latest upload. */
-  const sending = useRef(new Map<string, AccountHold>());
+  /** Each asset's latest upload: its hold, and the cover it was started with. */
+  const sending = useRef(new Map<string, { readonly hold: AccountHold; readonly face: string | null }>());
   const video = isVideoReply(state) ? state.media[0] : undefined;
   const videoFile = video?.file ?? null;
   const cover = state.cover;
+  const face = faceOf(state);
   // The describe sheet's own preview: a clip shows its cover frame, the same
   // face the composer's tile wears, never the clip's own undecoded bytes.
   const coverPreview = useObjectUrl(cover?.file ?? null);
@@ -379,11 +404,12 @@ export function ReplyWizard({
     /** Runs one asset's upload; `waitAgain` puts it back where the change cut it short. */
     const asOpener = (
       id: string,
+      withFace: string | null,
       run: (held: AuthGuard, kept: (step: UploadStep) => UploadStep) => Promise<void>,
       waitAgain: () => void,
     ) => {
       const hold = holdAccount();
-      sending.current.set(id, hold);
+      sending.current.set(id, { hold, face: withFace });
       let cut = false;
       const kept =
         (step: UploadStep): UploadStep =>
@@ -394,7 +420,7 @@ export function ReplyWizard({
       void run(guardHeld(guard, opener, hold, tokens), kept).finally(() => {
         hold.release();
         // A newer upload of the same asset has its own say.
-        if (!cut || sending.current.get(id) !== hold) return;
+        if (!cut || sending.current.get(id)?.hold !== hold) return;
         started.current.delete(id);
         waitAgain();
         // The press that waited on it goes with the change, told of it or not.
@@ -403,14 +429,15 @@ export function ReplyWizard({
     };
 
     if (video !== undefined) {
-      if (
-        capturing ||
-        silentCovering ||
-        video.upload.kind !== "waiting" ||
-        started.current.has(video.id)
-      ) {
-        return;
-      }
+      const effective = effectiveCover(cover, state.autoCover);
+      // The pair goes up as one, so a cover that waits beside a landed clip (a
+      // reply back from the restore) asks for the run as the clip does; and a
+      // run started with another cover is not this pair's.
+      const waits =
+        video.upload.kind === "waiting" ||
+        (video.upload.kind === "done" && effective?.upload.kind === "waiting");
+      const begun = started.current.has(video.id) && sending.current.get(video.id)?.face === face;
+      if (capturing || silentCovering || !waits || begun) return;
 
       // THE STORED FRAME, NOT A CHOICE (the feed-video rulings, 2026-09-23,
       // sharpened 2026-09-24). Nothing was picked and the silent extraction
@@ -427,7 +454,7 @@ export function ReplyWizard({
           // exactly what this reads — there is no render-time or event-handler
           // moment that could make this decision instead.
           // eslint-disable-next-line react-hooks/set-state-in-effect
-          dispatch({
+          dispatchFor(video.id, null, {
             type: "autoCover",
             cover: { id: crypto.randomUUID(), file: frame, frame: 0, upload: { kind: "waiting" } },
           });
@@ -437,17 +464,18 @@ export function ReplyWizard({
         // exactly as an author-skipped cover always has.
       }
 
-      const effective = effectiveCover(cover, state.autoCover);
       started.current.add(video.id);
       if (effective !== null) started.current.add(effective.id);
-      const onVideo: UploadStep = (upload) => dispatch({ type: "upload", id: video.id, upload });
+      const onVideo: UploadStep = (upload) =>
+        dispatchFor(video.id, face, { type: "upload", id: video.id, upload });
       // The auto-cover has no row of its own to watch it, so its steps land
       // on `autoCoverUpload` — never on `coverUpload`, which is what the
       // (nonexistent) chosen-cover UI would read.
       const onCover: UploadStep = (upload) =>
-        dispatch({ type: cover !== null ? "coverUpload" : "autoCoverUpload", upload });
+        dispatchFor(video.id, face, { type: cover !== null ? "coverUpload" : "autoCoverUpload", upload });
       asOpener(
         video.id,
+        face,
         (held, kept) => runVideoUpload(client, held, video, effective, kept(onVideo), kept(onCover), COMMENT_SCALE),
         () => {
           // The clip takes its cover with it, as its Retry does.
@@ -464,6 +492,7 @@ export function ReplyWizard({
       // No ratio: a comment's pictures keep their own shape.
       asOpener(
         asset.id,
+        null,
         (held, kept) => runUpload(client, held, asset, undefined, kept(step)),
         () => step({ kind: "waiting" }),
       );
@@ -473,6 +502,7 @@ export function ReplyWizard({
     video,
     cover,
     state.autoCover,
+    face,
     capturing,
     silentCovering,
     forSilentCover,
@@ -481,6 +511,7 @@ export function ReplyWizard({
     opener,
     tokens,
     dispatch,
+    dispatchFor,
     letGo,
     // Asked again as the opener becomes the active account once more.
     reader,
@@ -488,17 +519,22 @@ export function ReplyWizard({
   ]);
 
   const chooseCover = (file: Blob, frame: number) => {
+    if (video === undefined) return;
     // A new face is a new upload: the old one may already be on the server, and
-    // it is attached to nothing, so the sweeper takes it.
-    if (cover !== null) started.current.delete(cover.id);
-    dispatch({
-      type: "cover",
-      cover: { id: crypto.randomUUID(), file, frame, upload: { kind: "waiting" } },
-    });
-    if (video !== undefined) {
-      started.current.delete(video.id);
-      dispatch({ type: "upload", id: video.id, upload: { kind: "waiting" } });
-    }
+    // it is attached to nothing, so the sweeper takes it. The clip goes up
+    // again with it, as the run the pair has not had yet.
+    const chosen = { id: crypto.randomUUID(), file, frame, upload: { kind: "waiting" } } as const;
+    // A picture is read before it joins, and the clip it was picked for can be
+    // gone by then: the face goes with it.
+    setState((current) =>
+      current.media.some((asset) => asset.id === video.id)
+        ? replyReducer(replyReducer(current, { type: "cover", cover: chosen }), {
+            type: "upload",
+            id: video.id,
+            upload: { kind: "waiting" },
+          })
+        : current,
+    );
   };
 
   const [refusals, setRefusals] = useState<readonly PickRefusal[]>(NO_REFUSALS);
