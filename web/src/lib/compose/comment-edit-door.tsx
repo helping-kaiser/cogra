@@ -17,6 +17,8 @@ import type { CommentFieldsFragment } from "@/__generated__/graphql";
 import { createContext, useCallback, useContext, useState, type ComponentType, type ReactNode } from "react";
 
 import type { Removal } from "@/lib/api/removal-api";
+import { TabOpenerContext } from "@/lib/session/tab-follows-account";
+import { tokenStore } from "@/lib/session/token-store";
 
 /** The settling line an edit's signing ends on, in the thread and off it. */
 export const COMMENT_SETTLING = "Signed — it's in the thread now, still settling.";
@@ -55,7 +57,8 @@ const Door = createContext<Open | null>(null);
 
 /**
  * The shell's half: it mounts `editor` for whichever card asked, and drops it
- * on either exit before handing the exit back to the card.
+ * on either exit before handing the exit back to the card, and once the tab
+ * stands for another account than the one it was opened under.
  */
 export function CommentEditDoor({
   editor: Editor,
@@ -71,8 +74,40 @@ export function CommentEditDoor({
   openPost?: (postId: string, from: string | null) => void;
   children: ReactNode;
 }) {
-  const [request, setRequest] = useState<CommentEditAsk | null>(null);
-  const open = useCallback<Open>((asked) => setRequest(asked), []);
+  // Undefined with no gate over the door: no account is remembered then, and
+  // none takes an edit away.
+  const opener = useContext(TabOpenerContext);
+  const [asked, setAsked] = useState<{ readonly request: CommentEditAsk; readonly openedAs: string | null } | null>(
+    null,
+  );
+  const open = useCallback<Open>(
+    (request) => {
+      // The tab may stand for nobody still, where it was not told of a sign-in
+      // the card has read from the store. A card offers Edit on the reader's own
+      // comment alone, so its author is whom the edit is opened under.
+      const openedAs =
+        opener === undefined
+          ? null
+          : (opener ?? request.comment.author?.id ?? tokenStore.activeAccountId());
+      // Asked again, the edit that stands is the one asked for: a signing it has
+      // out ends on the exits it began with.
+      setAsked((standing) =>
+        standing?.request.comment.id === request.comment.id ? standing : { request, openedAs },
+      );
+    },
+    [opener],
+  );
+  // THE EDIT GOES WITH THE ACCOUNT IT WAS OPENED UNDER, what was typed with it
+  // and nothing said, so none of the card's exits is told (SignOutConfirm.md:77,
+  // :81). It stands beside the pages, so the tab's way to another account, by
+  // the sign-in screen, does not take it along. While nobody is signed in it
+  // stays: its own account may come back to it (:41, :75). Adjusted during
+  // render (React's "adjusting state when a prop changes"), so it is never
+  // drawn for the other account.
+  if (asked !== null && asked.openedAs !== null && opener != null && opener !== asked.openedAs) setAsked(null);
+  const request = asked?.request ?? null;
+  // A signing may answer after its edit is gone; a later edit stays open.
+  const close = () => setAsked((standing) => (standing === asked ? null : standing));
   return (
     <Door.Provider value={open}>
       {children}
@@ -81,17 +116,17 @@ export function CommentEditDoor({
           key={request.comment.id}
           {...request}
           onLeave={() => {
-            setRequest(null);
+            close();
             request.onLeave();
           }}
           onSigned={() => {
-            setRequest(null);
+            close();
             request.onSigned();
           }}
           // Off the thread there is no post page under the edit: it leaves,
           // and the post's page opens, its read carrying the mark.
           onRemoved={() => {
-            setRequest(null);
+            close();
             request.onLeave();
             openPost?.(request.postId, request.threadFrom ?? null);
           }}
