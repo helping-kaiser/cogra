@@ -20,6 +20,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { publishedHref, useTakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import type { IdentityStore } from "@/lib/identity/store";
 import { POST_LOCKED, useReaderState } from "@/lib/session/reader-state";
 import { useTabOpener } from "@/lib/session/tab-follows-account";
@@ -53,6 +54,12 @@ export function ComposeRoute({
   const [editing, setEditing] = useState<string | null>(null);
   const edits = post !== null && !applicant && (editing === post || read) ? post : null;
   if (editing !== edits) setEditing(edits);
+  // A post taken while its account is away waits here, not in the wizard, which
+  // is gone by then; it goes with this page.
+  const takenElsewhere = useTakenElsewhere((node) => {
+    router.push(publishedHref(node));
+    return undefined;
+  });
 
   useEffect(() => {
     if (!applicant) return;
@@ -68,5 +75,5 @@ export function ComposeRoute({
     );
   }
   if (post !== null || !read || applicant) return null;
-  return <ComposeWizard store={store} />;
+  return <ComposeWizard store={store} takenElsewhere={takenElsewhere} />;
 }

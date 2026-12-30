@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/content-api";
 import { fetchEditStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { useTakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
@@ -514,11 +515,48 @@ export function PostEditRoute({
   // the stream as it was left, or the post's own page.
   const began = backFor(from);
   const back = () => router.push(began.href);
+  /** The page a taken edit opens. */
+  const land = () => {
+    // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
+    // left, on that clip, the score settling: no second stream, never a
+    // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
+    // stream re-enters at the clip (`streamFor`), the clip already seen.
+    if (streamClipOf(from) === postId) {
+      router.push(streamHref(postId));
+    } else {
+      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    }
+    attempt.current = null;
+  };
+  /** An edit taken while its author was away: the post is read again as at any taken edit, then opens. */
+  const takenAway = useTakenElsewhere(async () => {
+    const hold = holdAccount();
+    await bestEffort("post edit: reading the post again", () =>
+      guard.run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
+    );
+    const theirs = hold.still();
+    hold.release();
+    if (!theirs || !openersTurn()) return false;
+    land();
+    return true;
+  });
+  /**
+   * The ways out of an edit already taken, never asked about nor discarded: its
+   * post opens. Nothing happens under another account; with nobody signed in it
+   * only leaves.
+   */
+  const leaveTaken = () => {
+    if (!takenAway.give() && tokenStore.activeAccountId() === null) back();
+  };
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
   // count the sign guard reads, never a byte comparison: an empty batch leaves
   // at once, and a batch holding an act is asked before anything is discarded
   // (EditCompose.md, DiscardConfirm.md). A crop's X is this same X.
   const leave = () => {
+    if (takenAway.waits) {
+      leaveTaken();
+      return;
+    }
     if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
@@ -534,6 +572,10 @@ export function PostEditRoute({
    * browser can sign an edit its author discarded. No press starts meanwhile.
    */
   const discard = () => {
+    if (takenAway.waits) {
+      leaveTaken();
+      return;
+    }
     const kept = attempt.current;
     if (kept === null) {
       setConfirmingDiscard(false);
@@ -953,21 +995,23 @@ export function PostEditRoute({
    * seeing (jakob 2026-12-16; `post-view.tsx`).
    *
    * The batch is let go of last, so a landing that throws still knows it.
+   *
+   * Under another account, or none, nothing moves and nothing is said, and the
+   * post opens once its author is back (`taken-elsewhere.ts`; SignOutConfirm.md:41).
    */
   const openWithTheEdit = async () => {
     await bestEffort("post edit: reading the post again", () =>
       asPressed(() => fetchPostDetail(client, postId), PUBLIC_READ),
     );
-    // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
-    // left, on that clip, the score settling: no second stream, never a
-    // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
-    // stream re-enters at the clip (`streamFor`), the clip already seen.
-    if (streamClipOf(from) === postId) {
-      router.push(streamHref(postId));
-    } else {
-      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    const owner = standingPress.current?.hold.owner ?? null;
+    if (owner !== null && tokenStore.activeAccountId() !== owner) {
+      setUnheard(false);
+      closeWhatIsOpen();
+      end();
+      takenAway.keep(owner, postId);
+      return;
     }
-    attempt.current = null;
+    land();
   };
 
   const readGraphIds = (ids: readonly string[]) => asPressed(() => fetchGraphIds(client, ids));
@@ -1153,6 +1197,10 @@ export function PostEditRoute({
   }
 
   const press = async () => {
+    if (takenAway.waits) {
+      takenAway.give();
+      return;
+    }
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.

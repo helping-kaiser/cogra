@@ -90,6 +90,7 @@ import { fateOf, sealedDraftStore, type SealedDraftStore } from "@/lib/compose/s
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
+import { publishedHref, useTakenElsewhere, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
 import { findPublishedMatch, publishedOn, type PublishedMatch } from "@/lib/compose/published-match";
 import { useObjectUrl, usePreviewUrls, useRevokeOnChange } from "@/lib/compose/previews";
@@ -158,11 +159,18 @@ export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
   seals = sealedDraftStore,
+  takenElsewhere,
 }: {
   /** Test injection. */
   store?: IdentityStore;
   drafts?: ComposeDraftStore;
   seals?: SealedDraftStore;
+  /**
+   * Where a post taken while its account is away waits: with the page the
+   * wizard stands in, which outlives it (`compose-route.tsx`). Without one it
+   * waits in the wizard itself.
+   */
+  takenElsewhere?: TakenElsewhere;
 }) {
   const client = useApolloClient();
   const router = useRouter();
@@ -175,6 +183,11 @@ export function ComposeWizard({
    * once, so nothing written here follows another tab's change of account.
    */
   const [account] = useState(() => tokens.activeAccountId());
+  const ownTaken = useTakenElsewhere((node) => {
+    router.push(publishedHref(node));
+    return undefined;
+  });
+  const elsewhere = takenElsewhere ?? ownTaken;
   /**
    * For what the composer asks with no press behind it: sent as its account or
    * not at all, and what is not sent reads as a request without an answer.
@@ -847,6 +860,15 @@ export function ComposeWizard({
 
   // ---- signing -------------------------------------------------------------
 
+  /**
+   * A taken post's page opens. Under another account, or none, nothing moves
+   * and nothing is said, and it opens once its own is back (SignOutConfirm.md:41).
+   */
+  const openTaken = (press: ActPress, node: string) => {
+    if (press.mine()) router.push(publishedHref(node));
+    else if (press.by !== null) elsewhere.keep(press.by, node);
+  };
+
   // Signs nothing: the seal reads what it reads of any step without an answer.
   const unsigned = () => {
     setBusy(false);
@@ -984,7 +1006,7 @@ export function ComposeWizard({
         const kept = { ...state, attempt: null };
         setState(kept);
         await drafts.save(kept, account).catch(() => {});
-        if (press.mine()) router.push(`/posts/${attempt.node}?published=1`);
+        openTaken(press, attempt.node);
         return;
       }
       if (asked.kind === "signed") {
@@ -1055,7 +1077,7 @@ export function ComposeWizard({
     // own place, carrying its attempt, so a press there asks this signing again.
     if (!press.still()) {
       drafts.abandonPendingSaves();
-      router.push(`/posts/${node}?published=1`);
+      openTaken(press, node);
       return;
     }
     // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
@@ -1074,7 +1096,7 @@ export function ComposeWizard({
         // offered while its post settles is the lesser fault next to one
         // the expiry would find gone.
         await drafts.save({ ...state, attempt: null }, account).catch(() => {});
-        if (press.mine()) router.push(`/posts/${node}?published=1`);
+        openTaken(press, node);
         return;
       }
     }
@@ -1087,7 +1109,7 @@ export function ComposeWizard({
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that. Never over
     // another account's page.
-    if (press.mine()) router.push(`/posts/${node}?published=1`);
+    openTaken(press, node);
   };
 
   const finish = async (press: ActPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
@@ -1132,6 +1154,8 @@ export function ComposeWizard({
   // The arrow: ONE STAGE BACK, never out of the flow (jakob, round 4). From the
   // first stage there is no stage to step to, so that one lands on the feed.
   const leave = () => {
+    // A post taken meanwhile opens in place of the stage, as the reply's does.
+    if (elsewhere.give()) return;
     const previous = state.step;
     // A going stage back clears a refusal reading: the seal shows its plain
     // commit again until the next press (SealSigning.md).
@@ -1172,6 +1196,7 @@ export function ComposeWizard({
   // nothing is lost, and the draft prompt is the return surface. Without it an
   // author five stages deep was stuck backing out tap by tap.
   const leaveFlow = () => {
+    if (elsewhere.give()) return;
     keep();
     router.push(exitHref);
   };
@@ -1299,6 +1324,11 @@ export function ComposeWizard({
   }, [awaitingKey, keyOnDevice]);
 
   const sign = () => {
+    // A post already taken opens in the press's place; there is nothing left to sign.
+    if (elsewhere.waits) {
+      elsewhere.give();
+      return;
+    }
     if (signing) return;
     licenseStands.current = true;
     setFault(null);
