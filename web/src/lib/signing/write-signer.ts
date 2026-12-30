@@ -59,18 +59,20 @@ export type WriteResult =
       id: string;
       cause: unknown;
       /**
-       * True only where this browser, at the moment the result is built, knows
-       * of no approval of this write having left it: no tab has said that it
-       * started the call that hands one to the server, answered or not.
-       * ABSENT MEANS THE APPROVAL MAY HAVE LEFT, and every doubt leaves it
-       * absent.
+       * True only where this browser, at the moment the result is built, holds
+       * no mark of an approval of this write: each tab marks the write in the
+       * browser's storage before it starts the call that hands one to the
+       * server, answered or not. ABSENT MEANS THE APPROVAL MAY HAVE LEFT, and
+       * a storage that cannot be read leaves it absent.
        *
-       * What it cannot know: a tab that started its approval in this same
-       * instant, whose word is still on its way here (the standard gives no
-       * bound for that delivery), and another DEVICE of the account, which may
-       * have approved a write both can sign (a Registration each finds by its
-       * status poll). Nor does it say what comes later: the material is kept,
-       * and a resume() in any tab may still approve.
+       * What it cannot know: a mark another tab has written that the browser
+       * does not show here yet (the standard gives no bound between two
+       * processes); one that could not be written there, the storage being
+       * full; one cleared with the site's data since; a tab still running a
+       * build from before the marks; and another DEVICE of the account, which
+       * may have approved a write both can sign (a Registration each finds by
+       * its status poll). Nor does it say what comes later: the material is
+       * kept, and a resume() in any tab may still approve.
        *
        * SO IT IS NEVER, BY ITSELF, LICENCE to prepare the act afresh or to
        * promise that nothing will happen. A consumer asks the same signing
@@ -197,61 +199,93 @@ const UNSEALED: ReadonlySet<StagedWriteState> = new Set(["CARRIED", "AWAITING_PR
 
 /**
  * What this page knows, by staged-write id: the writes it has taken up at
- * all, and those whose approval call it, or another tab of this browser, has
- * started. Shared by every signer of the page, and never cleared: an approval
- * that left stays left.
+ * all, and those whose approval call it has started. Shared by every signer
+ * of the page, and never cleared: an approval that left stays left.
  */
 const takenUp = new Set<string>();
 const approvalStarted = new Set<string>();
 
 /**
- * Where the browser's tabs tell each other that an approval call is about to
- * start. The stored material is every tab's to resume, so this page's own
- * memory is not enough. A message is the staged-write id and nothing else.
+ * The mark that an approval call was started in this browser: this prefix and
+ * the staged-write id, holding the time it was written. The stored material is
+ * every tab's to resume, so this page's own memory is not enough, and
+ * `localStorage` is the one store all tabs read without waiting. A key per
+ * write, because it has no lock: two tabs rewriting one list would lose marks
+ * (HTML, "Web storage").
  */
-const APPROVALS_CHANNEL = "cogra.approvalStarted";
+const MARK = "cogra.approvalStarted.";
 
-/** Undefined until the first signer opens it; null where this browser has none. */
-let approvals: BroadcastChannel | null | undefined;
+/** A mark's value, `Date.now()`. Any other value marks as well, and is not ours to drop. */
+const MARK_TIME = /^\d{13}$/;
 
 /**
- * This page may have missed what the others said: only a fully active page is
- * sent messages (HTML, "eligible for messaging"), and a frozen one gets them
- * late. Nothing is claimed any more of a write it had taken up by then.
+ * Nothing that ends a write ends the need for its mark: another tab may still
+ * hold a view from before the approval. So a mark lasts two weeks, and a page
+ * claims nothing by a missing one past its own first week. A page that read a
+ * write before its approval is then too old to claim before the mark can go;
+ * the week between them is for a corrected clock.
  */
-function wentDeaf(): void {
-  for (const id of takenUp) approvalStarted.add(id);
-}
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const pageOpened = Date.now();
 
-/** Joins the channel, once per page. Never throws: a browser without one signs as ever. */
-function openApprovals(): void {
-  if (approvals !== undefined) return;
-  approvals = null;
-  if (typeof BroadcastChannel === "undefined") return;
+/** This page failed to write a mark, so another tab may have failed too: a missing one proves nothing. */
+let markFailed = false;
+
+/** Null where there is none (server rendering) and where the browser refuses it: its getter throws. */
+function browserStorage(): Storage | null {
   try {
-    const channel: BroadcastChannel & { unref?: () => void } = new BroadcastChannel(APPROVALS_CHANNEL);
-    channel.onmessage = (event: MessageEvent<unknown>) => {
-      if (typeof event.data === "string") approvalStarted.add(event.data);
-    };
-    channel.onmessageerror = wentDeaf;
-    // Server rendering makes a signer too, and Node's channel would hold the process open.
-    channel.unref?.();
-    if (typeof addEventListener === "function") addEventListener("pagehide", wentDeaf);
-    if (typeof document !== "undefined") document.addEventListener("freeze", wentDeaf);
-    approvals = channel;
+    return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
-    // Refused: as if there were none.
+    return null;
   }
 }
 
-/** Marks an approval call about to start, here and in the browser's other tabs. */
+/** Drops the marks past their two weeks. Never throws. */
+function dropOldMarks(): void {
+  try {
+    const storage = browserStorage();
+    if (storage === null) return;
+    const old: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key === null || !key.startsWith(MARK)) continue;
+      const time = storage.getItem(key);
+      if (time !== null && MARK_TIME.test(time) && Date.now() - Number(time) > 2 * WEEK_MS) old.push(key);
+    }
+    for (const key of old) storage.removeItem(key);
+  } catch {
+    // They wait for the next page.
+  }
+}
+
+/** Marks an approval call about to start, here and for the browser's other tabs. Never throws. */
 function startApproval(id: string): void {
   approvalStarted.add(id);
   try {
-    approvals?.postMessage(id);
+    const storage = browserStorage();
+    if (storage === null) markFailed = true;
+    else storage.setItem(MARK + id, String(Date.now()));
   } catch {
-    // The other tabs go untold; the signing does not wait on them.
+    // Full, or refused: the signing goes on without it.
+    markFailed = true;
   }
+}
+
+/**
+ * Whether any tab of this browser has started the write's approval call, read
+ * from the storage now and never kept. Null where that cannot be told.
+ */
+function approvalMarked(id: string): boolean | null {
+  if (approvalStarted.has(id)) return true;
+  try {
+    const storage = browserStorage();
+    if (storage === null) return null;
+    if (storage.getItem(MARK + id) !== null) return true;
+  } catch {
+    return null;
+  }
+  const age = Date.now() - pageOpened;
+  return !markFailed && age >= 0 && age < WEEK_MS ? false : null;
 }
 
 /**
@@ -274,9 +308,9 @@ function unapprovedOf(writes: readonly StagedWriteView[], readNow: boolean): Rea
  * known when this pass began; a pass running beside it, in this tab or
  * another, may have started the approval since.
  *
- * Where the tabs cannot hear each other, any of them may have resumed stored
- * material unheard. The field then needs `noMaterial`: this device holds none
- * for the write, so no tab can have approved it.
+ * Where the marks cannot tell, any tab may have resumed stored material
+ * unseen. The field then needs `noMaterial`: this pass knows of none of the
+ * write's to resume.
  */
 function failedBeforeApproval(
   id: string,
@@ -284,8 +318,8 @@ function failedBeforeApproval(
   unapproved: boolean,
   noMaterial = false,
 ): WriteResult {
-  const othersHeard = approvals !== undefined && approvals !== null;
-  return unapproved && (othersHeard || noMaterial) && !approvalStarted.has(id)
+  const marked = approvalMarked(id);
+  return unapproved && (marked === false || (marked === null && noMaterial))
     ? { kind: "failed", id, cause, approvalNeverLeft: true }
     : { kind: "failed", id, cause };
 }
@@ -305,7 +339,7 @@ export function createWriteSigner(deps: {
   /** Injectable for tests; production uses the real timer. */
   sleep?: (ms: number) => Promise<void>;
 }): WriteSigner {
-  openApprovals();
+  dropOldMarks();
   const { client, guard, store, carried } = deps;
   const carriedGate = deps.carriedGate ?? CARRIED_LANDING_ALWAYS_READY;
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -489,8 +523,6 @@ export function createWriteSigner(deps: {
   }
 
   async function resumeOne(key: ActorKey, id: string): Promise<WriteResult> {
-    // Taken up before the read: a page that goes deaf while it waits must count it.
-    takenUp.add(id);
     const pre = await store.handshake(id);
     if (pre === null) {
       return { kind: "failed", id, cause: new Error("no handshake material for this id") };
@@ -763,7 +795,6 @@ export function createWriteSigner(deps: {
     },
 
     async signAgain(ids, expected) {
-      for (const id of ids) takenUp.add(id);
       const reads: Awaited<ReturnType<typeof current>>[] = [];
       for (const id of ids) reads.push(await current(id));
       const staged: StagedWriteView[] = [];
