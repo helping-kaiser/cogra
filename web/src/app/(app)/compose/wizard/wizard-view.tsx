@@ -1182,11 +1182,17 @@ export function ComposeWizard({
         // does, and the changed words stay the working draft, with no signing
         // of their own — never sealed, never cleared, never signed on top.
         setBusy(false);
+        if (byRow) {
+          // A row's press leaves no words over: they are the post that is
+          // landing. The seal keeps its signing while that page takes over, so
+          // a press meanwhile is refused, and one after it asks the same again.
+          landed.current = true;
+          startLeaving(() => openTaken(press, attempt.node));
+          return;
+        }
         const kept = { ...state, attempt: null };
         setState(kept);
-        // A row's press leaves no words over: they are the post that is landing.
-        if (byRow) landed.current = true;
-        else await drafts.save(kept, account).catch(() => {});
+        await drafts.save(kept, account).catch(() => {});
         openTaken(press, attempt.node);
         return;
       }
@@ -1490,7 +1496,8 @@ export function ComposeWizard({
    * reader, so Close waits for no answer and the rest is never without a row.
    */
   const closing = useRef(false);
-  // Pending while the page Close leaves for has not taken over yet.
+  // Pending while the page a Close, or a landing under a row, leaves for has
+  // not taken over yet.
   const [leaving, startLeaving] = useTransition();
   /**
    * The feed's sweep (DidntSign.md:31), of the one row Close wrote: it goes
