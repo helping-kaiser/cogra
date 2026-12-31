@@ -122,10 +122,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The composer at its address; `reader` is what the session's one account read came to. */
-function draw(reader: ReaderAccountState | null) {
+function signedIn() {
   const store = createTokenStore();
   store.save({ accessToken: `access-${A}`, refreshToken: `refresh-${A}`, accountId: A });
+  return store;
+}
+
+/** The composer at its address; `reader` is what the session's one account read came to. */
+function draw(reader: ReaderAccountState | null, store = signedIn()) {
   const sign = vi.fn(async () => [{ kind: "done" as const, id: "w1", state: "RELAYING" as const }]);
   renderWithProviders(
     <>
@@ -149,11 +153,13 @@ async function keyRead(me: AccountRead) {
 /** The composer on a words post's seal, taken up from its draft. */
 async function atTheSeal(me: AccountRead, reader: ReaderAccountState | null) {
   server.use(me.handler);
+  // A draft is kept for the active account alone, so the session comes first.
+  const store = signedIn();
   await composeDraftStore.save(
     { ...emptyWizard(), mode: "words", words: "Three weekends.", title: "Low tide", step: "seal" },
     A,
   );
-  const sign = draw(reader);
+  const sign = draw(reader, store);
   fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
   await screen.findByTestId("wizard-seal-acts");
   await keyRead(me);
