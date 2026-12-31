@@ -799,7 +799,9 @@ describe("Retry refused for a staged citation or tag", () => {
     // One act at a time: another row's Retry is taken only once this one has ended.
     await addDidntSignRow("acct-1", { ...POST_ROW, pressedAt: Date.now() + 1000 });
     await waitFor(() => {
-      fireEvent.click(within(row("1")).getByTestId("didntSign.unsigned.retry"));
+      // Taken, that row leaves with its Retry.
+      const retry = within(row("1")).queryByTestId("didntSign.unsigned.retry");
+      if (retry !== null) fireEvent.click(retry);
       expect(writeSigner.signAgain).toHaveBeenLastCalledWith(["w-1", "w-2"], expect.anything());
     });
     await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
