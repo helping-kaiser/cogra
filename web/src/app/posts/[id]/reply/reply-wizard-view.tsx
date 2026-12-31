@@ -201,11 +201,12 @@ export function ReplyWizard({
   /** The hold of a press that waits, for the last upload or for the key's read. */
   const waiting = useRef<AccountHold | null>(null);
   /** The reply as it stood at that press, which is what it confirmed (`confirmedOf`). */
-  const confirmed = useRef<ReplyState | null>(null);
+  const [confirmed, setConfirmed] = useState<ReplyState | null>(null);
+  /** Whether the press waits for uploads right now, for a pick that ends outside a render. */
+  const heldForUploads = useRef(false);
   const releaseWaiting = useCallback(() => {
     waiting.current?.release();
     waiting.current = null;
-    confirmed.current = null;
   }, []);
 
   // A modal dialog over the surface that raised it, so it announces itself as
@@ -669,10 +670,11 @@ export function ReplyWizard({
       })),
     };
     dispatch(joins);
-    // Picked before the press that waits now, it is part of what that press
-    // confirmed: only the reading of its bytes ended later.
-    if (confirmed.current !== null && waiting.current !== before) {
-      confirmed.current = replyReducer(confirmed.current, joins);
+    // Picked before the press, it is part of what a press held for uploads
+    // confirmed: the seal said that uploads were running. Any other press was
+    // made, or waits by now, where no upload showed, and goes.
+    if (heldForUploads.current && waiting.current !== before) {
+      setConfirmed((current) => (current === null ? null : replyReducer(current, joins)));
     }
   };
 
@@ -718,8 +720,9 @@ export function ReplyWizard({
     if (waiting.current === hold) return;
     waiting.current?.release();
     waiting.current = hold;
-    confirmed.current = state;
+    setConfirmed(state);
   };
+  const asConfirmed = confirmed !== null && confirmedOf(confirmed) === confirmedOf(state);
 
   /** A press goes on: held while the reply's bytes still move, signed once they have landed. */
   const proceed = (hold: AccountHold) => {
@@ -757,7 +760,6 @@ export function ReplyWizard({
    */
   const goOn = () => {
     const hold = waiting.current;
-    const asConfirmed = confirmed.current !== null && confirmedOf(confirmed.current) === confirmedOf(state);
     if (hold?.still() === true && asConfirmed) proceed(hold);
     else letGo();
   };
@@ -958,10 +960,16 @@ export function ReplyWizard({
   // (ReplySealUploading.md:15-17). The drop happens during render, the state
   // an upload's own outcome leaves behind (React, "adjusting some state when
   // a prop changes"). So does one still waiting for the key's read.
-  if (uploads.failed > 0) {
+  // A REPLY THAT IS NO LONGER THE ONE CONFIRMED DROPS ITS PRESS THE SAME WAY,
+  // at the change itself: the seal never reads as signing for a press that can
+  // no longer sign. A request already out waits for neither and is not touched.
+  if (uploads.failed > 0 || !asConfirmed) {
     if (held) setHeld(false);
     if (awaitingKey) setAwaitingKey(false);
   }
+  useEffect(() => {
+    heldForUploads.current = held && !awaitingKey && uploads.pending > 0;
+  }, [held, awaitingKey, uploads.pending]);
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
   // Released only as the account that pressed (`goOn`).
