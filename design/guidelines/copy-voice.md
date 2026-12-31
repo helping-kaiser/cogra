@@ -1370,9 +1370,9 @@ a quick answer never flashes a word.
   the Handle row after `Close`, the dialog's and the hidden-accounts
   row's own words. **Drawn** on `Settings`' `handle` chip.
 - `Removing…` and `That didn't go through.` with `Retry` — a removal's
-  wait and failure after `Close`, under the removed post's or comment's
-  words; on a card, in its row-line slot under the action row (jakob
-  2026-12-04, question 19 (a); a comment card's, 2026-12-07, point 5 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
+  wait and failure after `Close`, in the row-line slot under the action row
+  of the post's or the comment's card (jakob 2026-12-04, questions 18 and 19
+  (a); a comment card's, 2026-12-07, point 5 (a)). A removal signs nothing (`api-spec.md`, `removeContent`), so its
   failure is the card's line, never a row on `Didn't sign` (*blessed
   (jakob 2026-12-03, question 20)*). **Drawn** on `FeedRemoveConfirm`'s,
   `RemoveConfirm`'s and `CommentRemoveConfirm`'s `closedRemoving` and
@@ -2076,7 +2076,7 @@ measure its steps (jakob 2026-10-01). **Drawn** on `SealSigningSlow`. *New
 - `INVITE_UNUSABLE` — the surface: `This invite can't be used anymore`
   (`JoinInvalid`).
 - `ASK_LINK_UNUSABLE` — the surface, in `JoinInvalid`'s construction.
-  Its words are owed.
+  Its words stand under *An ask that can't be taken up* (`VouchAskUnusable`).
 - `VERIFICATION_TOKEN_INVALID` — the surface: `This link doesn't work
   anymore` (`VerifyExpired`).
 - `RESET_TOKEN_INVALID` — the surface, in `VerifyExpired`'s
@@ -2866,10 +2866,10 @@ your account keeps the address it has, and a reset still goes there.`
   `RATE_LIMITED`'s line in place (*Faults by code*), above the
   commitment; nothing is sent (jakob 2026-10-06).
 - `Cancel the change` answers in the same place, above the commitment,
-  never by snackbar, and the change still stands: offline `That didn't
-  send. Try again.` (jakob 2026-12-15); refused by the limit, `RATE_LIMITED`'s
-  line; refused with any other answer, `That didn't go through. Try
-  again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
+  never by snackbar, and the change still stands: offline `You're offline. Check
+  your connection and try again.` (jakob 2026-12-15; jakob 2026-12-28, answers
+  142, O); refused by the limit, `RATE_LIMITED`'s line; refused with any other
+  answer, `That didn't go through. Try again.`, the house form (jakob 2026-12-16, points 8 and 22; *copy-only*).
 - With the code confirmed and the link still owed, one quiet line under
   the pair says where the errand went: `Done on this side — now open the
   link at sol@ferreira.studio.` (*new 2026-10-12, ruled (jakob
@@ -3681,7 +3681,7 @@ taken`. The non-drag route, hidden until focused beside the strip, is
 one track, its swap reading `Type an exact value` and back `Use a
 slider`. (*`Current backing`, `Backing after` and `Walk it all back` are
 the ruling's own words, jakob 2026-10-16; the cap line drafted
-2026-10-16, its wording jakob's at review; `No side taken` and the
+2026-10-16 and blessed (jakob 2026-10-16); `No side taken` and the
 non-drag route's three blessed, jakob 2026-10-20.*)
 
 **What one signature commits is counted in things.** The footer reads

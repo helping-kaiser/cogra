@@ -85,3 +85,5 @@ ALWAYS didntSign.unsigned.drop, Drop it, stands beside didntSign.unsigned.retry,
 ALWAYS didntSign.unsigned.drop stands on no row whose approval got no word back, the act being perhaps taken (jakob 2026-12-28, answers 143)
 
 WHEN tap didntSign.unsigned.drop -> the act is dropped AND the row leaves AND it turns into no did-not-land card AND NEVER a snackbar or a dialog answers (jakob 2026-12-28, answers 143)
+
+ALWAYS a row carries no didntSign.unsigned.state from its arrival until its first didntSign.unsigned.retry, save a hold on the stream, an act whose approval got no word back, a post refused for a staged citation or tag, a profile change whose picture the server refused and an act whose upload the server stopped with RATE_LIMITED, each reading its own line from its arrival

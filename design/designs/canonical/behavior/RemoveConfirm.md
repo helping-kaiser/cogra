@@ -20,13 +20,13 @@ WHEN tap the scrim GIVEN postDetail.dialog.remove was not pressed -> postDetail.
 
 WHEN press postDetail.dialog.remove -> postDetail.dialog.keep reads Close in its place from the press itself, filled and live AND NEVER Close dims
 
-WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN postDetail.dialog.remove was pressed and has not answered -> postDetail.dialog closes AND the removal goes on AND the post's own row on its detail, under its words reads Removing… in the pending marker's quiet register until it answers AND NEVER the removal is cancelled
+WHEN tap Close, tap the scrim, press the system's Back or press Escape GIVEN postDetail.dialog.remove was pressed and has not answered -> postDetail.dialog closes AND the removal goes on AND the removal's line in the card's row-line slot under postDetail.card.actionRow reads Removing… in the pending marker's quiet register until it answers AND NEVER the removal is cancelled (jakob 2026-12-04, questions 18 and 19 (a))
 
 WHEN the removal is taken GIVEN postDetail.dialog was closed while it answered -> the line goes AND the post stands as its mark, Removed by its author
 
-WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post stands as it was AND the line under its words reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign
+WHEN the removal does not go through GIVEN postDetail.dialog was closed while it answered -> the post stands as it was AND the line in the card's row-line slot under postDetail.card.actionRow reads That didn't go through. in the failure voice followed by Retry, which asks the same removal again, AND NEVER the snackbar carries the failure AND NEVER the removal stands as a row on DidntSign (jakob 2026-12-04, questions 18 and 19 (a))
 
-WHEN tap Retry under the post's words -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer
+WHEN tap Retry on the removal's line in the card's row-line slot under postDetail.card.actionRow -> the same removal is asked again AND the line reads Removing… once 200ms pass without an answer (jakob 2026-12-04, questions 18 and 19 (a))
 
 WHEN postDetail.dialog is closed, by postDetail.dialog.keep, the scrim, the system's Back or Escape, GIVEN postDetail.dialog.line reads That didn't send. Try again. or That didn't go through. Try again. -> postDetail.dialog closes as postDetail.dialog.keep closes it AND nothing is removed AND NEVER a line stands under the post (jakob 2026-12-04, question 20)
 

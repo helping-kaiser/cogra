@@ -22,10 +22,14 @@ WHEN tap the bottom bar's Feed -> the feed opens
 
 WHEN tap the bottom bar's Explore -> Explore opens
 
-WHEN tap the bottom bar's New post -> a new post's pick stage opens
+WHEN tap the bottom bar's New post GIVEN the reader is a member, their key on this device or elsewhere -> a new post's pick stage opens
 
 WHEN tap the bottom bar's Wallet -> the wallet's coming-soon door opens
 
 WHEN tap the bottom bar's Profile -> the reader's own profile opens
 
 WHEN tap Retry -> the fault stands until the read is 200ms late AND Loading… then stands in its place until the answer AND NEVER a spinner appears (jakob 2026-12-23, answers 137, 8)
+
+WHEN tap the bottom bar's New post GIVEN the reader is an applicant or a turned-down applicant -> the snackbar reads You can post once you're in. AND NEVER the wizard opens (jakob 2026-11-13, N1)
+
+ALWAYS the bottom bar's New post wears the locked look, visibly inactive at the disabled opacity and still tappable, GIVEN the reader is an applicant or a turned-down applicant (jakob 2026-11-13, N1)

@@ -10,9 +10,9 @@ WHEN tap referencePicker.staged.door -> the sheet that holds every staged citati
 
 ALWAYS the three staged rows stay above the results while a query is typed, and their × un-stages
 
-WHEN tap a result row -> the row's target is staged in the composer's references AND the row moves to the top of the staged section AND the status message announces the stage AND NEVER the picker closes
+WHEN tap a result row -> the row's target is staged in the composer's references AND the row moves to the top of the staged section AND the status message announces the stage, Added — in the staged list. AND NEVER the picker closes
 
-WHEN tap the remove control of a staged row -> the row's target is unstaged from the composer's references AND the row leaves the staged section AND the status message announces the unstage AND NEVER the picker closes
+WHEN tap the remove control of a staged row -> the row's target is unstaged from the composer's references AND the row leaves the staged section AND the status message announces the unstage, Removed from the staged list. AND NEVER the picker closes
 
 WHEN tap Done -> the picker closes to the composer it was opened from AND NEVER referencePicker.staged.stagedReference is unstaged
 

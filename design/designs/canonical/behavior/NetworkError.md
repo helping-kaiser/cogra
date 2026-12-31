@@ -76,7 +76,7 @@ WHEN a form's submit gets no answer -> every field keeps what was typed AND the 
 
 WHEN a press-and-hold gets no answer -> the face stays where it was AND the target's row reads That didn't sign. followed by Retry, save on the stream, where the error snackbar says it (Reel.md)
 
-ALWAYS a failure is never carried on the snackbar, save on a surface with no calm place of its own for a line, today the stream alone, where it rides the error snackbar (Reel.md, ReelMenu.md; jakob 2026-12-09)
+ALWAYS a failure is never carried on the snackbar, save on a surface with no calm place of its own for a line, today the stream and the window Show sensitive content? whose Always show does not turn the switch on, where it rides the error snackbar (Reel.md, ReelMenu.md, ShowSensitiveConfirm.md; jakob 2026-12-09; jakob 2026-12-21, O-V3)
 
 WHEN the attempt read back after a fault finds part of the batch landed and the rest not -> the acts card stays AND each landed row reads Landed in its count's slot, in the quiet register AND the total counts only the rest, as 2 things, signed together AND the commit reads Sign 2 things, signing only the rest AND the way out reads Close AND NEVER a landed part is signed again
 
@@ -99,3 +99,5 @@ ALWAYS Can't reach the server — this may or may not have gone through. stays, 
 ALWAYS the no-answer line stands as it reads GIVEN the device cannot tell that it is offline (jakob 2026-12-28, answers 142, O)
 
 ALWAYS a read's Can't reach the server — … line and a card's, a row's or a band's That didn't go through. keep their words GIVEN the device is offline (jakob 2026-12-28, answers 142, O)
+
+WHEN a part of what one press confirmed cannot go out, an upload that failed or a part refused before the sending -> nothing of it is sent AND the reader reads why it failed and has a way to fix it AND NEVER a part of a signed bundle goes out without the rest (jakob 2026-12-30, answers 149, 9)

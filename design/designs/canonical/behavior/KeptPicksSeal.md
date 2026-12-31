@@ -22,7 +22,7 @@ ALWAYS a pick that nets its bundle to nothing reads its pair and nothing more on
 
 ALWAYS a kept vouch-back or approval never stands on this seal
 
-ALWAYS the picks on the seal sign together or none of them signs
+ALWAYS the picks on the seal are signed together by one press of its commit, and a batch that landed in part reads as NetworkError and SealFaultBug rule it (jakob 2026-12-28, G)
 
 WHEN press Sign the picks -> Sign the picks refuses a second press until the signing answers AND NEVER a severance confirmation is asked AND NEVER Sign the picks dims
 
@@ -64,4 +64,4 @@ WHEN press Close, the header back arrow, the header X or the system's Back GIVEN
 
 WHEN the signing does not go through GIVEN the seal was closed while it signed -> nothing is signed AND every pick stays kept AND each ring goes, the faces as they were AND the batch stands as one row on DidntSign, 4 kept picks AND the feed's head carries its door card AND NEVER the snackbar carries the failure
 
-WHEN tap Retry on the batch's row on DidntSign -> the whole batch is asked to sign again AND each target's wait is carried by the closed ring around its face until the batch answers AND NEVER part of the batch is signed alone
+WHEN tap Retry on the batch's row on DidntSign -> the whole batch, or the rest of it where a part landed, is asked to sign again AND each target's wait is carried by the closed ring around its face until the batch answers AND NEVER a part that landed is signed again (jakob 2026-12-28, G)

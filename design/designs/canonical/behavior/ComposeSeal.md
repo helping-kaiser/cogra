@@ -28,7 +28,7 @@ WHEN Sign and publish is pressed GIVEN the signing key is not on this device -> 
 
 WHEN the signing is taken -> the post's own detail view opens wearing Still settling, or the stream holding its one clip for a clip at least as tall as it is wide (Reel.md) AND the snackbar reads Signed — it's in the thread now, still settling. AND NEVER the opening counts as a seeing (jakob 2026-12-16, points 2a and 2b)
 
-ALWAYS the acts on the seal land together or none of them lands
+ALWAYS the acts on the seal are signed together by one press of Sign and publish, and a batch that landed in part reads as NetworkError and SealFaultBug rule it (jakob 2026-12-28, G)
 
 ALWAYS every act the signature commits is read back in the acts card, one row per kind with its count
 

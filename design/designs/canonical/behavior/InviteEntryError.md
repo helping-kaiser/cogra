@@ -26,7 +26,7 @@ WHEN press Continue GIVEN the server answers INTERNAL -> the field keeps what wa
 
 WHEN tap Already have an account? Sign in -> SignIn opens
 
-WHEN tap Just looking? Browse the feed -> FeedBare opens
+WHEN tap Just looking? Browse the feed GIVEN no usable link was seen -> FeedBare opens
 
 WHEN no answer has come 5s after the press of Continue -> Continue still reads Continuing… AND NEVER a slow line or a progress indicator appears
 
@@ -41,3 +41,5 @@ WHEN the first character is typed in Invite link -> Continue wakes AND its spoke
 WHEN press the header's back arrow GIVEN the screen stands in the app and no signed-in state stands behind it -> FeedBare opens
 
 WHEN press the header's back arrow GIVEN the screen opened over the signed-in state -> the layer closes onto the signed-in state, untouched, as Join's does (jakob 2026-12-22)
+
+WHEN tap Just looking? Browse the feed GIVEN an inviter's link was seen -> the feed opens in that inviter's borrowed view

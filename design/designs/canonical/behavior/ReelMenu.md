@@ -79,3 +79,11 @@ WHEN an applicant taps Cite in a new post on reel.menuSheet -> the menu closes A
 WHEN tap the scrim, swipe the sheet down, press system Back or press Escape -> the sheet closes AND the stream stands as it was
 
 ALWAYS reel.menuSheet.opinions reads Opinions on this and reel.menuSheet.citedBy its word alone, neither with a number, GIVEN its count cannot be read (jakob 2026-12-28, answers 142, X10)
+
+WHEN tap reel.menuSheet.save GIVEN the save or the unsave does not go through -> it reverts AND reel.snackbar reads That didn't go through. in its error form, reel.snackbar.icon before reel.snackbar.message and reel.snackbar.action reading Retry, as Reel.md has the error form (jakob 2026-12-09)
+
+WHEN tap reel.menuSheet.hide GIVEN the hide does not go through -> the hide reverts AND that person's clips come back as Undo on the hide's snackbar brings them back AND reel.snackbar reads That didn't go through. in its error form with reel.snackbar.action reading Retry (jakob 2026-12-09)
+
+WHEN tap reel.menuSheet.hide GIVEN the row reads Unhide and the unhide does not go through -> the unhide reverts AND reel.snackbar reads That didn't go through. in its error form with reel.snackbar.action reading Retry (jakob 2026-12-09)
+
+WHEN tap reel.snackbar.action GIVEN a save, an unsave, a hide or an unhide did not go through -> the same act is asked again AND reel.snackbar goes

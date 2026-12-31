@@ -3034,7 +3034,7 @@ Object.assign(FLOW_MARKERS, {
   // three ways out.
   ReplySeal: [
     { n: 1, find: 'aria-label="Back a step"', tag: "a" },
-    { n: 2, find: 'aria-label="Leave — the reply is discarded"', tag: "button" },
+    { n: 2, find: 'aria-label="{{leaveLabel}}"', tag: "button" },
     { n: 3, find: 'aria-label="How signing works"', tag: "button" },
     { n: 4, find: "+ Add a tag", tag: "button", all: true },
     { n: 5, find: "+ Cite something", tag: "button", all: true },

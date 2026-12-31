@@ -24,7 +24,7 @@ WHEN press Send the confirmation link GIVEN an earlier request is not yet confir
 
 WHEN the resend has not answered 200ms after the press -> Resend the link reads Resending the link… in its own place AND NEVER a spinner appears
 
-WHEN tap Resend the link GIVEN the reader is offline -> the line That didn't send. Try again. stands above Resend the link AND Resend the link stays, the retry AND NEVER the snackbar reads Sent again
+WHEN tap Resend the link GIVEN the reader is offline -> the line You're offline. Check your connection and try again. stands above Resend the link AND Resend the link stays, the retry AND NEVER the snackbar reads Sent again (jakob 2026-12-28, answers 142, O)
 
 WHEN press the header back arrow -> settings returns AND nothing changes AND NEVER the request is withdrawn
 

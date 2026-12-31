@@ -12,7 +12,7 @@ WHEN press Cancel -> the deletion is called off AND settings returns with the de
 
 WHEN the cancel has not answered 200ms after the press -> Cancel reads Canceling… in its own place AND NEVER a spinner appears
 
-WHEN press Cancel GIVEN the reader is offline -> the network error answers, its line reading That didn't send. Try again., AND Cancel stays, the retry, AND the deletion still stands
+WHEN press Cancel GIVEN the reader is offline -> the network error answers, its line reading You're offline. Check your connection and try again., AND Cancel stays, the retry, AND the deletion still stands (jakob 2026-12-28, answers 142, O)
 
 WHEN press the header back arrow -> settings returns under the deletion band AND the deletion still stands
 
