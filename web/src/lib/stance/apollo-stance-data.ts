@@ -96,6 +96,7 @@ import {
   KEPT_BATCH,
   keptBatchIntent,
   severanceIntent,
+  spentFromRow,
   stanceIntent,
   type Slot,
   type StanceAttempts,
@@ -115,10 +116,11 @@ type Staged = {
 import {
   INCLUDE_PENDING_DEFAULT,
   type BorrowedStance,
-  type CommitSource,
   type KeptEntry,
+  type StanceActProgress,
   type StanceBundle,
   type StanceCommit,
+  type StanceCommitOptions,
   type StanceData,
   type StanceProjection,
   type StanceReadOptions,
@@ -478,7 +480,12 @@ export function createApolloStanceData(deps: {
   const signAll = async (
     writes: readonly StagedWriteView[],
     expected: Expectation,
-  ): Promise<Outcome<StanceCommit>> => commitOutcomeOf(await signer.sign(writes, expected));
+    progress?: StanceActProgress,
+  ): Promise<Outcome<StanceCommit>> => {
+    const results = await signer.sign(writes, expected);
+    progress?.answered(results);
+    return commitOutcomeOf(results);
+  };
 
   /**
    * One gesture's batch, staged and signed. With an `intent` the gesture
@@ -492,6 +499,7 @@ export function createApolloStanceData(deps: {
     stage: () => Promise<Outcome<Staged>>,
     intent: string | null,
     { attempts: mine, still }: Pressed,
+    progress?: StanceActProgress,
   ): Promise<Outcome<StanceCommit>> => {
     const staged = await stage();
     if (staged.kind !== "success") return staged;
@@ -499,9 +507,15 @@ export function createApolloStanceData(deps: {
     if (intent !== null) {
       mine.remember(target, { node, writes: writes.map((write) => write.id), intent, expected, entries });
     }
+    // Told before the first signature, so an act closed on is written down as
+    // this signing.
+    await progress?.staged(
+      writes.map((write) => write.id),
+      expected,
+    );
     // Staged under the account that pressed, signed only under it.
     if (!still()) return accountChanged();
-    const outcome = await signAll(writes, expected);
+    const outcome = await signAll(writes, expected, progress);
     if (intent !== null && outcome.kind === "success") mine.forget(target);
     return outcome;
   };
@@ -526,20 +540,32 @@ export function createApolloStanceData(deps: {
     intent: string,
     stage: () => Promise<Outcome<Staged>>,
     pressed: Pressed,
-    source?: CommitSource,
+    { source, progress, fromRow }: StanceCommitOptions = {},
   ): Promise<Outcome<StanceCommit>> => {
+    // Its row is its memory (`StanceCommitOptions.fromRow`).
+    if (fromRow === true) return stageAndSign(primary, stage, null, pressed, progress);
     const { attempts: mine, still } = pressed;
     // The commit's own slot: its source's answered attempt, the target's, or
     // one beside a target still asking (stance-attempts.ts `claim`).
     const target = mine.claim(primary, source);
-    if (target === null) return stageAndSign(primary, stage, null, pressed);
-    const remembered = mine.answered(target);
+    if (target === null) return stageAndSign(primary, stage, null, pressed, progress);
+    const answered = mine.answered(target);
+    const spent = answered !== null && spentFromRow(answered);
+    if (spent) mine.forget(target);
+    const remembered = spent ? null : answered;
     // Held from here, before anything is awaited, so a gesture that arrives
     // meanwhile finds this one asking.
     mine.begin(target);
     try {
       if (remembered !== null) {
         if (!still()) return accountChanged();
+        // The same gesture asked again is the same signing: its writes are
+        // told as a fresh one's are. A changed one signs none of them.
+        if (progress !== undefined && remembered.intent === intent) {
+          progress.named(remembered.node);
+          await progress.staged(remembered.writes, remembered.expected);
+          if (!still()) return accountChanged();
+        }
         const asked = await askAgain(
           {
             signer,
@@ -566,6 +592,7 @@ export function createApolloStanceData(deps: {
                 : { records: remembered.writes.length, landed: remembered.entries },
             );
           case "signed": {
+            progress?.answered(asked.results);
             const outcome = commitOutcomeOf(asked.results);
             if (outcome.kind === "success") mine.forget(target);
             return outcome;
@@ -576,7 +603,7 @@ export function createApolloStanceData(deps: {
             mine.begin(target);
         }
       }
-      return await stageAndSign(target, stage, intent, pressed);
+      return await stageAndSign(target, stage, intent, pressed, progress);
     } finally {
       // Not done: the attempt, if one was staged, waits for a Retry.
       mine.settle(target);
@@ -584,11 +611,15 @@ export function createApolloStanceData(deps: {
   };
 
   /** A pick's one record toward `target`, exactly the pick. */
-  const stagePick = (target: StanceTarget, pick: StancePair, still: () => boolean) => async (): Promise<
-    Outcome<Staged>
-  > => {
+  const stagePick = (
+    target: StanceTarget,
+    pick: StancePair,
+    still: () => boolean,
+    progress?: StanceActProgress,
+  ) => async (): Promise<Outcome<Staged>> => {
     const node = await graphIdOf(target);
     if (node.kind !== "success") return node;
+    progress?.named(node.value);
     if (!still()) return accountChanged();
     // Exactly the pick, verbatim — the bundle is the fold's business.
     const prepared = await guard.run(() =>
@@ -636,9 +667,9 @@ export function createApolloStanceData(deps: {
       return slotted(
         target,
         stanceIntent(target, pick),
-        stagePick(target, pick, pressed.still),
+        stagePick(target, pick, pressed.still, options?.progress),
         pressed,
-        options?.source,
+        options,
       );
     },
 
@@ -792,6 +823,7 @@ export function createApolloStanceData(deps: {
       return slotted({ walkBack: target }, severanceIntent(target), async () => {
         const node = await graphIdOf(target);
         if (node.kind !== "success") return node;
+        options?.progress?.named(node.value);
         if (!still()) return accountChanged();
         const prepared = await guard.run(() => prepareSeverance(client, selectorOf(target)));
         if (prepared.kind !== "success") return prepared;
@@ -809,7 +841,7 @@ export function createApolloStanceData(deps: {
             ],
           ),
         });
-      }, pressed, options?.source);
+      }, pressed, options);
     },
   };
 }

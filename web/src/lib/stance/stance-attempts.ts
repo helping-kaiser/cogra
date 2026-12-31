@@ -96,6 +96,24 @@ export type StanceAttempts = {
   forget(slot: Slot): void;
 };
 
+/**
+ * THE WRITES THAT LANDED FROM THEIR `Didn't sign` ROW. A closed act's row asks
+ * the very signing an attempt here still remembers; once it lands there, the
+ * reader's next Set of the same pick is a new act, and asking the remembered
+ * one would sign nothing and call it taken. Staged-write ids are the server's
+ * own, so they are no account's to hand over.
+ */
+const landedFromRow = new Set<string>();
+
+export function noteLandedFromRow(writeIds: readonly string[]): void {
+  for (const id of writeIds) landedFromRow.add(id);
+}
+
+/** Whether every write of the attempt landed from its row, so it has nothing left to ask. */
+export function spentFromRow(attempt: SigningAttempt): boolean {
+  return attempt.writes.length > 0 && attempt.writes.every((id) => landedFromRow.has(id));
+}
+
 const targetKey = (target: StanceTarget) => `${target.kind}:${target.id}`;
 const keyOf = (slot: Slot): string =>
   slot === KEPT_BATCH
