@@ -88,6 +88,13 @@ const expired = (id: string): WriteResult => ({
   errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }],
 });
 
+/** The server knows the write no more: its read answers null. */
+const gone = (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code: "NOT_FOUND", message: "the staged write is gone", field: null }],
+});
+
 async function toSeal(first: (id: string) => WriteResult, again: (id: string) => WriteResult = done) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
@@ -254,6 +261,32 @@ describe("a reply's press that lands in part", () => {
     expect(prepares).toBe(1);
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  // ReplySeal.md:53; SealFaultBug.md:61: the reply was out, so the notice does
+  // not say that nothing was signed, whatever became of the reply since.
+  it.each([
+    ["then expired, its tag known no more", expired],
+    ["then expired, its tag with no answer", expired],
+    ["then known no more, its tag with no answer", gone],
+  ] as const)("a reply that was out, %s: nothing says that nothing was signed", async (name, reply) => {
+    const { signer } = await toSeal(
+      (id) => (id === "w-tag" ? refused(id) : done(id)),
+      (id) => (id === "w-reply" ? reply(id) : name.endsWith("no answer") ? lost(id) : gone(id)),
+    );
+    fireEvent.click(await screen.findByTestId("reply-try-again"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    // The press's own answer stands: its foot is back, whichever it is.
+    await waitFor(() =>
+      expect(screen.queryByTestId("reply-seal-bug") ?? screen.queryByTestId("reply-transport-error")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+    expect(prepares).toBe(1);
+    if (reply === gone) {
+      expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+      expect(screen.getByTestId("reply-close")).toBeInTheDocument();
+      expect(screen.queryByTestId("reply-discard")).toBeNull();
+    }
   });
 
   it("a press while Close writes is refused, and nothing is signed after it", async () => {

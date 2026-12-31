@@ -440,6 +440,19 @@ describe("a press on a rest that ended with no expiry read", () => {
     expect(signer.sign).toHaveBeenCalledTimes(1);
   });
 
+  it("the post known no more beside an act with no answer: it still reads Landed over Close, never Discard the post", async () => {
+    const { signer } = mount(citations(refused), (id) => (id === "w-post" ? gone(id) : lost(id)));
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await answeredAgain(signer);
+    expect(await screen.findByTestId("wizard-seal-bug")).not.toHaveTextContent("Nothing was signed");
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    expect(screen.getByTestId("wizard-close")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-discard")).toBeNull();
+    expect(prepares).toBe(1);
+  });
+
   it("nor after a stage back and forward, where the seal reads its plain commit", async () => {
     const { signer } = mount(citations(lost), answered("FORBIDDEN"));
     await pressSign();
@@ -666,6 +679,24 @@ describe("Close leaves one holder of the press", () => {
     await answeredAgain(signer);
     expect(prepares).toBe(1);
     expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
+  // SealFaultBug.md:67: the row holds what was read of the post, so the seal
+  // offers nothing against a post that is out.
+  it("with no write known any more the seal reads the row's landed acts and Close, and never Discard the post", async () => {
+    const { drafts, id } = await plainSealUnderARow(gone);
+    const notice = await screen.findByTestId("wizard-seal-bug");
+    expect(notice).toHaveTextContent("That's a fault on our side, not yours. Telling us helps us fix it.");
+    expect(notice).not.toHaveTextContent("Nothing was signed");
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(slotOf("wizard-seal-tags")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-close")).toHaveTextContent("Close");
+    expect(screen.queryByTestId("wizard-discard")).toBeNull();
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    expect(prepares).toBe(1);
   });
 
   it("the whole press over leaves one holder of its words: the draft, with neither the row nor the copy put aside", async () => {
