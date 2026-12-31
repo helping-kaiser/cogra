@@ -8632,3 +8632,12 @@ An opinion on a tag whose pad was closed while it signed stands as a row on `Did
 `DidntSign.md`). The board draws a row's mark for a post, a person, a comment and the kept picks, none for a tag.
 Open, a question for jakob: the mark a tag's row wears.
 Waits for: his answer.
+
+### 453 · The did-not-land card of a tag and of a citation is not drawn · *design* · **filed 2026-12-31**
+
+`ComposeExpired.md` and `copy-voice.md` give a lost tag and a lost citation their own card, `Your tag didn't land`
+and `Your citation didn't land`, with `Dismiss` alone. `ComposeExpired` draws the post's card and no card of these
+two families.
+Open: the two cards drawn as states of the board.
+Waits for: the next drawing round; the body for a tag on a reply and the name of a wordless post are questions for
+jakob.
