@@ -20,7 +20,7 @@
 
 import { pathIndex } from "@/lib/api/field-errors";
 import type { Outcome, UserError } from "@/lib/api/outcome";
-import { faultReading } from "@/lib/compose/same-signing";
+import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { answeredFaultLine, NOT_THROUGH_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
@@ -137,9 +137,10 @@ export type PartLanded = {
  * the reply itself did not land, whatever else did (SealFaultBug.md:73), and
  * where the batch is not the one these counts name.
  *
- * `before` is what an earlier press of the same batch was read to have landed.
- * What landed stays landed: a later press whose read did not answer takes
- * nothing of it back.
+ * `before` is what an earlier press OF THE SAME BATCH was read to have landed.
+ * It stands in only for a write that got no answer this time (`failed`): an
+ * answer, whatever it says, is newer than what is remembered, so a post since
+ * expired is never read as landed.
  */
 export function partLandedOf(
   results: readonly WriteResult[],
@@ -149,9 +150,30 @@ export function partLandedOf(
 ): PartLanded | null {
   if (results.length !== 1 + tags + references) return before;
   const known = before === null ? [] : [true, ...before.tags, ...before.references];
-  const landed = results.map((result, index) => result.kind === "done" || known[index] === true);
-  if (landed[0] !== true || landed.every(Boolean)) return before;
+  const landed = results.map(
+    (result, index) => result.kind === "done" || (result.kind === "failed" && known[index] === true),
+  );
+  if (landed[0] !== true) return null;
+  // Every write out is no part: what the last press read stands until the
+  // batch itself answers whole.
+  if (landed.every(Boolean)) return before;
   return { tags: landed.slice(1, 1 + tags), references: landed.slice(1 + tags) };
+}
+
+/**
+ * Whether nothing of a batch is left to sign after a press: every write is out
+ * or expired, and at least one expired (`faultReading` leaves an expiry out
+ * beside anything else). Only its did-not-land cards are left to say.
+ */
+export function restOver(results: readonly WriteResult[]): boolean {
+  if (expiredWhole(results)) return true;
+  const read = faultReading(results);
+  return read.length < results.length && read.every((result) => result.kind === "done");
+}
+
+/** One batch of staged writes, named by the writes themselves: a fresh prepare is another batch. */
+export function batchOf(writes: readonly string[]): string {
+  return writes.join(" ");
 }
 
 /** How many of the staged acts are still to be signed. */
