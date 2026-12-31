@@ -71,6 +71,7 @@ import {
   type StanceSelector,
 } from "@/lib/api/writes-api";
 import { askAgain } from "@/lib/compose/same-signing";
+import { forgetApprovalNeverLeft } from "@/lib/didnt-sign/rows";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { PUBLIC_READ, type AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
@@ -103,7 +104,11 @@ import {
 } from "./stance-attempts";
 
 /** A gesture's pressing account: its own remembered attempts, and whether it is still the active one. */
-type Pressed = { readonly attempts: StanceAttempts; readonly still: () => boolean };
+type Pressed = {
+  readonly owner: string | null;
+  readonly attempts: StanceAttempts;
+  readonly still: () => boolean;
+};
 
 /** A gesture's batch as staged: its node, its writes, and what the signer checks them against. */
 type Staged = {
@@ -467,7 +472,7 @@ export function createApolloStanceData(deps: {
    */
   const pressedAs = (): Pressed => {
     const owner = accounts.activeAccountId();
-    return { attempts: attempts.of(owner), still: () => accounts.activeAccountId() === owner };
+    return { owner, attempts: attempts.of(owner), still: () => accounts.activeAccountId() === owner };
   };
   /** The tab's account changed under a gesture: stopped, answered as a failure. */
   const accountChanged = (): Outcome<never> =>
@@ -544,7 +549,7 @@ export function createApolloStanceData(deps: {
   ): Promise<Outcome<StanceCommit>> => {
     // Its row is its memory (`StanceCommitOptions.fromRow`).
     if (fromRow === true) return stageAndSign(primary, stage, null, pressed, progress);
-    const { attempts: mine, still } = pressed;
+    const { owner, attempts: mine, still } = pressed;
     // The commit's own slot: its source's answered attempt, the target's, or
     // one beside a target still asking (stance-attempts.ts `claim`).
     const target = mine.claim(primary, source);
@@ -563,7 +568,11 @@ export function createApolloStanceData(deps: {
         // told as a fresh one's are. A changed one signs none of them.
         if (progress !== undefined && remembered.intent === intent) {
           progress.named(remembered.node);
-          await progress.staged(remembered.writes, remembered.expected);
+          await progress.staged(remembered.writes, remembered.expected, true);
+          if (!still()) return accountChanged();
+        }
+        if (owner !== null && remembered.intent === intent) {
+          await forgetApprovalNeverLeft(owner, remembered.writes);
           if (!still()) return accountChanged();
         }
         const asked = await askAgain(
@@ -586,11 +595,11 @@ export function createApolloStanceData(deps: {
             // else is signed (SigningAfterClose.md:27). What it held
             // is named, so the surface shows and drops only that.
             mine.forget(target);
-            return success(
-              remembered.entries === undefined
-                ? { records: remembered.writes.length }
-                : { records: remembered.writes.length, landed: remembered.entries },
-            );
+            return success({
+              records: remembered.writes.length,
+              ...(remembered.entries === undefined ? {} : { landed: remembered.entries }),
+              ...(asked.confirmed ? {} : { unconfirmed: true as const }),
+            });
           case "signed": {
             progress?.answered(asked.results);
             const outcome = commitOutcomeOf(asked.results);

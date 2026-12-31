@@ -32,6 +32,7 @@ import {
 import { failed, success, type Outcome } from "@/lib/api/outcome";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { askAgain, intentOf } from "@/lib/compose/same-signing";
+import { forgetApprovalNeverLeft } from "@/lib/didnt-sign/rows";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import type { AuthGuard } from "@/lib/session/guard";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
@@ -141,10 +142,9 @@ function approvalData(
       const parked = landedApproval(account, application.id);
       if (parked !== null && parked.intent === intent) {
         const vouch = expectation([stanceRecord(parked.node, parked.pick.pDirected, parked.pick.pInterest)]);
-        if (progress !== undefined) {
-          await progress.staged(parked.writes, vouch);
-          if (!still()) return accountChanged();
-        }
+        await progress?.staged(parked.writes, vouch, true);
+        if (account !== null) await forgetApprovalNeverLeft(account, parked.writes);
+        if (!still()) return accountChanged();
         const asked = await askAgain(
           {
             signer,
@@ -168,7 +168,10 @@ function approvalData(
           // The vouch's first signing was approved, its answer lost: it is
           // what lands, and nothing else is asked (SigningAfterClose.md:27).
           forgetLandedApproval(account, application.id);
-          return success({ records: parked.writes.length });
+          return success({
+            records: parked.writes.length,
+            ...(asked.confirmed ? {} : { unconfirmed: true as const }),
+          });
         }
         // Every write of the vouch ended: nothing of it can land, and the
         // approval is the server's to take again once its vouch is gone.

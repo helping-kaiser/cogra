@@ -89,6 +89,11 @@ export type DidntSignFeeder = {
    */
   firstTry(write: StagedWriteView, row: DidntSignRow): boolean;
   /**
+   * Which of the writes `firstTry` named are one signing of this act, oldest
+   * first as they are given; empty where none are. Omitted, all of them.
+   */
+  oneSigning?(writes: readonly StagedWriteView[], row: DidntSignRow): readonly StagedWriteView[];
+  /**
    * The prepare-time expectation of the first try's alive writes, rebuilt
    * from what the row kept, so the row can adopt them and ask that same
    * signing again; null when it cannot be rebuilt. It sees the writes as one
@@ -123,9 +128,14 @@ export type DidntSignKindHooks = {
   /**
    * The act's wait where it lands while the row's Retry signs (the kept batch:
    * the closed ring around each target's face, KeptPicksSeal.md:67), under
-   * `account`; answers its end, called once the Retry answers.
+   * `account`; answers its end, called once the Retry answers. Null where this
+   * very act is being signed already: the press is refused and nothing signs.
    */
-  signing?(row: DidntSignRow, account: string): () => void;
+  signing?(row: DidntSignRow, account: string): (() => void) | null;
+  /** The row's writes were found taken with no Retry asking (the feed's sweep, the next load). */
+  foundTaken?(row: DidntSignRow, account: string): void | Promise<void>;
+  /** An act the last load left signing now stands as this row. */
+  stands?(row: DidntSignRow, account: string): void | Promise<void>;
   /** The act wears its ordinary wait where it lands, under `account`, the one the Retry was pressed as. */
   landed?(row: DidntSignRow, account: string): void;
   /**
@@ -304,9 +314,10 @@ export function readFirstTry(
   const own = new Set(row.retry.kind === "kept" ? row.retry.writeIds : []);
   // The server lists newest first; a batch is signed in the order it was
   // prepared, oldest first.
-  const firstTry = writes
+  const named = writes
     .filter((write) => alive(write) && (own.has(write.id) || feeder.firstTry(write, row)))
     .reverse();
+  const firstTry = feeder.oneSigning?.(named, row) ?? named;
   if (firstTry.length === 0) return { kind: "none" };
   if (firstTry.every((write) => TAKEN.has(write.state))) return { kind: "taken" };
   return {

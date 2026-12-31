@@ -697,6 +697,41 @@ export async function dropDidntSignEntriesBefore(account: string, kind: DidntSig
   await changed(account);
 }
 
+/**
+ * Removes every entry of the account that `leaves` names, rows and in-flight
+ * entries alike: what one landing took with it. A runner whose entry went
+ * writes into nothing from then on, so it never becomes a row.
+ */
+export async function dropDidntSignEntriesWhere(
+  account: string,
+  leaves: (row: DidntSignRow) => boolean,
+): Promise<void> {
+  const gone = (await store.records(account)).filter((record) => leaves(rowOf(record)));
+  if (gone.length === 0) return;
+  await store.remove(
+    account,
+    gone.map((record) => ({ id: record.id })),
+  );
+  await changed(account);
+}
+
+/**
+ * These writes are about to be signed again, so an approval of theirs may
+ * leave: no row of the account says any longer that none ever did. Awaited
+ * before the signature, so a tab that ends in the middle leaves no such word.
+ */
+export async function forgetApprovalNeverLeft(account: string, writeIds: readonly string[]): Promise<void> {
+  try {
+    const told = (await store.records(account)).filter(
+      (record) => record.approvalNeverLeft === true && writesOf(record.retry).some((id) => writeIds.includes(id)),
+    );
+    for (const record of told) await store.update(account, record.id, { approvalNeverLeft: false });
+    if (told.length > 0) await changed(account);
+  } catch {
+    // custody unreachable: no reader of the word reaches it either
+  }
+}
+
 /** An act closed while it signs, written down at Close: what its runner holds until it answers. */
 export type InFlightDidntSign = {
   readonly id: string;
@@ -775,19 +810,25 @@ export async function resolveDidntSignInFlight(
   if (left.length === 0) return [];
   const expired: ExpiredDidntSignRow[] = [];
   const gone: { id: string; rev: number }[] = [];
+  const taken: RowRecord[] = [];
+  const stood: RowRecord[] = [];
   for (const record of left) {
     const fates: WriteFate[] = [];
     for (const id of writesOf(record.retry)) fates.push(await fate(id));
     const verdict = inFlightVerdict(fates);
     if (verdict === "taken" || verdict === "expired") {
       gone.push({ id: record.id, rev: record.rev });
+      if (verdict === "taken") taken.push(record);
       if (verdict === "expired") expired.push({ kind: record.kind, name: cardNameOf(record), at: Date.now() });
     } else {
       await store.update(account, record.id, { state: verdict, load: null });
+      stood.push(record);
     }
   }
   if (gone.length > 0) await store.remove(account, gone);
   await changed(account);
+  for (const record of taken) await didntSignKindHooks(record.kind)?.foundTaken?.(rowOf(record), account);
+  for (const record of stood) await didntSignKindHooks(record.kind)?.stands?.(rowOf(record), account);
   return expired;
 }
 
@@ -821,6 +862,7 @@ export async function sweepDidntSignRows(
   const readOnce = (ask: () => Promise<Outcome<readonly StagedWriteView[]>>) =>
     (read ??= ask().catch((cause: unknown): Outcome<readonly StagedWriteView[]> => ({ kind: "failed", cause })));
   let adopted = false;
+  const taken: RowRecord[] = [];
   for (const record of rows) {
     // SUPERSEDED BY A NEWER ACT OF ITS KIND (the profile change, jakob
     // 2026-12-15): it leaves with no read and no card — it did not expire,
@@ -857,6 +899,7 @@ export async function sweepDidntSignRows(
     if (verdict === "stay") continue;
     gone.push({ id: record.id, rev: record.rev });
     if (verdict === "expired") expired.push({ kind: record.kind, name: cardNameOf(record), at: now });
+    else taken.push(record);
   }
   if (gone.length === 0) {
     if (adopted) await changed(account);
@@ -865,6 +908,7 @@ export async function sweepDidntSignRows(
   // Removed only as read: a row a Retry changed meanwhile stays for the next sweep.
   await store.remove(account, gone);
   await changed(account);
+  for (const record of taken) await didntSignKindHooks(record.kind)?.foundTaken?.(rowOf(record), account);
   return expired;
 }
 

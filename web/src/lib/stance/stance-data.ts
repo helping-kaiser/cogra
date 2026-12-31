@@ -186,8 +186,12 @@ export type CommitSource = object;
 export type StanceActProgress = {
   /** The node the act points at, and an approval's application, before anything is prepared. */
   named(node: string, applicationId?: string): void;
-  /** The writes it is about to sign and their expectation, before the first signature. */
-  staged(writeIds: readonly string[], expectation: Expectation): void | Promise<void>;
+  /**
+   * The writes it is about to sign and their expectation, before the first
+   * signature; `again` where an earlier press signed these very writes, so an
+   * approval of theirs may have left already.
+   */
+  staged(writeIds: readonly string[], expectation: Expectation, again?: boolean): void | Promise<void>;
   /** What the signer said of those writes. */
   answered(results: readonly WriteResult[]): void;
 };

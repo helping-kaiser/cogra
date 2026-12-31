@@ -263,9 +263,15 @@ export function DidntSignView() {
         }
         // The act's own wait where it lands, for as long as this Retry signs.
         const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
+        // This very act is being signed from its own surface: its answer decides.
+        if (release === null) return null;
         // What its landing reads stays with its writes when they are restaged.
         const kept = payloadAfterStaging(current);
         try {
+          // From here an approval may leave: the word that none did goes first.
+          if (current.approvalNeverLeft === true) {
+            await updateDidntSignRow(pressedAs, current.id, { approvalNeverLeft: false });
+          }
           return await retryDidntSignRow(current, {
             account: pressedAs,
             signer,
