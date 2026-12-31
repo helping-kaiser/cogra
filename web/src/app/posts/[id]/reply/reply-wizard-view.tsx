@@ -33,7 +33,7 @@ import { prepareComment } from "@/lib/api/content-api";
 import { hasFieldErrors, partitionFieldErrors, pathIndex } from "@/lib/api/field-errors";
 import { refusesTagName, tagNameRefusal } from "@/lib/topics/picker";
 import { postPageHref } from "@/lib/ui/back-origin";
-import { writeRefusalMessage } from "@/lib/ui/error-messages";
+import { NOT_THROUGH_LINE, writeRefusalMessage } from "@/lib/ui/error-messages";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { commentExpectation } from "@/lib/compose/intent";
@@ -956,9 +956,11 @@ export function ReplyWizard({
       const reader = await askReader(hold.owner, asPressed.run);
       if (!hold.still() || reader === "unanswered") return unsigned();
       if (reader === "applicant") {
-        // The words stay on the seal: a reply keeps no draft, so closing the
-        // composer over them would lose them.
+        // Read as the server's own FORBIDDEN at the prepare is
+        // (NetworkError.md:13). The words stay on the seal: a reply keeps no
+        // draft, so closing the composer over them would lose them.
         setBusy(false);
+        setFault({ kind: "notThrough", line: NOT_THROUGH_LINE });
         return;
       }
     }
