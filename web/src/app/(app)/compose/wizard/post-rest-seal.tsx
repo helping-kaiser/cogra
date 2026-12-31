@@ -19,13 +19,30 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { composeDraftStore, type ComposeDraftStore } from "@/lib/compose/draft-store";
-import { pressMoment, readPostRest, type RestRefusal } from "@/lib/compose/post-rest";
+import {
+  deadCitation,
+  postRestDead,
+  postRestHeard,
+  pressMoment,
+  readPostRest,
+  standingRefusals,
+  type RestRefusal,
+} from "@/lib/compose/post-rest";
 import type { PartLanded } from "@/lib/compose/seal-fault";
 import type { SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { publishedHref, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import type { WizardState } from "@/lib/compose/wizard";
 import { keepExpiredCards } from "@/lib/didnt-sign/expired-cards";
-import { isOver, listDidntSignRows, removeDidntSignRow, sweepDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
+import {
+  isOver,
+  listDidntSignRows,
+  removeDidntSignRow,
+  sweepDidntSignRows,
+  updateDidntSignRow,
+  writeFateOf,
+  type DidntSignPatch,
+  type DidntSignRow,
+} from "@/lib/didnt-sign/rows";
 import type { IdentityStore } from "@/lib/identity/store";
 import { reportFault } from "@/lib/report-fault";
 import { guardAs } from "@/lib/session/as-owner";
@@ -71,13 +88,6 @@ type Opened = {
   readonly landed: PartLanded;
   readonly fault: RestRefusal | null;
 };
-
-/** The refusal the seal was closed on, gone once the citation it names is out. */
-function standingRefusal(fault: RestRefusal | null, state: WizardState, landed: PartLanded): RestRefusal | null {
-  if (fault?.kind !== "row") return fault;
-  const place = state.references.findIndex((reference) => reference.targetId === fault.targetId);
-  return place === -1 || landed.references[place] === true ? null : fault;
-}
 
 export function PostRestSeal({
   rowId,
@@ -127,6 +137,21 @@ export function PostRestSeal({
     if (here.current && tokens.activeAccountId() === owner) router.replace(DIDNT_SIGN);
   }, [client, guard, tokens, router, owner]);
 
+  /** Writes what a press here was answered to the row, read as it stands; a row that left meanwhile stays gone. */
+  const note = useCallback(
+    async (said: (row: DidntSignRow) => DidntSignPatch | null) => {
+      if (owner === null) return;
+      try {
+        const row = (await listDidntSignRows(owner)).find((standing) => standing.id === rowId);
+        const patch = row === undefined ? null : said(row);
+        if (patch !== null) await updateDidntSignRow(owner, rowId, patch);
+      } catch (cause) {
+        reportFault("post: keeping what a row's press was answered", cause);
+      }
+    },
+    [owner, rowId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     const open = async () => {
@@ -154,7 +179,15 @@ export function PostRestSeal({
       const taken = fates.map((fate) => fate === "taken");
       const tags = kept.landed.tags.length;
       const landed = { tags: taken.slice(1, 1 + tags), references: taken.slice(1 + tags) };
-      setOpened({ owner, state: kept.state, landed, fault: standingRefusal(kept.fault, kept.state, landed) });
+      // A refusal goes with its act's landing, from the row as from the seal.
+      const standing = standingRefusals(row!, taken);
+      if (standing.patch !== null) {
+        await updateDidntSignRow(owner, rowId, standing.patch).catch((cause: unknown) =>
+          reportFault("post: keeping the refusals of a row", cause),
+        );
+        if (cancelled) return;
+      }
+      setOpened({ owner, state: kept.state, landed, fault: standing.refusals[0] ?? null });
     };
     open().catch((cause: unknown) => {
       reportFault("post: opening the rest of a press", cause);
@@ -173,7 +206,14 @@ export function PostRestSeal({
       drafts={drafts}
       seals={NO_COPIES}
       takenElsewhere={takenElsewhere}
-      rest={{ landed: opened.landed, fault: opened.fault, exitHref: DIDNT_SIGN, over }}
+      rest={{
+        landed: opened.landed,
+        fault: opened.fault,
+        exitHref: DIDNT_SIGN,
+        over,
+        heard: (results, unheard) => note((row) => postRestHeard(row, results, unheard)),
+        dead: (targetId) => note((row) => postRestDead(row, deadCitation(opened.state, targetId))),
+      }}
     />
   );
 }

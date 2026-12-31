@@ -168,9 +168,11 @@ export function feederOf(row: Pick<DidntSignRow, "retry">): DidntSignFeeder | un
 
 /**
  * Whether the row carries a Retry: a staged act always, one to sign afresh
- * when this build has its feeder, the refused picture never (DidntSign.md:53).
+ * when this build has its feeder, the refused picture never (DidntSign.md:53),
+ * nor a post refused for a staged citation or tag: its seal is its way back (:45).
  */
-export function hasRetry(row: Pick<DidntSignRow, "retry">): boolean {
+export function hasRetry(row: Pick<DidntSignRow, "retry"> & Partial<Pick<DidntSignRow, "state">>): boolean {
+  if (row.state === "citationRefused") return false;
   switch (row.retry.kind) {
     case "staged":
       return true;

@@ -55,7 +55,7 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { postRestRow, postRestStands, pressMoment, type RestRefusal } from "@/lib/compose/post-rest";
+import { postRestRow, postRestStands, pressMoment, refusalsOf, type RestRefusal } from "@/lib/compose/post-rest";
 import { addDidntSignRow } from "@/lib/didnt-sign/rows";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
@@ -207,6 +207,10 @@ export function ComposeWizard({
     readonly fault: RestRefusal | null;
     readonly exitHref: string;
     readonly over: () => Promise<void>;
+    /** What a press on this seal was answered, written to its row (DidntSign.md:45, :61). Never rejects. */
+    readonly heard: (results: readonly WriteResult[], unheard: boolean) => Promise<void>;
+    /** The cited thing `targetId` never landed, found before anything was signed. Never rejects. */
+    readonly dead: (targetId: string) => Promise<void>;
   };
 }) {
   const client = useApolloClient();
@@ -339,6 +343,8 @@ export function ComposeWizard({
     readonly intent: string;
     readonly landed: PartLanded;
     readonly unheard: boolean;
+    /** The tags and citations it was refused for, which its row keeps. */
+    readonly refusals: readonly RestRefusal[];
   } | null>(null);
   /** The signing the seal last asked: what it was held to, and when it was first pressed here. */
   const asked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
@@ -638,7 +644,7 @@ export function ComposeWizard({
       adopt(draft);
       if (rest !== undefined && draft.attempt !== null) {
         const { writes, intent } = draft.attempt;
-        setPart({ batch: batchOf(writes), intent, landed: rest.landed, unheard: false });
+        setPart({ batch: batchOf(writes), intent, landed: rest.landed, unheard: false, refusals: [] });
         // The refusal it was closed on stands again (DidntSign.md:47).
         setFault(rest.fault);
       }
@@ -1071,10 +1077,11 @@ export function ComposeWizard({
       ),
     );
     if (graphIds.kind !== "success") {
-      setBusy(false);
       // A cited post or comment nothing answers for never landed: its row says
       // so before anything is staged (ComposeSeal.md:19; NetworkError.md:57).
       const dead = unlandedCitation(graphIds, state.references);
+      if (dead !== null && press.mine()) await rest?.dead(dead);
+      setBusy(false);
       setFault(dead === null ? sealFaultOfOutcome(graphIds) : { kind: "row", targetId: dead });
       return;
     }
@@ -1263,9 +1270,14 @@ export function ComposeWizard({
       setBusy(false);
       return;
     }
+    const before = part !== null && part.batch === batchOf(attempt.writes) ? part : null;
+    const unheard = restUnheard(results, before);
+    const whole = results.every((result) => result.kind === "done");
+    // Written before the seal answers a press again: two answers never cross.
+    if (!whole && press.mine()) await rest?.heard(results, unheard);
     setBusy(false);
 
-    if (results.every((result) => result.kind === "done")) {
+    if (whole) {
       await taken(
         press,
         attempt.node,
@@ -1295,7 +1307,6 @@ export function ComposeWizard({
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
     await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfPost(results, state.references));
-    const before = part !== null && part.batch === batchOf(attempt.writes) ? part : null;
     const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     setPart(
       landedNow === null
@@ -1304,7 +1315,8 @@ export function ComposeWizard({
             batch: batchOf(attempt.writes),
             intent: attempt.intent,
             landed: landedNow,
-            unheard: restUnheard(results, before),
+            unheard,
+            refusals: refusalsOf(results, state.references),
           },
     );
   };
@@ -1437,6 +1449,7 @@ export function ComposeWizard({
         pressedAt: press.pressedAt,
         unheard: part.unheard,
         fault,
+        refusals: part.refusals,
       });
       if (!own.mine()) throw new Error("the account changed before the row was written");
       await addDidntSignRow(account, row);
