@@ -100,6 +100,21 @@ describe("the seal with its post landed and a part of it not", () => {
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
   });
 
+  it.each([
+    ["NetworkError.md:37-41", "That didn't go through. Try again."],
+    ["NetworkError.md:43", "Verify your email first — the link is in your inbox."],
+  ])("%s an answered fault reads its line with Retry in the commit's place, over Close, the landed rows kept", (_rule, line) => {
+    const { onRetry, onSign, onClose } = renderStep({ fault: { kind: "notThrough", line } });
+    expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(line);
+    expect(screen.queryByTestId("wizard-sign")).toBeNull();
+    expect(screen.queryByTestId("wizard-back")).toBeNull();
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent(/^2 things, signed together$/);
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    expect([onRetry, onClose, onSign].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 0]);
+  });
+
   it("the commit reads its participle while it signs, and Close refuses with it", () => {
     const { onSign, onClose } = renderStep({ signing: true, swapped: true });
     expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Signing and publishing…");

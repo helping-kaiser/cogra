@@ -91,6 +91,21 @@ describe("the reply's seal with the reply landed and a part of it not", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["NetworkError.md:37-41", "That didn't go through. Try again."],
+    ["NetworkError.md:43", "Verify your email first — the link is in your inbox."],
+  ])("%s an answered fault reads its line with Retry in the commit's place, over Close, the landed rows kept", (_rule, line) => {
+    const { onRetry, onSign, onClose } = renderSeal({ fault: { kind: "notThrough", line } });
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(line);
+    expect(screen.queryByTestId("reply-sign")).toBeNull();
+    expect(screen.queryByTestId("reply-back")).toBeNull();
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("reply-seal-acts-total")).toHaveTextContent(/^1 thing, signed$/);
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    fireEvent.click(screen.getByTestId("reply-close"));
+    expect([onRetry, onClose, onSign].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 0]);
+  });
+
   it("while it signs the commit reads its participle and Close refuses", () => {
     const { onClose } = renderSeal({ signing: true, swapped: true });
     expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…");
