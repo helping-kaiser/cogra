@@ -22,6 +22,10 @@
 // - bug — any other refusal of one staged act: the tertiary notice in the
 //   bug's own words, with Try again, then Report a problem and Discard the post
 //   (`SealFaultBug`, `SealDiscardConfirm`);
+// - part landed — the post itself is out and a tag or a citation is not: the
+//   landed rows read `Landed`, the total and the commit count the rest, and
+//   Close is the way out, under the commit and under the bug's notice alike
+//   (NetworkError.md:81; SealFaultBug.md:61-69);
 // - write rule — nothing failed and nothing was spent: the notice, and the way
 //   out keeps the draft;
 // - key absent — no commit at all: the key notice, and the way out keeps the
@@ -42,7 +46,7 @@ import { FactRow } from "@/lib/ui2/fact-row";
 import { HelpDot } from "@/lib/ui2/help-dot";
 import { QuietNote } from "@/lib/ui2/quiet-note";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
-import { ActsCard, actsTotal, SLOW_SIGNING_LINE, type ActsRow } from "@/lib/ui2/compose/acts-card";
+import { ActsCard, actsTotal, signTheRest, SLOW_SIGNING_LINE, type ActsRow } from "@/lib/ui2/compose/acts-card";
 import { CitedSheet } from "@/lib/ui2/compose/cited-sheet";
 import { TagsSheet } from "@/lib/ui2/compose/tags-sheet";
 import { manageTagsLabel, useSealTagsFold } from "@/lib/ui2/compose/seal-tags";
@@ -63,7 +67,7 @@ import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { WizardState } from "@/lib/compose/wizard";
 import { allLimited, isVideoPost, signedActions, UPLOAD_LIMITED } from "@/lib/compose/wizard";
-import type { SealFault } from "@/lib/compose/seal-fault";
+import { PART_LANDED_BUG_FACT, restOf, slotOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
 
 export type SealSheet = "none" | "license" | "stance" | "sensitive" | "cited" | "tags";
 
@@ -97,6 +101,7 @@ export function SealStep({
   slow,
   keyOnDevice,
   fault,
+  landed,
   discarding,
   onSheet,
   onLicense,
@@ -123,6 +128,7 @@ export function SealStep({
   onDiscard,
   onDiscardConfirmed,
   onKeepDiscarding,
+  onClose,
 }: {
   state: WizardState;
   sheet: SealSheet;
@@ -138,6 +144,8 @@ export function SealStep({
   slow: boolean;
   keyOnDevice: boolean | null;
   fault: SealFault | null;
+  /** What landed of the press once the post itself did; null while it did not. */
+  landed: PartLanded | null;
   /** `Discard this post?` stands over the seal. */
   discarding: boolean;
   onSheet: (next: SealSheet) => void;
@@ -182,8 +190,12 @@ export function SealStep({
   onDiscard: () => void;
   onDiscardConfirmed: () => void;
   onKeepDiscarding: () => void;
+  /** `Close` once the post itself landed: the rest is left as a row on Didn't sign. */
+  onClose: () => void;
 }) {
-  const acts = signedActions(state);
+  const acts = landed === null ? signedActions(state) : restOf(landed);
+  const tagsSlot = slotOf(landed?.tags, state.tags.length);
+  const citedSlot = slotOf(landed?.references, state.references.length);
   const tagsFold = useSealTagsFold(state.tags.map((tag) => tag.name));
   const video = isVideoPost(state);
   // How many are still moving — the count the gate reads out. A failure is
@@ -228,7 +240,7 @@ export function SealStep({
       : undefined;
 
   const rows: ActsRow[] = [
-    { label: "Post", value: heading, count: 1, countNoun: "post", testId: "wizard-seal-post" },
+    { label: "Post", value: heading, count: 1, countNoun: "post", landed: landed !== null, testId: "wizard-seal-post" },
   ];
   if (state.tags.length > 0 && tagsFold.folded) {
     // THE ROW COUNTS INSTEAD OF NAMING past what it holds, and when its chips
@@ -237,7 +249,7 @@ export function SealStep({
     rows.push({
       label: "Tags",
       value: tagsFold.value,
-      count: state.tags.length,
+      ...tagsSlot,
       countNoun: "tag",
       open: { label: manageTagsLabel(state.tags.length), onOpen: guardFact(() => onSheet("tags")) },
       testId: "wizard-open-tags",
@@ -246,7 +258,7 @@ export function SealStep({
     rows.push({
       label: "Tags",
       value: tagsFold.value,
-      count: state.tags.length,
+      ...tagsSlot,
       countNoun: "tag",
       testId: "wizard-seal-tags",
     });
@@ -265,7 +277,7 @@ export function SealStep({
           <StagedStance pair={{ pDirected: only.relevance, pInterest: only.support }} />
         </span>
       ),
-      count: 1,
+      ...citedSlot,
       countNoun: "citation",
       fault:
         refusedTarget !== undefined
@@ -278,7 +290,7 @@ export function SealStep({
     rows.push({
       label: "References",
       value: `${count} cited`,
-      count,
+      ...citedSlot,
       countNoun: "citation",
       open: { label: `Manage the ${count} citations`, onOpen: guardFact(() => onSheet("cited")) },
       // Under a count the refused citation is named only by Remove it's name.
@@ -368,6 +380,24 @@ export function SealStep({
             </>
           )}
         </KeyGoneOr>
+      ) : landed !== null && fault?.kind !== "bug" ? (
+        // PART OF THE PRESS LANDED (NetworkError.md:81): the commit names the
+        // rest and signs only it, whichever fault stopped it, and Close is the
+        // way out. No line stands over it (NetworkError.jsx `part-landed`).
+        <div className="flex flex-col gap-2">
+          <PillButton
+            testId="wizard-sign"
+            full
+            onClick={() => {
+              if (!signing) onSign();
+            }}
+          >
+            {swapped ? "Signing and publishing…" : signTheRest(acts)}
+          </PillButton>
+          <PillButton testId="wizard-close" variant="text" full onClick={guardFact(onClose)}>
+            Close
+          </PillButton>
+        </div>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // No answer, or an answered fault of the whole act: the same foot, its own
         // line (NetworkError.md:3, :13-19) — never the no-answer line for an answer.
@@ -402,7 +432,7 @@ export function SealStep({
         // and its words own the bug. No row is marked.
         <>
           <NoticePanel title={SEAL_BUG_TITLE} testId="wizard-seal-bug">
-            <NoticeLine>{SEAL_BUG_FACT}</NoticeLine>
+            <NoticeLine>{landed === null ? SEAL_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
             <PillButton testId="wizard-try-again" variant="inverse" full onClick={onRetry}>
               Try again
             </PillButton>
@@ -411,9 +441,15 @@ export function SealStep({
             <PillButton testId="wizard-report" variant="text" full onClick={onReport}>
               Report a problem
             </PillButton>
-            <PillButton testId="wizard-discard" variant="text" full onClick={onDiscard}>
-              Discard the post
-            </PillButton>
+            {landed === null ? (
+              <PillButton testId="wizard-discard" variant="text" full onClick={onDiscard}>
+                Discard the post
+              </PillButton>
+            ) : (
+              <PillButton testId="wizard-close" variant="text" full onClick={guardFact(onClose)}>
+                Close
+              </PillButton>
+            )}
           </div>
         </>
       ) : (

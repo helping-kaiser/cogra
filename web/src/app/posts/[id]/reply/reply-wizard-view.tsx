@@ -86,9 +86,11 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
+  partLandedOf,
   sealFaultOfOutcome,
   sealFaultOfPrepare,
   sealFaultOfResults,
+  type PartLanded,
   type SealFault,
 } from "@/lib/compose/seal-fault";
 import { SLOW_NETWORK_MS, useSlowAnswer, useWaitedPast } from "@/lib/ui2/waiting-commit";
@@ -146,6 +148,19 @@ const confirmedOf = (state: ReplyState): string =>
     sensitive: state.sensitive,
     sensitiveReason: state.sensitiveReason,
   });
+
+/** The reply's one request, read by the API layer, the payload expectation and the attempt's intent alike. */
+const requestOf = (state: ReplyState) => ({
+  target: state.target.id,
+  content: state.words,
+  license: state.license,
+  tags: state.tags,
+  references: state.references,
+  attachments: commentAttachmentClaims(state.media, state.cover, state.autoCover) ?? undefined,
+  stance: state.stance,
+  sensitive: state.sensitive,
+  sensitiveReason: state.sensitiveReason,
+});
 
 /** Calls `cameBack` at each return of the reader to the tab; answers the unsubscribe. */
 function onReturnToTab(cameBack: () => void): () => void {
@@ -266,6 +281,9 @@ export function ReplyWizard({
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal (`SealFault`).
   const [fault, setFault] = useState<SealFault | null>(null);
+  // What of the last press landed once the reply itself did (ReplySeal.md:53),
+  // and the gesture it was pressed with: a changed one is another signing.
+  const [part, setPart] = useState<{ readonly intent: string; readonly landed: PartLanded } | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   // The signing this mount started and that did not answer: what Retry asks
@@ -623,6 +641,7 @@ export function ReplyWizard({
   };
   const back = () => {
     retire();
+    setPart(null);
     dispatch({ type: "back" });
   };
 
@@ -802,17 +821,7 @@ export function ReplyWizard({
     }
     // One request, read twice: once by the API layer and once by the payload
     // expectation (payload-expectation.ts).
-    const sent = {
-      target: state.target.id,
-      content: state.words,
-      license: state.license,
-      tags: state.tags,
-      references: state.references,
-      attachments: commentAttachmentClaims(state.media, state.cover, state.autoCover) ?? undefined,
-      stance: state.stance,
-      sensitive: state.sensitive,
-      sensitiveReason: state.sensitiveReason,
-    };
+    const sent = requestOf(state);
     const intent = intentOf(sent);
     const expectedFor = (node: string): Expectation =>
       commentExpectation(
@@ -865,6 +874,7 @@ export function ReplyWizard({
       if (!hold.still()) return unsigned();
       // Retired: nothing of it can land, and the fresh prepare below may run.
       attempt.current = null;
+      setPart(null);
     }
 
     const prepared = await asPressed.run(() => prepareComment(client, sent));
@@ -957,6 +967,13 @@ export function ReplyWizard({
     // other refused act, whose target landed, the bug notice
     // (ReplySealComment.md:9-11).
     setFault(sealFaultOfResults(results, state.references));
+    const landedNow = partLandedOf(
+      results,
+      state.tags.length,
+      state.references.length,
+      part !== null && part.intent === signed.intent ? part.landed : null,
+    );
+    setPart(landedNow === null ? null : { intent: signed.intent, landed: landedNow });
   };
 
   // ---- the gate ------------------------------------------------------------
@@ -1070,6 +1087,15 @@ export function ReplyWizard({
   // ways back until the swap (ReplySealUploading.md:29).
   const keptForKey = state.step === "seal" && awaitingKey;
 
+  /** What of this very reply landed, as the seal draws it. */
+  const landedPart =
+    state.step === "seal" && part !== null && part.intent === intentOf(requestOf(state)) ? part.landed : null;
+
+  // CLOSE, once the reply itself landed (ReplySeal.md:57).
+  const closePartLanded = () => {
+    onLeave();
+  };
+
   // ---- the frame -----------------------------------------------------------
 
   const blocked = sealClosed(state);
@@ -1130,9 +1156,12 @@ export function ReplyWizard({
               if (!locked && !keptForKey) stepBack();
             }}
             onLeave={() => {
-              if (!locked) leave();
+              if (landedPart !== null) {
+                if (!signing) closePartLanded();
+              } else if (!locked) leave();
             }}
-            leaveLabel={LEAVE_LABEL}
+            // With the reply itself out the X is the seal's Close (ReplySeal.md:55).
+            leaveLabel={landedPart === null ? LEAVE_LABEL : "Close"}
             // The seal's header carries the screen's one "?" as `HelpDot`,
             // with no stage label beside it (seam 314).
             help={
@@ -1230,6 +1259,8 @@ export function ReplyWizard({
               onRetryUploads={retryUploads}
               onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtReply)}
               onNotNow={() => setFault(null)}
+              landed={landedPart}
+              onClose={closePartLanded}
               onReport={openReport}
               onBack={() => {
                 if (!keptForKey) back();

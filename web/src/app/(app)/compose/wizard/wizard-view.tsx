@@ -29,9 +29,11 @@ import { preparePost } from "@/lib/api/content-api";
 import { fetchDefaultLicense } from "@/lib/api/settings-api";
 import { isPublicDomain } from "@/lib/license";
 import {
+  partLandedOf,
   sealFaultOfOutcome,
   sealFaultOfPrepare,
   sealFaultOfResults,
+  type PartLanded,
   type SealFault,
 } from "@/lib/compose/seal-fault";
 import { SLOW_NETWORK_MS, useSlowAnswer, useWaitedPast } from "@/lib/ui2/waiting-commit";
@@ -298,6 +300,9 @@ export function ComposeWizard({
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal.
   const [fault, setFault] = useState<SealFault | null>(null);
+  // What of the last press landed once the post itself did (NetworkError.md:81),
+  // and the gesture it was pressed with: a changed one is another signing.
+  const [part, setPart] = useState<{ readonly intent: string; readonly landed: PartLanded } | null>(null);
   const [discarding, setDiscarding] = useState(false);
   // `Discard your draft?`, raised by a tap on the roll under a kept draft.
   const [askingDraft, setAskingDraft] = useState(false);
@@ -1055,6 +1060,7 @@ export function ComposeWizard({
       // Retired: nothing of it can land, and the fresh prepare below may run.
       draft = { ...state, attempt: null };
       begun.attempt = null;
+      setPart(null);
       setState((current) => ({ ...current, attempt: null }));
     }
 
@@ -1181,6 +1187,13 @@ export function ComposeWizard({
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
     await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfResults(results, state.references));
+    const landedNow = partLandedOf(
+      results,
+      state.tags.length,
+      state.references.length,
+      part !== null && part.intent === attempt.intent ? part.landed : null,
+    );
+    setPart(landedNow === null ? null : { intent: attempt.intent, landed: landedNow });
   };
 
   // ---- rendering -----------------------------------------------------------
@@ -1196,6 +1209,7 @@ export function ComposeWizard({
     // A going stage back clears a refusal reading: the seal shows its plain
     // commit again until the next press (SealSigning.md).
     setFault(null);
+    setPart(null);
     // Leaving keeps the draft — written here rather than left to the coalescing
     // timer, which the navigation would otherwise outrun.
     keep();
@@ -1238,6 +1252,15 @@ export function ComposeWizard({
     if (elsewhere.give()) return;
     keep();
     router.push(exitHref);
+  };
+
+  /** What of this very post landed, as the seal draws it. */
+  const landedPart =
+    state.step === "seal" && part !== null && part.intent === intentOf(postRequestOf(state)) ? part.landed : null;
+
+  // CLOSE, once the post itself landed (NetworkError.md:83).
+  const closePartLanded = () => {
+    leaveFlow();
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,
@@ -1441,8 +1464,12 @@ export function ComposeWizard({
         // compose began, and is named `Back` (ComposePick.md, round 22).
         backLabel={state.step === "pick" ? "Back" : "Back a step"}
         onLeave={() => {
-          if (!locked) leaveFlow();
+          if (landedPart !== null) {
+            if (!signing) closePartLanded();
+          } else if (!locked) leaveFlow();
         }}
+        // With the post itself out the X is the seal's Close (SealFaultBug.md:67).
+        leaveLabel={landedPart === null ? undefined : "Close"}
         // The seal board's `?` (`HelpDot`), opening the house help dialog with
         // copy-voice's "How signing works". One `?` per screen, so only the
         // seal carries one, alone: the seal has no stage label (seam 314).
@@ -1745,6 +1772,8 @@ export function ComposeWizard({
             });
           }}
           onKeepDiscarding={() => setDiscarding(false)}
+          landed={landedPart}
+          onClose={closePartLanded}
         />
       )}
 

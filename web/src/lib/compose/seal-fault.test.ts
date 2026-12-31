@@ -169,4 +169,11 @@ describe("partLandedOf", () => {
     expect(partLandedOf([done("a"), refused("b")], 0, 0)).toBeNull();
     expect(partLandedOf([], 0, 0)).toBeNull();
   });
+
+  it("what landed stays landed when a later press reads no answer for it", () => {
+    const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("no answer") });
+    const before = { tags: [true], references: [false] };
+    expect(partLandedOf([lost("a"), lost("b"), lost("c")], 1, 1, before)).toEqual(before);
+    expect(partLandedOf([lost("a"), refused("b"), refused("c")], 1, 1, before)).toEqual(before);
+  });
 });

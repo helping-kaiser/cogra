@@ -100,6 +100,63 @@ export function sealFaultOfResults(
 }
 
 /**
+ * What of a press landed once the post or the reply itself did, by the staged
+ * acts' places: true where that tag or citation is out too.
+ */
+export type PartLanded = {
+  readonly tags: readonly boolean[];
+  readonly references: readonly boolean[];
+};
+
+/**
+ * What landed of a batch that did not all go through (NetworkError.md:81;
+ * SealFaultBug.md:61; ReplySeal.md:53). `results` stand in relay order: the
+ * minting record first, then the tags, then the citations, each as they were
+ * staged (api-spec.md; `crates/api` `prepare_post`). Null where the post or
+ * the reply itself did not land, whatever else did (SealFaultBug.md:73), and
+ * where the batch is not the one these counts name.
+ *
+ * `before` is what an earlier press of the same batch was read to have landed.
+ * What landed stays landed: a later press whose read did not answer takes
+ * nothing of it back.
+ */
+export function partLandedOf(
+  results: readonly WriteResult[],
+  tags: number,
+  references: number,
+  before: PartLanded | null = null,
+): PartLanded | null {
+  if (results.length !== 1 + tags + references) return before;
+  const known = before === null ? [] : [true, ...before.tags, ...before.references];
+  const landed = results.map((result, index) => result.kind === "done" || known[index] === true);
+  if (landed[0] !== true || landed.every(Boolean)) return before;
+  return { tags: landed.slice(1, 1 + tags), references: landed.slice(1 + tags) };
+}
+
+/** How many of the staged acts are still to be signed. */
+export function restOf(landed: PartLanded): number {
+  return unlandedOf(landed.tags) + unlandedOf(landed.references);
+}
+
+/** How many acts of one row did not land. */
+export function unlandedOf(acts: readonly boolean[]): number {
+  return acts.filter((landed) => !landed).length;
+}
+
+/**
+ * One row's count slot: every act out reads `Landed`, otherwise the slot
+ * counts what is left of the row.
+ */
+export function slotOf(acts: readonly boolean[] | undefined, count: number): { count: number; landed: boolean } {
+  if (acts === undefined) return { count, landed: false };
+  const left = unlandedOf(acts);
+  return { count: left, landed: left === 0 };
+}
+
+/** The bug notice's fact once part of the press landed: nothing is said of what was signed (SealFaultBug.md:61). */
+export const PART_LANDED_BUG_FACT = "That's a fault on our side, not yours. Telling us helps us fix it.";
+
+/**
  * A read the commit waits on, not answered with what it needed: an answered
  * whole-act fault is `notThrough`, anything else the no-answer line.
  */

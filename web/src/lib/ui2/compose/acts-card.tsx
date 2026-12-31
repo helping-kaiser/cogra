@@ -15,6 +15,10 @@
 // signing: the refused-file line stands under its value, inside the row's own
 // hairline, with `Remove it` as the only way out.
 //
+// A LANDED ROW (NetworkError.md:81): once part of a press landed, the row of an
+// act that is out reads `Landed` in the count's slot, in the count's own quiet
+// register; the word says itself, so it carries no second reading.
+//
 // THE COUNT IS SEEN BARE AND HEARD WHOLE: the digit leaves the accessibility
 // tree and a paired reading says "3 citations", the noun coming from the row
 // that knows what it staged, never from its label.
@@ -31,6 +35,8 @@ export type ActsRow = {
   count: number;
   /** The singular noun the count counts; the card adds the regular plural. */
   countNoun: string;
+  /** The row's acts landed: the slot reads `Landed` in the count's place. */
+  landed?: boolean;
   /** A door row: the whole row opens what the count counts. */
   open?: { label: string; onOpen: () => void };
   /** A refused act, said on its own row (`SealFaultRow`). */
@@ -60,9 +66,11 @@ const HAIRLINE = "border-0 border-b border-solid border-outline-variant";
 const LABEL = "w-19 flex-none text-label-small text-on-surface-variant";
 const VALUE = "min-w-0 flex-1 truncate text-body-medium";
 
+const SLOT = "flex-none text-label-small text-on-surface-variant";
+
 function Count({ count, noun, node }: { count: number; noun: string; node?: DataNode }) {
   return (
-    <span className="flex-none text-label-small text-on-surface-variant" {...testAttributes(node)}>
+    <span className={SLOT} {...testAttributes(node)}>
       <span aria-hidden="true">{count}</span>
       <span className="sr-only">
         {count} {count === 1 ? noun : `${noun}s`}
@@ -93,7 +101,13 @@ function Row({ row, node }: { row: ActsRow; node?: DataNode }) {
       <span className={VALUE} {...testAttributes(part(node, "value"))}>
         {row.value}
       </span>
-      <Count count={row.count} noun={row.countNoun} node={part(node, "count")} />
+      {row.landed === true ? (
+        <span className={SLOT} {...testAttributes(part(node, "count"))}>
+          Landed
+        </span>
+      ) : (
+        <Count count={row.count} noun={row.countNoun} node={part(node, "count")} />
+      )}
     </>
   );
   const line = row.open ? (
@@ -212,6 +226,11 @@ export function ActsCard({
 /** The total in the blessed words: `1 thing, signed`, `4 things, signed together`. */
 export function actsTotal(count: number): string {
   return count === 1 ? "1 thing, signed" : `${count} things, signed together`;
+}
+
+/** The commit once part of a press landed: it names the rest it signs (NetworkError.md:81). */
+export function signTheRest(count: number): string {
+  return count === 1 ? "Sign 1 thing" : `Sign ${count} things`;
 }
 
 /** The slow line (copy-voice, *Faults by code*), past 5s of signing. */

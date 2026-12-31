@@ -38,6 +38,10 @@
 // puts the bug notice there, with Try again, Report a problem and Discard the
 // reply. A cited post that never landed is said on its own row instead, and
 // the commit stays. Everything above the foot stays as it was.
+//
+// ONCE THE REPLY ITSELF IS OUT and a tag or a citation of it is not
+// (ReplySeal.md:53-57), the landed rows read `Landed`, the total and the commit
+// count the rest, the notice drops its claim, and Close is the way out.
 
 import { BottomSheet } from "@/lib/ui2/bottom-sheet";
 import { PillButton } from "@/lib/ui2/pill-button";
@@ -47,6 +51,7 @@ import { QuietNote } from "@/lib/ui2/quiet-note";
 import {
   ActsCard,
   actsTotal,
+  signTheRest,
   SLOW_SIGNING_LINE,
   type ActsAction,
   type ActsRow,
@@ -65,7 +70,7 @@ import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
-import type { SealFault } from "@/lib/compose/seal-fault";
+import { PART_LANDED_BUG_FACT, restOf, slotOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
 // The one sentence per noun a refused citation reads, shared with the post
 // seal and the comment edit rather than spelled a third time.
 import { unlandedCitationLine } from "@/app/(app)/compose/wizard/seal-step";
@@ -119,6 +124,7 @@ export function ReplySealStep({
   slow,
   keyOnDevice,
   fault,
+  landed,
   tagErrors,
   referenceErrors,
   onSheet,
@@ -142,6 +148,7 @@ export function ReplySealStep({
   onBack,
   onDiscard,
   onRestoreKey,
+  onClose,
 }: {
   state: ReplyState;
   sheet: ReplySheet;
@@ -160,6 +167,8 @@ export function ReplySealStep({
   keyOnDevice: boolean | null;
   /** What became of the last press, when it did not leave the seal. */
   fault: SealFault | null;
+  /** What landed of the press once the reply itself did; null while it did not. */
+  landed: PartLanded | null;
   /** A refused tag's words, by its place in the staged set. */
   tagErrors?: Readonly<Record<number, string>>;
   /** A refused citation's words, by its place in the staged set. */
@@ -194,8 +203,12 @@ export function ReplySealStep({
   /** `Discard the reply` under the key notice and the bug notice — the wizard's own leave, asking first. */
   onDiscard: () => void;
   onRestoreKey: () => void;
+  /** `Close` once the reply itself landed: the rest is left as a row on Didn't sign. */
+  onClose: () => void;
 }) {
-  const acts = signedActions(state);
+  const acts = landed === null ? signedActions(state) : restOf(landed);
+  const tagsSlot = slotOf(landed?.tags, state.tags.length);
+  const citedSlot = slotOf(landed?.references, state.references.length);
   const tagsFold = useSealTagsFold(state.tags.map((tag) => tag.name));
   // Inert for the label swap's duration, never dimmed (SealSigning.md): a press
   // on the way out does nothing then.
@@ -218,6 +231,7 @@ export function ReplySealStep({
       value: <span data-testid="reply-act-comment">{replyActLabel(state.target)}</span>,
       count: 1,
       countNoun: "comment",
+      landed: landed !== null,
       testId: "reply-seal-comment",
     },
   ];
@@ -239,7 +253,7 @@ export function ReplySealStep({
     rows.push({
       label: "Tags",
       value: tagsFold.value,
-      count: state.tags.length,
+      ...tagsSlot,
       countNoun: "tag",
       open: { label: manageTagsLabel(state.tags.length), onOpen: guardRow(() => onSheet("tags")) },
       fault: tagFault,
@@ -249,7 +263,7 @@ export function ReplySealStep({
     rows.push({
       label: "Tags",
       value: tagsFold.value,
-      count: state.tags.length,
+      ...tagsSlot,
       countNoun: "tag",
       fault: tagFault,
       testId: "reply-seal-tags",
@@ -297,7 +311,7 @@ export function ReplySealStep({
           </button>
         </span>
       ),
-      count: 1,
+      ...citedSlot,
       countNoun: "citation",
       fault:
         refusedReference === null
@@ -310,7 +324,7 @@ export function ReplySealStep({
     rows.push({
       label: "References",
       value: `${count} cited`,
-      count,
+      ...citedSlot,
       countNoun: "citation",
       open: { label: `Manage the ${count} citations`, onOpen: guardRow(() => onSheet("cited")) },
       // Under a count the refused citation is named by Remove it's name.
@@ -407,6 +421,23 @@ export function ReplySealStep({
             Discard the reply
           </PillButton>
         </>
+      ) : landed !== null && fault?.kind !== "bug" ? (
+        // PART OF THE PRESS LANDED (NetworkError.md:81, at comment scale): the
+        // commit names the rest and signs only it, and Close is the way out.
+        <div className="flex flex-col gap-2">
+          <PillButton
+            testId="reply-sign"
+            full
+            onClick={() => {
+              if (!signing) onSign();
+            }}
+          >
+            {swapped ? "Signing comment…" : signTheRest(acts)}
+          </PillButton>
+          <PillButton testId="reply-close" variant="text" full onClick={guardRow(onClose)}>
+            Close
+          </PillButton>
+        </div>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // NO ANSWER REACHED THE SEAL (ReplySeal.md:19; `NetworkError`'s foot):
         // the fault line and an outlined Retry take the commit's place, over
@@ -449,7 +480,7 @@ export function ReplySealStep({
         // reply's own discard under it — which asks first (:13).
         <>
           <NoticePanel title={REPLY_BUG_TITLE} testId="reply-seal-bug">
-            <NoticeLine>{REPLY_BUG_FACT}</NoticeLine>
+            <NoticeLine>{landed === null ? REPLY_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
             <PillButton testId="reply-try-again" variant="inverse" full onClick={onRetry}>
               Try again
             </PillButton>
@@ -458,9 +489,15 @@ export function ReplySealStep({
             <PillButton testId="reply-report" variant="text" full onClick={onReport}>
               Report a problem
             </PillButton>
-            <PillButton testId="reply-discard" variant="text" full onClick={onDiscard}>
-              Discard the reply
-            </PillButton>
+            {landed === null ? (
+              <PillButton testId="reply-discard" variant="text" full onClick={onDiscard}>
+                Discard the reply
+              </PillButton>
+            ) : (
+              <PillButton testId="reply-close" variant="text" full onClick={guardRow(onClose)}>
+                Close
+              </PillButton>
+            )}
           </div>
         </>
       ) : (
