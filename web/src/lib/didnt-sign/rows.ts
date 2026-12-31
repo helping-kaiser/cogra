@@ -168,6 +168,12 @@ export type DidntSignRow = {
   readonly pressedAt: number;
   readonly state: DidntSignState;
   readonly retry: DidntSignRetry;
+  /**
+   * The signer's word on the failed signing of `retry`'s writes, every one of
+   * them: its approval never left (`WriteResult.approvalNeverLeft`). Absent
+   * where nothing is known, as on every row an earlier build kept.
+   */
+  readonly approvalNeverLeft?: boolean;
 };
 
 /** What a feeder writes; the store names the row. */

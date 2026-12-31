@@ -84,6 +84,7 @@ import { announceStanceSigned } from "@/lib/stance/signed-events";
 import { useKeptBatchSigning } from "@/lib/stance/kept-batch";
 import { clearSettling, useSettling } from "@/lib/stance/settling";
 import { useStanceTaught } from "@/lib/stance/stance-coach";
+import type { StanceSubject } from "@/lib/stance/stance-row";
 import type {
   BorrowedStance,
   CommitSource,
@@ -486,6 +487,13 @@ export function StanceControl({
    */
   overMedia?: boolean;
   target: StanceTargetRef;
+  /**
+   * WHAT `Didn't sign` NAMES THIS TARGET BY (DidntSign.md:7): given, an act
+   * whose pad or dialog was closed while it signed, and that did not go
+   * through, stands as a row there and never as a line here (RowSigning.md:9).
+   * Left out — a tag, whose mark the board does not draw — it keeps its line.
+   */
+  subject?: StanceSubject;
   /**
    * The standing the hosting read already carried. §8.2 counts on that —
    * "the bundle is already loaded by the read that rendered the thing

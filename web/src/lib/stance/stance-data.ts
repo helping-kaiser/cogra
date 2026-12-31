@@ -29,6 +29,7 @@
 
 import type { Outcome } from "@/lib/api/outcome";
 import type { Expectation } from "@/lib/signing/intent";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import type { KeptTargetPreview } from "./kept-preview";
 import type { StancePair } from "./model";
 
@@ -176,9 +177,29 @@ export const INCLUDE_PENDING_DEFAULT = true;
  */
 export type CommitSource = object;
 
+/**
+ * What an act's signing tells its caller as it goes, so an act closed on is
+ * written down as that same signing (`Didn't sign`, DidntSign.md:33).
+ */
+export type StanceActProgress = {
+  /** The node the act points at, and an approval's application, before anything is prepared. */
+  named(node: string, applicationId?: string): void;
+  /** The writes it is about to sign and their expectation, before the first signature. */
+  staged(writeIds: readonly string[], expectation: Expectation): void | Promise<void>;
+  /** What the signer said of those writes. */
+  answered(results: readonly WriteResult[]): void;
+};
+
 export type StanceCommitOptions = {
   /** The surface the commit was pressed on; absent, the target's attempt is the one asked. */
   readonly source?: CommitSource;
+  /** Hears the act's signing as it goes. */
+  readonly progress?: StanceActProgress;
+  /**
+   * An act asked from its own `Didn't sign` row, which is its memory: it
+   * neither asks nor retires the attempt a surface showing the target keeps.
+   */
+  readonly fromRow?: boolean;
 };
 
 export interface StanceData {
