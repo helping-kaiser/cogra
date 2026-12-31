@@ -413,7 +413,11 @@ function transact<T>(
 export type DidntSignStore = {
   /** The account's entries, in-flight ones included, newest first. */
   records(account: string): Promise<RowRecord[]>;
-  /** Writes a new entry; answers its id. */
+  /**
+   * Writes a new entry; answers its id. The rest of a press (`restActs`) is
+   * one row per batch: where a row of the same writes stands, it is written in
+   * that row's place, under its id and its age, and no second one is added.
+   */
   add(account: string, row: NewDidntSignRow, state: DidntSignState, load: string | null): Promise<string>;
   /** Changes a standing entry; nothing when it is gone. */
   update(account: string, id: string, patch: DidntSignPatch & { load?: string | null }): Promise<void>;
@@ -453,15 +457,26 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
 
     add(account, row, state, load) {
       const id = newId();
+      let written = id;
       return transact(factory(), "readwrite", (store) => {
         // Read and written in one transaction, so two writes never share a place.
         let latest = 0;
+        let standing: RowRecord | null = null;
+        const writes = row.restActs === undefined ? null : writesOf(row.retry).join(" ");
         const cursor = store.openCursor(didntSignRange(account));
         cursor.onsuccess = () => {
           const at = cursor.result;
           if (at !== null) {
             const record = recordOf(at.value, account);
             if (record !== null) latest = Math.max(latest, record.order);
+            if (
+              record !== null &&
+              writes !== null &&
+              record.restActs !== undefined &&
+              writesOf(record.retry).join(" ") === writes
+            ) {
+              standing = record;
+            }
             at.continue();
             return;
           }
@@ -469,24 +484,25 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
             {
               v: ROW_SCHEMA,
               account,
-              id,
+              id: standing?.id ?? id,
               kind: row.kind,
               name: row.name,
               ...(row.cardName === undefined ? {} : { cardName: row.cardName }),
               ...(row.restActs === undefined ? {} : { restActs: row.restActs }),
               mark: row.mark,
-              pressedAt: row.pressedAt,
-              order: latest + 1,
+              pressedAt: standing?.pressedAt ?? row.pressedAt,
+              order: standing?.order ?? latest + 1,
               state,
               retry: row.retry,
               ...(row.approvalNeverLeft === true ? { approvalNeverLeft: true } : {}),
-              rev: 0,
+              rev: standing === null ? 0 : standing.rev + 1,
               load,
             } satisfies RowRecord,
-            rowKey(account, id),
+            rowKey(account, standing?.id ?? id),
           );
+          written = standing?.id ?? id;
         };
-        return () => id;
+        return () => written;
       });
     },
 
