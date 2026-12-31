@@ -627,6 +627,136 @@ describe("the key answers while uploads run", () => {
   });
 });
 
+describe("a press that waits for the uploads and then for the key", () => {
+  it("signs nothing before the key answers, and then once", async () => {
+    const { sent, answer, asked, sign, keyAnswers } = await aPictureOnItsWay({ keyOut: true });
+    tap("wizard-sign");
+    await answer(1);
+    await theCountEnds();
+    await settle(300);
+    expect(asked).not.toHaveBeenCalled();
+    expect(commit()).toHaveTextContent(SIGNING);
+    await keyAnswers();
+    await published();
+    expect(asked).toHaveBeenCalledExactlyOnceWith(carrying("m1"));
+    expect(sign).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(1);
+  });
+});
+
+// A COVER IS ITS CLIP'S. The picture picked for it can be read out after the
+// clip has left the draft; kept, it would be an upload that nothing ever sends,
+// and a press would wait for it for ever.
+describe("a cover picture whose read ends late", () => {
+  /** A clip picked, and a picture for its cover that is still being read. */
+  async function aCoverBeingRead(how: How = {}) {
+    const reading = gate();
+    const post = open(how);
+    await pick(aClip());
+    tap(NEXT);
+    await give("wizard-cover-file-input", aSlowPicture(reading));
+    return {
+      ...post,
+      readEnds: async () => {
+        await reading.open();
+        await settle();
+      },
+    };
+  }
+
+  /** Back to the pick, and the clip given up for a post of words. */
+  async function theClipGivenUp() {
+    fireEvent.click(screen.getByLabelText("Back a step"));
+    fireEvent.click(await screen.findByTestId("wizard-to-words"));
+    fireEvent.click(await screen.findByTestId("wizard-body-discard-it"));
+    await screen.findByTestId("wizard-words");
+    await settle(50);
+  }
+
+  async function writtenToTheSeal() {
+    fireEvent.change(screen.getByTestId("wizard-words"), { target: { value: "Low tide." } });
+    tap(NEXT);
+    await fromDetailsToTheSeal();
+  }
+
+  /** What went out last: the words alone. */
+  function wordsAlone(asked: ReturnType<typeof vi.fn>) {
+    const input = asked.mock.lastCall?.[0] as { content: unknown; attachments?: unknown };
+    expect(input.content).toBe("Low tide.");
+    expect(input.attachments ?? null).toBeNull();
+  }
+
+  it("its clip gone, under a press that waits for the key: the words are signed once as the key answers", async () => {
+    const { sent, asked, sign, keyAnswers, readEnds } = await aCoverBeingRead({ keyOut: true });
+    await theClipGivenUp();
+    await writtenToTheSeal();
+    tap("wizard-sign");
+    await readEnds();
+    await keyAnswers();
+    await published();
+    expect(asked).toHaveBeenCalledOnce();
+    wordsAlone(asked);
+    expect(sign).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(0);
+  });
+
+  it("its clip gone, while Retry stands: Retry signs the words once", async () => {
+    let prepares = 0;
+    const { sent, asked, sign, readEnds } = await aCoverBeingRead({
+      prepare: async () => {
+        prepares += 1;
+        return prepares > 1;
+      },
+    });
+    await theClipGivenUp();
+    await writtenToTheSeal();
+    tap("wizard-sign");
+    await screen.findByTestId("wizard-retry");
+    await readEnds();
+    tap("wizard-retry");
+    await published();
+    expect(asked).toHaveBeenCalledTimes(2);
+    wordsAlone(asked);
+    expect(sign).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(0);
+  });
+
+  it("another clip in its clip's place: it does not become that one's cover", async () => {
+    const { sent, answer, readEnds } = await aCoverBeingRead();
+    await theClipGivenUp();
+    tap("wizard-to-media");
+    await pick(aClip());
+    tap(NEXT);
+    await screen.findByTestId("wizard-cover-file-input");
+    await readEnds();
+    tap(NEXT);
+    await answer(1);
+    await settle(200);
+    expect(sent).toHaveLength(1);
+    await fromDetailsToTheSeal();
+    await theCountEnds();
+  });
+
+  it("control: its clip still there, it is chosen, and the clip goes up again with it", async () => {
+    const { sent, answer, asked, sign, readEnds } = await aCoverBeingRead();
+    tap(NEXT);
+    await answer(1);
+    expect(sent).toHaveLength(1);
+    await readEnds();
+    await answer(2);
+    await answer(3);
+    await fromDetailsToTheSeal();
+    await theCountEnds();
+    tap("wizard-sign");
+    await published();
+    expect(asked).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ attachments: [expect.objectContaining({ mediaId: "m3", coverMediaId: "m2" })] }),
+    );
+    expect(sign).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(3);
+  });
+});
+
 // Controls: an account that changes under a waiting press is met as before.
 describe("the account changes while a press waits for the key's read", () => {
   it("control: another account active as the key answers: nothing is sent, and the no-answer line stands", async () => {
