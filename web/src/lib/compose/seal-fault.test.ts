@@ -13,6 +13,7 @@ import {
   sealFaultOfOutcome,
   sealFaultOfPost,
   sealFaultOfReply,
+  sealFaultOverExpiry,
   sealFaultOfResults,
 } from "./seal-fault";
 
@@ -275,5 +276,26 @@ describe("the post's seal over a rest that expired", () => {
     expect(sealFaultOfPost([done("p"), done("t"), over("c")], refs)).toEqual({ kind: "notThrough", line: NOT_THROUGH_LINE });
     expect(sealFaultOfPost([done("p"), over("t"), lost("c")], refs)).toEqual({ kind: "offline" });
     expect(sealFaultOfPost([lost("p"), over("t"), over("c")], refs)).toEqual({ kind: "offline" });
+  });
+
+  // An act expired beside one still open: the line at once, whatever the open
+  // one was answered, unless that says more than that nothing went through.
+  it("one act expired beside one still open reads not through at the open seal too", () => {
+    const NOT_THROUGH = { kind: "notThrough", line: NOT_THROUGH_LINE };
+    const neverLeft = (id: string) => ({ ...lost(id), approvalNeverLeft: true }) as WriteResult;
+    const mixed = [done("p"), over("t"), neverLeft("c")];
+    expect(sealFaultOverExpiry(mixed, sealFaultOfPost(mixed, refs))).toEqual(NOT_THROUGH);
+    for (const said of [
+      { kind: "offline", noWordBack: true },
+      { kind: "notThrough", line: UNVERIFIED_LINE },
+      { kind: "limited" },
+      { kind: "bug", partOut: true },
+      { kind: "row", targetId: "p-1" },
+    ] as const) {
+      expect(sealFaultOverExpiry(mixed, said)).toBe(said);
+    }
+    const offline = { kind: "offline" } as const;
+    expect(sealFaultOverExpiry([done("p"), done("t"), neverLeft("c")], offline)).toBe(offline);
+    expect(sealFaultOverExpiry([lost("p"), over("t"), over("c")], offline)).toBe(offline);
   });
 });

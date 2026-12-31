@@ -15,7 +15,7 @@ import { fetchHiddenActors } from "./hidden-api";
 import { fetchHeldOpinions, fetchProfileOpinions } from "./opinions-api";
 import type { Outcome } from "./outcome";
 import { fetchCitingArtifacts } from "./references-api";
-import { fetchViewerStagedWrites } from "./writes-api";
+import { fetchViewerStagedWrites, fetchViewerStagedWritesBackTo } from "./writes-api";
 
 const server = startMswServer();
 
@@ -160,4 +160,15 @@ describe.each(WALKS)("$name", (walk) => {
     serve(walk, () => ({ hasNextPage: true, endCursor: null }));
     expect((await walk.read(client())).kind).toBe("failed");
   });
+});
+
+it("the viewer's staged writes back to one of them end at its page, and without it at the last page", async () => {
+  const staged = WALKS.find((walk) => walk.operation === "ViewerStagedWritesPage")!;
+  const asked = serve(staged, (index) => ({ hasNextPage: true, endCursor: `c${index}` }));
+  const outcome = await fetchViewerStagedWritesBackTo(client(), "sw-1");
+  expect(outcome.kind === "success" && outcome.value.map(({ id }) => id)).toEqual(["sw-0", "sw-1"]);
+  expect(asked).toEqual([null, "c0"]);
+  serve(staged, (index) => ({ hasNextPage: index < 2, endCursor: `c${index}` }));
+  const whole = await fetchViewerStagedWritesBackTo(client(), "sw-9");
+  expect(whole.kind === "success" && whole.value).toHaveLength(3);
 });

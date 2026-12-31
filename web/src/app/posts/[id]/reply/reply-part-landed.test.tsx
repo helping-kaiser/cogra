@@ -15,6 +15,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
+import { StagedActs } from "@/test/staged-acts";
 import { ReplyWizard } from "./reply-wizard-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -50,7 +51,7 @@ const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
         },
       }),
 );
-startMswServer(
+const server = startMswServer(
   stagedWrite,
   gqlLink.mutation("PrepareComment", () => {
     prepares += 1;
@@ -424,6 +425,64 @@ describe("a reply's press that lands in part", () => {
     expect(screen.getByTestId("reply-seal-acts-total")).toHaveTextContent("2 things, signed together");
     expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave — the reply is discarded" })).toBeInTheDocument();
+  });
+});
+
+// NetworkError.md:89 at comment scale. A reply's signing lives in one mount, so
+// no other tab stands beside it and no lock is asked for.
+describe("a reply's tag that expired under the open seal", () => {
+  let acts: StagedActs;
+  beforeEach(() => {
+    acts = new StagedActs();
+    acts.stage("w-reply", "post");
+    acts.stage("w-tag", "tag-saltmaps");
+    acts.lost = new Set(["tag-saltmaps"]);
+    server.use(...acts.handlers());
+  });
+  const NEW = ["w-reply", "tag-saltmaps-afresh-1"];
+  const toExpired = async () => {
+    const mounted = await toSeal(acts.sign, acts.sign);
+    await retryStands();
+    acts.set("EXPIRED", "w-tag");
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(screen.getByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again."));
+    expect(acts.prepared).toEqual([]);
+    return { ...mounted, asked: () => vi.mocked(mounted.signer.signAgain!).mock.calls.map(([ids]) => ids) };
+  };
+
+  it("is signed afresh by Retry, once, and the thread stands with the reply", async () => {
+    const { asked, onSigned } = await toExpired();
+    acts.lost = new Set();
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(acts.prepared).toEqual(["tag-saltmaps"]);
+    expect(asked()).toEqual([["w-reply", "w-tag"], NEW]);
+    expect(prepares).toBe(1);
+  });
+
+  it("not taken, it stays counted, the next Retry asks the new write, and Close writes one row with it", async () => {
+    const { asked, onSigned } = await toExpired();
+    for (const press of [2, 3]) {
+      fireEvent.click(screen.getByTestId("reply-retry"));
+      await waitFor(() => expect(asked()).toHaveLength(press));
+      await retryStands();
+      expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    }
+    expect(asked().slice(1)).toEqual([NEW, NEW]);
+    expect(acts.prepared).toEqual(["tag-saltmaps"]);
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "comment", retry: { kind: "staged", writeIds: NEW } }]);
+    expect(prepares).toBe(1);
+  });
+
+  it("is not prepared where the server knows it no more", async () => {
+    const { asked } = await toExpired();
+    acts.gone.add("w-tag");
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    expect(acts.prepared).toEqual([]);
+    expect(prepares).toBe(1);
   });
 });
 

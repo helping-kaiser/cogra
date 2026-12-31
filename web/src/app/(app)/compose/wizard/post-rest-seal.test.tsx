@@ -23,6 +23,7 @@ import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
+import { webLocks } from "@/test/staged-acts";
 import { PostRestSeal } from "./post-rest-seal";
 
 const push = vi.fn();
@@ -219,6 +220,24 @@ describe("a part-landed post's row, opened", () => {
       await overToTheCards();
       expect(await composeDraftStore.load("acct-1")).toMatchObject({ words: POST.words, attempt: null });
     });
+  });
+
+  it("signs no act afresh: one that expired beside one still open keeps the line it had, and Retry asks the same writes", async () => {
+    webLocks();
+    const signer = open(await keepRow(), (id) => {
+      if (id === "w-post") return done(id);
+      if (id === "w-cite") return { kind: "failed", id, cause: new TypeError("Failed to fetch"), approvalNeverLeft: true };
+      states[id] = "EXPIRED";
+      return { kind: "refused", id, errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }] };
+    });
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    for (const press of [1, 2]) {
+      await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(press));
+      expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't send. Try again.");
+      if (press === 1) fireEvent.click(screen.getByTestId("wizard-retry"));
+    }
+    // A prepare of any kind has no handler here and would fail the test.
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS, IDS]);
   });
 
   it("DidntSign.md:47 closed on a refused act, it opens with the notice standing", async () => {

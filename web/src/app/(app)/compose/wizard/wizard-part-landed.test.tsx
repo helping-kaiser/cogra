@@ -828,6 +828,26 @@ describe("Close leaves one holder of the press", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  // The row holds those words: a fresh post beside it would be a second holder.
+  it("prepares no post where the device refuses and every write reads as expired: the row stands", async () => {
+    const { signer, drafts } = mount(citationsRefused, deviceRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    states = Object.fromEntries(IDS.map((write) => [write, "EXPIRED"]));
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    for (const press of [1, 2]) {
+      await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(press));
+      await answeredAgain(signer);
+      expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+      if (press === 1) pressRetry();
+    }
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ id }]);
+    expect(drafts.held()?.attempt).toMatchObject({ writes: IDS });
+  });
+
   /**
    * THE FORCED ORDER of two tabs: the row's Retry has read every write as open
    * and is held there while the seal's press reads the same and signs. The
