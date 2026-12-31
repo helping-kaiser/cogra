@@ -53,6 +53,12 @@ vi.mock("@/lib/ui2/media/video", async (importOriginal) => {
   };
 });
 
+// jsdom's Blob has no `arrayBuffer` for the real digest to read.
+vi.mock("@/lib/api/media-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/media-api")>()),
+  uploadDigestOf: async () => "ee".repeat(32),
+}));
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -986,10 +992,8 @@ describe("a vertical clip", () => {
 // with it, waits for the answer.
 describe("a clip picked while nobody knows the reader", () => {
   it("reads as one that didn't upload where the server does not say, nothing sent, and its Retry asks again", async () => {
-    vi.stubGlobal(
-      "createImageBitmap",
-      vi.fn(async () => ({ width: 1200, height: 1500, close: () => {} })),
-    );
+    const encoded = vi.fn(async () => ({ width: 1200, height: 1500, close: () => {} }));
+    vi.stubGlobal("createImageBitmap", encoded);
     class Canvas {
       getContext() {
         return { drawImage: () => {} };
@@ -1019,6 +1023,7 @@ describe("a clip picked while nobody knows the reader", () => {
     await screen.findByTestId("wizard-cover-frame-3");
     fireEvent.click(screen.getByTestId(next));
     expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent("That video didn't upload.");
+    expect(encoded).not.toHaveBeenCalled();
     expect(sent).toBe(0);
     state = "MEMBER";
     fireEvent.click(screen.getByTestId("wizard-upload-error-retry"));

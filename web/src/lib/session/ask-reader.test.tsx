@@ -111,7 +111,7 @@ describe("asking who reads", () => {
     ["no answer comes", () => HttpResponse.error()],
     ["the answer is a fault", () => HttpResponse.json({ data: null, errors: [{ message: "x", extensions: { code: "INTERNAL" } }] })],
   ])("is unanswered where %s, and settles nothing", async (_what, reply) => {
-    server.use(gqlLink.query("Me", reply));
+    server.use(gqlLink.query("Me", () => reply()));
     unsettleReaderState();
     expect(await asking()(A)).toBe("unanswered");
     expect(readerState().settled).toBe(false);
