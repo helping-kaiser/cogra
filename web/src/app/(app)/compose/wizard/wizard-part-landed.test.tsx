@@ -125,6 +125,9 @@ const answered = (code: UserError["code"]) => (id: string): WriteResult => ({
 /** The citations answered so, the post and its tag out. */
 const citations = (answer: (id: string) => WriteResult) => (id: string) => (id.startsWith("w-cite") ? answer(id) : done(id));
 
+/** The signer's own refusal of the asked-again batch. */
+const deviceRefused = (id: string): WriteResult => ({ kind: "rejectedByDevice", id, reason: "changed" });
+
 /** The server knows the write no more: its read answers null. */
 const gone = (id: string): WriteResult => ({
   kind: "refused",
@@ -287,6 +290,104 @@ describe("a press that lands in part, the post itself out", () => {
     fireEvent.click(screen.getByTestId("wizard-license-done"));
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
     expect(screen.queryByText("Landed")).toBeNull();
+  });
+});
+
+// The device refuses the asked-again batch while the server holds an act of it
+// as taken (NetworkError.md:7, :81, :83; DidntSign.md:17, :19). The words are
+// the ones the batch was made of, so they are never a draft with no signing.
+describe("a press the device refuses over a batch that is landing", () => {
+  const NOT_THROUGH = "That didn't go through. Try again.";
+  const reads = (post: string, tag: string, cites?: string) => ({
+    "w-post": post,
+    "w-tag": tag,
+    ...(cites === undefined ? {} : { "w-cite-1": cites, "w-cite-2": cites }),
+  });
+  const staysPartLanded = async () => {
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(NOT_THROUGH);
+    expect(screen.getByTestId("wizard-retry")).toBeInTheDocument();
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(slotOf("wizard-seal-tags")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("2 things, signed together");
+    expect(push).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+  };
+
+  it.each([
+    ["the plain first seal", lost, "wizard-retry"],
+    ["the part-landed seal", citations(refused), "wizard-try-again"],
+  ])("%s stands part-landed with its signing, a second press prepares nothing, and Close leaves one row", async (_name, first, button) => {
+    states = reads("RELAYING", "LANDED", "AWAITING_APPROVAL");
+    const { signer, drafts } = mount(first, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId(button));
+    await staysPartLanded();
+    expect(drafts.held()).toMatchObject({ title: AT_THE_SEAL.title, attempt: { node: "post-1", writes: IDS } });
+
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await staysPartLanded();
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toMatchObject([{ kind: "post", state: "failed", retry: { kind: "staged", writeIds: IDS } }]);
+    // Held to what the FIRST press ordered: the rebuilt one is what the device refused.
+    const { retry } = rows[0]!;
+    expect(retry.kind === "staged" ? retry.expectation : null).toEqual(vi.mocked(signer.sign).mock.calls[0]![1]);
+    expect(drafts.held()).toBeNull();
+    expect(prepares).toBe(1);
+  });
+
+  it("opens the post's page as a success only where every act of the press is out, and leaves no draft of it", async () => {
+    states = reads("RELAYING", "LANDED", "RELAYING");
+    const { drafts } = mount(lost, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(drafts.held()).toBeNull();
+    expect(prepares).toBe(1);
+  });
+
+  it.each([
+    ["an act the server did not answer for", undefined],
+    ["an act that expired beside one still open", "EXPIRED"],
+  ])("does not leave over %s", async (_name, cite) => {
+    states = { ...reads("RELAYING", "LANDED"), "w-cite-2": "AWAITING_APPROVAL", ...(cite === undefined ? {} : { "w-cite-1": cite }) };
+    const { drafts } = mount(lost, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await staysPartLanded();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+  });
+
+  it("SealFaultBug.md:73 a tag out without its post reads no row as Landed, and its signing is kept", async () => {
+    states = reads("AWAITING_APPROVAL", "RELAYING", "AWAITING_APPROVAL");
+    const { drafts } = mount(lost, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await waitFor(() => expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(NOT_THROUGH));
+    expect(screen.queryByText("Landed")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    expect(prepares).toBe(1);
+  });
+
+  it("NetworkError.md:13 a post whose approval has no recorded answer is not claimed as landed, and no page opens", async () => {
+    states = reads("APPROVAL_UNCONFIRMED", "AWAITING_APPROVAL", "AWAITING_APPROVAL");
+    const { drafts } = mount(lost, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await waitFor(() =>
+      expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(
+        "Can't reach the server — this may or may not have gone through.",
+      ),
+    );
+    expect(screen.queryByText("Landed")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    expect(prepares).toBe(1);
   });
 });
 
@@ -638,10 +739,10 @@ describe("Close leaves one holder of the press", () => {
   // THE FORCED ORDER: the device refuses the batch, the server says it is
   // landing, and a second press comes before the post's page has taken over.
   it("a second press while the landing post's page is on its way prepares no second post", async () => {
-    const { signer } = mount(citationsRefused, (id) => ({ kind: "rejectedByDevice", id, reason: "changed" }));
+    const { signer } = mount(citationsRefused, deviceRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
-    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    await addDidntSignRow("acct-1", await rowOfTheBatch());
     states = Object.fromEntries(IDS.map((write) => [write, "RELAYING"]));
     fireEvent.click(screen.getByTestId("wizard-try-again"));
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
@@ -651,7 +752,23 @@ describe("Close leaves one holder of the press", () => {
     expect(prepares).toBe(1);
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(push.mock.calls).toEqual([["/posts/post-1?published=1"], ["/posts/post-1?published=1"]]);
+    // Everything of the press is read as out, so its row leaves (DidntSign.md:37).
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+  });
+
+  it("under a row, a refusal by the device over a part that is out leaves the row and its signing, and no page opens", async () => {
+    states = { "w-post": "RELAYING", "w-tag": "LANDED", "w-cite-1": "AWAITING_APPROVAL", "w-cite-2": "RELAYING" };
+    const { signer, drafts, id } = await plainSealUnderARow(deviceRefused);
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("1 thing, signed");
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await screen.findByTestId("wizard-transport-error");
+    expect(prepares).toBe(1);
+    expect(push).not.toHaveBeenCalled();
     expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
   });
 
   /** The seal taken up from the draft, reading its plain commit, with another tab's row beside it. */

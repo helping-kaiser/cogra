@@ -286,6 +286,26 @@ describe("a part-landed post's row, opened", () => {
     expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
   });
 
+  // NetworkError.md:7, :81: the device's refusal of the rest is the seal's to
+  // say, and the post's words are no draft of a second one.
+  it("a rest the device refuses keeps the seal and the one row, and saves no draft of the post", async () => {
+    const id = await keepRow();
+    const signer = open(id, (write) => ({ kind: "rejectedByDevice", id: write, reason: "changed" }));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await screen.findByTestId("wizard-transport-error");
+    expect(push).not.toHaveBeenCalled();
+    expect(await composeDraftStore.load("acct-1")).toBeNull();
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+    expect(prepares).toBe(0);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
   it("a row that is gone, or another account's, opens nothing", async () => {
     await keepRow();
     open("no-such-row");

@@ -289,6 +289,27 @@ describe("a reply's press that lands in part", () => {
     }
   });
 
+  // NetworkError.md:7, :81, at comment scale: closing as a success would leave
+  // the tag unsigned with nothing that says so.
+  it("a rest the device refuses keeps the seal, and Close leaves it as the one row", async () => {
+    states = { "w-reply": "RELAYING", "w-tag": "AWAITING_APPROVAL" };
+    const { signer, onSigned } = await toSeal(lost, (id) => ({ kind: "rejectedByDevice", id, reason: "changed" }));
+    fireEvent.click(await screen.findByTestId("reply-retry"));
+    await waitFor(() => expect(screen.getByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again."));
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await screen.findByTestId("reply-transport-error");
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toMatchObject([{ kind: "comment", retry: { kind: "staged", writeIds: ["w-reply", "w-tag"] } }]);
+    const { retry } = rows[0]!;
+    expect(retry.kind === "staged" ? retry.expectation : null).toEqual(vi.mocked(signer.sign).mock.calls[0]![1]);
+  });
+
   it("a press while Close writes is refused, and nothing is signed after it", async () => {
     const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)));
     await screen.findByTestId("reply-seal-bug");

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { UserError } from "@/lib/api/outcome";
+import type { Outcome, UserError } from "@/lib/api/outcome";
+import type { StagedWriteView } from "@/lib/api/writes-api";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askRest } from "./ask-rest";
 
@@ -18,6 +19,57 @@ async function ask(answer: (id: string) => WriteResult, out: boolean, intent = "
   const read = async () => ({ kind: "success" as const, value: null });
   return { answer: await askRest({ signer: { signAgain }, read, retire }, ATTEMPT, intent, EXPECTATION, out), retire };
 }
+
+// The device refused the batch, and the server holds an act of it as taken.
+describe("a batch the device refused while a part of it is out", () => {
+  const refusedHere = (id: string): WriteResult => ({ kind: "rejectedByDevice", id, reason: "changed" });
+  const view = (id: string, state: StagedWriteView["state"]): Outcome<StagedWriteView | null> => ({
+    kind: "success",
+    value: { id, state, family: "PUBLISH", canonicalProposal: "AA==", verifiedAct: null },
+  });
+  const askReading = async (reads: Record<string, Outcome<StagedWriteView | null>>, intent = "same") => {
+    const read = vi.fn(async (id: string) => reads[id]!);
+    const retire = vi.fn(async () => {});
+    const signAgain = vi.fn(async (ids: readonly string[]) => ids.map(refusedHere));
+    const attempt = { node: "n", writes: Object.keys(reads), intent: "same" };
+    return { answer: await askRest({ signer: { signAgain }, read, retire }, attempt, intent, EXPECTATION, false), read, retire };
+  };
+
+  it("answers each act as the server holds it, and only a taken one as done", async () => {
+    const { answer, retire } = await askReading({
+      p: view("p", "RELAYING"),
+      t: view("t", "AWAITING_APPROVAL"),
+      c: view("c", "EXPIRED"),
+      d: { kind: "success", value: null },
+      e: view("e", "APPROVAL_UNCONFIRMED"),
+    });
+    expect(answer).toMatchObject({
+      kind: "readBack",
+      results: [
+        { kind: "done", id: "p", state: "RELAYING" },
+        { kind: "rejectedByDevice", id: "t" },
+        { kind: "refused", id: "c", errors: [{ code: "STAGED_WRITE_EXPIRED" }] },
+        { kind: "refused", id: "d", errors: [{ code: "NOT_FOUND" }] },
+        { kind: "refused", id: "e", errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN" }] },
+      ],
+    });
+    expect(retire).not.toHaveBeenCalled();
+  });
+
+  it("an act the server does not answer for has no answer here either", async () => {
+    const cause = new TypeError("Failed to fetch");
+    const { answer } = await askReading({ p: view("p", "LANDED"), t: { kind: "failed", cause } });
+    expect(answer).toMatchObject({
+      kind: "readBack",
+      results: [{ kind: "done", id: "p", state: "LANDED" }, { kind: "failed", id: "t", cause }],
+    });
+  });
+
+  it("changed words are answered as before: the first content is landing", async () => {
+    const { answer } = await askReading({ p: view("p", "RELAYING"), t: view("t", "AWAITING_APPROVAL") }, "changed");
+    expect(answer).toEqual({ kind: "landing", confirmed: true });
+  });
+});
 
 describe("a batch that ended, its post read as out", () => {
   it("stands with its results and the device's material unless every write is found expired", async () => {
