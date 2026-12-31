@@ -5,13 +5,20 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { postRestHref, postRestRow, readPostRest } from "@/lib/compose/post-rest";
 import { createSealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
-import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { keepExpiredCards, readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
+import {
+  addDidntSignRow,
+  listDidntSignRows,
+  removeDidntSignRow,
+  resetDidntSignForTests,
+  sweepDidntSignRows,
+} from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -30,7 +37,31 @@ vi.mock("next/navigation", () => ({
 }));
 
 let prepares = 0;
+/** The states the server answers a write's own read with; a write not named here gets no answer. */
+let states: Record<string, string> = {};
+/** While set, no such read is answered. */
+let unanswered: Promise<void> | null = null;
+const stagedWrite = gqlLink.query("StagedWrite", async ({ variables }) => {
+  await unanswered;
+  return states[String(variables.id)] === undefined
+    ? HttpResponse.error()
+    : HttpResponse.json({
+        data: {
+          stagedWrite: {
+            __typename: "StagedWrite",
+            id: variables.id,
+            state: states[String(variables.id)],
+            carried: false,
+            family: "PUBLISH",
+            canonicalProposal: "AA==",
+            verifiedAct: null,
+            record: null,
+          },
+        },
+      });
+});
 startMswServer(
+  stagedWrite,
   // The minting record first, then the tags, then the citations.
   gqlLink.mutation("PreparePost", () => {
     prepares += 1;
@@ -126,8 +157,11 @@ const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-sign"));
 
 beforeEach(async () => {
+  states = {};
+  unanswered = null;
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
+  resetExpiredCardsForTests(() => globalThis.indexedDB);
   searchParams = new URLSearchParams("resume=1");
   prepares = 0;
   push.mockClear();
@@ -429,4 +463,209 @@ describe("a tag taken without its post", () => {
     expect(ask).not.toHaveTextContent("Nothing was signed");
     await act(async () => {});
   });
+});
+
+// The row's Retry holds the batch to what the press ordered (`signAgain`): held
+// to anything else the signer refuses every write and forgets its material.
+describe("the expectation a row is written with", () => {
+  const tagLost = (id: string) => (id === "w-post" ? done(id) : lost(id));
+  const pickLicense = (tier: 0 | 1) => {
+    fireEvent.click(screen.getByTestId("wizard-open-license"));
+    fireEvent.click(screen.getByTestId(`wizard-license-attribution-${tier}`));
+    fireEvent.click(screen.getByTestId("wizard-license-done"));
+  };
+
+  it("is the press's own after a changed fact, a press with no answer, and the fact changed back", async () => {
+    const { signer } = mount(tagLost);
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 3 things"));
+    pickLicense(1);
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    await pressSign();
+    // No write's state could be read: nothing is decided and nothing is signed.
+    expect(await screen.findByTestId("wizard-transport-error")).toBeInTheDocument();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    pickLicense(0);
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+
+    const [row] = await listDidntSignRows("acct-1");
+    const pressed = vi.mocked(signer.sign).mock.calls[0]![1];
+    expect(row!.retry).toMatchObject({ kind: "staged", writeIds: IDS });
+    expect(row!.retry.kind === "staged" ? row!.retry.expectation : null).toEqual(pressed);
+    expect(prepares).toBe(1);
+  });
+});
+
+// DidntSign.md:61 is an approval's that got no word back. A press whose batch
+// could not be read whole sends none.
+describe("what the row says of an approval, after a press that read nothing", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  const citationsLost = (id: string) => (id.startsWith("w-cite") ? lost(id) : done(id));
+  const unread = (id: string) =>
+    (id.startsWith("w-cite") ? { ...lost(id), approvalNeverLeft: true } : lost(id)) as WriteResult;
+
+  it.each([
+    ["a definite refusal before it: no word of a lost approval", citationsRefused, "wizard-try-again", "failed"],
+    ["a lost approval before it: the row still says so", citationsLost, "wizard-sign", "noWordBack"],
+  ])("%s", async (_name, first, button, state) => {
+    const { signer } = mount(first, unread);
+    await pressSign();
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state }]);
+  });
+});
+
+// A row is written for what is left to sign, as the server says at Close: the
+// row of this press may have come and gone in another tab meanwhile.
+describe("Close where nothing is left to sign", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  /** Another tab closed this very press into its row. */
+  const rowOfAnotherTab = async () =>
+    addDidntSignRow(
+      "acct-1",
+      await postRestRow({
+        state: { ...AT_THE_SEAL, attempt: { node: "post-1", writes: IDS, intent: "{}" } },
+        landed: { tags: [true], references: [false, false] },
+        expectation: { kind: "expectation", writes: [], netting: [] },
+        pressedAt: 5,
+        unheard: false,
+      }),
+    );
+  const noRow = () => waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+  /** The server answers for no write until `answerReads`. */
+  let answerReads = () => {};
+  const holdTheReads = () => {
+    unanswered = new Promise((resolve) => (answerReads = resolve));
+  };
+  afterEach(() => answerReads());
+  const cards = async () => (await readExpiredCards("acct-1")).map(({ kind, name }) => ({ kind, name }));
+  const settled = async () => {
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    await act(async () => {});
+  };
+  const TWO_CARDS = [
+    { kind: "citation", name: "The long way home" },
+    { kind: "citation", name: "Tide tables" },
+  ];
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+  it("leaves no row after another tab's row was signed and left, and the page is the one Close leads to", async () => {
+    const { signer, drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    await removeDidntSignRow("acct-1", await rowOfAnotherTab());
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "RELAYING" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    await noRow();
+    expect(await cards()).toEqual([]);
+    expect(drafts.held()).toBeNull();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+  });
+
+  it("leaves no row and no second card after another tab's row expired into its cards", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    await rowOfAnotherTab();
+    keepExpiredCards(
+      "acct-1",
+      await sweepDidntSignRows("acct-1", async (id) => (id.startsWith("w-cite") ? "expired" : "taken"), 1),
+    );
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    await noRow();
+    // Raised again, each under its own write: the same two, arrived anew.
+    await waitFor(async () => expect((await readExpiredCards("acct-1")).every(({ at }) => at > 1)).toBe(true));
+    expect((await cards()).sort(byName)).toEqual(TWO_CARDS);
+  });
+
+  it("says what expired where no row ever did: one card each, and no row", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    await noRow();
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
+  });
+
+  it("keeps the row where one act is left, and where the server does not answer for one", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("leaves at once with the row standing while the server does not answer, and the row goes once nothing is left", async () => {
+    holdTheReads();
+    const { drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    expect(drafts.held()).toBeNull();
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "LANDED" };
+    answerReads();
+    await noRow();
+    expect(await cards()).toEqual([]);
+  });
+
+  it("leaves the row where the reader goes a stage back at once", async () => {
+    holdTheReads();
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    answerReads();
+  });
+
+  it("needs no composer to end: with the page gone the row still turns into its cards", async () => {
+    holdTheReads();
+    const { view } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
+    view.unmount();
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    answerReads();
+    await noRow();
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
+  });
+});
+
+// DidntSign.md:61: the server does not know what became of an approval, so the
+// seal's own notice is no refusal for the row to keep.
+it("an approval whose outcome is unknown leaves a row that says no word came back, and keeps no refusal", async () => {
+  mount((id) =>
+    id.startsWith("w-cite")
+      ? { kind: "refused", id, errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }] }
+      : done(id),
+  );
+  await pressSign();
+  await screen.findByTestId("wizard-seal-bug");
+  fireEvent.click(screen.getByTestId("wizard-close"));
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+  const [row] = await listDidntSignRows("acct-1");
+  expect(row).toMatchObject({ kind: "post", state: "noWordBack" });
+  expect(readPostRest(row!)?.refusals).toEqual([]);
 });

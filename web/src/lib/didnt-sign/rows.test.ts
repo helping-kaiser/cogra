@@ -306,14 +306,14 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
 
     it("turns into one card for each act of it that expired, and never the post's", async () => {
       expect(await swept({ p: "taken", t: "expired", c: "expired" })).toEqual([
-        { kind: "tag", name: '#saltmaps on "The long way home"', at: T0 },
-        { kind: "citation", name: "Tide tables", at: T0 },
+        { kind: "tag", name: '#saltmaps on "The long way home"', at: T0, write: "t" },
+        { kind: "citation", name: "Tide tables", at: T0, write: "c" },
       ]);
       expect(await listDidntSignRows(A)).toEqual([]);
     });
 
     it("raises no card for an act that landed", async () => {
-      expect(await swept({ p: "taken", t: "taken", c: "expired" })).toEqual([{ kind: "citation", name: "Tide tables", at: T0 }]);
+      expect(await swept({ p: "taken", t: "taken", c: "expired" })).toEqual([{ kind: "citation", name: "Tide tables", at: T0, write: "c" }]);
     });
 
     it("stands while any act of it may still be signed, or was not read", async () => {

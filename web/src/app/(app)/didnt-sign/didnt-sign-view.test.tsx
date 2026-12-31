@@ -14,6 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerDidntSignFeeder, registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, type NewDidntSignRow } from "@/lib/didnt-sign/rows";
 import { createTokenStore, tokenStore, type TokenStore } from "@/lib/session/token-store";
+import { postRestHref, postRestRow, readPostRest, replyRestRow } from "@/lib/compose/post-rest";
+import { emptyReply } from "@/lib/compose/reply-wizard";
+import { emptyWizard } from "@/lib/compose/wizard";
+import { newReferenceDraft } from "@/lib/references/draft";
+import { newTagDraft } from "@/lib/topics/draft";
 import { keptBatchPayload, keptBatchSigning } from "@/lib/stance/kept-batch";
 import { keptBatchKindHooks } from "@/lib/stance/kept-batch-row";
 import { keepPick, listKeptPicks } from "@/lib/stance/kept-picks";
@@ -27,7 +32,7 @@ import { refreshOvertaken, refreshUnanswered, tabWithoutToken } from "@/test/no-
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 
-import { DIDNT_SIGN_EMPTY, DidntSignView, kindLine, NO_WORD_BACK_ROW, PICTURE_REFUSED_ROW } from "./didnt-sign-view";
+import { CITATION_REFUSED_ROW, DIDNT_SIGN_EMPTY, DidntSignView, kindLine, NO_WORD_BACK_ROW, PICTURE_REFUSED_ROW } from "./didnt-sign-view";
 
 const router = { push: vi.fn(), replace: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -739,5 +744,100 @@ describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 
     fireEvent.click(screen.getByTestId("didntSign.unsigned.retry"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledWith(["fresh-1"], EXPECTATION));
     expect(signAfresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+// DidntSign.md:45, :47: the rest of a part-landed post, its Retry refused for a
+// staged tag or citation. The seal says which; the row leads there.
+describe("Retry refused for a staged citation or tag", () => {
+  const IDS = ["w-post", "w-tag", "w-cite"];
+  const refusedFor = (field: string[] | null, code: "BAD_INPUT" | "NOT_FOUND" | "FORBIDDEN" = "BAD_INPUT") => (id: string) =>
+    ({ kind: "refused", id, errors: [{ code, message: "no", field }] }) as WriteResult;
+  const tag = newTagDraft("saltmaps");
+  const cited = newReferenceDraft("p-1", { kind: "Post", label: "The long way home", href: "/p/p-1" });
+  const keepPost = async () =>
+    addDidntSignRow(
+      "acct-1",
+      await postRestRow({
+        state: {
+          ...emptyWizard(),
+          step: "seal",
+          mode: "words",
+          words: "Low tide.",
+          tags: [tag],
+          references: [cited],
+          attempt: { node: "post-1", writes: IDS, intent: "{}" },
+        },
+        landed: { tags: [false], references: [false] },
+        expectation: EXPECTATION,
+        pressedAt: Date.now(),
+        unheard: false,
+      }),
+    );
+  const retryAnswering = async (answers: Partial<Record<string, (id: string) => WriteResult>>) => {
+    const writeSigner = mount({
+      writeSigner: fakeWriteSigner({
+        signAgain: vi.fn(async (ids: readonly string[]) => ids.map((id) => (answers[id] ?? done)(id))),
+      }),
+    });
+    fireEvent.click(await screen.findByTestId("didntSign.unsigned.retry"));
+    const state = await screen.findByTestId("didntSign.unsigned.state");
+    return { writeSigner, state };
+  };
+  beforeEach(() => {
+    registerDidntSignKind("post", { snackbar: "Posted.", opens: postRestHref });
+    registerDidntSignKind("comment", { snackbar: "Posted." });
+  });
+
+  it.each([
+    ["a tag", { "w-tag": refusedFor(["tags", "0", "name"]) }, { kind: "bug", place: 1 }],
+    ["a citation", { "w-cite": refusedFor(["references", "0", "target"], "NOT_FOUND") }, { kind: "row", targetId: "p-1", place: 2 }],
+  ])("%s: the row says so with no Retry, keeps which, and opens the seal", async (_name, answers, refusal) => {
+    const id = await keepPost();
+    const { writeSigner } = await retryAnswering(answers);
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent(CITATION_REFUSED_ROW));
+    // One act at a time: another row's Retry is taken only once this one has ended.
+    await addDidntSignRow("acct-1", { ...POST_ROW, pressedAt: Date.now() + 1000 });
+    await waitFor(() => {
+      // Taken, that row leaves with its Retry.
+      const retry = within(row("1")).queryByTestId("didntSign.unsigned.retry");
+      if (retry !== null) fireEvent.click(retry);
+      expect(writeSigner.signAgain).toHaveBeenLastCalledWith(["w-1", "w-2"], expect.anything());
+    });
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByTestId("didntSign.unsigned.state")).toHaveLength(1));
+    expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
+    const [kept] = await listDidntSignRows("acct-1");
+    expect(kept).toMatchObject({ id, state: "citationRefused", retry: { kind: "staged", writeIds: IDS } });
+    expect(readPostRest(kept!)?.refusals).toEqual([refusal]);
+    fireEvent.click(within(row("1")).getByRole("button"));
+    expect(router.push).toHaveBeenCalledWith(`/compose?rest=${id}`);
+  });
+
+  it("a refusal of the whole act is none of a tag's: That didn't sign., with Retry", async () => {
+    await keepPost();
+    await retryAnswering({ "w-tag": refusedFor(null, "FORBIDDEN") });
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign."));
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument());
+  });
+
+  it("a reply's row keeps its Retry, its one way back (:49)", async () => {
+    await addDidntSignRow(
+      "acct-1",
+      replyRestRow({
+        state: {
+          ...emptyReply({ id: "p1", kind: "post", label: "One", authorHandle: "ada", authorName: "Ada", avatarUrl: null, snippet: "One." }),
+          words: "Still here.",
+          tags: [tag],
+        },
+        writes: ["w-reply", "w-tag"],
+        expectation: EXPECTATION,
+        pressedAt: Date.now(),
+        unheard: false,
+      }),
+    );
+    await retryAnswering({ "w-tag": refusedFor(["tags", "0", "name"]) });
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign."));
+    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument());
   });
 });

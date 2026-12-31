@@ -56,8 +56,9 @@ import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { useWriteSigner } from "@/lib/signing/provider";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
-import { postRestFace } from "@/lib/compose/post-rest";
+import { postRestFace, postRestHeard } from "@/lib/compose/post-rest";
 import { useObjectUrl } from "@/lib/compose/previews";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -290,11 +291,24 @@ export function DidntSignView() {
         // its landing reads them (`kept-batch.ts`).
         const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
         const hearing = hearingApproval(current, pressedAs, signer);
+        // The writes' own answers: which tag or citation a refusal is about.
+        const sign = hearing.signer.signAgain?.bind(hearing.signer);
+        let heard: readonly WriteResult[] = [];
         let answer: RetryAnswer;
         try {
           answer = await retryDidntSignRow(current, {
             account: pressedAs,
-            signer: hearing.signer,
+            signer:
+              sign === undefined
+                ? hearing.signer
+                : {
+                    signAgain: async (ids, expected) => {
+                      heard = [];
+                      const results = await sign(ids, expected);
+                      heard = results;
+                      return results;
+                    },
+                  },
             // The row's account's, from here to its last word (auth.md
             // "Multi-account device custody"): nothing is signed as another
             // one, and nothing another one is answered is read as the row's.
@@ -323,11 +337,17 @@ export function DidntSignView() {
           // Dropped already, here or in another tab: it goes, and nothing says so (DidntSign.md:87).
           await removeDidntSignRow(pressedAs, row.id);
         } else if (answer === "failedAgain") {
-          await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain", approvalNeverLeft: hearing.neverLeft() });
+          // Refused for a staged tag or citation, a post's row says so, keeps
+          // which, and leads to its seal (DidntSign.md:45, :47).
+          await updateDidntSignRow(pressedAs, row.id, {
+            state: "failedAgain",
+            ...postRestHeard(current, heard, false),
+            approvalNeverLeft: hearing.neverLeft(),
+          });
         } else if (answer === "noWordBack") {
           // The approval went out again and got no word back: the row stays
           // with :57's sentence and its Retry, never :39's (seam 671).
-          await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
+          await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack", ...postRestHeard(current, heard, true) });
         }
         // `waiting`: its first try is alive and could not be continued; nothing
         // was signed, and the row stands as it was, with no failure line.

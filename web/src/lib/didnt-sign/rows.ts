@@ -237,6 +237,8 @@ export type ExpiredDidntSignRow = {
   readonly kind: DidntSignKind | RestAct["kind"];
   readonly name: string;
   readonly at: number;
+  /** The staged write of one act of a rest, by which its card is one whoever raises it. */
+  readonly write?: string;
 };
 
 /**
@@ -372,9 +374,10 @@ function cardsOf(record: RowRecord, fates: readonly WriteFate[], at: number): re
   if (acts === undefined || !fates.includes("expired")) return own;
   if (fates.some((fate, place) => fate === "expired" && (acts[place] ?? null) === null)) return own;
   if (fates.some((fate) => fate !== "expired" && fate !== "taken")) return null;
+  const writes = writesOf(record.retry);
   return fates.flatMap((fate, place) => {
     const act = acts[place] ?? null;
-    return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at }] : [];
+    return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at, write: writes[place] }] : [];
   });
 }
 
@@ -857,14 +860,19 @@ export async function resolveDidntSignInFlight(
  * adopted as the page adopts it where its expectation can be rebuilt (its
  * Retry then asks that same signing again), nothing signed here; nothing
  * alive → it expires as ruled. A read that does not answer keeps the row.
+ *
+ * `only` names one row to sweep, every other left as it is.
  */
 export async function sweepDidntSignRows(
   account: string,
   fate: (writeId: string) => Promise<WriteFate>,
   now: number = Date.now(),
   pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
+  only?: string,
 ): Promise<ExpiredDidntSignRow[]> {
-  const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
+  const rows = (await store.records(account)).filter(
+    (record) => record.state !== "inFlight" && (only === undefined || record.id === only),
+  );
   const expired: { readonly id: string; readonly cards: readonly ExpiredDidntSignRow[] }[] = [];
   const gone: { id: string; rev: number }[] = [];
   let read: Promise<Outcome<readonly StagedWriteView[]>> | null = null;

@@ -222,3 +222,15 @@ describe("the cards on the erase", () => {
     expect(await readDraftCustody(custody, "acct-1")).toEqual([]);
   });
 });
+
+// The rest of a part-landed press can be found expired in two tabs, each with
+// its own word to say of it: one act, one card (ComposeExpired.md:13).
+it("a card named for its write stands once, however often it is raised", async () => {
+  const card = { kind: "tag" as const, name: "#saltmaps", write: "w-tag" };
+  keepExpiredCards("acct-1", [{ ...card, at: 1 }]);
+  await written("acct-1", 1);
+  // Another tab, with nothing in memory.
+  resetExpiredCardsForTests(() => custody);
+  keepExpiredCards("acct-1", [{ ...card, at: 2 }, { ...card, write: "w-other", at: 2 }]);
+  await written("acct-1", 2);
+});

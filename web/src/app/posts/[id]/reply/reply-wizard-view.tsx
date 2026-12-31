@@ -868,7 +868,9 @@ export function ReplyWizard({
     };
     const remembered = attempt.current;
     if (remembered !== null) {
-      noteAsked(remembered.node, expectedFor(remembered.node));
+      // What the batch was ordered by stands while the form says something else:
+      // the row of this press is held to it (`signAgain`).
+      if (intent === remembered.intent) noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
       const asked = await askAgain(
@@ -1004,16 +1006,12 @@ export function ReplyWizard({
     // other refused act, whose target landed, the bug notice
     // (ReplySealComment.md:9-11).
     setFault(sealFaultOfResults(results, state.references));
-    const landedNow = partLandedOf(
-      results,
-      state.tags.length,
-      state.references.length,
-      part !== null && part.batch === batchOf(signed.writes) ? part.landed : null,
-    );
+    const before = part !== null && part.batch === batchOf(signed.writes) ? part : null;
+    const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     setPart(
       landedNow === null
         ? null
-        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results) },
+        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results, before) },
     );
   };
 
