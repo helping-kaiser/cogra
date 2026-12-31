@@ -52,6 +52,19 @@ describe("the row of a part-landed post", () => {
     }
   });
 
+  // DidntSign.md:47 keeps the refusal of an act; a notice that no refusal of
+  // the press accounts for names none.
+  it("keeps the press's refusals whatever stood on the seal, and no notice that names no act", async () => {
+    const refusals = [{ kind: "bug" as const, place: 1 }];
+    const keptWith = async (over: object) =>
+      readPostRest({ ...(await standing(STATE)), ...(await postRestRow({ ...input(STATE), unheard: false, ...over })), state: "failed" })
+        ?.refusals;
+    expect(await keptWith({ fault: { kind: "notThrough", line: "" }, refusals })).toEqual(refusals);
+    expect(await keptWith({ fault: null, refusals })).toEqual(refusals);
+    expect(await keptWith({ fault: { kind: "bug" }, refusals })).toEqual(refusals);
+    expect(await keptWith({ fault: { kind: "bug" }, refusals: [] })).toEqual([]);
+  });
+
   it("wears the post's first picture, a clip's still, and none for a post of words", async () => {
     const picture = { id: "a", file: new Blob(["pic"], { type: "image/jpeg" }), kind: "picture", upload: { kind: "waiting" } };
     const still = { id: "s", file: new Blob(["still"], { type: "image/webp" }), frame: 0, upload: { kind: "waiting" } };

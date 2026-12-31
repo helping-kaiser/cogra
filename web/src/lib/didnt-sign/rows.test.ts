@@ -231,6 +231,44 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
     expect(await listDidntSignRows(A)).toHaveLength(1);
   });
 
+  describe("asked for one row alone", () => {
+    const two = async () => ({
+      one: await addDidntSignRow(A, row({ name: "one", retry: { kind: "staged", writeIds: ["w-one"], expectation: EXPECTATION } })),
+      other: await addDidntSignRow(A, row({ name: "other", retry: { kind: "staged", writeIds: ["w-other"], expectation: EXPECTATION } })),
+    });
+
+    it("asks after no other row and leaves every other standing", async () => {
+      const { one } = await two();
+      const { fate, asked } = fates({ "w-one": "expired", "w-other": "expired" });
+      expect((await sweepDidntSignRows(A, fate, T0, undefined, one)).map((card) => card.name)).toEqual(["one"]);
+      expect(asked).toEqual(["w-one"]);
+      expect((await listDidntSignRows(A)).map((r) => r.name)).toEqual(["other"]);
+    });
+
+    it("beside the feed's sweep at once each row is answered for by one of the two", async () => {
+      const { one } = await two();
+      const { fate } = fates({ "w-one": "expired", "w-other": "expired" });
+      const swept = await Promise.all([sweepDidntSignRows(A, fate, T0, undefined, one), sweepDidntSignRows(A, fate, T0)]);
+      expect(swept.flat().map((card) => card.name).sort()).toEqual(["one", "other"]);
+      expect(await listDidntSignRows(A)).toEqual([]);
+    });
+
+    it("raises no card where the row could not be removed: it stands for the next sweep", async () => {
+      const { one } = await two();
+      const { fate } = fates({ "w-one": "expired" });
+      const closed = async (id: string) => {
+        const answer = await fate(id);
+        resetDidntSignForTests(() => {
+          throw new Error("no store");
+        });
+        return answer;
+      };
+      await expect(sweepDidntSignRows(A, closed, T0, undefined, one)).rejects.toThrow();
+      resetDidntSignForTests(() => idb);
+      expect((await listDidntSignRows(A)).map((r) => r.name).sort()).toEqual(["one", "other"]);
+    });
+  });
+
   // DidntSign.md:87: a dropped row "turns into no did-not-land card".
   it("raises no card for a row dropped while it was reading, and does for the one beside it", async () => {
     const id = await addDidntSignRow(A, row({ name: "dropped" }));

@@ -18,16 +18,34 @@ import {
   removeDidntSignRow,
   resetDidntSignForTests,
   sweepDidntSignRows,
+  updateDidntSignRow,
 } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
+import type { UserError } from "@/lib/api/outcome";
+import { retryDidntSignRow } from "@/lib/didnt-sign/retry";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { newTagDraft } from "@/lib/topics/draft";
+import { byAnyTestId } from "@/test/data-node";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { ComposeWizard } from "./wizard-view";
+
+/** Every sweep a Close started: its end is the signal that nothing more is written. */
+const sweeps: Promise<readonly unknown[]>[] = [];
+vi.mock("@/lib/didnt-sign/rows", async (original) => {
+  const real = await original<typeof import("@/lib/didnt-sign/rows")>();
+  return {
+    ...real,
+    sweepDidntSignRows: (...asked: Parameters<typeof real.sweepDidntSignRows>) => {
+      const run = real.sweepDidntSignRows(...asked);
+      sweeps.push(run);
+      return run;
+    },
+  };
+});
 
 const push = vi.fn();
 let searchParams = new URLSearchParams();
@@ -99,6 +117,25 @@ const expired = (id: string): WriteResult => ({
   errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }],
 });
 const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
+const answered = (code: UserError["code"]) => (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code, message: "no", field: null }],
+});
+/** The citations answered so, the post and its tag out. */
+const citations = (answer: (id: string) => WriteResult) => (id: string) => (id.startsWith("w-cite") ? answer(id) : done(id));
+
+/** The server knows the write no more: its read answers null. */
+const gone = (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code: "NOT_FOUND", message: "the staged write is gone", field: null }],
+});
+/** The last asking is answered, and the seal has taken the answer in. */
+const answeredAgain = async (signer: { signAgain?: unknown }) => {
+  await vi.mocked(signer.signAgain as () => Promise<unknown>).mock.results.at(-1)!.value;
+  await act(async () => {});
+};
 
 /** A draft left at its seal, which `resume=1` takes up at once. */
 const AT_THE_SEAL: WizardState = {
@@ -134,13 +171,21 @@ const seals = () => createSealedDraftStore({ activeAccountId: () => "acct-1" });
 function mount(
   first: (id: string) => WriteResult,
   again: (id: string) => WriteResult = done,
-  { drafts = heldDrafts(AT_THE_SEAL), copies = seals() }: { drafts?: ReturnType<typeof heldDrafts>; copies?: SealedDraftStore } = {},
+  {
+    drafts = heldDrafts(AT_THE_SEAL),
+    copies = seals(),
+    signAgain = async (ids) => ids.map(again),
+  }: {
+    drafts?: ReturnType<typeof heldDrafts>;
+    copies?: SealedDraftStore;
+    signAgain?: (ids: readonly string[]) => Promise<WriteResult[]>;
+  } = {},
 ) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
   const signer = fakeWriteSigner({
     signStaged: vi.fn(async (write) => first(write.id)),
-    signAgain: vi.fn(async (ids: readonly string[]) => ids.map(again)),
+    signAgain: vi.fn(signAgain),
   });
   const view = renderWithProviders(
     <ComposeWizard
@@ -150,7 +195,7 @@ function mount(
     />,
     { store, writeSigner: signer },
   );
-  return { signer, drafts, view };
+  return { signer, drafts, view, store };
 }
 
 const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
@@ -164,6 +209,7 @@ beforeEach(async () => {
   resetExpiredCardsForTests(() => globalThis.indexedDB);
   searchParams = new URLSearchParams("resume=1");
   prepares = 0;
+  sweeps.length = 0;
   push.mockClear();
   await new Promise((resolve) => setTimeout(resolve, 20));
   window.history.replaceState(null, "");
@@ -254,12 +300,12 @@ describe("a press under the reading whose batch is over", () => {
   it.each([
     ["Sign 2 things", citationsLost, "wizard-sign"],
     ["Try again", citationsRefused, "wizard-try-again"],
-  ])("%s prepares and signs nothing, and the plain seal stands", async (_name, first, button) => {
+  ])("%s prepares and signs nothing, and the seal says so (NetworkError.md:89)", async (_name, first, button) => {
     const { signer, drafts } = mount(first, expired);
     await pressSign();
     await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
     fireEvent.click(screen.getByTestId(button));
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByText("Landed")).toBeNull();
     expect(prepares).toBe(1);
     expect(signer.sign).toHaveBeenCalledTimes(1);
@@ -267,8 +313,8 @@ describe("a press under the reading whose batch is over", () => {
     // The signing is over, so the draft carries none.
     await waitFor(() => expect(drafts.held()?.attempt).toBeNull());
 
-    // Only a new press, on the plain seal, makes a new post.
-    await pressSign();
+    // The post itself is over: only a new press, its Retry, makes a new one.
+    fireEvent.click(screen.getByTestId("wizard-retry"));
     await waitFor(() => expect(prepares).toBe(2));
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(2));
   });
@@ -282,11 +328,129 @@ describe("a press under the reading whose batch is over", () => {
     await pressSign();
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
     await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    // The new post's own press got no answer: nothing of it is known to be out.
+    await waitFor(() => expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent("That didn't send. Try again."));
+    expect(screen.queryByText("Landed")).toBeNull();
+  });
+});
+
+// NetworkError.md:37-43, :47, :81: a press under the reading that the server
+// answered with a fault says which, and its Retry asks for the rest alone.
+describe("a press under the reading that is answered with a fault", () => {
+  it.each([
+    ["INTERNAL", "That didn't go through. Try again."],
+    ["FORBIDDEN", "That didn't go through. Try again."],
+    ["SIGNATURE_INVALID", "That didn't go through. Try again."],
+    ["BAD_INPUT", "That didn't go through. Try again."],
+    ["EMAIL_NOT_VERIFIED", "Verify your email first — the link is in your inbox."],
+  ] as const)("%s reads its line with Retry, the landed rows and the count kept", async (code, line) => {
+    let round = 0;
+    const { signer } = mount(citations(lost), done, {
+      signAgain: async (ids) => {
+        round += 1;
+        return ids.map(round === 1 ? citations(answered(code)) : done);
+      },
+    });
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressSign();
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(line);
+    expect(screen.queryByTestId("wizard-sign")).toBeNull();
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(slotOf("wizard-seal-tags")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("2 things, signed together");
+    expect(screen.getByTestId("wizard-close")).toHaveTextContent("Close");
+
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS, IDS]);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
+  });
+
+  it("Close under the line leaves the rest as its one row", async () => {
+    mount(citations(answered("INTERNAL")));
+    await pressSign();
+    await screen.findByTestId("wizard-transport-error");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state: "failed", retry: { writeIds: IDS } }]);
+  });
+});
+
+// NetworkError.md:89, the post itself out: the seal says that nothing went
+// through, on the server's own answer, and prepares nothing for it.
+describe("a press on a rest that expired under the open seal", () => {
+  it.each([
+    ["expired", citations(expired)],
+    ["signed in part, the last act expired", (id: string) => (id === "w-cite-2" ? expired(id) : done(id))],
+  ])("reads its line with Retry where the rest is %s, and Retry asks again and prepares nothing", async (_name, again) => {
+    const { signer, drafts } = mount(citations(lost), again);
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressSign();
+    for (const press of [1, 2]) {
+      await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(press));
+      expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+      expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+      if (press === 1) fireEvent.click(screen.getByTestId("wizard-retry"));
+    }
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS, IDS]);
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+  });
+
+  it("beside an act still open keeps the commit: what is left is still signed by it", async () => {
+    const { signer } = mount(citations(lost), (id) => (id === "w-cite-1" ? expired(id) : citations(lost)(id)));
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressSign();
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await answeredAgain(signer);
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    expect(screen.queryByTestId("wizard-transport-error")).toBeNull();
+    expect(prepares).toBe(1);
+  });
+});
+
+// NetworkError.md:89 is for a signing FOUND EXPIRED. A batch that ended in any
+// other way says nothing of the post, which was read as out: the press keeps
+// its signing, and no press makes a second post of the same words.
+describe("a press on a rest that ended with no expiry read", () => {
+  it.each([
+    ["every write refused to this device", answered("FORBIDDEN"), "wizard-transport-error", "wizard-retry"],
+    ["no write known any more", gone, "wizard-seal-bug", "wizard-try-again"],
+    ["the post unknown, the rest expired", (id: string) => (id === "w-post" ? gone(id) : expired(id)), "wizard-seal-bug", "wizard-try-again"],
+  ] as const)("%s: the signing stays, and the next press asks it again and prepares nothing", async (_name, again, says, button) => {
+    const { signer, drafts } = mount(citations(lost), again);
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressSign();
+    expect(await screen.findByTestId(says)).toBeInTheDocument();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await answeredAgain(signer);
+    expect(await screen.findByTestId(says)).toBeInTheDocument();
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+  });
+
+  it("nor after a stage back and forward, where the seal reads its plain commit", async () => {
+    const { signer } = mount(citations(lost), answered("FORBIDDEN"));
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
+    fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next")));
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
     await pressSign();
-    // The new post's own press got no answer: nothing of it is known to be out.
-    expect(await screen.findByTestId("wizard-transport-error")).toBeInTheDocument();
-    expect(screen.queryByText("Landed")).toBeNull();
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(signer.signAgain).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
   });
 });
 
@@ -324,17 +488,203 @@ describe("Close leaves one holder of the press", () => {
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
   });
 
-  it("a press on a seal whose batch another tab closed signs nothing and opens Didn't sign", async () => {
+  // DidntSign.md:43 and SigningAfterClose.md:27: the same signing the row's
+  // Retry asks, and never a jump to the page.
+  it("a press on a seal whose batch another tab closed signs the rest, and the row leaves once all is taken", async () => {
     const { signer, drafts } = mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
     await addDidntSignRow("acct-1", await rowOfTheBatch());
     fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS]);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    expect(drafts.held()).toBeNull();
+    expect(push.mock.calls).toEqual([["/posts/post-1?published=1"]]);
+  });
+
+  it("not all taken, the row stays the one row and says what the press was answered, and Close keeps it one", async () => {
+    mount(citationsRefused, (id) => (id === "w-cite-2" ? refused(id) : done(id)));
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("1 thing, signed"));
+    expect(await screen.findByTestId("wizard-seal-bug")).toBeInTheDocument();
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toMatchObject([{ id, state: "citationRefused" }]);
+    expect(readPostRest(rows[0]!)?.refusals).toEqual([{ kind: "bug", place: 3 }]);
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+    expect(prepares).toBe(1);
+  });
+
+  it("prepares nothing where the post itself is found over, whatever the seal read before", async () => {
+    // Taken up from the draft: the seal is plain, with no part-landed reading.
+    const drafts = heldDrafts(AT_THE_SEAL);
+    const first = mount(citationsRefused, done, { drafts });
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    first.view.unmount();
+    window.history.replaceState(null, "");
+    const { signer } = mount(done, expired, { drafts });
+    await screen.findByTestId("wizard-sign");
+    await addDidntSignRow("acct-1", await rowOfTheBatch());
+    await pressSign();
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(signer.signAgain).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  /**
+   * THE FORCED ORDER of two tabs: the row's Retry has read every write as open
+   * and is held there while the seal's press reads the same and signs. The
+   * server's half is relay.rs `submit_approval`: an approval of a write it has
+   * already taken is taken for the same act, never for a second one.
+   */
+  it("the row's Retry and the press at once name the same writes and no other, and one row leaves once", async () => {
+    const taken = new Set(["w-post", "w-tag"]);
+    const approvals: string[] = [];
+    const tab = (between: () => Promise<void> = async () => {}) => async (ids: readonly string[]) => {
+      const open = ids.filter((id) => !taken.has(id));
+      await between();
+      for (const id of open) {
+        approvals.push(id);
+        taken.add(id);
+      }
+      return ids.map(done);
+    };
+    const { signer } = mount(citationsRefused, done, { signAgain: tab() });
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    let goOn = () => {};
+    let hasRead = () => {};
+    const read = new Promise<void>((resolve) => {
+      hasRead = resolve;
+    });
+    const heldThere = () =>
+      new Promise<void>((resolve) => {
+        goOn = resolve;
+        hasRead();
+      });
+    const [row] = await listDidntSignRows("acct-1");
+    const retry = retryDidntSignRow(row!, {
+      account: "acct-1",
+      signer: { signAgain: tab(heldThere) },
+      pending: async () => ({ kind: "success", value: [] }),
+      restage: async () => {},
+    });
+    await read;
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    goOn();
+    expect(await retry).toBe("taken");
+    // What the page does with a taken Retry, on a row that is gone.
+    await removeDidntSignRow("acct-1", id);
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(signer.signAgain).toHaveBeenCalledTimes(1);
+    expect(new Set(approvals)).toEqual(new Set(["w-cite-1", "w-cite-2"]));
+    expect([...taken].sort()).toEqual([...IDS].sort());
+    expect(prepares).toBe(1);
+  });
+
+  it("an answer of the row's Retry that comes after the row left brings none back", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    await updateDidntSignRow("acct-1", id, { state: "failedAgain" });
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+  });
+
+  it("with a fact changed since it is another signing: nothing is signed or prepared, and the row stands", async () => {
+    const { signer } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-open-license"));
+    fireEvent.click(screen.getByTestId("wizard-license-attribution-1"));
+    fireEvent.click(screen.getByTestId("wizard-license-done"));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    await pressSign();
     await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
     expect(signer.signAgain).not.toHaveBeenCalled();
     expect(prepares).toBe(1);
-    expect(drafts.held()).toBeNull();
-    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
+  // THE FORCED ORDER: the device refuses the batch, the server says it is
+  // landing, and a second press comes before the post's page has taken over.
+  it("a second press while the landing post's page is on its way prepares no second post", async () => {
+    const { signer } = mount(citationsRefused, (id) => ({ kind: "rejectedByDevice", id, reason: "changed" }));
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    states = Object.fromEntries(IDS.map((write) => [write, "RELAYING"]));
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    await pressSign();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls).toEqual([["/posts/post-1?published=1"], ["/posts/post-1?published=1"]]);
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
+  /** The seal taken up from the draft, reading its plain commit, with another tab's row beside it. */
+  const plainSealUnderARow = async (again: (id: string) => WriteResult, aside?: WizardState) => {
+    const drafts = heldDrafts(AT_THE_SEAL);
+    const first = mount(citationsRefused, done, { drafts });
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    first.view.unmount();
+    window.history.replaceState(null, "");
+    const { signer } = mount(done, again, { drafts });
+    await screen.findByTestId("wizard-sign");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    if (aside !== undefined) await seals().seal(aside, { node: "post-1", writes: ["w-post"] });
+    await pressSign();
+    return { signer, drafts, id };
+  };
+
+  it("under a row a batch that ended with no expiry read keeps its signing, and no press prepares", async () => {
+    const { signer, drafts, id } = await plainSealUnderARow(answered("FORBIDDEN"));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await answeredAgain(signer);
+    expect(prepares).toBe(1);
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
+  it("the whole press over leaves one holder of its words: the draft, with neither the row nor the copy put aside", async () => {
+    states = Object.fromEntries(IDS.map((write) => [write, "EXPIRED"]));
+    const { drafts } = await plainSealUnderARow(expired, AT_THE_SEAL);
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    expect(await seals().list()).toEqual([]);
+    expect(drafts.held()).toMatchObject({ title: AT_THE_SEAL.title, attempt: null });
+    await waitFor(async () => expect((await readExpiredCards("acct-1")).map(({ kind }) => kind)).toEqual(["post"]));
+    expect(prepares).toBe(1);
+  });
+
+  it("a copy put aside with other words is no second holder, and waits", async () => {
+    states = Object.fromEntries(IDS.map((write) => [write, "EXPIRED"]));
+    await plainSealUnderARow(expired, { ...AT_THE_SEAL, title: "Other words" });
+    await screen.findByTestId("wizard-transport-error");
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    expect((await seals().list()).map(({ state }) => state.title)).toEqual(["Other words"]);
   });
 
   it("Close in a second tab on one draft adds no second row", async () => {
@@ -565,6 +915,8 @@ describe("Close where nothing is left to sign", () => {
     fireEvent.click(screen.getByTestId("wizard-close"));
     await settled();
     await noRow();
+    // The sweep's own end: it answered for no card, so none is written later.
+    expect(await sweeps.at(-1)).toEqual([]);
     expect(await cards()).toEqual([]);
     expect(drafts.held()).toBeNull();
     expect(signer.signAgain).not.toHaveBeenCalled();
@@ -608,7 +960,26 @@ describe("Close where nothing is left to sign", () => {
     states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED" };
     fireEvent.click(screen.getByTestId("wizard-close"));
     await settled();
+    await waitFor(() => expect(sweeps).toHaveLength(1));
+    expect(await sweeps[0]).toEqual([]);
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("keeps the row where the account changes during the read: nothing another account is told is read as its fate", async () => {
+    holdTheReads();
+    const { store } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(sweeps).toHaveLength(1));
+    act(() => store.save({ accessToken: "access-2", refreshToken: "refresh-2", accountId: "acct-2" }));
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    answerReads();
+    // Answered with no card, or ended by the refusal to ask as another account.
+    expect(await sweeps[0]!.catch(() => [])).toEqual([]);
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    expect(await listDidntSignRows("acct-2")).toEqual([]);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
   });
 
   it("leaves at once with the row standing while the server does not answer, and the row goes once nothing is left", async () => {
@@ -623,18 +994,24 @@ describe("Close where nothing is left to sign", () => {
     states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "LANDED" };
     answerReads();
     await noRow();
+    expect(await sweeps.at(-1)).toEqual([]);
     expect(await cards()).toEqual([]);
   });
 
   it("leaves the row where the reader goes a stage back at once", async () => {
     holdTheReads();
-    mount(citationsRefused);
+    const { drafts } = mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
     fireEvent.click(screen.getByTestId("wizard-close"));
     fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
     await settled();
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    // The press is the row's alone: no draft, and the post's copy kept for its own expiry.
+    expect(drafts.held()).toBeNull();
+    expect((await seals().list()).map(({ node, writes }) => ({ node, writes }))).toEqual([
+      { node: "post-1", writes: ["w-post"] },
+    ]);
     answerReads();
   });
 
@@ -668,4 +1045,48 @@ it("an approval whose outcome is unknown leaves a row that says no word came bac
   const [row] = await listDidntSignRows("acct-1");
   expect(row).toMatchObject({ kind: "post", state: "noWordBack" });
   expect(readPostRest(row!)?.refusals).toEqual([]);
+});
+
+// DidntSign.md:47: the seal opened from the row shows what was refused, so the
+// row keeps it for as long as the act is not out, as the reopened seal does.
+describe("what Close keeps of a refusal", () => {
+  const closeAndRead = async () => {
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    const [row] = await listDidntSignRows("acct-1");
+    return readPostRest(row!)?.refusals;
+  };
+
+  it("stands through a press that read nothing", async () => {
+    const { signer } = mount(citations(refused), lost);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await answeredAgain(signer);
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    expect(await closeAndRead()).toEqual([
+      { kind: "bug", place: 2 },
+      { kind: "bug", place: 3 },
+    ]);
+  });
+
+  it("goes with its own act out", async () => {
+    mount(citations(refused), (id) => (id === "w-cite-2" ? answered("INTERNAL")(id) : done(id)));
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(() => expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("1 thing, signed"));
+    expect(await closeAndRead()).toEqual([{ kind: "bug", place: 3 }]);
+  });
+
+  it("is none where a read was refused beside a post that did not answer: that notice names no act", async () => {
+    const { signer } = mount(citations(answered("INTERNAL")), (id) =>
+      id === "w-cite-1" ? answered("RATE_LIMITED")(id) : lost(id),
+    );
+    await pressSign();
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await screen.findByTestId("wizard-seal-bug");
+    expect(await closeAndRead()).toEqual([]);
+  });
 });

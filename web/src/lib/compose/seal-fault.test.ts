@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { NOT_THROUGH_LINE, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { partLandedOf, restOf, restUnheard, sealFaultOf, sealFaultOfFailure, sealFaultOfResults } from "./seal-fault";
+import { partLandedOf, restOf, restUnheard, sealFaultOf, sealFaultOfFailure, sealFaultOfPost, sealFaultOfResults } from "./seal-fault";
 
 const refs = [
   newReferenceDraft("p-1", { kind: "Post", label: "One", href: "/posts/p-1" }),
@@ -221,5 +221,23 @@ describe("restUnheard", () => {
 
   it("keeps what an earlier press was read to have left unheard where nothing was sent since", () => {
     expect(restUnheard([lost("p"), unsent("t")], { landed, unheard: true })).toBe(true);
+  });
+});
+
+// NetworkError.md:89, only on the server's own answer that each act left expired.
+describe("the post's seal over a rest that expired", () => {
+  const done = (id: string): WriteResult => ({ kind: "done", id, state: "LANDED" });
+  const over = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
+  });
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
+
+  it("reads not through where everything left expired, and the no-answer fault beside an act still open", () => {
+    expect(sealFaultOfPost([done("p"), over("t"), over("c")], refs)).toEqual({ kind: "notThrough", line: NOT_THROUGH_LINE });
+    expect(sealFaultOfPost([done("p"), done("t"), over("c")], refs)).toEqual({ kind: "notThrough", line: NOT_THROUGH_LINE });
+    expect(sealFaultOfPost([done("p"), over("t"), lost("c")], refs)).toEqual({ kind: "offline" });
+    expect(sealFaultOfPost([lost("p"), over("t"), over("c")], refs)).toEqual({ kind: "offline" });
   });
 });
