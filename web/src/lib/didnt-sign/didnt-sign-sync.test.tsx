@@ -6,7 +6,8 @@
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { feederOf, hasRetry } from "@/lib/didnt-sign/retry";
+import { postRestHref } from "@/lib/compose/post-rest";
+import { didntSignKindHooks, feederOf, hasRetry } from "@/lib/didnt-sign/retry";
 import { readExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import {
   listDidntSignRows,
@@ -230,6 +231,18 @@ describe("DidntSignSync registers the gated edit's feeder", () => {
 
 // The one ask of a load after an act an earlier load left in flight, from a
 // tab whose refresh got no answer: a visitor's null is no word of the act.
+describe("DidntSignSync registers what a part-landed post's and reply's rows do", () => {
+  it("a Retry that is taken confirms in the act's own landing words, and a reply's row opens nothing", async () => {
+    const { unmount } = renderWithProviders(<DidntSignSync />);
+    const line = "Signed — it's in the thread now, still settling.";
+    expect(didntSignKindHooks("post")).toMatchObject({ snackbar: line, opens: postRestHref });
+    expect(didntSignKindHooks("comment")).toEqual({ snackbar: line });
+    unmount();
+    expect(didntSignKindHooks("post")).toBeUndefined();
+    expect(didntSignKindHooks("comment")).toBeUndefined();
+  });
+});
+
 describe("an act left in flight, asked after from a tab with no token", () => {
   it("stands as a row, and raises no card", async () => {
     await markDidntSignInFlight("acct-a", {

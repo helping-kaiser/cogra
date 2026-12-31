@@ -73,6 +73,8 @@ function renderSeal(
     onBack: vi.fn(),
     onDiscard: vi.fn(),
     onRestoreKey: vi.fn(),
+    landed: null,
+    onClose: vi.fn(),
   };
   render(<ReplySealStep {...props} />);
   return props;

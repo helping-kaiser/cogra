@@ -28,7 +28,7 @@
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { fetchStagedWrite, fetchViewerStagedWrites, withdrawActs } from "@/lib/api/writes-api";
 import { canDrop, dropDidntSignRow, hearingApproval } from "@/lib/didnt-sign/drop";
@@ -57,6 +57,8 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { UPLOAD_LIMITED } from "@/lib/compose/wizard";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
+import { postRestFace } from "@/lib/compose/post-rest";
+import { useObjectUrl } from "@/lib/compose/previews";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
 import { NO_WORD_BACK_LINE } from "@/lib/ui/error-messages";
@@ -121,10 +123,11 @@ function doorOf(row: DidntSignRow): string | null {
   return didntSignKindHooks(row.kind)?.opens?.(row) ?? null;
 }
 
-function Mark({ mark, node }: { mark: DidntSignMark; node: DataNode }) {
+function Mark({ mark, face, node }: { mark: DidntSignMark; face: Blob | null; node: DataNode }) {
+  const own = useObjectUrl(face);
   switch (mark.kind) {
     case "cover":
-      return <NodeMark kind="post" src={mark.url} node={part(node, "mark")} />;
+      return <NodeMark kind="post" src={mark.url ?? own} node={part(node, "mark")} />;
     case "comment":
       return <NodeMark kind="comment" node={part(node, "mark")} />;
     case "person":
@@ -174,9 +177,11 @@ function UnsignedRow({
 }) {
   const waiting = useSlowAnswer(busy);
   const state = stateLineOf(row, waiting);
+  // A part-landed post's cover, off this device.
+  const face = useMemo(() => postRestFace(row), [row]);
   const body: ReactNode = (
     <>
-      <Mark mark={row.mark} node={node} />
+      <Mark mark={row.mark} face={face} node={node} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body-medium" {...testAttributes(part(node, "name"))}>
           {row.name}

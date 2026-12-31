@@ -20,6 +20,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { REST_PARAM } from "@/lib/compose/post-rest";
 import { publishedHref, useTakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import type { IdentityStore } from "@/lib/identity/store";
 import { POST_LOCKED, useReaderState } from "@/lib/session/reader-state";
@@ -27,6 +28,7 @@ import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
 import { PostEditRoute } from "./post-edit-route";
+import { PostRestSeal } from "./wizard/post-rest-seal";
 import { ComposeWizard } from "./wizard/wizard-view";
 
 export function ComposeRoute({
@@ -75,5 +77,8 @@ export function ComposeRoute({
     );
   }
   if (post !== null || !read || applicant) return null;
+  // A part-landed post's row on `Didn't sign`, opened at its seal (DidntSign.md:43).
+  const rest = params.get(REST_PARAM);
+  if (rest !== null) return <PostRestSeal key={rest} rowId={rest} store={store} takenElsewhere={takenElsewhere} />;
   return <ComposeWizard store={store} takenElsewhere={takenElsewhere} />;
 }

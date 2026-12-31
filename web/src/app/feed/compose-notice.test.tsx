@@ -166,6 +166,18 @@ describe("ActNotLandedNotice", () => {
       expect(board).toContain(words.body.replace(/"/g, '\\\\"'));
     }
   });
+
+  // ComposeExpired.md:13 titles them; the board's chip draws neither.
+  it("a tag's and a citation's words are the voice guide's own", () => {
+    const voice = readFileSync(join(process.cwd(), "..", "design", "guidelines", "copy-voice.md"), "utf8").replace(/\s+/g, " ");
+    for (const [kind, name] of [
+      ["tag", '#saltmaps on "The long way home"'],
+      ["citation", "The long way home"],
+    ] as const) {
+      const { title, body } = notLandedWords(kind, name);
+      expect(voice).toContain(`\`${title}\` over \`${body}\``);
+    }
+  });
 });
 
 // nodes.json `ComposeExpired` registers `feed.didntLand`, `.title`, `.body`,

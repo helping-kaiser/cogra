@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { newReferenceDraft } from "@/lib/references/draft";
 import { NOT_THROUGH_LINE, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
-import { sealFaultOf, sealFaultOfFailure, sealFaultOfResults } from "./seal-fault";
+import type { WriteResult } from "@/lib/signing/write-signer";
+import { partLandedOf, restOf, sealFaultOf, sealFaultOfFailure, sealFaultOfResults } from "./seal-fault";
 
 const refs = [
   newReferenceDraft("p-1", { kind: "Post", label: "One", href: "/posts/p-1" }),
@@ -131,5 +132,64 @@ describe("sealFaultOfResults — the device's own refusal", () => {
       kind: "notThrough",
       line: NOT_THROUGH_LINE,
     });
+  });
+});
+
+// NetworkError.md:81; SealFaultBug.md:61, :73; ReplySeal.md:53: which acts of
+// a press landed, read from the batch's results in relay order (the post or
+// the reply first, then its tags, then its citations).
+describe("partLandedOf", () => {
+  const done = (id: string): WriteResult => ({ kind: "done", id, state: "LANDED" });
+  const refused = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "BAD_INPUT", message: "", field: null }],
+  });
+
+  it("names the landed tags and citations by their place, once the thing itself landed", () => {
+    expect(partLandedOf([done("a"), done("b"), refused("c"), refused("d"), done("e")], 2, 2)).toEqual({
+      tags: [true, false],
+      references: [false, true],
+    });
+  });
+
+  it("counts only the rest", () => {
+    expect(restOf({ tags: [true, false], references: [false, true] })).toBe(2);
+    expect(restOf({ tags: [], references: [false] })).toBe(1);
+  });
+
+  it("SealFaultBug.md:73 a tag taken without its post is no landed part", () => {
+    expect(partLandedOf([refused("a"), done("b")], 1, 0)).toBeNull();
+    expect(partLandedOf([{ kind: "failed", id: "a", cause: new Error("no answer") }, done("b")], 1, 0)).toBeNull();
+  });
+
+  it("answers nothing where nothing landed, where all did, or where the batch is not the one staged here", () => {
+    expect(partLandedOf([refused("a"), refused("b")], 1, 0)).toBeNull();
+    expect(partLandedOf([done("a"), done("b")], 1, 0)).toBeNull();
+    expect(partLandedOf([done("a"), refused("b")], 0, 0)).toBeNull();
+    expect(partLandedOf([], 0, 0)).toBeNull();
+  });
+
+  it("what landed stays landed when a later press reads no answer for it", () => {
+    const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("no answer") });
+    const before = { tags: [true], references: [false] };
+    expect(partLandedOf([lost("a"), lost("b"), lost("c")], 1, 1, before)).toEqual(before);
+  });
+
+  it("a definite later answer always wins over what was remembered", () => {
+    const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("no answer") });
+    const expired = (id: string): WriteResult => ({
+      kind: "refused",
+      id,
+      errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
+    });
+    const before = { tags: [true], references: [false] };
+    expect(partLandedOf([lost("a"), refused("b"), refused("c")], 1, 1, before)).toEqual({ tags: [false], references: [false] });
+    expect(partLandedOf([lost("a"), { kind: "rejectedByDevice", id: "b", reason: "no" }, lost("c")], 1, 1, before)).toEqual({
+      tags: [false],
+      references: [false],
+    });
+    // The post itself is over: nothing of it reads Landed.
+    expect(partLandedOf([expired("a"), lost("b"), lost("c")], 1, 1, before)).toBeNull();
   });
 });

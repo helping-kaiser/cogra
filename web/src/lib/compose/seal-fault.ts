@@ -20,7 +20,7 @@
 
 import { pathIndex } from "@/lib/api/field-errors";
 import type { Outcome, UserError } from "@/lib/api/outcome";
-import { faultReading } from "@/lib/compose/same-signing";
+import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { answeredFaultLine, NOT_THROUGH_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
@@ -29,7 +29,8 @@ export type SealFault =
   | { readonly kind: "offline" }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "row"; readonly targetId: string }
-  | { readonly kind: "bug" }
+  /** `partOut`: a tag or a citation of the post was taken without the post (SealFaultBug.md:73-75). */
+  | { readonly kind: "bug"; readonly partOut?: true }
   | { readonly kind: "writeRule" }
   /** A seal's prepare met a rate limit: a line above the commit, which stays. */
   | { readonly kind: "limited" };
@@ -98,6 +99,107 @@ export function sealFaultOfResults(
   }
   return { kind: "offline" };
 }
+
+/**
+ * The new post's seal: a refusal while a tag or a citation of it is out says
+ * nothing of what was signed (SealFaultBug.md:61, :75).
+ */
+export function sealFaultOfPost(results: readonly WriteResult[], references: readonly ReferenceDraft[]): SealFault {
+  const fault = sealFaultOfResults(results, references);
+  return fault.kind === "bug" && results.some((result) => result.kind === "done") ? { kind: "bug", partOut: true } : fault;
+}
+
+/**
+ * Whether an approval of what did not land left with no word back
+ * (DidntSign.md:61), as the fault the press ended on reads it.
+ */
+export function restUnheard(results: readonly WriteResult[]): boolean {
+  return (
+    sealFaultOfResults(results, []).kind === "offline" &&
+    results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true)
+  );
+}
+
+/**
+ * What of a press landed once the post or the reply itself did, by the staged
+ * acts' places: true where that tag or citation is out too.
+ */
+export type PartLanded = {
+  readonly tags: readonly boolean[];
+  readonly references: readonly boolean[];
+};
+
+/**
+ * What landed of a batch that did not all go through (NetworkError.md:81;
+ * SealFaultBug.md:61; ReplySeal.md:53). `results` stand in relay order: the
+ * minting record first, then the tags, then the citations, each as they were
+ * staged (api-spec.md; `crates/api` `prepare_post`). Null where the post or
+ * the reply itself did not land, whatever else did (SealFaultBug.md:73), and
+ * where the batch is not the one these counts name.
+ *
+ * `before` is what an earlier press OF THE SAME BATCH was read to have landed.
+ * It stands in only for a write that got no answer this time (`failed`): an
+ * answer, whatever it says, is newer than what is remembered, so a post since
+ * expired is never read as landed.
+ */
+export function partLandedOf(
+  results: readonly WriteResult[],
+  tags: number,
+  references: number,
+  before: PartLanded | null = null,
+): PartLanded | null {
+  if (results.length !== 1 + tags + references) return before;
+  const known = before === null ? [] : [true, ...before.tags, ...before.references];
+  const landed = results.map(
+    (result, index) => result.kind === "done" || (result.kind === "failed" && known[index] === true),
+  );
+  if (landed[0] !== true) return null;
+  // Every write out is no part: what the last press read stands until the
+  // batch itself answers whole.
+  if (landed.every(Boolean)) return before;
+  return { tags: landed.slice(1, 1 + tags), references: landed.slice(1 + tags) };
+}
+
+/**
+ * Whether nothing of a batch is left to sign after a press: every write is out
+ * or expired, and at least one expired (`faultReading` leaves an expiry out
+ * beside anything else). Only its did-not-land cards are left to say.
+ */
+export function restOver(results: readonly WriteResult[]): boolean {
+  if (expiredWhole(results)) return true;
+  const read = faultReading(results);
+  return read.length < results.length && read.every((result) => result.kind === "done");
+}
+
+/** One batch of staged writes, named by the writes themselves: a fresh prepare is another batch. */
+export function batchOf(writes: readonly string[]): string {
+  return writes.join(" ");
+}
+
+/** How many of the staged acts are still to be signed. */
+export function restOf(landed: PartLanded): number {
+  return unlandedOf(landed.tags) + unlandedOf(landed.references);
+}
+
+/** How many acts of one row did not land. */
+export function unlandedOf(acts: readonly boolean[]): number {
+  return acts.filter((landed) => !landed).length;
+}
+
+/**
+ * One row's count slot: every act out reads `Landed`, otherwise the slot
+ * counts what is left of the row. A ROW LANDED IN PART HAS NO DRAWN STATE (it
+ * is with design); this is the one place that reads it, and it never claims
+ * more landed than did.
+ */
+export function slotOf(acts: readonly boolean[] | undefined, count: number): { count: number; landed: boolean } {
+  if (acts === undefined) return { count, landed: false };
+  const left = unlandedOf(acts);
+  return { count: left, landed: left === 0 };
+}
+
+/** The bug notice's fact once part of the press landed: nothing is said of what was signed (SealFaultBug.md:61). */
+export const PART_LANDED_BUG_FACT = "That's a fault on our side, not yours. Telling us helps us fix it.";
 
 /**
  * A read the commit waits on, not answered with what it needed: an answered
