@@ -1451,7 +1451,12 @@ export function StanceControl({
     }
     const answer = await runInFlight(from, by, async () => {
       const held = goesOn(by) ? null : await heldBack(by);
-      if (held !== null) return { kind: held };
+      if (held !== null) {
+        // The press is over, and the dialog's check with it: the row's Retry
+        // reads afresh ([tapRecheck]). On the row it is used up already.
+        if (from !== "row") void checked?.();
+        return { kind: held };
+      }
       // Raised at Set's tap from the pad's line, the dialog signs only once
       // the fresh read behind it agrees; disagreeing, that read has already
       // re-asked or taken the dialog down, and nothing is signed.
