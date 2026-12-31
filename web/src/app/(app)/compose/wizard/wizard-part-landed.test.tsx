@@ -11,7 +11,14 @@ import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { postRestHref, postRestRow, readPostRest } from "@/lib/compose/post-rest";
 import { createSealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
-import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { keepExpiredCards, readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
+import {
+  addDidntSignRow,
+  listDidntSignRows,
+  removeDidntSignRow,
+  resetDidntSignForTests,
+  sweepDidntSignRows,
+} from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -150,6 +157,7 @@ beforeEach(async () => {
   states = {};
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
+  resetExpiredCardsForTests(() => globalThis.indexedDB);
   searchParams = new URLSearchParams("resume=1");
   prepares = 0;
   push.mockClear();
@@ -507,5 +515,99 @@ describe("what the row says of an approval, after a press that read nothing", ()
     fireEvent.click(screen.getByTestId("wizard-close"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state }]);
+  });
+});
+
+// A row is written for what is left to sign, as the server says at Close: the
+// row of this press may have come and gone in another tab meanwhile.
+describe("Close where nothing is left to sign", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  /** Another tab closed this very press into its row. */
+  const rowOfAnotherTab = async () =>
+    addDidntSignRow(
+      "acct-1",
+      await postRestRow({
+        state: { ...AT_THE_SEAL, attempt: { node: "post-1", writes: IDS, intent: "{}" } },
+        landed: { tags: [true], references: [false, false] },
+        expectation: { kind: "expectation", writes: [], netting: [] },
+        pressedAt: 5,
+        unheard: false,
+      }),
+    );
+  const cards = async () => (await readExpiredCards("acct-1")).map(({ kind, name }) => ({ kind, name }));
+  const settled = async () => {
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    await act(async () => {});
+  };
+  const TWO_CARDS = [
+    { kind: "citation", name: "The long way home" },
+    { kind: "citation", name: "Tide tables" },
+  ];
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+  it("writes no row after another tab's row was signed and left, and the page is the one Close leads to", async () => {
+    const { signer, drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    await removeDidntSignRow("acct-1", await rowOfAnotherTab());
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "RELAYING" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(await cards()).toEqual([]);
+    expect(drafts.held()).toBeNull();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+  });
+
+  it("writes no row and no second card after another tab's row expired into its cards", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    await rowOfAnotherTab();
+    keepExpiredCards(
+      "acct-1",
+      await sweepDidntSignRows("acct-1", async (id) => (id.startsWith("w-cite") ? "expired" : "taken")),
+    );
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect((await cards()).sort(byName)).toEqual(TWO_CARDS);
+  });
+
+  it("says what expired where no row ever did: one card each, and no row", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
+  });
+
+  it("writes the row where one act is left, and where the server does not answer for one", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED" };
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("writes nothing where the reader went a stage back while the server was asked", async () => {
+    const { drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
+    await waitFor(() => expect(screen.queryByTestId("wizard-seal-acts")).toBeNull());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(push).not.toHaveBeenCalled();
+    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
   });
 });

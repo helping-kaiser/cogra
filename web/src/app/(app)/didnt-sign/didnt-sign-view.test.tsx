@@ -774,7 +774,7 @@ describe("Retry refused for a staged citation or tag", () => {
         unheard: false,
       }),
     );
-  const retryAnswering = async (answers: Record<string, (id: string) => WriteResult>) => {
+  const retryAnswering = async (answers: Partial<Record<string, (id: string) => WriteResult>>) => {
     const writeSigner = mount({
       writeSigner: fakeWriteSigner({
         signAgain: vi.fn(async (ids: readonly string[]) => ids.map((id) => (answers[id] ?? done)(id))),
