@@ -72,6 +72,8 @@ function renderStep(
     onDiscard: vi.fn(),
     onDiscardConfirmed: vi.fn(),
     onKeepDiscarding: vi.fn(),
+    landed: null,
+    onClose: vi.fn(),
     ...extra,
   };
   render(<SealStep {...props} />);
