@@ -4,7 +4,7 @@
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { render } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 
 import { ScriptedCeremony } from "@/app/(app)/key/held-ceremony";
@@ -15,8 +15,13 @@ import { HiddenProvider } from "@/lib/hidden/provider";
 import type { KeyCeremony } from "@/lib/identity/key-ceremony";
 import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
-import { SessionProvider } from "@/lib/session/provider";
-import { settleReaderState, type ReaderAccountState } from "@/lib/session/reader-state";
+import { SessionProvider, useActiveAccountId } from "@/lib/session/provider";
+import {
+  readerState,
+  settleReaderState,
+  type ReaderAccountState,
+  type ReaderState,
+} from "@/lib/session/reader-state";
 import { AuthRuntimeProvider } from "@/lib/session/runtime";
 import { createTokenStore, type TokenStore } from "@/lib/session/token-store";
 import { RegistrationProvider } from "@/lib/signing/provider";
@@ -24,6 +29,27 @@ import type { RegistrationFlow } from "@/lib/signing/registration-flow";
 import type { WriteSigner } from "@/lib/signing/write-signer";
 import { StanceDataProvider } from "@/lib/stance/provider";
 import type { StanceData } from "@/lib/stance/stance-data";
+
+/**
+ * THE SESSION OF A TEST THAT SAYS NOTHING OF ITS READER IS A LANDED MEMBER'S:
+ * a reader nobody has read yet is asked about at every press that stages
+ * (`ask-reader.ts`), which is not what such a test is about. It stands for each
+ * account in turn, and only while nothing else settles the reader: a mounted
+ * `AccountPreferencesSync`, or the test itself, has the last word.
+ */
+let stood: ReaderState | null = null;
+
+function standAsMember(account: string | null): void {
+  if (account === null || (readerState().settled && readerState() !== stood)) return;
+  settleReaderState("MEMBER", account);
+  stood = readerState();
+}
+
+function StandingMember() {
+  const account = useActiveAccountId();
+  useEffect(() => standAsMember(account), [account]);
+  return null;
+}
 
 export function renderWithProviders(
   ui: ReactNode,
@@ -41,9 +67,10 @@ export function renderWithProviders(
     /**
      * What the session's one account read answered (`reader-state.ts`), as the
      * root layout's `AccountPreferencesSync` publishes it — staged, since the
-     * sync is not mounted here. Absent, the reader stays unsettled.
+     * sync is not mounted here. Absent, a member's, unless the test settled
+     * its own before; `UNSETTLED` leaves it unread.
      */
-    reader?: ReaderAccountState | null;
+    reader?: ReaderAccountState | "UNSETTLED" | null;
     /**
      * Arrive cold: server-render the tree, then hydrate it, as a reload or a
      * shared link does. The first client commit then reads the session's
@@ -62,7 +89,8 @@ export function renderWithProviders(
     stanceData?: StanceData;
   } = {},
 ) {
-  if (reader !== undefined) settleReaderState(reader, store.activeAccountId());
+  if (reader === undefined) standAsMember(store.activeAccountId());
+  else if (reader !== "UNSETTLED") settleReaderState(reader, store.activeAccountId());
   // The same chain the browser builds, over the injected store: which reads
   // carry the viewer's token — and whether they wait for the session to
   // settle before they go at all — is part of what a surface does.
@@ -82,6 +110,7 @@ export function renderWithProviders(
                   <RemovalProvider>
                     {/* The shell's door to a comment's edit off its thread (`shell.tsx`). */}
                     <CommentEditDoor editor={CommentEditor}>
+                      {reader === undefined && <StandingMember />}
                       <ScriptedCeremony value={ceremony ?? null}>{ui}</ScriptedCeremony>
                     </CommentEditDoor>
                   </RemovalProvider>

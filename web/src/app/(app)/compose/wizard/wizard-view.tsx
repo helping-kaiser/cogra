@@ -81,6 +81,7 @@ import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
 import { guardAs } from "@/lib/session/as-owner";
+import { knownReader, useAskReader } from "@/lib/session/ask-reader";
 import { useTokenStore } from "@/lib/session/provider";
 import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { NoTokenToAskWith, PUBLIC_READ } from "@/lib/session/guard";
@@ -128,7 +129,7 @@ import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
 import { publishedHref, useTakenElsewhere, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
-import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
+import { runUpload, runVideoUpload, UPLOAD_UNREACHED, type UploadStep } from "@/lib/compose/uploads";
 import { findPublishedMatch, publishedOn, type PublishedMatch } from "@/lib/compose/published-match";
 import { useObjectUrl, usePreviewUrls, useRevokeOnChange } from "@/lib/compose/previews";
 import { PickStep } from "./pick-step";
@@ -238,6 +239,7 @@ export function ComposeWizard({
   const client = useApolloClient();
   const router = useRouter();
   const guard = useAuthGuard();
+  const askReader = useAskReader();
   const signer = useWriteSigner();
   const tokens = useTokenStore();
   /**
@@ -813,6 +815,21 @@ export function ComposeWizard({
   useEffect(() => {
     if (!uploading) return;
 
+    // NO BYTES GO UP FOR A READER NOBODY KNOWS (`ask-reader.ts`): asked first
+    // where the account's read never answered. An applicant's composer goes with
+    // the answer (`compose-route.tsx`), so nothing is said of the upload here.
+    const goesUp = (ours: () => boolean, start: () => void, unanswered: () => void) => {
+      if (knownReader(account) === "member") {
+        start();
+        return;
+      }
+      void askReader(account, ownGuard.run).then((reader) => {
+        if (opened.current === null || !ours()) return;
+        if (reader === "member") start();
+        else if (reader === "unanswered") unanswered();
+      });
+    };
+
     // A VIDEO IS ONE SEQUENCE, NOT TWO RACES. The cover must exist as an asset
     // before the video can name it, so the pair goes through a single runner
     // and neither is started independently.
@@ -864,24 +881,23 @@ export function ComposeWizard({
       const run = runCount.current;
       started.current.set(video.id, run);
       if (effective !== null) started.current.set(effective.id, run);
-      void runVideoUpload(
-        client,
-        ownGuard,
-        video,
-        effective,
-        (upload) => {
-          if (started.current.get(video.id) === run) dispatch({ type: "upload", id: video.id, upload });
-        },
-        // A CHOSEN COVER'S PROGRESS IS THE ONLY ONE EVER DRAWN. The auto-cover
-        // has no screen of its own, so its steps land on `autoCoverUpload`
-        // where only the gate and `attachmentClaims` read them — never on
-        // `coverUpload`, which is what the (nonexistent) cover UI would watch.
-        (upload) => {
-          if (started.current.get(video.id) === run) {
-            dispatch({ type: cover !== null ? "coverUpload" : "autoCoverUpload", upload });
-          }
-        },
-        POST_SCALE,
+      const ours = () => started.current.get(video.id) === run;
+      const onVideo: UploadStep = (upload) => {
+        if (ours()) dispatch({ type: "upload", id: video.id, upload });
+      };
+      // A CHOSEN COVER'S PROGRESS IS THE ONLY ONE EVER DRAWN. The auto-cover
+      // has no screen of its own, so its steps land on `autoCoverUpload`
+      // where only the gate and `attachmentClaims` read them — never on
+      // `coverUpload`, which is what the (nonexistent) cover UI would watch.
+      const onCover: UploadStep = (upload) => {
+        if (ours()) dispatch({ type: cover !== null ? "coverUpload" : "autoCoverUpload", upload });
+      };
+      goesUp(
+        ours,
+        () => void runVideoUpload(client, ownGuard, video, effective, onVideo, onCover, POST_SCALE),
+        // The face stays as it was: nothing of it was tried, and a silent still
+        // marked failed is one the clip goes up without (`effectiveCover`).
+        () => onVideo(UPLOAD_UNREACHED),
       );
       return;
     }
@@ -891,9 +907,15 @@ export function ComposeWizard({
       runCount.current += 1;
       const run = runCount.current;
       started.current.set(asset.id, run);
-      void runUpload(client, ownGuard, asset, ratio, (upload) => {
-        if (started.current.get(asset.id) === run) dispatch({ type: "upload", id: asset.id, upload });
-      });
+      const ours = () => started.current.get(asset.id) === run;
+      const onStep: UploadStep = (upload) => {
+        if (ours()) dispatch({ type: "upload", id: asset.id, upload });
+      };
+      goesUp(
+        ours,
+        () => void runUpload(client, ownGuard, asset, ratio, onStep),
+        () => onStep(UPLOAD_UNREACHED),
+      );
     }
   }, [
     uploading,
@@ -906,6 +928,8 @@ export function ComposeWizard({
     ratio,
     client,
     ownGuard,
+    account,
+    askReader,
     dispatch,
   ]);
 
@@ -1266,6 +1290,19 @@ export function ComposeWizard({
       // Pressed on the plain seal: the fresh prepare below may run.
     }
 
+    // WHO READS IS KNOWN BEFORE THE POST IS STAGED (`ask-reader.ts`): the
+    // composer can stand open on an account whose read never answered.
+    if (knownReader(press.by) !== "member") {
+      const reader = await askReader(press.by, press.run);
+      if (!unmoved() || reader === "unanswered") return unsigned();
+      if (reader === "applicant") {
+        // The composer's address answers them as it does any applicant
+        // (`compose-route.tsx`), and what was written stays their draft.
+        setBusy(false);
+        keep();
+        return;
+      }
+    }
     const prepared = await press.run(() => preparePost(client, sent));
 
     if (prepared.kind === "failed") {
