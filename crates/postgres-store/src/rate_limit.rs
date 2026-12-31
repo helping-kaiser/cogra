@@ -116,7 +116,8 @@ pub struct Charge<'a> {
 /// guesser. Rows are locked in `(scope, key)` order, so two concurrent
 /// sets over the same windows cannot deadlock.
 pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<bool, sqlx::Error> {
-    charge_all_on(&mut pool.acquire().await?, charges).await
+    let mut conn = pool.acquire().await?;
+    charge_all_on(&mut conn, charges).await
 }
 
 /// [`charge_all_within`] on the caller's connection. Inside a transaction
