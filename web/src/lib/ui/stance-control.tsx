@@ -92,6 +92,7 @@ import type {
   StanceLanding,
   StanceTargetRef,
 } from "@/lib/stance/stance-data";
+import { knownReader, useAskReader } from "@/lib/session/ask-reader";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
 import { OPINION_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { carrySnackbar } from "@/lib/ui/carried-snackbar";
@@ -569,8 +570,9 @@ export function StanceControl({
   // no host wires it. The application's own vouch flow stays live (PR-103's
   // carve-out): a pad-only host is the vouch-back gesture, and `vouchesIn`
   // is the approval and the ask link's vouch.
-  const locked =
-    useReaderIsApplicant() && phase === "signedIn" && padOnly === undefined && !vouchesIn;
+  const lockable = phase === "signedIn" && padOnly === undefined && !vouchesIn;
+  const locked = useReaderIsApplicant() && lockable;
+  const askReader = useAskReader();
   const [mode] = useStanceInputMode();
   const [taught, teach] = useStanceTaught();
   const barBeneath = useBarBeneath();
@@ -1299,6 +1301,27 @@ export function StanceControl({
   };
 
   /**
+   * WHO `by` IS, BEFORE ANYTHING IS STAGED: a face can be pressed, and a pad
+   * stand open, before the account's read answered. A known member goes on
+   * without a wait, and a vouch is an applicant's to make too.
+   */
+  const goesOn = (by: string | null) => !lockable || knownReader(by) === "member";
+  /** Asks who `by` is; null where the act goes on after all. */
+  const heldBack = async (by: string | null): Promise<"locked" | "failed" | null> => {
+    const reader = await askReader(by);
+    return reader === "member" ? null : reader === "applicant" ? "locked" : "failed";
+  };
+
+  /** An act of `by`'s went no further than `by` being an applicant: told as a tap on the locked face is. */
+  const tellLocked = (by: string | null) => {
+    if (!stillAs(by)) return;
+    setConfirming(null);
+    setEmptyAsk(null);
+    closeSurfaces();
+    onLocked(OPINION_LOCKED);
+  };
+
+  /**
    * Every commit route lands here: read where the pick puts the bundle,
    * and if the fold says that reaches (0, 0), ask over the parked pad
    * rather than refusing (§8.2) — the walk-back's dialog over a standing,
@@ -1325,6 +1348,8 @@ export function StanceControl({
     }
     tapAsk.current += 1;
     const answer = await runInFlight(origin, by, async () => {
+      const held = goesOn(by) ? null : await heldBack(by);
+      if (held !== null) return { kind: stillAs(by) ? held : ("dropped" as const) };
       const landed = await data.project(seamTarget, chosen);
       if (landed.kind !== "success") return { kind: "failed" as const };
       const { standing, ...landing } = landed.value;
@@ -1354,6 +1379,9 @@ export function StanceControl({
     });
     switch (answer.kind) {
       case "dropped":
+        return;
+      case "locked":
+        tellLocked(by);
         return;
       case "taken":
         taken(chosen, answer.landing, answer.records, by);
@@ -1422,6 +1450,8 @@ export function StanceControl({
       setRowLineOf(by, null);
     }
     const answer = await runInFlight(from, by, async () => {
+      const held = goesOn(by) ? null : await heldBack(by);
+      if (held !== null) return { kind: held };
       // Raised at Set's tap from the pad's line, the dialog signs only once
       // the fresh read behind it agrees; disagreeing, that read has already
       // re-asked or taken the dialog down, and nothing is signed.
@@ -1439,6 +1469,10 @@ export function StanceControl({
       return earlier ?? answerOf(outcome);
     });
     if (answer.kind === "dropped") return;
+    if (answer.kind === "locked") {
+      tellLocked(by);
+      return;
+    }
     const onDialog = from !== "row" && stillAs(by) && dialogUpRef.current;
     if (answer.kind !== "taken" && answer.kind !== "earlier") {
       // On its dialog: a fault with Retry in the act's slot, or the write
