@@ -2863,7 +2863,7 @@ function ReplySealBody({ cited = 0, tags = [], state, target = "post", keyAbsent
     <>
       <WizardHeader
         title="What you sign"
-        leaveLabel="Leave — the reply is discarded"
+        leaveLabel={chipped || signChip ? "{{leaveLabel}}" : "Leave — the reply is discarded"}
 
         help="How signing works"
         node={n("header")}

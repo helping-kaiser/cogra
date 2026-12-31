@@ -77,7 +77,7 @@ export const PROPS = {
   tags: { editor: "enum", options: ["none", "two", "seven"], default: "none" },
   state: { editor: "enum", options: ["rest", "refused", "bug", "tag-refused", "signing", "bug-part-landed"], default: "rest" },
 };
-export const VALS = `stRest: this.props.state === "rest" ? "flex" : "none", stRefused: this.props.state === "refused" ? "flex" : "none", stBug: this.props.state === "bug" ? "flex" : "none", stTagRefused: this.props.state === "tag-refused" ? "flex" : "none", stBugPart: this.props.state === "bug-part-landed" ? "flex" : "none", stSigning: this.props.state === "signing" ? "flex" : "none", tagsNone: this.props.tags === "none" ? "flex" : "none", tagsTwo: this.props.tags === "two" ? "flex" : "none", tagsSeven: this.props.tags === "seven" ? "flex" : "none"`;
+export const VALS = `stRest: this.props.state === "rest" ? "flex" : "none", stRefused: this.props.state === "refused" ? "flex" : "none", stBug: this.props.state === "bug" ? "flex" : "none", stTagRefused: this.props.state === "tag-refused" ? "flex" : "none", stBugPart: this.props.state === "bug-part-landed" ? "flex" : "none", stSigning: this.props.state === "signing" ? "flex" : "none", tagsNone: this.props.tags === "none" ? "flex" : "none", tagsTwo: this.props.tags === "two" ? "flex" : "none", tagsSeven: this.props.tags === "seven" ? "flex" : "none", leaveLabel: this.props.state === "signing" || this.props.state === "bug-part-landed" ? "Close" : "Leave — the reply is discarded"`;
 
 export function Screen() {
   return <ReplySealBody chipped />;
