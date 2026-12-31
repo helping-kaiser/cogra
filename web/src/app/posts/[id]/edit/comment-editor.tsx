@@ -48,7 +48,7 @@ import {
 import { bestEffort, reportFault } from "@/lib/report-fault";
 import { addDidntSignRow, readFates, writeFateOf } from "@/lib/didnt-sign/rows";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
-import { guardAs } from "@/lib/session/as-owner";
+import { guardAs, pressHearing, type PressHearing } from "@/lib/session/as-owner";
 import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore, type TokenStore } from "@/lib/session/token-store";
 import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
@@ -390,7 +390,7 @@ function LoadedCommentEditor({
   const opener = useTabOpener();
   const opened = useRef<{ readonly owner: string | null } | null>(null);
   /** The press that stands, from its key's read to its signing's end; `waits` while an upload holds it. */
-  const standingPress = useRef<{ readonly hold: AccountHold; waits: boolean } | null>(null);
+  const standingPress = useRef<{ readonly hold: AccountHold; readonly hearing: PressHearing; waits: boolean } | null>(null);
   useEffect(() => {
     opened.current = { owner: opener };
     return () => {
@@ -410,16 +410,22 @@ function LoadedCommentEditor({
   );
   /** Whether the press that stands is still its account's to go on with. */
   const pressStill = () => standingPress.current?.hold.still() === true;
+  /** The press that stands may not go on (`pressHearing`). */
+  const pressRefused = () => standingPress.current?.hearing.refused();
   /** One sending of the press that stands. */
-  const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
-    guardHeld(guard, opener, tokens, pressStill).run(send, options);
+  const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) => {
+    const asOpener = guardHeld(guard, opener, tokens, pressStill);
+    return (standingPress.current?.hearing.watch(asOpener) ?? asOpener).run(send, options);
+  };
   /**
    * A read of the press that may take several requests, only the first of them
    * the press's own check: an answer that spanned a change is not used.
    */
   const readAsPressed = async <T,>(read: () => Promise<Outcome<T>>): Promise<Outcome<T>> => {
     const outcome = await asPressed(read);
-    return pressStill() ? outcome : failed(new Error("the account changed under the read"));
+    if (pressStill()) return outcome;
+    pressRefused();
+    return failed(new Error("the account changed under the read"));
   };
   // THE HOLD (CommentEdit.md:161-171): the comment as the edit opens on it
   // says whether its last change landed — an unlanded edit, or a comment not
@@ -790,6 +796,7 @@ function LoadedCommentEditor({
   /** Whether the press may sign; where its account changed under it, the edit reads that nothing went out. */
   const maySign = () => {
     if (pressStill()) return true;
+    pressRefused();
     end();
     if (!noWord.current) setFailedLine(NO_ANSWER_LINE);
     return false;
@@ -1067,6 +1074,7 @@ function LoadedCommentEditor({
         // Retry, everything chosen kept. A removed comment is the same code's
         // other meaning.
         const read = await readStanding();
+        if (read.kind === "failed") pressRefused();
         const reading = readingOf(read);
         if (reading === "settling") {
           end();
@@ -1330,10 +1338,12 @@ function LoadedCommentEditor({
     end();
   };
 
-  /** The press is over: signed, refused, or let go before it signed. */
+  /** The press is over: signed, refused, or let go before it signed. The tab hears last, with no press standing. */
   const endPress = () => {
-    standingPress.current?.hold.release();
+    const over = standingPress.current;
     standingPress.current = null;
+    over?.hold.release();
+    over?.hearing.over();
   };
 
   const submit = async () => {
@@ -1414,8 +1424,13 @@ function LoadedCommentEditor({
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.
     if (!noWord.current && !pressable) return;
+    const hearing = pressHearing(opener, tokens);
     // Another account's press is not this edit's (SignOutConfirm.md:79).
-    if (!openersTurn()) return;
+    if (!openersTurn()) {
+      hearing.refused();
+      hearing.over();
+      return;
+    }
     pressedCount.current = count;
     setCountChanged(false);
     setRefusal(null);
@@ -1430,7 +1445,7 @@ function LoadedCommentEditor({
     pressing.current = true;
     setAsking(true);
     endPress();
-    const mine = { hold: holdAccount(), waits: false };
+    const mine = { hold: holdAccount(), hearing, waits: false };
     standingPress.current = mine;
     void (async () => {
       const keyHere = keyOnDevice !== false && (await store.actorKey()) !== null;
