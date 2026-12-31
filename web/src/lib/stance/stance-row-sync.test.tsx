@@ -414,15 +414,15 @@ describe("the row on the page", () => {
   });
 
   it("F4: the fact that no approval left is gone before the Retry signs, whatever the Retry comes to", async () => {
-    let stored: Promise<DidntSignRow[]> | null = null;
+    const stored: Promise<DidntSignRow[]>[] = [];
     await page({ ...staged(picked(), "w-flagged"), approvalNeverLeft: true }, (id) => {
-      stored ??= listDidntSignRows("u1");
+      stored.push(listDidntSignRows("u1"));
       return done(id);
     });
     expect((await listDidntSignRows("u1"))[0].approvalNeverLeft).toBe(true);
     await pressRetry();
-    await waitFor(() => expect(stored).not.toBeNull());
-    expect((await stored!)[0].approvalNeverLeft).toBeUndefined();
+    await waitFor(() => expect(stored).toHaveLength(1));
+    expect((await stored[0])[0].approvalNeverLeft).toBeUndefined();
   });
 });
 
@@ -441,6 +441,18 @@ describe("F5: a Retry is never dead", () => {
       write("w-own", "AWAITING_PRE_SIGN", { pDirected: -0.4, pInterest: -0.2 }),
     ]);
     expect(signAgain).toHaveBeenCalledWith(["w-own"], WALKED);
+    expect(sever).not.toHaveBeenCalled();
+  });
+
+  it("a walk-back's batch half signed elsewhere is asked again whole, never signed afresh beside it", async () => {
+    const { sever } = feederWith();
+    const twice: StanceRowAct = { act: "walkBack", rawSum: { pDirected: 1.5, pInterest: 0.5 }, cost: 2 };
+    const { signAgain } = await retry(unstaged(twice), [
+      write("w-half-open", "AWAITING_PRE_SIGN", { pDirected: -0.5, pInterest: -0.25 }),
+      write("w-half-signed", "RELAYING", { pDirected: -1, pInterest: -0.25 }),
+    ]);
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(signAgain.mock.calls[0]![0]).toEqual(["w-half-signed", "w-half-open"]);
     expect(sever).not.toHaveBeenCalled();
   });
 

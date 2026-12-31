@@ -18,6 +18,7 @@ import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import type { StanceActProgress, StanceCommit, StanceCommitOptions, StanceTargetRef } from "@/lib/stance/stance-data";
 import {
   registerStanceFateReader,
+  stanceActsLanded,
   stanceRowsSettledForTests,
   type StanceRowAct,
   type StanceSubject,
@@ -691,6 +692,28 @@ describe("F2: an approval that may have left reads so (PadFailed.md:63; DidntSig
         retry: { kind: "unstaged", payload: { data: { node: NODE, act: { act: "vouch", applicationId: "app-1" } } } },
       },
     ]);
+  });
+
+  it("and still does where the next press is told the application is approved already", async () => {
+    const { answer } = lostApproval();
+    await pressSet();
+    await answer({ outcome: LOST });
+    await click(`${PREFIX}-set`);
+    await click(`${PREFIX}-cancel`);
+    await answer({ outcome: refusedWith("BAD_INPUT") });
+    expect(await rowsOf("u1", 1)).toMatchObject([{ kind: "vouch", retry: { kind: "unstaged" } }]);
+  });
+
+  it("an act that landed from elsewhere meanwhile leaves no row when its pad is closed", async () => {
+    fate = "unknown";
+    const { answer } = mount();
+    await pressSet();
+    await answer({ outcome: LOST, results: [failedWrite("w-1")] });
+    await act(async () => {
+      await stanceActsLanded("u1", [{ target: POST, act: pickOf(DEFAULT_PICK) }]);
+    });
+    await click(`${PREFIX}-cancel`);
+    expect(await settledRows()).toEqual([]);
   });
 
   it("a vouch whose approval was refused leaves none when its pad is closed", async () => {

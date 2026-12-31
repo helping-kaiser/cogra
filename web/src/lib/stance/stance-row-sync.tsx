@@ -119,6 +119,9 @@ function proposes(writes: readonly StagedWriteView[], expected: Expectation): bo
   }
 }
 
+/** Approved, and on its way or landed. */
+const landing = (write: StagedWriteView) => write.state === "RELAYING" || write.state === "LANDED";
+
 /** The standing a walk-back was confirmed over, as the seam checks it. */
 function shownOf(rawSum: StancePair, cost: number): StanceBundle {
   return { current: rawSum, rawSum, records: cost, inert: false, severed: false, severance: { records: cost } };
@@ -136,9 +139,12 @@ export function stanceFeeder(deps: StanceFeederDeps): DidntSignFeeder {
       // opinion of the same pair may be an earlier act of the reader's, and
       // this row staged nothing it could have signed: only one still open is
       // read as its own.
-      if (kept.act.act !== "vouch" && (write.state === "RELAYING" || write.state === "LANDED")) return false;
-      if (kept.act.act !== "walkBack") return proposes([write], expectationOf(kept, kept.node));
-      // A walk-back's records are only its own as one batch (`rebuild`).
+      if (kept.act.act !== "walkBack") {
+        if (kept.act.act !== "vouch" && landing(write)) return false;
+        return proposes([write], expectationOf(kept, kept.node));
+      }
+      // A walk-back's records are only its own as one batch, one of them still
+      // open (`oneSigning`).
       const body = proposalOf(write)?.body;
       return (
         body !== undefined &&
@@ -157,7 +163,7 @@ export function stanceFeeder(deps: StanceFeederDeps): DidntSignFeeder {
         // Each is a signing of its own: one already taken answers for the act,
         // then one whose approval may have left, then the newest.
         const one =
-          writes.find((write) => write.state === "RELAYING" || write.state === "LANDED") ??
+          writes.find(landing) ??
           writes.find((write) => write.state === "APPROVAL_UNCONFIRMED") ??
           writes.at(-1);
         return one === undefined ? [] : [one];
@@ -166,7 +172,9 @@ export function stanceFeeder(deps: StanceFeederDeps): DidntSignFeeder {
       const { cost } = kept.act;
       for (let from = writes.length - cost; cost > 0 && from >= 0; from -= 1) {
         const batch = writes.slice(from, from + cost);
-        if (proposes(batch, expected)) return batch;
+        // A batch half signed is still this one: a fresh walk-back beside it
+        // would walk its signed half back twice. One all signed is an earlier act's.
+        if (!batch.every(landing) && proposes(batch, expected)) return batch;
       }
       return [];
     },
