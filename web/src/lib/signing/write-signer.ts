@@ -59,11 +59,12 @@ export type WriteResult =
       id: string;
       cause: unknown;
       /**
-       * True only where this browser, at the moment the result is built, holds
-       * no mark of an approval of this write: each tab marks the write in the
+       * True only where this browser, at the moment the call returns, holds no
+       * mark of an approval of this write: each tab marks the write in the
        * browser's storage before it starts the call that hands one to the
-       * server, answered or not. ABSENT MEANS THE APPROVAL MAY HAVE LEFT, and
-       * a storage that cannot be read leaves it absent.
+       * server, answered or not. ABSENT MEANS THE APPROVAL MAY HAVE LEFT. It
+       * is always absent where the marks cannot tell: a storage that cannot be
+       * read, a page that failed to write one, a page open for a week.
        *
        * What it cannot know: a mark another tab has written that the browser
        * does not show here yet (the standard gives no bound between two
@@ -272,20 +273,20 @@ function startApproval(id: string): void {
 }
 
 /**
- * Whether any tab of this browser has started the write's approval call, read
- * from the storage now and never kept. Null where that cannot be told.
+ * Whether the marks say that no tab of this browser has started the write's
+ * approval call, read from the storage now and never kept. False where they
+ * cannot tell: any tab may then have resumed the stored material unseen.
  */
-function approvalMarked(id: string): boolean | null {
-  if (approvalStarted.has(id)) return true;
+function noApprovalMarked(id: string): boolean {
+  if (approvalStarted.has(id) || markFailed) return false;
+  const age = Date.now() - pageOpened;
+  if (age < 0 || age >= WEEK_MS) return false;
   try {
     const storage = browserStorage();
-    if (storage === null) return null;
-    if (storage.getItem(MARK + id) !== null) return true;
+    return storage !== null && storage.getItem(MARK + id) === null;
   } catch {
-    return null;
+    return false;
   }
-  const age = Date.now() - pageOpened;
-  return !markFailed && age >= 0 && age < WEEK_MS ? false : null;
 }
 
 /**
@@ -307,21 +308,24 @@ function unapprovedOf(writes: readonly StagedWriteView[], readNow: boolean): Rea
  * A write that failed before its own approval call. `unapproved` is what was
  * known when this pass began; a pass running beside it, in this tab or
  * another, may have started the approval since.
- *
- * Where the marks cannot tell, any tab may have resumed stored material
- * unseen. The field then needs `noMaterial`: this pass knows of none of the
- * write's to resume.
  */
-function failedBeforeApproval(
-  id: string,
-  cause: unknown,
-  unapproved: boolean,
-  noMaterial = false,
-): WriteResult {
-  const marked = approvalMarked(id);
-  return unapproved && (marked === false || (marked === null && noMaterial))
+function failedBeforeApproval(id: string, cause: unknown, unapproved: boolean): WriteResult {
+  return unapproved && noApprovalMarked(id)
     ? { kind: "failed", id, cause, approvalNeverLeft: true }
     : { kind: "failed", id, cause };
+}
+
+/**
+ * The results as they stand when a call returns them. A batch's first may be
+ * seconds old by then, and its approval started since by a resume() here or
+ * in another tab: its claim is asked again, and taken off where it is gone.
+ */
+function asOfNow(results: readonly WriteResult[]): WriteResult[] {
+  return results.map((result) =>
+    result.kind === "failed" && result.approvalNeverLeft === true
+      ? failedBeforeApproval(result.id, result.cause, true)
+      : result,
+  );
 }
 
 function synthesized(code: UserError["code"], message: string): UserError {
@@ -461,7 +465,7 @@ export function createWriteSigner(deps: {
         try {
           fresh = await key.preSign(decodeProposal(fromBase64(staged.canonicalProposal)));
         } catch (e) {
-          if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved, true);
+          if (e instanceof CryptoUnavailableError) return failedBeforeApproval(id, e, unapproved);
           if (e instanceof WireError || e instanceof HandshakeError) return reject(id, e.message);
           throw e;
         }
@@ -650,7 +654,7 @@ export function createWriteSigner(deps: {
       // The check already decoded these bytes, so what is left is the
       // environment or custody failing — not a verdict on the write. The
       // write stays carried server-side either way.
-      return failedBeforeApproval(staged.id, e, unapproved, true);
+      return failedBeforeApproval(staged.id, e, unapproved);
     }
     return { kind: "carried", id: staged.id };
   }
@@ -758,12 +762,12 @@ export function createWriteSigner(deps: {
 
   return {
     async signStaged(staged, intent) {
-      const [result] = await signChecked([staged], intent, unapprovedOf([staged], false));
+      const [result] = asOfNow(await signChecked([staged], intent, unapprovedOf([staged], false)));
       return result;
     },
 
-    sign(writes, expected) {
-      return signChecked(writes, expected, unapprovedOf(writes, false));
+    async sign(writes, expected) {
+      return asOfNow(await signChecked(writes, expected, unapprovedOf(writes, false)));
     },
 
     // THE SAME PREDICATE AS SIGNING (`keyUsable`, through `accountKey`): a
@@ -779,8 +783,8 @@ export function createWriteSigner(deps: {
       );
     },
 
-    signCarriedAtLanding(writes) {
-      return signReleased(writes);
+    async signCarriedAtLanding(writes) {
+      return asOfNow(await signReleased(writes));
     },
 
     async resume() {
@@ -791,7 +795,7 @@ export function createWriteSigner(deps: {
       if (answer.kind !== "key") return ids.map((id) => withoutKey(id, answer, false));
       const results: WriteResult[] = [];
       for (const id of ids) results.push(await resumeOne(answer.key, id));
-      return results;
+      return asOfNow(results);
     },
 
     async signAgain(ids, expected) {
@@ -800,7 +804,8 @@ export function createWriteSigner(deps: {
       const staged: StagedWriteView[] = [];
       for (const read of reads) if (read.kind === "staged") staged.push(read.staged);
       const unapproved = unapprovedOf(staged, true);
-      if (staged.length === reads.length) return signChecked(staged, expected, unapproved);
+      if (staged.length === reads.length) return asOfNow(await signChecked(staged, expected, unapproved));
+      // Nothing is awaited from here to the return, so these are as of now.
       return reads.map(
         (read, i): WriteResult =>
           read.kind === "ended"
