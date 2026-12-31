@@ -47,6 +47,7 @@ import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
 import { guardAs } from "@/lib/session/as-owner";
 import { useTokenStore } from "@/lib/session/provider";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { NoTokenToAskWith, PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -155,6 +156,9 @@ const RESUME = "resume";
 /** The signing one press has under way, as it stands now: null before one is prepared, or once one is retired. */
 type Begun = { attempt: SigningAttempt | null };
 
+/** The composer's own press, which also knows whether the tab is still its presser's to move. */
+type OwnPress = ActPress & { ownTab(): boolean };
+
 export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
@@ -188,6 +192,15 @@ export function ComposeWizard({
     return undefined;
   });
   const elsewhere = takenElsewhere ?? ownTaken;
+  /** The account the tab's pages stand for; null once the composer is gone, which can no longer ask the tab. */
+  const opener = useTabOpener();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
+  useEffect(() => {
+    opened.current = { owner: opener };
+    return () => {
+      opened.current = null;
+    };
+  }, [opener]);
   /**
    * For what the composer asks with no press behind it: sent as its account or
    * not at all, and what is not sent reads as a request without an answer.
@@ -861,11 +874,12 @@ export function ComposeWizard({
   // ---- signing -------------------------------------------------------------
 
   /**
-   * A taken post's page opens. Under another account, or none, nothing moves
-   * and nothing is said, and it opens once its own is back (SignOutConfirm.md:41).
+   * A taken post's page opens. Under another account, or none, or in a tab no
+   * longer the presser's, nothing moves and nothing is said, and it opens once
+   * its own is back in the composer's page (SignOutConfirm.md:41).
    */
-  const openTaken = (press: ActPress, node: string) => {
-    if (press.mine()) router.push(publishedHref(node));
+  const openTaken = (press: OwnPress, node: string) => {
+    if (press.ownTab()) router.push(publishedHref(node));
     else if (press.by !== null) elsewhere.keep(press.by, node);
   };
 
@@ -893,9 +907,15 @@ export function ComposeWizard({
     // (SignOutConfirm.md:41, :79). Every request goes out through it, never
     // sent again as another account; the hold also knows an account that went
     // away and came back, which the press alone cannot.
-    const press = pressAs(tokens, guard, account);
+    const own = pressAs(tokens, guard, account);
     const hold = holdAccount();
-    const unmoved = () => press.mine() && hold.still();
+    const unmoved = () => own.mine() && hold.still();
+    // A composer that is gone cannot ask whose the tab is now, so any change of
+    // the account since the press counts as the tab's.
+    const press: OwnPress = {
+      ...own,
+      ownTab: () => (opened.current === null ? unmoved() : opened.current.owner === own.by && own.mine()),
+    };
     // `state` is this press's render and never shows an attempt begun since.
     const begun: Begun = { attempt: state.attempt };
     try {
@@ -945,7 +965,7 @@ export function ComposeWizard({
    * `unmoved`: the press's account is the active one, and was all along.
    * `begun` is kept on the attempt this press has under way.
    */
-  const signAs = async (press: ActPress, unmoved: () => boolean, begun: Begun) => {
+  const signAs = async (press: OwnPress, unmoved: () => boolean, begun: Begun) => {
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -1067,7 +1087,7 @@ export function ComposeWizard({
    * own page opens. `landed` says the whole batch has already landed, so no
    * fate is left open and no copy is needed.
    */
-  const taken = async (press: ActPress, node: string, writes: readonly string[], landedAlready: boolean) => {
+  const taken = async (press: OwnPress, node: string, writes: readonly string[], landedAlready: boolean) => {
     // The draft has become a post, so it stops being a draft. The latch goes
     // up BEFORE the clear, so a save the reader's last keystroke armed cannot
     // slip in behind it.
@@ -1112,7 +1132,7 @@ export function ComposeWizard({
     openTaken(press, node);
   };
 
-  const finish = async (press: ActPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
+  const finish = async (press: OwnPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
     setBusy(false);
 
     if (results.every((result) => result.kind === "done")) {

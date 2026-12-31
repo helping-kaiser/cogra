@@ -20,17 +20,25 @@ export const publishedHref = (node: string) => `/posts/${node}?published=1`;
 export type TakenElsewhere = {
   /** A result waits, or was given and its page is on its way: nothing here is left to sign. */
   readonly waits: boolean;
-  /** `node` was taken for `owner`, who is not the active account. */
+  /** `node` was taken for `owner`, who is not the active account, or whose tab this is not known to be. */
   keep(owner: string, node: string): void;
-  /** Gives what waits, once; false where nothing does, or its account is away. */
+  /**
+   * The reader's press gives what waits; false where nothing does, or its
+   * account is away. EACH PRESS ASKS AGAIN: the router drops a navigation on its
+   * way at a newer one or a step through the history (`go-until-gone.ts`), and
+   * a page still standing must not be left with every way out of it dead.
+   */
   give(): boolean;
 };
 
 /**
- * `open` goes where the result leads. One that asks something first answers
- * whether it went: where the account left meanwhile, the result waits on.
+ * `open` goes where the result leads, always to the same page. One that asks
+ * something first answers whether it went: where the account left meanwhile,
+ * the result waits on.
  */
-export function useTakenElsewhere(open: (node: string) => Promise<boolean> | undefined): TakenElsewhere {
+export function useTakenElsewhere(
+  open: (node: string, owner: string) => Promise<boolean> | undefined,
+): TakenElsewhere {
   const active = useSyncExternalStore(
     tokenStore.subscribe,
     () => tokenStore.activeAccountId(),
@@ -38,7 +46,10 @@ export function useTakenElsewhere(open: (node: string) => Promise<boolean> | und
   );
   const opener = useTabOpener();
   const [taken, setTaken] = useState<{ readonly owner: string; readonly node: string } | null>(null);
+  /** Given at the return, which gives once. */
   const given = useRef(false);
+  /** An `open` that asks something first has not answered yet. */
+  const opening = useRef(false);
   // THE READER'S RETURN TO THE TAB asks again who is active: the notice of a
   // change can be lost.
   const [returns, setReturns] = useState(0);
@@ -58,17 +69,26 @@ export function useTakenElsewhere(open: (node: string) => Promise<boolean> | und
 
   const give = (): boolean => {
     if (taken === null || opener !== taken.owner || tokenStore.activeAccountId() !== taken.owner) return false;
-    if (given.current) return true;
+    if (opening.current) return true;
     given.current = true;
-    void open(taken.node)?.then((went) => {
-      if (went) return;
-      given.current = false;
-      // The account may be back by now, and its return already told.
-      askAgain();
-    });
+    const asked = open(taken.node, taken.owner);
+    if (asked === undefined) return true;
+    opening.current = true;
+    void asked
+      .finally(() => {
+        opening.current = false;
+      })
+      .then((went) => {
+        if (went) return;
+        given.current = false;
+        // The account may be back by now, and its return already told.
+        askAgain();
+      });
     return true;
   };
-  const whenBack = useEffectEvent(give);
+  const whenBack = useEffectEvent(() => {
+    if (!given.current) give();
+  });
   useEffect(() => {
     whenBack();
   }, [taken, active, opener, returns]);

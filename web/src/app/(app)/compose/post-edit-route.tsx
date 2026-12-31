@@ -85,6 +85,7 @@ import { bestEffort, reportFault } from "@/lib/report-fault";
 import { useActiveAccountId } from "@/lib/session/provider";
 import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { guardAs } from "@/lib/session/as-owner";
 import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -259,6 +260,15 @@ export function PostEditRoute({
   );
   /** Whether the press that stands is still its account's to go on with. */
   const pressStill = () => standingPress.current?.hold.still() === true;
+  /**
+   * Whether the tab still stands for the account that pressed, and that one is
+   * active: what a move asks. Once the edit is gone nothing here can ask the
+   * tab, which may have landed for another account since, so any change does.
+   */
+  const pressersTab = () =>
+    opened.current === null
+      ? pressStill()
+      : openersTurn() && opened.current.owner === (standingPress.current?.hold.owner ?? null);
   /** One sending of the press that stands. */
   const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
     guard.run(() => sentAsTheirs(pressStill, send), options);
@@ -529,10 +539,11 @@ export function PostEditRoute({
     attempt.current = null;
   };
   /** An edit taken while its author was away: the post is read again as at any taken edit, then opens. */
-  const takenAway = useTakenElsewhere(async () => {
+  const takenAway = useTakenElsewhere(async (_node, owner) => {
     const hold = holdAccount();
+    // As its author or not at all: a refresh ahead of the read can find another account's session.
     await bestEffort("post edit: reading the post again", () =>
-      guard.run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
+      guardAs(guard, owner).run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
     );
     const theirs = hold.still();
     hold.release();
@@ -851,7 +862,7 @@ export function PostEditRoute({
           // whose cached post the read has just marked removed. It names where
           // the edit began, as a taken edit's landing does (PostDetail.md:75).
           end();
-          router.push(postPageHref(postId, pageFrom));
+          if (pressersTab()) router.push(postPageHref(postId, pageFrom));
           return;
         }
         if (reading === "unread") {
@@ -996,15 +1007,16 @@ export function PostEditRoute({
    *
    * The batch is let go of last, so a landing that throws still knows it.
    *
-   * Under another account, or none, nothing moves and nothing is said, and the
-   * post opens once its author is back (`taken-elsewhere.ts`; SignOutConfirm.md:41).
+   * Under another account, or none, or in a tab no longer its author's, nothing
+   * moves and nothing is said, and the post opens once its author is back in the
+   * edit (`taken-elsewhere.ts`; SignOutConfirm.md:41).
    */
   const openWithTheEdit = async () => {
     await bestEffort("post edit: reading the post again", () =>
       asPressed(() => fetchPostDetail(client, postId), PUBLIC_READ),
     );
     const owner = standingPress.current?.hold.owner ?? null;
-    if (owner !== null && tokenStore.activeAccountId() !== owner) {
+    if (owner !== null && !pressersTab()) {
       setUnheard(false);
       closeWhatIsOpen();
       end();
@@ -1073,7 +1085,9 @@ export function PostEditRoute({
       const read = codes.includes("BAD_INPUT") ? await readStanding() : null;
       const reading = read === null ? "other" : readingOf(read);
       if (reading === "settling") holdSettling();
-      else if (reading === "removed") router.push(postPageHref(postId, pageFrom));
+      else if (reading === "removed") {
+        if (pressersTab()) router.push(postPageHref(postId, pageFrom));
+      }
       // The read is part of the press, so its answer words the fault
       // (EditCompose.md:77, :79).
       else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
