@@ -21,21 +21,23 @@
 //   again, never a snackbar. ONE RETRY AT A TIME: a press while one runs is
 //   refused, on this page and, through a Web Lock, in another tab.
 // - `Drop it` (DidntSign.md:67, :83-87; `drop.ts`): on a half-signed opinion's,
-//   walk-back's or vouch's row alone, beside its Retry. It asks nothing and
-//   says nothing: the row leaves, or stands. Back signs nothing and drops
-//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:69).
+//   walk-back's or vouch's row alone, beside its Retry. It asks the reader
+//   nothing and says nothing: the server withdraws the act and the row leaves,
+//   or stands. Back signs nothing and drops nothing; the last row leaving
+//   leaves `Nothing here yet.` (DidntSign.md:69).
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, withdrawActs } from "@/lib/api/writes-api";
 import { canDrop, dropDidntSignRow, hearingApproval } from "@/lib/didnt-sign/drop";
 import {
   exclusively,
   didntSignKindHooks,
   hasRetry,
   retryDidntSignRow,
+  type RetryAnswer,
 } from "@/lib/didnt-sign/retry";
 import {
   KIND_WORDS,
@@ -261,20 +263,21 @@ export function DidntSignView() {
     runningRef.current = true;
     const pressedAs = account;
     setRunning({ account: pressedAs, id: row.id });
-    /** Whether the signing, if one ran, said its approval never left (`Drop it`'s fact). */
-    let neverLeft: () => boolean | undefined = () => undefined;
     try {
-      const answer = await exclusively(row.id, async () => {
+      // Another tab runs this row's Retry, or the row is gone: nothing here to
+      // write. What this one ends with is written before the lock goes: the
+      // next tab to take it reads this answer, and none is written over its own.
+      await exclusively(row.id, async () => {
         // The row as custody holds it NOW, under the lock: another tab may
         // have taken it, or staged a fresh signing that this Retry must ask
         // again rather than sign afresh beside.
         const current = (await listDidntSignRows(pressedAs)).find((stored) => stored.id === row.id);
-        if (current === undefined) return null;
+        if (current === undefined) return;
         // A newer act of its kind took its place (the profile change, jakob
         // 2026-12-15): nothing is signed, and the row leaves.
         if (didntSignKindHooks(current.kind)?.superseded?.(pressedAs, current) === true) {
           await removeDidntSignRow(pressedAs, current.id);
-          return null;
+          return;
         }
         // The act's own wait where it lands, for as long as this Retry signs.
         const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
@@ -282,9 +285,9 @@ export function DidntSignView() {
         // its landing reads them (`kept-batch.ts`).
         const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
         const hearing = hearingApproval(current, pressedAs, signer);
-        neverLeft = hearing.neverLeft;
+        let answer: RetryAnswer;
         try {
-          return await retryDidntSignRow(current, {
+          answer = await retryDidntSignRow(current, {
             account: pressedAs,
             signer: hearing.signer,
             // The row's account's, from here to its last word (auth.md
@@ -304,25 +307,26 @@ export function DidntSignView() {
         } finally {
           release?.();
         }
+        if (answer === "taken") {
+          await removeDidntSignRow(pressedAs, row.id);
+          const hooks = didntSignKindHooks(row.kind);
+          hooks?.landed?.(row, pressedAs);
+          // The act's own landing snackbar, never one of the page's own
+          // (DidntSign.md:37): a kind with none registered shows none.
+          if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
+        } else if (answer === "withdrawn") {
+          // Dropped already, here or in another tab: it goes, and nothing says so (DidntSign.md:87).
+          await removeDidntSignRow(pressedAs, row.id);
+        } else if (answer === "failedAgain") {
+          await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain", approvalNeverLeft: hearing.neverLeft() });
+        } else if (answer === "noWordBack") {
+          // The approval went out again and got no word back: the row stays
+          // with :57's sentence and its Retry, never :39's (seam 671).
+          await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
+        }
+        // `waiting`: its first try is alive and could not be continued; nothing
+        // was signed, and the row stands as it was, with no failure line.
       });
-      // Another tab runs this row's Retry, or the row is gone: nothing here to write.
-      if (answer === null) return;
-      if (answer === "taken") {
-        await removeDidntSignRow(pressedAs, row.id);
-        const hooks = didntSignKindHooks(row.kind);
-        hooks?.landed?.(row, pressedAs);
-        // The act's own landing snackbar, never one of the page's own
-        // (DidntSign.md:37): a kind with none registered shows none.
-        if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
-      } else if (answer === "failedAgain") {
-        await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain", approvalNeverLeft: neverLeft() });
-      } else if (answer === "noWordBack") {
-        // The approval went out again and got no word back: the row stays
-        // with :57's sentence and its Retry, never :39's (seam 671).
-        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
-      }
-      // `waiting`: its first try is alive and could not be continued; nothing
-      // was signed, and the row stands as it was, with no failure line.
     } finally {
       runningRef.current = false;
       if (mounted.current) setRunning(null);
@@ -342,6 +346,7 @@ export function DidntSignView() {
         dropDidntSignRow(row.id, {
           account: by,
           mine: pressed.mine,
+          withdraw: (ids) => pressed.run(() => withdrawActs(client, ids, by)),
           read: (id) => pressed.run(() => fetchStagedWrite(client, id, by)),
         }),
       );
