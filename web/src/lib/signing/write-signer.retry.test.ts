@@ -1555,6 +1555,10 @@ describe("Retry after a parked signing, then Resume", () => {
       at(START + 15 * DAY);
       (await anotherPage()).signer();
       expect(browserStorage().getItem(markKey(id))).toBeNull();
+      // The word changed with the drop. Put back, it silences nobody, so what
+      // is left to keep the waiting page from its claim is its age alone.
+      expect(browserStorage().getItem(WORD)).not.toBe(START_WORD);
+      browserStorage().setItem(WORD, START_WORD!);
 
       server.use(gqlLink.query("Me", () => HttpResponse.error()));
       const results = await waiting.sign(prepared.writes, prepared.expected);

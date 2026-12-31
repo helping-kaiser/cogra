@@ -13,6 +13,8 @@ class SharedStorage {
   readonly kept = new Map<string, string>();
   readonly changes: string[] = [];
   refuses: (change: string) => boolean = () => false;
+  /** What the browser's other tabs do right after a removal, before the next call. */
+  meanwhile: (removed: string) => void = () => {};
   private change(change: string) {
     this.changes.push(change);
     if (this.refuses(change)) throw new DOMException("refused", "QuotaExceededError");
@@ -33,6 +35,7 @@ class SharedStorage {
   removeItem(key: string) {
     this.change(`remove ${key}`);
     this.kept.delete(key);
+    this.meanwhile(key);
   }
 }
 
@@ -104,6 +107,21 @@ it("the removal takes the word first and then every mark, and nothing else", asy
   expect(storage.changes).toEqual([`remove ${WORD}`, `remove ${mark("a")}`, `remove ${mark("b")}`]);
   expect([...storage.kept.keys()]).toEqual(["cogra.theme", "someone.else"]);
   expect(open.startWordStands()).toBe(false);
+});
+
+it("a mark written after the word went stays: the page that opened in between has a word that stands", async () => {
+  const leaving = await page();
+  storage.kept.set(mark("before"), "1800000000000");
+  storage.meanwhile = (removed) => {
+    if (removed !== WORD) return;
+    // A new page opens and writes a word of its own; another tab then marks an
+    // approval of a write that page has read already.
+    storage.kept.set(WORD, "the new page's word");
+    storage.kept.set(mark("between"), "1800000000001");
+  };
+  leaving.forgetApprovalMarks();
+  expect((await page()).startWordStands()).toBe(true);
+  expect([...storage.kept.keys()].sort()).toEqual([mark("between"), WORD]);
 });
 
 it("a removal that cannot take the word leaves the marks, and throws nothing", async () => {
