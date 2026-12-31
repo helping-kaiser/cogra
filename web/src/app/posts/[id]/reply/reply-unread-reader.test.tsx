@@ -134,8 +134,9 @@ describe.each([
     expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(NOT_THROUGH_LINE);
     expect(screen.queryByTestId("reply-sign")).toBeNull();
     press("reply-retry");
-    await act(() => settleFetches());
-    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(NOT_THROUGH_LINE);
+    // The press takes the line down, so the one found is its own answer.
+    expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent(NOT_THROUGH_LINE);
     expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
     // Known by now, so the Retry asks nothing more of the account.
     expect(me.asked).toEqual([A]);
