@@ -50,6 +50,7 @@ import { ActId, NodeId, type Family } from "@/lib/crypto/identifiers";
 import { decodePreCommitment, encodeProposal, encodeVerifiedAct } from "@/lib/crypto/wire";
 import { createIdentityStore, type IdentityStore } from "@/lib/identity/store";
 import type { AuthGuard } from "@/lib/session/guard";
+import { eraseEverything } from "@/lib/settings/erase-everything";
 import { gqlLink, startMswServer } from "@/test/msw";
 import { carriedDigest, createCarriedExpectationStore } from "./carried";
 import {
@@ -62,6 +63,25 @@ import {
   type ExpectedWrite,
 } from "./intent";
 import { createWriteSigner, type WriteResult, type WriteSigner } from "./write-signer";
+
+// A page opens with the browser's storage already there, and takes its start
+// word from it as the signer loads (approval-marks.ts). Node has no storage,
+// and the shared setup has loaded the signer by now; so one is put in place and
+// the modules are loaded afresh for this file (Vitest docs, `vi.mock`: modules
+// a setup file cached are cleared by `vi.resetModules` in `vi.hoisted`).
+vi.hoisted(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  });
+  vi.resetModules();
+});
+
+/** The start word's entry, and the word this file's own page opened with. */
+const WORD = "cogra.approvalWord";
+const START_WORD = globalThis.localStorage.getItem(WORD);
 
 const server = startMswServer();
 
@@ -639,6 +659,9 @@ class BrowserStorage {
   removeItem(key: string) {
     this.kept.delete(key);
   }
+  clear() {
+    this.kept.clear();
+  }
   entries() {
     return [...this.kept];
   }
@@ -660,6 +683,7 @@ describe("Retry after a parked signing, then Resume", () => {
     globalThis.indexedDB = new IDBFactory();
     // Node has no Web Storage of its own; the browser's is one store every tab shares.
     vi.stubGlobal("localStorage", new BrowserStorage());
+    if (START_WORD !== null) localStorage.setItem(WORD, START_WORD);
     store = createIdentityStore({ activeAccountId: () => "acct-1" });
     const saved = await store.saveActor(DEVICE_SEED.slice(), true);
     host = new Host(await ActorKey.generate(), saved.publicKeyBytes());
@@ -1313,16 +1337,17 @@ describe("Retry after a parked signing, then Resume", () => {
     const results = await page.sign(prepared.writes, prepared.expected);
     expect(results.map((r) => r.kind)).toEqual(["done"]);
     const mark = [markKey(id), expect.stringMatching(/^\d{13}$/)];
+    const word = [WORD, START_WORD ?? "the page's start word"];
     // The account's read, the submit, the approval.
-    expect(atCall).toEqual([[], [], [mark]]);
-    expect(browserStorage().entries()).toEqual([mark]);
+    expect(atCall).toEqual([[word], [word], [word, mark]]);
+    expect(browserStorage().entries()).toEqual([word, mark]);
   });
 
   it("a write that failed before its approval leaves no mark", async () => {
     const prepared = staged(prepareReply(host));
     host.submitFault.add(prepared.writes[0].id);
     expect(neverLeft(await signer.sign(prepared.writes, prepared.expected))).toEqual([true]);
-    expect(browserStorage().entries()).toEqual([]);
+    expect(browserStorage().entries()).toEqual([[WORD, START_WORD ?? "the page's start word"]]);
   });
 
   it.each(["", "null", "{", "someone else's"])(
@@ -1375,21 +1400,77 @@ describe("Retry after a parked signing, then Resume", () => {
     expect(neverLeft(results)).toEqual([undefined]);
   });
 
-  it("KNOWN LIMIT: an approval another tab could not mark is not seen here", async () => {
+  it("an approval another tab could not mark: that tab signs as ever, and this page says no more that none left", async () => {
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    const other = (await anotherPage()).signer();
+    let resumed: WriteResult[] = [];
+    const here = anotherSigner({
+      guard: submitHangs(async () => {
+        const full = vi.spyOn(browserStorage(), "setItem").mockImplementation(() => {
+          throw new DOMException("full", "QuotaExceededError");
+        });
+        resumed = await other.resume();
+        full.mockRestore();
+      }),
+    });
+    const results = await here.sign(prepared.writes, prepared.expected);
+    expect(resumed.map((r) => r.kind)).toEqual(["done"]);
+    expect(host.approvals).toEqual([id]);
+    expect(browserStorage().getItem(markKey(id))).toBeNull();
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+    // The next page writes a word of its own, which is not this one's.
+    (await anotherPage()).signer();
+    const next = staged(prepareReply(host));
+    host.submitFault.add(next.writes[0].id);
+    expect(neverLeft(await signer.sign(next.writes, next.expected))).toEqual([undefined]);
+  });
+
+  it("a page that opened with no storage never says it, not even once there is one", async () => {
     const storage = globalThis.localStorage;
+    vi.stubGlobal("localStorage", undefined);
+    const page = (await anotherPage()).signer();
+    vi.stubGlobal("localStorage", storage);
+    const prepared = staged(prepareReply(host));
+    host.submitFault.add(prepared.writes[0].id);
+    const results = await page.sign(prepared.writes, prepared.expected);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  // ---- a storage emptied under an open page ----
+
+  it.each<[string, () => Promise<void> | void]>([
+    ["Erase everything", () => eraseEverything({ idb: new IDBFactory(), local: browserStorage() })],
+    ["a plain clear of the storage", () => browserStorage().clear()],
+  ])("another tab's mark went with %s: this page does not say its approval never left", async (_what, empties) => {
     const prepared = staged(prepareReply(host));
     const [id] = idsOf(prepared);
     const other = (await anotherPage()).signer();
     const here = anotherSigner({
       guard: submitHangs(async () => {
-        vi.stubGlobal("localStorage", new FullStorage());
+        host.approveAnswerLost.add(id);
         await other.resume();
-        vi.stubGlobal("localStorage", storage);
+        expect(browserStorage().getItem(markKey(id))).not.toBeNull();
+        await empties();
+        expect(browserStorage().entries()).toEqual([]);
+        // A page that opens now writes a word of its own.
+        (await anotherPage()).signer();
       }),
     });
     const results = await here.sign(prepared.writes, prepared.expected);
     expect(host.approvals).toEqual([id]);
-    expect(neverLeft(results)).toEqual([true]);
+    expect(results.map((r) => r.kind)).toEqual(["failed"]);
+    expect(neverLeft(results)).toEqual([undefined]);
+  });
+
+  it("a page opened after the storage was emptied says it again of what fails in it", async () => {
+    browserStorage().clear();
+    const page = (await anotherPage()).signer();
+    const prepared = staged(prepareReply(host));
+    host.submitFault.add(prepared.writes[0].id);
+    expect(neverLeft(await page.sign(prepared.writes, prepared.expected))).toEqual([true]);
   });
 
   // ---- how long a mark is kept ----
@@ -1410,11 +1491,57 @@ describe("Retry after a parked signing, then Resume", () => {
       storage.setItem(markKey("foreign"), "1");
       (await anotherPage()).signer();
       expect(storage.entries().map(([key]) => key)).toEqual([
+        WORD,
         "cogra.other",
         markKey("young"),
         markKey("empty"),
         markKey("foreign"),
       ]);
+    });
+
+    it("a fresh mark a wrong clock made look old is dropped: no page that was open says none left, nor the one that dropped it", async () => {
+      at(START);
+      const waiting = (await anotherPage()).signer();
+      const prepared = staged(prepareReply(host));
+      const [id] = idsOf(prepared);
+      // The clock is three weeks behind while the other tab approves.
+      at(START - 21 * DAY);
+      host.approveAnswerLost.add(id);
+      await (await anotherPage()).signer().sign(prepared.writes, prepared.expected);
+      expect(host.approvals).toEqual([id]);
+      at(START + 60_000);
+      const tidying = (await anotherPage()).signer();
+      expect(browserStorage().getItem(markKey(id))).toBeNull();
+
+      const other = staged(prepareReply(host));
+      server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      const waited = await waiting.sign(prepared.writes, prepared.expected);
+      const tidied = await tidying.sign(other.writes, other.expected);
+      expect([...waited, ...tidied].map((r) => r.kind)).toEqual(["failed", "failed"]);
+      expect(neverLeft([...waited, ...tidied])).toEqual([undefined, undefined]);
+    });
+
+    it("a page that opens and drops no mark leaves the word, and the open pages still say it", async () => {
+      at(START);
+      const waiting = (await anotherPage()).signer();
+      browserStorage().setItem(markKey("young"), String(START - 13 * DAY));
+      const word = browserStorage().getItem(WORD);
+      (await anotherPage()).signer();
+      expect(browserStorage().getItem(WORD)).toBe(word);
+      const prepared = staged(prepareReply(host));
+      host.submitFault.add(prepared.writes[0].id);
+      expect(neverLeft(await waiting.sign(prepared.writes, prepared.expected))).toEqual([true]);
+    });
+
+    it("no mark is dropped where the word cannot be changed first", async () => {
+      at(START);
+      const storage = browserStorage();
+      storage.setItem(markKey("old"), String(START - 15 * DAY));
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+      (await anotherPage()).signer();
+      expect(storage.getItem(markKey("old"))).not.toBeNull();
     });
 
     it("a mark dropped for its age frees no claim: the page that read the write before it is older still", async () => {

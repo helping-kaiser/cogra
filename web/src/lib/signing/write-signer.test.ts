@@ -48,6 +48,25 @@ import {
 import { expectation, REGISTRATION_EXEMPTION, stanceRecord } from "./intent";
 import { createWriteSigner, type WriteResult, type WriteSigner } from "./write-signer";
 
+// A page opens with the browser's storage already there, and takes its start
+// word from it as the signer loads (approval-marks.ts). Node has no storage,
+// and the shared setup has loaded the signer by now; so one is put in place and
+// the modules are loaded afresh for this file (Vitest docs, `vi.mock`: modules
+// a setup file cached are cleared by `vi.resetModules` in `vi.hoisted`).
+vi.hoisted(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  });
+  vi.resetModules();
+});
+
+/** The start word's entry, and the word this file's page opened with. */
+const WORD = "cogra.approvalWord";
+const START_WORD = globalThis.localStorage.getItem(WORD);
+
 const server = startMswServer();
 
 const passthroughGuard: AuthGuard = { run: (block) => block(), prime: async () => {}, refresh: async () => false };
@@ -198,6 +217,7 @@ describe("write signer", () => {
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
     vi.stubGlobal("localStorage", browserStorage());
+    if (START_WORD !== null) localStorage.setItem(WORD, START_WORD);
     store = createIdentityStore({ activeAccountId: () => "acct-1" });
     carried = createCarriedExpectationStore({ activeAccountId: () => "acct-1" });
     const saved = await store.saveActor(DEVICE_SEED.slice(), true);
