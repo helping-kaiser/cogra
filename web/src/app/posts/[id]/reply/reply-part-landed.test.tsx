@@ -6,6 +6,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import type { ReplyTarget } from "@/lib/compose/reply-wizard";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -55,7 +56,7 @@ const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING"
 const refused = (id: string): WriteResult => ({
   kind: "refused",
   id,
-  errors: [{ code: "BAD_INPUT", message: "no", field: null }],
+  errors: [{ code: "BAD_INPUT", message: "no", field: ["tags", "0", "name"] }],
 });
 
 async function toSeal(first: (id: string) => WriteResult, again: (id: string) => WriteResult = done) {
@@ -92,6 +93,7 @@ const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
+  resetDidntSignForTests();
   prepares = 0;
   await new Promise((resolve) => setTimeout(resolve, 20));
   window.history.replaceState(null, "");
@@ -113,6 +115,45 @@ describe("a reply's press that lands in part", () => {
     expect(signer.signAgain).toHaveBeenCalledWith(["w-reply", "w-tag"], expect.anything());
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(prepares).toBe(1);
+  });
+
+  it("ReplySeal.md:57 Close leaves the rest as one row and the thread stands with the reply", async () => {
+    const { signer, onSigned, onLeave } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)));
+    await screen.findByTestId("reply-seal-bug");
+    fireEvent.click(screen.getByTestId("reply-close"));
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(onSigned).toHaveBeenCalledTimes(1);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "comment",
+      name: "Still here.",
+      mark: { kind: "comment" },
+      state: "failed",
+      retry: { kind: "staged", writeIds: ["w-reply", "w-tag"] },
+    });
+    // A reply's row opens nothing (DidntSign.md:49), so nothing is kept to open.
+    expect(rows[0]!.retry).not.toHaveProperty("payload");
+    expect(signer.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("the seal stays where the row cannot be written: a reply has no draft to fall back on", async () => {
+    const { onSigned, onLeave } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)));
+    await screen.findByTestId("reply-seal-bug");
+    const open = vi.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
+      throw new Error("no store");
+    });
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
+    open.mockRestore();
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
   });
 
   it("a tag taken without its reply keeps every row, the total and the discard as before", async () => {

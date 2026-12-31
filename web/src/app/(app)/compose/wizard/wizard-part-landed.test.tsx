@@ -8,8 +8,10 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
+import { postRestHref, readPostRest } from "@/lib/compose/post-rest";
 import { createSealedDraftStore } from "@/lib/compose/sealed-draft";
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
+import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -56,7 +58,7 @@ const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING"
 const refused = (id: string): WriteResult => ({
   kind: "refused",
   id,
-  errors: [{ code: "BAD_INPUT", message: "no", field: null }],
+  errors: [{ code: "BAD_INPUT", message: "no", field: ["tags", "0", "name"] }],
 });
 const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
 
@@ -89,6 +91,8 @@ function heldDrafts(initial: WizardState): ComposeDraftStore & { held: () => Wiz
   };
 }
 
+const seals = () => createSealedDraftStore({ activeAccountId: () => "acct-1" });
+
 function mount(first: (id: string) => WriteResult, again: (id: string) => WriteResult = done) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
@@ -101,7 +105,7 @@ function mount(first: (id: string) => WriteResult, again: (id: string) => WriteR
     <ComposeWizard
       store={fakeIdentityStore({ keyOnDevice: true })}
       drafts={drafts}
-      seals={createSealedDraftStore({ activeAccountId: () => "acct-1" })}
+      seals={seals()}
     />,
     { store, writeSigner: signer },
   );
@@ -113,6 +117,7 @@ const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
+  resetDidntSignForTests();
   searchParams = new URLSearchParams("resume=1");
   prepares = 0;
   push.mockClear();
@@ -195,11 +200,80 @@ describe("a press that lands in part, the post itself out", () => {
   });
 });
 
+describe("Close, the post itself out", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+
+  it("SealFaultBug.md:69 leaves the rest as one row, asking nothing, and the draft is no draft any more", async () => {
+    const { drafts, signer } = mount(citationsRefused);
+    const before = Date.now();
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(row).toMatchObject({
+      kind: "post",
+      name: "Salt maps of the coast road",
+      state: "failed",
+      retry: { kind: "staged", writeIds: IDS },
+    });
+    expect(row!.pressedAt).toBeGreaterThanOrEqual(before);
+    // The whole press's expectation, so the Retry is checked as the press was.
+    const { expectation } = row!.retry as { expectation: { writes: unknown[] } };
+    expect(expectation.writes).toHaveLength(4);
+    expect(postRestHref(row!)).toContain(row!.id);
+    expect(readPostRest(row!)).toMatchObject({
+      node: "post-1",
+      landed: { tags: [true], references: [false, false] },
+      state: { step: "seal", title: "Salt maps of the coast road", attempt: { node: "post-1", writes: IDS } },
+    });
+
+    expect(drafts.held()).toBeNull();
+    // Kept aside for the post's own expiry, by its own write alone.
+    expect((await seals().list()).map(({ node, writes }) => ({ node, writes }))).toEqual([
+      { node: "post-1", writes: ["w-post"] },
+    ]);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(signer.signAgain).not.toHaveBeenCalled();
+  });
+
+  it("the header's X does what Close does, and no word back is said on the row", async () => {
+    mount((id) => (id.startsWith("w-cite") ? lost(id) : done(id)));
+    await pressSign();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state: "noWordBack" }]);
+  });
+
+  it("keeps the draft, its signing with it, where the row cannot be written", async () => {
+    const { drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const open = vi.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
+      throw new Error("no store");
+    });
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    open.mockRestore();
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+  });
+});
+
 describe("a tag taken without its post", () => {
   it("SealFaultBug.md:73 every row, the total and the ways out read as before the press", async () => {
     mount((id) => (id === "w-tag" ? done(id) : refused(id)));
     await pressSign();
-    expect(await screen.findByTestId("wizard-seal-bug")).toBeInTheDocument();
+    // SealFaultBug.md:75: the fact drops the words that nothing was signed.
+    expect(await screen.findByTestId("wizard-seal-bug")).toHaveTextContent(
+      "That's a fault on our side, not yours. Telling us helps us fix it.",
+    );
+    expect(screen.getByTestId("wizard-seal-bug")).not.toHaveTextContent("Nothing was signed");
     expect(screen.queryByText("Landed")).toBeNull();
     expect(slotOf("wizard-seal-tags")).toHaveTextContent("1 tag");
     expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("4 things, signed together");

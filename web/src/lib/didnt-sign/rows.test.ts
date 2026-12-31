@@ -275,6 +275,52 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
     }
   });
 
+  // ComposeExpired.md:13: the rest of a part-landed press is a tag's or a
+  // citation's own notice; the post is out, so no card says it did not land.
+  describe("the rest of a press that landed in part", () => {
+    const rest = (): NewDidntSignRow =>
+      row({
+        kind: "post",
+        name: "The long way home",
+        retry: { kind: "staged", writeIds: ["p", "t", "c"], expectation: EXPECTATION },
+        restActs: [null, { kind: "tag", name: '#saltmaps on "The long way home"' }, { kind: "citation", name: "Tide tables" }],
+      });
+    const swept = async (table: Record<string, WriteFate>) => {
+      await addDidntSignRow(A, rest());
+      return sweepDidntSignRows(A, fates(table).fate, T0);
+    };
+
+    it("turns into one card for each act of it that expired, and never the post's", async () => {
+      expect(await swept({ p: "taken", t: "expired", c: "expired" })).toEqual([
+        { kind: "tag", name: '#saltmaps on "The long way home"', at: T0 },
+        { kind: "citation", name: "Tide tables", at: T0 },
+      ]);
+      expect(await listDidntSignRows(A)).toEqual([]);
+    });
+
+    it("raises no card for an act that landed", async () => {
+      expect(await swept({ p: "taken", t: "taken", c: "expired" })).toEqual([{ kind: "citation", name: "Tide tables", at: T0 }]);
+    });
+
+    it("stands while any act of it may still be signed, or was not read", async () => {
+      expect(await swept({ p: "taken", t: "expired", c: "open" })).toEqual([]);
+      expect(await listDidntSignRows(A)).toHaveLength(1);
+      expect(await sweepDidntSignRows(A, fates({ p: "taken", t: "expired" }).fate, T0)).toEqual([]);
+      expect(await listDidntSignRows(A)).toHaveLength(1);
+    });
+
+    it("raises the post's card alone once the post itself expired too (ComposeExpired.md:21)", async () => {
+      expect(await swept({ p: "expired", t: "expired", c: "expired" })).toEqual([
+        { kind: "post", name: "The long way home", at: T0 },
+      ]);
+    });
+
+    it("leaves with no card once all of it is taken", async () => {
+      expect(await swept({ p: "taken", t: "taken", c: "taken" })).toEqual([]);
+      expect(await listDidntSignRows(A)).toEqual([]);
+    });
+  });
+
   it("reads a stagedWrite answer as a fate: relaying is taken, a null read is expired, no answer is unknown", () => {
     const view = (state: string) => ({
       kind: "success" as const,
