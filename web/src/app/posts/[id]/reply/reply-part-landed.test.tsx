@@ -125,7 +125,8 @@ describe("a reply's press that lands in part", () => {
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
     expect(onSigned).toHaveBeenCalledTimes(1);
     expect(onLeave).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // The reply's own surface is the one dialog: none asks over it.
+    expect(screen.getAllByRole("dialog")).toEqual([screen.getByTestId("reply-wizard")]);
     const rows = await listDidntSignRows("acct-1");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
