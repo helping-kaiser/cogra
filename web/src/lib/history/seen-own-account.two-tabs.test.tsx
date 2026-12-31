@@ -35,6 +35,10 @@ const askedAs = (request: Request) =>
 let sent: [as: string, ids: string[]][] = [];
 /** Every page of the seen-list it was asked for: as whom, and after which cursor. */
 let paged: [as: string, after: string | null][] = [];
+/** The accounts whose pages get no answer the tab can use. */
+let pagesFail = new Set<string>();
+/** What each account's pages wait for before their answers leave. */
+let pageHeld = new Map<string, Promise<void>>();
 /** What happens elsewhere while the server holds a call. */
 let whileRefreshing: () => void = () => {};
 let whileMarking: (as: string) => void = () => {};
@@ -106,10 +110,12 @@ startMswServer(
       },
     });
   }),
-  gqlLink.query("ViewHistoryIds", ({ request, variables }) => {
+  gqlLink.query("ViewHistoryIds", async ({ request, variables }) => {
     const as = askedAs(request);
     const after = (variables.after as string | null | undefined) ?? null;
     paged.push([as, after]);
+    await pageHeld.get(as);
+    if (pagesFail.has(as)) return new HttpResponse(null, { status: 503 });
     if (as === "guest") return HttpResponse.json({ data: { me: null } });
     const { entries, next } = logPage(as, after);
     return HttpResponse.json({
@@ -137,6 +143,8 @@ beforeEach(() => {
   resetSeenQueueForTests();
   sent = [];
   paged = [];
+  pagesFail = new Set();
+  pageHeld = new Map();
   whileRefreshing = () => {};
   whileMarking = () => {};
   ended = new Set();
@@ -437,5 +445,138 @@ describe("the seen record's sync, as another tab changes the account", () => {
       [A, "a-next"],
     ]);
     expect(await kept(A)).toEqual({ ids: ["a1", "a2", "a3"], watermark: "2026-12-20T12:00:00.000Z" });
+  });
+});
+
+describe("the seen record's sync, as its account becomes active again in the same page load", () => {
+  const WHOLE = { ids: ["a1", "a2", "a3"], watermark: "2026-12-20T12:00:00.000Z" };
+  const askedFor = (account: string) => paged.filter(([as]) => as === account).map(([, after]) => after);
+
+  /** The first account's sync, begun and over. */
+  async function syncedAsA(): Promise<void> {
+    renderWithProviders(<SeenRecordSync />, { store: signedInAsA() });
+    await waitFor(() => expect(askedFor(A)).not.toEqual([]));
+    await settle();
+  }
+
+  async function becomesActive(account: string): Promise<void> {
+    switchInAnotherTab(account);
+    await settle();
+  }
+
+  it("asks once more where the sync had failed, at every return until one ends well", async () => {
+    pagesFail.add(A);
+    await syncedAsA();
+    expect(askedFor(A)).toEqual([null]);
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null]);
+    await becomesActive(B);
+    pagesFail.clear();
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null, null, "a-next"]);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
+    // It has ended well now: no more of it in this page load.
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, null, null, "a-next"]);
+    expect(askedFor(B)).toEqual([null]);
+  });
+
+  it("finishes the list a change of accounts cut short", async () => {
+    const add = seenRecord.add.bind(seenRecord);
+    vi.spyOn(seenRecord, "add").mockImplementationOnce(async (account, ids) => {
+      await add(account, ids);
+      switchInAnotherTab(B);
+    });
+    await syncedAsA();
+    expect(askedFor(A)).toEqual([null]);
+    await becomesActive(A);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
+  });
+
+  /** Holds the answers to `account`'s pages back, until the call it hands out. */
+  function holdPages(account: string): () => void {
+    let release = () => {};
+    pageHeld.set(
+      account,
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    return () => release();
+  }
+
+  /** `account` becomes active while a page is out: its token has come, and what it asks has left. */
+  async function becomesActiveMeanwhile(account: string): Promise<void> {
+    const before = refreshed.length;
+    switchInAnotherTab(account);
+    await waitFor(() => expect(refreshed.slice(before)).toEqual([account]));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  // Apollo joins a query to an equal one still in flight, so a sync can be
+  // handed the answer another account's question got.
+  it("files nothing the second account's page brings, asked again while that page is out", async () => {
+    pagesFail.add(A);
+    await syncedAsA();
+    pagesFail.clear();
+    const release = holdPages(B);
+    await becomesActiveMeanwhile(B);
+    expect(askedFor(B)).toEqual([null]);
+    await becomesActiveMeanwhile(A);
+    // It joined: no question of its own was sent.
+    expect(askedFor(A)).toEqual([null]);
+    switchInAnotherTab(B);
+    release();
+    await settle();
+    expect(await kept(A)).toEqual({ ids: [], watermark: null });
+    await waitFor(async () => expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" }));
+    await becomesActive(A);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
+  });
+
+  it("files nothing the first account's page brings under the second, active while that page was out", async () => {
+    const release = holdPages(A);
+    renderWithProviders(<SeenRecordSync />, { store: signedInAsA() });
+    await waitFor(() => expect(askedFor(A)).toEqual([null]));
+    await becomesActiveMeanwhile(B);
+    expect(askedFor(B)).toEqual([]);
+    switchInAnotherTab(A);
+    release();
+    await settle();
+    expect(await kept(B)).toEqual({ ids: [], watermark: null });
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
+    await becomesActive(B);
+    await waitFor(async () => expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" }));
+  });
+
+  // A control: a sync that ended well is the page load's one.
+  it("asks nothing more where the sync had ended well", async () => {
+    await syncedAsA();
+    await becomesActive(B);
+    await becomesActive(A);
+    expect(askedFor(A)).toEqual([null, "a-next"]);
+    expect(askedFor(B)).toEqual([null]);
+  });
+
+  // A control: neither the clock nor anything short of a change asks again.
+  it("asks nothing more while the account simply stays active after a failure", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    try {
+      pagesFail.add(A);
+      await syncedAsA();
+      expect(askedFor(A)).toEqual([null]);
+      // Another tab rotates the same account's session, and the reader comes back.
+      switchInAnotherTab(A);
+      setsPageVisibility("hidden");
+      setsPageVisibility("visible");
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await settle();
+      expect(askedFor(A)).toEqual([null]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

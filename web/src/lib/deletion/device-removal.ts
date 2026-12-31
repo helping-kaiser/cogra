@@ -18,6 +18,7 @@ import { removeDraftCustody } from "@/lib/compose/draft-custody";
 import { forgetExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import { forgetDidntSignRows } from "@/lib/didnt-sign/rows";
 import { createIdentityStore } from "@/lib/identity/store";
+import { forgetApprovalMarks } from "@/lib/signing/approval-marks";
 import { forgetKeptPicks, refreshKeptPicks } from "@/lib/stance/kept-picks";
 
 /**
@@ -48,6 +49,8 @@ export async function removalFor(account: string): Promise<(() => Promise<void>)
       () => forgetKeptPicks(account),
       () => forgetDidntSignRows(account),
       () => forgetExpiredCards(account),
+      // The approval marks name no account: all of them go, their start word first.
+      async () => forgetApprovalMarks(),
     ];
     for (const step of steps) {
       try {

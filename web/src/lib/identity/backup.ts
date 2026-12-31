@@ -15,7 +15,7 @@
 import type { ApolloClient } from "@apollo/client";
 
 import { createKeyBackupChallenge, fetchKeyBackup, uploadKeyBackup } from "@/lib/api/auth-api";
-import type { UserError } from "@/lib/api/outcome";
+import { failed, type Outcome, type UserError } from "@/lib/api/outcome";
 import { ActorKey } from "@/lib/crypto/actor-key";
 import { equalBytes, fromBase64, toBase64 } from "@/lib/crypto/bytes";
 import {
@@ -26,9 +26,11 @@ import {
   sealKeyBackup,
   signUpload,
 } from "@/lib/crypto/key-backup";
+import { accountOf } from "@/lib/session/access-expiry";
 import type { AuthGuard } from "@/lib/session/guard";
+import { tokenStore } from "@/lib/session/token-store";
 import { secretsFromSeed, type ExportedSecret } from "./key-export";
-import type { IdentityStore } from "./store";
+import { createIdentityStore, type IdentityStore } from "./store";
 
 /** How opening the stored blob under the current code can fail. */
 type OpenFailure =
@@ -130,26 +132,53 @@ export function createBackupManager(deps: {
     return { kind: "prepared", backup: { code: code.display(), upload: () => upload(blob, sealedKey) } };
   }
 
+  /**
+   * Sends one of an upload's requests, the guard's replay included, unless the
+   * session or the token in hand is another account's by then. Asked once the
+   * session is settled, since the refresh that can cost is long enough to
+   * change accounts in. Not `guardAs`: that also refuses where nobody is named
+   * or no token could be had, and there the server answers, as it always did.
+   */
+  function sentAs<T>(account: string, send: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+    return guard.run(async () => {
+      await guard.prime();
+      const token = tokenStore.accessToken();
+      const named = [tokenStore.activeAccountId(), token === null ? null : accountOf(token)];
+      if (named.some((other) => other !== null && other !== account)) {
+        return failed(new Error("the upload is another account's"));
+      }
+      return send();
+    });
+  }
+
   // EVERY FAULT IS AN ANSWER HERE, never a throw: the caller is the code
   // screen, and a throw would leave its press hanging with the code still the
   // only copy. A fault changes nothing local, so the press can simply repeat.
+  //
+  // THE UPLOAD IS ONE ACCOUNT'S, fixed as it starts: another tab can make a
+  // second account active while it is out. The store says whose slot it stands
+  // on, and from there on that slot is taken by name; it holding the sealed key
+  // is what proves the account.
   async function upload(blob: Uint8Array, sealedKey: Uint8Array): Promise<UploadResult> {
+    let own: IdentityStore;
     try {
-      const key = await custodyKey();
-      if (key.kind !== "key") return { kind: "failed", cause: key.kind === "failed" ? key.cause : key.kind };
+      const { account } = await store.keyMaterial();
+      own = createIdentityStore({ activeAccountId: () => account });
+      const key = await own.actorKey();
+      if (key === null) return { kind: "failed", cause: new Error("no actor key on this device") };
       // Custody may have moved while the code was on screen (another tab's
       // ceremony or restore): a blob of a key this account no longer holds
       // would be a backup of nothing.
-      if (!equalBytes(sealedKey, key.key.publicKeyBytes())) {
+      if (!equalBytes(sealedKey, key.publicKeyBytes())) {
         return { kind: "failed", cause: new Error("this browser's key changed while the code was shown") };
       }
       // The proof of actor possession the server demands: a session alone
       // must not be able to overwrite the blob (auth.md "Key recovery").
-      const challenge = await guard.run(() => createKeyBackupChallenge(client));
+      const challenge = await sentAs(account, () => createKeyBackupChallenge(client));
       if (challenge.kind === "refused") return { kind: "refused", errors: challenge.errors };
       if (challenge.kind === "failed") return { kind: "failed", cause: challenge.cause };
-      const signature = await signUpload(key.key, fromBase64(challenge.value), blob);
-      const uploaded = await guard.run(() =>
+      const signature = await signUpload(key, fromBase64(challenge.value), blob);
+      const uploaded = await sentAs(account, () =>
         uploadKeyBackup(client, toBase64(blob), challenge.value, toBase64(signature)),
       );
       if (uploaded.kind === "refused") return { kind: "refused", errors: uploaded.errors };
@@ -161,8 +190,8 @@ export function createBackupManager(deps: {
     // so the wipes are best-effort: a retained seed is a far smaller harm than
     // an answer that never reaches the screen (web.md "Key custody").
     try {
-      await store.clearPendingBackupBlob();
-      await store.clearActorSeed();
+      await own.clearPendingBackupBlob();
+      await own.clearActorSeed();
     } catch {
       // Deliberately swallowed — the upload landed; nothing the reader could do.
     }

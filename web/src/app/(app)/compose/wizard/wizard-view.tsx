@@ -12,7 +12,7 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
@@ -47,6 +47,7 @@ import { holdAccount } from "@/lib/profile/account-hold";
 import { pressAs, useActSurface, type ActPress } from "@/lib/session/act-surface";
 import { guardAs } from "@/lib/session/as-owner";
 import { useTokenStore } from "@/lib/session/provider";
+import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { NoTokenToAskWith, PUBLIC_READ } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -90,6 +91,7 @@ import { fateOf, sealedDraftStore, type SealedDraftStore } from "@/lib/compose/s
 import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
+import { publishedHref, useTakenElsewhere, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import { runUpload, runVideoUpload } from "@/lib/compose/uploads";
 import { findPublishedMatch, publishedOn, type PublishedMatch } from "@/lib/compose/published-match";
 import { useObjectUrl, usePreviewUrls, useRevokeOnChange } from "@/lib/compose/previews";
@@ -154,15 +156,25 @@ const RESUME = "resume";
 /** The signing one press has under way, as it stands now: null before one is prepared, or once one is retired. */
 type Begun = { attempt: SigningAttempt | null };
 
+/** The composer's own press, which also knows whether the tab is still its presser's to move. */
+type OwnPress = ActPress & { ownTab(): boolean };
+
 export function ComposeWizard({
   store = identityStore,
   drafts = composeDraftStore,
   seals = sealedDraftStore,
+  takenElsewhere,
 }: {
   /** Test injection. */
   store?: IdentityStore;
   drafts?: ComposeDraftStore;
   seals?: SealedDraftStore;
+  /**
+   * Where a post taken while its account is away waits: with the page the
+   * wizard stands in, which outlives it (`compose-route.tsx`). Without one it
+   * waits in the wizard itself.
+   */
+  takenElsewhere?: TakenElsewhere;
 }) {
   const client = useApolloClient();
   const router = useRouter();
@@ -175,6 +187,20 @@ export function ComposeWizard({
    * once, so nothing written here follows another tab's change of account.
    */
   const [account] = useState(() => tokens.activeAccountId());
+  const ownTaken = useTakenElsewhere((node) => {
+    router.push(publishedHref(node));
+    return undefined;
+  });
+  const elsewhere = takenElsewhere ?? ownTaken;
+  /** The account the tab's pages stand for; null once the composer is gone, which can no longer ask the tab. */
+  const opener = useTabOpener();
+  const opened = useRef<{ readonly owner: string | null } | null>(null);
+  useEffect(() => {
+    opened.current = { owner: opener };
+    return () => {
+      opened.current = null;
+    };
+  }, [opener]);
   /**
    * For what the composer asks with no press behind it: sent as its account or
    * not at all, and what is not sent reads as a request without an answer.
@@ -258,6 +284,16 @@ export function ComposeWizard({
   const [held, setHeld] = useState(false);
   // A press waiting on the key read has not answered either (ComposeSeal.md:3).
   const signing = busy || held || awaitingKey;
+  /** Whether a press waits, for the uploads or the key: let go at once, so a release already due finds none. */
+  const pressWaits = useRef(false);
+  /** Whether that wait is the uploads', as the seal last showed it. */
+  const heldForUploads = useRef(false);
+  /** Lets a waiting press go, saying nothing; one already signing is not touched. */
+  const letGo = useCallback(() => {
+    pressWaits.current = false;
+    setHeld(false);
+    setAwaitingKey(false);
+  }, []);
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal.
@@ -471,6 +507,10 @@ export function ComposeWizard({
         ...(file === clip && read !== null ? { clipRatio: read.ratio } : {}),
       })),
     });
+    // Files whose check ends under a waiting press are signed with it only while
+    // it is held for uploads, which is what the seal then says. Any other press
+    // goes: what it ordered goes out whole or not at all.
+    if (!heldForUploads.current) letGo();
   };
 
   // The staged citation's label, which the finder's own lookup answers —
@@ -847,6 +887,16 @@ export function ComposeWizard({
 
   // ---- signing -------------------------------------------------------------
 
+  /**
+   * A taken post's page opens. Under another account, or none, or in a tab no
+   * longer the presser's, nothing moves and nothing is said, and it opens once
+   * its own is back in the composer's page (SignOutConfirm.md:41).
+   */
+  const openTaken = (press: OwnPress, node: string) => {
+    if (press.ownTab()) router.push(publishedHref(node));
+    else if (press.by !== null) elsewhere.keep(press.by, node);
+  };
+
   // Signs nothing: the seal reads what it reads of any step without an answer.
   const unsigned = () => {
     setBusy(false);
@@ -857,10 +907,12 @@ export function ComposeWizard({
     if (keyOnDevice !== true) {
       // A held press ends here too, or the header stays locked behind it. With
       // the key read still out, `awaitingKey` holds the seal until it answers.
+      pressWaits.current = keyOnDevice === null;
       setHeld(false);
       setAwaitingKey(keyOnDevice === null);
       return;
     }
+    pressWaits.current = false;
     setBusy(true);
     setHeld(false);
     setFault(null);
@@ -871,9 +923,15 @@ export function ComposeWizard({
     // (SignOutConfirm.md:41, :79). Every request goes out through it, never
     // sent again as another account; the hold also knows an account that went
     // away and came back, which the press alone cannot.
-    const press = pressAs(tokens, guard, account);
+    const own = pressAs(tokens, guard, account);
     const hold = holdAccount();
-    const unmoved = () => press.mine() && hold.still();
+    const unmoved = () => own.mine() && hold.still();
+    // A composer that is gone cannot ask whose the tab is now, so any change of
+    // the account since the press counts as the tab's.
+    const press: OwnPress = {
+      ...own,
+      ownTab: () => (opened.current === null ? unmoved() : opened.current.owner === own.by && own.mine()),
+    };
     // `state` is this press's render and never shows an attempt begun since.
     const begun: Begun = { attempt: state.attempt };
     try {
@@ -923,7 +981,7 @@ export function ComposeWizard({
    * `unmoved`: the press's account is the active one, and was all along.
    * `begun` is kept on the attempt this press has under way.
    */
-  const signAs = async (press: ActPress, unmoved: () => boolean, begun: Begun) => {
+  const signAs = async (press: OwnPress, unmoved: () => boolean, begun: Begun) => {
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -984,7 +1042,7 @@ export function ComposeWizard({
         const kept = { ...state, attempt: null };
         setState(kept);
         await drafts.save(kept, account).catch(() => {});
-        if (press.mine()) router.push(`/posts/${attempt.node}?published=1`);
+        openTaken(press, attempt.node);
         return;
       }
       if (asked.kind === "signed") {
@@ -1045,7 +1103,7 @@ export function ComposeWizard({
    * own page opens. `landed` says the whole batch has already landed, so no
    * fate is left open and no copy is needed.
    */
-  const taken = async (press: ActPress, node: string, writes: readonly string[], landedAlready: boolean) => {
+  const taken = async (press: OwnPress, node: string, writes: readonly string[], landedAlready: boolean) => {
     // The draft has become a post, so it stops being a draft. The latch goes
     // up BEFORE the clear, so a save the reader's last keystroke armed cannot
     // slip in behind it.
@@ -1055,7 +1113,7 @@ export function ComposeWizard({
     // own place, carrying its attempt, so a press there asks this signing again.
     if (!press.still()) {
       drafts.abandonPendingSaves();
-      router.push(`/posts/${node}?published=1`);
+      openTaken(press, node);
       return;
     }
     // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
@@ -1074,7 +1132,7 @@ export function ComposeWizard({
         // offered while its post settles is the lesser fault next to one
         // the expiry would find gone.
         await drafts.save({ ...state, attempt: null }, account).catch(() => {});
-        if (press.mine()) router.push(`/posts/${node}?published=1`);
+        openTaken(press, node);
         return;
       }
     }
@@ -1087,10 +1145,10 @@ export function ComposeWizard({
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that. Never over
     // another account's page.
-    if (press.mine()) router.push(`/posts/${node}?published=1`);
+    openTaken(press, node);
   };
 
-  const finish = async (press: ActPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
+  const finish = async (press: OwnPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
     setBusy(false);
 
     if (results.every((result) => result.kind === "done")) {
@@ -1132,6 +1190,8 @@ export function ComposeWizard({
   // The arrow: ONE STAGE BACK, never out of the flow (jakob, round 4). From the
   // first stage there is no stage to step to, so that one lands on the feed.
   const leave = () => {
+    // A post taken meanwhile opens in place of the stage, as the reply's does.
+    if (elsewhere.give()) return;
     const previous = state.step;
     // A going stage back clears a refusal reading: the seal shows its plain
     // commit again until the next press (SealSigning.md).
@@ -1162,6 +1222,9 @@ export function ComposeWizard({
     // the way its own arrow does.
     level: stepIndex(state) + (pickerOpen ? 1 : 0),
     onBack: () => {
+      // The browser's Back is not refused under a waiting press as the arrow is:
+      // it lets the press go, and the uploads go on (ComposeSealUploading.md).
+      letGo();
       if (pickerOpen) setPicker(null);
       else leave();
     },
@@ -1172,6 +1235,7 @@ export function ComposeWizard({
   // nothing is lost, and the draft prompt is the return surface. Without it an
   // author five stages deep was stuck backing out tap by tap.
   const leaveFlow = () => {
+    if (elsewhere.give()) return;
     keep();
     router.push(exitHref);
   };
@@ -1269,14 +1333,34 @@ export function ComposeWizard({
   // A failure drops the press during render, the state an upload's own
   // outcome leaves behind (React, "adjusting some state when a prop changes").
   if (held && failedUploads > 0) setHeld(false);
+  if (awaitingKey && failedUploads > 0) setAwaitingKey(false);
+  // Noted as the seal shows it, ahead of anything else that can arrive.
+  useLayoutEffect(() => {
+    heldForUploads.current = held && pendingUploads > 0;
+    if (!held && !awaitingKey) pressWaits.current = false;
+  }, [held, awaitingKey, pendingUploads]);
+
+  /** A press goes on: it waits for uploads that still run, goes where one failed, and signs otherwise. */
+  const proceed = () => {
+    if (pendingUploads > 0) {
+      pressWaits.current = true;
+      setHeld(true);
+    } else if (failedUploads > 0) letGo();
+    else void submit();
+  };
+  /** What a waiting press waited for is here, and the press may have been let go meanwhile. */
+  const goOn = () => {
+    if (pressWaits.current) proceed();
+  };
+
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
   // It starts as a task of its own, as the network answer it waits on is.
   useEffect(() => {
     if (!held || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(goOn, 0);
     return () => clearTimeout(release);
-    // `submit` reads the state it is handed this render; the press is the
+    // `goOn` reads the state it is handed this render; the press is the
     // trigger, and the upload counts are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held, pendingUploads, failedUploads]);
@@ -1284,26 +1368,30 @@ export function ComposeWizard({
   // NOTHING IS STAGED WHILE THE KEY IS NOT HERE (ComposeKeyAbsent.md:11): a
   // press that comes while the key read is still resolving waits for it,
   // staging nothing (`submit` sets `awaitingKey`). Once the read answers,
-  // present, the press goes on as it came; absent, the seal's key notice
-  // stands (`keyOnDevice === false`) and nothing was staged. Released as the
-  // held press is, outside the effect's own run.
+  // present, the press goes on as it came, uploads begun meanwhile included;
+  // absent, the seal's key notice stands (`keyOnDevice === false`) and nothing
+  // was staged. Released as the held press is, outside the effect's own run.
   useEffect(() => {
     if (!awaitingKey || keyOnDevice === null) return;
     const release = setTimeout(() => {
       setAwaitingKey(false);
-      if (keyOnDevice) void submit();
+      if (keyOnDevice) goOn();
     }, 0);
     return () => clearTimeout(release);
-    // `submit` reads the state it is handed this render; the answer is the trigger.
+    // `goOn` reads the state it is handed this render; the answer is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingKey, keyOnDevice]);
 
   const sign = () => {
+    // A post already taken opens in the press's place; there is nothing left to sign.
+    if (elsewhere.waits) {
+      elsewhere.give();
+      return;
+    }
     if (signing) return;
     licenseStands.current = true;
     setFault(null);
-    if (uploadsPending(state) > 0) setHeld(true);
-    else void submit();
+    proceed();
   };
 
   if (!loaded) {
@@ -1484,9 +1572,14 @@ export function ComposeWizard({
           // The face joins as its own bytes, as a picked picture does
           // (`holdBytes`): its upload, and every Retry of it, reads those.
           // A handle that reads nothing even now goes on as it is, and its
-          // upload says so with Retry.
+          // upload says so with Retry. Read out after its clip left the draft, it
+          // is nobody's cover, and kept it would be waited for without end.
           onPickPicture={(file) =>
-            void holdBytes(file).then((held) => chooseCover(held ?? file, COVER_FROM_PICTURE))
+            void holdBytes(file).then((held) => {
+              if (latest.current.assets.some((asset) => asset.id === video?.id)) {
+                chooseCover(held ?? file, COVER_FROM_PICTURE);
+              }
+            })
           }
           onNext={() => dispatch({ type: "advance" })}
         />
@@ -1610,7 +1703,7 @@ export function ComposeWizard({
           // past 200ms its slot reads the commit's own in-flight label.
           onRetry={() => {
             setFault(null);
-            void submit();
+            proceed();
           }}
           // The failed upload's Retry re-runs the gate; nothing signs until
           // the commit is pressed again.

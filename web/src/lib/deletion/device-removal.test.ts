@@ -170,6 +170,48 @@ describe("DeleteAccount.md:37, the switch off", () => {
   });
 });
 
+// The approval marks name no account (signing/approval-marks.ts): the switch
+// takes them all, and their word with them.
+describe("the approval marks and their start word", () => {
+  let kept: Map<string, string>;
+  beforeEach(() => {
+    kept = new Map([
+      ["cogra.approvalWord", "a word"],
+      ["cogra.approvalStarted.w1", String(Date.now())],
+      ["cogra.approvalStarted.w2", String(Date.now())],
+      ["cogra.theme", "dark"],
+    ]);
+    vi.stubGlobal("localStorage", {
+      get length() {
+        return kept.size;
+      },
+      key: (index: number) => [...kept.keys()][index] ?? null,
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("go with the switch on", async () => {
+    await plantDeviceThings(A, { forget: true });
+    expect(await leave(A)).toBe(true);
+    expect([...kept.keys()]).toEqual(["cogra.theme"]);
+  });
+
+  it("stay with the switch off", async () => {
+    await plantDeviceThings(A, { forget: false });
+    expect(await leave(A)).toBe(false);
+    expect(kept.size).toBe(4);
+  });
+
+  it("stay where it was turned off while the session ended", async () => {
+    await plantDeviceThings(A, { forget: true });
+    await leave(A, () => plantDeviceThings(A, { forget: false }));
+    expect(kept.size).toBe(4);
+  });
+});
+
 describe("a session ended elsewhere (auth.md \"Sign-out\")", () => {
   it.each(STATES)("still keeps a don't-remember account's things: %s", async (_name, { backed, held }) => {
     await plantDeviceThings(A, { forget: true, backed });

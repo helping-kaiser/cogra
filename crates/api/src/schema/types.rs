@@ -519,7 +519,8 @@ pub enum ErrorCode {
     /// or the signing rate limit. One code today; a rate-limit refusal and
     /// a budget refusal are two things (open-questions.md Q58).
     WriteRuleFailed,
-    /// The staged write was garbage-collected unlanded.
+    /// The staged write was garbage-collected unlanded, or its author
+    /// withdrew it.
     StagedWriteExpired,
     /// A submitted signature does not verify the record.
     SignatureInvalid,
@@ -848,7 +849,8 @@ pub enum StagedWriteState {
     Landed,
     /// Garbage-collected without landing: its approval never reached the
     /// host, the host refused it, or a dependency it declares can never
-    /// land — nothing existed on the graph.
+    /// land — nothing existed on the graph. A write its author withdrew
+    /// reads so too, with `withdrawnAt` set.
     Expired,
 }
 
@@ -1278,6 +1280,12 @@ impl StagedWriteType {
     /// earlier states.
     async fn verified_act(&self) -> Option<String> {
         self.0.sealed_act().map(|act| B64.encode(act.encode()))
+    }
+
+    /// When its author withdrew the write (`withdrawActs`); the write reads
+    /// EXPIRED. Null for one that is live or ended any other way.
+    async fn withdrawn_at(&self) -> Option<DateTime<Utc>> {
+        self.0.withdrawn_at
     }
 
     /// The accepted record once LANDED; null before.

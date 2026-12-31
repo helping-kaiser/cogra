@@ -17,9 +17,15 @@ type Session = { account: string | null; token: string | null };
 function press(by: string | null, session: Session, ...settlings: ((session: Session) => void)[]) {
   const prime = vi.fn(async () => settlings.shift()?.(session));
   const guard = { run: <T,>(block: () => Promise<T>) => block(), prime };
-  const store = { activeAccountId: () => session.account, accessToken: () => session.token, dropEndedSession: () => {} };
+  const hearSwitch = vi.fn();
+  const store = {
+    activeAccountId: () => session.account,
+    accessToken: () => session.token,
+    dropEndedSession: () => {},
+    hearSwitch,
+  };
   const send = vi.fn(async (): Promise<Outcome<string>> => success("sent"));
-  return { prime, send, answer: () => pressAs(store, guard, by).run(send) };
+  return { prime, send, hearSwitch, answer: () => pressAs(store, guard, by).run(send) };
 }
 
 const noAnswer = () => {};
@@ -79,6 +85,16 @@ describe("a press with a token in hand", () => {
     const { send, answer } = press(FIRST, { account, token: tokenOf(SECOND) });
     expect((await answer()).kind).toBe("failed");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is not sent though the tab hears the switch with it and could then send as the presser", async () => {
+    const session: Session = { account: FIRST, token: tokenOf(SECOND) };
+    const { send, prime, hearSwitch, answer } = press(FIRST, session);
+    hearSwitch.mockImplementation(() => answersAs(FIRST)(session));
+    expect((await answer()).kind).toBe("failed");
+    expect(hearSwitch).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(prime).toHaveBeenCalledTimes(1);
   });
 });
 

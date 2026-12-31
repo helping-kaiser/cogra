@@ -171,6 +171,7 @@ pub const CLASSES: &[(Root, &str, AttemptClass)] = {
         (Mutation, "uploadKeyBackup", Write),
         (Mutation, "uploadMedia", Write),
         (Mutation, "verifyEmail", Check),
+        (Mutation, "withdrawActs", Write),
     ]
 };
 
@@ -178,9 +179,13 @@ pub const CLASSES: &[(Root, &str, AttemptClass)] = {
 /// the operation, its input argument's list field. Each entry of these
 /// lists is its own call to Layer 1 (a seal, an approval) or its own
 /// admission, so a call carrying a thousand entries asks the server for a
-/// thousand units of work, which a unit per call would price as one. Every
-/// other list an operation takes is served by one batched statement and
-/// priced by the query complexity budget, so those are one unit per call.
+/// thousand units of work, which a unit per call would price as one.
+///
+/// `withdrawActs` is one unit per call: its list is held to the longest
+/// batch and taken in one transaction, with no call to Layer 1, though it
+/// reads each withdrawn write back on its own. Every other list an
+/// operation takes is served by one batched statement and priced by the
+/// query complexity budget, so those are one unit per call too.
 pub const PER_ENTRY: &[(&str, &str)] = &[
     ("approveActs", "approvals"),
     ("approveApplicants", "approvals"),

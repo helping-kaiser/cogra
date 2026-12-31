@@ -12,7 +12,14 @@ import type { SeenEntry, SeenPage } from "@/lib/api/history-api";
 import { derive, type DeviceCuts, type HeldAnswer } from "@/lib/feed/derive";
 import { SeenQueue } from "./seen-queue";
 import { SeenRecord } from "./seen-record";
-import { claimSync, forgetSeen, resetSeenSyncForTests, syncSeenRecord, type FetchSeenPage } from "./seen-sync";
+import {
+  claimSync,
+  forgetSeen,
+  resetSeenSyncForTests,
+  runClaimedSync,
+  syncSeenRecord,
+  type FetchSeenPage,
+} from "./seen-sync";
 
 const ACCOUNT_A = "11111111-1111-4111-8111-111111111111";
 const ACCOUNT_B = "22222222-2222-4222-8222-222222222222";
@@ -237,6 +244,82 @@ describe("the seen record's sync", () => {
     expect(claimSync(ACCOUNT_A)).toBe(true);
     expect(claimSync(ACCOUNT_A)).toBe(false);
     expect(claimSync(ACCOUNT_B)).toBe(true);
+  });
+
+  it("a sync keeps its claim only where it ended well", async () => {
+    const seen = record();
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    await runClaimedSync(seen, ACCOUNT_A, async () => failed(new Error("offline")));
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    const thrown = runClaimedSync(seen, ACCOUNT_A, () => Promise.reject(new Error("thrown")));
+    await expect(thrown).rejects.toThrow("thrown");
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    await runClaimedSync(seen, ACCOUNT_A, viewLog(seenAt("p1")).fetchPage);
+    expect(claimSync(ACCOUNT_A)).toBe(false);
+  });
+
+  it("a sync that fails late gives back no claim but its own", async () => {
+    const seen = record();
+    let failNow = () => {};
+    const held = new Promise<void>((resolve) => {
+      failNow = resolve;
+    });
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    const late = runClaimedSync(seen, ACCOUNT_A, async () => {
+      await held;
+      return failed(new Error("offline"));
+    });
+    // Signed out and forgotten under it, then signed in and synced again.
+    await forgetSeen(seen, ACCOUNT_A);
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    await runClaimedSync(seen, ACCOUNT_A, viewLog(seenAt("p1")).fetchPage);
+    failNow();
+    expect((await late).kind).toBe("failed");
+    expect(claimSync(ACCOUNT_A)).toBe(false);
+  });
+
+  it("a sync forgotten while its page is out writes nothing of it", async () => {
+    const seen = record();
+    await seen.use(ACCOUNT_A);
+    let answerNow = () => {};
+    const held = new Promise<void>((resolve) => {
+      answerNow = resolve;
+    });
+    const log = viewLog(seenAt("p1"));
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    const late = runClaimedSync(seen, ACCOUNT_A, async (after) => {
+      await held;
+      return log.fetchPage(after);
+    });
+    await forgetSeen(seen, ACCOUNT_A);
+    answerNow();
+    expect((await late).kind).toBe("failed");
+    const restarted = record();
+    await restarted.use(ACCOUNT_A);
+    expect(restarted.size).toBe(0);
+    expect(seen.size).toBe(0);
+    expect(await restarted.watermark(ACCOUNT_A)).toBeNull();
+  });
+
+  it.each([
+    ["the list's last page", 2],
+    ["a page with more to come", 1],
+  ])("a sync forgotten while it writes %s leaves no watermark and asks no further", async (_, size) => {
+    const seen = record();
+    await seen.use(ACCOUNT_A);
+    const add = seen.add.bind(seen);
+    seen.add = async (account, ids) => {
+      await add(account, ids);
+      await forgetSeen(seen, ACCOUNT_A);
+    };
+    const log = viewLog(seenAt("p2", "p1"), size);
+    expect(claimSync(ACCOUNT_A)).toBe(true);
+    expect((await runClaimedSync(seen, ACCOUNT_A, log.fetchPage)).kind).toBe("failed");
+    expect(log.reads).toEqual([null]);
+    const restarted = record();
+    await restarted.use(ACCOUNT_A);
+    expect(restarted.size).toBe(0);
+    expect(await restarted.watermark(ACCOUNT_A)).toBeNull();
   });
 
   it("a_thing_seen_on_one_device_is_cut_on_the_other_after_its_next_open", async () => {

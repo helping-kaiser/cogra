@@ -200,8 +200,10 @@ export function ReplyWizard({
   const [awaitingKey, setAwaitingKey] = useState(false);
   /** The hold of a press that waits, for the last upload or for the key's read. */
   const waiting = useRef<AccountHold | null>(null);
-  /** What that press confirmed, once it waited for the key's read; null before (`confirmedOf`). */
-  const confirmed = useRef<string | null>(null);
+  /** The reply as it stood at that press, which is what it confirmed (`confirmedOf`). */
+  const [confirmed, setConfirmed] = useState<ReplyState | null>(null);
+  /** Whether the press waits for uploads right now, for a pick that ends outside a render. */
+  const heldForUploads = useRef(false);
   const releaseWaiting = useCallback(() => {
     waiting.current?.release();
     waiting.current = null;
@@ -258,7 +260,8 @@ export function ReplyWizard({
   // moment the last one lands (ReplySealUploading.md:9-15); the commit is
   // inert from the press either way, and both clocks count from it.
   const [held, setHeld] = useState(false);
-  const signing = busy || held;
+  // A press waiting on the key read has not answered either (SealSigning.md).
+  const signing = busy || held || awaitingKey;
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal (`SealFault`).
@@ -542,8 +545,11 @@ export function ReplyWizard({
 
   /** Counts the covers chosen, so a picture read after a later choice is dropped. */
   const coverChoice = useRef(0);
+  /** The clip whose chosen cover picture is still being read, before it joins. */
+  const [coverReadFor, setCoverReadFor] = useState<string | null>(null);
   const chooseCover = (file: Blob, frame: number) => {
     coverChoice.current += 1;
+    setCoverReadFor(null);
     if (video === undefined) return;
     // A new face is a new upload: the old one may already be on the server, and
     // it is attached to nothing, so the sweeper takes it. The clip goes up
@@ -563,6 +569,7 @@ export function ReplyWizard({
   };
   const pickCover = async (file: File) => {
     const mine = (coverChoice.current += 1);
+    setCoverReadFor(video?.id ?? null);
     const held = await holdBytes(file);
     if (coverChoice.current === mine) chooseCover(held ?? file, COVER_FROM_PICTURE);
   };
@@ -625,6 +632,9 @@ export function ReplyWizard({
   // one more: a Back press on the composer reaches the thread through the
   // arrow's own leave — asking first when something is written — rather
   // than taking the reader off the page the thread is on.
+  // IT ALSO LETS A WAITING PRESS GO, which the arrow does not
+  // (ReplySealUploading.md, jakob 2026-12-30): only a pop the reader made is
+  // answered here. A request already out waits no longer, and goes on.
   // A picker belongs to the seal that opened it; a step back leaves it unshown.
   const pickerOpen = picking !== null && state.step === "seal";
   useStageHistory({
@@ -633,6 +643,7 @@ export function ReplyWizard({
     // the way its own arrow does (the post wizard's rule).
     level: stepIndex(state) + 1 + (pickerOpen ? 1 : 0),
     onBack: () => {
+      letGo();
       if (pickerOpen) setPicking(null);
       else stepBack();
     },
@@ -640,6 +651,7 @@ export function ReplyWizard({
   });
 
   const pick = async (files: readonly File[]) => {
+    const before = waiting.current;
     const outcome = await screenPick(
       files,
       { hasVideo: isVideoReply(state), count: state.media.length },
@@ -649,14 +661,21 @@ export function ReplyWizard({
       setRefusals((current) => [...current, ...outcome.refusals]);
     }
     if (outcome.accepted.length === 0) return;
-    dispatch({
+    const joins: ReplyAction = {
       type: "pick",
       assets: outcome.accepted.map((file) => ({
         id: crypto.randomUUID(),
         file,
         kind: outcome.kind,
       })),
-    });
+    };
+    dispatch(joins);
+    // Picked before the press, it is part of what a press held for uploads
+    // confirmed: the seal said that uploads were running. Any other press was
+    // made, or waits by now, where no upload showed, and goes.
+    if (heldForUploads.current && waiting.current !== before) {
+      setConfirmed((current) => (current === null ? null : replyReducer(current, joins)));
+    }
   };
 
   const retry = (id: string) => {
@@ -671,7 +690,13 @@ export function ReplyWizard({
 
   // ---- signing -------------------------------------------------------------
 
-  const uploads = sealUploads(state);
+  const joined = sealUploads(state);
+  // A COVER STILL BEING READ HAS NOT LANDED: the clip counts as one thing, its
+  // face included, so a press waits for the read and then for the upload.
+  const uploads =
+    joined.failed === 0 && video !== undefined && coverReadFor === video.id
+      ? { ...joined, pending: 1, done: 0 }
+      : joined;
 
   /**
    * A press begins; null where another account is active, and nothing happens.
@@ -690,13 +715,14 @@ export function ReplyWizard({
     return null;
   };
 
+  /** Keeps `hold`'s press waiting; the first time is the press itself, and what stands then is what it confirmed. */
   const keepWaiting = (hold: AccountHold) => {
-    if (waiting.current !== hold) {
-      waiting.current?.release();
-      confirmed.current = null;
-    }
+    if (waiting.current === hold) return;
+    waiting.current?.release();
     waiting.current = hold;
+    setConfirmed(state);
   };
+  const asConfirmed = confirmed !== null && confirmedOf(confirmed) === confirmedOf(state);
 
   /** A press goes on: held while the reply's bytes still move, signed once they have landed. */
   const proceed = (hold: AccountHold) => {
@@ -710,7 +736,6 @@ export function ReplyWizard({
   const submit = async (hold: AccountHold) => {
     if (keyOnDevice === null) {
       keepWaiting(hold);
-      confirmed.current ??= confirmedOf(state);
       setAwaitingKey(true);
       return;
     }
@@ -730,12 +755,11 @@ export function ReplyWizard({
 
   /**
    * The waiting press goes on, unless its account changed meanwhile, back again
-   * included, or the reply is no longer the one it confirmed as it came to wait
-   * for the key's read: the composer stays open through that wait.
+   * included, or the reply is no longer the one it confirmed: the seal's own way
+   * back keeps a held press, and leads to where the words can be changed.
    */
   const goOn = () => {
     const hold = waiting.current;
-    const asConfirmed = confirmed.current === null || confirmed.current === confirmedOf(state);
     if (hold?.still() === true && asConfirmed) proceed(hold);
     else letGo();
   };
@@ -936,10 +960,16 @@ export function ReplyWizard({
   // (ReplySealUploading.md:15-17). The drop happens during render, the state
   // an upload's own outcome leaves behind (React, "adjusting some state when
   // a prop changes"). So does one still waiting for the key's read.
-  if (uploads.failed > 0) {
+  // A REPLY THAT IS NO LONGER THE ONE CONFIRMED DROPS ITS PRESS THE SAME WAY,
+  // at the change itself: the seal never reads as signing for a press that can
+  // no longer sign. A request already out waits for neither and is not touched.
+  if (uploads.failed > 0 || !asConfirmed) {
     if (held) setHeld(false);
     if (awaitingKey) setAwaitingKey(false);
   }
+  useEffect(() => {
+    heldForUploads.current = held && !awaitingKey && uploads.pending > 0;
+  }, [held, awaitingKey, uploads.pending]);
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
   // Released only as the account that pressed (`goOn`).
@@ -1029,6 +1059,10 @@ export function ReplyWizard({
   // and keep their face, because leaving mid-sign would orphan the outcome
   // (ReplySealUploading.md:11, SealSigning.md).
   const locked = state.step === "seal" && swapped;
+  // While a press waits for the key's read no step leads back from the press
+  // itself, as on the post's seal. One held for the uploads alone keeps its
+  // ways back until the swap (ReplySealUploading.md:29).
+  const keptForKey = state.step === "seal" && awaitingKey;
 
   // ---- the frame -----------------------------------------------------------
 
@@ -1087,7 +1121,7 @@ export function ReplyWizard({
             // silently, which is the exact thing the confirm exists to prevent, so
             // it is reported rather than quietly patched.
             onBack={() => {
-              if (!locked) stepBack();
+              if (!locked && !keptForKey) stepBack();
             }}
             onLeave={() => {
               if (!locked) leave();
@@ -1191,7 +1225,9 @@ export function ReplyWizard({
               onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtReply)}
               onNotNow={() => setFault(null)}
               onReport={openReport}
-              onBack={back}
+              onBack={() => {
+                if (!keptForKey) back();
+              }}
               onDiscard={leave}
               onRestoreKey={() => {
                 // THE REPLY WAITS IN MEMORY FOR THE TRIP, never on the device

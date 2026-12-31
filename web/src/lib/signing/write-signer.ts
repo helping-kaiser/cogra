@@ -24,6 +24,7 @@ import type { PreSignedProposal, Proposal } from "@/lib/crypto/handshake";
 import { decodeProposal, decodeVerifiedAct, encodePreCommitmentOf, WireError } from "@/lib/crypto/wire";
 import type { AuthGuard } from "@/lib/session/guard";
 import type { IdentityStore } from "@/lib/identity/store";
+import { MARK, replaceWord, startWordStands, takeWordAway } from "./approval-marks";
 import {
   CARRIED_LANDING_ALWAYS_READY,
   carriedDigest,
@@ -206,16 +207,6 @@ const UNSEALED: ReadonlySet<StagedWriteState> = new Set(["CARRIED", "AWAITING_PR
 const takenUp = new Set<string>();
 const approvalStarted = new Set<string>();
 
-/**
- * The mark that an approval call was started in this browser: this prefix and
- * the staged-write id, holding the time it was written. The stored material is
- * every tab's to resume, so this page's own memory is not enough, and
- * `localStorage` is the one store all tabs read without waiting. A key per
- * write, because it has no lock: two tabs rewriting one list would lose marks
- * (HTML, "Web storage").
- */
-const MARK = "cogra.approvalStarted.";
-
 /** A mark's value, `Date.now()`. Any other value marks as well, and is not ours to drop. */
 const MARK_TIME = /^\d{13}$/;
 
@@ -241,7 +232,11 @@ function browserStorage(): Storage | null {
   }
 }
 
-/** Drops the marks past their two weeks. Never throws. */
+/**
+ * Drops the marks past their two weeks, the start word changed before the first
+ * one goes: a wrong clock can make a fresh mark look old. This page keeps the
+ * word it opened with, so it claims nothing after a drop either. Never throws.
+ */
 function dropOldMarks(): void {
   try {
     const storage = browserStorage();
@@ -253,6 +248,8 @@ function dropOldMarks(): void {
       const time = storage.getItem(key);
       if (time !== null && MARK_TIME.test(time) && Date.now() - Number(time) > 2 * WEEK_MS) old.push(key);
     }
+    if (old.length === 0) return;
+    replaceWord(storage);
     for (const key of old) storage.removeItem(key);
   } catch {
     // They wait for the next page.
@@ -267,15 +264,17 @@ function startApproval(id: string): void {
     if (storage === null) markFailed = true;
     else storage.setItem(MARK + id, String(Date.now()));
   } catch {
-    // Full, or refused: the signing goes on without it.
+    // Full, or refused: the signing goes on without it, and the other tabs learn it by the word.
     markFailed = true;
+    takeWordAway();
   }
 }
 
 /**
  * Whether the marks say that no tab of this browser has started the write's
  * approval call, read from the storage now and never kept. False where they
- * cannot tell: any tab may then have resumed the stored material unseen.
+ * cannot tell: any tab may then have resumed the stored material unseen. The
+ * start word is read last (approval-marks.ts).
  */
 function noApprovalMarked(id: string): boolean {
   if (approvalStarted.has(id) || markFailed) return false;
@@ -283,7 +282,7 @@ function noApprovalMarked(id: string): boolean {
   if (age < 0 || age >= WEEK_MS) return false;
   try {
     const storage = browserStorage();
-    return storage !== null && storage.getItem(MARK + id) === null;
+    return storage !== null && storage.getItem(MARK + id) === null && startWordStands();
   } catch {
     return false;
   }

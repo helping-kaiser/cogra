@@ -21,7 +21,7 @@ use common::l1::proposal::PreCommitmentBlob;
 use common::l1::{crypto, device_lock, key_backup};
 use postgres_store::auth::RevokedReason;
 use postgres_store::freeze::{self, Freeze, FreezeKind};
-use postgres_store::staged::PreSignedParts;
+use postgres_store::staged::{PreSignedParts, WithdrawRefusal, Withdrawal};
 use postgres_store::{PgPool, auth as store, staged};
 use rand::RngCore;
 use rand::rngs::OsRng;
@@ -378,15 +378,17 @@ fn relay_error(operation: &'static str, e: RelayError, list: &str, index: usize)
         RelayError::Staged(staged::StagedError::NotFound(_) | staged::StagedError::Reaped(_)) => {
             UserError::at(ErrorCode::NotFound, "unknown staged write", path)
         }
-        RelayError::Staged(staged::StagedError::WrongState { actual, .. })
-            if actual == staged::StagedState::Expired.as_str() =>
-        {
-            UserError::at(
-                ErrorCode::StagedWriteExpired,
-                "the staged write was garbage-collected unlanded; re-prepare",
-                path,
-            )
-        }
+        RelayError::Staged(staged::StagedError::WrongState {
+            actual, withdrawn, ..
+        }) if actual == staged::StagedState::Expired.as_str() => UserError::at(
+            ErrorCode::StagedWriteExpired,
+            if withdrawn {
+                "the author withdrew the staged write"
+            } else {
+                "the staged write was garbage-collected unlanded; re-prepare"
+            },
+            path,
+        ),
         RelayError::Staged(staged::StagedError::WrongState { actual, .. }) => UserError::at(
             ErrorCode::BadInput,
             format!("staged write is {actual}"),
@@ -1791,6 +1793,51 @@ struct ApproveActsPayload {
     /// Landing stays asynchronous; observe via `stagedWrite`.
     staged_writes: Option<Vec<StagedWriteType>>,
     user_errors: Vec<UserError>,
+}
+
+#[derive(InputObject)]
+struct WithdrawActsInput {
+    staged_write_ids: Vec<Uuid>,
+}
+
+#[derive(SimpleObject)]
+struct WithdrawActsPayload {
+    /// Every named write, now EXPIRED with `withdrawnAt` set; null when
+    /// any was refused, for then none was withdrawn.
+    staged_writes: Option<Vec<StagedWriteType>>,
+    user_errors: Vec<UserError>,
+}
+
+/// The refusal of one named write, at `["stagedWriteIds", index]`.
+fn withdraw_error(refusal: WithdrawRefusal, index: usize) -> UserError {
+    let (code, message) = match refusal {
+        WithdrawRefusal::Unknown => (ErrorCode::NotFound, "unknown staged write".to_string()),
+        WithdrawRefusal::NotAStance => (
+            ErrorCode::BadInput,
+            "only an opinion, a walk-back or a vouch can be withdrawn".to_string(),
+        ),
+        WithdrawRefusal::Carried => (
+            ErrorCode::BadInput,
+            "a write carried with the application cannot be withdrawn".to_string(),
+        ),
+        WithdrawRefusal::ApprovalLeft => (
+            ErrorCode::ApprovalOutcomeUnknown,
+            "the approval was sent; the act may still land".to_string(),
+        ),
+        WithdrawRefusal::Ended(staged::StagedState::Expired) => (
+            ErrorCode::StagedWriteExpired,
+            "the staged write is already expired".to_string(),
+        ),
+        WithdrawRefusal::Ended(state) => (
+            ErrorCode::BadInput,
+            format!("staged write is {}", state.as_str()),
+        ),
+    };
+    UserError::at(
+        code,
+        message,
+        vec!["stagedWriteIds".to_string(), index.to_string()],
+    )
 }
 
 /// The mutation root.
@@ -4505,6 +4552,56 @@ impl Mutation {
                 staged_writes: None,
                 user_errors,
             })
+        }
+    }
+
+    /// Withdraws the viewer's own staged opinions, walk-backs and vouches
+    /// while no approval of them was sent: every named write, or none. A
+    /// withdrawn write reads EXPIRED with `withdrawnAt` set, stops
+    /// counting at once, and every later signature or approval of it is
+    /// refused before Layer 1 is asked. What declares it as a dependency
+    /// expires with it.
+    ///
+    /// Each write that stands in the way is refused at its place in the
+    /// list, and then nothing changed: NOT_FOUND for one that is not the
+    /// viewer's or not there; BAD_INPUT for another kind of act, one
+    /// carried with an application, or one that landed;
+    /// STAGED_WRITE_EXPIRED for one already expired or withdrawn;
+    /// APPROVAL_OUTCOME_UNKNOWN for one whose approval was sent, which may
+    /// still land: keep its material and read `stagedWrite`.
+    async fn withdraw_acts(
+        &self,
+        ctx: &Context<'_>,
+        input: WithdrawActsInput,
+    ) -> async_graphql::Result<WithdrawActsPayload> {
+        let v = viewer(ctx)?;
+        let limits = ctx.data::<RateLimitConfig>()?;
+        let ids = input.staged_write_ids;
+        let refused = |user_errors| {
+            Ok(WithdrawActsPayload {
+                staged_writes: None,
+                user_errors,
+            })
+        };
+        if let Some(refusal) = past_the_longest_batch(ids.len(), limits, "stagedWriteIds") {
+            return refused(vec![refusal]);
+        }
+        let pool = ctx.data::<PgPool>()?;
+        match relay::withdraw(pool, v.user_id, &ids).await {
+            Ok(Withdrawal::Withdrawn(writes)) => Ok(WithdrawActsPayload {
+                staged_writes: Some(writes.into_iter().map(StagedWriteType).collect()),
+                user_errors: vec![],
+            }),
+            Ok(Withdrawal::Refused(refusals)) => refused(
+                ids.iter()
+                    .enumerate()
+                    .filter_map(|(i, id)| {
+                        let (_, refusal) = refusals.iter().find(|(refused, _)| refused == id)?;
+                        Some(withdraw_error(*refusal, i))
+                    })
+                    .collect(),
+            ),
+            Err(e) => refused(vec![internal("withdrawActs", e)]),
         }
     }
 }

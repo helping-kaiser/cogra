@@ -7,7 +7,7 @@
 
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
-import { renderHook } from "@testing-library/react";
+import { act as inAct, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +20,7 @@ import { writeFromAnotherTab } from "@/test/another-tab";
 import { accountOf } from "./access-expiry";
 import { pressAs, useActPress } from "./act-surface";
 import { createGuardedClient, guardOf } from "./browser-guard";
-import { SessionProvider } from "./provider";
+import { SessionProvider, useActiveAccountId } from "./provider";
 import { AuthRuntimeProvider } from "./runtime";
 import { createTokenStore } from "./token-store";
 
@@ -35,6 +35,10 @@ let refreshing: "answered" | "unanswered" | "ended";
 let meanwhile: () => void;
 /** What the server's answer to a refresh of A's waits on. */
 let answersA: Promise<void> | undefined;
+/** What its answer to a refresh of B's waits on. */
+let answersB: Promise<void> | undefined;
+/** Refuses the next act's token; runs what happens elsewhere by then. */
+let refusesNext: (() => void) | undefined;
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -50,6 +54,8 @@ beforeEach(() => {
   refreshing = "answered";
   meanwhile = () => {};
   answersA = undefined;
+  answersB = undefined;
+  refusesNext = undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
@@ -62,6 +68,7 @@ beforeEach(() => {
         sent.push(`RefreshSession of ${account}`);
         meanwhile();
         if (account === A) await answersA;
+        if (account === B) await answersB;
         if (refreshing === "unanswered") return new Response("", { status: 503 });
         const userErrors = [{ code: "REFRESH_TOKEN_INVALID", message: "revoked", field: null }];
         return json({
@@ -75,7 +82,10 @@ beforeEach(() => {
       }
       const bearer = (init.headers as Record<string, string>).authorization?.replace("Bearer ", "");
       sent.push(`${body.operationName} as ${bearer === undefined ? "nobody" : accountOf(bearer)}`);
-      return bearer === undefined
+      const refused = refusesNext;
+      refusesNext = undefined;
+      refused?.();
+      return bearer === undefined || refused !== undefined
         ? json({ data: null, errors: [{ message: "no", extensions: { code: "UNAUTHENTICATED" } }] })
         : json({
             data:
@@ -198,7 +208,121 @@ describe("a press by nobody, while a refresh of the ended session is still out",
   });
 });
 
+// The refused press sends nothing, in any order, and the tab hears the switch
+// with it: its `storage` event never comes in these tests.
+describe("a press by an account, with another account's token in hand", () => {
+  /** This tab with B's token, what other tabs stored since unheard: `stored`'s session, or none. */
+  function holdingBs(stored: string | null) {
+    const at = tab();
+    at.store.save({ ...sessionOf(B), accountId: B });
+    if (stored === null) signedOutUnheard();
+    else writeFromAnotherTab(stored);
+    expect(accountOf(at.store.accessToken()!)).toBe(B);
+    return at;
+  }
+
+  it("is refused once where the presser's session is stored, and the next one goes out as the presser", async () => {
+    const { press } = holdingBs(A);
+    expect((await press(A)).kind).toBe("failed");
+    expect(sent).toEqual([]);
+    expect((await press(A)).kind).toBe("success");
+    expect(sent).toEqual([`RefreshSession of ${A}`, `UnhideActor as ${A}`]);
+  });
+
+  it("is refused once where that token came to hand on the replay, and the next one goes out as the presser", async () => {
+    const { press, store } = tab();
+    refusesNext = () => {
+      writeFromAnotherTab(B);
+      const stop = store.subscribe(() => {
+        const token = store.accessToken();
+        if (token === null || accountOf(token) !== B) return;
+        stop();
+        writeFromAnotherTab(A);
+      });
+    };
+    expect((await press(A)).kind).toBe("failed");
+    const first = [`UnhideActor as ${A}`, `RefreshSession of ${B}`];
+    expect(sent).toEqual(first);
+    expect((await press(A)).kind).toBe("success");
+    expect(sent).toEqual([...first, `RefreshSession of ${A}`, `UnhideActor as ${A}`]);
+  });
+
+  it("is refused once while a refresh of the other account's is still out, and the next one goes out as the presser", async () => {
+    const at = tab();
+    at.store.save({ ...sessionOf(B), accountId: B });
+    let answer = () => {};
+    answersB = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const refreshed = at.guard.refresh(at.store.accessToken());
+    await vi.waitFor(() => expect(sent).toEqual([`RefreshSession of ${B}`]));
+    writeFromAnotherTab(A);
+    expect((await at.press(A)).kind).toBe("failed");
+    expect(sent).toEqual([`RefreshSession of ${B}`]);
+    const next = at.press(A);
+    answer();
+    expect(await refreshed).toBe(false);
+    expect((await next).kind).toBe("success");
+    expect(sent).toEqual([`RefreshSession of ${B}`, `RefreshSession of ${A}`, `UnhideActor as ${A}`]);
+  });
+
+  it("is never sent where that account's session is stored, and the tab stands as that account's", async () => {
+    const { press, store } = holdingBs(A);
+    const wrapper = ({ children }: { children: ReactNode }) => <SessionProvider store={store}>{children}</SessionProvider>;
+    const { result } = renderHook(() => useActiveAccountId(), { wrapper });
+    writeFromAnotherTab(B);
+    expect(result.current).toBe(A);
+    await inAct(async () => {
+      expect((await press(A)).kind).toBe("failed");
+    });
+    expect(result.current).toBe(B);
+    // Its own token stays: it is the stored account's.
+    expect(accountOf(store.accessToken()!)).toBe(B);
+    expect((await press(A)).kind).toBe("failed");
+    expect(sent).toEqual([]);
+  });
+
+  it("is never sent where a third account's session is stored, and the token in hand is gone", async () => {
+    const { press, store } = holdingBs("acct-c");
+    expect((await press(A)).kind).toBe("failed");
+    expect(sent).toEqual([]);
+    expect(store.accessToken()).toBeNull();
+    expect((await press(A)).kind).toBe("failed");
+    expect(sent).toEqual(["RefreshSession of acct-c"]);
+  });
+
+  it("is refused where nobody is stored, and no later press leaves with that token", async () => {
+    const { press, store } = holdingBs(null);
+    expect((await press(A)).kind).toBe("failed");
+    expect(sent).toEqual([]);
+    expect(store.accessToken()).toBeNull();
+    expect(hasCode(await press(A), "UNAUTHENTICATED")).toBe(true);
+    expect(sent).toEqual(["UnhideActor as nobody"]);
+  });
+});
+
 describe("controls: what stays as it was", () => {
+  it.each([
+    ["an account's press with its own token", () => tab(), A],
+    [
+      "an account's press with its own token, after its sign-out elsewhere",
+      () => {
+        const at = tab();
+        signedOutUnheard();
+        return at;
+      },
+      A,
+    ],
+    ["a guest's press", () => tab("guest"), null],
+    ["a guest's press once an account is signed in", () => tab(), null],
+  ] as const)("control: %s tells the tab nothing", async (_, open, by) => {
+    const { press, store } = open();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    await press(by);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it("control: a guest's press settles the session once, with no request of its own", async () => {
     const { store, guard, act } = tab("guest");
     const prime = vi.fn(() => guard.prime());

@@ -24,11 +24,11 @@
 //
 // WHILE IT SIGNS, IT HOLDS THE READER AS THE POST'S SEAL DOES (`ReplySeal.jsx`,
 // SealSigning.md, ReplySealUploading.md): the commit is inert from the press,
-// never dimmed; past 200ms it reads `Signing comment…` and every way out and
-// every row's door refuses a press; past 5s the subline under the total says
-// the network is slow. A press made while the reply's bytes still move is
-// HELD — the commit stays enabled through the gate, and only a failed upload
-// closes it, the gate line's fault reading saying why.
+// never dimmed, and every row's door refuses with it; past 200ms it reads
+// `Signing comment…` and every way out refuses a press; past 5s the subline
+// under the total says the network is slow. A press made while the reply's
+// bytes still move is HELD — the commit stays enabled through the gate, and
+// only a failed upload closes it, the gate line's fault reading saying why.
 //
 // WHAT BECAME OF THE PRESS IS THE FOOT'S, at comment scale (ReplySeal.md:19-21,
 // the post seal's failure pack): no answer at all puts the fault line, an
@@ -151,7 +151,7 @@ export function ReplySealStep({
   blocked: string | null;
   /** The gate line's reading (`sealUploads`). */
   uploads: SealUploads;
-  /** A press is held or in flight: the commit refuses a second one. */
+  /** A press waits or is in flight: the commit refuses a second one, and every row a change. */
   signing: boolean;
   /** Past 200ms since the press: the label reads its participle and the ways out lock. */
   swapped: boolean;
@@ -198,9 +198,14 @@ export function ReplySealStep({
   const acts = signedActions(state);
   const tagsFold = useSealTagsFold(state.tags.map((tag) => tag.name));
   // Inert for the label swap's duration, never dimmed (SealSigning.md): a press
-  // on a way out, a fact's action or a row's door does nothing then.
+  // on the way out does nothing then.
   const guard = (act: () => void) => () => {
     if (!swapped) act();
+  };
+  // A fact's action and a row's door are inert from the press itself, undimmed
+  // too: what they opened would change the reply a waiting press signs.
+  const guardRow = (act: () => void) => () => {
+    if (!signing) act();
   };
 
   const removeReference = (targetId: string) =>
@@ -227,7 +232,7 @@ export function ReplySealStep({
       ? undefined
       : {
           message: refusedTag.message,
-          onRemove: () => removeTag(refusedTag.item.name),
+          onRemove: guardRow(() => removeTag(refusedTag.item.name)),
           removeLabel: `Remove #${refusedTag.item.name}`,
         };
   if (state.tags.length > 0 && tagsFold.folded) {
@@ -236,7 +241,7 @@ export function ReplySealStep({
       value: tagsFold.value,
       count: state.tags.length,
       countNoun: "tag",
-      open: { label: manageTagsLabel(state.tags.length), onOpen: guard(() => onSheet("tags")) },
+      open: { label: manageTagsLabel(state.tags.length), onOpen: guardRow(() => onSheet("tags")) },
       fault: tagFault,
       testId: "reply-open-tags-sheet",
     });
@@ -274,7 +279,7 @@ export function ReplySealStep({
             type="button"
             aria-label={`${only.target.label} — set how it relates`}
             data-testid="reply-cited-repair"
-            onClick={guard(() => onSheet("pair"))}
+            onClick={guardRow(() => onSheet("pair"))}
             className="cg-state cg-focus min-w-0 cursor-pointer truncate rounded-small border-0 bg-transparent p-0 text-left font-sans text-body-medium text-on-surface"
           >
             {only.target.label}
@@ -283,7 +288,7 @@ export function ReplySealStep({
             type="button"
             aria-label={`Remove ${only.target.label}`}
             data-testid="reply-cited-remove"
-            onClick={guard(() => removeReference(only.targetId))}
+            onClick={guardRow(() => removeReference(only.targetId))}
             className="cg-state cg-focus flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-on-surface-variant"
           >
             <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true">
@@ -297,7 +302,7 @@ export function ReplySealStep({
       fault:
         refusedReference === null
           ? undefined
-          : { message: refusedReference.message, onRemove: () => removeReference(only.targetId) },
+          : { message: refusedReference.message, onRemove: guardRow(() => removeReference(only.targetId)) },
       testId: "reply-seal-reference",
     });
   } else if (state.references.length > 1) {
@@ -307,14 +312,14 @@ export function ReplySealStep({
       value: `${count} cited`,
       count,
       countNoun: "citation",
-      open: { label: `Manage the ${count} citations`, onOpen: guard(() => onSheet("cited")) },
+      open: { label: `Manage the ${count} citations`, onOpen: guardRow(() => onSheet("cited")) },
       // Under a count the refused citation is named by Remove it's name.
       fault:
         refusedReference === null
           ? undefined
           : {
               message: refusedReference.message,
-              onRemove: () => removeReference(refusedReference.item.targetId),
+              onRemove: guardRow(() => removeReference(refusedReference.item.targetId)),
               removeLabel: `Remove ${refusedReference.item.target.label}`,
             },
       testId: "reply-open-cited",
@@ -323,8 +328,8 @@ export function ReplySealStep({
   // THE ACTION ROWS, in every state (`_shared.jsx` `ADD_ROWS`): the word and
   // what it would cost, `1 more`.
   rows.push(
-    { action: "+ Add a tag", count: "1 more", onAct: guard(onOpenTagPicker), testId: "reply-open-tags" },
-    { action: "+ Cite something", count: "1 more", onAct: guard(onOpenReferencePicker), testId: "reply-open-references" },
+    { action: "+ Add a tag", count: "1 more", onAct: guardRow(onOpenTagPicker), testId: "reply-open-tags" },
+    { action: "+ Cite something", count: "1 more", onAct: guardRow(onOpenReferencePicker), testId: "reply-open-references" },
   );
 
   return (
@@ -348,14 +353,14 @@ export function ReplySealStep({
           value={<StagedStance pair={state.stance} testId="reply-stance-value" />}
           action="Adjust"
           testId="reply-open-stance"
-          onAction={guard(() => onSheet("stance"))}
+          onAction={guardRow(() => onSheet("stance"))}
         />
         <FactRow
           label="License"
           value={licenseName(state.license)}
           action="Change"
           testId="reply-open-license"
-          onAction={guard(() => onSheet("license"))}
+          onAction={guardRow(() => onSheet("license"))}
         />
         <FactRow
           label="Sensitive"
@@ -366,7 +371,7 @@ export function ReplySealStep({
           }
           action={state.sensitive ? "Change" : "Mark"}
           testId="reply-open-sensitive"
-          onAction={guard(() => onSheet("sensitive"))}
+          onAction={guardRow(() => onSheet("sensitive"))}
           last
         />
       </div>

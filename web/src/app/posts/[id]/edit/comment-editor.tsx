@@ -505,8 +505,10 @@ function LoadedCommentEditor({
   const [ending, setEnding] = useState<{ readonly owner: string | null } | null>(null);
   const given = useRef(false);
   // WHAT A PRESS ANSWERED STANDS UNDER ITS OWN ACCOUNT ALONE, hidden under
-  // another one and there again when it returns (SignOutConfirm.md:41).
-  const sayable = account === null || account === opener;
+  // another one and there again when it returns (SignOutConfirm.md:41). With
+  // nobody signed in it is hidden too: who comes next may be another person. At
+  // the sign-in screen the opener is null as well, so equality alone would say it.
+  const sayable = account !== null && account === opener;
   const hasAnswer =
     failedLine !== null ||
     unheard ||

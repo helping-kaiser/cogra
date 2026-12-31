@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/content-api";
 import { fetchEditStanding } from "@/lib/api/edit-standing-api";
 import { readingOf, refusedAt, SETTLING_POLL_MS, useSettlingHold } from "@/lib/compose/settling-hold";
+import { useTakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import { prepareTag } from "@/lib/api/topics-api";
 import { prepareReference, prepareReferenceWithdrawal } from "@/lib/api/references-api";
 import { fetchStagedWrite, fetchViewerStagedWrites, type StagedWriteView } from "@/lib/api/writes-api";
@@ -81,9 +82,10 @@ import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { bestEffort, reportFault } from "@/lib/report-fault";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { guardAs } from "@/lib/session/as-owner";
 import { useTabOpener } from "@/lib/session/tab-follows-account";
 import { tokenStore } from "@/lib/session/token-store";
 import { useWriteSigner } from "@/lib/signing/provider";
@@ -232,6 +234,7 @@ export function PostEditRoute({
   const pageFrom = onPage?.postId === postId ? onPage.via : from;
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const tokens = useTokenStore();
   const signer = useWriteSigner();
   // The tab's own account is what a press asks, never whether it stayed active;
   // null once the edit is gone.
@@ -258,6 +261,15 @@ export function PostEditRoute({
   );
   /** Whether the press that stands is still its account's to go on with. */
   const pressStill = () => standingPress.current?.hold.still() === true;
+  /**
+   * Whether the tab still stands for the account that pressed, and that one is
+   * active: what a move asks. Once the edit is gone nothing here can ask the
+   * tab, which may have landed for another account since, so any change does.
+   */
+  const pressersTab = () =>
+    opened.current === null
+      ? pressStill()
+      : openersTurn() && opened.current.owner === (standingPress.current?.hold.owner ?? null);
   /** One sending of the press that stands. */
   const asPressed = <T,>(send: () => Promise<Outcome<T>>, options?: RunOptions) =>
     guard.run(() => sentAsTheirs(pressStill, send), options);
@@ -514,11 +526,49 @@ export function PostEditRoute({
   // the stream as it was left, or the post's own page.
   const began = backFor(from);
   const back = () => router.push(began.href);
+  /** The page a taken edit opens. */
+  const land = () => {
+    // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
+    // left, on that clip, the score settling: no second stream, never a
+    // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
+    // stream re-enters at the clip (`streamFor`), the clip already seen.
+    if (streamClipOf(from) === postId) {
+      router.push(streamHref(postId));
+    } else {
+      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    }
+    attempt.current = null;
+  };
+  /** An edit taken while its author was away: the post is read again as at any taken edit, then opens. */
+  const takenAway = useTakenElsewhere(async (_node, owner) => {
+    const hold = holdAccount();
+    // As its author or not at all: a refresh ahead of the read can find another account's session.
+    await bestEffort("post edit: reading the post again", () =>
+      guardAs(guard, owner, tokens).run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
+    );
+    const theirs = hold.still();
+    hold.release();
+    if (!theirs || !openersTurn()) return false;
+    land();
+    return true;
+  });
+  /**
+   * The ways out of an edit already taken, never asked about nor discarded: its
+   * post opens. Nothing happens under another account; with nobody signed in it
+   * only leaves.
+   */
+  const leaveTaken = () => {
+    if (!takenAway.give() && tokenStore.activeAccountId() === null) back();
+  };
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
   // count the sign guard reads, never a byte comparison: an empty batch leaves
   // at once, and a batch holding an act is asked before anything is discarded
   // (EditCompose.md, DiscardConfirm.md). A crop's X is this same X.
   const leave = () => {
+    if (takenAway.waits) {
+      leaveTaken();
+      return;
+    }
     if (asking || signing) return;
     if (unheard) {
       void closeUnheard();
@@ -534,6 +584,10 @@ export function PostEditRoute({
    * browser can sign an edit its author discarded. No press starts meanwhile.
    */
   const discard = () => {
+    if (takenAway.waits) {
+      leaveTaken();
+      return;
+    }
     const kept = attempt.current;
     if (kept === null) {
       setConfirmingDiscard(false);
@@ -809,7 +863,7 @@ export function PostEditRoute({
           // whose cached post the read has just marked removed. It names where
           // the edit began, as a taken edit's landing does (PostDetail.md:75).
           end();
-          router.push(postPageHref(postId, pageFrom));
+          if (pressersTab()) router.push(postPageHref(postId, pageFrom));
           return;
         }
         if (reading === "unread") {
@@ -953,21 +1007,24 @@ export function PostEditRoute({
    * seeing (jakob 2026-12-16; `post-view.tsx`).
    *
    * The batch is let go of last, so a landing that throws still knows it.
+   *
+   * Under another account, or none, or in a tab no longer its author's, nothing
+   * moves and nothing is said, and the post opens once its author is back in the
+   * edit (`taken-elsewhere.ts`; SignOutConfirm.md:41).
    */
   const openWithTheEdit = async () => {
     await bestEffort("post edit: reading the post again", () =>
       asPressed(() => fetchPostDetail(client, postId), PUBLIC_READ),
     );
-    // AN EDIT BEGUN FROM THE STREAM'S MENU returns to that stream as it was
-    // left, on that clip, the score settling: no second stream, never a
-    // seeing (Reel.md, ReelMenu.md; jakob 2026-12-16, point 29). The held
-    // stream re-enters at the clip (`streamFor`), the clip already seen.
-    if (streamClipOf(from) === postId) {
-      router.push(streamHref(postId));
-    } else {
-      router.push(`/posts/${postId}?edited=1${pageFrom === null || pageFrom === "" ? "" : `&from=${encodeURIComponent(pageFrom)}`}`);
+    const owner = standingPress.current?.hold.owner ?? null;
+    if (owner !== null && !pressersTab()) {
+      setUnheard(false);
+      closeWhatIsOpen();
+      end();
+      takenAway.keep(owner, postId);
+      return;
     }
-    attempt.current = null;
+    land();
   };
 
   const readGraphIds = (ids: readonly string[]) => asPressed(() => fetchGraphIds(client, ids));
@@ -1029,7 +1086,9 @@ export function PostEditRoute({
       const read = codes.includes("BAD_INPUT") ? await readStanding() : null;
       const reading = read === null ? "other" : readingOf(read);
       if (reading === "settling") holdSettling();
-      else if (reading === "removed") router.push(postPageHref(postId, pageFrom));
+      else if (reading === "removed") {
+        if (pressersTab()) router.push(postPageHref(postId, pageFrom));
+      }
       // The read is part of the press, so its answer words the fault
       // (EditCompose.md:77, :79).
       else if (reading === "unread" && read !== null) setFault(outcomeFaultLine(read) ?? NO_ANSWER_LINE);
@@ -1153,6 +1212,10 @@ export function PostEditRoute({
   }
 
   const press = async () => {
+    if (takenAway.waits) {
+      takenAway.give();
+      return;
+    }
     if (settling.held || elsewhere || signing || pressing.current) return;
     // Retry after no word back asks about the batch as it was signed, whatever
     // the edit has become since.

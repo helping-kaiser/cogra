@@ -68,6 +68,11 @@
 // heard. A batch that cannot go as its owner stays queued, and is forgotten
 // once the queue changes hands.
 //
+// WHOSE SEEING IT IS: the account's the tab was opened as, and only while that
+// one is active (`useSeeingAccount`). A page nobody has touched stands on after
+// another tab changed the account (SignOutConfirm.md:77), and the account
+// active then opened none of it.
+//
 // WHY LAYOUT EFFECTS (web law L14): every listener here writes MODULE memory
 // — the one queue the whole session shares — from scroller and observer
 // callbacks. A passive effect subscribes after paint, so a scroll or an
@@ -75,7 +80,7 @@
 // tore down or the next one has not keyed yet. `useMeasureEffect` subscribes
 // before the paint, closing the gap.
 
-import { useRef, type RefObject } from "react";
+import { useContext, useRef, type RefObject } from "react";
 import type { ApolloClient } from "@apollo/client";
 import { useApolloClient } from "@apollo/client/react";
 
@@ -85,6 +90,7 @@ import { guardAs } from "@/lib/session/as-owner";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { TabOpenerContext } from "@/lib/session/tab-follows-account";
 import type { TokenStore } from "@/lib/session/token-store";
 import { useMeasureEffect } from "@/lib/ui/measure-effect";
 import { scrollElementOf } from "@/lib/ui/scroll-host";
@@ -109,6 +115,17 @@ export const SCROLL_IDLE_MS = 600;
 
 /** The attribute a list item carries to be tracked: its own node id. */
 export const SEEN_ATTRIBUTE = "data-seen-id";
+
+/**
+ * The account a seeing on this page is reported for: the active one, while it
+ * is the one the tab was opened as; null otherwise, which tracks nothing.
+ * Where no gate says whom the tab stands for, the active one.
+ */
+function useSeeingAccount(): string | null {
+  const opener = useContext(TabOpenerContext);
+  const active = useActiveAccountId();
+  return opener === undefined || opener === active ? active : null;
+}
 
 /** Whether the token in hand is within its life and names `owner`. */
 function holdsTokenOf(store: TokenStore, owner: string): boolean {
@@ -167,7 +184,7 @@ export function useSeenTracker({
   const client = useApolloClient();
   const guard = useAuthGuard();
   const store = useTokenStore();
-  const account = useActiveAccountId();
+  const account = useSeeingAccount();
 
   // The send, current at every checkpoint without re-subscribing anything.
   const send = useRef<SendSeen>(async () => "retry");
@@ -341,7 +358,7 @@ export function useSeenOnOpen(id: string | null, queue: SeenQueue = seenQueue): 
   const client = useApolloClient();
   const guard = useAuthGuard();
   const store = useTokenStore();
-  const account = useActiveAccountId();
+  const account = useSeeingAccount();
   useMeasureEffect(() => {
     queue.belongTo(account);
     if (id === null || !queue.see(id)) return;
