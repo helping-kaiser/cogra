@@ -21,7 +21,8 @@
 //   sign-out keeps them. The don't-remember purge is how a backed key's
 //   sign-out drops them with the key (jakob 2026-12-11, seam 650 point 5);
 //   `Sign out, keep them locked` seals them, never erases (SignOutConfirm.md:19).
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:67): a row leaves when its act is
+// - ONE CONTROL GIVES A ROW UP, `Drop it` (DidntSign.md:67; `drop.ts`), and only
+//   a half-signed opinion's, walk-back's or vouch's. Any other row leaves when its act is
 //   taken, when the server expires it, or with its key — and a profile
 //   change's row when a newer profile change of its account is pressed
 //   (jakob 2026-12-15: its Retry would sign the old over the new). A row with nothing
@@ -168,6 +169,13 @@ export type DidntSignRow = {
   readonly pressedAt: number;
   readonly state: DidntSignState;
   readonly retry: DidntSignRetry;
+  /**
+   * The signer's word on the failed signing of `retry`'s writes, every one of
+   * them: its approval never left (`WriteResult.approvalNeverLeft`). Absent
+   * where nothing is known, as on every row an earlier build kept. It shows
+   * `Drop it` and decides nothing at its press (`drop.ts`).
+   */
+  readonly approvalNeverLeft?: boolean;
 };
 
 /** What a feeder writes; the store names the row. */
@@ -181,6 +189,8 @@ export type NewDidntSignRow = Omit<DidntSignRow, "id" | "state"> & {
 export type DidntSignPatch = {
   readonly state?: DidntSignState;
   readonly retry?: DidntSignRetry;
+  /** Omitted it stands, but a new `retry` clears it: it was said of the writes before. */
+  readonly approvalNeverLeft?: boolean;
 };
 
 /**
@@ -188,10 +198,11 @@ export type DidntSignPatch = {
  * `taken` once approved and relaying or landed (DidntSign.md:37), `expired`
  * once collected — a write this account wrote that the server no longer
  * knows was collected unlanded (`compose/sealed-draft.ts` `fateOf`) —
- * `unconfirmed` while its approval got no word back, `open` while it waits
- * on the device, `unknown` when the read did not answer.
+ * `withdrawn` once its author took it back (`drop.ts`), `unconfirmed` while
+ * its approval got no word back, `open` while it waits on the device,
+ * `unknown` when the read did not answer.
  */
-export type WriteFate = "taken" | "expired" | "unconfirmed" | "open" | "unknown";
+export type WriteFate = "taken" | "expired" | "withdrawn" | "unconfirmed" | "open" | "unknown";
 
 /** A `stagedWrite(id)` read, as a write's fate. */
 export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate {
@@ -202,7 +213,7 @@ export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate
     case "RELAYING":
       return "taken";
     case "EXPIRED":
-      return "expired";
+      return outcome.value.withdrawn === true ? "withdrawn" : "expired";
     case "APPROVAL_UNCONFIRMED":
       return "unconfirmed";
     default:
@@ -241,6 +252,8 @@ type RowRecord = {
   readonly order: number;
   readonly state: DidntSignState;
   readonly retry: DidntSignRetry;
+  /** Written only where it is true. */
+  readonly approvalNeverLeft?: boolean;
   /** Bumped by every change: a sweep removes only the row it read, never one changed since. */
   readonly rev: number;
   /** The page load that wrote an in-flight entry (`LOAD_ID`); null on rows. */
@@ -338,6 +351,7 @@ function rowOf(record: RowRecord): DidntSignRow {
     pressedAt: record.pressedAt,
     state: record.state,
     retry: record.retry,
+    ...(record.approvalNeverLeft === true ? { approvalNeverLeft: true } : {}),
   };
 }
 
@@ -367,8 +381,12 @@ export type DidntSignStore = {
   add(account: string, row: NewDidntSignRow, state: DidntSignState, load: string | null): Promise<string>;
   /** Changes a standing entry; nothing when it is gone. */
   update(account: string, id: string, patch: DidntSignPatch & { load?: string | null }): Promise<void>;
-  /** Removes entries, each only if it is still the revision that was read (or any, with no revision). */
-  remove(account: string, entries: readonly { id: string; rev?: number }[]): Promise<void>;
+  /**
+   * Removes entries, each only if it is still the revision that was read (or
+   * any, with no revision); answers the ids it removed, one asked for with no
+   * revision always among them.
+   */
+  remove(account: string, entries: readonly { id: string; rev?: number }[]): Promise<ReadonlySet<string>>;
   /** Removes every entry of the account (the don't-remember sign-out). */
   forget(account: string): Promise<void>;
 };
@@ -424,6 +442,7 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
               order: latest + 1,
               state,
               retry: row.retry,
+              ...(row.approvalNeverLeft === true ? { approvalNeverLeft: true } : {}),
               rev: 0,
               load,
             } satisfies RowRecord,
@@ -441,9 +460,12 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
         read.onsuccess = () => {
           const record = recordOf(read.result, account);
           if (record === null) return;
+          const { approvalNeverLeft: known, ...rest } = record;
+          const neverLeft = patch.approvalNeverLeft ?? (patch.retry === undefined && known === true);
           store.put(
             {
-              ...record,
+              ...rest,
+              ...(neverLeft ? { approvalNeverLeft: true } : {}),
               state: patch.state ?? record.state,
               retry: patch.retry ?? record.retry,
               load: patch.load === undefined ? record.load : patch.load,
@@ -456,21 +478,25 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
       });
     },
 
-    async remove(account, entries) {
-      await transact(factory(), "readwrite", (store) => {
+    remove(account, entries) {
+      return transact(factory(), "readwrite", (store) => {
+        const removed = new Set<string>();
         for (const entry of entries) {
           const key = rowKey(account, entry.id);
           if (entry.rev === undefined) {
             store.delete(key);
+            removed.add(entry.id);
             continue;
           }
           const read = store.get(key);
           read.onsuccess = () => {
             const record = recordOf(read.result, account);
-            if (record !== null && record.rev === entry.rev) store.delete(key);
+            if (record === null || record.rev !== entry.rev) return;
+            store.delete(key);
+            removed.add(entry.id);
           };
         }
-        return () => undefined;
+        return () => removed;
       });
     },
 
@@ -491,9 +517,10 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
 const HOURLY_KINDS: ReadonlySet<DidntSignKind> = new Set(["post", "profileChange"]);
 
 /**
- * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`
- * and `expired` leave, anything else stays. A row with staged writes is the
- * server's to decide — taken once every write is, expired once any is; one
+ * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`,
+ * `withdrawn` and `expired` leave, anything else stays. A row with staged
+ * writes is the server's to decide — taken once every write is, withdrawn once
+ * any is (the row was dropped: DidntSign.md:87), expired once any is; one
  * with nothing staged leaves after the prepared act's window. A post's or a
  * profile change's staged row past that window expires too while every write
  * still waits, open or with its approval unconfirmed (jakob 2026-12-11); a
@@ -503,10 +530,11 @@ export function sweepVerdict(
   row: Pick<DidntSignRow, "kind" | "pressedAt" | "retry">,
   fates: readonly WriteFate[],
   now: number,
-): "taken" | "expired" | "stay" {
+): "taken" | "withdrawn" | "expired" | "stay" {
   if (writesOf(row.retry).length === 0) {
     return now - row.pressedAt >= UNSTAGED_ROW_WINDOW_MS ? "expired" : "stay";
   }
+  if (fates.some((fate) => fate === "withdrawn")) return "withdrawn";
   if (fates.some((fate) => fate === "expired")) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (
@@ -520,6 +548,9 @@ export function sweepVerdict(
   return "stay";
 }
 
+/** Whether the server holds the write as over, and it never lands now. */
+export const isOver = (fate: WriteFate) => fate === "expired" || fate === "withdrawn";
+
 /**
  * What an in-flight entry left by an earlier load becomes, from its writes'
  * fates (seam 650 point 1): every write taken → it goes; any expired → the
@@ -528,7 +559,7 @@ export function sweepVerdict(
  * or may not have gone through.` (DidntSign.md:61); else a plain row.
  */
 export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
-  if (fates.some((fate) => fate === "expired")) return "expired";
+  if (fates.some(isOver)) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) return "noWordBack";
   return "failed";
@@ -558,7 +589,7 @@ export async function readFates(
  */
 export function closedOfflineVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
   if (fates.length === 0) return "failed";
-  if (fates.some((fate) => fate === "expired")) return "expired";
+  if (fates.some(isOver)) return "expired";
   if (fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
   return "failed";
@@ -642,7 +673,7 @@ export async function updateDidntSignRow(account: string, id: string, patch: Did
   await changed(account);
 }
 
-/** Removes a row whose act was taken. */
+/** Removes a row whose act was taken, or dropped (`drop.ts`). */
 export async function removeDidntSignRow(account: string, id: string): Promise<void> {
   await store.remove(account, [{ id }]);
   await changed(account);
@@ -781,7 +812,7 @@ export async function sweepDidntSignRows(
   pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
 ): Promise<ExpiredDidntSignRow[]> {
   const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
-  const expired: ExpiredDidntSignRow[] = [];
+  const expired: { readonly id: string; readonly card: ExpiredDidntSignRow }[] = [];
   const gone: { id: string; rev: number }[] = [];
   let read: Promise<Outcome<readonly StagedWriteView[]>> | null = null;
   const readOnce = (ask: () => Promise<Outcome<readonly StagedWriteView[]>>) =>
@@ -816,16 +847,20 @@ export async function sweepDidntSignRows(
     }
     if (verdict === "stay") continue;
     gone.push({ id: record.id, rev: record.rev });
-    if (verdict === "expired") expired.push({ kind: record.kind, name: cardNameOf(record), at: now });
+    if (verdict === "expired") {
+      expired.push({ id: record.id, card: { kind: record.kind, name: cardNameOf(record), at: now } });
+    }
   }
   if (gone.length === 0) {
     if (adopted) await changed(account);
     return [];
   }
-  // Removed only as read: a row a Retry changed meanwhile stays for the next sweep.
-  await store.remove(account, gone);
+  // Removed only as read: a row a Retry changed meanwhile stays for the next
+  // sweep. A card is raised for a row this sweep removed and no other: one
+  // dropped meanwhile "turns into no did-not-land card" (DidntSign.md:87).
+  const removed = await store.remove(account, gone);
   await changed(account);
-  return expired;
+  return expired.filter(({ id }) => removed.has(id)).map(({ card }) => card);
 }
 
 function subscribe(listener: () => void): () => void {

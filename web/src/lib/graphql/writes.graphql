@@ -68,9 +68,26 @@ mutation ApproveActs($input: ApproveActsInput!) {
   }
 }
 
+# Every named write or none (api-spec.md `withdrawActs`): `Drop it` names all
+# of one act's in one call.
+mutation WithdrawActs($input: WithdrawActsInput!) {
+  withdrawActs(input: $input) {
+    stagedWrites {
+      id
+      state
+      withdrawnAt
+    }
+    userErrors {
+      ...UserErrorFields
+    }
+  }
+}
+
+# `withdrawnAt` tells a write its author took back from one that expired.
 query StagedWrite($id: UUID!) {
   stagedWrite(id: $id) {
     ...StagedWriteFields
+    withdrawnAt
   }
 }
 

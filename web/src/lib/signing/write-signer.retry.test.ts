@@ -1174,6 +1174,7 @@ describe("Retry after a parked signing, then Resume", () => {
       ActorKey: keyModule.ActorKey,
       CryptoUnavailableError: hashingModule.CryptoUnavailableError,
       carried: pageCarried,
+      noApprovalStarted: signerModule.noApprovalStarted,
       signer: (over: SignerOver = {}) =>
         signerModule.createWriteSigner({
           client: pageClient,
@@ -1363,6 +1364,39 @@ describe("Retry after a parked signing, then Resume", () => {
       expect(neverLeft(await signer.sign(other.writes, other.expected))).toEqual([true]);
     },
   );
+
+  // ---- the marks asked by a caller about to let go of a write ----
+
+  it("asked now: true of a write no tab marked, false once one did, and nothing is written", async () => {
+    const page = await anotherPage();
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    expect(page.noApprovalStarted(id)).toBe(true);
+    expect(browserStorage().entries()).toEqual([[WORD, START_WORD]]);
+    // Another tab of this browser approves it.
+    expect((await signer.sign(prepared.writes, prepared.expected)).map((r) => r.kind)).toEqual(["done"]);
+    const marked = browserStorage().entries();
+    expect(page.noApprovalStarted(id)).toBe(false);
+    expect(page.noApprovalStarted("sw-another")).toBe(true);
+    expect(browserStorage().entries()).toEqual(marked);
+  });
+
+  it("asked now: false of this page's own approval, its mark cleared since", async () => {
+    const page = await anotherPage();
+    const prepared = staged(prepareReply(host));
+    const [id] = idsOf(prepared);
+    expect(page.noApprovalStarted(id)).toBe(true);
+    await page.signer().sign(prepared.writes, prepared.expected);
+    browserStorage().removeItem(markKey(id));
+    expect(page.noApprovalStarted(id)).toBe(false);
+  });
+
+  it("asked now: false where the marks cannot tell", async () => {
+    const page = await anotherPage();
+    expect(page.noApprovalStarted("sw-any")).toBe(true);
+    vi.stubGlobal("localStorage", undefined);
+    expect(page.noApprovalStarted("sw-any")).toBe(false);
+  });
 
   it("server rendering: a signer is made with no window and no storage, and opens nothing", async () => {
     vi.stubGlobal("localStorage", undefined);

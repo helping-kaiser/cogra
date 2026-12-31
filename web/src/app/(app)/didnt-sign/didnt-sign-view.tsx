@@ -20,19 +20,24 @@
 //   snackbar shows; not through again, `That didn't sign.` and Retry stands
 //   again, never a snackbar. ONE RETRY AT A TIME: a press while one runs is
 //   refused, on this page and, through a Web Lock, in another tab.
-// - NO CONTROL GIVES A ROW UP (DidntSign.md:67): Back signs nothing and drops
-//   nothing; the last row leaving leaves `Nothing here yet.` (DidntSign.md:69).
+// - `Drop it` (DidntSign.md:67, :83-87; `drop.ts`): on a half-signed opinion's,
+//   walk-back's or vouch's row alone, beside its Retry. It asks the reader
+//   nothing and says nothing: the server withdraws the act and the row leaves,
+//   or stands. Back signs nothing and drops nothing; the last row leaving
+//   leaves `Nothing here yet.` (DidntSign.md:69).
 
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites, withdrawActs } from "@/lib/api/writes-api";
+import { canDrop, dropDidntSignRow, hearingApproval } from "@/lib/didnt-sign/drop";
 import {
   exclusively,
   didntSignKindHooks,
   hasRetry,
   retryDidntSignRow,
+  type RetryAnswer,
 } from "@/lib/didnt-sign/retry";
 import {
   KIND_WORDS,
@@ -44,6 +49,8 @@ import {
   type DidntSignMark,
   type DidntSignRow,
 } from "@/lib/didnt-sign/rows";
+import { bestEffort } from "@/lib/report-fault";
+import { useActPress } from "@/lib/session/act-surface";
 import { settledAs } from "@/lib/session/as-owner";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -151,6 +158,7 @@ function UnsignedRow({
   now,
   busy,
   onRetry,
+  onDrop,
   onOpen,
 }: {
   row: DidntSignRow;
@@ -160,6 +168,8 @@ function UnsignedRow({
   busy: boolean;
   /** Refused by the page while another row's Retry runs. */
   onRetry: () => void;
+  /** Null where the row cannot be dropped; refused as Retry is while another row's runs. */
+  onDrop: (() => void) | null;
   onOpen: (() => void) | null;
 }) {
   const waiting = useSlowAnswer(busy);
@@ -207,7 +217,12 @@ function UnsignedRow({
       {hasRetry(row) && !waiting && (
         // The trailing slot holds the word on the row's centre line; the
         // small inline word otherwise aligns itself to the top.
-        <span className="flex flex-none items-center">
+        <span className="flex flex-none items-center gap-2">
+          {onDrop !== null && !busy && (
+            <InlineAction size="sm" onClick={onDrop} node={part(node, "drop")}>
+              Drop it
+            </InlineAction>
+          )}
           <InlineAction size="sm" busy={busy} onClick={onRetry} node={part(node, "retry")}>
             Retry
           </InlineAction>
@@ -224,6 +239,7 @@ export function DidntSignView() {
   const signer = useWriteSigner();
   const store = useTokenStore();
   const account = useActiveAccountId();
+  const press = useActPress();
   const rows = useDidntSignRows(account);
   /** The row whose Retry runs, under the account that pressed it. */
   const [running, setRunning] = useState<{ account: string; id: string } | null>(null);
@@ -248,27 +264,32 @@ export function DidntSignView() {
     const pressedAs = account;
     setRunning({ account: pressedAs, id: row.id });
     try {
-      const answer = await exclusively(row.id, async () => {
+      // Another tab runs this row's Retry, or the row is gone: nothing here to
+      // write. What this one ends with is written before the lock goes: the
+      // next tab to take it reads this answer, and none is written over its own.
+      await exclusively(row.id, async () => {
         // The row as custody holds it NOW, under the lock: another tab may
         // have taken it, or staged a fresh signing that this Retry must ask
         // again rather than sign afresh beside.
         const current = (await listDidntSignRows(pressedAs)).find((stored) => stored.id === row.id);
-        if (current === undefined) return null;
+        if (current === undefined) return;
         // A newer act of its kind took its place (the profile change, jakob
         // 2026-12-15): nothing is signed, and the row leaves.
         if (didntSignKindHooks(current.kind)?.superseded?.(pressedAs, current) === true) {
           await removeDidntSignRow(pressedAs, current.id);
-          return null;
+          return;
         }
         // The act's own wait where it lands, for as long as this Retry signs.
         const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
         // The kept batch's picks stay with its writes when they are restaged:
         // its landing reads them (`kept-batch.ts`).
         const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
+        const hearing = hearingApproval(current, pressedAs, signer);
+        let answer: RetryAnswer;
         try {
-          return await retryDidntSignRow(current, {
+          answer = await retryDidntSignRow(current, {
             account: pressedAs,
-            signer,
+            signer: hearing.signer,
             // The row's account's, from here to its last word (auth.md
             // "Multi-account device custody"): nothing is signed as another
             // one, and nothing another one is answered is read as the row's.
@@ -286,28 +307,51 @@ export function DidntSignView() {
         } finally {
           release?.();
         }
+        if (answer === "taken") {
+          await removeDidntSignRow(pressedAs, row.id);
+          const hooks = didntSignKindHooks(row.kind);
+          hooks?.landed?.(row, pressedAs);
+          // The act's own landing snackbar, never one of the page's own
+          // (DidntSign.md:37): a kind with none registered shows none.
+          if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
+        } else if (answer === "withdrawn") {
+          // Dropped already, here or in another tab: it goes, and nothing says so (DidntSign.md:87).
+          await removeDidntSignRow(pressedAs, row.id);
+        } else if (answer === "failedAgain") {
+          await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain", approvalNeverLeft: hearing.neverLeft() });
+        } else if (answer === "noWordBack") {
+          // The approval went out again and got no word back: the row stays
+          // with :57's sentence and its Retry, never :39's (seam 671).
+          await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
+        }
+        // `waiting`: its first try is alive and could not be continued; nothing
+        // was signed, and the row stands as it was, with no failure line.
       });
-      // Another tab runs this row's Retry, or the row is gone: nothing here to write.
-      if (answer === null) return;
-      if (answer === "taken") {
-        await removeDidntSignRow(pressedAs, row.id);
-        const hooks = didntSignKindHooks(row.kind);
-        hooks?.landed?.(row, pressedAs);
-        // The act's own landing snackbar, never one of the page's own
-        // (DidntSign.md:37): a kind with none registered shows none.
-        if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
-      } else if (answer === "failedAgain") {
-        await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
-      } else if (answer === "noWordBack") {
-        // The approval went out again and got no word back: the row stays
-        // with :57's sentence and its Retry, never :39's (seam 671).
-        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
-      }
-      // `waiting`: its first try is alive and could not be continued; nothing
-      // was signed, and the row stands as it was, with no failure line.
     } finally {
       runningRef.current = false;
       if (mounted.current) setRunning(null);
+    }
+  };
+
+  // One act at a time, a Retry or a drop. A drop shows no wait of its own: the
+  // row leaves, or stands as it was or as it was found to be.
+  const onDrop = async (row: DidntSignRow) => {
+    if (runningRef.current) return;
+    const pressed = press();
+    const by = pressed?.by ?? null;
+    if (pressed === null || by === null) return;
+    runningRef.current = true;
+    try {
+      await bestEffort("dropping a row", () =>
+        dropDidntSignRow(row.id, {
+          account: by,
+          mine: pressed.mine,
+          withdraw: (ids) => pressed.run(() => withdrawActs(client, ids, by)),
+          read: (id) => pressed.run(() => fetchStagedWrite(client, id, by)),
+        }),
+      );
+    } finally {
+      runningRef.current = false;
     }
   };
 
@@ -332,6 +376,7 @@ export function DidntSignView() {
                   now={now}
                   busy={busy}
                   onRetry={() => void onRetry(row)}
+                  onDrop={canDrop(row) ? () => void onDrop(row) : null}
                   onOpen={door === null ? null : () => router.push(door)}
                 />
               );

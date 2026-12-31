@@ -289,6 +289,16 @@ function noApprovalMarked(id: string): boolean {
 }
 
 /**
+ * What the marks say of one write now, for a caller about to let go of it: true
+ * where no tab of this browser has started its approval, false where one has or
+ * the marks cannot tell. It signs, sends and writes nothing, and true alone is
+ * no leave to drop: the server's state is the caller's to read beside it.
+ */
+export function noApprovalStarted(id: string): boolean {
+  return noApprovalMarked(id);
+}
+
+/**
  * The ids of `writes` no approval can have left for, by the state each view
  * carries. A view this signer just read (`readNow`) is the server's word; one
  * a caller hands in is trusted on its first use only, since after that it no
