@@ -6,17 +6,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fetchStagedWrite } from "@/lib/api/writes-api";
 import { readExpiredCards } from "@/lib/didnt-sign/expired-cards";
-import { resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
+import { registerDidntSignKind, resetDidntSignRetryForTests } from "@/lib/didnt-sign/retry";
 import {
   addDidntSignRow,
   listDidntSignRows,
   removeDidntSignRow,
+  sweepDidntSignRows,
   updateDidntSignRow,
+  writeFateOf,
   type NewDidntSignRow,
 } from "@/lib/didnt-sign/rows";
 import { createIdentityStore } from "@/lib/identity/store";
@@ -25,6 +29,7 @@ import { createCarriedExpectationStore } from "@/lib/signing/carried";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { CarriedSnackbar } from "@/lib/ui/carried-snackbar";
+import { accessTokenLasting } from "@/test/access-token";
 import { byNode } from "@/test/data-node";
 import { settleFetches } from "@/test/fetch";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -38,17 +43,83 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 /** What the server says of each write; null a write it no longer knows, `UNREACHABLE` no answer. */
 let states: Record<string, string | null> = {};
+/** What a read answers where that is not the state a withdrawal meets. */
+let readAs: string | null = null;
+/** The writes their author withdrew: EXPIRED, with `withdrawnAt` set. */
+let withdrawn = new Set<string>();
 /** The writes asked after, in order. */
 let asked: string[] = [];
-/** Runs while the server is asked, before it answers. */
-let meanwhile: (id: string) => Promise<void> = async () => {};
+/** The withdrawals that reached the server: the writes each named, and the token it came with. */
+let sent: { ids: string[]; token: string | null }[] = [];
+/** What becomes of the next withdrawals, whatever the writes read: `LOST_YES` withdraws and loses the answer. */
+let fault: "UNREACHABLE" | "LOST_YES" | "RATE_LIMITED" | "INTERNAL" | "ACCOUNT_FROZEN" | null = null;
+/** Runs while the withdrawal is at the server, before it decides. */
+let meanwhile: () => Promise<void> = async () => {};
+
+/** Why a write in this state stops a withdrawal, as the contract has it (schema.graphql `withdrawActs`); null where none does. */
+function inTheWay(state: string | null): string | null {
+  switch (state) {
+    case null:
+      return "NOT_FOUND";
+    case "EXPIRED":
+      return "STAGED_WRITE_EXPIRED";
+    case "RELAYING":
+    case "APPROVAL_UNCONFIRMED":
+      return "APPROVAL_OUTCOME_UNKNOWN";
+    case "AWAITING_PRE_SIGN":
+    case "SEALING":
+    case "AWAITING_APPROVAL":
+      return null;
+    default:
+      return "BAD_INPUT";
+  }
+}
+
+const stateOf = (id: string) => (id in states ? states[id]! : "AWAITING_APPROVAL");
+const transportError = (code: string) =>
+  HttpResponse.json({ data: null, errors: [{ message: "no", extensions: { code } }] });
+const withdrawal = (writes: string[] | null, userErrors: { code: string; field: string[] | null }[]) =>
+  HttpResponse.json({
+    data: {
+      withdrawActs: {
+        __typename: "WithdrawActsPayload",
+        stagedWrites:
+          writes?.map((id) => ({
+            __typename: "StagedWrite",
+            id,
+            state: "EXPIRED",
+            withdrawnAt: "2026-12-31T12:00:00Z",
+          })) ?? null,
+        userErrors: userErrors.map((error) => ({ __typename: "UserError", message: "no", ...error })),
+      },
+    },
+  });
+
 startMswServer(
+  gqlLink.mutation("WithdrawActs", async ({ request, variables }) => {
+    const ids = (variables as { input: { stagedWriteIds: string[] } }).input.stagedWriteIds;
+    sent.push({ ids, token: request.headers.get("authorization") });
+    await meanwhile();
+    if (fault === "UNREACHABLE") return HttpResponse.error();
+    if (fault === "RATE_LIMITED" || fault === "ACCOUNT_FROZEN") return transportError(fault);
+    if (fault === "INTERNAL") return withdrawal(null, [{ code: "INTERNAL", field: null }]);
+    const errors = ids.flatMap((id, index) => {
+      const code = inTheWay(stateOf(id));
+      return code === null ? [] : [{ code, field: ["stagedWriteIds", String(index)] }];
+    });
+    // Every named write, or none.
+    if (errors.length > 0) return withdrawal(null, errors);
+    for (const id of ids) {
+      states[id] = "EXPIRED";
+      withdrawn.add(id);
+    }
+    return fault === "LOST_YES" ? HttpResponse.error() : withdrawal(ids, []);
+  }),
   gqlLink.query("StagedWrite", async ({ variables }) => {
     const id = String(variables.id);
     asked.push(id);
-    await meanwhile(id);
-    const state = id in states ? states[id] : "AWAITING_APPROVAL";
-    if (state === "UNREACHABLE") return HttpResponse.error();
+    const state = readAs ?? stateOf(id);
+    if (state === "UNREACHABLE" || fault === "UNREACHABLE") return HttpResponse.error();
     return HttpResponse.json({
       data: {
         stagedWrite:
@@ -62,6 +133,7 @@ startMswServer(
                 family: "OPINION",
                 canonicalProposal: "AA==",
                 verifiedAct: null,
+                withdrawnAt: withdrawn.has(id) ? "2026-12-31T12:00:00Z" : null,
                 record: null,
               },
       },
@@ -122,9 +194,9 @@ const park = (id: string, account = "acct-1") => {
   );
 };
 
-function mount(signAgain: WriteSigner["signAgain"] = vi.fn(async () => [])) {
+function mount(signAgain: WriteSigner["signAgain"] = vi.fn(async () => []), accessToken = "a") {
   const store = createTokenStore();
-  store.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
+  store.save({ accessToken, refreshToken: "r", accountId: "acct-1" });
   const writeSigner = fakeWriteSigner({ signAgain });
   renderWithProviders(
     <>
@@ -134,6 +206,34 @@ function mount(signAgain: WriteSigner["signAgain"] = vi.fn(async () => [])) {
     { store, writeSigner },
   );
   return { store, writeSigner };
+}
+
+type LockBody = (lock: object | null) => Promise<unknown>;
+/** Runs `during` in a browser whose Web Locks answer as `request` does; jsdom has none of its own. */
+async function withLocks(request: (name: string, body: LockBody) => Promise<unknown>, during: () => Promise<void>) {
+  const original = Object.getOwnPropertyDescriptor(navigator, "locks");
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: (name: string, _options: unknown, body: LockBody) => request(name, body),
+      query: async () => ({ held: [], pending: [] }),
+    },
+  });
+  try {
+    await during();
+  } finally {
+    if (original === undefined) Reflect.deleteProperty(navigator, "locks");
+    else Object.defineProperty(navigator, "locks", original);
+  }
+}
+
+/** The feed's sweep, as it asks the server (`feed-view.tsx`): the cards it answers. */
+function sweep() {
+  const client = new ApolloClient({
+    cache: new InMemoryCache(),
+    link: new HttpLink({ uri: "http://localhost/graphql" }),
+  });
+  return sweepDidntSignRows("acct-1", async (id) => writeFateOf(await fetchStagedWrite(client, id, "acct-1")));
 }
 
 /** Lets a press run to its end, whatever it decides. */
@@ -157,7 +257,11 @@ async function nothingDropped() {
 
 beforeEach(async () => {
   states = {};
+  readAs = null;
+  withdrawn = new Set();
   asked = [];
+  sent = [];
+  fault = null;
   meanwhile = async () => {};
   // Opens the custody at its own version, then empties what the last test parked.
   await createIdentityStore({ activeAccountId: () => "acct-1" }).handshakeIds();
@@ -245,6 +349,7 @@ describe("where `Drop it` stands (DidntSign.md:67, :83, :85)", () => {
     fireEvent.click(rowNamed("other").getByTestId(DROP));
     await settled();
     expect(asked).toEqual([]);
+    expect(sent).toEqual([]);
     expect(await rows()).toHaveLength(2);
     await act(async () => answer([{ kind: "done", id: "w-1", state: "RELAYING" }]));
     await waitFor(() => expect(screen.queryByText(HALF_SIGNED.name)).toBeNull());
@@ -286,6 +391,7 @@ describe("what a Retry on the page leaves known of the approval", () => {
     mount(
       vi.fn(async (ids: readonly string[]) => {
         atSigning = (await rows())[0]!.approvalNeverLeft;
+        mark("w-1");
         return ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") }));
       }),
     );
@@ -294,6 +400,42 @@ describe("what a Retry on the page leaves known of the approval", () => {
     await screen.findByText("That didn't sign.");
     expect(atSigning).toBeUndefined();
     expect(screen.queryByTestId(DROP)).toBeNull();
+  });
+
+  // DidntSign.md:83: a Retry made offline fails at its first read, where the
+  // signer cannot say it, and nothing left meanwhile.
+  it("a Retry that failed with no approval started leaves the word that stood, and gives none to a row that had none", async () => {
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    await addDidntSignRow("acct-1", { ...UNKNOWN, name: "unknown", retry: staged(["w-2"]) });
+    mount(failing([false]));
+    await screen.findByText("unknown");
+    for (const name of [HALF_SIGNED.name, "unknown"]) {
+      fireEvent.click(rowNamed(name).getByTestId(RETRY));
+      await waitFor(() => expect(rowNamed(name).getByText("That didn't sign.")).toBeInTheDocument());
+      await settled();
+    }
+    expect(rowNamed(HALF_SIGNED.name).getByTestId(DROP)).toBeInTheDocument();
+    expect(rowNamed("unknown").queryByTestId(DROP)).toBeNull();
+  });
+
+  // Another tab's Retry can take the row's lock the moment this one lets go: a
+  // word written after that would be said of the other's signing.
+  it("the answer is on the row before its lock goes", async () => {
+    await addDidntSignRow("acct-1", UNKNOWN);
+    const atRelease: unknown[] = [];
+    await withLocks(
+      async (_name, body) => {
+        const answer = await body({});
+        atRelease.push(...(await rows()).map(({ state, approvalNeverLeft }) => ({ state, approvalNeverLeft })));
+        return answer;
+      },
+      async () => {
+        mount(failing([true]));
+        fireEvent.click(await screen.findByTestId(RETRY));
+        await screen.findByText("That didn't sign.");
+      },
+    );
+    expect(atRelease).toEqual([{ state: "failedAgain", approvalNeverLeft: true }]);
   });
 });
 
@@ -311,7 +453,9 @@ describe("a press with everything as it must be (DidntSign.md:87)", () => {
     expect(await rows()).toEqual([]);
     // Another act's material, and another account's, stay.
     expect(await parked()).toEqual(["acct-1/w-other", "acct-2/w-1"]);
-    expect(asked).toEqual(["w-1", "w-2", "w-3"]);
+    // Every write of the act in one call: the server withdraws them all, or none.
+    expect(sent.map(({ ids }) => ids)).toEqual([["w-1", "w-2", "w-3"]]);
+    expect(asked).toEqual([]);
     nothingSaid();
     expect(await readExpiredCards("acct-1")).toEqual([]);
     expect(writeSigner.signAgain).not.toHaveBeenCalled();
@@ -327,12 +471,26 @@ describe("a press with everything as it must be (DidntSign.md:87)", () => {
     fireEvent.click(drop);
     await screen.findByTestId("didntSign.empty");
     await settled();
-    expect(asked).toEqual(["w-1"]);
+    expect(sent).toHaveLength(1);
     nothingSaid();
   });
 
-  it("the material goes before the row, so no moment has the act sendable and its row gone", async () => {
+  it("the withdrawal goes out as the account that pressed", async () => {
+    const token = accessTokenLasting(600);
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount(undefined, token);
+    fireEvent.click(await screen.findByTestId(DROP));
+    await screen.findByTestId("didntSign.empty");
+    expect(sent).toEqual([{ ids: ["w-1"], token: `Bearer ${token}` }]);
+  });
+
+  it("the server's yes comes first, then the material goes, then the row", async () => {
     const order: string[] = [];
+    // The row and its material stand whole while the server has yet to answer.
+    meanwhile = async () => {
+      await nothingDropped();
+      order.push("server");
+    };
     const drop = IDBObjectStore.prototype.delete;
     vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementation(function (this: IDBObjectStore, key) {
       if (String(key).endsWith("/w-1")) order.push("material");
@@ -343,7 +501,7 @@ describe("a press with everything as it must be (DidntSign.md:87)", () => {
     mount();
     fireEvent.click(await screen.findByTestId(DROP));
     await screen.findByTestId("didntSign.empty");
-    expect(order).toEqual(["material", "row"]);
+    expect(order).toEqual(["server", "material", "row"]);
   });
 });
 
@@ -365,6 +523,7 @@ describe("a press that finds the row is no longer the one drawn", () => {
       fireEvent.click(await screen.findByTestId(DROP));
       await settled();
       expect(asked).toEqual([]);
+      expect(sent).toEqual([]);
       await nothingDropped();
       held.clear();
       fireEvent.click(screen.getByTestId(DROP));
@@ -375,9 +534,12 @@ describe("a press that finds the row is no longer the one drawn", () => {
     }
   });
 
-  it("another tab's Retry got no word back while the server was asked: nothing is dropped", async () => {
+  it("another tab's approval got no word back while the server was asked: nothing is dropped", async () => {
     const id = await addDidntSignRow("acct-1", HALF_SIGNED);
-    meanwhile = () => updateDidntSignRow("acct-1", id, { state: "noWordBack" });
+    meanwhile = async () => {
+      states = { "w-1": "APPROVAL_UNCONFIRMED" };
+      await updateDidntSignRow("acct-1", id, { state: "noWordBack" });
+    };
     mount();
     fireEvent.click(await screen.findByTestId(DROP));
     expect(await screen.findByText(NO_WORD_BACK_ROW)).toBeInTheDocument();
@@ -398,21 +560,141 @@ describe("a press that finds the row is no longer the one drawn", () => {
   });
 });
 
+// DidntSign.md:87 puts "no condition on why the act will not land": a write that
+// is over already is given up as one the server withdraws now.
+describe("a press on an act that is over already", () => {
+  it.each([
+    ["withdrawn by an earlier press whose answer was lost", "EXPIRED", true],
+    ["expired by itself", "EXPIRED", false],
+    ["gone from the server", null, false],
+  ] as const)("%s: the row and its material go, and no sweep raises a card for it", async (_why, state, earlier) => {
+    states = { "w-1": state };
+    if (earlier) withdrawn.add("w-1");
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    await screen.findByTestId("didntSign.empty");
+    expect(await parked()).toEqual([]);
+    expect(sent).toHaveLength(1);
+    nothingSaid();
+    expect(await sweep()).toEqual([]);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+  });
+
+  it.each(["EXPIRED", null])("one write of several %s: the rest is withdrawn in a second call, and all of it goes", async (state) => {
+    states = { "w-1": "AWAITING_APPROVAL", "w-2": state, "w-3": "AWAITING_PRE_SIGN" };
+    await park("w-2");
+    await park("w-3");
+    await addDidntSignRow("acct-1", { ...HALF_SIGNED, retry: staged(["w-1", "w-2", "w-3"]) });
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    await screen.findByTestId("didntSign.empty");
+    expect(sent.map(({ ids }) => ids)).toEqual([
+      ["w-1", "w-2", "w-3"],
+      ["w-1", "w-3"],
+    ]);
+    expect(await parked()).toEqual([]);
+    nothingSaid();
+  });
+
+  it("the second call goes by its own answer, and there is no third", async () => {
+    states = { "w-1": "AWAITING_APPROVAL", "w-2": "EXPIRED", "w-3": "AWAITING_APPROVAL" };
+    // Another write of the act expires before each call.
+    meanwhile = async () => {
+      if (sent.length === 2) states["w-3"] = "EXPIRED";
+    };
+    await addDidntSignRow("acct-1", { ...HALF_SIGNED, retry: staged(["w-1", "w-2", "w-3"]) });
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await settled();
+    expect(sent).toHaveLength(2);
+    await nothingDropped();
+    expect(screen.getByTestId(DROP)).toBeInTheDocument();
+  });
+
+  it("an answer lost after the server had withdrawn it: read once, and dropped", async () => {
+    fault = "LOST_YES";
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    await screen.findByTestId("didntSign.empty");
+    expect(sent).toHaveLength(1);
+    expect(asked).toEqual(["w-1"]);
+    expect(await parked()).toEqual([]);
+    nothingSaid();
+  });
+});
+
+describe("a press on an act that was taken meanwhile (DidntSign.md:37)", () => {
+  it.each(["RELAYING", "LANDED"])("%s: the row leaves as a landed one, and what it signed with stays", async (state) => {
+    states = { "w-1": state };
+    const landed = vi.fn();
+    registerDidntSignKind("opinion", { snackbar: "Signed", landed });
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    await screen.findByTestId("didntSign.empty");
+    expect(await parked()).toEqual(["acct-1/w-1"]);
+    // The act wears its own wait where it lands; the press says nothing.
+    expect(landed).toHaveBeenCalledTimes(1);
+    expect(landed).toHaveBeenCalledWith(expect.objectContaining({ name: HALF_SIGNED.name }), "acct-1");
+    nothingSaid();
+    expect(await sweep()).toEqual([]);
+  });
+});
+
 describe("a press the server does not bear out", () => {
-  it.each(["RELAYING", "LANDED", "EXPIRED", "CARRIED", "A_STATE_OF_A_LATER_SERVER", null])(
-    "%s: nothing is dropped, the row keeps its Retry and loses the control",
+  it.each(["UNREACHABLE", "RATE_LIMITED", "INTERNAL", "ACCOUNT_FROZEN"] as const)(
+    "%s: nothing is dropped, the row stands as it was with both controls, and nothing is said",
+    async (answer) => {
+      fault = answer;
+      await addDidntSignRow("acct-1", HALF_SIGNED);
+      mount();
+      fireEvent.click(await screen.findByTestId(DROP));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      await settled();
+      await nothingDropped();
+      // Asked after once, and only where an answer may have been lost.
+      expect(asked).toEqual(answer === "UNREACHABLE" || answer === "INTERNAL" ? ["w-1"] : []);
+      expect(sent).toHaveLength(1);
+      expect(screen.getByTestId(DROP)).toBeInTheDocument();
+      expect(screen.getByTestId(RETRY)).toBeInTheDocument();
+      expect(screen.queryByTestId("didntSign.unsigned.state")).toBeNull();
+    },
+  );
+
+  it.each(["CARRIED", "A_STATE_OF_A_LATER_SERVER"])(
+    "%s: nothing is dropped, the row stands as it was, and the fault is reported",
     async (state) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       states = { "w-1": state };
       await addDidntSignRow("acct-1", HALF_SIGNED);
       mount();
       fireEvent.click(await screen.findByTestId(DROP));
-      await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
+      await waitFor(() => expect(warn).toHaveBeenCalledWith("cogra: dropping a row failed (Error)"));
       await settled();
       await nothingDropped();
       expect((await rows())[0]!.state).toBe("failed");
+      expect(screen.getByTestId(DROP)).toBeInTheDocument();
       expect(screen.getByTestId(RETRY)).toBeInTheDocument();
+      expect(screen.queryByTestId("didntSign.unsigned.state")).toBeNull();
     },
   );
+
+  // Between the host's refusal of an approval and the next pass, a write reads
+  // AWAITING_APPROVAL while a withdrawal of it is still refused.
+  it.each(["AWAITING_APPROVAL", "UNREACHABLE"])("an approval that left, its write read as %s: the server's word stands", async (read) => {
+    states = { "w-1": "APPROVAL_UNCONFIRMED" };
+    readAs = read;
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount();
+    fireEvent.click(await screen.findByTestId(DROP));
+    expect(await screen.findByText(NO_WORD_BACK_ROW)).toBeInTheDocument();
+    await settled();
+    await nothingDropped();
+    expect(screen.queryByTestId(DROP)).toBeNull();
+  });
 
   it("an approval with no word back: nothing is dropped, and the row says so in the page's own line", async () => {
     states = { "w-1": "APPROVAL_UNCONFIRMED" };
@@ -425,12 +707,7 @@ describe("a press the server does not bear out", () => {
     expect(screen.queryByTestId(DROP)).toBeNull();
   });
 
-  // The press asks by the signer's own notion of a state no approval has reached
-  // (its `UNSEALED` and `stillUnapproved`); a change there must be read here.
-  it("the states a press accepts are the signer's, a carried write aside", async () => {
-    const signer = readFileSync(join(process.cwd(), "src", "lib", "signing", "write-signer.ts"), "utf8");
-    expect(signer).toContain('new Set(["CARRIED", "AWAITING_PRE_SIGN", "SEALING"]);');
-    expect(signer).toContain('UNSEALED.has(current.state) || current.state === "AWAITING_APPROVAL"');
+  it("each state the server still withdraws from drops the row", async () => {
     const accepted = ["AWAITING_PRE_SIGN", "SEALING", "AWAITING_APPROVAL"];
     for (const state of accepted) await addDidntSignRow("acct-1", { ...HALF_SIGNED, name: state });
     mount();
@@ -454,7 +731,7 @@ describe("a press the server does not bear out", () => {
   });
 
   it("no answer is no yes: the row stands as it was, and a press once the server answers drops it", async () => {
-    states = { "w-1": "UNREACHABLE" };
+    fault = "UNREACHABLE";
     await addDidntSignRow("acct-1", HALF_SIGNED);
     mount();
     fireEvent.click(await screen.findByTestId(DROP));
@@ -462,21 +739,22 @@ describe("a press the server does not bear out", () => {
     expect(asked).toEqual(["w-1"]);
     await nothingDropped();
     expect(screen.queryByTestId("didntSign.unsigned.state")).toBeNull();
-    states = {};
+    fault = null;
     fireEvent.click(screen.getByTestId(DROP));
     await screen.findByTestId("didntSign.empty");
     expect(await parked()).toEqual([]);
   });
 
   it("a write carried with the application is not this press's to drop: its landing would refuse the whole batch", async () => {
-    states = { "w-1": "AWAITING_PRE_SIGN" };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    states = { "w-1": "CARRIED" };
     const carried = createCarriedExpectationStore({ activeAccountId: () => "acct-1" });
     await carried.save("w-1", new Uint8Array([7]));
     try {
       await addDidntSignRow("acct-1", HALF_SIGNED);
       mount();
       fireEvent.click(await screen.findByTestId(DROP));
-      await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
+      await waitFor(() => expect(sent).toHaveLength(1));
       await settled();
       await nothingDropped();
       expect(await carried.get("w-1")).not.toBeNull();
@@ -486,45 +764,91 @@ describe("a press the server does not bear out", () => {
   });
 });
 
-describe("a press this browser's marks do not bear out", () => {
-  it("an approval started since the page was drawn: nothing is dropped, and the control leaves", async () => {
+// What another tab sends of the act, the server puts before the withdrawal or
+// after it: its answer decides, never this browser's marks (`drop-late-legs.test.ts`).
+describe("a press while another tab starts an approval of the act", () => {
+  it("started since the page was drawn and at the server first: nothing is dropped, and the control leaves", async () => {
     await addDidntSignRow("acct-1", HALF_SIGNED);
     mount();
     const drop = await screen.findByTestId(DROP);
     mark("w-1");
+    states = { "w-1": "APPROVAL_UNCONFIRMED" };
     fireEvent.click(drop);
     await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
     await settled();
-    expect(asked).toEqual([]);
     await nothingDropped();
     expect(screen.getByTestId(RETRY)).toBeInTheDocument();
   });
 
-  it("an approval started while the server was asked: the same", async () => {
+  it("started while the server withdraws it: the yes stands, and the act goes", async () => {
     await addDidntSignRow("acct-1", HALF_SIGNED);
     meanwhile = async () => mark("w-1");
     mount();
     fireEvent.click(await screen.findByTestId(DROP));
-    await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
-    await settled();
-    expect(asked).toEqual(["w-1"]);
-    await nothingDropped();
+    await screen.findByTestId("didntSign.empty");
+    expect(await rows()).toEqual([]);
+    expect(await parked()).toEqual([]);
+    nothingSaid();
+  });
+});
+
+// The withdrawal worked and this browser still holds the row: the tab closed
+// before it let go, or another holds the row as it was.
+describe("another tab that meets a withdrawn act", () => {
+  /** The signer's answer on every EXPIRED write, however it ended (`write-signer.ts` `signOne`). */
+  const refusedAsExpired = () =>
+    vi.fn(async (ids: readonly string[]) =>
+      ids.map(
+        (id): WriteResult => ({
+          kind: "refused",
+          id,
+          errors: [{ code: "STAGED_WRITE_EXPIRED", message: "garbage-collected unlanded", field: null }],
+        }),
+      ),
+    );
+
+  it("its sweep removes the row and raises no card, and still raises one for an act that expired", async () => {
+    states = { "w-1": "EXPIRED", "w-2": "EXPIRED", "w-3": "EXPIRED" };
+    withdrawn = new Set(["w-1", "w-3"]);
+    await addDidntSignRow("acct-1", { ...HALF_SIGNED, name: "withdrawn" });
+    await addDidntSignRow("acct-1", { ...HALF_SIGNED, name: "expired", retry: staged(["w-2"]) });
+    // One write of it had expired before the rest was withdrawn.
+    await addDidntSignRow("acct-1", { ...HALF_SIGNED, name: "both", retry: staged(["w-2", "w-3"]) });
+    expect((await sweep()).map((card) => card.name)).toEqual(["expired"]);
+    expect(await rows()).toEqual([]);
   });
 
-  it("a Resume that held the material already starts its approval as it is emptied: the row stays for its Retry", async () => {
-    const drop = IDBObjectStore.prototype.delete;
-    vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementation(function (this: IDBObjectStore, key) {
-      if (String(key).endsWith("/w-1")) mark("w-1");
-      return drop.call(this, key);
-    });
+  it("its Retry removes the row, says nothing, raises no card and stages nothing", async () => {
+    states = { "w-1": "EXPIRED" };
+    withdrawn.add("w-1");
     await addDidntSignRow("acct-1", HALF_SIGNED);
-    mount();
-    fireEvent.click(await screen.findByTestId(DROP));
-    await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
-    await settled();
-    expect(await rows()).toHaveLength(1);
-    expect(screen.getByTestId(RETRY)).toBeInTheDocument();
+    const { writeSigner } = mount(refusedAsExpired());
+    fireEvent.click(await screen.findByTestId(RETRY));
+    await screen.findByTestId("didntSign.empty");
     nothingSaid();
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+    expect(writeSigner.signAgain).toHaveBeenCalledTimes(1);
+    expect(writeSigner.sign).not.toHaveBeenCalled();
+    expect(writeSigner.signStaged).not.toHaveBeenCalled();
+  });
+
+  it("its Retry with no answer, the write withdrawn meanwhile: the same", async () => {
+    states = { "w-1": "EXPIRED" };
+    withdrawn.add("w-1");
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount(vi.fn(async (ids: readonly string[]) => ids.map((id): WriteResult => ({ kind: "failed", id, cause: new Error("offline") }))));
+    fireEvent.click(await screen.findByTestId(RETRY));
+    await screen.findByTestId("didntSign.empty");
+    nothingSaid();
+  });
+
+  it("its Retry on an act that expired by itself reads as before", async () => {
+    states = { "w-1": "EXPIRED" };
+    await addDidntSignRow("acct-1", HALF_SIGNED);
+    mount(refusedAsExpired());
+    fireEvent.click(await screen.findByTestId(RETRY));
+    expect(await screen.findByText("That didn't sign.")).toBeInTheDocument();
+    expect(await rows()).toHaveLength(1);
   });
 });
 
@@ -547,17 +871,23 @@ describe("a press whose account is not the one signed in", () => {
     fireEvent.click(drop);
     await settled();
     expect(asked).toEqual([]);
+    expect(sent).toEqual([]);
     await nothingDropped();
   });
 
-  it("another account while the server is asked: nothing is dropped", async () => {
+  it("another account while the server is asked: the yes is the presser's, whose act goes and no other's", async () => {
+    await park("w-1", "acct-2");
     await addDidntSignRow("acct-1", HALF_SIGNED);
+    await addDidntSignRow("acct-2", HALF_SIGNED);
     meanwhile = async () => localStorage.setItem("cogra.activeAccount", "acct-2");
     mount();
     fireEvent.click(await screen.findByTestId(DROP));
-    await waitFor(() => expect(asked).toEqual(["w-1"]));
+    await waitFor(async () => expect(await rows()).toEqual([]));
     await settled();
-    await nothingDropped();
+    expect(sent).toHaveLength(1);
+    expect(await parked()).toEqual(["acct-2/w-1"]);
+    expect(await listDidntSignRows("acct-2")).toHaveLength(1);
+    nothingSaid();
   });
 });
 
