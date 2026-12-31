@@ -38,8 +38,9 @@ export type ActPress = {
   mine(): boolean;
   /**
    * `guard.run`, sending only while no other account is signed in and with no
-   * other account's token, its replay included; a press by nobody carries no
-   * token at all. Where the presser's session stands and two refreshes bring
+   * other account's token, its replay included; where one is in hand, the tab
+   * hears of the switch with the refusal. A press by nobody carries no token
+   * at all. Where the presser's session stands and two refreshes bring
    * it no token, nothing is sent. It always answers: a throw anywhere inside
    * is a press that did not go through.
    */
@@ -58,7 +59,7 @@ export function holdsAnothersToken(store: Pick<TokenStore, "accessToken">, accou
 }
 
 export function pressAs(
-  store: Pick<TokenStore, "activeAccountId" | "accessToken" | "dropEndedSession">,
+  store: Pick<TokenStore, "activeAccountId" | "accessToken" | "dropEndedSession" | "hearSwitch">,
   guard: Pick<AuthGuard, "run" | "prime">,
   by: string | null,
 ): ActPress {
@@ -100,7 +101,11 @@ export function pressAs(
             if (store.accessToken() === null) await guard.prime();
           }
           const bar = barred();
-          return bar === null ? send() : failed(bar);
+          if (bar === null) return send();
+          // The switch behind the other account's token is heard here, since
+          // its event can be lost: this press stays unsent, the next one goes.
+          if (by !== null && holdsAnothersToken(store, by)) store.hearSwitch();
+          return failed(bar);
         });
       } catch (cause) {
         // A browser that refuses a refresh its lock, the one ahead of the
