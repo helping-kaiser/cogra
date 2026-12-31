@@ -38,6 +38,9 @@ import { fakeWriteSigner } from "@/test/registration";
 
 import { DidntSignView, NO_WORD_BACK_ROW } from "./didnt-sign-view";
 
+/** The word this page opened with (`approval-marks.ts`); the setup clears the storage before each test. */
+const START_WORD = localStorage.getItem("cogra.approvalWord");
+
 const router = { push: vi.fn(), replace: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -256,6 +259,7 @@ async function nothingDropped() {
 }
 
 beforeEach(async () => {
+  if (START_WORD !== null) localStorage.setItem("cogra.approvalWord", START_WORD);
   states = {};
   readAs = null;
   withdrawn = new Set();

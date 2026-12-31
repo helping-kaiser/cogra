@@ -1372,7 +1372,7 @@ describe("Retry after a parked signing, then Resume", () => {
     const prepared = staged(prepareReply(host));
     const [id] = idsOf(prepared);
     expect(page.noApprovalStarted(id)).toBe(true);
-    expect(browserStorage().entries()).toEqual([]);
+    expect(browserStorage().entries()).toEqual([[WORD, START_WORD]]);
     // Another tab of this browser approves it.
     expect((await signer.sign(prepared.writes, prepared.expected)).map((r) => r.kind)).toEqual(["done"]);
     const marked = browserStorage().entries();

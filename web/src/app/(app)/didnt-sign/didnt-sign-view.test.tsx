@@ -141,7 +141,11 @@ function mount(options: { writeSigner?: WriteSigner; account?: string } = {}) {
 const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING" });
 const row = (key: string) => screen.getByTestId(byNode("didntSign.unsigned", key));
 
+/** The word this page opened with (`approval-marks.ts`); the setup clears the storage before each test. */
+const START_WORD = localStorage.getItem("cogra.approvalWord");
+
 beforeEach(() => {
+  if (START_WORD !== null) localStorage.setItem("cogra.approvalWord", START_WORD);
   router.push.mockClear();
   pendingWrites = [];
   fateState = "AWAITING_APPROVAL";
