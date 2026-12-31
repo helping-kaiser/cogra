@@ -69,6 +69,7 @@ import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import type { Notify } from "@/lib/saved/save-row";
+import { commentSubject } from "@/lib/stance/stance-subject";
 import { useReferencesOnOpen } from "@/lib/references/use-references-on-open";
 import { CitedBySheet } from "@/lib/ui2/cited-by-sheet";
 import { RefsSheet } from "@/lib/ui2/refs-sheet";
@@ -846,6 +847,7 @@ export function CommentFeedCard({
       >
         <StanceControl
           target={{ id: comment.id, kind: "comment", label: "this comment" }}
+          subject={commentSubject(comment)}
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}

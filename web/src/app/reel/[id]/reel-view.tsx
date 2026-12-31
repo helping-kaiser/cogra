@@ -93,6 +93,7 @@ import { useAlwaysUnveil } from "@/lib/settings/sensitive-content";
 import { PUBLIC_READ } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { postSubject } from "@/lib/stance/stance-subject";
 import { BottomNav, type NavSlot } from "@/lib/ui/bottom-nav";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { EmptyState } from "@/lib/ui/empty-state";
@@ -1058,6 +1059,7 @@ function Clip({
           <StanceControl
             overMedia
             target={{ id: post.id, kind: "post", label: "this post" }}
+            subject={postSubject(post)}
             testIdPrefix="reel-stance"
             node={part(RAIL, "stance")}
             // No line beside the face: the stream's error snackbar says a

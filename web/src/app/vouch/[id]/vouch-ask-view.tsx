@@ -46,6 +46,7 @@ import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import type { StancePair } from "@/lib/stance/model";
 import { StanceDataProvider, useStanceData } from "@/lib/stance/provider";
+import { applicantSubject } from "@/lib/stance/stance-subject";
 import { MonogramAvatar } from "@/lib/ui2/monogram-avatar";
 import { buttonClassName } from "@/lib/ui/button";
 import { Card } from "@/lib/ui/card";
@@ -344,6 +345,7 @@ function AskCard({
                 // The asker has no node anyone has stanced; the seam target
                 // is the ask link itself until the take-up stages a row.
                 target={{ kind: "profile", id: askLink, label: handle }}
+                subject={applicantSubject(handle.slice(1))}
                 testIdPrefix="vouch-ask"
                 node={part(ASK, "stance")}
                 vouchesIn

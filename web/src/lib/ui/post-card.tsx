@@ -59,6 +59,7 @@ import { PendingMarker } from "./pending-marker";
 import { RowLine } from "./row-line";
 import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { useComfortLine } from "@/lib/saved/comfort-line";
+import { postSubject } from "@/lib/stance/stance-subject";
 import { RemovalLine } from "@/lib/removal/removal-line";
 import { bodyIsSensitive, payloadIsRedacted, removalReason } from "@/lib/content/body";
 import {
@@ -687,6 +688,7 @@ export function PostCard({
       >
         <StanceControl
           target={{ id: post.id, kind: "post", label: "this post" }}
+          subject={postSubject(post)}
           testIdPrefix={stanceTestId}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}

@@ -105,6 +105,7 @@ import { useActiveAccountId } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { StanceDataProvider, useStanceData } from "@/lib/stance/provider";
+import { applicantSubject } from "@/lib/stance/stance-subject";
 import { buttonClassName } from "@/lib/ui/button";
 import { CollapsingTop } from "@/lib/ui/collapsing-top";
 import { instance, part, testAttributes, type DataNode } from "@/lib/ui/data-node";
@@ -690,6 +691,7 @@ function ApplicationRow({
           <StanceDataProvider data={data}>
             <StanceControl
               target={{ ...approvalTarget(application.id), label: handle }}
+              subject={applicantSubject(application.handle)}
               testIdPrefix={`invites-approve-${application.id}`}
               node={part(node, "stance")}
               vouchesIn

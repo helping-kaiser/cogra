@@ -75,6 +75,7 @@ import { PUBLIC_READ } from "@/lib/session/guard";
 import { useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { useActiveAccountId, useAuthPhase } from "@/lib/session/provider";
+import { personSubject } from "@/lib/stance/stance-subject";
 import { StatusBanners } from "@/app/status-banners";
 import { Button, buttonClassName } from "@/lib/ui/button";
 import { CograBand } from "@/lib/ui/cogra-band";
@@ -901,6 +902,7 @@ export function ProfileScreen({
                         kind: "profile",
                         label: deleted ? "this account" : `@${profile.handle}`,
                       }}
+                      subject={personSubject(profile)}
                       testIdPrefix="profile-stance"
                       // THE VOUCH-BACK STAYS OPEN FROM HERE (VouchBack.md:51): on
                       // the member who vouched the reader in, the anchor's tap

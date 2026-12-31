@@ -36,6 +36,7 @@ import { RowLineSlot, SettlingSlot, useRowLineSlot } from "./row-line-slot";
 import { ScoreSlot } from "@/lib/score/score-slot";
 import type { TraceOrigin } from "@/lib/score/trace-session";
 import { personCover } from "@/lib/score/cover";
+import { personSubject } from "@/lib/stance/stance-subject";
 import { ShareButton } from "./share-button";
 import { StanceControl } from "./stance-control";
 import { WRITTEN } from "./written";
@@ -147,6 +148,7 @@ export function ProfileFeedCard({
       >
         <StanceControl
           target={{ id: person.id, kind: "profile", label }}
+          subject={personSubject(person)}
           testIdPrefix={`${testId}-stance`}
           node={part(node, "actionRow.stance")}
           rowSlot={rowSlot}

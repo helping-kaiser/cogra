@@ -107,6 +107,7 @@ import { sendReport } from "@/lib/api/report-api";
 import { COMMENT_SETTLING } from "@/lib/compose/comment-edit-door";
 import { COMMENT_LOCKED, useReaderIsApplicant } from "@/lib/session/reader-state";
 import { useAuthGuard } from "@/lib/session/runtime";
+import { commentSubject } from "@/lib/stance/stance-subject";
 import { StageHost } from "@/lib/ui2/media/stage-host";
 import { commentTarget, ReplyWizard } from "@/app/posts/[id]/reply/reply-wizard-view";
 import { CommentEditor } from "@/app/posts/[id]/edit/comment-editor";
@@ -1454,6 +1455,7 @@ export function CommentsSheet({
                     >
                       <StanceControl
                         target={{ id: comment.id, kind: "comment", label: "this comment" }}
+                        subject={commentSubject(comment)}
                         testIdPrefix={`comment-stance-${comment.id}`}
                         node={part(card, "actionRow.stance")}
                         rowSlot={rowSlot}

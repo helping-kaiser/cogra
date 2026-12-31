@@ -84,7 +84,12 @@ import { announceStanceSigned } from "@/lib/stance/signed-events";
 import { useKeptBatchSigning } from "@/lib/stance/kept-batch";
 import { clearSettling, useSettling } from "@/lib/stance/settling";
 import { useStanceTaught } from "@/lib/stance/stance-coach";
-import type { StanceSubject } from "@/lib/stance/stance-row";
+import {
+  pressStanceAct,
+  type PressedStanceAct,
+  type StanceRowAct,
+  type StanceSubject,
+} from "@/lib/stance/stance-row";
 import type {
   BorrowedStance,
   CommitSource,
@@ -192,6 +197,9 @@ type EmptyAsk = {
 type DialogAct =
   | { readonly kind: "walkBack"; readonly shown: StanceBundle }
   | { readonly kind: "pick"; readonly pick: StancePair; readonly landing: StanceLanding };
+
+/** An act that ended before the seam was asked to sign it. */
+const UNSIGNED: Outcome<never> = { kind: "failed", cause: undefined };
 
 /** Where a signed act was made — what re-raises its outcome. */
 type Origin = "pad" | "row" | "confirm" | "empty";
@@ -415,6 +423,7 @@ const FOCUSABLE =
 
 export function StanceControl({
   target,
+  subject,
   bundle: suppliedBundle,
   testIdPrefix,
   axes = STANCE_AXES,
@@ -746,6 +755,59 @@ export function StanceControl({
   // it made, never the other's (SigningAfterClose.md:27).
   const [commitSource] = useState<{ readonly source: CommitSource }>(() => ({ source: {} }));
 
+  /**
+   * THE ACT EACH ACCOUNT PRESSED ON A SURFACE STILL OPEN (`stance-row.ts`):
+   * in flight, or said there as not gone through. Closing the surface closes
+   * it, and its answer is then a row on `Didn't sign`.
+   */
+  const acts = useRef(new Map<string, { readonly act: PressedStanceAct; readonly earlier: PressedStanceAct | null }>());
+  const closeActs = () => {
+    const open = [...acts.current.values()];
+    acts.current.clear();
+    for (const { act } of open) act.close();
+  };
+  /** Takes up an act pressed on the pad or a dialog; null where no row could name it. */
+  const press = (by: string | null, act: StanceRowAct, walksBack: boolean): PressedStanceAct | null => {
+    // The vouch-back's row is drawn nowhere (VouchBackPad.md:55): it keeps its line.
+    if (by === null || subject === undefined || (variant !== undefined && !vouchesIn)) return null;
+    const earlier = acts.current.get(by)?.act ?? null;
+    const pressed = pressStanceAct(
+      by,
+      {
+        kind: vouchesIn ? "vouch" : walksBack ? "walkBack" : "opinion",
+        subject,
+        kept: { target: seamTarget, label: target.label, node: null, act },
+      },
+      earlier,
+    );
+    acts.current.set(by, { act: pressed, earlier });
+    return pressed;
+  };
+  /** A pick as its row keeps it: an approval's is its vouch, whatever dialog asked. */
+  const padAct = (chosen: StancePair, asked: "none" | "walkBack" | "empty"): StanceRowAct =>
+    vouchesIn ? { act: "vouch", pick: chosen, applicationId: null } : { act: "pick", pick: chosen, asked };
+  /** This surface's commit, telling the act it is signing for. */
+  const commitAs = (act: PressedStanceAct | null) =>
+    act === null ? commitSource : { ...commitSource, progress: act.progress };
+  /** The act signed nothing and owes a dialog first: what stood before it stands again. */
+  const dropAct = (by: string | null, act: PressedStanceAct | null) => {
+    if (by === null || act === null) return;
+    act.drop();
+    const live = acts.current.get(by);
+    if (live?.act !== act) return;
+    if (live.earlier === null) acts.current.delete(by);
+    else acts.current.set(by, { act: live.earlier, earlier: null });
+  };
+  /** What the act's answer leaves it as; `surface` where the control says it as ever. */
+  const settleAct = async (by: string | null, act: PressedStanceAct | null, outcome: Outcome<unknown>) => {
+    if (by === null || act === null) return "surface" as const;
+    // An account change closed its surface, whether or not it has rendered yet.
+    if (!stillAs(by)) act.close();
+    const end = await act.settle(outcome);
+    if (end !== "surface" && acts.current.get(by)?.act === act) acts.current.delete(by);
+    return end;
+  };
+
   // WHAT A PICK KEPT HERE WILL SIGN AS (KeptPicksReview.md:5): a vouch-back
   // or an approval is kept as itself, never as a plain opinion, so the
   // review's batch never takes it in.
@@ -932,7 +994,12 @@ export function StanceControl({
   // state on an unmounted tree. Bumping the generation drops every read.
   useEffect(() => {
     const timers = slowTimers.current;
+    const live = acts.current;
     return () => {
+      // The page left takes the surface with it: an act on it goes on, as one
+      // closed on does.
+      for (const { act } of live.values()) act.close();
+      live.clear();
       if (holdTimer.current !== null) clearTimeout(holdTimer.current);
       for (const timer of timers.values()) clearTimeout(timer);
       holdTimer.current = null;
@@ -995,8 +1062,9 @@ export function StanceControl({
     setCoaching(false);
   };
 
-  /** Cancel, the wash, Escape: nothing is staged. */
+  /** Cancel, the wash, Escape: nothing is staged. An act already sent goes on, for its row. */
   const closeAll = () => {
+    closeActs();
     releasePointer();
     setOpen(false);
     setAlternates(false);
@@ -1049,6 +1117,7 @@ export function StanceControl({
     setEmptyAsk(null);
     setEmptyFault(null);
     setNoticeHelp(null);
+    closeActs();
     if (openRef.current) closeAll();
   });
   const shownAccount = useRef(accountId);
@@ -1332,17 +1401,28 @@ export function StanceControl({
       return;
     }
     tapAsk.current += 1;
+    // A hold is never a row (DidntSign.md:21): its line stands on the target's.
+    const act = origin === "pad" ? press(by, padAct(chosen, "none"), false) : null;
+    /** What the act came to, as its row reads it; unsigned until the seam says. */
+    let said: Outcome<unknown> = UNSIGNED;
+    /** Where the pick lands, once read. */
+    const lands: { at: StanceLanding | null } = { at: null };
     const answer = await runInFlight(origin, by, async () => {
       const landed = await data.project(seamTarget, chosen);
-      if (landed.kind !== "success") return { kind: "failed" as const };
+      if (landed.kind !== "success") {
+        said = landed;
+        return { kind: "failed" as const };
+      }
       const { standing, ...landing } = landed.value;
+      lands.at = landing;
       // NOTHING CANCELS THE ACT ONCE SET WAS PRESSED (PadFailed.md:35, :45):
       // a pad closed during the read goes on to its signing. Only a landing
       // that asks a question first — the walk-back's or the empty sign's
       // dialog — stages nothing once its pad is gone, since no dialog may rise
       // over a pad that is no longer there; nor over another account's
-      // anchor, the account change having closed it.
-      if (!stillAs(by)) return { kind: "dropped" as const };
+      // anchor, the account change having closed it. Under another account the
+      // act is not signed, and stands on its presser's row for them to retry.
+      if (!stillAs(by)) return { kind: act === null ? ("dropped" as const) : ("failed" as const) };
       if (origin === "pad" && !openRef.current && landing.severed) return { kind: "dropped" as const };
       if (landing.severed) {
         // THE LANDING'S `severed` IS THE PAIR ALONE (StanceProjection.severed):
@@ -1352,7 +1432,8 @@ export function StanceControl({
         const nothingStands = standing.records === 0 || standing.severed;
         return { kind: nothingStands ? ("empty" as const) : ("severs" as const), landing };
       }
-      const committed = await data.commit(seamTarget, chosen, commitSource);
+      const committed = await data.commit(seamTarget, chosen, commitAs(act));
+      said = committed;
       if (committed.kind === "success") {
         const earlier = await earlierOf(committed.value, by);
         if (earlier !== null) return earlier;
@@ -1360,13 +1441,16 @@ export function StanceControl({
       }
       return { kind: refusalFault(committed) };
     });
+    if (answer.kind === "dropped" || answer.kind === "severs" || answer.kind === "empty") dropAct(by, act);
     switch (answer.kind) {
       case "dropped":
         return;
       case "taken":
+        void settleAct(by, act, said);
         taken(chosen, answer.landing, answer.records, by);
         return;
       case "earlier":
+        void settleAct(by, act, said);
         takenEarlier(answer, by);
         return;
       case "severs":
@@ -1378,8 +1462,13 @@ export function StanceControl({
         // fold it leaves is (0, 0) and NOT severed.
         setEmptyAsk({ pick: chosen, landing: { ...answer.landing, severed: false } });
         return;
-      default:
-        notTaken(origin, answer.kind, chosen, by);
+      default: {
+        const end = act === null ? "surface" : await settleAct(by, act, said);
+        if (end === "row") return;
+        // Its answer was lost and the server says it was taken after all.
+        if (end === "taken" && lands.at !== null) taken(chosen, lands.at, 1, by);
+        else notTaken(origin, answer.kind, chosen, by);
+      }
     }
   };
 
@@ -1429,7 +1518,18 @@ export function StanceControl({
       setSignedOf(by, null);
       setRowLineOf(by, null);
     }
-    const answer = await runInFlight(from, by, async () => {
+    const pressed =
+      from === "row"
+        ? null
+        : press(
+            by,
+            act.kind === "walkBack"
+              ? { act: "walkBack", rawSum: act.shown.rawSum, cost: act.shown.severance.records }
+              : padAct(act.pick, from === "confirm" ? "walkBack" : "empty"),
+            from === "confirm",
+          );
+    let said: Outcome<unknown> = UNSIGNED;
+    let answer = await runInFlight(from, by, async () => {
       // Raised at Set's tap from the pad's line, the dialog signs only once
       // the fresh read behind it agrees; disagreeing, that read has already
       // re-asked or taken the dialog down, and nothing is signed.
@@ -1441,12 +1541,25 @@ export function StanceControl({
       if (!stillAs(by)) return { kind: "failed" as const };
       const outcome =
         act.kind === "walkBack"
-          ? await data.sever(seamTarget, act.shown, commitSource)
-          : await data.commit(seamTarget, act.pick, commitSource);
+          ? await data.sever(seamTarget, act.shown, commitAs(pressed))
+          : await data.commit(seamTarget, act.pick, commitAs(pressed));
+      said = outcome;
       const earlier = outcome.kind === "success" ? await earlierOf(outcome.value, by) : null;
       return earlier ?? answerOf(outcome);
     });
-    if (answer.kind === "dropped") return;
+    if (answer.kind === "dropped") {
+      dropAct(by, pressed);
+      return;
+    }
+    if (answer.kind === "taken" || answer.kind === "earlier") void settleAct(by, pressed, said);
+    else if (pressed !== null) {
+      const end = await settleAct(by, pressed, said);
+      if (end === "row") return;
+      // Its answer was lost and the server says it was taken after all.
+      if (end === "taken") {
+        answer = { kind: "taken", records: act.kind === "walkBack" ? act.shown.severance.records : 1 };
+      }
+    }
     const onDialog = from !== "row" && stillAs(by) && dialogUpRef.current;
     if (answer.kind !== "taken" && answer.kind !== "earlier") {
       // On its dialog: a fault with Retry in the act's slot, or the write

@@ -19,6 +19,7 @@ import { RemovalProvider } from "@/lib/removal/provider";
 import { SavedProvider } from "@/lib/saved/provider";
 import { StanceDataProvider } from "@/lib/stance/provider";
 import { KeptBatchRowSync } from "@/lib/stance/kept-batch-row";
+import { StanceRowSync } from "@/lib/stance/stance-row-sync";
 import { ClientMoves } from "@/lib/ui/client-moves";
 import { KeyboardInsetSync } from "@/lib/ui2/keyboard-inset-sync";
 
@@ -82,6 +83,8 @@ export default function RootLayout({
                   <StanceDataProvider>
                     {/* The kept batch's `Didn't sign` feeder (needs the stance commit). */}
                     <KeptBatchRowSync />
+                    {/* An opinion's, a walk-back's and a vouch's rows, the same way. */}
+                    <StanceRowSync />
                     <SavedProvider>
                       <HiddenProvider>
                         {/* An author's removal outlives its dialog (FeedRemoveConfirm.md:23). */}
