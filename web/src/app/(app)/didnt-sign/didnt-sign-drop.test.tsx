@@ -76,17 +76,16 @@ const KINDS = ["opinion", "walkBack", "vouch"] as const;
 
 const staged = (ids: string[]) => ({ kind: "staged" as const, writeIds: ids, expectation: EXPECTATION });
 
-/** A half-signed opinion: its signing failed and the signer said its approval never left. */
-const HALF_SIGNED: NewDidntSignRow = {
+/** A failed opinion where nothing was said of its approval, as every row kept before this build. */
+const UNKNOWN: NewDidntSignRow = {
   kind: "opinion",
   name: "Ada Lindqvist",
   mark: { kind: "person", handle: "ada", avatarUrl: null },
   pressedAt: Date.now(),
   retry: staged(["w-1"]),
-  approvalNeverLeft: true,
 };
-/** The same act where nothing was said of its approval, as every row kept before this build. */
-const { approvalNeverLeft: _said, ...UNKNOWN } = HALF_SIGNED;
+/** A half-signed opinion: its signing failed and the signer said its approval never left. */
+const HALF_SIGNED: NewDidntSignRow = { ...UNKNOWN, approvalNeverLeft: true };
 
 const rows = () => listDidntSignRows("acct-1");
 const rowNamed = (name: string) =>
