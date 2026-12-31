@@ -790,7 +790,7 @@ export function StanceControl({
   const padAct = (chosen: StancePair, asked: "none" | "walkBack" | "empty"): StanceRowAct =>
     vouchesIn ? { act: "vouch", pick: chosen, applicationId: null } : { act: "pick", pick: chosen, asked };
   /** Whether this very act is being signed by its row's Retry: nothing signs beside it (SigningAfterClose.md:27). */
-  const rowSigning = (by: string | null, act: StanceRowAct) =>
+  const takenUpByRow = (by: string | null, act: StanceRowAct) =>
     by !== null && signedByItsRow(by, { target: seamTarget, act });
   /** This surface's commit, telling the act it is signing for. */
   const commitAs = (act: PressedStanceAct | null) =>
@@ -1420,7 +1420,7 @@ export function StanceControl({
     // The act is the account the tab is signed in as at the press: its own
     // line is the one it replaces, and the one its failure raises.
     const by = sessionStore.activeAccountId();
-    if (signing.current.has(by) || spentBy(by) || rowSigning(by, padAct(chosen, "none"))) return;
+    if (signing.current.has(by) || spentBy(by) || takenUpByRow(by, padAct(chosen, "none"))) return;
     setSignedOf(by, null);
     setPadFault(null);
     setRowLineOf(by, null);
@@ -1551,7 +1551,7 @@ export function StanceControl({
       act.kind === "walkBack"
         ? { act: "walkBack", rawSum: act.shown.rawSum, cost: act.shown.severance.records }
         : padAct(act.pick, from === "confirm" ? "walkBack" : "empty");
-    if (signing.current.has(by) || spentBy(by) || rowSigning(by, rowAct)) return;
+    if (signing.current.has(by) || spentBy(by) || takenUpByRow(by, rowAct)) return;
     if (from === "row") {
       setSignedOf(by, null);
       setRowLineOf(by, null);
