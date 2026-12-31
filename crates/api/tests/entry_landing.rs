@@ -2839,3 +2839,144 @@ async fn a_rate_refusal_precedes_an_epoch_fault(pool: PgPool) {
     assert_eq!(refusal(&payload).0, "INTERNAL");
     assert_eq!(staged_ids(&rig, noa.account).await, Vec::<Uuid>::new());
 }
+
+/// `call` by an account whose key is attached while it waits. The test
+/// holds the account lock; the attach queues behind it, then the call, so
+/// the call has read all it reads before the lock and finds the new key
+/// under it. Returns the new address and the call's answer.
+async fn across_an_attach<T>(
+    rig: &Rig,
+    account: Uuid,
+    call: impl std::future::Future<Output = T>,
+) -> (String, T) {
+    let mut hold = rig.pool.begin().await.expect("begins");
+    assert!(
+        store::lock_account(&mut hold, account)
+            .await
+            .expect("locks")
+    );
+    let key = ActorKey::generate();
+    let (attached, answer, ()) = tokio::join!(
+        onboarding::attach_actor_key(&rig.pool, account, key.public_key_bytes(), key.address()),
+        async {
+            wait_for_waiter(&rig.pool, "transactionid").await;
+            call.await
+        },
+        async {
+            wait_for_waiter(&rig.pool, "tuple").await;
+            hold.commit().await.expect("releases");
+        }
+    );
+    attached.expect("attaches");
+    (key.address(), answer)
+}
+
+/// The staged write's author and target, as their text forms.
+async fn ends_of(rig: &Rig, id: Uuid) -> (String, String) {
+    let body = staged::load(&rig.pool, id)
+        .await
+        .expect("loads")
+        .proposal
+        .body;
+    (body.author, body.target.to_string())
+}
+
+/// The applicant replaces the key while the stance waits for the account
+/// lock: the stance is theirs under the new address, and so is the profile
+/// it points at.
+///
+/// A carried stance on the applicant's own profile names the address read under the account lock.
+/// ´claim:onboarding:a-carried-stance-on-oneself-names-the-address-under-the-lock´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_stance_on_oneself_names_the_address_under_the_lock(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+
+    let input = serde_json::json!({ "target": noa.account, "pDirected": 0.3, "pInterest": 0.2 });
+    let (address, carried) = across_an_attach(
+        &rig,
+        noa.account,
+        carry(&rig, noa.account, PREPARE_STANCE, input),
+    )
+    .await;
+    assert_ne!(address, noa.key.address());
+    let profile = NodeId::Prof(address.clone()).to_string();
+    assert_eq!(ends_of(&rig, carried[0]).await, (address, profile));
+}
+
+/// The same for a post that cites its author, whether the key is replaced
+/// or attached for the first time while the post waits.
+///
+/// A carried post citing its own author names the address read under the account lock.
+/// ´claim:onboarding:a-carried-post-citing-its-author-names-the-address-under-the-lock´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_post_citing_its_author_names_the_address_under_the_lock(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let keyed = rig.applicant(mira.id, "noa").await;
+    let keyless = rig.applicant(mira.id, "kim").await;
+    sqlx::query("UPDATE actors SET actor_pubkey = NULL, realization_address = NULL WHERE id = $1")
+        .bind(keyless.account)
+        .execute(&rig.pool)
+        .await
+        .expect("no key");
+
+    for account in [keyed.account, keyless.account] {
+        let input = citing_post_input(account);
+        let (address, carried) =
+            across_an_attach(&rig, account, carry(&rig, account, PREPARE_POST, input)).await;
+        assert_eq!(carried.len(), 3, "the Publish, its Tag and its Reference");
+        let profile = NodeId::Prof(address.clone()).to_string();
+        assert_eq!(ends_of(&rig, carried[2]).await, (address, profile));
+    }
+}
+
+/// The clean-up expires a pending post and the comment waiting on it while
+/// the comment's first signature is being staged. The test holds the
+/// comment's staged row; the clean-up queues behind it, then the staging,
+/// so the parent is still on screen when the staging starts and gone when
+/// it holds the row. Nothing would remove a comment row written then.
+///
+/// A comment whose pending parent is discarded while it is staged writes no display row.
+/// ´claim:content:a-comment-under-a-discarded-parent-writes-no-row´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_comment_under_a_discarded_parent_writes_no_row(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let (post, writes) = write_as(&rig, &mira, PREPARE_POST, post_input("a post")).await;
+    pre_sign(&rig, &mira.key, writes[0]).await;
+    let (comment, writes) = write_as(&rig, &mira, PREPARE_COMMENT, comment_input(post)).await;
+    let write = staged::load(&rig.pool, writes[0]).await.expect("loads");
+    let pre = PreSigned::sign(&mira.key, write.proposal.clone());
+    let at = staged::record_pre_signed(&rig.pool, write.id, &PreSignedParts::from(&pre))
+        .await
+        .expect("records the leg");
+    let epoch = mirror::last_ingested_epoch(&rig.pool).await.expect("epoch");
+
+    let mut hold = rig.pool.begin().await.expect("begins");
+    sqlx::query("SELECT id FROM staged_writes WHERE id = $1 FOR UPDATE")
+        .bind(write.id)
+        .execute(&mut *hold)
+        .await
+        .expect("holds the comment's staged row");
+    let (expired, staged, ()) = tokio::join!(
+        staged::expire_due(&rig.pool, epoch + 100, 1),
+        async {
+            wait_for_waiter(&rig.pool, "transactionid").await;
+            api::content::stage_pending(&rig.pool, &write, at).await
+        },
+        async {
+            wait_for_waiter(&rig.pool, "tuple").await;
+            hold.commit().await.expect("releases");
+        }
+    );
+    assert!(expired.expect("expires") >= 2, "the post and the comment");
+    let rows: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM posts UNION SELECT id FROM comments")
+        .fetch_all(&rig.pool)
+        .await
+        .expect("reads");
+    assert!(!rows.contains(&post), "the post was discarded");
+    assert!(!rows.contains(&comment), "a comment row nothing removes");
+    assert!(staged.is_err(), "the staging is refused");
+}
