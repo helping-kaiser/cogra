@@ -345,6 +345,26 @@ describe("ReplySealStep — the gate on the reply's media", () => {
     expect(screen.getByTestId("reply-back")).not.toBeDisabled();
   });
 
+  it("SealSigning.md every row refuses from the press itself, before the label swaps, a refused row's Remove it too", () => {
+    const tags = [{ name: "reserved", relevance: 0.5, confidence: 0.5 }] as never;
+    const { onSheet, onOpenTagPicker, onOpenReferencePicker, onTags } = renderSeal({ tags }, "none", {
+      uploads: twoPictures,
+      signing: true,
+      tagErrors: { 0: "That tag can't be used." },
+    });
+    expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+    fireEvent.click(screen.getByTestId("reply-open-stance"));
+    fireEvent.click(screen.getByTestId("reply-open-license"));
+    fireEvent.click(screen.getByTestId("reply-open-sensitive"));
+    fireEvent.click(screen.getByTestId("reply-open-tags"));
+    fireEvent.click(screen.getByTestId("reply-open-references"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove #reserved" }));
+    expect(onSheet).not.toHaveBeenCalled();
+    expect(onOpenTagPicker).not.toHaveBeenCalled();
+    expect(onOpenReferencePicker).not.toHaveBeenCalled();
+    expect(onTags).not.toHaveBeenCalled();
+  });
+
   it("ReplySealUploading.md:13 past 5s the subline under the total reads the slow line, no progress indicator", () => {
     renderSeal({}, "none", { uploads: twoPictures, signing: true, swapped: true, slow: true });
     const note = screen.getByTestId("reply-seal-acts-note");
