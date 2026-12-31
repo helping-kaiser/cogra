@@ -65,6 +65,7 @@ import { dropSignedPicks } from "./kept-picks";
 import { markSettling } from "./settling";
 import { announceStanceSigned } from "./signed-events";
 import type { KeptBatchProgress, KeptEntry, StanceCommit, StanceTarget } from "./stance-data";
+import { stanceActsLanded } from "./stance-row";
 
 /** What the batch's readers see: the closed seal's wait, carried by each target's ring. */
 export type KeptBatchState = { readonly kind: "signing"; readonly closed: boolean };
@@ -212,18 +213,27 @@ function active(): Batch | null {
  * (`StanceCommit.landed`): that batch is the one counted and dropped. A pick it
  * did not hold — one kept since, or a target's pick changed since — was never
  * signed and stays kept (repo rule "never erase silently"). `snackbar` false
- * where the caller shows the landing's line itself (the row's page).
+ * where the caller shows the landing's line itself (the row's page);
+ * `confirmed` false where the server holds no word on its approval, so the
+ * picks' own rows stand.
  */
 export async function landKeptBatch(
   by: string,
   signed: readonly KeptEntry[],
-  { snackbar = true }: { snackbar?: boolean } = {},
+  { snackbar = true, confirmed = true }: { snackbar?: boolean; confirmed?: boolean } = {},
 ): Promise<void> {
   const targets = signed.map((entry) => entry.target);
   if (tokenStore.activeAccountId() === by) {
     markSettling(targets);
     announceStanceSigned();
     if (snackbar) carrySnackbar(signedBatchLine(signed.length));
+  }
+  // A row of one of these very picks would sign it a second time.
+  if (confirmed) {
+    await stanceActsLanded(
+      by,
+      signed.map(({ target, pick }) => ({ target, act: { act: "pick", pick, asked: "none" } as const })),
+    );
   }
   await dropSignedPicks(by, signed, "opinion");
 }
@@ -334,7 +344,9 @@ export function signKeptBatch(commit: KeptBatchCommit, entries: readonly KeptEnt
     if (answer === "taken") {
       // Taken: the picks leave their slot. A kept-batch row of the account
       // signed these same picks: it goes too.
-      await landKeptBatch(by, outcome.kind === "success" ? (outcome.value.landed ?? entries) : entries);
+      await landKeptBatch(by, outcome.kind === "success" ? (outcome.value.landed ?? entries) : entries, {
+        confirmed: outcome.kind !== "success" || outcome.value.unconfirmed !== true,
+      });
       await onEntry(batch, (entry) => entry.taken());
       await dropDidntSignEntriesBefore(by, "keptBatch", Number.MAX_SAFE_INTEGER).catch(() => {});
     } else if (answer === "expired") {

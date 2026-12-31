@@ -86,6 +86,9 @@ import { clearSettling, useSettling } from "@/lib/stance/settling";
 import { useStanceTaught } from "@/lib/stance/stance-coach";
 import {
   pressStanceAct,
+  signedByItsRow,
+  stanceCommitLanded,
+  surfaceSigns,
   type PressedStanceAct,
   type StanceRowAct,
   type StanceSubject,
@@ -786,6 +789,9 @@ export function StanceControl({
   /** A pick as its row keeps it: an approval's is its vouch, whatever dialog asked. */
   const padAct = (chosen: StancePair, asked: "none" | "walkBack" | "empty"): StanceRowAct =>
     vouchesIn ? { act: "vouch", pick: chosen, applicationId: null } : { act: "pick", pick: chosen, asked };
+  /** Whether this very act is being signed by its row's Retry: nothing signs beside it (SigningAfterClose.md:27). */
+  const rowSigning = (by: string | null, act: StanceRowAct) =>
+    by !== null && signedByItsRow(by, { target: seamTarget, act });
   /** This surface's commit, telling the act it is signing for. */
   const commitAs = (act: PressedStanceAct | null) =>
     act === null ? commitSource : { ...commitSource, progress: act.progress };
@@ -799,8 +805,20 @@ export function StanceControl({
     else acts.current.set(by, { act: live.earlier, earlier: null });
   };
   /** What the act's answer leaves it as; `surface` where the control says it as ever. */
-  const settleAct = async (by: string | null, act: PressedStanceAct | null, outcome: Outcome<unknown>) => {
-    if (by === null || act === null) return "surface" as const;
+  const settleAct = async (
+    by: string | null,
+    act: PressedStanceAct | null,
+    outcome: Outcome<unknown>,
+    signed: StanceRowAct,
+  ) => {
+    if (by === null) return "surface" as const;
+    if (act === null) {
+      // A hold's or a line's Retry's landing takes the same act's row too.
+      if (outcome.kind === "success") {
+        void stanceCommitLanded(by, { target: seamTarget, act: signed }, (outcome.value ?? {}) as Partial<StanceCommit>);
+      }
+      return "surface" as const;
+    }
     // An account change closed its surface, whether or not it has rendered yet.
     if (!stillAs(by)) act.close();
     const end = await act.settle(outcome);
@@ -1187,6 +1205,22 @@ export function StanceControl({
     }
   };
 
+  /** `runInFlight`, holding an act no row is kept for against its row's Retry; a pressed one holds itself. */
+  const runSigning = async <T,>(
+    signed: StanceRowAct,
+    pressed: PressedStanceAct | null,
+    origin: Origin,
+    by: string | null,
+    work: () => Promise<T>,
+  ): Promise<T> => {
+    const release = pressed === null && by !== null ? surfaceSigns(by, { target: seamTarget, act: signed }) : null;
+    try {
+      return await runInFlight(origin, by, work);
+    } finally {
+      release?.();
+    }
+  };
+
   /** Whether the tab is still signed in as `by` — the account an act was pressed as. */
   const stillAs = (by: string | null) => sessionStore.activeAccountId() === by;
 
@@ -1386,7 +1420,7 @@ export function StanceControl({
     // The act is the account the tab is signed in as at the press: its own
     // line is the one it replaces, and the one its failure raises.
     const by = sessionStore.activeAccountId();
-    if (signing.current.has(by) || spentBy(by)) return;
+    if (signing.current.has(by) || spentBy(by) || rowSigning(by, padAct(chosen, "none"))) return;
     setSignedOf(by, null);
     setPadFault(null);
     setRowLineOf(by, null);
@@ -1407,7 +1441,7 @@ export function StanceControl({
     let said: Outcome<unknown> = UNSIGNED;
     /** Where the pick lands, once read. */
     const lands: { at: StanceLanding | null } = { at: null };
-    const answer = await runInFlight(origin, by, async () => {
+    const answer = await runSigning(padAct(chosen, "none"), act, origin, by, async () => {
       const landed = await data.project(seamTarget, chosen);
       if (landed.kind !== "success") {
         said = landed;
@@ -1446,11 +1480,11 @@ export function StanceControl({
       case "dropped":
         return;
       case "taken":
-        void settleAct(by, act, said);
+        void settleAct(by, act, said, padAct(chosen, "none"));
         taken(chosen, answer.landing, answer.records, by);
         return;
       case "earlier":
-        void settleAct(by, act, said);
+        void settleAct(by, act, said, padAct(chosen, "none"));
         takenEarlier(answer, by);
         return;
       case "severs":
@@ -1463,7 +1497,7 @@ export function StanceControl({
         setEmptyAsk({ pick: chosen, landing: { ...answer.landing, severed: false } });
         return;
       default: {
-        const end = act === null ? "surface" : await settleAct(by, act, said);
+        const end = act === null ? "surface" : await settleAct(by, act, said, padAct(chosen, "none"));
         if (end === "row") return;
         // Its answer was lost and the server says it was taken after all.
         if (end === "taken" && lands.at !== null) taken(chosen, lands.at, 1, by);
@@ -1513,23 +1547,18 @@ export function StanceControl({
     by: string | null,
     checked: (() => Promise<TapCheck>) | null = null,
   ) => {
-    if (signing.current.has(by) || spentBy(by)) return;
+    const rowAct: StanceRowAct =
+      act.kind === "walkBack"
+        ? { act: "walkBack", rawSum: act.shown.rawSum, cost: act.shown.severance.records }
+        : padAct(act.pick, from === "confirm" ? "walkBack" : "empty");
+    if (signing.current.has(by) || spentBy(by) || rowSigning(by, rowAct)) return;
     if (from === "row") {
       setSignedOf(by, null);
       setRowLineOf(by, null);
     }
-    const pressed =
-      from === "row"
-        ? null
-        : press(
-            by,
-            act.kind === "walkBack"
-              ? { act: "walkBack", rawSum: act.shown.rawSum, cost: act.shown.severance.records }
-              : padAct(act.pick, from === "confirm" ? "walkBack" : "empty"),
-            from === "confirm",
-          );
+    const pressed = from === "row" ? null : press(by, rowAct, from === "confirm");
     let said: Outcome<unknown> = UNSIGNED;
-    let answer = await runInFlight(from, by, async () => {
+    let answer = await runSigning(rowAct, pressed, from, by, async () => {
       // Raised at Set's tap from the pad's line, the dialog signs only once
       // the fresh read behind it agrees; disagreeing, that read has already
       // re-asked or taken the dialog down, and nothing is signed.
@@ -1551,9 +1580,9 @@ export function StanceControl({
       dropAct(by, pressed);
       return;
     }
-    if (answer.kind === "taken" || answer.kind === "earlier") void settleAct(by, pressed, said);
+    if (answer.kind === "taken" || answer.kind === "earlier") void settleAct(by, pressed, said, rowAct);
     else if (pressed !== null) {
-      const end = await settleAct(by, pressed, said);
+      const end = await settleAct(by, pressed, said, rowAct);
       if (end === "row") return;
       // Its answer was lost and the server says it was taken after all.
       if (end === "taken") {

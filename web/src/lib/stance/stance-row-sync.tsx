@@ -14,8 +14,8 @@
 //   dialog was confirmed for it.
 // - AN APPROVAL IS NEVER SENT TWICE (ApprovePad.md:37): the server stages the
 //   vouch as it takes the approval, so a vouch toward the applicant's node, in
-//   any state, says the approval was taken. One the server refuses leaves the
-//   row without a Retry (:53).
+//   any state, says the approval was taken. An application turned unusable
+//   leaves the row without a Retry (:53).
 // - ITS LANDING says what the act's own does: where the reader now stands.
 //
 // Mounted inside the stance provider, whose commit it signs with.
@@ -35,9 +35,8 @@ import {
   type DidntSignKindHooks,
   type FreshSigningAnswer,
 } from "@/lib/didnt-sign/retry";
-import { updateDidntSignRow, writeFateOf } from "@/lib/didnt-sign/rows";
+import { updateDidntSignRow, writeFateOf, type DidntSignRow } from "@/lib/didnt-sign/rows";
 import { createApprovalStanceData } from "@/lib/invites/approval-stance-data";
-import { forgetLandedApproval } from "@/lib/invites/landed-approvals";
 import { reportFault } from "@/lib/report-fault";
 import { settledAs } from "@/lib/session/as-owner";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -52,18 +51,21 @@ import {
 } from "@/lib/signing/intent";
 import { useWriteSigner } from "@/lib/signing/provider";
 import { signedLine } from "@/lib/ui/stance-readout";
-import { dropSignedPicks } from "./kept-picks";
 import type { StancePair } from "./model";
 import { useStanceData } from "./provider";
 import { markSettling } from "./settling";
 import { announceStanceSigned } from "./signed-events";
-import { noteLandedFromRow } from "./stance-attempts";
 import type { StanceActProgress, StanceBundle, StanceCommit, StanceData } from "./stance-data";
 import {
+  keepOneRow,
   registerStanceFateReader,
+  rowSigns,
+  spendKeptPick,
   STANCE_ROW_FEEDER,
   STANCE_ROW_VERSION,
+  stanceActsLanded,
   stanceKeptOf,
+  UNUSABLE,
   type StanceRowKept,
 } from "./stance-row";
 
@@ -146,6 +148,29 @@ export function stanceFeeder(deps: StanceFeederDeps): DidntSignFeeder {
       );
     },
 
+    // `firstTry` names candidates; only what is one signing of this very act
+    // is its own, or the Retry could ask nothing and never sign afresh.
+    oneSigning(writes, row) {
+      const kept = stanceKeptOf(row);
+      if (kept === null || kept.node === null) return [];
+      if (kept.act.act !== "walkBack") {
+        // Each is a signing of its own: one already taken answers for the act,
+        // then one whose approval may have left, then the newest.
+        const one =
+          writes.find((write) => write.state === "RELAYING" || write.state === "LANDED") ??
+          writes.find((write) => write.state === "APPROVAL_UNCONFIRMED") ??
+          writes.at(-1);
+        return one === undefined ? [] : [one];
+      }
+      const expected = expectationOf(kept, kept.node);
+      const { cost } = kept.act;
+      for (let from = writes.length - cost; cost > 0 && from >= 0; from -= 1) {
+        const batch = writes.slice(from, from + cost);
+        if (proposes(batch, expected)) return batch;
+      }
+      return [];
+    },
+
     rebuild(writes, row) {
       const kept = stanceKeptOf(row);
       if (kept === null || kept.node === null) return null;
@@ -191,14 +216,28 @@ export function stanceFeeder(deps: StanceFeederDeps): DidntSignFeeder {
       // No answer: the page asks the staged writes' fates (DidntSign.md:61).
       if (outcome.kind !== "refused") return "unanswered";
       if (outcome.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN")) return "noWordBack";
-      const writeRule = outcome.errors.some((error) => error.code === "WRITE_RULE_FAILED");
-      if (act.act === "vouch" && !vouchStaged && !writeRule) {
+      // Only the application turned unusable takes the Retry away
+      // (ApprovePad.md:53); any other refusal passes, and the row keeps it.
+      if (act.act === "vouch" && !vouchStaged && outcome.errors.some((error) => error.code === UNUSABLE)) {
         await updateDidntSignRow(account, row.id, { state: "failedAgain", retry: { kind: "none" } });
         return "waiting";
       }
       return "failedAgain";
     },
   };
+}
+
+/**
+ * A row's act was taken: its writes are spent, so the reader's next Set of the
+ * same pick is a new act, and the act's other rows and its kept pick go too.
+ */
+async function gone(row: DidntSignRow, account: string): Promise<void> {
+  const kept = stanceKeptOf(row);
+  const ids = row.retry.kind === "staged" ? row.retry.writeIds : [];
+  await Promise.all([
+    stanceActsLanded(account, kept === null ? [] : [kept], ids),
+    kept === null ? null : spendKeptPick(account, kept).catch(() => {}),
+  ]);
 }
 
 /** What an opinion's, a walk-back's and a vouch's landing are, on the page. */
@@ -226,24 +265,24 @@ export function stanceKindHooks(deps: {
         : "Signed, still settling.";
     },
 
-    landed(row, account) {
+    // Refused while the act's own surface signs it: both would sign it once each.
+    signing(row, account) {
       const kept = stanceKeptOf(row);
-      // The pad's own memory of these writes is spent: the reader's next Set
-      // of the same pick is a new act, never this one asked again.
-      if (row.retry.kind === "staged") noteLandedFromRow(row.retry.writeIds);
-      if (kept === null) return;
-      const { act, target } = kept;
-      if (act.act === "vouch" && act.applicationId !== null) forgetLandedApproval(account, act.applicationId);
-      if (deps.activeAccount() === account) {
-        if (act.act !== "vouch") markSettling([target]);
+      return kept === null ? () => {} : rowSigns(account, kept);
+    },
+
+    landed(row, account) {
+      void gone(row, account);
+      const kept = stanceKeptOf(row);
+      if (kept !== null && deps.activeAccount() === account) {
+        if (kept.act.act !== "vouch") markSettling([kept.target]);
         announceStanceSigned();
       }
-      if (act.act !== "walkBack") {
-        void dropSignedPicks(account, [{ target, pick: act.pick }], act.act === "vouch" ? "approval" : "opinion").catch(
-          () => {},
-        );
-      }
     },
+
+    foundTaken: gone,
+
+    stands: (row, account) => keepOneRow(account, row.id).catch(() => {}),
   };
 }
 

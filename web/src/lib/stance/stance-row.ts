@@ -15,14 +15,21 @@
 // WHILE THE SURFACE STANDS IT OWNS THE ANSWER (DidntSign.md:19) and nothing is
 // written. Closed after its failure was said on it, the reader saw it and let
 // it go (PadFailed.md:31), with two exceptions: an approval with no word back
-// may have gone through (PadFailed.md:63), and a vouch whose approval was taken
-// is still owed (ApprovePad.md:37).
+// may have gone through (PadFailed.md:63), and a vouch whose approval was
+// taken, or got no answer and may have been, is still owed (ApprovePad.md:37).
+//
+// ONE ACT IS ONE ROW (SigningAfterClose.md:27): an act taken anywhere takes
+// its other rows with it (`stanceActsLanded`), one written down joins the row
+// that stands (`keepOneRow`), and its surface and its row never sign it at once.
+
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 
 import type { Outcome } from "@/lib/api/outcome";
 import { keepExpiredCards } from "@/lib/didnt-sign/expired-cards";
 import {
   addDidntSignRow,
   closedOfflineVerdict,
+  dropDidntSignEntriesWhere,
   listDidntSignRows,
   markDidntSignInFlight,
   readFates,
@@ -34,10 +41,13 @@ import {
   type UnstagedPayload,
   type WriteFate,
 } from "@/lib/didnt-sign/rows";
+import { forgetLandedApproval } from "@/lib/invites/landed-approvals";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
+import { dropSignedPicks, sameTarget } from "./kept-picks";
 import type { StancePair } from "./model";
-import type { StanceActProgress, StanceTarget } from "./stance-data";
+import { noteLandedFromRow } from "./stance-attempts";
+import type { StanceActProgress, StanceCommit, StanceTarget } from "./stance-data";
 
 /** The kinds a stance's row reads (DidntSign.md:7, :15). */
 export type StanceRowKind = "opinion" | "walkBack" | "vouch";
@@ -166,7 +176,8 @@ function track<T>(write: Promise<T>): Promise<T> {
 
 const EXPIRED = "STAGED_WRITE_EXPIRED";
 const NO_WORD_BACK = "APPROVAL_OUTCOME_UNKNOWN";
-const WRITE_RULE = "WRITE_RULE_FAILED";
+/** The server's word that an application takes no approval: approved, refused or gone (onboarding.rs). */
+export const UNUSABLE = "BAD_INPUT";
 const says = (outcome: Outcome<unknown>, code: string) =>
   outcome.kind === "refused" && outcome.errors.some((error) => error.code === code);
 
@@ -178,11 +189,148 @@ const sameIds = (row: DidntSignRow, ids: readonly string[]) =>
   row.retry.writeIds.length === ids.length &&
   row.retry.writeIds.every((id) => ids.includes(id));
 
-/** Drops the account's other rows of these very writes: one signing is one row, and none once taken. */
-async function dropRowsOf(account: string, ids: readonly string[], except?: string): Promise<void> {
-  for (const row of await listDidntSignRows(account)) {
-    if (row.id !== except && sameIds(row, ids)) await removeDidntSignRow(account, row.id);
+// ---- one act is one row ------------------------------------------------------
+
+type Act = Pick<StanceRowKept, "target" | "act">;
+
+/**
+ * Whether two acts sign the same thing: the same pick toward the same target
+ * whatever dialog asked, a walk-back whatever it nets, a vouch of the same
+ * application. A different pick toward the target is another act.
+ */
+export function sameStanceAct(a: Act, b: Act): boolean {
+  const one = a.act;
+  const other = b.act;
+  if (one.act === "vouch" && other.act === "vouch" && one.applicationId !== null && other.applicationId !== null) {
+    return one.applicationId === other.applicationId;
   }
+  if (one.act !== other.act || !sameTarget(a.target, b.target)) return false;
+  return (
+    one.act !== "pick" ||
+    other.act !== "pick" ||
+    (one.pick.pDirected === other.pick.pDirected && one.pick.pInterest === other.pick.pInterest)
+  );
+}
+
+/** Orders presses and landings within this page load, finer than the clock. */
+let moment = 0;
+/** What landed in this page load, for an act pressed before and written down after. */
+const landings: { readonly account: string; readonly act: Act; readonly at: number }[] = [];
+
+const landedSince = (account: string, act: Act, since: number) =>
+  landings.some((landing) => landing.account === account && landing.at > since && sameStanceAct(landing.act, act));
+
+/** Spends the kept pick of an act found taken where no surface says its landing. */
+export async function spendKeptPick(account: string, { target, act }: Act): Promise<void> {
+  if (act.act === "walkBack") return;
+  await dropSignedPicks(account, [{ target, pick: act.pick }], act.act === "vouch" ? "approval" : "opinion");
+}
+
+/**
+ * THESE ACTS OF THE ACCOUNT'S WERE TAKEN (SigningAfterClose.md:27), from a
+ * pad, a dialog, a hold, a row's Retry or the kept batch: every other entry of
+ * the same act leaves, since its Retry would sign the act a second time.
+ * `writeIds`, where known, are the writes that were taken: the seam's own
+ * memory of them is spent, so the reader's next press is a new act.
+ */
+export function stanceActsLanded(
+  account: string,
+  acts: readonly Act[],
+  writeIds: readonly string[] = [],
+): Promise<void> {
+  const cutoff = Date.now();
+  const at = ++moment;
+  for (const act of acts) {
+    landings.push({ account, act, at });
+    if (act.act.act === "vouch" && act.act.applicationId !== null) forgetLandedApproval(account, act.act.applicationId);
+  }
+  noteLandedFromRow(writeIds);
+  return track(
+    dropDidntSignEntriesWhere(account, (row) => {
+      if (row.pressedAt > cutoff) return false;
+      if (writeIds.length > 0 && sameIds(row, writeIds)) return true;
+      const kept = stanceKeptOf(row);
+      return kept !== null && acts.some((act) => sameStanceAct(act, kept));
+    }).catch(() => {}),
+  );
+}
+
+/** What a commit that answered `success` landed: the act asked, or the earlier picks it names. */
+export function stanceCommitLanded(
+  account: string,
+  asked: Act,
+  commit: Partial<StanceCommit>,
+  writeIds: readonly string[] = [],
+): Promise<void> {
+  // An approval the server holds no word on, or a detour that signed nothing: no landing is known.
+  if (commit.unconfirmed === true || commit.records === 0) return Promise.resolve();
+  if (commit.landed === undefined) return stanceActsLanded(account, [asked], writeIds);
+  return stanceActsLanded(
+    account,
+    commit.landed.map(({ target, pick }): Act => ({ target, act: { act: "pick", pick, asked: "none" } })),
+    writeIds,
+  );
+}
+
+/** How much a row knows: writes to ask again over none, no Retry least, and no word back over a plain failure. */
+const knows = ({ retry, state }: DidntSignRow) =>
+  (retry.kind === "staged" ? 4 : retry.kind === "none" ? 0 : 2) + (state === "noWordBack" ? 1 : 0);
+
+/**
+ * The row `id` was just written: it and the account's other rows of the same
+ * act become the one that knows most, itself where they know the same or hold
+ * the very same writes.
+ */
+export async function keepOneRow(account: string, id: string): Promise<void> {
+  const rows = await listDidntSignRows(account);
+  const written = rows.find((row) => row.id === id);
+  if (written === undefined) return;
+  const act = stanceKeptOf(written);
+  const ids = written.retry.kind === "staged" ? written.retry.writeIds : [];
+  let best = written;
+  const twins = [written];
+  for (const row of rows) {
+    if (row.id === id) continue;
+    const sameWrites = ids.length > 0 && sameIds(row, ids);
+    const kept = stanceKeptOf(row);
+    if (!sameWrites && (act === null || kept === null || !sameStanceAct(act, kept))) continue;
+    twins.push(row);
+    if (!sameWrites && knows(row) > knows(best)) best = row;
+  }
+  for (const row of twins) if (row !== best) await removeDidntSignRow(account, row.id);
+}
+
+/** The acts being signed now, by the surface they were pressed on and by a row's Retry. */
+type Signing = { readonly account: string; readonly act: () => Act };
+const onSurfaces = new Set<Signing>();
+const onRows = new Set<Signing>();
+
+/** Every signing this load began, so an older answer is never read as the last one. */
+const begun: (Signing & { readonly at: number })[] = [];
+
+function hold(among: Set<Signing>, signing: Signing): () => void {
+  among.add(signing);
+  begun.push({ ...signing, at: ++moment });
+  return () => void among.delete(signing);
+}
+const signedAgainSince = (account: string, act: Act, since: number) =>
+  begun.some((signing) => signing.account === account && signing.at > since && sameStanceAct(signing.act(), act));
+const holds = (among: Set<Signing>, account: string, act: Act) =>
+  [...among].some((signing) => signing.account === account && sameStanceAct(signing.act(), act));
+
+/** Holds an act no row is kept for (a hold, a line's Retry) while its surface signs it. */
+export function surfaceSigns(account: string, act: Act): () => void {
+  return hold(onSurfaces, { account, act: () => act });
+}
+
+/** Whether this very act is being signed by its row's Retry: a press beside it would sign it twice. */
+export function signedByItsRow(account: string, act: Act): boolean {
+  return holds(onRows, account, act);
+}
+
+/** Holds the act while its row's Retry signs it; null where its own surface is signing it already. */
+export function rowSigns(account: string, act: Act): (() => void) | null {
+  return holds(onSurfaces, account, act) ? null : hold(onRows, { account, act: () => act });
 }
 
 class Pressed implements PressedStanceAct {
@@ -193,8 +341,22 @@ class Pressed implements PressedStanceAct {
   private kept: StanceRowKept;
   /** The writes its signing holds: its own, or the ones an earlier press of the same act staged. */
   private staged: Staged | null = null;
-  /** The approval of `staged` is known to have left with no word back. */
+  /** Its place among this load's presses and landings. */
+  private readonly at = ++moment;
+  /** An approval of `staged` may have left in an earlier press, or did with no word back. */
   private knownUnanswered = false;
+  /** An earlier press signed `staged`, and what became of its approval is not known here. */
+  private again = false;
+  /** This press came as far as its request: the seam named what it asks for. */
+  private requested = false;
+  /** An approval request got no answer: the server may have taken it and staged its vouch. */
+  private approvalLost = false;
+  /** Another surface or a row signed the same act since the press this one inherits from. */
+  private readonly signedBetween: boolean = false;
+  /** Ends its claim as an act being signed. */
+  private readonly signed: () => void;
+  /** The moment its own signing began: a later one of the same act is not its answer's. */
+  private readonly began: number;
   /** This press named writes to sign. */
   private reached = false;
   private results: readonly WriteResult[] = [];
@@ -220,16 +382,21 @@ class Pressed implements PressedStanceAct {
     if (earlier !== null && earlier.sameActAs(pressed.kept)) {
       this.kept = earlier.kept;
       this.staged = earlier.staged;
-      this.knownUnanswered = earlier.unanswered();
+      this.knownUnanswered = earlier.mayHaveLeft();
+      this.approvalLost = earlier.approvalLost;
+      this.signedBetween = signedAgainSince(by, earlier.kept, earlier.began);
       this.earlier = earlier.earlier;
     } else {
       this.kept = pressed.kept;
       this.earlier = earlier;
     }
+    this.signed = hold(onSurfaces, { account: by, act: () => this.kept });
+    this.began = moment;
   }
 
   readonly progress: StanceActProgress = {
     named: (node, applicationId) => {
+      this.requested = true;
       const act = this.kept.act;
       this.kept = {
         ...this.kept,
@@ -239,7 +406,14 @@ class Pressed implements PressedStanceAct {
       if (this.closed && this.entry === null) this.writeDown();
       else void this.onEntry((entry) => entry.update(this.retry()));
     },
-    staged: (writeIds, expectation) => {
+    staged: (writeIds, expectation, again = false) => {
+      const before = this.staged;
+      const same =
+        before !== null && before.writeIds.length === writeIds.length && before.writeIds.every((id) => writeIds.includes(id));
+      if (!same) this.knownUnanswered = false;
+      // What this surface's earlier press came to is known (`knownUnanswered`);
+      // what a signing it never heard of came to is not.
+      this.again = again && (!same || this.signedBetween);
       this.staged = { writeIds: [...writeIds], expectation };
       this.reached = true;
       this.results = [];
@@ -259,19 +433,30 @@ class Pressed implements PressedStanceAct {
 
   drop(): void {
     this.dropped = true;
+    this.signed();
     void this.onEntry((entry) => entry.taken());
     if (this.closed) this.earlier?.close();
   }
 
   settle(outcome: Outcome<unknown>): Promise<StanceActEnd> {
     this.answer = outcome;
+    this.signed();
+    if (
+      this.kept.act.act === "vouch" &&
+      this.staged === null &&
+      this.requested &&
+      outcome.kind === "failed" &&
+      !CombinedGraphQLErrors.is(outcome.cause)
+    ) {
+      this.approvalLost = true;
+    }
     return track(this.settled(outcome).catch((): StanceActEnd => "surface"));
   }
 
   private async settled(outcome: Outcome<unknown>): Promise<StanceActEnd> {
     if (outcome.kind === "success") {
       // Its landing is the control's to show, and never waits on custody.
-      void track(this.leave().catch(() => {}));
+      void track(this.leave((outcome.value ?? {}) as Partial<StanceCommit>).catch(() => {}));
       return "taken";
     }
     if (!this.closed) return "surface";
@@ -279,13 +464,20 @@ class Pressed implements PressedStanceAct {
     const entry = await this.entry;
     // Nothing could be written down: the target's own row carries it, as ever.
     if (entry === null) return "surface";
-    // THE APPROVAL ITSELF REFUSED (ApprovePad.md:53: never a Retry that would
-    // send it again): no vouch was staged, so there is nothing a row could ask.
-    if (this.kind === "vouch" && this.staged === null && outcome.kind === "refused" && !says(outcome, WRITE_RULE)) {
+    // THE APPLICATION TURNED UNUSABLE (ApprovePad.md:53: never a Retry that
+    // would send it again): no vouch was staged, so there is nothing a row
+    // could ask. Any other refusal passes, and its row keeps its Retry; so
+    // does one after a request with no answer, which the server may have taken.
+    if (this.kind === "vouch" && this.staged === null && !this.approvalLost && says(outcome, UNUSABLE)) {
       await this.onEntry((written) => written.taken());
       return "surface";
     }
     const verdict = await this.verdict(outcome);
+    // The same act landed from another surface or its row meanwhile: nothing is owed.
+    if (landedSince(this.by, this.kept, this.at)) {
+      await this.onEntry((written) => written.taken());
+      return "row";
+    }
     if (verdict === "taken") {
       await this.leave();
       return "taken";
@@ -296,7 +488,7 @@ class Pressed implements PressedStanceAct {
       return "row";
     }
     await this.onEntry((written) => written.failed(verdict, this.retry(), this.neverLeft()));
-    if (this.staged !== null) await dropRowsOf(this.by, this.staged.writeIds, entry.id);
+    await keepOneRow(this.by, entry.id);
     return "row";
   }
 
@@ -304,17 +496,34 @@ class Pressed implements PressedStanceAct {
   private async closeAnswered(outcome: Outcome<unknown>): Promise<void> {
     if (outcome.kind === "success") return;
     if (!this.reached) this.earlier?.close();
-    if (this.staged === null && !says(outcome, NO_WORD_BACK)) return;
+    const { act } = this.kept;
+    // An approval request that got no answer may have been taken, and then its
+    // vouch is owed (ApprovePad.md:37): its row reads the staged writes first.
+    const lost = this.staged === null && this.approvalLost && act.act === "vouch" && act.applicationId !== null;
+    if (this.staged === null && !lost && !says(outcome, NO_WORD_BACK)) return;
     const owed = this.kind === "vouch";
-    const verdict = await this.verdict(outcome);
+    const fates: WriteFate[] = [];
+    const verdict = await this.verdict(outcome, fates);
+    if (landedSince(this.by, this.kept, this.at)) return;
+    if (verdict === "taken") {
+      await this.leave();
+      await spendKeptPick(this.by, this.kept);
+      return;
+    }
     if (verdict === "expired" && owed) this.raiseCard();
     if (verdict !== "noWordBack" && !(verdict === "failed" && owed)) return;
     const id = await addDidntSignRow(this.by, {
       ...this.row(),
       state: verdict,
-      approvalNeverLeft: this.neverLeft(),
+      // The surface's answer can be older than the writes' last signing: the
+      // word is kept only where the server, asked now, holds every one open.
+      approvalNeverLeft:
+        this.neverLeft() &&
+        !signedAgainSince(this.by, this.kept, this.began) &&
+        fates.length > 0 &&
+        fates.every((fate) => fate === "open"),
     });
-    if (this.staged !== null) await dropRowsOf(this.by, this.staged.writeIds, id);
+    await keepOneRow(this.by, id);
   }
 
   /** DidntSign.md:29: the feed's did-not-land card stands in an expired row's place. */
@@ -322,26 +531,41 @@ class Pressed implements PressedStanceAct {
     keepExpiredCards(this.by, [{ kind: this.kind, name: this.subject.name, at: Date.now() }]);
   }
 
-  /** What an act that did not go through came to (DidntSign.md:29, :61). */
-  private async verdict(outcome: Outcome<unknown>): Promise<Verdict> {
+  /**
+   * What an act that did not go through came to (DidntSign.md:29, :61).
+   * `asked` receives the fates where the caller reads them itself: the answer
+   * is then not the moment's, so they are always asked for.
+   */
+  private async verdict(outcome: Outcome<unknown>, asked?: WriteFate[]): Promise<Verdict> {
     if (says(outcome, EXPIRED)) return "expired";
     if (says(outcome, NO_WORD_BACK)) return "noWordBack";
+    if (this.staged === null) return "failed";
     // Every approval is known not to have left: there is nothing to ask after.
-    if (outcome.kind !== "failed" || this.staged === null || this.neverLeft()) return "failed";
+    if (asked === undefined && this.neverLeft()) return "failed";
+    if (outcome.kind !== "failed" && !this.mayHaveLeft()) return "failed";
     const read = readFate;
-    if (read === null) return this.knownUnanswered ? "noWordBack" : "failed";
-    const fates = await readFates((id) => read(id, this.by), this.staged.writeIds);
+    const { writeIds } = this.staged;
+    const fates = read === null ? writeIds.map((): WriteFate => "unknown") : await readFates((id) => read(id, this.by), writeIds);
+    asked?.push(...fates);
     const verdict = closedOfflineVerdict(fates);
-    // A lookup that answers nothing changes nothing about what is known (`retry.ts` `unansweredRetry`).
-    return verdict === "failed" && this.knownUnanswered && fates.every((fate) => fate === "unknown")
+    // An approval that may have left, and no server to say (PadFailed.md:63):
+    // that is no plain failure. Asked and answered, the server's word stands.
+    return verdict === "failed" && this.mayHaveLeft() && fates.some((fate) => fate === "unknown")
       ? "noWordBack"
       : verdict;
   }
 
-  /** Taken: neither its entry nor a row of the same writes stands. */
-  private async leave(): Promise<void> {
+  /** Taken: neither its entry nor any row of the same act stands, and its writes are spent. */
+  private async leave(commit: Partial<StanceCommit> = {}): Promise<void> {
+    const landed = stanceCommitLanded(
+      this.by,
+      this.kept,
+      commit,
+      // An earlier pick landed in this one's place: only writes told to this press are its own.
+      commit.landed === undefined || this.reached ? (this.staged?.writeIds ?? []) : [],
+    );
     await this.onEntry((entry) => entry.taken());
-    if (this.staged !== null) await dropRowsOf(this.by, this.staged.writeIds);
+    await landed;
   }
 
   /** The signer's word that no approval of these writes ever left: every one of them, or it is not known. */
@@ -350,13 +574,19 @@ class Pressed implements PressedStanceAct {
     return (
       ids.length > 0 &&
       !this.knownUnanswered &&
+      !this.again &&
       this.results.length === ids.length &&
       this.results.every((result) => result.kind === "failed" && result.approvalNeverLeft === true)
     );
   }
 
-  private unanswered(): boolean {
-    return this.knownUnanswered || (this.answer !== null && says(this.answer, NO_WORD_BACK));
+  /** Whether an approval of its writes left with no word back, or may have (`WriteResult.approvalNeverLeft`). */
+  private mayHaveLeft(): boolean {
+    if (this.staged === null) return false;
+    if (this.knownUnanswered || this.again) return true;
+    if (!this.reached) return this.signedBetween;
+    if (this.answer !== null && says(this.answer, NO_WORD_BACK)) return true;
+    return this.results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true);
   }
 
   /** Whether `kept` is this act pressed again; what a read named since (the node, the application) aside. */
