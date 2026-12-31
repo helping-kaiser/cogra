@@ -719,7 +719,7 @@ pub async fn prepare_post<B: L1Boundary>(
 }
 
 /// A post draft whose input holds: every field checked, every citation
-/// resolved and the gallery read.
+/// resolved — one of the author but for the address — and the gallery read.
 pub(crate) struct PlannedPost {
     p_d: f64,
     title: Option<String>,
@@ -727,7 +727,7 @@ pub(crate) struct PlannedPost {
     body: String,
     license: License,
     tags: Vec<topics::PlannedTag>,
-    citations: Vec<references::PlannedReference>,
+    citations: references::OwnBatch,
     gallery: PlannedGallery,
     mark: Option<SensitiveMark>,
 }
@@ -735,6 +735,8 @@ pub(crate) struct PlannedPost {
 /// Checks a post's input, the half of [`prepare_post`] that asks nothing
 /// about its author's account. An applicant's carried post is planned
 /// before the account lock opens; the lock protects none of what this reads.
+/// It does protect the author's own address, so a citation of the author
+/// waits for it ([`references::OwnBatch`]).
 pub(crate) async fn plan_post(
     pool: &PgPool,
     viewer: Uuid,
@@ -745,7 +747,7 @@ pub(crate) async fn plan_post(
     let title = checked_title(draft.title)?;
     let description = checked_description(draft.description)?;
     let tags = topics::plan_batch(&draft.tags)?;
-    let citations = references::plan_batch(pool, &draft.references).await?;
+    let citations = references::plan_own_batch(pool, viewer, &draft.references).await?;
     let gallery = media::plan_gallery(pool, viewer, GalleryKind::Post, &draft.attachments).await?;
     let body = post_body(draft.content, &gallery)?;
     description_beside(&body, description.as_deref())?;
@@ -788,6 +790,7 @@ pub(crate) async fn prepare_planned_post<B: L1Boundary>(
         .required_address(viewer)
         .await
         .map_err(|e| ContentError::Internal(e.to_string()))?;
+    let citations = citations.by(&address);
     prepare::check_write_rule_on(
         boundary,
         on,

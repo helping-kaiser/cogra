@@ -376,15 +376,53 @@ pub async fn prepare_stance<B: L1Boundary>(
     stage_stance(on, boundary, staging, viewer, gesture).await
 }
 
+/// A carried stance's target, resolved before the account lock opens.
+pub(crate) struct CarriedTarget {
+    resolved: StanceTarget,
+    /// The target is the applicant's own profile. Its node is made of the
+    /// applicant's address, which a key attach may replace until the lock
+    /// is held, so the one resolved here only says that there is one.
+    own_profile: bool,
+}
+
+impl CarriedTarget {
+    pub(crate) fn family(&self) -> Family {
+        self.resolved.family
+    }
+
+    /// The target of a stance `author` writes, once the author's address
+    /// has been read under the lock.
+    fn of_author(&self, author: &str) -> StanceTarget {
+        let mut target = self.resolved.clone();
+        if self.own_profile {
+            target.node = NodeId::Prof(author.to_string());
+        }
+        target
+    }
+}
+
+/// [`resolve_target`] for the stance `viewer`, an applicant, carries.
+pub(crate) async fn resolve_carried_target(
+    pool: &PgPool,
+    viewer: Uuid,
+    target: &TargetRef,
+) -> Result<CarriedTarget, StanceError> {
+    Ok(CarriedTarget {
+        resolved: resolve_target(pool, target).await?,
+        own_profile: matches!(target, TargetRef::Node(id) if *id == viewer),
+    })
+}
+
 /// [`prepare_stance`] for an applicant's carried stance, in the transaction
 /// that holds the account lock. The target was resolved before that opened:
-/// the lock protects the account, never the node a stance points at.
+/// the lock protects the account, and with it the applicant's own profile
+/// ([`CarriedTarget`]), but no other node a stance points at.
 pub(crate) async fn prepare_carried_stance<B: L1Boundary>(
     on: &mut StageOn<'_>,
     boundary: &prepare::Carrying<'_, B>,
     staging: Staging,
     viewer: Uuid,
-    resolved: &StanceTarget,
+    target: &CarriedTarget,
     p_d: f64,
     p_i: f64,
 ) -> Result<prepare::Prepared, StanceError> {
@@ -393,7 +431,7 @@ pub(crate) async fn prepare_carried_stance<B: L1Boundary>(
         .required_address(viewer)
         .await
         .map_err(|e| StanceError::Internal(e.to_string()))?;
-    let gesture = stance_gesture(&author, resolved, p_d, p_i);
+    let gesture = stance_gesture(&author, &target.of_author(&author), p_d, p_i);
     stage_stance(on, boundary, staging, viewer, gesture).await
 }
 

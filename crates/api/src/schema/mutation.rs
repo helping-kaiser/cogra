@@ -3749,12 +3749,12 @@ impl Mutation {
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
-                let resolved = match stance::resolve_target(pool, &target).await {
-                    Ok(resolved) => resolved,
+                let target = match stance::resolve_carried_target(pool, v.user_id, &target).await {
+                    Ok(target) => target,
                     Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
                 let carrying = Carrying::estimate(boundary, pool, v.user_id).await;
-                let mut lock = match onboarding::open_carry(pool, v.user_id, resolved.family).await
+                let mut lock = match onboarding::open_carry(pool, v.user_id, target.family()).await
                 {
                     Ok(lock) => lock,
                     Err(e) => {
@@ -3769,7 +3769,7 @@ impl Mutation {
                     &carrying,
                     staging,
                     v.user_id,
-                    &resolved,
+                    &target,
                     input.p_directed.0,
                     input.p_interest.0,
                 )
