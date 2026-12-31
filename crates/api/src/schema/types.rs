@@ -519,7 +519,8 @@ pub enum ErrorCode {
     /// or the signing rate limit. One code today; a rate-limit refusal and
     /// a budget refusal are two things (open-questions.md Q58).
     WriteRuleFailed,
-    /// The staged write was garbage-collected unlanded.
+    /// The staged write was garbage-collected unlanded, or its author
+    /// withdrew it.
     StagedWriteExpired,
     /// A submitted signature does not verify the record.
     SignatureInvalid,

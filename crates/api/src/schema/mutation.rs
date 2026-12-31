@@ -378,15 +378,17 @@ fn relay_error(operation: &'static str, e: RelayError, list: &str, index: usize)
         RelayError::Staged(staged::StagedError::NotFound(_) | staged::StagedError::Reaped(_)) => {
             UserError::at(ErrorCode::NotFound, "unknown staged write", path)
         }
-        RelayError::Staged(staged::StagedError::WrongState { actual, .. })
-            if actual == staged::StagedState::Expired.as_str() =>
-        {
-            UserError::at(
-                ErrorCode::StagedWriteExpired,
-                "the staged write was garbage-collected unlanded; re-prepare",
-                path,
-            )
-        }
+        RelayError::Staged(staged::StagedError::WrongState {
+            actual, withdrawn, ..
+        }) if actual == staged::StagedState::Expired.as_str() => UserError::at(
+            ErrorCode::StagedWriteExpired,
+            if withdrawn {
+                "the author withdrew the staged write"
+            } else {
+                "the staged write was garbage-collected unlanded; re-prepare"
+            },
+            path,
+        ),
         RelayError::Staged(staged::StagedError::WrongState { actual, .. }) => UserError::at(
             ErrorCode::BadInput,
             format!("staged write is {actual}"),

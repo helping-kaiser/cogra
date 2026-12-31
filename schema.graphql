@@ -1108,7 +1108,8 @@ enum ErrorCode {
 	"""
 	WRITE_RULE_FAILED
 	"""
-	The staged write was garbage-collected unlanded.
+	The staged write was garbage-collected unlanded, or its author
+	withdrew it.
 	"""
 	STAGED_WRITE_EXPIRED
 	"""

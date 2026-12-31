@@ -83,12 +83,12 @@ pub enum RelayError {
     OutcomeUnknown { id: Uuid, reason: String },
 }
 
-fn wrong_state(id: Uuid, expected: &str, actual: StagedState) -> RelayError {
+fn wrong_state(write: &staged::StagedWrite, expected: &str) -> RelayError {
     RelayError::Staged(staged::StagedError::WrongState {
-        id,
+        id: write.id,
         expected: expected.to_string(),
-        actual: actual.as_str().to_string(),
-        withdrawn: false,
+        actual: write.state.as_str().to_string(),
+        withdrawn: write.withdrawn_at.is_some(),
     })
 }
 
@@ -219,7 +219,7 @@ pub async fn submit_pre_signed<B: L1Boundary>(
             }
             return write.sealed_act().ok_or(RelayError::Wedged(id));
         }
-        other => return Err(wrong_state(id, "awaiting_pre_sign", other)),
+        _ => return Err(wrong_state(&write, "awaiting_pre_sign")),
     }
     let max_payload = boundary
         .max_payload_bytes()
@@ -317,7 +317,7 @@ pub async fn submit_approval<B: L1Boundary>(
     let write = staged::load(pool, id).await?;
     match write.state {
         StagedState::AwaitingApproval | StagedState::Relaying => {}
-        other => return Err(wrong_state(id, "awaiting_approval", other)),
+        _ => return Err(wrong_state(&write, "awaiting_approval")),
     }
     if waits_for_funding(boundary, pool, &write).await? {
         check_witness(&write, &approval_signature)?;

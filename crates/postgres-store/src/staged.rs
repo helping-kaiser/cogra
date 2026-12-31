@@ -824,15 +824,19 @@ pub async fn list_for_actor(
 /// one that wrote that block out longhand was a chance to answer the
 /// second with the first.
 async fn missed_transition(pool: &PgPool, id: Uuid, expected: &str) -> StagedError {
-    match sqlx::query_scalar!("SELECT state FROM staged_writes WHERE id = $1", id)
-        .fetch_optional(pool)
-        .await
+    match sqlx::query!(
+        r#"SELECT state, withdrawn_at IS NOT NULL AS "withdrawn!"
+           FROM staged_writes WHERE id = $1"#,
+        id,
+    )
+    .fetch_optional(pool)
+    .await
     {
-        Ok(Some(actual)) => StagedError::WrongState {
+        Ok(Some(row)) => StagedError::WrongState {
             id,
             expected: expected.to_string(),
-            actual,
-            withdrawn: false,
+            actual: row.state,
+            withdrawn: row.withdrawn,
         },
         Ok(None) => StagedError::NotFound(id),
         Err(e) => StagedError::Storage(e),

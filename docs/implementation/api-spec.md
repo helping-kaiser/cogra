@@ -711,7 +711,7 @@ enum ErrorCode {
   DELETION_TOKEN_INVALID       # the account-deletion link is unknown, superseded, cancelled, expired, or spent
   REFRESH_TOKEN_INVALID        # refresh token invalid, expired, or reuse-detected
   WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency (the act's budget), W2 stamps, or the signing rate limit (with an approval's admission funding rate limit) — today one code; a rate-limit refusal and a budget refusal are two things (Q58)
-  STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded
+  STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded, or its author withdrew it
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
   CARRIED_MEDIA_UNPUBLISHED    # a released carried write names media not yet published to the live store; retryable
