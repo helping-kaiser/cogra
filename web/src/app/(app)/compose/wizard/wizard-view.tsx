@@ -1572,9 +1572,14 @@ export function ComposeWizard({
           // The face joins as its own bytes, as a picked picture does
           // (`holdBytes`): its upload, and every Retry of it, reads those.
           // A handle that reads nothing even now goes on as it is, and its
-          // upload says so with Retry.
+          // upload says so with Retry. Read out after its clip left the draft, it
+          // is nobody's cover, and kept it would be waited for without end.
           onPickPicture={(file) =>
-            void holdBytes(file).then((held) => chooseCover(held ?? file, COVER_FROM_PICTURE))
+            void holdBytes(file).then((held) => {
+              if (latest.current.assets.some((asset) => asset.id === video?.id)) {
+                chooseCover(held ?? file, COVER_FROM_PICTURE);
+              }
+            })
           }
           onNext={() => dispatch({ type: "advance" })}
         />
