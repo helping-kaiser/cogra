@@ -12,6 +12,7 @@ import type { SealFault } from "@/lib/compose/seal-fault";
 import { intentOf } from "@/lib/compose/same-signing";
 import { emptyWizard, postRequestOf, type WizardState } from "@/lib/compose/wizard";
 import { readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
+import { hasRetry } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests, updateDidntSignRow } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { tokenStore } from "@/lib/session/token-store";
@@ -35,7 +36,7 @@ vi.mock("next/navigation", () => ({
 
 let states: Record<string, string> = {};
 let prepares = 0;
-startMswServer(
+const server = startMswServer(
   gqlLink.query("StagedWrite", ({ variables }) =>
     states[String(variables.id)] === undefined
       ? HttpResponse.error()
@@ -315,6 +316,14 @@ describe("the refusal a row keeps", () => {
       fireEvent.click(screen.getByTestId("wizard-sign"));
       expect(vi.mocked(signer.signAgain as () => void).mock.calls.length).toBeGreaterThanOrEqual(times);
     });
+  /** Nothing answers for the cited post any more. */
+  const citedIsGone = () =>
+    server.use(
+      gqlLink.query("ContentGraphIds", ({ variables }) =>
+        HttpResponse.json({ data: { nodes: (variables.ids as string[]).map(() => null) } }),
+      ),
+      gqlLink.query("UserGraphId", () => HttpResponse.json({ data: { user: null } })),
+    );
 
   it("is the one met at the reopened seal, written to the same row", async () => {
     const id = await keepRow();
@@ -335,6 +344,19 @@ describe("the refusal a row keeps", () => {
     await waitFor(async () =>
       expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "row", targetId: "p-1", place: 2 }] }),
     );
+  });
+
+  it("is no refused signing where the citation is dead before anything is asked: the row keeps its Retry", async () => {
+    const id = await keepRow();
+    citedIsGone();
+    const signer = open(id);
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    expect(await screen.findByText("This post didn't land, so it can't be cited.")).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await kept()).toEqual({ id, state: "failed", refusals: [{ kind: "row", targetId: "p-1", place: 2 }] }),
+    );
+    expect(hasRetry((await listDidntSignRows("acct-1"))[0]!)).toBe(true);
+    expect(signer.signAgain).not.toHaveBeenCalled();
   });
 
   it("gives way to an approval with no word back (:61)", async () => {
