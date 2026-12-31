@@ -4497,7 +4497,10 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
             }),
           );
         }
-        const results: WriteResult[] = [{ kind: "refused", id: "w0", errors: [{ ...refused, field: null }] }];
+        // The refusal names its write; one that names nothing is the whole act's own line.
+        const results: WriteResult[] = [
+          { kind: "refused", id: "w0", errors: [{ ...refused, field: ["proposals", "0"] }] },
+        ];
         draw({
           signer: fakeWriteSigner({
             sign: vi.fn(async () => {
@@ -4524,7 +4527,8 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
         ["signing", "another_account_active", () => switchInAnotherTab(B)],
         ["signing", "its_author_away_and_back", awayAndBack],
       ] as const)("moves_nothing_at_the_%s_%s", async (at, _who, change) => {
-        await removedOver(at, change);
+        // The post was asked about, and found removed.
+        expect(await removedOver(at, change)).toHaveLength(1);
         expect(push).not.toHaveBeenCalled();
       });
 
