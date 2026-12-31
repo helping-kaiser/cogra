@@ -1283,6 +1283,12 @@ async fn parent_node(pool: &PgPool, target: Uuid) -> Result<nodes::ResolvedNode,
 /// [`ContentError::Reaped`] (`staged::lock_unreaped`), before the node
 /// lock: a redaction takes the staged row first too, so the two never
 /// wait on each other in opposite orders.
+///
+/// The same lock protects a comment's parent, which is read under it, on
+/// this transaction. The clean-up expires a dead pending parent and the
+/// comment waiting on it in one transaction, and so needs the comment's
+/// staged row: either it waits and then discards the row written here, or
+/// it came first and the parent is not found.
 pub async fn stage_pending(
     pool: &PgPool,
     write: &staged::StagedWrite,
@@ -1327,7 +1333,6 @@ pub async fn stage_pending(
         ),
     };
     let gallery = media::resolve_manifest(pool, write.actor_id, &content.media).await?;
-    let parent = parent_of_mint(pool, family, is_genesis, body).await;
 
     let mut tx = pool
         .begin()
@@ -1358,7 +1363,6 @@ pub async fn stage_pending(
             gallery: &gallery,
             body,
         },
-        parent,
     )
     .await?;
     tx.commit()
@@ -1424,14 +1428,10 @@ struct DisplayWrite<'a> {
 /// with the same arguments and differed only in the landing order riding
 /// along and in the "already there?" guard the landing path tries first
 /// — so the guard stays with the landing path and the writes live here.
-///
-/// `parent` is what [`parent_of_mint`] read before the transaction opened;
-/// only a minted comment asks for it, and only then does its failure count.
 async fn write_display_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     shape: ContentShape,
     write: &DisplayWrite<'_>,
-    parent: Option<Result<CommentParent, ContentError>>,
 ) -> Result<(), ContentError> {
     let content = write.content;
     match shape {
@@ -1467,9 +1467,7 @@ async fn write_display_rows(
             attach_post(tx, version, write.gallery).await
         }
         ContentShape::MintComment => {
-            let (target_id, target_type) = parent.ok_or_else(|| {
-                ContentError::Internal("a new comment's parent was not read".into())
-            })??;
+            let (target_id, target_type) = comment_parent(tx, write.body).await?;
             let version = content_store::insert_comment(
                 tx,
                 content.node,
@@ -1558,41 +1556,22 @@ fn record_license(body: &common::l1::handshake::StructuralBody) -> Result<&str, 
         .ok_or_else(|| ContentError::Internal("content record without license qualifiers".into()))
 }
 
-/// A comment's parent as the display store names it: its id and its kind.
-type CommentParent = (Uuid, &'static str);
-
-/// The parent of a write that mints a comment, `None` for any other write.
-/// Both promotion paths read it before they open their transaction, which
-/// then never waits for a second connection of the pool. The failure is
-/// kept rather than raised: the checks under the transaction's locks answer
-/// first, and a landing that finds its row on screen needs no parent.
-async fn parent_of_mint(
-    pool: &PgPool,
-    family: ContentFamily,
-    is_genesis: bool,
-    body: &common::l1::handshake::StructuralBody,
-) -> Option<Result<CommentParent, ContentError>> {
-    match (family, is_genesis) {
-        (ContentFamily::Comment, true) => Some(comment_parent(pool, body).await),
-        _ => None,
-    }
-}
-
 /// A genesis Review's parent as the display store names it — the A leg's
 /// node, pending or landed alike (a pending comment on a pending post is
-/// two staged writes and one thread).
+/// two staged writes and one thread). It reads on the transaction that
+/// writes the comment's row, which then waits for no second connection.
 async fn comment_parent(
-    pool: &PgPool,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     body: &common::l1::handshake::StructuralBody,
-) -> Result<CommentParent, ContentError> {
+) -> Result<(Uuid, &'static str), ContentError> {
     let parent = body
         .middle
         .as_ref()
         .ok_or_else(|| ContentError::Internal("review without a parent leg".into()))?
         .to_string();
-    if let Some(post) = content_store::post_by_node(pool, &parent).await? {
+    if let Some(post) = content_store::post_by_node(&mut **tx, &parent).await? {
         Ok((post.id, "post"))
-    } else if let Some(comment) = content_store::comment_by_node(pool, &parent).await? {
+    } else if let Some(comment) = content_store::comment_by_node(&mut **tx, &parent).await? {
         Ok((comment.id, "comment"))
     } else {
         Err(ContentError::Internal(
@@ -1709,10 +1688,9 @@ fn content_family(write: &staged::PromotedWrite) -> Option<ContentFamily> {
 /// what it removed. The insert keeps the reduced row, and the read after
 /// it is what notices.
 ///
-/// The rows the promotion hangs from — the node an edit names, the parent
-/// of a comment — are read before the transaction opens, and a failure of
-/// theirs is raised where the promotion needs the row: a write that lands
-/// reduced, or whose row is already on screen, does not.
+/// The node an edit names is read before the transaction opens, and a
+/// failure of that read is raised where the promotion needs the row: a
+/// write that lands reduced does not.
 async fn land_one(
     pool: &PgPool,
     write: &staged::PromotedWrite,
@@ -1753,7 +1731,6 @@ async fn land_one(
             .await
             .map(|comment| comment.map(|c| c.id)),
     };
-    let parent = parent_of_mint(pool, family, is_genesis, body).await;
 
     let mut tx = pool
         .begin()
@@ -1821,7 +1798,6 @@ async fn land_one(
                 gallery: &gallery,
                 body,
             },
-            parent,
         )
         .await?;
     }
