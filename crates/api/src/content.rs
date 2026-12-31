@@ -714,34 +714,86 @@ pub async fn prepare_post<B: L1Boundary>(
     viewer: Uuid,
     draft: PostDraft,
 ) -> Result<PreparedContent, ContentError> {
-    prepare_post_on(&mut StageOn::each(pool), boundary, staging, viewer, draft).await
+    let planned = plan_post(pool, viewer, draft).await?;
+    prepare_planned_post(&mut StageOn::each(pool), boundary, staging, viewer, planned).await
 }
 
-/// [`prepare_post`] where the caller says which transaction the batch
-/// joins.
-pub(crate) async fn prepare_post_on<B: L1Boundary>(
-    on: &mut StageOn<'_>,
-    boundary: &B,
-    staging: Staging,
+/// A post draft whose input holds: every field checked, every citation
+/// resolved — one of the author but for the address — and the gallery read.
+pub(crate) struct PlannedPost {
+    p_d: f64,
+    title: Option<String>,
+    description: Option<String>,
+    body: String,
+    license: License,
+    tags: Vec<topics::PlannedTag>,
+    citations: references::OwnBatch,
+    gallery: PlannedGallery,
+    mark: Option<SensitiveMark>,
+}
+
+/// Checks a post's input, the half of [`prepare_post`] that asks nothing
+/// about its author's account. An applicant's carried post is planned
+/// before the account lock opens; the lock protects none of what this reads.
+/// It does protect the author's own address, so a citation of the author
+/// waits for it ([`references::OwnBatch`]).
+pub(crate) async fn plan_post(
+    pool: &PgPool,
     viewer: Uuid,
     draft: PostDraft,
-) -> Result<PreparedContent, ContentError> {
-    let pool = on.pool();
-    let gc_after_epochs = staging.gc_after_epochs;
+) -> Result<PlannedPost, ContentError> {
     let p_d = draft.p_directed;
     stance_range("pDirected", p_d)?;
     let title = checked_title(draft.title)?;
     let description = checked_description(draft.description)?;
     let tags = topics::plan_batch(&draft.tags)?;
-    let citations = references::plan_batch(pool, &draft.references).await?;
+    let citations = references::plan_own_batch(pool, viewer, &draft.references).await?;
     let gallery = media::plan_gallery(pool, viewer, GalleryKind::Post, &draft.attachments).await?;
     let body = post_body(draft.content, &gallery)?;
     description_beside(&body, description.as_deref())?;
     let mark = self_mark(draft.sensitive)?;
-    let address = author_address(pool, viewer).await?;
-    prepare::check_write_rule(
+    Ok(PlannedPost {
+        p_d,
+        title,
+        description,
+        body,
+        license: draft.license,
+        tags,
+        citations,
+        gallery,
+        mark,
+    })
+}
+
+/// [`prepare_post`] from a plan, where the caller says which transaction
+/// the batch joins.
+pub(crate) async fn prepare_planned_post<B: L1Boundary>(
+    on: &mut StageOn<'_>,
+    boundary: &B,
+    staging: Staging,
+    viewer: Uuid,
+    planned: PlannedPost,
+) -> Result<PreparedContent, ContentError> {
+    let gc_after_epochs = staging.gc_after_epochs;
+    let PlannedPost {
+        p_d,
+        title,
+        description,
+        body,
+        license,
+        tags,
+        citations,
+        gallery,
+        mark,
+    } = planned;
+    let address = on
+        .required_address(viewer)
+        .await
+        .map_err(|e| ContentError::Internal(e.to_string()))?;
+    let citations = citations.by(&address);
+    prepare::check_write_rule_on(
         boundary,
-        pool,
+        on,
         &staging,
         viewer,
         &address,
@@ -772,7 +824,7 @@ pub(crate) async fn prepare_post_on<B: L1Boundary>(
             p_d,
             p_i: 1.0,
             settlement_ref: None,
-            license: Some(draft.license.canonical()),
+            license: Some(license.canonical()),
             asserted_parents: vec![],
             deps: vec![],
             payload,
@@ -1234,6 +1286,12 @@ async fn parent_node(pool: &PgPool, target: Uuid) -> Result<nodes::ResolvedNode,
 /// [`ContentError::Reaped`] (`staged::lock_unreaped`), before the node
 /// lock: a redaction takes the staged row first too, so the two never
 /// wait on each other in opposite orders.
+///
+/// The same lock protects a comment's parent, which is read under it, on
+/// this transaction. The clean-up expires a dead pending parent and the
+/// comment waiting on it in one transaction, and so needs the comment's
+/// staged row: either it waits and then discards the row written here, or
+/// it came first and the parent is not found.
 pub async fn stage_pending(
     pool: &PgPool,
     write: &staged::StagedWrite,
@@ -1298,7 +1356,6 @@ pub async fn stage_pending(
     }
     write_display_rows(
         &mut tx,
-        pool,
         shape,
         &DisplayWrite {
             actor_id: write.actor_id,
@@ -1376,7 +1433,6 @@ struct DisplayWrite<'a> {
 /// — so the guard stays with the landing path and the writes live here.
 async fn write_display_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    pool: &PgPool,
     shape: ContentShape,
     write: &DisplayWrite<'_>,
 ) -> Result<(), ContentError> {
@@ -1414,7 +1470,7 @@ async fn write_display_rows(
             attach_post(tx, version, write.gallery).await
         }
         ContentShape::MintComment => {
-            let (target_id, target_type) = comment_parent(pool, write.body).await?;
+            let (target_id, target_type) = comment_parent(tx, write.body).await?;
             let version = content_store::insert_comment(
                 tx,
                 content.node,
@@ -1505,9 +1561,10 @@ fn record_license(body: &common::l1::handshake::StructuralBody) -> Result<&str, 
 
 /// A genesis Review's parent as the display store names it — the A leg's
 /// node, pending or landed alike (a pending comment on a pending post is
-/// two staged writes and one thread).
+/// two staged writes and one thread). It reads on the transaction that
+/// writes the comment's row, which then waits for no second connection.
 async fn comment_parent(
-    pool: &PgPool,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     body: &common::l1::handshake::StructuralBody,
 ) -> Result<(Uuid, &'static str), ContentError> {
     let parent = body
@@ -1515,9 +1572,9 @@ async fn comment_parent(
         .as_ref()
         .ok_or_else(|| ContentError::Internal("review without a parent leg".into()))?
         .to_string();
-    if let Some(post) = content_store::post_by_node(pool, &parent).await? {
+    if let Some(post) = content_store::post_by_node(&mut **tx, &parent).await? {
         Ok((post.id, "post"))
-    } else if let Some(comment) = content_store::comment_by_node(pool, &parent).await? {
+    } else if let Some(comment) = content_store::comment_by_node(&mut **tx, &parent).await? {
         Ok((comment.id, "comment"))
     } else {
         Err(ContentError::Internal(
@@ -1633,6 +1690,10 @@ fn content_family(write: &staged::PromotedWrite) -> Option<ContentFamily> {
 /// building display rows from the bytes loaded before it would re-publish
 /// what it removed. The insert keeps the reduced row, and the read after
 /// it is what notices.
+///
+/// The node an edit names is read before the transaction opens, and a
+/// failure of that read is raised where the promotion needs the row: a
+/// write that lands reduced does not.
 async fn land_one(
     pool: &PgPool,
     write: &staged::PromotedWrite,
@@ -1664,6 +1725,15 @@ async fn land_one(
         ContentError::Internal("landed write without an authoring instant".into())
     })?;
     let gallery = media::resolve_manifest(pool, write.actor_id, &content.media).await?;
+    let edited = match (family, is_genesis) {
+        (_, true) => Ok(None),
+        (ContentFamily::Post, false) => content_store::post_by_node(pool, &target)
+            .await
+            .map(|post| post.map(|p| p.id)),
+        (ContentFamily::Comment, false) => content_store::comment_by_node(pool, &target)
+            .await
+            .map(|comment| comment.map(|c| c.id)),
+    };
 
     let mut tx = pool
         .begin()
@@ -1690,13 +1760,12 @@ async fn land_one(
             }
         }
         (ContentFamily::Post, false) => {
-            let post = content_store::post_by_node(pool, &target)
-                .await?
+            let post = edited?
                 .ok_or_else(|| ContentError::Internal("edited post has no display row".into()))?;
-            if content_store::land_post_version(&mut tx, post.id, created_at, landing).await? {
+            if content_store::land_post_version(&mut tx, post, created_at, landing).await? {
                 None
             } else {
-                Some(ContentShape::EditPost(post.id))
+                Some(ContentShape::EditPost(post))
             }
         }
         (ContentFamily::Comment, true) => {
@@ -1709,23 +1778,19 @@ async fn land_one(
             }
         }
         (ContentFamily::Comment, false) => {
-            let comment = content_store::comment_by_node(pool, &target)
-                .await?
-                .ok_or_else(|| {
-                    ContentError::Internal("edited comment has no display row".into())
-                })?;
-            if content_store::land_comment_version(&mut tx, comment.id, created_at, landing).await?
-            {
+            let comment = edited?.ok_or_else(|| {
+                ContentError::Internal("edited comment has no display row".into())
+            })?;
+            if content_store::land_comment_version(&mut tx, comment, created_at, landing).await? {
                 None
             } else {
-                Some(ContentShape::EditComment(comment.id))
+                Some(ContentShape::EditComment(comment))
             }
         }
     };
     if let Some(shape) = shape.filter(|_| landing_by.inserts()) {
         write_display_rows(
             &mut tx,
-            pool,
             shape,
             &DisplayWrite {
                 actor_id: write.actor_id,

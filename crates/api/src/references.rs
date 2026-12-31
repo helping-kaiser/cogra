@@ -196,14 +196,27 @@ fn check(draft: &ReferenceDraft) -> Result<(f64, f64), (&'static str, String)> {
 /// (api-spec.md "Conventions"): L1 would admit a dangling target as
 /// fold-neutral, but an author who cited nothing at all has paid θ for a
 /// record no read surface will ever show them.
+///
+/// A citation of `author` is not resolved: it stands in for the author's
+/// own profile until [`OwnBatch::by`] names it.
 async fn resolve(
     pool: &PgPool,
+    author: Option<Uuid>,
     draft: &ReferenceDraft,
 ) -> Result<Result<PlannedReference, (&'static str, String)>, ReferencesError> {
     let (relevance, support) = match check(draft) {
         Ok(pair) => pair,
         Err(e) => return Ok(Err(e)),
     };
+    if author == Some(draft.target) {
+        return Ok(Ok(PlannedReference {
+            target_id: draft.target,
+            target: NodeId::Prof(draft.target.to_string()),
+            awaits: None,
+            relevance,
+            support,
+        }));
+    }
     let Some(resolved) = nodes::resolve_target(pool, draft.target).await? else {
         return Ok(Err(("target", "no such reference target".to_string())));
     };
@@ -225,7 +238,7 @@ pub async fn plan_one(
     pool: &PgPool,
     draft: &ReferenceDraft,
 ) -> Result<PlannedReference, ReferencesError> {
-    resolve(pool, draft)
+    resolve(pool, None, draft)
         .await?
         .map_err(|(field, message)| ReferenceError::at(vec![field.to_string()], message).into())
 }
@@ -243,6 +256,48 @@ pub async fn plan_batch(
     pool: &PgPool,
     drafts: &[ReferenceDraft],
 ) -> Result<Vec<PlannedReference>, ReferencesError> {
+    plan_each(pool, None, drafts).await
+}
+
+/// A creation batch's checked citations before the author's address is
+/// read. An applicant's address may change until the account lock is held,
+/// and the profile a citation of oneself names is made of it, so the
+/// batch gives its citations out only against the address the acts are
+/// written under.
+pub(crate) struct OwnBatch {
+    author: Uuid,
+    planned: Vec<PlannedReference>,
+}
+
+impl OwnBatch {
+    /// The citations of a batch written under `address`.
+    pub(crate) fn by(self, address: &str) -> Vec<PlannedReference> {
+        let mut planned = self.planned;
+        for reference in &mut planned {
+            if reference.target_id == self.author {
+                reference.target = NodeId::Prof(address.to_string());
+            }
+        }
+        planned
+    }
+}
+
+/// [`plan_batch`] for the acts `author` writes, whether or not the author
+/// has an address yet.
+pub(crate) async fn plan_own_batch(
+    pool: &PgPool,
+    author: Uuid,
+    drafts: &[ReferenceDraft],
+) -> Result<OwnBatch, ReferencesError> {
+    let planned = plan_each(pool, Some(author), drafts).await?;
+    Ok(OwnBatch { author, planned })
+}
+
+async fn plan_each(
+    pool: &PgPool,
+    author: Option<Uuid>,
+    drafts: &[ReferenceDraft],
+) -> Result<Vec<PlannedReference>, ReferencesError> {
     if drafts.len() > MAX_REFERENCES_PER_BATCH {
         return Err(ReferenceError::at(
             vec!["references".to_string()],
@@ -255,7 +310,7 @@ pub async fn plan_batch(
     }
     let mut planned: Vec<PlannedReference> = Vec::with_capacity(drafts.len());
     for (i, draft) in drafts.iter().enumerate() {
-        let reference = resolve(pool, draft)
+        let reference = resolve(pool, author, draft)
             .await?
             .map_err(|(field, message)| ReferenceError::at(path(i, field), message))?;
         if planned.iter().any(|p| p.target == reference.target) {

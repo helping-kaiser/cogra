@@ -31,7 +31,7 @@
 
 use common::envelope::SensitiveMark;
 use common::redact::ByteLen;
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgExecutor, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 type Timestamp = chrono::DateTime<chrono::Utc>;
@@ -1100,7 +1100,10 @@ pub async fn post(pool: &PgPool, id: Uuid) -> Result<Option<Post>, ContentError>
 
 /// One post by its minted L1 node identifier — the write path's UUID →
 /// node translation runs the other way through the same unique column.
-pub async fn post_by_node(pool: &PgPool, l1_node_id: &str) -> Result<Option<Post>, ContentError> {
+pub async fn post_by_node(
+    executor: impl PgExecutor<'_>,
+    l1_node_id: &str,
+) -> Result<Option<Post>, ContentError> {
     let row = sqlx::query_as!(
         PostRow,
         r#"SELECT p.id, p.author_id, p.l1_node_id, p.license,
@@ -1126,7 +1129,7 @@ pub async fn post_by_node(pool: &PgPool, l1_node_id: &str) -> Result<Option<Post
            WHERE p.l1_node_id = $1"#,
         l1_node_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     Ok(row.map(post_from_row))
 }
@@ -1765,7 +1768,7 @@ pub async fn comment(pool: &PgPool, id: Uuid) -> Result<Option<Comment>, Content
 
 /// One comment by its minted L1 node identifier.
 pub async fn comment_by_node(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     l1_node_id: &str,
 ) -> Result<Option<Comment>, ContentError> {
     let row = sqlx::query_as!(
@@ -1792,7 +1795,7 @@ pub async fn comment_by_node(
            WHERE c.l1_node_id = $1"#,
         l1_node_id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
     Ok(row.map(comment_from_row))
 }

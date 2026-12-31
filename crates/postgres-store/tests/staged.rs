@@ -15,6 +15,7 @@ use postgres_store::staged::{
     self, PreSignedParts, StagedError, StagedState, WithdrawRefusal, Withdrawal,
 };
 use sqlx::PgPool;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
 
 mod support;
@@ -2438,4 +2439,51 @@ async fn a_withdrawal_and_a_send_never_both_succeed(pool: PgPool) {
             );
         }
     }
+}
+
+/// A guarded write that finds its row elsewhere reads the row's state to
+/// say so, while its own transaction is still open: on that transaction,
+/// not on a second connection of the pool.
+///
+/// A missed transition is answered with the actual state on one pooled connection.
+/// ´claim:staged:a-missed-transition-holds-one-connection´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_missed_transition_holds_one_connection(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let actor = actor_at(&pool, "alice", "alice").await;
+    let id = stage(&pool, actor, &proposal("alice", 0), 0).await;
+    let expired = stage(&pool, actor, &proposal("alice", 1), 0).await;
+    staged::expire_one(&pool, expired, 0)
+        .await
+        .expect("expires");
+
+    let one = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect_with(connect)
+        .await
+        .expect("a pool of one");
+    let missed = |result: Result<(), StagedError>, state: StagedState| match result {
+        Err(StagedError::WrongState { actual, .. }) => assert_eq!(actual, state.as_str()),
+        other => panic!("expected the actual state, got {other:?}"),
+    };
+    missed(
+        staged::revert_to_pre_sign(&one, id).await,
+        StagedState::AwaitingPreSign,
+    );
+    missed(
+        staged::record_relaying(&one, id).await,
+        StagedState::AwaitingPreSign,
+    );
+    missed(
+        staged::expire_one(&one, expired, 0).await,
+        StagedState::Expired,
+    );
+    assert!(matches!(
+        staged::expire_one(&one, Uuid::new_v4(), 0).await,
+        Err(StagedError::NotFound(_))
+    ));
 }

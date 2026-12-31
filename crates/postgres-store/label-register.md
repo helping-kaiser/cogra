@@ -30,6 +30,7 @@ label.
 | `test:integration:a-landed-dependency-cascades-nothing`                               | a_landed_dependency_cascades_nothing                               |
 | `test:integration:a-landed-version-without-coordinates-falls-below-one-with-them`     | a_landed_version_without_coordinates_falls_below_one_with_them     |
 | `test:integration:a-mirrored-genesis-is-served-once-as-its-record`                    | a_mirrored_genesis_is_served_once_as_its_record                    |
+| `test:integration:a-missed-transition-holds-one-connection`                           | a_missed_transition_holds_one_connection                           |
 | `test:integration:a-package-without-an-order-of-record-is-refused`                    | a_package_without_an_order_of_record_is_refused                    |
 | `test:integration:a-page-boundary-survives-the-entry-landing-under-it`                | a_page_boundary_survives_the_entry_landing_under_it                |
 | `test:integration:a-partial-landing-position-is-rejected`                             | a_partial_landing_position_is_rejected                             |

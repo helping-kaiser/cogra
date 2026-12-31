@@ -20,6 +20,7 @@ use common::l1::handshake::canonical_dep_list;
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::content::{Comment, Post};
 use postgres_store::{PgPool, auth as store, content as content_store, hashtag as hashtag_store};
+use sqlx::PgExecutor;
 use uuid::Uuid;
 
 #[derive(Debug, thiserror::Error)]
@@ -45,8 +46,11 @@ pub enum AddressError {
 
 /// The address attached to an actor, or `None` for a keyless account
 /// — an applicant before its ceremony — or an id no actor answers to.
-pub async fn address_of(pool: &PgPool, actor: Uuid) -> Result<Option<String>, sqlx::Error> {
-    Ok(store::actor_identity(pool, actor)
+pub async fn address_of(
+    executor: impl PgExecutor<'_>,
+    actor: Uuid,
+) -> Result<Option<String>, sqlx::Error> {
+    Ok(store::actor_identity(executor, actor)
         .await?
         .and_then(|identity| identity.realization_address))
 }
@@ -55,8 +59,13 @@ pub async fn address_of(pool: &PgPool, actor: Uuid) -> Result<Option<String>, sq
 /// only reachable by an actor that already has one. Callers map this
 /// into their own error type; the refusal reads the same everywhere
 /// because it is written once.
-pub async fn required_address(pool: &PgPool, actor: Uuid) -> Result<String, AddressError> {
-    address_of(pool, actor).await?.ok_or(AddressError::Missing)
+pub async fn required_address(
+    executor: impl PgExecutor<'_>,
+    actor: Uuid,
+) -> Result<String, AddressError> {
+    address_of(executor, actor)
+        .await?
+        .ok_or(AddressError::Missing)
 }
 
 /// The content row an L2 id names.

@@ -779,3 +779,51 @@ async fn the_sweep_removes_idle_rows_and_keeps_blocking_ones(pool: PgPool) {
         "the blocking row survived the sweep"
     );
 }
+
+/// A charge set made inside a caller's transaction is a savepoint of it.
+/// Refused, it undoes its own charges, one that had room included, and
+/// leaves what the caller wrote before; admitted, it stands or falls with
+/// the caller's commit.
+///
+/// A refused charge set leaves the transaction it was made in standing, and an admitted one is undone with it.
+/// ´claim:ratelimit:a-charge-set-is-a-savepoint-of-its-transaction´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_charge_set_is_a_savepoint_of_its_transaction(pool: PgPool) {
+    let key = LimitKey::id(Uuid::from_u128(1));
+    let charge = |scope: &'static str, limit: i32| rate_limit::Charge {
+        scope,
+        key: &key,
+        window_secs: 3600.0,
+        n: 1,
+        limit,
+    };
+    let charged = || async {
+        sqlx::query_scalar::<_, String>("SELECT scope FROM auth_rate_limits ORDER BY scope")
+            .fetch_all(&pool)
+            .await
+            .expect("reads")
+    };
+
+    let mut tx = pool.begin().await.expect("begins");
+    assert!(
+        rate_limit::charge_all_on(&mut tx, &[charge("before", 1)])
+            .await
+            .expect("charges")
+    );
+    assert!(
+        !rate_limit::charge_all_on(&mut tx, &[charge("a_room", 1), charge("b_full", 0)])
+            .await
+            .expect("refuses")
+    );
+    tx.commit().await.expect("the caller's transaction stands");
+    assert_eq!(charged().await, ["before"]);
+
+    let mut tx = pool.begin().await.expect("begins");
+    assert!(
+        rate_limit::charge_all_on(&mut tx, &[charge("a_room", 1)])
+            .await
+            .expect("charges")
+    );
+    tx.rollback().await.expect("rolls back");
+    assert_eq!(charged().await, ["before"]);
+}

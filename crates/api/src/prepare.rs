@@ -8,8 +8,10 @@
 //! This is L2 orchestration in front of the seam: nothing here touches
 //! the substrate except the reads the pre-check estimates from.
 
+use std::sync::Arc;
+
 use common::l1::census::Family;
-use common::l1::handshake::{Micro, Proposal, StructuralBody, canonical_dep_list};
+use common::l1::handshake::{AccountBalance, Micro, Proposal, StructuralBody, canonical_dep_list};
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::staged;
 use postgres_store::{PgPool, hashtag as hashtag_store, mirror};
@@ -17,6 +19,7 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::l1::{BoundaryError, L1Boundary};
+use crate::nodes::{self, AddressError};
 use crate::ratelimit::{self, SigningClass, SigningRateLimit};
 
 #[derive(Debug, thiserror::Error)]
@@ -55,10 +58,18 @@ pub enum PrepareError {
     Boundary(#[from] BoundaryError),
     #[error(transparent)]
     Staged(#[from] staged::StagedError),
+    /// Shared, because an applicant's carried staging reads the mirror
+    /// before it may answer the failure ([`Carrying`]).
     #[error(transparent)]
-    Mirror(#[from] mirror::MirrorError),
+    Mirror(Arc<mirror::MirrorError>),
     #[error(transparent)]
     Storage(#[from] sqlx::Error),
+}
+
+impl From<mirror::MirrorError> for PrepareError {
+    fn from(e: mirror::MirrorError) -> Self {
+        Self::Mirror(Arc::new(e))
+    }
 }
 
 /// A gesture's target: a named node, or the mint of the gesture's own
@@ -105,51 +116,96 @@ pub struct Gesture {
 /// price the integers cannot represent exceeds. Every other read, the
 /// per-act formation checks, and the signing rate limit the staging spends
 /// are the real ones.
-pub(crate) struct Carrying<'a, B>(pub &'a B);
+///
+/// What a prepare estimates from is read once, by [`Carrying::estimate`],
+/// before the account lock's transaction opens: the stand-in answers these
+/// reads from the server's own pool, and a staging that holds a connection
+/// must not wait for another. The lock protects none of them. A read that
+/// failed answers its failure where the prepare asks for it, so the refusals
+/// under the lock keep their place before it.
+pub(crate) struct Carrying<'a, B> {
+    boundary: &'a B,
+    theta: Result<Micro, BoundaryError>,
+    balance: Result<AccountBalance, BoundaryError>,
+    max_payload: Result<usize, BoundaryError>,
+    prepared_epoch: Result<i64, Arc<mirror::MirrorError>>,
+}
+
+impl<'a, B: L1Boundary> Carrying<'a, B> {
+    /// Reads the estimates for `account`'s carried staging. It never fails
+    /// itself; the failures are kept.
+    ///
+    /// The balance is asked for the address the account has now. An account
+    /// that has none, or whose address cannot be read, has no balance to
+    /// ask for: the staging reads the address again under the lock and
+    /// answers for it there, and a key attached in between changes nothing
+    /// here, since the amount never constrains a carried act.
+    pub(crate) async fn estimate(boundary: &'a B, pool: &PgPool, account: Uuid) -> Self {
+        let balance = match nodes::address_of(pool, account).await {
+            Ok(Some(address)) => boundary.balance(&address).await,
+            Ok(None) | Err(_) => Ok(AccountBalance {
+                address: String::new(),
+                burned_total: Micro::ZERO,
+                balance: Micro::ZERO,
+                action_count: 0,
+            }),
+        };
+        Self {
+            theta: boundary.current_theta().await,
+            balance,
+            max_payload: boundary.max_payload_bytes().await,
+            prepared_epoch: mirror::last_ingested_epoch(pool).await.map_err(Arc::new),
+            boundary,
+        }
+    }
+
+    /// The last epoch the mirror held when the estimates were read.
+    pub(crate) fn prepared_epoch(&self) -> &Result<i64, Arc<mirror::MirrorError>> {
+        &self.prepared_epoch
+    }
+}
 
 impl<B: L1Boundary> L1Boundary for Carrying<'_, B> {
     async fn seal(
         &self,
         submission: common::l1::proposal::Submission,
     ) -> Result<common::l1::proposal::SealedAct, BoundaryError> {
-        self.0.seal(submission).await
+        self.boundary.seal(submission).await
     }
 
     async fn approve(
         &self,
         witness: common::l1::handshake::ApprovalWitness,
     ) -> Result<(), BoundaryError> {
-        self.0.approve(witness).await
+        self.boundary.approve(witness).await
     }
 
     async fn epochs_since(
         &self,
         after: i64,
     ) -> Result<Vec<common::l1::handshake::EpochPackage>, BoundaryError> {
-        self.0.epochs_since(after).await
+        self.boundary.epochs_since(after).await
     }
 
-    async fn balance(
-        &self,
-        address: &str,
-    ) -> Result<common::l1::handshake::AccountBalance, BoundaryError> {
-        let published = self.0.balance(address).await?;
-        Ok(common::l1::handshake::AccountBalance {
+    async fn balance(&self, address: &str) -> Result<AccountBalance, BoundaryError> {
+        let published = self.balance.clone()?;
+        Ok(AccountBalance {
+            address: address.to_string(),
             balance: Micro::MAX,
             ..published
         })
     }
 
     async fn host_public_key(&self) -> Result<Vec<u8>, BoundaryError> {
-        self.0.host_public_key().await
+        self.boundary.host_public_key().await
     }
 
     async fn current_theta(&self) -> Result<Micro, BoundaryError> {
-        self.0.current_theta().await
+        self.theta.clone()
     }
 
     async fn max_payload_bytes(&self) -> Result<usize, BoundaryError> {
-        self.0.max_payload_bytes().await
+        self.max_payload.clone()
     }
 
     async fn request_admission_burn(
@@ -158,7 +214,7 @@ impl<B: L1Boundary> L1Boundary for Carrying<'_, B> {
         amount_micro: i64,
         key: Uuid,
     ) -> Result<common::l1::handshake::BurnTicket, BoundaryError> {
-        self.0
+        self.boundary
             .request_admission_burn(address, amount_micro, key)
             .await
     }
@@ -167,11 +223,11 @@ impl<B: L1Boundary> L1Boundary for Carrying<'_, B> {
         &self,
         ticket: &common::l1::handshake::BurnTicket,
     ) -> Result<common::l1::handshake::BurnSettlement, BoundaryError> {
-        self.0.burn_settlement(ticket).await
+        self.boundary.burn_settlement(ticket).await
     }
 
     async fn drop_carriage(&self, act_ids: &[String]) -> Result<u64, BoundaryError> {
-        self.0.drop_carriage(act_ids).await
+        self.boundary.drop_carriage(act_ids).await
     }
 }
 
@@ -214,29 +270,66 @@ impl Staging {
 /// (`onboarding::CarryLock`), which also carries them: no other call sees
 /// a write of it uncarried, and a failure leaves none behind.
 ///
-/// The reads a prepare estimates from stay on the pool either way; none of
-/// them asks for a row the same gesture staged.
-pub struct StageOn<'a> {
-    pool: &'a PgPool,
-    held: Option<&'a mut Transaction<'static, Postgres>>,
+/// A held staging has no pool at all: what it reads and charges runs on its
+/// own transaction, and what it estimates from was read before that opened
+/// ([`Carrying`]). While it holds one connection of the pool it can never
+/// wait for a second, which the calls waiting behind its lock may be holding.
+pub struct StageOn<'a>(Place<'a>);
+
+enum Place<'a> {
+    Each(&'a PgPool),
+    Held {
+        tx: &'a mut Transaction<'static, Postgres>,
+        prepared_epoch: &'a Result<i64, Arc<mirror::MirrorError>>,
+    },
 }
 
 impl<'a> StageOn<'a> {
     /// Each act in a transaction of its own.
     pub(crate) fn each(pool: &'a PgPool) -> Self {
-        Self { pool, held: None }
+        Self(Place::Each(pool))
     }
 
     /// Every act in the caller's transaction, which the caller commits.
-    pub(crate) fn held(pool: &'a PgPool, tx: &'a mut Transaction<'static, Postgres>) -> Self {
-        Self {
-            pool,
-            held: Some(tx),
+    /// The acts are staged under `prepared_epoch`, read before it opened.
+    pub(crate) fn held(
+        tx: &'a mut Transaction<'static, Postgres>,
+        prepared_epoch: &'a Result<i64, Arc<mirror::MirrorError>>,
+    ) -> Self {
+        Self(Place::Held { tx, prepared_epoch })
+    }
+
+    /// The author's address ([`nodes::required_address`]).
+    pub(crate) async fn required_address(&mut self, actor: Uuid) -> Result<String, AddressError> {
+        match &mut self.0 {
+            Place::Each(pool) => nodes::required_address(*pool, actor).await,
+            Place::Held { tx, .. } => nodes::required_address(&mut ***tx, actor).await,
         }
     }
 
-    pub(crate) fn pool(&self) -> &'a PgPool {
-        self.pool
+    /// Spends the batch from the account's signing rate limit. A held
+    /// staging's charge is part of its transaction, so a staging that fails
+    /// afterwards gives it back; a member's stands once it is made.
+    async fn spend_signing(
+        &mut self,
+        limits: &SigningRateLimit,
+        account: Uuid,
+        acts: &[(SigningClass, usize)],
+    ) -> Result<bool, sqlx::Error> {
+        match &mut self.0 {
+            Place::Each(pool) => ratelimit::spend_signing(pool, limits, account, acts).await,
+            Place::Held { tx, .. } => ratelimit::spend_signing_on(tx, limits, account, acts).await,
+        }
+    }
+
+    /// The last ingested epoch, which a staged write records.
+    async fn prepared_epoch(&mut self) -> Result<i64, PrepareError> {
+        match &mut self.0 {
+            Place::Each(pool) => Ok(mirror::last_ingested_epoch(pool).await?),
+            Place::Held { prepared_epoch, .. } => {
+                (*prepared_epoch).clone().map_err(PrepareError::Mirror)
+            }
+        }
     }
 
     /// Writes the registry rows of a batch's topics in name order, when the
@@ -245,7 +338,7 @@ impl<'a> StageOn<'a> {
     /// names in different orders would otherwise wait on each other. Acts
     /// that commit one by one hold one name at a time and need no order.
     pub(crate) async fn name_topics(&mut self, mut names: Vec<&str>) -> Result<(), PrepareError> {
-        if let Some(tx) = self.held.as_deref_mut() {
+        if let Place::Held { tx, .. } = &mut self.0 {
             names.sort_unstable();
             for name in names {
                 hashtag_store::upsert(tx, name).await?;
@@ -281,8 +374,22 @@ pub async fn check_write_rule<B: L1Boundary>(
     author: &str,
     acts: &[(SigningClass, usize)],
 ) -> Result<(), PrepareError> {
+    let on = &mut StageOn::each(pool);
+    check_write_rule_on(boundary, on, staging, account, author, acts).await
+}
+
+/// [`check_write_rule`] where the caller says which transaction the charge
+/// joins.
+pub(crate) async fn check_write_rule_on<B: L1Boundary>(
+    boundary: &B,
+    on: &mut StageOn<'_>,
+    staging: &Staging,
+    account: Uuid,
+    author: &str,
+    acts: &[(SigningClass, usize)],
+) -> Result<(), PrepareError> {
     check_batch_solvency(boundary, author, acts.iter().map(|(_, n)| n).sum()).await?;
-    if ratelimit::spend_signing(pool, &staging.rate_limit, account, acts).await? {
+    if on.spend_signing(&staging.rate_limit, account, acts).await? {
         Ok(())
     } else {
         Err(PrepareError::SigningRateLimit)
@@ -528,11 +635,11 @@ async fn prepare_under<B: L1Boundary>(
         }
     }
 
-    let prepared_epoch = mirror::last_ingested_epoch(on.pool).await?;
-    let (id, proposal) = match on.held.as_deref_mut() {
-        Some(tx) => stage(tx, actor_id, gesture, chain, prepared_epoch).await?,
-        None => {
-            let mut tx = on.pool.begin().await?;
+    let prepared_epoch = on.prepared_epoch().await?;
+    let (id, proposal) = match &mut on.0 {
+        Place::Held { tx, .. } => stage(tx, actor_id, gesture, chain, prepared_epoch).await?,
+        Place::Each(pool) => {
+            let mut tx = pool.begin().await?;
             let staged = stage(&mut tx, actor_id, gesture, chain, prepared_epoch).await?;
             tx.commit().await?;
             staged

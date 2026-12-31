@@ -3958,13 +3958,16 @@ pub struct ActorIdentity {
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
-pub async fn actor_identity(pool: &PgPool, id: Uuid) -> Result<Option<ActorIdentity>, sqlx::Error> {
+pub async fn actor_identity(
+    executor: impl PgExecutor<'_>,
+    id: Uuid,
+) -> Result<Option<ActorIdentity>, sqlx::Error> {
     sqlx::query_as!(
         ActorIdentity,
         "SELECT id, kind, handle, actor_pubkey, realization_address, created_at FROM actors WHERE id = $1",
         id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
 }
 
