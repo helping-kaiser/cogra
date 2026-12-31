@@ -265,6 +265,27 @@ describe("a part-landed post's row, opened", () => {
     expect((await composeDraftStore.load("acct-1"))?.words).toBe(OTHER.words);
   });
 
+  // NetworkError.md:37, :47, :81: the same line and Retry as at the first seal.
+  it("an answered fault reads its line with Retry, which asks the row's own writes; Close leaves the one row", async () => {
+    const id = await keepRow();
+    const signer = open(id, (write) =>
+      write === "w-post" ? done(write) : { kind: "refused", id: write, errors: [{ code: "INTERNAL", message: "no", field: null }] },
+    );
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("2 things, signed together");
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    await screen.findByTestId("wizard-transport-error");
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS, IDS]);
+    expect(signer.sign).not.toHaveBeenCalled();
+    expect(prepares).toBe(0);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
   it("a row that is gone, or another account's, opens nothing", async () => {
     await keepRow();
     open("no-such-row");
@@ -316,9 +337,9 @@ describe("the refusal a row keeps", () => {
     return { id: row!.id, state: row!.state, refusals: readPostRest(row!)?.refusals };
   };
   /** Presses again until the seal takes the press: it takes none before the last answer is written to the row. */
-  const pressTaken = (signer: { signAgain?: unknown }, times: number) =>
+  const pressTaken = (signer: { signAgain?: unknown }, times: number, button = "wizard-sign") =>
     waitFor(() => {
-      fireEvent.click(screen.getByTestId("wizard-sign"));
+      fireEvent.click(screen.getByTestId(button));
       expect(vi.mocked(signer.signAgain as () => void).mock.calls.length).toBeGreaterThanOrEqual(times);
     });
   /** Nothing answers for the cited post any more. */
@@ -382,7 +403,7 @@ describe("the refusal a row keeps", () => {
     const id = await refusedRow([{ kind: "bug", place: 1 }]);
     const signer = open(id, (write) => (write === "w-tag" ? refusedAs(write, "INTERNAL") : done(write)));
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
-    await pressTaken(signer, 2);
+    await pressTaken(signer, 2, "wizard-retry");
     expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] });
   });
 

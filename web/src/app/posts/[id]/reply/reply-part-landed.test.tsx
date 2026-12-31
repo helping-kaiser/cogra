@@ -187,17 +187,53 @@ describe("a reply's press that lands in part", () => {
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
   });
 
-  it("a press under the reading whose batch is over prepares nothing; only a new press on the plain seal does", async () => {
+  it("a press under the reading whose batch is over prepares nothing and says so; only a new press does", async () => {
     const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)), expired);
     await screen.findByTestId("reply-seal-bug");
     fireEvent.click(screen.getByTestId("reply-try-again"));
-    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
+    // NetworkError.md:89: the seal says so.
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again.");
     expect(screen.queryByText("Landed")).toBeNull();
     expect(prepares).toBe(1);
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(onSigned).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("reply-sign"));
+    fireEvent.click(screen.getByTestId("reply-retry"));
     await waitFor(() => expect(prepares).toBe(2));
+  });
+
+  // NetworkError.md:37-43, :47, :81.
+  it.each([
+    ["INTERNAL", "That didn't go through. Try again."],
+    ["EMAIL_NOT_VERIFIED", "Verify your email first — the link is in your inbox."],
+  ] as const)("an answered %s reads its line with Retry, which signs the rest and prepares nothing", async (code, line) => {
+    const { signer, onSigned } = await toSeal((id) =>
+      id === "w-tag" ? { kind: "refused", id, errors: [{ code, message: "no", field: null }] } : done(id),
+    );
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent(line);
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("reply-seal-acts-total")).toHaveTextContent("1 thing, signed");
+    expect(screen.getByTestId("reply-close")).toHaveTextContent("Close");
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(signer.signAgain).toHaveBeenCalledWith(["w-reply", "w-tag"], expect.anything());
+    expect(prepares).toBe(1);
+  });
+
+  it("NetworkError.md:89 a rest found expired reads its line, and Retry asks again and prepares nothing", async () => {
+    const { signer, onSigned } = await toSeal(
+      (id) => (id === "w-tag" ? lost(id) : done(id)),
+      (id) => (id === "w-tag" ? expired(id) : done(id)),
+    );
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
   });
 
   it("a press while Close writes is refused, and nothing is signed after it", async () => {
