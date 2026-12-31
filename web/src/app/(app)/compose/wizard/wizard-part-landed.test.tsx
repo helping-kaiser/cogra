@@ -5,7 +5,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { postRestHref, postRestRow, readPostRest } from "@/lib/compose/post-rest";
@@ -39,8 +39,11 @@ vi.mock("next/navigation", () => ({
 let prepares = 0;
 /** The states the server answers a write's own read with; a write not named here gets no answer. */
 let states: Record<string, string> = {};
-const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
-  states[String(variables.id)] === undefined
+/** While set, no such read is answered. */
+let unanswered: Promise<void> | null = null;
+const stagedWrite = gqlLink.query("StagedWrite", async ({ variables }) => {
+  await unanswered;
+  return states[String(variables.id)] === undefined
     ? HttpResponse.error()
     : HttpResponse.json({
         data: {
@@ -55,8 +58,8 @@ const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
             record: null,
           },
         },
-      }),
-);
+      });
+});
 startMswServer(
   stagedWrite,
   // The minting record first, then the tags, then the citations.
@@ -155,6 +158,7 @@ const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-
 
 beforeEach(async () => {
   states = {};
+  unanswered = null;
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
   resetExpiredCardsForTests(() => globalThis.indexedDB);
@@ -534,6 +538,13 @@ describe("Close where nothing is left to sign", () => {
         unheard: false,
       }),
     );
+  const noRow = () => waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+  /** The server answers for no write until `answerReads`. */
+  let answerReads = () => {};
+  const holdTheReads = () => {
+    unanswered = new Promise((resolve) => (answerReads = resolve));
+  };
+  afterEach(() => answerReads());
   const cards = async () => (await readExpiredCards("acct-1")).map(({ kind, name }) => ({ kind, name }));
   const settled = async () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
@@ -545,7 +556,7 @@ describe("Close where nothing is left to sign", () => {
   ];
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
-  it("writes no row after another tab's row was signed and left, and the page is the one Close leads to", async () => {
+  it("leaves no row after another tab's row was signed and left, and the page is the one Close leads to", async () => {
     const { signer, drafts } = mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
@@ -553,27 +564,29 @@ describe("Close where nothing is left to sign", () => {
     states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "RELAYING" };
     fireEvent.click(screen.getByTestId("wizard-close"));
     await settled();
-    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    await noRow();
     expect(await cards()).toEqual([]);
     expect(drafts.held()).toBeNull();
     expect(signer.signAgain).not.toHaveBeenCalled();
     expect(prepares).toBe(1);
   });
 
-  it("writes no row and no second card after another tab's row expired into its cards", async () => {
+  it("leaves no row and no second card after another tab's row expired into its cards", async () => {
     mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
     await rowOfAnotherTab();
     keepExpiredCards(
       "acct-1",
-      await sweepDidntSignRows("acct-1", async (id) => (id.startsWith("w-cite") ? "expired" : "taken")),
+      await sweepDidntSignRows("acct-1", async (id) => (id.startsWith("w-cite") ? "expired" : "taken"), 1),
     );
     await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
     states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
     fireEvent.click(screen.getByTestId("wizard-close"));
     await settled();
-    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    await noRow();
+    // Raised again, each under its own write: the same two, arrived anew.
+    await waitFor(async () => expect((await readExpiredCards("acct-1")).every(({ at }) => at > 1)).toBe(true));
     expect((await cards()).sort(byName)).toEqual(TWO_CARDS);
   });
 
@@ -584,11 +597,11 @@ describe("Close where nothing is left to sign", () => {
     states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
     fireEvent.click(screen.getByTestId("wizard-close"));
     await settled();
-    expect(await listDidntSignRows("acct-1")).toEqual([]);
+    await noRow();
     await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
   });
 
-  it("writes the row where one act is left, and where the server does not answer for one", async () => {
+  it("keeps the row where one act is left, and where the server does not answer for one", async () => {
     mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
@@ -598,16 +611,44 @@ describe("Close where nothing is left to sign", () => {
     expect(await listDidntSignRows("acct-1")).toHaveLength(1);
   });
 
-  it("writes nothing where the reader went a stage back while the server was asked", async () => {
+  it("leaves at once with the row standing while the server does not answer, and the row goes once nothing is left", async () => {
+    holdTheReads();
     const { drafts } = mount(citationsRefused);
     await pressSign();
     await screen.findByTestId("wizard-seal-bug");
     fireEvent.click(screen.getByTestId("wizard-close"));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    expect(drafts.held()).toBeNull();
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "LANDED", "w-cite-2": "LANDED" };
+    answerReads();
+    await noRow();
+    expect(await cards()).toEqual([]);
+  });
+
+  it("leaves the row where the reader goes a stage back at once", async () => {
+    holdTheReads();
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
     fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
-    await waitFor(() => expect(screen.queryByTestId("wizard-seal-acts")).toBeNull());
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(push).not.toHaveBeenCalled();
-    expect(await listDidntSignRows("acct-1")).toEqual([]);
-    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    await settled();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    answerReads();
+  });
+
+  it("needs no composer to end: with the page gone the row still turns into its cards", async () => {
+    holdTheReads();
+    const { view } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
+    view.unmount();
+    states = { "w-post": "LANDED", "w-tag": "LANDED", "w-cite-1": "EXPIRED", "w-cite-2": "EXPIRED" };
+    answerReads();
+    await noRow();
+    await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
   });
 });
