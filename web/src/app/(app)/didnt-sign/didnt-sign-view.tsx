@@ -292,18 +292,23 @@ export function DidntSignView() {
         const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
         const hearing = hearingApproval(current, pressedAs, signer);
         // The writes' own answers: which tag or citation a refusal is about.
+        const sign = hearing.signer.signAgain?.bind(hearing.signer);
         let heard: readonly WriteResult[] = [];
         let answer: RetryAnswer;
         try {
           answer = await retryDidntSignRow(current, {
             account: pressedAs,
-            signer: {
-              signAgain: async (...asked) => {
-                heard = [];
-                heard = await hearing.signer.signAgain(...asked);
-                return heard;
-              },
-            },
+            signer:
+              sign === undefined
+                ? hearing.signer
+                : {
+                    signAgain: async (ids, expected) => {
+                      heard = [];
+                      const results = await sign(ids, expected);
+                      heard = results;
+                      return results;
+                    },
+                  },
             // The row's account's, from here to its last word (auth.md
             // "Multi-account device custody"): nothing is signed as another
             // one, and nothing another one is answered is read as the row's.
