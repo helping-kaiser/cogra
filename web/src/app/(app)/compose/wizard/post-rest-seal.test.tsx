@@ -7,12 +7,12 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { composeDraftStore } from "@/lib/compose/draft-store";
-import { postRestRow } from "@/lib/compose/post-rest";
+import { postRestRow, readPostRest, type RestRefusal } from "@/lib/compose/post-rest";
 import type { SealFault } from "@/lib/compose/seal-fault";
 import { intentOf } from "@/lib/compose/same-signing";
 import { emptyWizard, postRequestOf, type WizardState } from "@/lib/compose/wizard";
 import { readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
-import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests, updateDidntSignRow } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { tokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -276,5 +276,97 @@ describe("a part-landed post's row, opened", () => {
     open(await keepRow());
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/posts/post-1?published=1"));
     expect(await listDidntSignRows("acct-1")).toEqual([]);
+  });
+});
+
+// DidntSign.md:45, :47: the row says that an act was refused, and the seal it
+// opens shows which, for as long as that act is not out.
+describe("the refusal a row keeps", () => {
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
+  const citationDead = (id: string): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code: "NOT_FOUND", message: "no", field: ["references", "0", "target"] }],
+  });
+  const refusedRow = async (refusals: readonly RestRefusal[]) => {
+    const id = await addDidntSignRow(
+      "acct-1",
+      await postRestRow({
+        state: POST,
+        landed: { tags: [false], references: [false] },
+        expectation: { kind: "expectation", writes: [], netting: [] },
+        pressedAt: Date.now(),
+        unheard: false,
+        fault: refusals[0] ?? null,
+        refusals,
+      }),
+    );
+    await updateDidntSignRow("acct-1", id, { state: "citationRefused" });
+    return id;
+  };
+  const kept = async () => {
+    const [row, ...others] = await listDidntSignRows("acct-1");
+    expect(others).toEqual([]);
+    return { id: row!.id, state: row!.state, refusals: readPostRest(row!)?.refusals };
+  };
+
+  it("is the one met at the reopened seal, written to the same row", async () => {
+    const id = await keepRow();
+    open(id, (write) => (write === "w-tag" ? refused(write) : done(write)));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    await screen.findByTestId("wizard-seal-bug");
+    await waitFor(async () =>
+      expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] }),
+    );
+    expect(prepares).toBe(0);
+  });
+
+  it("names the citation that never landed, met the same way", async () => {
+    const id = await keepRow();
+    open(id, (write) => (write === "w-cite" ? citationDead(write) : done(write)));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    expect(await screen.findByText("This post didn't land, so it can't be cited.")).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "row", targetId: "p-1", place: 2 }] }),
+    );
+  });
+
+  it("gives way to an approval with no word back (:61)", async () => {
+    const id = await refusedRow([{ kind: "bug", place: 1 }]);
+    open(id, (write) => (write === "w-post" ? done(write) : lost(write)));
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [] }));
+  });
+
+  it("stands where a press read nothing", async () => {
+    const id = await refusedRow([{ kind: "bug", place: 1 }]);
+    const signer = open(id, lost);
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] });
+  });
+
+  it("goes once the act it names is out, from the seal and from the row", async () => {
+    states["w-tag"] = "LANDED";
+    const id = await refusedRow([{ kind: "bug", place: 1 }]);
+    open(id);
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 1 thing"));
+    expect(screen.queryByTestId("wizard-seal-bug")).toBeNull();
+    await waitFor(async () => expect(await kept()).toEqual({ id, state: "failed", refusals: [] }));
+  });
+
+  it("another act's refusal stands in its place", async () => {
+    states["w-tag"] = "LANDED";
+    const id = await refusedRow([
+      { kind: "bug", place: 1 },
+      { kind: "row", targetId: "p-1", place: 2 },
+    ]);
+    open(id);
+    expect(await screen.findByText("This post didn't land, so it can't be cited.")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-seal-bug")).toBeNull();
+    await waitFor(async () =>
+      expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "row", targetId: "p-1", place: 2 }] }),
+    );
   });
 });
