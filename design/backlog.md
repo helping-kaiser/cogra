@@ -8608,3 +8608,27 @@ reads five things; `CommentEditActs` counts five with `#glovebox` alone, so the 
 Open: the count on that state, drawn again as six.
 Closed 2026-12-29: the footer reads six there, the edit, the two tags added, the one withdrawn and the citation's two
 (`CommentEdit.md`: the footer reads the live count of the batch).
+
+### 450 · An applicant's locked New post on five pages without the state · *design* · **filed 2026-12-31**
+
+`ChatsComingSoon`, `WalletComingSoon`, `PostNotFound`, `PostUnreachable` and `CommentNotFound` rule an applicant's
+`New post` as locked, answering `You can post once you're in.` (jakob 2026-11-13, N1); none of the five boards has
+an applicant state.
+Open: the applicant state on each board, the bar's `New post` at the disabled opacity.
+Waits for: the next drawing round.
+
+### 451 · The stream's failed save and hide · *design* · **filed 2026-12-31**
+
+`ReelMenu.md` rules a save, an unsave, a hide and an unhide that do not go through: the act reverts and the error
+snackbar reads `That didn't go through.` with `Retry` (jakob 2026-12-09). `ReelMenu` draws the error snackbar for
+its own clip's removal only.
+Open: the state drawn; and two cases no rule writes: an `Undo` that does not go through, and the failure's snackbar
+when the reader swipes to another clip before answering it.
+Waits for: the next drawing round; the two cases are a question for jakob.
+
+### 452 · A tag's row on Didn't sign has no mark · *design* · **filed 2026-12-31**
+
+An opinion on a tag whose pad was closed while it signed stands as a row on `DidntSign` (`PadFailed.md`,
+`DidntSign.md`). The board draws a row's mark for a post, a person, a comment and the kept picks, none for a tag.
+Open, a question for jakob: the mark a tag's row wears.
+Waits for: his answer.
