@@ -88,6 +88,12 @@ const expired = (id: string): WriteResult => ({
   errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }],
 });
 
+const limited = (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code: "RATE_LIMITED", message: "slow down", field: null }],
+});
+
 /** The server knows the write no more: its read answers null. */
 const gone = (id: string): WriteResult => ({
   kind: "refused",
@@ -311,6 +317,21 @@ describe("a reply's press that lands in part", () => {
     fireEvent.click(screen.getByTestId("reply-retry"));
     await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
     expect(signer.signAgain).toHaveBeenCalledWith(["w-reply", "w-tag"], expect.anything());
+    expect(prepares).toBe(1);
+  });
+
+  it.each([
+    ["the reply out", (id: string) => (id === "w-tag" ? limited(id) : done(id)), "Sign 1 thing"],
+    ["nothing out", (id: string) => limited(id), "Sign comment"],
+  ])("NetworkError.md:91 an approval stopped by the attempt limit, %s: its line stands above the commit, with no Retry", async (_name, first, commit) => {
+    const { signer, onSigned } = await toSeal(first);
+    expect(await screen.findByTestId("reply-limited")).toHaveTextContent("Limit reached for now. Try again in a little while.");
+    expect(screen.getByTestId("reply-sign")).toHaveTextContent(commit);
+    expect(screen.queryByTestId("reply-retry")).toBeNull();
+    expect(screen.queryByTestId("reply-seal-bug")).toBeNull();
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(signer.signAgain).toHaveBeenCalledTimes(1);
     expect(prepares).toBe(1);
   });
 

@@ -4,7 +4,17 @@ import { describe, expect, it } from "vitest";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { NOT_THROUGH_LINE, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { partLandedOf, restOf, restUnheard, sealFaultOf, sealFaultOfFailure, sealFaultOfPost, sealFaultOfResults } from "./seal-fault";
+import {
+  partLandedOf,
+  restOf,
+  restUnheard,
+  sealFaultOf,
+  sealFaultOfFailure,
+  sealFaultOfOutcome,
+  sealFaultOfPost,
+  sealFaultOfReply,
+  sealFaultOfResults,
+} from "./seal-fault";
 
 const refs = [
   newReferenceDraft("p-1", { kind: "Post", label: "One", href: "/posts/p-1" }),
@@ -221,6 +231,32 @@ describe("restUnheard", () => {
 
   it("keeps what an earlier press was read to have left unheard where nothing was sent since", () => {
     expect(restUnheard([lost("p"), unsent("t")], { landed, unheard: true })).toBe(true);
+  });
+});
+
+// NetworkError.md:91: the limit is said by its own line, on every leg.
+describe("the attempt limit", () => {
+  const limited = (id: string): WriteResult => ({ kind: "refused", id, errors: [{ code: "RATE_LIMITED", message: "", field: null }] });
+  const refused = (id: string): WriteResult => ({ kind: "refused", id, errors: [{ code: "INTERNAL", message: "", field: null }] });
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
+  const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING" });
+
+  it("is the seal's line for an approval, unless another act was answered for itself", () => {
+    for (const read of [sealFaultOfPost, sealFaultOfReply]) {
+      expect(read([done("p"), limited("t")], refs)).toEqual({ kind: "limited" });
+      expect(read([limited("p"), lost("t")], refs)).toEqual({ kind: "limited" });
+      expect(read([done("p"), limited("t"), refused("c")], refs)).toEqual({ kind: "notThrough", line: NOT_THROUGH_LINE });
+    }
+  });
+
+  it("is the seal's line for a read before the prepare", () => {
+    expect(sealFaultOfOutcome({ kind: "refused", errors: [{ code: "RATE_LIMITED", message: "", field: null }] })).toEqual({ kind: "limited" });
+    expect(sealFaultOfOutcome({ kind: "failed", cause: new TypeError("Failed to fetch") })).toEqual({ kind: "offline" });
+  });
+
+  it("hides no approval that got no word back", () => {
+    expect(restUnheard([done("p"), limited("t"), lost("c")])).toBe(true);
+    expect(restUnheard([done("p"), limited("t")])).toBe(false);
   });
 });
 

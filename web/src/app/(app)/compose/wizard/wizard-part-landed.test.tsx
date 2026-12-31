@@ -23,7 +23,7 @@ import {
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { UserError } from "@/lib/api/outcome";
-import { retryDidntSignRow } from "@/lib/didnt-sign/retry";
+import { hasRetry, retryDidntSignRow } from "@/lib/didnt-sign/retry";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { newTagDraft } from "@/lib/topics/draft";
 import { byAnyTestId } from "@/test/data-node";
@@ -319,6 +319,74 @@ describe("a press that lands in part, the post itself out", () => {
     fireEvent.click(screen.getByTestId("wizard-license-done"));
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
     expect(screen.queryByText("Landed")).toBeNull();
+  });
+});
+
+// NetworkError.md:91: the limit is no refusal of a tag or a citation, and no
+// Retry stands beside its line: the commit is the way to ask again.
+describe("an approval stopped by the attempt limit", () => {
+  const LIMIT = "Limit reached for now. Try again in a little while.";
+  const limited = answered("RATE_LIMITED");
+  const limitStands = async (commit: string) => {
+    const line = await screen.findByTestId("wizard-limited");
+    expect(line).toHaveTextContent(LIMIT);
+    expect(screen.getByTestId("wizard-sign")).toHaveTextContent(commit);
+    expect(line.compareDocumentPosition(screen.getByTestId("wizard-sign")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const none of ["wizard-retry", "wizard-seal-bug", "wizard-transport-error"]) expect(screen.queryByTestId(none)).toBeNull();
+  };
+
+  it("part of the press out: the line stands above Sign 2 things, which signs the rest", async () => {
+    const { signer } = mount(citations(limited));
+    await pressSign();
+    await limitStands("Sign 2 things");
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("wizard-close")).toHaveTextContent("Close");
+    await pressSign();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS]);
+    expect(prepares).toBe(1);
+  });
+
+  it("Close leaves a row that keeps no refusal and has its Retry", async () => {
+    mount(citations(limited));
+    await pressSign();
+    await limitStands("Sign 2 things");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    const [row] = await listDidntSignRows("acct-1");
+    expect(row).toMatchObject({ state: "failed" });
+    expect(hasRetry(row!)).toBe(true);
+    expect(readPostRest(row!)?.refusals).toEqual([]);
+  });
+
+  it("on the plain seal: the line stands above Sign and publish, and the next press asks the same signing", async () => {
+    const { signer } = mount(limited);
+    await pressSign();
+    await limitStands("Sign and publish");
+    expect(screen.queryByText("Landed")).toBeNull();
+    await pressSign();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    expect(signer.signAgain).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
+  });
+
+  it("an act refused beside it keeps its own notice, and is the one refusal kept", async () => {
+    mount((id) => (id === "w-cite-1" ? limited(id) : citations(refused)(id)));
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(readPostRest((await listDidntSignRows("acct-1"))[0]!)?.refusals).toEqual([{ kind: "bug", place: 3 }]);
+  });
+
+  it("an approval with no word back beside it is what the seal and the row say (:13)", async () => {
+    mount((id) => (id === "w-cite-1" ? limited(id) : citations(lost)(id)));
+    await pressSign();
+    await retryStands("2 things");
+    expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(NO_WORD_BACK);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ state: "noWordBack" }]);
   });
 });
 
@@ -833,6 +901,16 @@ describe("Close leaves one holder of the press", () => {
     return { signer, drafts, id };
   };
 
+  it("under a row the attempt limit takes nothing from it: its Retry stands and it keeps no refusal (DidntSign.md:39)", async () => {
+    const { id } = await plainSealUnderARow(citations(answered("RATE_LIMITED")));
+    expect(await screen.findByTestId("wizard-limited")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-retry")).toBeNull();
+    const [row] = await listDidntSignRows("acct-1");
+    expect(row).toMatchObject({ id, state: "failed" });
+    expect(hasRetry(row!)).toBe(true);
+    expect(readPostRest(row!)?.refusals).toEqual([]);
+  });
+
   it("under a row a batch that ended with no expiry read keeps its signing, and no press prepares", async () => {
     const { signer, drafts, id } = await plainSealUnderARow(answered("FORBIDDEN"));
     expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
@@ -1282,7 +1360,7 @@ describe("what Close keeps of a refusal", () => {
     await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
     fireEvent.click(screen.getByTestId("wizard-retry"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
-    await screen.findByTestId("wizard-seal-bug");
+    expect(await screen.findByTestId("wizard-limited")).toBeInTheDocument();
     expect(await closeAndRead()).toEqual([]);
   });
 });
