@@ -475,7 +475,7 @@ describe("the seen record's sync, as its account becomes active again in the sam
     pagesFail.clear();
     await becomesActive(A);
     expect(askedFor(A)).toEqual([null, null, null, "a-next"]);
-    expect(await kept(A)).toEqual(WHOLE);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
     // It has ended well now: no more of it in this page load.
     await becomesActive(B);
     await becomesActive(A);
@@ -492,7 +492,7 @@ describe("the seen record's sync, as its account becomes active again in the sam
     await syncedAsA();
     expect(askedFor(A)).toEqual([null]);
     await becomesActive(A);
-    expect(await kept(A)).toEqual(WHOLE);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
   });
 
   /** Holds the answers to `account`'s pages back, until the call it hands out. */
@@ -531,9 +531,9 @@ describe("the seen record's sync, as its account becomes active again in the sam
     release();
     await settle();
     expect(await kept(A)).toEqual({ ids: [], watermark: null });
-    expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" });
+    await waitFor(async () => expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" }));
     await becomesActive(A);
-    expect(await kept(A)).toEqual(WHOLE);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
   });
 
   it("files nothing the first account's page brings under the second, active while that page was out", async () => {
@@ -546,9 +546,9 @@ describe("the seen record's sync, as its account becomes active again in the sam
     release();
     await settle();
     expect(await kept(B)).toEqual({ ids: [], watermark: null });
-    expect(await kept(A)).toEqual(WHOLE);
+    await waitFor(async () => expect(await kept(A)).toEqual(WHOLE));
     await becomesActive(B);
-    expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" });
+    await waitFor(async () => expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" }));
   });
 
   // A control: a sync that ended well is the page load's one.
