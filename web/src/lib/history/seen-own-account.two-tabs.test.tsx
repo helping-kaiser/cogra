@@ -37,6 +37,8 @@ let sent: [as: string, ids: string[]][] = [];
 let paged: [as: string, after: string | null][] = [];
 /** The accounts whose pages get no answer the tab can use. */
 let pagesFail = new Set<string>();
+/** What each account's pages wait for before their answers leave. */
+let pageHeld = new Map<string, Promise<void>>();
 /** What happens elsewhere while the server holds a call. */
 let whileRefreshing: () => void = () => {};
 let whileMarking: (as: string) => void = () => {};
@@ -108,10 +110,11 @@ startMswServer(
       },
     });
   }),
-  gqlLink.query("ViewHistoryIds", ({ request, variables }) => {
+  gqlLink.query("ViewHistoryIds", async ({ request, variables }) => {
     const as = askedAs(request);
     const after = (variables.after as string | null | undefined) ?? null;
     paged.push([as, after]);
+    await pageHeld.get(as);
     if (pagesFail.has(as)) return new HttpResponse(null, { status: 503 });
     if (as === "guest") return HttpResponse.json({ data: { me: null } });
     const { entries, next } = logPage(as, after);
@@ -141,6 +144,7 @@ beforeEach(() => {
   sent = [];
   paged = [];
   pagesFail = new Set();
+  pageHeld = new Map();
   whileRefreshing = () => {};
   whileMarking = () => {};
   ended = new Set();
@@ -489,6 +493,62 @@ describe("the seen record's sync, as its account becomes active again in the sam
     expect(askedFor(A)).toEqual([null]);
     await becomesActive(A);
     expect(await kept(A)).toEqual(WHOLE);
+  });
+
+  /** Holds the answers to `account`'s pages back, until the call it hands out. */
+  function holdPages(account: string): () => void {
+    let release = () => {};
+    pageHeld.set(
+      account,
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    return () => release();
+  }
+
+  /** `account` becomes active while a page is out: its token has come, and what it asks has left. */
+  async function becomesActiveMeanwhile(account: string): Promise<void> {
+    const before = refreshed.length;
+    switchInAnotherTab(account);
+    await waitFor(() => expect(refreshed.slice(before)).toEqual([account]));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  // Apollo joins a query to an equal one still in flight, so a sync can be
+  // handed the answer another account's question got.
+  it("files nothing the second account's page brings, asked again while that page is out", async () => {
+    pagesFail.add(A);
+    await syncedAsA();
+    pagesFail.clear();
+    const release = holdPages(B);
+    await becomesActiveMeanwhile(B);
+    expect(askedFor(B)).toEqual([null]);
+    await becomesActiveMeanwhile(A);
+    // It joined: no question of its own was sent.
+    expect(askedFor(A)).toEqual([null]);
+    switchInAnotherTab(B);
+    release();
+    await settle();
+    expect(await kept(A)).toEqual({ ids: [], watermark: null });
+    expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" });
+    await becomesActive(A);
+    expect(await kept(A)).toEqual(WHOLE);
+  });
+
+  it("files nothing the first account's page brings under the second, active while that page was out", async () => {
+    const release = holdPages(A);
+    renderWithProviders(<SeenRecordSync />, { store: signedInAsA() });
+    await waitFor(() => expect(askedFor(A)).toEqual([null]));
+    await becomesActiveMeanwhile(B);
+    expect(askedFor(B)).toEqual([]);
+    switchInAnotherTab(A);
+    release();
+    await settle();
+    expect(await kept(B)).toEqual({ ids: [], watermark: null });
+    expect(await kept(A)).toEqual(WHOLE);
+    await becomesActive(B);
+    expect(await kept(B)).toEqual({ ids: ["b1"], watermark: "2026-12-28T12:00:00.000Z" });
   });
 
   // A control: a sync that ended well is the page load's one.
