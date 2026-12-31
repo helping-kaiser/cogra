@@ -289,6 +289,11 @@ describe("the refusal a row keeps", () => {
     id,
     errors: [{ code: "NOT_FOUND", message: "no", field: ["references", "0", "target"] }],
   });
+  const refusedAs = (id: string, code: "INTERNAL" | "APPROVAL_OUTCOME_UNKNOWN"): WriteResult => ({
+    kind: "refused",
+    id,
+    errors: [{ code, message: "no", field: null }],
+  });
   const refusedRow = async (refusals: readonly RestRefusal[]) => {
     const id = await addDidntSignRow(
       "acct-1",
@@ -363,6 +368,13 @@ describe("the refusal a row keeps", () => {
     const id = await refusedRow([{ kind: "bug", place: 1 }]);
     open(id, (write) => (write === "w-post" ? done(write) : lost(write)));
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [] }));
+  });
+
+  it("an approval whose outcome the server does not know has no word back either (:61)", async () => {
+    const id = await keepRow();
+    open(id, (write) => (write === "w-tag" ? refusedAs(write, "APPROVAL_OUTCOME_UNKNOWN") : done(write)));
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
     await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [] }));
   });
 

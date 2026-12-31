@@ -652,3 +652,20 @@ describe("Close where nothing is left to sign", () => {
     await waitFor(async () => expect((await cards()).sort(byName)).toEqual(TWO_CARDS));
   });
 });
+
+// DidntSign.md:61: the server does not know what became of an approval, so the
+// seal's own notice is no refusal for the row to keep.
+it("an approval whose outcome is unknown leaves a row that says no word came back, and keeps no refusal", async () => {
+  mount((id) =>
+    id.startsWith("w-cite")
+      ? { kind: "refused", id, errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }] }
+      : done(id),
+  );
+  await pressSign();
+  await screen.findByTestId("wizard-seal-bug");
+  fireEvent.click(screen.getByTestId("wizard-close"));
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+  const [row] = await listDidntSignRows("acct-1");
+  expect(row).toMatchObject({ kind: "post", state: "noWordBack" });
+  expect(readPostRest(row!)?.refusals).toEqual([]);
+});

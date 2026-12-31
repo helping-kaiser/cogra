@@ -213,6 +213,12 @@ describe("restUnheard", () => {
     expect(restUnheard([lost("p"), lost("t")], { landed, unheard: false })).toBe(false);
   });
 
+  it("counts an approval whose outcome the server does not know, as the row's Retry does", () => {
+    const unknown: WriteResult = { kind: "refused", id: "t", errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }] };
+    expect(restUnheard([done("p"), unknown])).toBe(true);
+    expect(restUnheard([done("p"), unknown], { landed, unheard: false })).toBe(true);
+  });
+
   it("keeps what an earlier press was read to have left unheard where nothing was sent since", () => {
     expect(restUnheard([lost("p"), unsent("t")], { landed, unheard: true })).toBe(true);
   });
