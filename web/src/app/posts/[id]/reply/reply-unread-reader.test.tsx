@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReplyTarget } from "@/lib/compose/reply-wizard";
 import { readerState, settleReaderState, type ReaderAccountState } from "@/lib/session/reader-state";
 import { createTokenStore } from "@/lib/session/token-store";
-import { NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { NO_ANSWER_LINE, NOT_THROUGH_LINE } from "@/lib/ui/error-messages";
 import { accountRead } from "@/test/account-read";
 import { switchInAnotherTab } from "@/test/another-tab";
 import { settleFetches } from "@/test/fetch";
@@ -124,18 +124,26 @@ describe.each([
   ["a comment on the post", ON_THE_POST],
   ["a reply to a comment", ON_A_COMMENT],
 ])("%s, the account read unanswered", (_what, target) => {
-  it("stages nothing for an applicant, and the words stay", async () => {
+  // NetworkError.md:13: what the server's FORBIDDEN at the prepare reads.
+  it("stages nothing for an applicant, who reads it didn't go through with Retry, and the words stay", async () => {
     const me = accountRead(() => "APPLICANT");
     const { sign, onSigned, onLeave } = await atTheSeal(me, target, null);
     press();
     await waitFor(() => expect(readerState()).toEqual({ settled: true, accountState: "APPLICANT", account: A }));
     await act(() => settleFetches());
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(NOT_THROUGH_LINE);
+    expect(screen.queryByTestId("reply-sign")).toBeNull();
+    press("reply-retry");
+    await act(() => settleFetches());
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(NOT_THROUGH_LINE);
+    expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
+    // Known by now, so the Retry asks nothing more of the account.
+    expect(me.asked).toEqual([A]);
     expect(prepared).toBe(0);
     expect(sign).not.toHaveBeenCalled();
     expect(onSigned).not.toHaveBeenCalled();
     // A reply keeps no draft, so the composer never goes with what was written.
     expect(onLeave).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("reply-transport-error")).toBeNull();
     fireEvent.click(screen.getByTestId("reply-back"));
     expect(await screen.findByTestId("reply-words")).toHaveValue(WORDS);
   });

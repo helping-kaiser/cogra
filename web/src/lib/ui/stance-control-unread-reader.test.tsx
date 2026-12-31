@@ -258,6 +258,41 @@ describe("a walk-back confirmed, the account read unanswered", () => {
   });
 });
 
+describe("the dialog Set's tap raised, closed while the account read is out", () => {
+  // The default over this standing lands at zero, so Set's tap raises the
+  // walk-back's dialog from the pad's own line and reads the landing behind it.
+  const TO_ZERO = { seed: { "post-1": { records: [{ pDirected: -0.1, pInterest: -0.1 }] } } };
+
+  it("reads the landing again at the row's Retry, and signs nothing where it moved", async () => {
+    let state: ReaderAccountState | null = null;
+    const me = accountRead(() => state);
+    const data = await draw(me, { options: TO_ZERO });
+    await openPad();
+    await waitFor(() => expect(screen.getByTestId(`${PREFIX}-landing`)).toHaveTextContent("This takes you back to zero."));
+    await press(`${PREFIX}-set`);
+    expect(screen.getByTestId("severance-confirm")).toBeInTheDocument();
+    me.hold();
+    await press("severance-proceed");
+    await waitFor(() => expect(me.asked).toEqual([A]));
+    await press("severance-cancel");
+    await act(async () => me.answer());
+    await waitFor(() => expect(rowLine()).toHaveTextContent("That didn't sign."));
+    // The standing moves before the Retry.
+    const project = data.project;
+    let reads = 0;
+    data.project = (target, _pick, options) => {
+      reads += 1;
+      return project(target, { pDirected: 1, pInterest: 1 }, options);
+    };
+    state = "MEMBER";
+    await press(`${PREFIX}-row-line-retry`);
+    await waitFor(() => expect(me.asked).toEqual([A, A]));
+    await act(() => settleFetches());
+    expect(data.sent).toEqual([]);
+    expect(reads).toBe(1);
+  });
+});
+
 describe("CONTROL: who is asked nothing", () => {
   it("a member already read signs at once, by Set and by the hold", async () => {
     const me = accountRead(() => "MEMBER");
