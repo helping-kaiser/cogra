@@ -57,7 +57,7 @@ import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
 import { AttachmentPad } from "@/lib/ui2/compose/attachment-pad";
 import { UnreachableConfirm } from "@/lib/ui2/compose/unreachable-confirm";
 import { AttachmentReadout, AttachmentStanding } from "@/lib/ui/attachment-readout";
-import { LIMIT_LINE, NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { LIMIT_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
@@ -67,7 +67,14 @@ import type { ReferenceDraft } from "@/lib/references/draft";
 import type { TagDraft } from "@/lib/topics/draft";
 import type { WizardState } from "@/lib/compose/wizard";
 import { allLimited, isVideoPost, signedActions, UPLOAD_LIMITED } from "@/lib/compose/wizard";
-import { PART_LANDED_BUG_FACT, restOf, slotOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
+import {
+  PART_LANDED_BUG_FACT,
+  restOf,
+  retryLineOf,
+  slotOf,
+  type PartLanded,
+  type SealFault,
+} from "@/lib/compose/seal-fault";
 
 export type SealSheet = "none" | "license" | "stance" | "sensitive" | "cited" | "tags";
 
@@ -382,11 +389,12 @@ export function SealStep({
             </>
           )}
         </KeyGoneOr>
-      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" ? (
+      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" && fault?.kind !== "offline" ? (
         // PART OF THE PRESS LANDED (NetworkError.md:81): the commit names the
-        // rest and signs only it, and Close is the way out. No line stands over
-        // it (NetworkError.jsx `part-landed`); an answered fault says its own below.
+        // rest and signs only it, and Close is the way out. Only the attempt
+        // limit's line stands over it (:91); any other fault says its own below.
         <div className="flex flex-col gap-2">
+          {fault?.kind === "limited" && <TransportError testId="wizard-limited" message={LIMIT_LINE} />}
           <PillButton
             testId="wizard-sign"
             full
@@ -402,13 +410,11 @@ export function SealStep({
         </div>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // No answer, or an answered fault of the whole act: the same foot, its own
-        // line (NetworkError.md:27, :37-43) — never the no-answer line for an answer.
-        // With part of the press out the way out stays Close (:81).
+        // line (NetworkError.md:27, :37-43) — never the no-answer line for an answer,
+        // and :13's for an approval with no word back. With part of the press out
+        // the way out stays Close (:81).
         <div className="flex flex-col gap-2">
-          <TransportError
-            testId="wizard-transport-error"
-            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
-          />
+          <TransportError testId="wizard-transport-error" message={retryLineOf(fault)} />
           <PillButton testId="wizard-retry" variant="outlined" full onClick={onRetry}>
             Retry
           </PillButton>

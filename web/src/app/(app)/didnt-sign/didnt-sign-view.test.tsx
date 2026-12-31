@@ -751,7 +751,7 @@ describe("Retry on a row with nothing staged: the fresh-signing guard (seam 650 
 // staged tag or citation. The seal says which; the row leads there.
 describe("Retry refused for a staged citation or tag", () => {
   const IDS = ["w-post", "w-tag", "w-cite"];
-  const refusedFor = (field: string[] | null, code: "BAD_INPUT" | "NOT_FOUND" | "FORBIDDEN" = "BAD_INPUT") => (id: string) =>
+  const refusedFor = (field: string[] | null, code: "BAD_INPUT" | "NOT_FOUND" | "FORBIDDEN" | "RATE_LIMITED" = "BAD_INPUT") => (id: string) =>
     ({ kind: "refused", id, errors: [{ code, message: "no", field }] }) as WriteResult;
   const tag = newTagDraft("saltmaps");
   const cited = newReferenceDraft("p-1", { kind: "Post", label: "The long way home", href: "/p/p-1" });
@@ -814,12 +814,19 @@ describe("Retry refused for a staged citation or tag", () => {
     expect(router.push).toHaveBeenCalledWith(`/compose?rest=${id}`);
   });
 
-  it("a refusal of the whole act is none of a tag's: That didn't sign., with Retry", async () => {
-    await keepPost();
-    await retryAnswering({ "w-tag": refusedFor(null, "FORBIDDEN") });
-    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign."));
-    await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument());
-  });
+  // :39 for the limit too (NetworkError.md:91): it is no word about the tag.
+  it.each(["FORBIDDEN", "RATE_LIMITED"] as const)(
+    "%s is a refusal of the whole act and none of a tag's: That didn't sign., with Retry",
+    async (code) => {
+      const id = await keepPost();
+      await retryAnswering({ "w-tag": refusedFor(null, code) });
+      await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent("That didn't sign."));
+      await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.retry")).toBeInTheDocument());
+      const [kept] = await listDidntSignRows("acct-1");
+      expect(kept).toMatchObject({ id, state: "failedAgain" });
+      expect(readPostRest(kept!)?.refusals).toEqual([]);
+    },
+  );
 
   it("a reply's row keeps its Retry, its one way back (:49)", async () => {
     await addDidntSignRow(

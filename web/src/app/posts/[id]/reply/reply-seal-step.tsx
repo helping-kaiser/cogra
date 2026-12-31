@@ -65,12 +65,19 @@ import { SensitiveSheet } from "@/lib/ui2/compose/sensitive-sheet";
 import { StagedStance } from "@/lib/ui2/compose/staged-stance";
 import { StancePad } from "@/lib/ui2/compose/stance-pad";
 import { UploadStatusLine } from "@/lib/ui2/compose/upload-notice";
-import { LIMIT_LINE, NO_ANSWER_LINE } from "@/lib/ui/error-messages";
+import { LIMIT_LINE } from "@/lib/ui/error-messages";
 import { NO_BACKUP_LINE } from "@/lib/ui/key-absent-notice";
 import { KeyGoneOr, KeyGonePanel } from "@/lib/ui/key-gone";
 import { LicenseRows } from "@/lib/ui/license-rows";
 import { TransportError } from "@/lib/ui/transport-error";
-import { PART_LANDED_BUG_FACT, restOf, slotOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
+import {
+  PART_LANDED_BUG_FACT,
+  restOf,
+  retryLineOf,
+  slotOf,
+  type PartLanded,
+  type SealFault,
+} from "@/lib/compose/seal-fault";
 // The one sentence per noun a refused citation reads, shared with the post
 // seal and the comment edit rather than spelled a third time.
 import { unlandedCitationLine } from "@/app/(app)/compose/wizard/seal-step";
@@ -421,11 +428,13 @@ export function ReplySealStep({
             Discard the reply
           </PillButton>
         </>
-      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" ? (
+      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" && fault?.kind !== "offline" ? (
         // PART OF THE PRESS LANDED (NetworkError.md:81, at comment scale): the
-        // commit names the rest and signs only it, and Close is the way out. An
-        // answered fault says its own line below.
+        // commit names the rest and signs only it, and Close is the way out. Only
+        // the attempt limit's line stands over it (:91); any other fault says its
+        // own below.
         <div className="flex flex-col gap-2">
+          {fault?.kind === "limited" && <TransportError testId="reply-limited" message={LIMIT_LINE} />}
           <PillButton
             testId="reply-sign"
             full
@@ -444,12 +453,10 @@ export function ReplySealStep({
         // the fault line and an outlined Retry take the commit's place, over
         // the same way back. The rows above say what they said. An answered
         // fault of the whole act takes the same foot in its own line (NetworkError.md:37-43),
-        // and with part of the press out the way out stays Close (:81).
+        // as does an approval with no word back (:13), and with part of the press
+        // out the way out stays Close (:81).
         <div className="flex flex-col gap-2">
-          <TransportError
-            testId="reply-transport-error"
-            message={fault.kind === "offline" ? NO_ANSWER_LINE : fault.line}
-          />
+          <TransportError testId="reply-transport-error" message={retryLineOf(fault)} />
           <PillButton testId="reply-retry" variant="outlined" full onClick={onRetry}>
             Retry
           </PillButton>
@@ -488,7 +495,7 @@ export function ReplySealStep({
         // reply's own discard under it — which asks first (:13).
         <>
           <NoticePanel title={REPLY_BUG_TITLE} testId="reply-seal-bug">
-            <NoticeLine>{landed === null ? REPLY_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
+            <NoticeLine>{landed === null && fault.partOut !== true ? REPLY_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
             <PillButton testId="reply-try-again" variant="inverse" full onClick={onRetry}>
               Try again
             </PillButton>

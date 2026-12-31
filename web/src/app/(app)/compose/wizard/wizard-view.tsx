@@ -39,7 +39,8 @@ import { fetchDefaultLicense } from "@/lib/api/settings-api";
 import { isPublicDomain } from "@/lib/license";
 import {
   batchOf,
-  partLandedOf,
+  faultOverPart,
+  partStandingOf,
   restOver,
   sealFaultOfOutcome,
   sealFaultOfPost,
@@ -49,6 +50,7 @@ import {
   restUnheard,
   type PartLanded,
   type SealFault,
+  type WasOut,
 } from "@/lib/compose/seal-fault";
 import { SLOW_NETWORK_MS, useSlowAnswer, useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { fetchReferenceCandidates } from "@/lib/api/references-api";
@@ -63,6 +65,7 @@ import {
   postRestRow,
   postRestRowOf,
   pressMoment,
+  readPostRest,
   refusalsAfter,
   type RestRefusal,
 } from "@/lib/compose/post-rest";
@@ -221,6 +224,8 @@ export function ComposeWizard({
    */
   rest?: {
     readonly landed: PartLanded;
+    /** An approval of what is left has no word back (NetworkError.md:13). */
+    readonly unheard: boolean;
     readonly fault: RestRefusal | null;
     readonly exitHref: string;
     readonly over: () => Promise<void>;
@@ -661,7 +666,7 @@ export function ComposeWizard({
       adopt(draft);
       if (rest !== undefined && draft.attempt !== null) {
         const { writes, intent } = draft.attempt;
-        setPart({ batch: batchOf(writes), intent, landed: rest.landed, unheard: false, refusals: [] });
+        setPart({ batch: batchOf(writes), intent, landed: rest.landed, unheard: rest.unheard, refusals: [] });
         // The refusal it was closed on stands again (DidntSign.md:47).
         setFault(rest.fault);
       }
@@ -744,8 +749,15 @@ export function ComposeWizard({
    * no draft is kept beside it and no post is prepared in its place.
    */
   const rowStands = useRef<string | null>(null);
-  /** What was last read of a batch whose post is out, whatever the seal shows of it since. */
-  const postOut = useRef<typeof part>(null);
+  /** A batch whose post was read as out, whatever the seal shows of it since. */
+  const postOut = useRef<WasOut<NonNullable<typeof part>> | null>(null);
+  const outOf = (attempt: SigningAttempt) =>
+    postOut.current?.batch === batchOf(attempt.writes) ? postOut.current : null;
+  /** The post itself was answered as expired: out no more, and no less a batch that was. */
+  const noteExpired = (attempt: SigningAttempt) => {
+    const known = outOf(attempt);
+    if (known !== null) postOut.current = { ...known, expired: true };
+  };
 
   const keep = useCallback(() => {
     if (landed.current || !loaded || offered !== null || !draftIsWorthKeeping(latest.current)) return;
@@ -1090,8 +1102,25 @@ export function ComposeWizard({
     if (rest === undefined && state.attempt !== null && account !== null) {
       const { attempt } = state;
       const batch = batchOf(attempt.writes);
-      byRow = rowStands.current === batch || (await postRestRowOf(account, attempt.writes)) !== null;
+      const row = rowStands.current === batch ? null : await postRestRowOf(account, attempt.writes);
+      byRow = rowStands.current === batch || row !== null;
       if (byRow) rowStands.current = batch;
+      // A row is written only once its post is out, and it keeps what was read
+      // of that press: this seal knows no less than it does (SealFaultBug.md:67).
+      const kept = row === null || outOf(attempt) !== null ? null : readPostRest(row);
+      if (row !== null && kept !== null) {
+        postOut.current = {
+          batch,
+          reading: {
+            batch,
+            intent: attempt.intent,
+            landed: kept.landed,
+            unheard: row.state === "noWordBack",
+            refusals: kept.refusals,
+          },
+          expired: false,
+        };
+      }
       if (byRow && !heldByRow(batch, state)) {
         // Words changed since: that press is the row's, and the page shows it.
         landed.current = true;
@@ -1131,12 +1160,11 @@ export function ComposeWizard({
     // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27). A press
     // that follows a signing which did not answer continues that signing; a
     // second prepare would stage a second post beside it (same-signing.ts).
+    // The FIRST press's facts stand for its batch: rebuilt later they can be the
+    // very ones the device refuses it for (`askAgain`), and the row's Retry
+    // holds the batch to these.
     const noteAsked = (node: string) => {
-      asked.current = {
-        node,
-        expectation: expectedFor(node),
-        pressedAt: asked.current?.node === node ? asked.current.pressedAt : pressedAt,
-      };
+      if (asked.current?.node !== node) asked.current = { node, expectation: expectedFor(node), pressedAt };
     };
     let draft = state;
     if (state.attempt !== null) {
@@ -1146,7 +1174,7 @@ export function ComposeWizard({
       if (intent === attempt.intent) noteAsked(attempt.node);
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!unmoved()) return unsigned();
-      const read = postOut.current?.batch === batchOf(attempt.writes) ? postOut.current : null;
+      const known = outOf(attempt);
       const answer = await askRest(
         {
           signer,
@@ -1158,7 +1186,7 @@ export function ComposeWizard({
         attempt,
         intent,
         expectedFor(attempt.node),
-        rest === undefined && (byRow || read !== null),
+        rest === undefined && (byRow || known !== null),
       );
       if (answer.kind === "unread") {
         setBusy(false);
@@ -1168,7 +1196,9 @@ export function ComposeWizard({
       if (answer.kind === "stands") {
         if (!unmoved()) return unsigned();
         // What was read as out stays so, unless the post itself is found expired.
-        setPart(isExpired(answer.results[0]) ? null : read);
+        if (isExpired(answer.results[0])) noteExpired(attempt);
+        const stood = outOf(attempt);
+        setPart(stood === null || stood.expired ? null : stood.reading);
         setBusy(false);
         const said = sealFaultOfPost(answer.results, state.references);
         // The post is out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
@@ -1182,14 +1212,6 @@ export function ComposeWizard({
         // does, and the changed words stay the working draft, with no signing
         // of their own — never sealed, never cleared, never signed on top.
         setBusy(false);
-        if (byRow) {
-          // A row's press leaves no words over: they are the post that is
-          // landing. The seal keeps its signing while that page takes over, so
-          // a press meanwhile is refused, and one after it asks the same again.
-          landed.current = true;
-          startLeaving(() => openTaken(press, attempt.node));
-          return;
-        }
         const kept = { ...state, attempt: null };
         setState(kept);
         await drafts.save(kept, account).catch(() => {});
@@ -1198,6 +1220,15 @@ export function ComposeWizard({
       }
       if (answer.kind === "signed") {
         await finish(press, attempt, answer.results);
+        return;
+      }
+      if (answer.kind === "readBack") {
+        // The same words, refused by this device while the server holds a part
+        // of them as taken (NetworkError.md:81). They are what is landing and no
+        // draft of a second post: the seal reads what is left, and the page
+        // opens only where nothing is. The page keeps the seal while it loads,
+        // so a press meanwhile is refused, and one after it asks the same again.
+        await finish(press, attempt, answer.results, (by, node) => startLeaving(() => openTaken(by, node)));
         return;
       }
       // A signing given up on another account's answer may still land: the
@@ -1281,7 +1312,13 @@ export function ComposeWizard({
    * own page opens. `landed` says the whole batch has already landed, so no
    * fate is left open and no copy is needed.
    */
-  const taken = async (press: OwnPress, node: string, writes: readonly string[], landedAlready: boolean) => {
+  const taken = async (
+    press: OwnPress,
+    node: string,
+    writes: readonly string[],
+    landedAlready: boolean,
+    open: typeof openTaken,
+  ) => {
     // The draft has become a post, so it stops being a draft. The latch goes
     // up BEFORE the clear, so a save the reader's last keystroke armed cannot
     // slip in behind it.
@@ -1291,7 +1328,7 @@ export function ComposeWizard({
     // own place, carrying its attempt, so a press there asks this signing again.
     if (!press.still()) {
       drafts.abandonPendingSaves();
-      openTaken(press, node);
+      open(press, node);
       return;
     }
     // TAKEN IS NOT LANDED (FC-G5). A write still relaying can be collected
@@ -1310,7 +1347,7 @@ export function ComposeWizard({
         // offered while its post settles is the lesser fault next to one
         // the expiry would find gone.
         await drafts.save({ ...state, attempt: null }, account).catch(() => {});
-        openTaken(press, node);
+        open(press, node);
         return;
       }
     }
@@ -1323,7 +1360,7 @@ export function ComposeWizard({
     // feed carrying a card: what an author wants after publishing is to see
     // the thing they published, and the board draws exactly that. Never over
     // another account's page.
-    openTaken(press, node);
+    open(press, node);
   };
 
   /**
@@ -1357,13 +1394,22 @@ export function ComposeWizard({
       await seals.settle(async (id) => (copy.writes.includes(id) ? "landed" : "unknown"));
     });
 
-  const finish = async (press: OwnPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
+  const finish = async (
+    press: OwnPress,
+    attempt: SigningAttempt,
+    results: readonly WriteResult[],
+    open: typeof openTaken = openTaken,
+  ) => {
     if (rest !== undefined && restOver(results)) {
       await rest.over();
       setBusy(false);
       return;
     }
-    const before = part !== null && part.batch === batchOf(attempt.writes) ? part : null;
+    // What the seal shows of this batch, else what was last read of it while its
+    // post was out: an answer that names no expiry takes nothing of that back.
+    const known = outOf(attempt);
+    const shown = part !== null && part.batch === batchOf(attempt.writes) ? part : null;
+    const before = shown ?? (known === null || known.expired ? null : known.reading);
     const unheard = restUnheard(results, before);
     const whole = results.every((result) => result.kind === "done");
     const byRow = rest === undefined && heldByRow(rowStands.current, { ...state, attempt });
@@ -1378,6 +1424,7 @@ export function ComposeWizard({
         attempt.node,
         attempt.writes,
         results.every((result) => result.kind === "done" && result.state === "LANDED"),
+        open,
       );
       return;
     }
@@ -1402,8 +1449,7 @@ export function ComposeWizard({
     // The draft keeps the attempt, so the Retry below asks THIS signing again;
     // where a row holds the press, the row does.
     if (!byRow) await drafts.save({ ...state, attempt }, account).catch(() => {});
-    setFault(sealFaultOfPost(results, state.references));
-    const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
+    const landedNow = partStandingOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     const reading =
       landedNow === null
         ? null
@@ -1414,7 +1460,11 @@ export function ComposeWizard({
             unheard,
             refusals: refusalsAfter(before?.refusals ?? [], results, state.references).refusals,
           };
-    if (reading !== null) postOut.current = reading;
+    const said = sealFaultOfPost(results, state.references, reading !== null && unheard);
+    // The post was out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
+    setFault(said.kind === "bug" && known !== null ? { kind: "bug", partOut: true } : said);
+    if (isExpired(results[0])) noteExpired(attempt);
+    else if (reading !== null) postOut.current = { batch: reading.batch, reading, expired: false };
     setPart(reading);
   };
 
@@ -1998,7 +2048,7 @@ export function ComposeWizard({
           swapped={swapped}
           slow={slow}
           keyOnDevice={keyOnDevice}
-          fault={fault}
+          fault={landedPart === null ? fault : faultOverPart(fault, part)}
           discarding={discarding}
           stagedPDirected={stagedPDirected}
           confirmingUnreachable={confirmingUnreachable}

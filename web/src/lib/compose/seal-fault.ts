@@ -19,20 +19,32 @@
 //   blocked — the notice in the bug's own words, and no row marked.
 
 import { pathIndex } from "@/lib/api/field-errors";
-import type { Outcome, UserError } from "@/lib/api/outcome";
+import { hasCode, type Outcome, type UserError } from "@/lib/api/outcome";
 import { expiredWhole, faultReading } from "@/lib/compose/same-signing";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { answeredFaultLine, NOT_THROUGH_LINE, outcomeFaultLine, wholeActLine } from "@/lib/ui/error-messages";
+import {
+  answeredFaultLine,
+  NO_ANSWER_LINE,
+  NO_WORD_BACK_LINE,
+  NOT_THROUGH_LINE,
+  outcomeFaultLine,
+  wholeActLine,
+} from "@/lib/ui/error-messages";
 
 export type SealFault =
-  | { readonly kind: "offline" }
+  /** `noWordBack`: an approval may have left, and nothing says what became of it (NetworkError.md:13). */
+  | { readonly kind: "offline"; readonly noWordBack?: true }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "row"; readonly targetId: string }
-  /** `partOut`: a tag or a citation of the post was taken without the post (SealFaultBug.md:73-75). */
+  /**
+   * `partOut`: something of the press was out, so nothing is said of what was
+   * signed: a tag or a citation of the post taken without the post
+   * (SealFaultBug.md:73-75), or the post or the reply itself, expired since.
+   */
   | { readonly kind: "bug"; readonly partOut?: true }
   | { readonly kind: "writeRule" }
-  /** A seal's prepare met a rate limit: a line above the commit, which stays. */
+  /** The attempt limit stopped the signing: a line above the commit, which stays (NetworkError.md:91). */
   | { readonly kind: "limited" };
 
 export function sealFaultOf(
@@ -117,19 +129,60 @@ export const foundExpired = (results: readonly WriteResult[]) => results.length 
  */
 const onlyExpiryLeft = (results: readonly WriteResult[]) => results[0]?.kind === "done" && restOver(results);
 
-/** The reply's seal. */
-export function sealFaultOfReply(results: readonly WriteResult[], references: readonly ReferenceDraft[]): SealFault {
-  return onlyExpiryLeft(results) ? EXPIRED_FAULT : sealFaultOfResults(results, references);
+/** An approval that may have left with no word back (NetworkError.md:13). */
+export const NO_WORD_BACK_FAULT: SealFault = { kind: "offline", noWordBack: true };
+
+/** The attempt limit stopped this write: no refusal of the act it signs (NetworkError.md:91). */
+export const isLimited = (result: WriteResult) =>
+  result.kind === "refused" && result.errors.some((error) => error.code === "RATE_LIMITED");
+
+/**
+ * The reply's seal. `unheard`: the reply is out, and an approval of the rest got
+ * no word back (`restUnheard`), which is said before anything else is.
+ *
+ * The limit is what the seal says only where no other act was answered for
+ * itself: a refusal of one tells the reader what no later press mends.
+ */
+export function sealFaultOfReply(
+  results: readonly WriteResult[],
+  references: readonly ReferenceDraft[],
+  unheard = false,
+): SealFault {
+  if (onlyExpiryLeft(results)) return EXPIRED_FAULT;
+  if (unheard || results.some(outcomeUnknown)) return NO_WORD_BACK_FAULT;
+  if (!results.some(isLimited)) return sealFaultOfResults(results, references);
+  const others = faultReading(results).filter((result) => !isLimited(result));
+  return others.some((result) => result.kind === "refused" || result.kind === "rejectedByDevice")
+    ? sealFaultOfResults(others, references)
+    : { kind: "limited" };
 }
 
 /**
  * The new post's seal: a refusal while a tag or a citation of it is out says
  * nothing of what was signed (SealFaultBug.md:61, :75).
  */
-export function sealFaultOfPost(results: readonly WriteResult[], references: readonly ReferenceDraft[]): SealFault {
-  if (onlyExpiryLeft(results)) return EXPIRED_FAULT;
-  const fault = sealFaultOfResults(results, references);
+export function sealFaultOfPost(
+  results: readonly WriteResult[],
+  references: readonly ReferenceDraft[],
+  unheard = false,
+): SealFault {
+  const fault = sealFaultOfReply(results, references, unheard);
   return fault.kind === "bug" && results.some((result) => result.kind === "done") ? { kind: "bug", partOut: true } : fault;
+}
+
+/**
+ * The fault as a part-landed seal draws it: a step that ended without the
+ * batch's own answer, or at the limit, takes nothing back from an approval of
+ * the rest that is still without word (NetworkError.md:97).
+ */
+export function faultOverPart(fault: SealFault | null, part: { readonly unheard: boolean } | null): SealFault | null {
+  return part?.unheard === true && (fault?.kind === "offline" || fault?.kind === "limited") ? NO_WORD_BACK_FAULT : fault;
+}
+
+/** The line a fault puts in the commit's place, over Retry (NetworkError.md:13, :27, :37-43). */
+export function retryLineOf(fault: Extract<SealFault, { kind: "offline" | "notThrough" }>): string {
+  if (fault.kind === "notThrough") return fault.line;
+  return fault.noWordBack === true ? NO_WORD_BACK_LINE : NO_ANSWER_LINE;
 }
 
 /**
@@ -148,7 +201,8 @@ export const outcomeUnknown = (result: WriteResult) =>
  * by then has no approval left to send, so `failed` on it is its READ that got
  * no answer: the signer reads the whole batch before it signs any of it, and
  * one unread write means that nothing was sent (`signAgain`). What was known
- * of the approvals before then stands.
+ * of the approvals before then stands. Neither the limit nor the device's own
+ * refusal of one act says anything of another's approval.
  */
 export function restUnheard(
   results: readonly WriteResult[],
@@ -159,8 +213,9 @@ export function restUnheard(
     if (results.some((result, place) => result.kind === "failed" && out[place] === true)) return before.unheard;
   }
   if (results.some(outcomeUnknown)) return true;
+  const others = results.filter((result) => !isLimited(result) && result.kind !== "rejectedByDevice");
   return (
-    sealFaultOfResults(results, []).kind === "offline" &&
+    sealFaultOfResults(others, []).kind === "offline" &&
     results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true)
   );
 }
@@ -206,6 +261,31 @@ export function partLandedOf(
 }
 
 /**
+ * `partLandedOf`, for a batch whose post or reply was read as out before: only
+ * its own expiry says that it is out no more (NetworkError.md:89), and any other
+ * answer about it says nothing of what landed. What the rest answered is taken
+ * as it came.
+ */
+export function partStandingOf(
+  results: readonly WriteResult[],
+  tags: number,
+  references: number,
+  before: PartLanded | null,
+): PartLanded | null {
+  const [first, ...rest] = results;
+  if (before === null || first === undefined || isExpired(first)) return partLandedOf(results, tags, references, before);
+  return partLandedOf([{ kind: "done", id: first.id, state: "RELAYING" }, ...rest], tags, references, before);
+}
+
+/**
+ * What is known of a batch whose post or reply was read as out. The two are
+ * apart: that it was out keeps every later press from preparing, whatever
+ * became of it, and `expired`, that it was last read as expired, keeps the
+ * seal from ever showing it as landed again.
+ */
+export type WasOut<Reading> = { readonly batch: string; readonly reading: Reading; readonly expired: boolean };
+
+/**
  * Whether nothing of a batch is left to sign after a press: every write is out
  * or expired, and at least one expired (`faultReading` leaves an expiry out
  * beside anything else). Only its did-not-land cards are left to say.
@@ -248,9 +328,11 @@ export const PART_LANDED_BUG_FACT = "That's a fault on our side, not yours. Tell
 
 /**
  * A read the commit waits on, not answered with what it needed: an answered
- * whole-act fault is `notThrough`, anything else the no-answer line.
+ * whole-act fault is `notThrough`, the attempt limit its own line
+ * (NetworkError.md:91), anything else the no-answer line.
  */
 export function sealFaultOfOutcome(outcome: Outcome<unknown>): SealFault {
+  if (hasCode(outcome, "RATE_LIMITED")) return { kind: "limited" };
   const line = outcomeFaultLine(outcome);
   return line === null ? { kind: "offline" } : { kind: "notThrough", line };
 }

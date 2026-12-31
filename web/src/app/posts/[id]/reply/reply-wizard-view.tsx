@@ -91,7 +91,8 @@ import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
   batchOf,
-  partLandedOf,
+  faultOverPart,
+  partStandingOf,
   restUnheard,
   sealFaultOfOutcome,
   sealFaultOfPrepare,
@@ -100,6 +101,7 @@ import {
   sealFaultOfReply,
   type PartLanded,
   type SealFault,
+  type WasOut,
 } from "@/lib/compose/seal-fault";
 import { SLOW_NETWORK_MS, useSlowAnswer, useWaitedPast } from "@/lib/ui2/waiting-commit";
 import { ReplyComposeStep } from "./reply-compose-step";
@@ -298,8 +300,15 @@ export function ReplyWizard({
     readonly landed: PartLanded;
     readonly unheard: boolean;
   } | null>(null);
-  /** What was last read of a batch whose reply is out, whatever the seal shows of it since. */
-  const replyOut = useRef<typeof part>(null);
+  /** A batch whose reply was read as out, whatever the seal shows of it since. */
+  const replyOut = useRef<WasOut<NonNullable<typeof part>> | null>(null);
+  const outOf = (signed: SigningAttempt) =>
+    replyOut.current?.batch === batchOf(signed.writes) ? replyOut.current : null;
+  /** The reply itself was answered as expired: out no more, and no less a batch that was. */
+  const noteExpired = (signed: SigningAttempt) => {
+    const known = outOf(signed);
+    if (known !== null) replyOut.current = { ...known, expired: true };
+  };
   /** The signing the seal last asked: what it was held to, and when it was first pressed. */
   const lastAsked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
@@ -864,12 +873,11 @@ export function ReplyWizard({
     // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27), from the
     // attempt this mount remembers — a reply keeps no draft (:45), so a
     // reload forgets it and Home's Resume is what continues it then.
+    // The FIRST press's facts stand for its batch: rebuilt later they can be the
+    // very ones the device refuses it for (`askAgain`), and the row's Retry
+    // holds the batch to these.
     const noteAsked = (node: string, expectation: Expectation) => {
-      lastAsked.current = {
-        node,
-        expectation,
-        pressedAt: lastAsked.current?.node === node ? lastAsked.current.pressedAt : pressedAt,
-      };
+      if (lastAsked.current?.node !== node) lastAsked.current = { node, expectation, pressedAt };
     };
     const remembered = attempt.current;
     if (remembered !== null) {
@@ -878,7 +886,7 @@ export function ReplyWizard({
       if (intent === remembered.intent) noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
-      const read = replyOut.current?.batch === batchOf(remembered.writes) ? replyOut.current : null;
+      const known = outOf(remembered);
       const asked = await askRest(
         {
           signer,
@@ -890,7 +898,7 @@ export function ReplyWizard({
         remembered,
         intent,
         expectedFor(remembered.node),
-        read !== null,
+        known !== null,
       );
       if (asked.kind === "unread") {
         setBusy(false);
@@ -900,9 +908,13 @@ export function ReplyWizard({
       if (asked.kind === "stands") {
         if (!hold.still()) return unsigned();
         // What was read as out stays so, unless the reply itself is found expired.
-        setPart(isExpired(asked.results[0]) ? null : read);
+        if (isExpired(asked.results[0])) noteExpired(remembered);
+        const stood = outOf(remembered);
+        setPart(stood === null || stood.expired ? null : stood.reading);
         setBusy(false);
-        setFault(sealFaultOfReply(asked.results, state.references));
+        const said = sealFaultOfReply(asked.results, state.references);
+        // The reply was out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
+        setFault(said.kind === "bug" ? { kind: "bug", partOut: true } : said);
         return;
       }
       if (asked.kind === "landing") {
@@ -910,7 +922,10 @@ export function ReplyWizard({
         taken(hold, remembered.node);
         return;
       }
-      if (asked.kind === "signed") {
+      // `readBack`: the same words, refused by this device while the server
+      // holds a part of them as taken. The seal reads what is left, and closes
+      // as a success only where nothing is (NetworkError.md:81).
+      if (asked.kind === "signed" || asked.kind === "readBack") {
         finish(hold, remembered, asked.results);
         return;
       }
@@ -1022,14 +1037,20 @@ export function ReplyWizard({
     // The write rule's notice; a cited post that never landed, on its row; any
     // other refused act, whose target landed, the bug notice
     // (ReplySealComment.md:9-11).
-    setFault(sealFaultOfReply(results, state.references));
-    const before = part !== null && part.batch === batchOf(signed.writes) ? part : null;
-    const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
+    // What the seal shows of this batch, else what was last read of it while its
+    // reply was out: an answer that names no expiry takes nothing of that back.
+    const known = outOf(signed);
+    const shown = part !== null && part.batch === batchOf(signed.writes) ? part : null;
+    const before = shown ?? (known === null || known.expired ? null : known.reading);
+    const unheard = restUnheard(results, before);
+    const landedNow = partStandingOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     const reading =
-      landedNow === null
-        ? null
-        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results, before) };
-    if (reading !== null) replyOut.current = reading;
+      landedNow === null ? null : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard };
+    const said = sealFaultOfReply(results, state.references, reading !== null && unheard);
+    // The reply was out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
+    setFault(said.kind === "bug" && known !== null ? { kind: "bug", partOut: true } : said);
+    if (isExpired(results[0])) noteExpired(signed);
+    else if (reading !== null) replyOut.current = { batch: reading.batch, reading, expired: false };
     setPart(reading);
   };
 
@@ -1307,7 +1328,7 @@ export function ReplyWizard({
               swapped={swapped}
               slow={slow}
               keyOnDevice={keyOnDevice}
-              fault={fault}
+              fault={landedPart === null ? fault : faultOverPart(fault, part)}
               tagErrors={tagErrors}
               referenceErrors={referenceErrors}
               onSheet={(next) => {

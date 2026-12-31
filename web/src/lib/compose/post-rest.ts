@@ -16,7 +16,7 @@ import { wordsName } from "@/lib/compose/edit-batch";
 import { restored, storedOf, type StoredState } from "@/lib/compose/draft-store";
 import type { ReplyState } from "@/lib/compose/reply-wizard";
 import { faultReading, intentOf } from "@/lib/compose/same-signing";
-import { batchOf, outcomeUnknown, sealFaultOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
+import { batchOf, isLimited, outcomeUnknown, sealFaultOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
 import { effectiveCover, isVideoPost, postRequestOf, type WizardState } from "@/lib/compose/wizard";
 import {
   listDidntSignRows,
@@ -75,8 +75,9 @@ export function deadCitation(state: Pick<WizardState, "tags" | "references">, ta
 
 /**
  * The staged tags and citations a press was refused for, the post itself being
- * out. An expiry is no refusal, nor is an answer about the whole act or one
- * that leaves the approval's fate unknown.
+ * out. An expiry is no refusal, nor is an answer about the whole act, one that
+ * leaves the approval's fate unknown, or the attempt limit (NetworkError.md:91;
+ * DidntSign.md:39).
  */
 function refusalsOf(
   results: readonly WriteResult[],
@@ -86,7 +87,7 @@ function refusalsOf(
   const read = faultReading(results);
   return results.flatMap((result, place) => {
     if (result.kind !== "refused" || !read.includes(result)) return [];
-    if (outcomeUnknown(result)) return [];
+    if (outcomeUnknown(result) || isLimited(result)) return [];
     const refusal = refusalOf(sealFaultOf(result.errors, references));
     return refusal === null ? [] : [{ ...refusal, place }];
   });

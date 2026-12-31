@@ -86,6 +86,8 @@ type Opened = {
   readonly owner: string;
   readonly state: WizardState;
   readonly landed: PartLanded;
+  /** An approval of the rest left and the server does not know its outcome (NetworkError.md:13). */
+  readonly unheard: boolean;
   readonly fault: RestRefusal | null;
 };
 
@@ -187,7 +189,8 @@ export function PostRestSeal({
         );
         if (cancelled) return;
       }
-      setOpened({ owner, state: kept.state, landed, fault: standing.refusals[0] ?? null });
+      const unheard = fates.includes("unconfirmed");
+      setOpened({ owner, state: kept.state, landed, unheard, fault: standing.refusals[0] ?? null });
     };
     open().catch((cause: unknown) => {
       reportFault("post: opening the rest of a press", cause);
@@ -208,6 +211,7 @@ export function PostRestSeal({
       takenElsewhere={takenElsewhere}
       rest={{
         landed: opened.landed,
+        unheard: opened.unheard,
         fault: opened.fault,
         exitHref: DIDNT_SIGN,
         over,
