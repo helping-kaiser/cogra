@@ -126,6 +126,13 @@ async function toSeal(first: (id: string) => WriteResult, again: (id: string) =>
 }
 
 const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
+/** The seal under a line with Retry in the commit's place, the tag still to be signed. */
+const retryStands = () =>
+  waitFor(() => {
+    expect(screen.getByTestId("reply-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("reply-sign")).toBeNull();
+    expect(screen.getByTestId("reply-seal-acts-total")).toHaveTextContent("1 thing, signed");
+  });
 
 beforeEach(async () => {
   states = {};
@@ -231,8 +238,8 @@ describe("a reply's press that lands in part", () => {
       (id) => (id === "w-tag" ? lost(id) : done(id)),
       (id) => (id === "w-tag" ? expired(id) : done(id)),
     );
-    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
-    fireEvent.click(screen.getByTestId("reply-sign"));
+    await retryStands();
+    fireEvent.click(screen.getByTestId("reply-retry"));
     expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again.");
     expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
     fireEvent.click(screen.getByTestId("reply-retry"));
@@ -251,8 +258,8 @@ describe("a reply's press that lands in part", () => {
       (id) => (id === "w-tag" ? lost(id) : done(id)),
       (id) => ({ kind: "refused", id, errors: [{ code, message: "no", field: null }] }),
     );
-    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
-    fireEvent.click(screen.getByTestId("reply-sign"));
+    await retryStands();
+    fireEvent.click(screen.getByTestId("reply-retry"));
     expect(await screen.findByTestId(says)).toBeInTheDocument();
     expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
     fireEvent.click(screen.getByTestId(button));
@@ -287,6 +294,24 @@ describe("a reply's press that lands in part", () => {
       expect(screen.getByTestId("reply-close")).toBeInTheDocument();
       expect(screen.queryByTestId("reply-discard")).toBeNull();
     }
+  });
+
+  it.each([
+    ["NetworkError.md:27 with no answer before the approval left", true, "That didn't send. Try again."],
+    ["NetworkError.md:13 with no word back on the approval", undefined, "Can't reach the server — this may or may not have gone through."],
+  ])("%s the line and Retry take the commit's place over Close, and Retry asks the same signing", async (_name, approvalNeverLeft, line) => {
+    const { signer, onSigned } = await toSeal((id) =>
+      id === "w-tag" ? ({ ...lost(id), ...(approvalNeverLeft && { approvalNeverLeft }) } as WriteResult) : done(id),
+    );
+    await retryStands();
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(line);
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    expect(screen.getByTestId("reply-close")).toHaveTextContent("Close");
+    expect(screen.queryByTestId("reply-back")).toBeNull();
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+    expect(signer.signAgain).toHaveBeenCalledWith(["w-reply", "w-tag"], expect.anything());
+    expect(prepares).toBe(1);
   });
 
   // NetworkError.md:7, :81, at comment scale: closing as a success would leave
@@ -346,7 +371,7 @@ describe("the expectation a reply's row is written with", () => {
 
   it("is the press's own after a changed fact, a press with no answer, and the fact changed back", async () => {
     const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? lost(id) : done(id)));
-    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+    await retryStands();
     pickLicense(1);
     await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
     fireEvent.click(screen.getByTestId("reply-sign"));
@@ -375,7 +400,7 @@ it("a reply's row says nothing of a lost approval where a press after a definite
   );
   fireEvent.click(await screen.findByTestId("reply-try-again"));
   await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+  await retryStands();
   fireEvent.click(screen.getByTestId("reply-close"));
   await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
   expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "comment", state: "failed" }]);

@@ -80,8 +80,22 @@ describe("the reply's seal with the reply landed and a part of it not", () => {
     expect(onDiscard).not.toHaveBeenCalled();
   });
 
-  it("NetworkError.md:81 after any other fault the commit signs the rest beside Close", () => {
-    const { onSign, onClose } = renderSeal({ fault: { kind: "offline" } });
+  it.each([
+    ["NetworkError.md:27", { kind: "offline" } as const, "That didn't send. Try again."],
+    ["NetworkError.md:13", { kind: "offline", noWordBack: true } as const, "Can't reach the server — this may or may not have gone through."],
+  ])("%s no answer reads its line with Retry in the commit's place, over Close", (_rule, fault, line) => {
+    const { onRetry, onSign, onClose } = renderSeal({ fault });
+    expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(line);
+    expect(screen.queryByTestId("reply-sign")).toBeNull();
+    expect(screen.queryByTestId("reply-back")).toBeNull();
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    fireEvent.click(screen.getByTestId("reply-close"));
+    expect([onRetry, onClose, onSign].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 0]);
+  });
+
+  it("NetworkError.md:81 with no fault the commit signs the rest beside Close", () => {
+    const { onSign, onClose } = renderSeal();
     expect(screen.queryByTestId("reply-transport-error")).toBeNull();
     expect(screen.queryByTestId("reply-back")).toBeNull();
     expect(screen.getByTestId("reply-sign")).toHaveTextContent(/^Sign 1 thing$/);

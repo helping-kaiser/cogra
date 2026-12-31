@@ -92,12 +92,19 @@ describe("the seal with its post landed and a part of it not", () => {
     expect(slotOf("wizard-open-cited")).not.toHaveTextContent("Landed");
   });
 
-  it("the no-answer foot gives way to the commit and Close, and nothing reads as unsigned", () => {
-    renderStep({ fault: { kind: "offline" } });
-    expect(screen.queryByTestId("wizard-transport-error")).toBeNull();
-    expect(screen.queryByTestId("wizard-retry")).toBeNull();
-    expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things");
+  it.each([
+    ["NetworkError.md:27", { kind: "offline" } as const, "That didn't send. Try again."],
+    ["NetworkError.md:13", { kind: "offline", noWordBack: true } as const, "Can't reach the server — this may or may not have gone through."],
+  ])("%s no answer reads its line with Retry in the commit's place, over Close, and nothing reads as unsigned", (_rule, fault, line) => {
+    const { onRetry, onSign, onClose } = renderStep({ fault });
+    expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(line);
+    expect(screen.queryByTestId("wizard-sign")).toBeNull();
+    expect(screen.queryByTestId("wizard-back")).toBeNull();
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
     expect(screen.queryByText(/Nothing was signed/)).toBeNull();
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    expect([onRetry, onClose, onSign].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 0]);
   });
 
   it.each([

@@ -286,6 +286,30 @@ describe("a part-landed post's row, opened", () => {
     expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
   });
 
+  it.each([
+    ["NetworkError.md:27 no answer", true, "That didn't send. Try again."],
+    ["NetworkError.md:13 no word back on an approval", undefined, "Can't reach the server — this may or may not have gone through."],
+  ])("%s reads its line with Retry, which asks the row's own writes, over Close", async (_name, approvalNeverLeft, line) => {
+    const id = await keepRow();
+    const signer = open(id, (write) =>
+      write === "w-post"
+        ? done(write)
+        : ({ kind: "failed", id: write, cause: new TypeError("Failed to fetch"), ...(approvalNeverLeft && { approvalNeverLeft }) } as WriteResult),
+    );
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(line);
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(screen.queryByTestId("wizard-back")).toBeNull();
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(line);
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS, IDS]);
+    expect(prepares).toBe(0);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
   // NetworkError.md:7, :81: the device's refusal of the rest is the seal's to
   // say, and the post's words are no draft of a second one.
   it("a rest the device refuses keeps the seal and the one row, and saves no draft of the post", async () => {
@@ -357,7 +381,7 @@ describe("the refusal a row keeps", () => {
     return { id: row!.id, state: row!.state, refusals: readPostRest(row!)?.refusals };
   };
   /** Presses again until the seal takes the press: it takes none before the last answer is written to the row. */
-  const pressTaken = (signer: { signAgain?: unknown }, times: number, button = "wizard-sign") =>
+  const pressTaken = (signer: { signAgain?: unknown }, times: number, button: string) =>
     waitFor(() => {
       fireEvent.click(screen.getByTestId(button));
       expect(vi.mocked(signer.signAgain as () => void).mock.calls.length).toBeGreaterThanOrEqual(times);
@@ -431,7 +455,9 @@ describe("the refusal a row keeps", () => {
     const id = await refusedRow([{ kind: "bug", place: 1 }]);
     const signer = open(id, lost);
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
-    await pressTaken(signer, 2);
+    // NetworkError.md:27: no answer reads its line with Retry.
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't send. Try again.");
+    await pressTaken(signer, 2, "wizard-retry");
     expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] });
   });
 

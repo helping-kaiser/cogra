@@ -47,6 +47,13 @@ vi.mock("@/lib/didnt-sign/rows", async (original) => {
   };
 });
 
+/** What the browser's marks say of an approval: that none was started. */
+let noneStarted = true;
+vi.mock("@/lib/signing/write-signer", async (original) => ({
+  ...(await original<typeof import("@/lib/signing/write-signer")>()),
+  noApprovalStarted: () => noneStarted,
+}));
+
 const push = vi.fn();
 let searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
@@ -203,9 +210,22 @@ function mount(
 
 const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-sign"));
+const NO_ANSWER = "That didn't send. Try again.";
+const NO_WORD_BACK = "Can't reach the server — this may or may not have gone through.";
+/** The seal under a line with Retry in the commit's place, `left` still to be signed. */
+const retryStands = (left: string) =>
+  waitFor(() => {
+    expect(screen.getByTestId("wizard-retry")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-sign")).toBeNull();
+    expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent(`${left}, signed`);
+  });
+const pressRetry = () => fireEvent.click(screen.getByTestId("wizard-retry"));
+/** No answer, and the browser's marks say that no approval of it was started. */
+const neverLeft = (id: string) => ({ ...lost(id), approvalNeverLeft: true }) as WriteResult;
 
 beforeEach(async () => {
   states = {};
+  noneStarted = true;
   unanswered = null;
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
@@ -239,15 +259,24 @@ describe("a press that lands in part, the post itself out", () => {
     expect(prepares).toBe(1);
   });
 
-  it("NetworkError.md:81 with no answer for the rest the commit reads Sign 2 things and asks the same signing", async () => {
-    const { signer } = mount(citationsLost, citationsLost);
+  it.each([
+    ["NetworkError.md:27 with no answer before an approval left", neverLeft, NO_ANSWER],
+    ["NetworkError.md:13 with no word back on an approval", lost, NO_WORD_BACK],
+  ])("%s the line and Retry take the commit's place over Close, the landed rows kept (:81), and Retry asks the same signing", async (_name, answer, line) => {
+    const { signer } = mount(citations(answer), citations(answer));
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    expect(screen.queryByTestId("wizard-transport-error")).toBeNull();
-    await pressSign();
-    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
-    // Not through again: the seal stands as it stood.
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    for (const press of [1, 2]) {
+      await retryStands("2 things");
+      expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(line);
+      expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+      expect(slotOf("wizard-seal-tags")).toHaveTextContent(/^Landed$/);
+      expect(screen.getByTestId("wizard-close")).toHaveTextContent("Close");
+      expect(screen.queryByTestId("wizard-back")).toBeNull();
+      if (press === 2) break;
+      pressRetry();
+      await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    }
+    expect(vi.mocked(signer.signAgain!).mock.calls.map(([ids]) => ids)).toEqual([IDS]);
     expect(signer.sign).toHaveBeenCalledTimes(1);
     expect(prepares).toBe(1);
   });
@@ -255,9 +284,9 @@ describe("a press that lands in part, the post itself out", () => {
   it("a part landing at the second press is counted off the rest", async () => {
     mount(citationsLost, (id) => (id === "w-cite-2" ? lost(id) : done(id)));
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 1 thing"));
+    await retryStands("2 things");
+    pressRetry();
+    await retryStands("1 thing");
     expect(screen.getByTestId("wizard-seal-acts-total")).toHaveTextContent("1 thing, signed");
   });
 
@@ -272,7 +301,7 @@ describe("a press that lands in part, the post itself out", () => {
   it("the back arrow does what it did: one stage back, the draft kept with its signing, the reading cleared", async () => {
     const { drafts, signer } = mount(citationsLost);
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await retryStands("2 things");
     fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
     await waitFor(() => expect(screen.queryByTestId("wizard-seal-acts")).toBeNull());
     expect(push).not.toHaveBeenCalled();
@@ -362,6 +391,23 @@ describe("a press the device refuses over a batch that is landing", () => {
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
   });
 
+  it("NetworkError.md:13 says that the rest may have gone through where the server does not answer for an approval that may have left", async () => {
+    noneStarted = false;
+    states = { ...reads("RELAYING", "LANDED"), "w-cite-2": "AWAITING_APPROVAL" };
+    mount(lost, deviceRefused);
+    await pressSign();
+    fireEvent.click(await screen.findByTestId("wizard-retry"));
+    await waitFor(() =>
+      expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(
+        "Can't reach the server — this may or may not have gone through.",
+      ),
+    );
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ state: "noWordBack" }]);
+  });
+
   it("SealFaultBug.md:73 a tag out without its post reads no row as Landed, and its signing is kept", async () => {
     states = reads("AWAITING_APPROVAL", "RELAYING", "AWAITING_APPROVAL");
     const { drafts } = mount(lost, deviceRefused);
@@ -393,13 +439,13 @@ describe("a press the device refuses over a batch that is landing", () => {
 
 // A press made under a part-landed reading signs its own batch or nothing: a
 // batch found over is never prepared afresh in the same press, since the button
-// said `Sign 2 things` and a fresh batch is a second post.
+// signs the rest and a fresh batch is a second post.
 describe("a press under the reading whose batch is over", () => {
   const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
   const citationsLost = (id: string) => (id.startsWith("w-cite") ? lost(id) : done(id));
 
   it.each([
-    ["Sign 2 things", citationsLost, "wizard-sign"],
+    ["Retry", citationsLost, "wizard-retry"],
     ["Try again", citationsRefused, "wizard-try-again"],
   ])("%s prepares and signs nothing, and the seal says so (NetworkError.md:89)", async (_name, first, button) => {
     const { signer, drafts } = mount(first, expired);
@@ -427,8 +473,8 @@ describe("a press under the reading whose batch is over", () => {
       return round <= IDS.length ? expired(id) : lost(id);
     });
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
+    await retryStands("2 things");
+    pressRetry();
     fireEvent.click(await screen.findByTestId("wizard-retry"));
     // The new post's own press got no answer: nothing of it is known to be out.
     await waitFor(() => expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent("That didn't send. Try again."));
@@ -454,8 +500,8 @@ describe("a press under the reading that is answered with a fault", () => {
       },
     });
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
+    await retryStands("2 things");
+    pressRetry();
     expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(line);
     expect(screen.queryByTestId("wizard-sign")).toBeNull();
     expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
@@ -489,8 +535,8 @@ describe("a press on a rest that expired under the open seal", () => {
   ])("reads its line with Retry where the rest is %s, and Retry asks again and prepares nothing", async (_name, again) => {
     const { signer, drafts } = mount(citations(lost), again);
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
+    await retryStands("2 things");
+    pressRetry();
     for (const press of [1, 2]) {
       await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(press));
       expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
@@ -504,15 +550,15 @@ describe("a press on a rest that expired under the open seal", () => {
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
   });
 
-  it("beside an act still open keeps the commit: what is left is still signed by it", async () => {
+  it("beside an act with no word back keeps that act's line and Retry: what is left is still signed by it", async () => {
     const { signer } = mount(citations(lost), (id) => (id === "w-cite-1" ? expired(id) : citations(lost)(id)));
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
+    await retryStands("2 things");
+    pressRetry();
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
     await answeredAgain(signer);
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    expect(screen.queryByTestId("wizard-transport-error")).toBeNull();
+    await retryStands("2 things");
+    expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(NO_WORD_BACK);
     expect(prepares).toBe(1);
   });
 });
@@ -528,8 +574,8 @@ describe("a press on a rest that ended with no expiry read", () => {
   ] as const)("%s: the signing stays, and the next press asks it again and prepares nothing", async (_name, again, says, button) => {
     const { signer, drafts } = mount(citations(lost), again);
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
-    await pressSign();
+    await retryStands("2 things");
+    pressRetry();
     expect(await screen.findByTestId(says)).toBeInTheDocument();
     expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
     expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
@@ -557,7 +603,7 @@ describe("a press on a rest that ended with no expiry read", () => {
   it("nor after a stage back and forward, where the seal reads its plain commit", async () => {
     const { signer } = mount(citations(lost), answered("FORBIDDEN"));
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await retryStands("2 things");
     fireEvent.click(screen.getByRole("button", { name: "Back a step" }));
     fireEvent.click(await screen.findByTestId(byAnyTestId("wizard-next", "composeDetails.next")));
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
@@ -976,7 +1022,7 @@ describe("the expectation a row is written with", () => {
   it("is the press's own after a changed fact, a press with no answer, and the fact changed back", async () => {
     const { signer } = mount(tagLost);
     await pressSign();
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 3 things"));
+    await retryStands("3 things");
     pickLicense(1);
     await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
     await pressSign();
@@ -1005,15 +1051,16 @@ describe("what the row says of an approval, after a press that read nothing", ()
     (id.startsWith("w-cite") ? { ...lost(id), approvalNeverLeft: true } : lost(id)) as WriteResult;
 
   it.each([
-    ["a definite refusal before it: no word of a lost approval", citationsRefused, "wizard-try-again", "failed"],
-    ["a lost approval before it: the row still says so", citationsLost, "wizard-sign", "noWordBack"],
-  ])("%s", async (_name, first, button, state) => {
+    ["a definite refusal before it: no word of a lost approval", citationsRefused, "wizard-try-again", "failed", NO_ANSWER],
+    ["a lost approval before it: the row still says so, as the seal does", citationsLost, "wizard-retry", "noWordBack", NO_WORD_BACK],
+  ])("%s", async (_name, first, button, state, line) => {
     const { signer } = mount(first, unread);
     await pressSign();
     await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
     fireEvent.click(screen.getByTestId(button));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await retryStands("2 things");
+    expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(line);
     fireEvent.click(screen.getByTestId("wizard-close"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state }]);
@@ -1178,8 +1225,8 @@ describe("Close where nothing is left to sign", () => {
   });
 });
 
-// DidntSign.md:61: the server does not know what became of an approval, so the
-// seal's own notice is no refusal for the row to keep.
+// DidntSign.md:61: the server does not know what became of an approval, which is
+// no refusal for the row to keep.
 it("an approval whose outcome is unknown leaves a row that says no word came back, and keeps no refusal", async () => {
   mount((id) =>
     id.startsWith("w-cite")
@@ -1187,7 +1234,8 @@ it("an approval whose outcome is unknown leaves a row that says no word came bac
       : done(id),
   );
   await pressSign();
-  await screen.findByTestId("wizard-seal-bug");
+  // NetworkError.md:13: the same line as for an approval nobody answered.
+  expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent(NO_WORD_BACK);
   fireEvent.click(screen.getByTestId("wizard-close"));
   await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
   const [row] = await listDidntSignRows("acct-1");
@@ -1211,7 +1259,7 @@ describe("what Close keeps of a refusal", () => {
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
     await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
     await answeredAgain(signer);
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await retryStands("2 things");
     expect(await closeAndRead()).toEqual([
       { kind: "bug", place: 2 },
       { kind: "bug", place: 3 },
