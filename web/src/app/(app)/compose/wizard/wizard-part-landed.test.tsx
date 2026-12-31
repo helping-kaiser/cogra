@@ -485,3 +485,27 @@ describe("the expectation a row is written with", () => {
     expect(prepares).toBe(1);
   });
 });
+
+// DidntSign.md:61 is an approval's that got no word back. A press whose batch
+// could not be read whole sends none.
+describe("what the row says of an approval, after a press that read nothing", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  const citationsLost = (id: string) => (id.startsWith("w-cite") ? lost(id) : done(id));
+  const unread = (id: string) =>
+    (id.startsWith("w-cite") ? { ...lost(id), approvalNeverLeft: true } : lost(id)) as WriteResult;
+
+  it.each([
+    ["a definite refusal before it: no word of a lost approval", citationsRefused, "wizard-try-again", "failed"],
+    ["a lost approval before it: the row still says so", citationsLost, "wizard-sign", "noWordBack"],
+  ])("%s", async (_name, first, button, state) => {
+    const { signer } = mount(first, unread);
+    await pressSign();
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "post", state }]);
+  });
+});

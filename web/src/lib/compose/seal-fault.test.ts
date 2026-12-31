@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { NOT_THROUGH_LINE, UNVERIFIED_LINE } from "@/lib/ui/error-messages";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { partLandedOf, restOf, sealFaultOf, sealFaultOfFailure, sealFaultOfResults } from "./seal-fault";
+import { partLandedOf, restOf, restUnheard, sealFaultOf, sealFaultOfFailure, sealFaultOfResults } from "./seal-fault";
 
 const refs = [
   newReferenceDraft("p-1", { kind: "Post", label: "One", href: "/posts/p-1" }),
@@ -191,5 +191,29 @@ describe("partLandedOf", () => {
     });
     // The post itself is over: nothing of it reads Landed.
     expect(partLandedOf([expired("a"), lost("b"), lost("c")], 1, 1, before)).toBeNull();
+  });
+});
+
+// DidntSign.md:61: `may or may not have gone through` is an approval's that left
+// and was not heard, never a read's that failed.
+describe("restUnheard", () => {
+  const done = (id: string): WriteResult => ({ kind: "done", id, state: "RELAYING" });
+  const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
+  const unsent = (id: string): WriteResult => ({ ...lost(id), approvalNeverLeft: true }) as WriteResult;
+  const landed = { tags: [false], references: [] };
+
+  it("counts an approval of the rest that got no answer", () => {
+    expect(restUnheard([done("p"), lost("t")])).toBe(true);
+    expect(restUnheard([done("p"), lost("t")], { landed, unheard: false })).toBe(true);
+    expect(restUnheard([done("p"), unsent("t")])).toBe(false);
+  });
+
+  it("counts no failed read of an act that landed before: the batch was not read whole, and nothing was sent", () => {
+    expect(restUnheard([lost("p"), unsent("t")], { landed, unheard: false })).toBe(false);
+    expect(restUnheard([lost("p"), lost("t")], { landed, unheard: false })).toBe(false);
+  });
+
+  it("keeps what an earlier press was read to have left unheard where nothing was sent since", () => {
+    expect(restUnheard([lost("p"), unsent("t")], { landed, unheard: true })).toBe(true);
   });
 });

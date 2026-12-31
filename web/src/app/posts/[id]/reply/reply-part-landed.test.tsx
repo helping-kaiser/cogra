@@ -255,3 +255,18 @@ describe("the expectation a reply's row is written with", () => {
     expect(prepares).toBe(1);
   });
 });
+
+// DidntSign.md:61 is an approval's that got no word back. A press whose batch
+// could not be read whole sends none.
+it("a reply's row says nothing of a lost approval where a press after a definite refusal only failed to read", async () => {
+  const { signer, onSigned } = await toSeal(
+    (id) => (id === "w-tag" ? refused(id) : done(id)),
+    (id) => (id === "w-tag" ? { ...lost(id), approvalNeverLeft: true } : lost(id)) as WriteResult,
+  );
+  fireEvent.click(await screen.findByTestId("reply-try-again"));
+  await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+  fireEvent.click(screen.getByTestId("reply-close"));
+  await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+  expect(await listDidntSignRows("acct-1")).toMatchObject([{ kind: "comment", state: "failed" }]);
+});
