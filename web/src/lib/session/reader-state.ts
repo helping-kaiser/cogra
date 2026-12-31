@@ -19,9 +19,9 @@
 //
 // SETTLED OR NOT. A surface that must not flash the wizard before the answer
 // (the composer opened by address) waits for `settled`; a read that did not
-// answer settles with no state, and the doors then stand open: what an
-// applicant's post meets past them is the server's answer to `preparePost`
-// (auth.md "Account states").
+// answer settles with no state, and is asked again. Until a state is known the
+// doors stand open as a member's do; a press that would stage an act asks the
+// server first who reads (`ask-reader.ts`), and an applicant's goes no further.
 //
 // IT SAYS WHOSE IT IS. The active account changes a moment before the new one
 // is read, so for that moment the state is still the last one's. A page that
