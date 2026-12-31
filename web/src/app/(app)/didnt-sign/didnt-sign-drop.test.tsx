@@ -439,7 +439,9 @@ describe("what a Retry on the page leaves known of the approval", () => {
         await screen.findByText("That didn't sign.");
       },
     );
-    expect(atRelease).toEqual([{ state: "failedAgain", approvalNeverLeft: true }]);
+    // Read once, before the lock is let go: waiting lets that read finish, and a
+    // word written after the release never gets into it.
+    await waitFor(() => expect(atRelease).toEqual([{ state: "failedAgain", approvalNeverLeft: true }]));
   });
 });
 
