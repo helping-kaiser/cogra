@@ -18,11 +18,16 @@
 // reader it began for. A page that failed for want of a token alone is asked
 // once more: the refresh it waited on can have been the last account's, or have
 // got no answer, and the sync has no other try while its account stays active.
+// The account is asked about after the answer too: Apollo joins a query to an
+// equal one still in flight, which may be another account's. The request chain
+// lets an answer through only while its sender is active (`answeredAsSender`),
+// so while the reader is, the page is the reader's.
 
 import { useEffect } from "react";
 import { useApolloClient } from "@apollo/client/react";
 
 import { fetchSeenPage } from "@/lib/api/history-api";
+import { failed } from "@/lib/api/outcome";
 import { guardAs } from "@/lib/session/as-owner";
 import { NoTokenToAskWith } from "@/lib/session/guard";
 import { useActiveAccountId, useAuthPhase, useTokenStore } from "@/lib/session/provider";
@@ -45,8 +50,10 @@ export function SeenRecordSync() {
     const asReader = guardAs(guard, reader, store);
     void runClaimedSync(seenRecord, reader, async (after) => {
       const ask = () => asReader.run(() => fetchSeenPage(client, after));
-      const page = await ask();
-      return page.kind === "failed" && page.cause instanceof NoTokenToAskWith ? ask() : page;
+      let page = await ask();
+      if (page.kind === "failed" && page.cause instanceof NoTokenToAskWith) page = await ask();
+      if (store.activeAccountId() !== reader) return failed(new Error("the page is another account's"));
+      return page;
     });
   }, [phase, account, client, guard, store]);
 
