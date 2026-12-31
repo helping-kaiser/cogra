@@ -36,6 +36,7 @@ import { useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard, useDeviceLock } from "@/lib/session/runtime";
 import { securityNotices } from "@/lib/session/security-notices";
 import { holdOwnLock } from "@/lib/settings/own-lock";
+import { forgetApprovalMarks } from "@/lib/signing/approval-marks";
 import { carriedExpectationStore, type CarriedExpectationStore } from "@/lib/signing/carried";
 import { forgetConfirmMultiAction } from "@/lib/signing/confirm-multi-action";
 import { forgetStanceInputMode } from "@/lib/stance/input-mode";
@@ -268,6 +269,9 @@ export function useSignOut({
       forgetStanceInputMode(accountId);
       forgetConfirmMultiAction(accountId);
     }
+    // The approval marks name no account, so they go whoever is active, and
+    // their start word before them (`signing/approval-marks.ts`).
+    forgetApprovalMarks();
   };
 
   /**

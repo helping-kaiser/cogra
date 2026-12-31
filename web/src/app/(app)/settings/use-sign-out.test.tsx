@@ -31,9 +31,9 @@ startMswServer(
 
 afterEach(() => vi.restoreAllMocks());
 
-function Host(stores: SignOutStores) {
+function Host({ forget = true, ...stores }: SignOutStores & { forget?: boolean }) {
   const opener = useRef<HTMLButtonElement>(null);
-  const { signOut, dialogs } = useSignOut({ forget: true, backedUp: true, opener, ...stores });
+  const { signOut, dialogs } = useSignOut({ forget, backedUp: true, opener, ...stores });
   return (
     <>
       <button ref={opener} data-testid="leave" onClick={() => void signOut()} />
@@ -79,4 +79,39 @@ it("signs out past every step that fails, in their order, and names each without
     "cogra: sign-out: dropping the seen record failed (AbortError)",
   ]);
   expect(JSON.stringify(warn.mock.calls)).not.toMatch(/acct-1|secret/);
+});
+
+// The approval marks name no account (signing/approval-marks.ts), so the
+// switch takes them all, and their word with them.
+it.each<[string, boolean, string[]]>([
+  ["with Don't remember me leaves no approval mark and no start word", true, []],
+  [
+    "without it leaves both",
+    false,
+    ["cogra.approvalStarted.w1", "cogra.approvalStarted.w2", "cogra.approvalWord"],
+  ],
+])("a sign-out %s", async (_what, forget, left) => {
+  localStorage.setItem("cogra.approvalWord", "a word");
+  localStorage.setItem("cogra.approvalStarted.w1", String(Date.now()));
+  localStorage.setItem("cogra.approvalStarted.w2", String(Date.now()));
+  const tokens = createTokenStore();
+  tokens.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
+  const done = async () => {};
+  renderWithProviders(
+    <Host
+      forget={forget}
+      store={fakeIdentityStore({ ephemeral: forget })}
+      drafts={{ clear: done }}
+      seals={{ forget: done }}
+      carried={{ forget: done }}
+      forgetKept={done}
+      forgetDidntSign={done}
+      forgetSeenRecord={done}
+      deviceLock={{ ensureHeld: vi.fn(), hold: vi.fn(), lock: vi.fn(), discard: done }}
+    />,
+    { store: tokens },
+  );
+  fireEvent.click(screen.getByTestId("leave"));
+  await waitFor(() => expect(tokens.accessToken()).toBeNull());
+  expect(Object.keys({ ...localStorage }).filter((key) => key.startsWith("cogra.approval")).sort()).toEqual(left);
 });
