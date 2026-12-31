@@ -296,13 +296,16 @@ export function postRestHeard(
   return refusals.length === before.length ? null : { ...unlessRefused(row, refusals), retry };
 }
 
-/** The row of a post whose cited thing never landed, found as its seal was pressed: nothing was asked. */
+/**
+ * The row of a post whose cited thing never landed, found as its seal was
+ * pressed. Nothing was asked of the signer, so what the row says stands, its
+ * Retry with it: :45 is for a signing that was refused, and the rest of the
+ * press may still be signed by that Retry.
+ */
 export function postRestDead(row: DidntSignRow, dead: RestRefusal): DidntSignPatch | null {
   const others = (keptOf(row)?.refusals ?? []).filter((refusal) => !sameRefusal(refusal, dead));
   const retry = retryKeeping(row, [dead, ...others]);
-  if (retry === null) return null;
-  // An approval with no word back is still the last word of the press (:61).
-  return row.state === "noWordBack" ? { retry } : { state: "citationRefused", retry };
+  return retry === null ? null : { retry, approvalNeverLeft: row.approvalNeverLeft === true };
 }
 
 /** The refusals that still stand, by which writes are out; and what the row takes where one went. */
