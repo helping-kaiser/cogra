@@ -93,7 +93,7 @@ const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
-  resetDidntSignForTests();
+  resetDidntSignForTests(() => globalThis.indexedDB);
   prepares = 0;
   await new Promise((resolve) => setTimeout(resolve, 20));
   window.history.replaceState(null, "");

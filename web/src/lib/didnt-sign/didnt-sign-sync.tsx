@@ -26,6 +26,7 @@ import { useApolloClient } from "@apollo/client/react";
 
 import { prepareAvatarChange, prepareProfileUpdate } from "@/lib/api/profile-api";
 import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { postRestHref } from "@/lib/compose/post-rest";
 import { uploadEncodedPicture } from "@/lib/profile/avatar-upload";
 import {
   noteProfileChangeSignedAfresh,
@@ -46,6 +47,9 @@ import type { WriteSigner } from "@/lib/signing/write-signer";
 import { registerDidntSignFeeder, registerDidntSignKind, type DidntSignFeeder } from "./retry";
 import { keepExpiredCards } from "./expired-cards";
 import { resolveDidntSignInFlight, updateDidntSignRow, writeFateOf, type ExpiredDidntSignRow } from "./rows";
+
+/** What a post's and a reply's landing say. */
+const SETTLING = "Signed — it's in the thread now, still settling.";
 
 /** The accounts whose left in-flight entries this page load already asked after. */
 const asked = new Set<string>();
@@ -126,7 +130,14 @@ export function DidntSignSync() {
       landed: (row, owner) => noteProfileChangeTakenFromRow(owner, row),
       superseded: (owner, row) => profileChangeSuperseded(owner, row.pressedAt),
     });
+    // The rest of a press that landed in part: a taken Retry confirms as the
+    // post's or the reply's own landing does (DidntSign.md:37), and a post's row
+    // opens its seal (:43). A reply's opens nothing (:49).
+    const post = registerDidntSignKind("post", { snackbar: SETTLING, opens: postRestHref });
+    const comment = registerDidntSignKind("comment", { snackbar: SETTLING });
     return () => {
+      post();
+      comment();
       feeder();
       editFeeder();
       fates();

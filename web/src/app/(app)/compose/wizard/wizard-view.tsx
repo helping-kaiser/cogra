@@ -31,8 +31,9 @@ import { isPublicDomain } from "@/lib/license";
 import {
   partLandedOf,
   sealFaultOfOutcome,
+  sealFaultOfPost,
   sealFaultOfPrepare,
-  sealFaultOfResults,
+  restUnheard,
   type PartLanded,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -43,6 +44,8 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
+import { postRestRow } from "@/lib/compose/post-rest";
+import { addDidntSignRow } from "@/lib/didnt-sign/rows";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { holdAccount } from "@/lib/profile/account-hold";
@@ -166,6 +169,7 @@ export function ComposeWizard({
   drafts = composeDraftStore,
   seals = sealedDraftStore,
   takenElsewhere,
+  rest,
 }: {
   /** Test injection. */
   store?: IdentityStore;
@@ -177,6 +181,12 @@ export function ComposeWizard({
    * waits in the wizard itself.
    */
   takenElsewhere?: TakenElsewhere;
+  /**
+   * The rest of a press that landed in part, opened from its row on `Didn't
+   * sign` (`post-rest-seal.tsx`): what landed of it, and where every way out
+   * leads. `drafts` is the row's then, its state taken up at once.
+   */
+  rest?: { readonly landed: PartLanded; readonly exitHref: string };
 }) {
   const client = useApolloClient();
   const router = useRouter();
@@ -237,7 +247,7 @@ export function ComposeWizard({
   // A door names its surface as an origin (`?from=`, `back-origin.ts`) — Cite
   // from a comment's menu names the thread, whose way back raises it as it was
   // left (`thread-memory.ts`); a door that names none leaves for the feed.
-  const exitHref = backFor(params.get("from")).href;
+  const exitHref = rest?.exitHref ?? backFor(params.get("from")).href;
   // A RESTORE BEGUN AT THIS SEAL RETURNS TO IT WITH THE DRAFT INTACT
   // (Restore.md:39; ComposeKeyAbsent.md:17; jakob 2026-12-16, point 20): the
   // restore comes back to this composer's address with `resume=1`, and the
@@ -247,7 +257,7 @@ export function ComposeWizard({
   // which finds the entry the marker was followed from (`draft-entry.ts`). Read
   // at mount: the stages rewind to the entry the composer was opened on.
   const [backAtDraft] = useState(isDraftEntry);
-  const resuming = params.get(RESUME) === "1" || backAtDraft;
+  const resuming = rest !== undefined || params.get(RESUME) === "1" || backAtDraft;
   const [state, setState] = useState<WizardState>(() => ({
     ...emptyWizard(),
     ...(prefill === null ? {} : { references: [newReferenceDraft(prefill, untypedTargetView(prefill))] }),
@@ -302,7 +312,13 @@ export function ComposeWizard({
   const [fault, setFault] = useState<SealFault | null>(null);
   // What of the last press landed once the post itself did (NetworkError.md:81),
   // and the gesture it was pressed with: a changed one is another signing.
-  const [part, setPart] = useState<{ readonly intent: string; readonly landed: PartLanded } | null>(null);
+  const [part, setPart] = useState<{
+    readonly intent: string;
+    readonly landed: PartLanded;
+    readonly unheard: boolean;
+  } | null>(null);
+  /** The signing the seal last asked: what it was held to, and when it was first pressed here. */
+  const asked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
   const [discarding, setDiscarding] = useState(false);
   // `Discard your draft?`, raised by a tap on the roll under a kept draft.
   const [askingDraft, setAskingDraft] = useState(false);
@@ -597,6 +613,9 @@ export function ComposeWizard({
         window.history.replaceState(null, "", rest.size === 0 ? "/compose" : `/compose?${rest.toString()}`);
       }
       adopt(draft);
+      if (rest !== undefined && draft.attempt !== null) {
+        setPart({ intent: draft.attempt.intent, landed: rest.landed, unheard: false });
+      }
     } else {
       setOffered(draft);
     }
@@ -987,6 +1006,7 @@ export function ComposeWizard({
    * `begun` is kept on the attempt this press has under way.
    */
   const signAs = async (press: OwnPress, unmoved: () => boolean, begun: Begun) => {
+    const pressedAt = Date.now();
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -1015,12 +1035,20 @@ export function ComposeWizard({
     // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27). A press
     // that follows a signing which did not answer continues that signing; a
     // second prepare would stage a second post beside it (same-signing.ts).
+    const noteAsked = (node: string) => {
+      asked.current = {
+        node,
+        expectation: expectedFor(node),
+        pressedAt: asked.current?.node === node ? asked.current.pressedAt : pressedAt,
+      };
+    };
     let draft = state;
     if (state.attempt !== null) {
       const attempt = state.attempt;
+      noteAsked(attempt.node);
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!unmoved()) return unsigned();
-      const asked = await askAgain(
+      const answer = await askAgain(
         {
           signer,
           read: (id) => press.run(() => fetchStagedWrite(client, id, account ?? undefined)),
@@ -1032,12 +1060,12 @@ export function ComposeWizard({
         intent,
         expectedFor(attempt.node),
       );
-      if (asked.kind === "unread") {
+      if (answer.kind === "unread") {
         setBusy(false);
-        setFault(sealFaultOfOutcome(asked.outcome));
+        setFault(sealFaultOfOutcome(answer.outcome));
         return;
       }
-      if (asked.kind === "landing") {
+      if (answer.kind === "landing") {
         // The FIRST content was approved and is landing, while the reader has
         // changed the post since. INTERIM (no drawn state covers this moment;
         // it is with design): the first post opens exactly as a success
@@ -1050,8 +1078,8 @@ export function ComposeWizard({
         openTaken(press, attempt.node);
         return;
       }
-      if (asked.kind === "signed") {
-        await finish(press, attempt, asked.results);
+      if (answer.kind === "signed") {
+        await finish(press, attempt, answer.results);
         return;
       }
       // A signing given up on another account's answer may still land: the
@@ -1094,6 +1122,7 @@ export function ComposeWizard({
     // the middle of the signing still asks this one again.
     draft = { ...draft, attempt };
     begun.attempt = attempt;
+    noteAsked(node);
     setState((current) => ({ ...current, attempt }));
     // Awaited, so the save has settled before the first pre-signature; a save
     // that fails does not hold the signing back.
@@ -1186,14 +1215,16 @@ export function ComposeWizard({
     }
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
     await drafts.save({ ...state, attempt }, account).catch(() => {});
-    setFault(sealFaultOfResults(results, state.references));
+    setFault(sealFaultOfPost(results, state.references));
     const landedNow = partLandedOf(
       results,
       state.tags.length,
       state.references.length,
       part !== null && part.intent === attempt.intent ? part.landed : null,
     );
-    setPart(landedNow === null ? null : { intent: attempt.intent, landed: landedNow });
+    setPart(
+      landedNow === null ? null : { intent: attempt.intent, landed: landedNow, unheard: restUnheard(results) },
+    );
   };
 
   // ---- rendering -----------------------------------------------------------
@@ -1258,9 +1289,60 @@ export function ComposeWizard({
   const landedPart =
     state.step === "seal" && part !== null && part.intent === intentOf(postRequestOf(state)) ? part.landed : null;
 
-  // CLOSE, once the post itself landed (NetworkError.md:83).
-  const closePartLanded = () => {
-    leaveFlow();
+  /**
+   * CLOSE, once the post itself landed (NetworkError.md:83; SealFaultBug.md:69):
+   * the rest stands as one row on `Didn't sign`, and no dialog asks. THE ROW IS
+   * WRITTEN BEFORE THE DRAFT GOES: where it cannot be, the draft stays with its
+   * signing, so a press there asks this same one again and nothing is lost.
+   */
+  const closing = useRef(false);
+  const closePartLanded = async () => {
+    if (closing.current) return;
+    const own = pressAs(tokens, guard, account);
+    const attempt = state.attempt;
+    const press = asked.current;
+    // A seal opened from its row leaves that row standing. An account that is
+    // not the active one writes nothing here: its draft holds the signing.
+    if (
+      rest !== undefined ||
+      elsewhere.waits ||
+      part === null ||
+      attempt === null ||
+      press?.node !== attempt.node ||
+      account === null ||
+      !own.mine()
+    ) {
+      leaveFlow();
+      return;
+    }
+    closing.current = true;
+    try {
+      const row = await postRestRow({
+        state,
+        landed: part.landed,
+        expectation: press.expectation,
+        pressedAt: press.pressedAt,
+        unheard: part.unheard,
+      });
+      if (!own.mine()) throw new Error("the account changed before the row was written");
+      await addDidntSignRow(account, row);
+    } catch (cause) {
+      closing.current = false;
+      reportFault("post: keeping the rest of a press", cause);
+      if (own.mine()) leaveFlow();
+      return;
+    }
+    landed.current = true;
+    // The post is taken and not yet landed, so its own content is held for its
+    // own expiry (ComposeExpired.md:3), by its own write alone: the rest is the
+    // row's. A copy that did not take leaves the draft where it is.
+    try {
+      await seals.seal({ ...state, attempt: null }, { node: attempt.node, writes: attempt.writes.slice(0, 1) });
+      if (own.mine()) await drafts.clear(account);
+    } catch (cause) {
+      reportFault("post: putting a part-landed draft aside", cause);
+    }
+    if (own.mine()) router.push(exitHref);
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,
@@ -1465,7 +1547,7 @@ export function ComposeWizard({
         backLabel={state.step === "pick" ? "Back" : "Back a step"}
         onLeave={() => {
           if (landedPart !== null) {
-            if (!signing) closePartLanded();
+            if (!signing) void closePartLanded();
           } else if (!locked) leaveFlow();
         }}
         // With the post itself out the X is the seal's Close (SealFaultBug.md:67).
@@ -1773,7 +1855,7 @@ export function ComposeWizard({
           }}
           onKeepDiscarding={() => setDiscarding(false)}
           landed={landedPart}
-          onClose={closePartLanded}
+          onClose={() => void closePartLanded()}
         />
       )}
 

@@ -107,7 +107,7 @@ const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
-  resetDidntSignForTests();
+  resetDidntSignForTests(() => globalThis.indexedDB);
   tokenStore.clear();
   tokenStore.save({ accessToken: "a", refreshToken: "r", accountId: "acct-1" });
   states = { "w-post": "RELAYING", "w-tag": "AWAITING_APPROVAL", "w-cite": "AWAITING_APPROVAL" };

@@ -29,7 +29,8 @@ export type SealFault =
   | { readonly kind: "offline" }
   | { readonly kind: "notThrough"; readonly line: string }
   | { readonly kind: "row"; readonly targetId: string }
-  | { readonly kind: "bug" }
+  /** `partOut`: a tag or a citation of the post was taken without the post (SealFaultBug.md:73-75). */
+  | { readonly kind: "bug"; readonly partOut?: true }
   | { readonly kind: "writeRule" }
   /** A seal's prepare met a rate limit: a line above the commit, which stays. */
   | { readonly kind: "limited" };
@@ -100,6 +101,26 @@ export function sealFaultOfResults(
 }
 
 /**
+ * The new post's seal: a refusal while a tag or a citation of it is out says
+ * nothing of what was signed (SealFaultBug.md:61, :75).
+ */
+export function sealFaultOfPost(results: readonly WriteResult[], references: readonly ReferenceDraft[]): SealFault {
+  const fault = sealFaultOfResults(results, references);
+  return fault.kind === "bug" && results.some((result) => result.kind === "done") ? { kind: "bug", partOut: true } : fault;
+}
+
+/**
+ * Whether an approval of what did not land left with no word back
+ * (DidntSign.md:61), as the fault the press ended on reads it.
+ */
+export function restUnheard(results: readonly WriteResult[]): boolean {
+  return (
+    sealFaultOfResults(results, []).kind === "offline" &&
+    results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true)
+  );
+}
+
+/**
  * What of a press landed once the post or the reply itself did, by the staged
  * acts' places: true where that tag or citation is out too.
  */
@@ -145,7 +166,9 @@ export function unlandedOf(acts: readonly boolean[]): number {
 
 /**
  * One row's count slot: every act out reads `Landed`, otherwise the slot
- * counts what is left of the row.
+ * counts what is left of the row. A ROW LANDED IN PART HAS NO DRAWN STATE (it
+ * is with design); this is the one place that reads it, and it never claims
+ * more landed than did.
  */
 export function slotOf(acts: readonly boolean[] | undefined, count: number): { count: number; landed: boolean } {
   if (acts === undefined) return { count, landed: false };

@@ -432,7 +432,7 @@ export function SealStep({
         // and its words own the bug. No row is marked.
         <>
           <NoticePanel title={SEAL_BUG_TITLE} testId="wizard-seal-bug">
-            <NoticeLine>{landed === null ? SEAL_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
+            <NoticeLine>{landed === null && fault.partOut !== true ? SEAL_BUG_FACT : PART_LANDED_BUG_FACT}</NoticeLine>
             <PillButton testId="wizard-try-again" variant="inverse" full onClick={onRetry}>
               Try again
             </PillButton>

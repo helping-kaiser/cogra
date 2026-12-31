@@ -41,6 +41,9 @@ import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
+import { replyRestRow } from "@/lib/compose/post-rest";
+import { addDidntSignRow } from "@/lib/didnt-sign/rows";
+import { reportFault } from "@/lib/report-fault";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { holdReplyForRestore, heldReplyState, spendHeldReply } from "@/lib/compose/reply-hold";
@@ -87,6 +90,7 @@ import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
   partLandedOf,
+  restUnheard,
   sealFaultOfOutcome,
   sealFaultOfPrepare,
   sealFaultOfResults,
@@ -283,7 +287,13 @@ export function ReplyWizard({
   const [fault, setFault] = useState<SealFault | null>(null);
   // What of the last press landed once the reply itself did (ReplySeal.md:53),
   // and the gesture it was pressed with: a changed one is another signing.
-  const [part, setPart] = useState<{ readonly intent: string; readonly landed: PartLanded } | null>(null);
+  const [part, setPart] = useState<{
+    readonly intent: string;
+    readonly landed: PartLanded;
+    readonly unheard: boolean;
+  } | null>(null);
+  /** The signing the seal last asked: what it was held to, and when it was first pressed. */
+  const lastAsked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
   const [referenceErrors, setReferenceErrors] = useState<Readonly<Record<number, string>>>({});
   // The signing this mount started and that did not answer: what Retry asks
@@ -789,6 +799,7 @@ export function ReplyWizard({
   };
 
   const signAs = async (hold: AccountHold, hearing: PressHearing) => {
+    const pressedAt = Date.now();
     // As the opener or not at all: pressed with nobody signed in, the first read
     // below is not sent and nothing after it is reached. Sent as nobody, the
     // prepare's refusal would read as a fault on our side.
@@ -839,8 +850,16 @@ export function ReplyWizard({
     // RETRY ASKS THE SAME SIGNING AGAIN (SigningAfterClose.md:27), from the
     // attempt this mount remembers — a reply keeps no draft (:45), so a
     // reload forgets it and Home's Resume is what continues it then.
+    const noteAsked = (node: string, expectation: Expectation) => {
+      lastAsked.current = {
+        node,
+        expectation,
+        pressedAt: lastAsked.current?.node === node ? lastAsked.current.pressedAt : pressedAt,
+      };
+    };
     const remembered = attempt.current;
     if (remembered !== null) {
+      noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
       const asked = await askAgain(
@@ -922,6 +941,7 @@ export function ReplyWizard({
     };
     attempt.current = started;
     const expected = expectedFor(node);
+    noteAsked(node, expected);
     // In the same run as the signing: the signer takes the key of whoever is
     // active, and one account's words are never signed with another's.
     if (!hold.still()) return unsigned();
@@ -973,7 +993,7 @@ export function ReplyWizard({
       state.references.length,
       part !== null && part.intent === signed.intent ? part.landed : null,
     );
-    setPart(landedNow === null ? null : { intent: signed.intent, landed: landedNow });
+    setPart(landedNow === null ? null : { intent: signed.intent, landed: landedNow, unheard: restUnheard(results) });
   };
 
   // ---- the gate ------------------------------------------------------------
@@ -1091,9 +1111,42 @@ export function ReplyWizard({
   const landedPart =
     state.step === "seal" && part !== null && part.intent === intentOf(requestOf(state)) ? part.landed : null;
 
-  // CLOSE, once the reply itself landed (ReplySeal.md:57).
-  const closePartLanded = () => {
-    onLeave();
+  /**
+   * CLOSE, once the reply itself landed (ReplySeal.md:57): the rest stands as
+   * one row on `Didn't sign`, no dialog asks, and the thread stands with the
+   * reply settling. A REPLY KEEPS NO DRAFT, so where the row cannot be written
+   * the seal stays, with its `Try again`: closing would lose the rest unsaid.
+   */
+  const closing = useRef(false);
+  const closePartLanded = async () => {
+    const signed = attempt.current;
+    const pressed = lastAsked.current;
+    if (closing.current || part === null || signed === null || pressed?.node !== signed.node) return;
+    // Another account is active: nothing of this one's is written or said.
+    if (opener === null || tokens.activeAccountId() !== opener) return;
+    closing.current = true;
+    try {
+      await addDidntSignRow(
+        opener,
+        replyRestRow({
+          state,
+          writes: signed.writes,
+          expectation: pressed.expectation,
+          pressedAt: pressed.pressedAt,
+          unheard: part.unheard,
+        }),
+      );
+    } catch (cause) {
+      closing.current = false;
+      reportFault("reply: keeping the rest of a press", cause);
+      return;
+    }
+    if (tokens.activeAccountId() !== opener) {
+      setTakenReply({ owner: opener, node: signed.node });
+      return;
+    }
+    attempt.current = null;
+    onSigned(signed.node);
   };
 
   // ---- the frame -----------------------------------------------------------
@@ -1157,7 +1210,7 @@ export function ReplyWizard({
             }}
             onLeave={() => {
               if (landedPart !== null) {
-                if (!signing) closePartLanded();
+                if (!signing) void closePartLanded();
               } else if (!locked) leave();
             }}
             // With the reply itself out the X is the seal's Close (ReplySeal.md:55).
@@ -1260,7 +1313,7 @@ export function ReplyWizard({
               onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaitsAtReply)}
               onNotNow={() => setFault(null)}
               landed={landedPart}
-              onClose={closePartLanded}
+              onClose={() => void closePartLanded()}
               onReport={openReport}
               onBack={() => {
                 if (!keptForKey) back();

@@ -117,7 +117,7 @@ const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
-  resetDidntSignForTests();
+  resetDidntSignForTests(() => globalThis.indexedDB);
   searchParams = new URLSearchParams("resume=1");
   prepares = 0;
   push.mockClear();
