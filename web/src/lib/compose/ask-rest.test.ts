@@ -82,6 +82,29 @@ describe("a batch that ended, its post read as out", () => {
     expect(mixed.answer.kind).toBe("stands");
   });
 
+  // NetworkError.md:89: the server's word is the same whoever asked for it.
+  it("is retired where the device refused it and the server reads every write as expired, and stands beside one it knows no more", async () => {
+    const refusedHere = (id: string): WriteResult => ({ kind: "rejectedByDevice", id, reason: "changed" });
+    const askOver = async (tag: "EXPIRED" | null) => {
+      const read = async (id: string): Promise<Outcome<StagedWriteView | null>> => {
+        const state = id === "p" ? "EXPIRED" : tag;
+        return {
+          kind: "success",
+          value: state === null ? null : { id, state, family: "PUBLISH", canonicalProposal: "AA==", verifiedAct: null },
+        };
+      };
+      const retire = vi.fn(async () => {});
+      const signAgain = async (ids: readonly string[]) => ids.map(refusedHere);
+      return { answer: await askRest({ signer: { signAgain }, read, retire }, ATTEMPT, "same", EXPECTATION, true), retire };
+    };
+    const over = await askOver("EXPIRED");
+    expect(over.answer).toEqual({ kind: "fresh" });
+    expect(over.retire).toHaveBeenCalledTimes(2);
+    const mixed = await askOver(null);
+    expect(mixed.answer).toEqual({ kind: "stands", results: ATTEMPT.writes.map(refusedHere) });
+    expect(mixed.retire).not.toHaveBeenCalled();
+  });
+
   it("is retired where it is found expired whole, where nothing was out, and for a changed gesture", async () => {
     for (const { answer, retire } of [
       await ask(ended("STAGED_WRITE_EXPIRED"), true),

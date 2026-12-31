@@ -30,14 +30,14 @@ const TARGET: ReplyTarget = {
 };
 
 let prepares = 0;
-/** The states the server answers a write's own read with; a write not named here gets no answer. */
+/** The states the server answers a write's own read with, `GONE` for one it knows no more; a write not named here gets no answer. */
 let states: Record<string, string> = {};
 const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
   states[String(variables.id)] === undefined
     ? HttpResponse.error()
     : HttpResponse.json({
         data: {
-          stagedWrite: {
+          stagedWrite: states[String(variables.id)] === "GONE" ? null : {
             __typename: "StagedWrite",
             id: variables.id,
             state: states[String(variables.id)],
@@ -219,6 +219,24 @@ describe("a reply's press that lands in part", () => {
     expect(onSigned).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("reply-retry"));
     await waitFor(() => expect(prepares).toBe(2));
+  });
+
+  it.each([
+    ["is over where the server reads every write as expired", "EXPIRED", 2],
+    ["is not over where the server knows its tag no more", "GONE", 1],
+  ])("a batch the device refuses %s", async (_name, tag, preparedAtLast) => {
+    const { signer } = await toSeal((id) => (id === "w-tag" ? lost(id) : done(id)), (id) => ({ kind: "rejectedByDevice", id, reason: "changed" }));
+    await retryStands();
+    states = { "w-reply": "EXPIRED", "w-tag": tag };
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId("reply-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    await waitFor(() => expect(screen.queryAllByText("Landed")).toHaveLength(tag === "GONE" ? 1 : 0));
+    expect(prepares).toBe(1);
+    fireEvent.click(screen.getByTestId("reply-retry"));
+    await waitFor(() => expect(tag === "GONE" ? signer.signAgain : signer.sign).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("reply-seal")).toBeInTheDocument();
+    expect(prepares).toBe(preparedAtLast);
   });
 
   // NetworkError.md:37-43, :47, :81.

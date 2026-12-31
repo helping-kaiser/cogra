@@ -62,7 +62,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 let prepares = 0;
-/** The states the server answers a write's own read with; a write not named here gets no answer. */
+/** The states the server answers a write's own read with, `GONE` for one it knows no more; a write not named here gets no answer. */
 let states: Record<string, string> = {};
 /** While set, no such read is answered. */
 let unanswered: Promise<void> | null = null;
@@ -72,7 +72,7 @@ const stagedWrite = gqlLink.query("StagedWrite", async ({ variables }) => {
     ? HttpResponse.error()
     : HttpResponse.json({
         data: {
-          stagedWrite: {
+          stagedWrite: states[String(variables.id)] === "GONE" ? null : {
             __typename: "StagedWrite",
             id: variables.id,
             state: states[String(variables.id)],
@@ -532,6 +532,38 @@ describe("a press under the reading whose batch is over", () => {
     fireEvent.click(screen.getByTestId("wizard-retry"));
     await waitFor(() => expect(prepares).toBe(2));
     await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(2));
+  });
+
+  // The device refuses the words it once signed, and the server has every act as expired.
+  it("a batch the device refuses is over where the server reads every write as expired", async () => {
+    const { signer, drafts } = mount(citationsLost, deviceRefused);
+    await pressSign();
+    await retryStands("2 things");
+    states = Object.fromEntries(IDS.map((write) => [write, "EXPIRED"]));
+    pressRetry();
+    await waitFor(() => expect(screen.queryByText("Landed")).toBeNull());
+    expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    await waitFor(() => expect(drafts.held()?.attempt).toBeNull());
+    expect(prepares).toBe(1);
+    fireEvent.click(screen.getByTestId("wizard-retry"));
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(2));
+    expect(prepares).toBe(2);
+  });
+
+  it("a batch the device refuses is not over where the server knows one write no more", async () => {
+    const { signer, drafts } = mount(citationsLost, deviceRefused);
+    await pressSign();
+    await retryStands("2 things");
+    states = { ...Object.fromEntries(IDS.map((write) => [write, "EXPIRED"])), "w-cite-2": "GONE" };
+    for (const press of [1, 2]) {
+      pressRetry();
+      await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(press));
+      await answeredAgain(signer);
+      expect(await screen.findByTestId("wizard-transport-error")).toHaveTextContent("That didn't go through. Try again.");
+    }
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(drafts.held()?.attempt).toEqual(expect.objectContaining({ node: "post-1", writes: IDS }));
+    expect(prepares).toBe(1);
   });
 
   it("the new batch never reads what the old one landed", async () => {
