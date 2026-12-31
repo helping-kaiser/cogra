@@ -51,6 +51,7 @@ import { holdReplyForRestore, heldReplyState, spendHeldReply } from "@/lib/compo
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
 import { guardAs, pressHearing, type PressHearing } from "@/lib/session/as-owner";
+import { knownReader, useAskReader } from "@/lib/session/ask-reader";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -212,6 +213,7 @@ export function ReplyWizard({
   const client = useApolloClient();
   const router = useRouter();
   const guard = useAuthGuard();
+  const askReader = useAskReader();
   const tokens = useTokenStore();
   /**
    * The account this reply is written as. Its uploads, its presses and what
@@ -947,6 +949,19 @@ export function ReplyWizard({
       // Pressed on the plain seal: the fresh prepare below may run.
     }
 
+    // WHO READS IS KNOWN BEFORE THE REPLY IS STAGED (ReplyEntry.md:25: NEVER a
+    // comment stages): the composer can stand open on an account whose read
+    // never answered.
+    if (knownReader(hold.owner) !== "member") {
+      const reader = await askReader(hold.owner, asPressed.run);
+      if (!hold.still() || reader === "unanswered") return unsigned();
+      if (reader === "applicant") {
+        // The words stay on the seal: a reply keeps no draft, so closing the
+        // composer over them would lose them.
+        setBusy(false);
+        return;
+      }
+    }
     const prepared = await asPressed.run(() => prepareComment(client, sent));
     // An answer that comes under another account is not said there.
     if (prepared.kind !== "success" && !hold.still()) return unsigned();
