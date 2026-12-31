@@ -18,7 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { ActNotLandedNotice } from "@/app/feed/compose-notice";
 import type { CommentView } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
+import { useActiveAccountId } from "@/lib/session/provider";
+import { TabOpenerContext } from "@/lib/session/tab-follows-account";
 import { createTokenStore } from "@/lib/session/token-store";
+import { signOutInAnotherTab, switchInAnotherTab, writeFromAnotherTab } from "@/test/another-tab";
 import { echoedMedia } from "@/test/media-echo";
 import { fakeIdentityStore, holdKeyRead } from "@/test/identity";
 import { byNode } from "@/test/data-node";
@@ -27,6 +30,7 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 import { IDBFactory } from "fake-indexeddb";
+import type { ReactNode } from "react";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { listDidntSignRows, resetDidntSignForTests, sweepDidntSignRows } from "@/lib/didnt-sign/rows";
 import { citable, fateById, graphIdsWithout, stagedEdit, stagedWriteState, viewerStagedWrites } from "@/test/staged-edits";
@@ -2648,5 +2652,195 @@ describe("CommentEditor — a signing that throws", () => {
     expect(screen.getByTestId("commentEdit.header.leave")).toHaveAttribute("aria-label", "Close");
     expect(screen.getByTestId("comment-edit-fields")).toHaveAttribute("inert");
     expect(onSigned).not.toHaveBeenCalled();
+  });
+});
+
+// SignOutConfirm.md:41, and with nobody signed in too (jakob 2026-12-30,
+// question 10): the next person at a shared browser may be another one.
+describe("CommentEditor — what a press answered, with nobody signed in", () => {
+  const A = "acct-1";
+  const B = "acct-2";
+
+  /** The tab as a page that stands keeps it: the first account's, whoever is active since. */
+  const APage = ({ children }: { children: ReactNode }) => <TabOpenerContext value={A}>{children}</TabOpenerContext>;
+  /** The tab at the sign-in screen, under an edit opened from a card: whoever is active, nobody too. */
+  const TheSignIn = ({ children }: { children: ReactNode }) => (
+    <TabOpenerContext value={useActiveAccountId()}>{children}</TabOpenerContext>
+  );
+  const TABS = { a_page: APage, the_sign_in: TheSignIn };
+
+  const refused = (code: string) => ({
+    node: null,
+    writes: [],
+    userErrors: [{ __typename: "UserError", code, field: null, message: "no" }],
+  });
+  const staged = (...ids: string[]) => ({
+    writes: ids.map((id) => ({
+      __typename: "PreparedWrite",
+      id,
+      family: "TAG",
+      canonicalProposal: "cHJvcG9zYWw=",
+      gcAfterEpochs: 8,
+    })),
+    userErrors: [],
+  });
+
+  async function tag() {
+    fireEvent.click(await screen.findByTestId("commentEdit.tags.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Name a tag" }), { target: { value: "tidepools" } });
+    fireEvent.click(await screen.findByTestId(byNode("tagPicker.tag", "tidepools")));
+    fireEvent.click(screen.getByTestId(byNode("tagPicker.done")));
+  }
+  async function citation() {
+    server.use(citable("p-cited"));
+    fireEvent.click(await screen.findByTestId("commentEdit.references.add"));
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Cite something" }), { target: { value: "fold" } });
+    fireEvent.click(await screen.findByTestId(byNode("referencePicker.result", "1")));
+    fireEvent.click(screen.getByTestId(byNode("referencePicker.done")));
+  }
+  async function words() {
+    fireEvent.change(await screen.findByTestId("commentEdit.words.input"), { target: { value: "New words." } });
+  }
+
+  const PREPARES = {
+    tag: [tag, "PrepareTag", "prepareTag", "PreparePayload"],
+    citation: [citation, "PrepareReference", "prepareReference", "PreparePayload"],
+    words: [words, "PrepareCommentEdit", "prepareCommentEdit", "PrepareContentPayload"],
+  } as const;
+
+  /** What was changed, what its prepare answers (null: nothing), and where that is said. */
+  const ANSWERS: readonly (readonly [string, keyof typeof PREPARES, object | null, () => HTMLElement | null])[] = [
+    ["no_answer", "tag", null, () => screen.queryByText("That didn't send. Try again.")],
+    ["not_through", "tag", refused("INTERNAL"), () => screen.queryByText("That didn't go through. Try again.")],
+    ["the_write_rules_fault", "tag", refused("WRITE_RULE_FAILED"), () => screen.queryByTestId("comment-edit-write-rule")],
+    ["a_tags_error", "tag", refused("NOT_FOUND"), () => screen.queryByText(/isn't there any more/)],
+    ["a_citations_error", "citation", refused("NOT_FOUND"), () => screen.queryByText(/isn't there any more/)],
+    ["the_refusal", "words", refused("NOT_FOUND"), () => screen.queryByTestId("comment-edit-refused")],
+    ["another_count", "tag", staged("w1", "w2"), () => screen.queryByText(/The count changed while you were editing/)],
+    // The prepare is taken; its signing gets no word back.
+    [
+      "no_word_back",
+      "tag",
+      staged("w1"),
+      () => screen.queryByText("Can't reach the server — this may or may not have gone through."),
+    ],
+  ];
+
+  /** A's edit, pressed once; `meanwhile` runs before the answer comes. Says what was prepared. */
+  async function pressedAsA(
+    what: keyof typeof PREPARES,
+    answer: object | null,
+    { tab = "a_page", meanwhile = () => {} }: { tab?: keyof typeof TABS; meanwhile?: () => void } = {},
+  ) {
+    const [change, operation, field, payload] = PREPARES[what];
+    const asked: string[] = [];
+    server.use(
+      gqlLink.mutation("RefreshSession", () => HttpResponse.error()),
+      gqlLink.mutation(operation, () => {
+        asked.push(operation);
+        meanwhile();
+        return answer === null
+          ? HttpResponse.error()
+          : HttpResponse.json({ data: { [field]: { __typename: payload, ...answer } } });
+      }),
+    );
+    const sign = vi.fn(async (writes: readonly { id: string }[]): Promise<WriteResult[]> =>
+      writes.map(({ id }) => ({
+        kind: "refused",
+        id,
+        errors: [{ code: "APPROVAL_OUTCOME_UNKNOWN", message: "", field: null }],
+      })),
+    );
+    const onLeave = vi.fn();
+    const onSigned = vi.fn();
+    const Tab = TABS[tab];
+    renderWithProviders(
+      <Tab>
+        <CommentEditor
+          store={fakeIdentityStore({ keyOnDevice: true })}
+          comment={comment()}
+          parentId={null}
+          postId="p1"
+          targetLabel="The long way home"
+          onLeave={onLeave}
+          onSigned={onSigned}
+          onRemoved={vi.fn()}
+        />
+      </Tab>,
+      { store: signedInStore(), writeSigner: fakeWriteSigner({ sign }) },
+    );
+    await change();
+    await pressSave();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    /** Nothing was sent, left or closed by a change of account alone. */
+    const nothingMore = () => {
+      expect(asked).toEqual([operation]);
+      expect(sign.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(onLeave).not.toHaveBeenCalled();
+      expect(onSigned).not.toHaveBeenCalled();
+    };
+    return { nothingMore };
+  }
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+
+  describe.each(["a_page", "the_sign_in"] as const)("the tab at %s", (tab) => {
+    it.each(ANSWERS)("%s_is_hidden_and_there_again_once_its_account_is_back", async (_name, what, answer, said) => {
+      const { nothingMore } = await pressedAsA(what, answer, { tab });
+      await waitFor(() => expect(said()).toBeInTheDocument());
+      signOutInAnotherTab();
+      expect(said()).toBeNull();
+      await settle();
+      expect(said()).toBeNull();
+      switchInAnotherTab(A);
+      expect(said()).toBeInTheDocument();
+      nothingMore();
+    });
+  });
+
+  it.each(ANSWERS)("%s_that_comes_once_nobody_is_signed_in_waits_unsaid", async (name, what, answer, said) => {
+    const { nothingMore } = await pressedAsA(what, answer, { meanwhile: signOutInAnotherTab });
+    await settle();
+    // Whatever the edit has to say of the press, not this line alone.
+    expect(said()).toBeNull();
+    expect(screen.queryByTestId("comment-edit-failed")).toBeNull();
+    switchInAnotherTab(A);
+    // A batch prepared over the change was never signed: it reads that nothing went out.
+    const back = name === "no_word_back" ? screen.queryByText("That didn't send. Try again.") : said();
+    expect(back).toBeInTheDocument();
+    nothingMore();
+  });
+
+  it("the_line_is_there_again_at_a_return_no_word_came_of", async () => {
+    const [, what, answer, said] = ANSWERS[0]!;
+    await pressedAsA(what, answer);
+    await waitFor(() => expect(said()).toBeInTheDocument());
+    signOutInAnotherTab();
+    expect(said()).toBeNull();
+    writeFromAnotherTab(A);
+    fireEvent.focus(window);
+    expect(said()).toBeInTheDocument();
+  });
+
+  // Controls: green before nobody was a case of its own.
+  it.each(ANSWERS)("control_%s_is_hidden_from_another_account", async (_name, what, answer, said) => {
+    const { nothingMore } = await pressedAsA(what, answer);
+    await waitFor(() => expect(said()).toBeInTheDocument());
+    switchInAnotherTab(B);
+    expect(said()).toBeNull();
+    signOutInAnotherTab();
+    switchInAnotherTab(B);
+    expect(said()).toBeNull();
+    switchInAnotherTab(A);
+    expect(said()).toBeInTheDocument();
+    nothingMore();
+  });
+
+  it.each(ANSWERS)("control_%s_stays_while_its_account_does", async (_name, what, answer, said) => {
+    const { nothingMore } = await pressedAsA(what, answer);
+    await waitFor(() => expect(said()).toBeInTheDocument());
+    fireEvent.focus(window);
+    await settle();
+    expect(said()).toBeInTheDocument();
+    nothingMore();
   });
 });
