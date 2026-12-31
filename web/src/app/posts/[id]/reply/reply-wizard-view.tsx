@@ -39,7 +39,8 @@ import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { commentExpectation } from "@/lib/compose/intent";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askRest } from "@/lib/compose/ask-rest";
+import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { pressMoment, replyRestRow } from "@/lib/compose/post-rest";
 import { addDidntSignRow } from "@/lib/didnt-sign/rows";
@@ -95,6 +96,7 @@ import {
   sealFaultOfOutcome,
   sealFaultOfPrepare,
   EXPIRED_FAULT,
+  isExpired,
   sealFaultOfReply,
   type PartLanded,
   type SealFault,
@@ -296,6 +298,8 @@ export function ReplyWizard({
     readonly landed: PartLanded;
     readonly unheard: boolean;
   } | null>(null);
+  /** What was last read of a batch whose reply is out, whatever the seal shows of it since. */
+  const replyOut = useRef<typeof part>(null);
   /** The signing the seal last asked: what it was held to, and when it was first pressed. */
   const lastAsked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
@@ -874,7 +878,8 @@ export function ReplyWizard({
       if (intent === remembered.intent) noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
-      const asked = await askAgain(
+      const read = replyOut.current?.batch === batchOf(remembered.writes) ? replyOut.current : null;
+      const asked = await askRest(
         {
           signer,
           read: (id) => asPressed.run(() => fetchStagedWrite(client, id, hold.owner ?? undefined)),
@@ -885,10 +890,19 @@ export function ReplyWizard({
         remembered,
         intent,
         expectedFor(remembered.node),
+        read !== null,
       );
       if (asked.kind === "unread") {
         setBusy(false);
         setFault(sealFaultOfOutcome(asked.outcome));
+        return;
+      }
+      if (asked.kind === "stands") {
+        if (!hold.still()) return unsigned();
+        // What was read as out stays so, unless the reply itself is found expired.
+        setPart(isExpired(asked.results[0]) ? null : read);
+        setBusy(false);
+        setFault(sealFaultOfReply(asked.results, state.references));
         return;
       }
       if (asked.kind === "landing") {
@@ -1011,11 +1025,12 @@ export function ReplyWizard({
     setFault(sealFaultOfReply(results, state.references));
     const before = part !== null && part.batch === batchOf(signed.writes) ? part : null;
     const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
-    setPart(
+    const reading =
       landedNow === null
         ? null
-        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results, before) },
-    );
+        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results, before) };
+    if (reading !== null) replyOut.current = reading;
+    setPart(reading);
   };
 
   // ---- the gate ------------------------------------------------------------

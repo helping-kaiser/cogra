@@ -103,6 +103,13 @@ export function sealFaultOfResults(
 /** A signing found expired under its open seal: the line of an answered refusal, with Retry (NetworkError.md:89). */
 export const EXPIRED_FAULT: SealFault = { kind: "notThrough", line: NOT_THROUGH_LINE };
 
+/** The server's own answer that this write expired. */
+export const isExpired = (result: WriteResult | undefined) =>
+  result?.kind === "refused" && result.errors.some((error) => error.code === "STAGED_WRITE_EXPIRED");
+
+/** A signing found expired whole: the server answered so for every write of it. */
+export const foundExpired = (results: readonly WriteResult[]) => results.length > 0 && results.every(isExpired);
+
 /**
  * The seal of a post or a reply that is out itself while everything left of its
  * press expired. The server's own answer for every write says so, never a

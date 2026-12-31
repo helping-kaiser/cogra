@@ -44,6 +44,7 @@ import {
   sealFaultOfOutcome,
   sealFaultOfPost,
   EXPIRED_FAULT,
+  isExpired,
   sealFaultOfPrepare,
   restUnheard,
   type PartLanded,
@@ -89,7 +90,8 @@ import { snapDimension } from "@/lib/stance/model";
 import { contentExpectation } from "@/lib/compose/payload-expectation";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
-import { askAgain, expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
+import { askRest } from "@/lib/compose/ask-rest";
+import { expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   advanceGate,
   COVER_FROM_PICTURE,
@@ -742,6 +744,8 @@ export function ComposeWizard({
    * no draft is kept beside it and no post is prepared in its place.
    */
   const rowStands = useRef<string | null>(null);
+  /** What was last read of a batch whose post is out, whatever the seal shows of it since. */
+  const postOut = useRef<typeof part>(null);
 
   const keep = useCallback(() => {
     if (landed.current || !loaded || offered !== null || !draftIsWorthKeeping(latest.current)) return;
@@ -1142,7 +1146,8 @@ export function ComposeWizard({
       if (intent === attempt.intent) noteAsked(attempt.node);
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!unmoved()) return unsigned();
-      const answer = await askAgain(
+      const read = postOut.current?.batch === batchOf(attempt.writes) ? postOut.current : null;
+      const answer = await askRest(
         {
           signer,
           read: (id) => press.run(() => fetchStagedWrite(client, id, account ?? undefined)),
@@ -1153,10 +1158,21 @@ export function ComposeWizard({
         attempt,
         intent,
         expectedFor(attempt.node),
+        rest === undefined && (byRow || read !== null),
       );
       if (answer.kind === "unread") {
         setBusy(false);
         setFault(sealFaultOfOutcome(answer.outcome));
+        return;
+      }
+      if (answer.kind === "stands") {
+        if (!unmoved()) return unsigned();
+        // What was read as out stays so, unless the post itself is found expired.
+        setPart(isExpired(answer.results[0]) ? null : read);
+        setBusy(false);
+        const said = sealFaultOfPost(answer.results, state.references);
+        // The post is out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
+        setFault(said.kind === "bug" ? { kind: "bug", partOut: true } : said);
         return;
       }
       if (answer.kind === "landing") {
@@ -1361,7 +1377,7 @@ export function ComposeWizard({
     if (!byRow) await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfPost(results, state.references));
     const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
-    setPart(
+    const reading =
       landedNow === null
         ? null
         : {
@@ -1370,8 +1386,9 @@ export function ComposeWizard({
             landed: landedNow,
             unheard,
             refusals: refusalsAfter(before?.refusals ?? [], results, state.references).refusals,
-          },
-    );
+          };
+    if (reading !== null) postOut.current = reading;
+    setPart(reading);
   };
 
   // ---- rendering -----------------------------------------------------------
