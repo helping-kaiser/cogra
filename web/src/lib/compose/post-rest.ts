@@ -15,9 +15,9 @@
 import { wordsName } from "@/lib/compose/edit-batch";
 import { restored, storedOf, type StoredState } from "@/lib/compose/draft-store";
 import type { ReplyState } from "@/lib/compose/reply-wizard";
-import { faultReading } from "@/lib/compose/same-signing";
+import { faultReading, intentOf } from "@/lib/compose/same-signing";
 import { batchOf, outcomeUnknown, sealFaultOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
-import { effectiveCover, isVideoPost, type WizardState } from "@/lib/compose/wizard";
+import { effectiveCover, isVideoPost, postRequestOf, type WizardState } from "@/lib/compose/wizard";
 import {
   listDidntSignRows,
   type CustodyValue,
@@ -344,19 +344,27 @@ export function standingRefusals(
 }
 
 /**
- * Whether a post's press already stands as its row: THE ROW IS THEN THE ONE
- * HOLDER of that press, and a draft that still carries it signs nothing. A
- * custody that does not answer names no row.
+ * The row a post's press already stands as, null for none: THE ROW IS THEN THE
+ * ONE HOLDER of that press. No draft of it is offered, and a seal still open on
+ * it signs the row's own writes. A custody that does not answer names no row.
  */
-export async function postRestStands(account: string, writes: readonly string[]): Promise<boolean> {
+export async function postRestRowOf(account: string, writes: readonly string[]): Promise<DidntSignRow | null> {
   try {
     const batch = batchOf(writes);
-    return (await listDidntSignRows(account)).some(
-      (row) => keptOf(row) !== null && row.retry.kind === "staged" && batchOf(row.retry.writeIds) === batch,
+    const rows = await listDidntSignRows(account);
+    return (
+      rows.find((row) => keptOf(row) !== null && row.retry.kind === "staged" && batchOf(row.retry.writeIds) === batch) ??
+      null
     );
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Whether `state` is still the very press that a row of `batch` holds; changed words are another signing. */
+export function heldByRow(batch: string | null, state: WizardState): boolean {
+  const { attempt } = state;
+  return attempt !== null && batch === batchOf(attempt.writes) && attempt.intent === intentOf(postRequestOf(state));
 }
 
 /** Where a tap on the row leads (DidntSign.md:43); null for a row that keeps no seal. */

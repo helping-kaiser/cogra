@@ -553,6 +553,22 @@ describe("Close leaves one holder of the press", () => {
     expect(await listDidntSignRows("acct-1")).toEqual([]);
   });
 
+  it("with a fact changed since it is another signing: nothing is signed or prepared, and the row stands", async () => {
+    const { signer } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-open-license"));
+    fireEvent.click(screen.getByTestId("wizard-license-attribution-1"));
+    fireEvent.click(screen.getByTestId("wizard-license-done"));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    await pressSign();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
   it("Close in a second tab on one draft adds no second row", async () => {
     mount(citationsRefused);
     await pressSign();
