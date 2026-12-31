@@ -27,7 +27,12 @@ let settling: () => void;
 function ask(...answers: HoldAnswer[]) {
   const hold = vi.fn<(account: string, token?: string) => Promise<HoldAnswer>>(async () => answers.shift() ?? REFUSED);
   const guard = { run: <T,>(send: () => Promise<T>) => send(), prime: async () => {} };
-  const session = { activeAccountId: () => active, accessToken: () => token, dropEndedSession: () => {} };
+  const session = {
+    activeAccountId: () => active,
+    accessToken: () => token,
+    dropEndedSession: () => {},
+    hearSwitch: () => {},
+  };
   const press = pressAs(session, guard, A);
   const answer = holdOwnLock(press, {
     lock: { hold },

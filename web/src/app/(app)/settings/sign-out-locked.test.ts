@@ -116,6 +116,7 @@ const sessionOf = (w: World) => ({
   activeAccountId: () => w.active.account,
   accessToken: () => "access",
   dropEndedSession: () => {},
+  hearSwitch: () => {},
 });
 
 function keepThemLocked(w: World, revoked: string[] = []) {
