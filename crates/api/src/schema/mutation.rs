@@ -4073,8 +4073,6 @@ impl Mutation {
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
-                // The input is read before the account lock opens, and what
-                // is wrong with it is answered after the account's refusals.
                 let planned = crate::content::plan_post(pool, v.user_id, draft).await;
                 let carrying = Carrying::estimate(boundary, pool, v.user_id).await;
                 let mut lock = match onboarding::open_carry(
