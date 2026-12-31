@@ -25,7 +25,7 @@ use crate::media::{
     self, AttachmentDraft, GalleryError, GalleryKind, GalleryPlanError, PlannedGallery,
 };
 use crate::nodes;
-use crate::prepare::{self, Gesture, PrepareError, Staging, Target};
+use crate::prepare::{self, Gesture, PrepareError, StageOn, Staging, Target};
 use crate::ratelimit::SigningClass;
 use crate::references::{self, ReferenceDraft, ReferenceError, ReferencesError};
 use crate::topics::{self, TagDraft, TagError, TopicsError};
@@ -714,6 +714,19 @@ pub async fn prepare_post<B: L1Boundary>(
     viewer: Uuid,
     draft: PostDraft,
 ) -> Result<PreparedContent, ContentError> {
+    prepare_post_on(&mut StageOn::each(pool), boundary, staging, viewer, draft).await
+}
+
+/// [`prepare_post`] where the caller says which transaction the batch
+/// joins.
+pub(crate) async fn prepare_post_on<B: L1Boundary>(
+    on: &mut StageOn<'_>,
+    boundary: &B,
+    staging: Staging,
+    viewer: Uuid,
+    draft: PostDraft,
+) -> Result<PreparedContent, ContentError> {
+    let pool = on.pool();
     let gc_after_epochs = staging.gc_after_epochs;
     let p_d = draft.p_directed;
     stance_range("pDirected", p_d)?;
@@ -746,9 +759,9 @@ pub async fn prepare_post<B: L1Boundary>(
     }
     .encode_for_prepare()
     .map_err(|e| ContentError::Internal(format!("payload not admissible: {e}")))?;
-    let prepared = prepare::prepare(
+    let prepared = prepare::prepare_on(
         boundary,
-        pool,
+        on,
         gc_after_epochs,
         viewer,
         Gesture {
@@ -768,7 +781,7 @@ pub async fn prepare_post<B: L1Boundary>(
     )
     .await?;
     let tag_writes = stage_tags(
-        pool,
+        on,
         boundary,
         gc_after_epochs,
         viewer,
@@ -778,7 +791,7 @@ pub async fn prepare_post<B: L1Boundary>(
     )
     .await?;
     let reference_writes = stage_references(
-        pool,
+        on,
         boundary,
         gc_after_epochs,
         viewer,
@@ -824,7 +837,7 @@ fn batch_acts(
 /// order a topic claim ahead of the node it claims about
 /// (`l1-standin::close` selects only acts whose deps already stand).
 async fn stage_tags<B: L1Boundary>(
-    pool: &PgPool,
+    on: &mut StageOn<'_>,
     boundary: &B,
     gc_after_epochs: i64,
     viewer: Uuid,
@@ -842,7 +855,7 @@ async fn stage_tags<B: L1Boundary>(
         middle: &middle,
         deps: &deps,
     };
-    Ok(topics::stage_tags(pool, boundary, gc_after_epochs, viewer, site, tags).await?)
+    Ok(topics::stage_tags(on, boundary, gc_after_epochs, viewer, site, tags).await?)
 }
 
 /// The citation half of a creation batch: one Reference per cited target,
@@ -856,7 +869,7 @@ async fn stage_tags<B: L1Boundary>(
 /// from; a still-pending *target* adds its own minting act beside it, in
 /// `references::reference_gesture` (D17).
 async fn stage_references<B: L1Boundary>(
-    pool: &PgPool,
+    on: &mut StageOn<'_>,
     boundary: &B,
     gc_after_epochs: i64,
     viewer: Uuid,
@@ -875,7 +888,7 @@ async fn stage_references<B: L1Boundary>(
         deps: &deps,
     };
     Ok(
-        references::stage_references(pool, boundary, gc_after_epochs, viewer, site, citations)
+        references::stage_references(on, boundary, gc_after_epochs, viewer, site, citations)
             .await?,
     )
 }
@@ -1035,7 +1048,7 @@ pub async fn prepare_comment<B: L1Boundary>(
     )
     .await?;
     let tag_writes = stage_tags(
-        pool,
+        &mut StageOn::each(pool),
         boundary,
         gc_after_epochs,
         viewer,
@@ -1045,7 +1058,7 @@ pub async fn prepare_comment<B: L1Boundary>(
     )
     .await?;
     let reference_writes = stage_references(
-        pool,
+        &mut StageOn::each(pool),
         boundary,
         gc_after_epochs,
         viewer,

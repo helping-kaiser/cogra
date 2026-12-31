@@ -27,7 +27,7 @@ use postgres_store::{PgPool, topics as topics_store};
 use uuid::Uuid;
 
 use crate::l1::L1Boundary;
-use crate::prepare::{self, Gesture, PrepareError, Staging, Target};
+use crate::prepare::{self, Gesture, PrepareError, StageOn, Staging, Target};
 use crate::ratelimit::SigningClass;
 
 /// Tags per creation batch (D18). Each tag is its own priced act, so an
@@ -219,19 +219,22 @@ pub struct TagSite<'a> {
 ///
 /// The registry row for each name is written by `prepare` itself, inside
 /// the transaction that stages the act (D5) — this function never writes
-/// a name of its own.
+/// a name of its own, beyond fixing the order a shared transaction takes
+/// them in ([`StageOn::name_topics`]).
 pub async fn stage_tags<B: L1Boundary>(
-    pool: &PgPool,
+    on: &mut StageOn<'_>,
     boundary: &B,
     gc_after_epochs: i64,
     viewer: Uuid,
     site: TagSite<'_>,
     planned: &[PlannedTag],
 ) -> Result<Vec<prepare::Prepared>, TopicsError> {
+    on.name_topics(planned.iter().map(|tag| tag.name.as_str()).collect())
+        .await?;
     let mut staged = Vec::with_capacity(planned.len());
     for tag in planned {
         let gesture = tag_gesture(site.author, site.middle.clone(), tag, site.deps.to_vec())?;
-        staged.push(prepare::prepare(boundary, pool, gc_after_epochs, viewer, gesture).await?);
+        staged.push(prepare::prepare_on(boundary, on, gc_after_epochs, viewer, gesture).await?);
     }
     Ok(staged)
 }

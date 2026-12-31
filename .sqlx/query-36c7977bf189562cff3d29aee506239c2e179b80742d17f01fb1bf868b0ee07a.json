@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM staged_writes\n         WHERE actor_id = $1 AND payload_reaped_at IS NULL\n           AND payload_custodied_at IS NULL\n         ORDER BY created_at DESC, seq DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "36c7977bf189562cff3d29aee506239c2e179b80742d17f01fb1bf868b0ee07a"
+}

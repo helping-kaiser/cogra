@@ -3753,7 +3753,7 @@ impl Mutation {
                     Ok(resolved) => resolved.family,
                     Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
-                let lock = match onboarding::open_carry(pool, v.user_id, family).await {
+                let mut lock = match onboarding::open_carry(pool, v.user_id, family).await {
                     Ok(lock) => lock,
                     Err(e) => {
                         return Ok(PreparePayload::refused(vec![carry_refusal(
@@ -3762,8 +3762,8 @@ impl Mutation {
                         )?]));
                     }
                 };
-                let prepared = match stance::prepare_stance(
-                    pool,
+                let prepared = match stance::prepare_stance_on(
+                    &mut lock.stage_on(pool),
                     &crate::prepare::Carrying(boundary),
                     staging,
                     v.user_id,
@@ -4071,7 +4071,7 @@ impl Mutation {
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
-                let lock = match onboarding::open_carry(
+                let mut lock = match onboarding::open_carry(
                     pool,
                     v.user_id,
                     common::l1::census::Family::Publish,
@@ -4086,8 +4086,8 @@ impl Mutation {
                         )?]));
                     }
                 };
-                let prepared = match crate::content::prepare_post(
-                    pool,
+                let prepared = match crate::content::prepare_post_on(
+                    &mut lock.stage_on(pool),
                     &crate::prepare::Carrying(boundary),
                     staging,
                     v.user_id,
