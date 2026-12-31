@@ -1100,7 +1100,9 @@ export function ComposeWizard({
     let draft = state;
     if (state.attempt !== null) {
       const attempt = state.attempt;
-      noteAsked(attempt.node);
+      // What the batch was ordered by stands while the form says something else:
+      // the row of this press is held to it (`signAgain`).
+      if (intent === attempt.intent) noteAsked(attempt.node);
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!unmoved()) return unsigned();
       const answer = await askAgain(

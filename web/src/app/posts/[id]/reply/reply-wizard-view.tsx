@@ -868,7 +868,9 @@ export function ReplyWizard({
     };
     const remembered = attempt.current;
     if (remembered !== null) {
-      noteAsked(remembered.node, expectedFor(remembered.node));
+      // What the batch was ordered by stands while the form says something else:
+      // the row of this press is held to it (`signAgain`).
+      if (intent === remembered.intent) noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
       const asked = await askAgain(
