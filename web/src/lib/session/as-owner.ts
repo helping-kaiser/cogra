@@ -48,3 +48,49 @@ export function guardAs(guard: AuthGuard, owner: string, store: TokenStore = tok
       }, options),
   };
 }
+
+/** What one press of an account's keeps, so that the tab hears of the switch that stopped it. */
+export type PressHearing = {
+  /** `guard` for the press's own requests: one that fails is asked about as `refused` says. */
+  watch(guard: AuthGuard): AuthGuard;
+  /** The press may not go on: kept where another account's token is in hand. */
+  refused(): void;
+  /** The press is over, every request of it: the tab hears of the switch where one was kept. */
+  over(): void;
+};
+
+/**
+ * For a press whose requests run one by one through `guardAs`, which refuses
+ * them for another account's token and tells nobody (`pressAs`, `act-surface.ts`,
+ * hears by itself). The event of the switch behind that token can be lost, and
+ * every later press would be refused too. HEARD ONCE THE PRESS IS OVER, never in
+ * between, so that nothing of the refused press goes out after all. An expired
+ * token keeps nothing: the next press refreshes it. Not for a read that no
+ * press asked for.
+ */
+export function pressHearing(owner: string | null, store: TokenStore = tokenStore): PressHearing {
+  let kept = false;
+  const anothersInHand = () => {
+    const token = store.accessToken();
+    if (owner === null || token === null || accessExpired(token, store.accessReceivedAt())) return false;
+    return (accountOf(token) ?? owner) !== owner;
+  };
+  const refused = () => {
+    if (anothersInHand()) kept = true;
+  };
+  return {
+    refused,
+    watch: (guard) => ({
+      ...guard,
+      run: async (block, options) => {
+        const outcome = await guard.run(block, options);
+        if (outcome.kind === "failed") refused();
+        return outcome;
+      },
+    }),
+    over() {
+      if (kept && anothersInHand()) store.hearSwitch();
+      kept = false;
+    },
+  };
+}

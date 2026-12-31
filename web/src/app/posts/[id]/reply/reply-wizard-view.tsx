@@ -46,7 +46,7 @@ import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { holdReplyForRestore, heldReplyState, spendHeldReply } from "@/lib/compose/reply-hold";
 import { restoreQuery } from "@/lib/ui/restore-origin";
 import { holdAccount, sentAsTheirs, type AccountHold } from "@/lib/profile/account-hold";
-import { guardAs } from "@/lib/session/as-owner";
+import { guardAs, pressHearing, type PressHearing } from "@/lib/session/as-owner";
 import type { AuthGuard } from "@/lib/session/guard";
 import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { useAuthGuard } from "@/lib/session/runtime";
@@ -712,6 +712,9 @@ export function ReplyWizard({
     const hold = holdAccount();
     if (hold.owner === opener || hold.owner === null) return hold;
     hold.release();
+    const hearing = pressHearing(opener, tokens);
+    hearing.refused();
+    hearing.over();
     return null;
   };
 
@@ -746,10 +749,12 @@ export function ReplyWizard({
       return;
     }
     waiting.current = null;
+    const hearing = pressHearing(opener, tokens);
     try {
-      await signAs(hold);
+      await signAs(hold, hearing);
     } finally {
       hold.release();
+      hearing.over();
     }
   };
 
@@ -764,13 +769,14 @@ export function ReplyWizard({
     else letGo();
   };
 
-  const signAs = async (hold: AccountHold) => {
+  const signAs = async (hold: AccountHold, hearing: PressHearing) => {
     // As the opener or not at all: pressed with nobody signed in, the first read
     // below is not sent and nothing after it is reached. Sent as nobody, the
     // prepare's refusal would read as a fault on our side.
-    const asPressed = guardHeld(guard, opener, hold, tokens);
+    const asPressed = hearing.watch(guardHeld(guard, opener, hold, tokens));
     // Signs nothing: the seal reads what it reads of any step without an answer.
     const unsigned = () => {
+      hearing.refused();
       setBusy(false);
       setFault({ kind: "offline" });
     };
