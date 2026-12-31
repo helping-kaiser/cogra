@@ -226,9 +226,13 @@ describe("a post that landed after another account signed in", () => {
     await waitFor(() => expect(sign).toHaveBeenCalledOnce());
     switchInAnotherTab(B);
     await act(async () => landed());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
+    await settle(80);
+    expect(push).not.toHaveBeenCalled();
     // A seal drops the working draft of whoever is signed in at the call.
     expect(sealed).not.toHaveBeenCalled();
     expect(held.get(B)).toBe(theirs);
+    // The post opens once its own account is back (SignOutConfirm.md:41).
+    switchInAnotherTab(A);
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts/post-1?published=1"));
   });
 });
