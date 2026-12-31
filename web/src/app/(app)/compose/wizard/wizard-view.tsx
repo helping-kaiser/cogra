@@ -56,7 +56,7 @@ import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { postRestRow, postRestStands, pressMoment, refusalsOf, type RestRefusal } from "@/lib/compose/post-rest";
-import { addDidntSignRow, expiredRestCards, isOver, writeFateOf, type WriteFate } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, sweepDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
 import { keepExpiredCards, raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
 import { holdAccount } from "@/lib/profile/account-hold";
@@ -1414,31 +1414,34 @@ export function ComposeWizard({
    * signing, so a press there asks this same one again and nothing is lost. ONCE
    * WRITTEN, THE ROW IS THE PRESS'S ONE HOLDER, whatever fails after it.
    *
-   * A ROW IS FOR WHAT IS LEFT TO SIGN, asked of the server first: another tab's
-   * row of this very press may have been signed or have expired meanwhile, and
-   * this seal cannot know. Where nothing is left no row is written, and Close
-   * leaves as it always does.
+   * A ROW IS FOR WHAT IS LEFT TO SIGN, and another tab's row of this very press
+   * may have been signed or have expired meanwhile, which this seal cannot
+   * know: the server is asked once the row stands (`settleRow`), behind the
+   * reader, so Close waits for no answer and the rest is never without a row.
    */
   const closing = useRef(false);
-  /** The batch Close put aside: its row's to sign, or with nothing left to sign. */
+  /** The batch Close wrote the row of. */
   const rowStands = useRef<string | null>(null);
   // Pending while the page Close leaves for has not taken over yet.
   const [leaving, startLeaving] = useTransition();
-  /** What became of each write; `unknown` for one the server does not answer for in time. */
-  const fatesOf = async (own: ActPress, writes: readonly string[], account: string): Promise<readonly WriteFate[]> => {
-    let late: ReturnType<typeof setTimeout> | undefined;
-    const fates = await Promise.race([
-      Promise.all(
-        writes.map((id) =>
-          own.run(() => fetchStagedWrite(client, id, account)).then(writeFateOf, (): WriteFate => "unknown"),
-        ),
-      ),
-      new Promise<readonly WriteFate[]>((answer) => {
-        late = setTimeout(() => answer(writes.map(() => "unknown")), SLOW_NETWORK_MS);
-      }),
-    ]);
-    clearTimeout(late);
-    return fates;
+  /**
+   * The feed's sweep (DidntSign.md:31), of the one row Close wrote: it goes
+   * where nothing of it is left, what expired as its cards. A read with no
+   * answer leaves it standing, and it needs this page no longer.
+   */
+  const settleRow = async (own: ActPress, owner: string, id: string) => {
+    try {
+      const expired = await sweepDidntSignRows(
+        owner,
+        async (write) => writeFateOf(await own.run(() => fetchStagedWrite(client, write, owner))),
+        pressMoment(),
+        undefined,
+        id,
+      );
+      keepExpiredCards(owner, expired);
+    } catch (cause) {
+      reportFault("post: settling the row of a press", cause);
+    }
   };
   const closePartLanded = async () => {
     if (closing.current) return;
@@ -1472,25 +1475,8 @@ export function ComposeWizard({
         fault,
         refusals: part.refusals,
       });
-      const fates = await fatesOf(own, attempt.writes, account);
       if (!own.mine()) throw new Error("the account changed before the row was written");
-      // The seal was left while the server was asked: the draft holds the press still.
-      const now = latest.current;
-      if (
-        opened.current === null ||
-        now.step !== "seal" ||
-        now.attempt?.node !== attempt.node ||
-        intentOf(postRequestOf(now)) !== intentOf(postRequestOf(state))
-      ) {
-        closing.current = false;
-        return;
-      }
-      if (!isOver(fates[0]!) && fates.some((fate) => fate !== "taken" && !isOver(fate))) {
-        await addDidntSignRow(account, row);
-      } else if (!(await postRestStands(account, attempt.writes))) {
-        // No row is left to say what expired of it (ComposeExpired.md:13).
-        keepExpiredCards(account, expiredRestCards(row, fates, pressMoment()));
-      }
+      void settleRow(own, account, await addDidntSignRow(account, row));
     } catch (cause) {
       closing.current = false;
       reportFault("post: keeping the rest of a press", cause);

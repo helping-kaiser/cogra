@@ -357,7 +357,7 @@ function recordOf(value: unknown, account: string): RowRecord | null {
 }
 
 /** What the did-not-land card of an expired row quotes. */
-function cardNameOf(record: Pick<RowRecord, "name" | "cardName">): string {
+function cardNameOf(record: RowRecord): string {
   return typeof record.cardName === "string" ? record.cardName : record.name;
 }
 
@@ -368,11 +368,7 @@ function cardNameOf(record: Pick<RowRecord, "name" | "cardName">): string {
  * expired itself, and then it stands alone (:21). Null while an act of such a
  * rest may still be signed, or was not read: the row stands.
  */
-function cardsOf(
-  record: Pick<RowRecord, "kind" | "name" | "cardName" | "restActs" | "retry">,
-  fates: readonly WriteFate[],
-  at: number,
-): readonly ExpiredDidntSignRow[] | null {
+function cardsOf(record: RowRecord, fates: readonly WriteFate[], at: number): readonly ExpiredDidntSignRow[] | null {
   const own = [{ kind: record.kind, name: cardNameOf(record), at }];
   const acts = record.restActs;
   if (acts === undefined || !fates.includes("expired")) return own;
@@ -383,20 +379,6 @@ function cardsOf(
     const act = acts[place] ?? null;
     return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at, write: writes[place] }] : [];
   });
-}
-
-/**
- * The cards of a rest that expired before any row of it was written: the ones
- * the sweep would have raised for that row. None while an act of it may still
- * be signed, nor for a press its author took back.
- */
-export function expiredRestCards(
-  row: NewDidntSignRow,
-  fates: readonly WriteFate[],
-  at: number,
-): readonly ExpiredDidntSignRow[] {
-  if (!fates.includes("expired") || fates.includes("withdrawn")) return [];
-  return cardsOf(row, fates, at) ?? [];
 }
 
 function rowOf(record: RowRecord): DidntSignRow {
@@ -878,14 +860,19 @@ export async function resolveDidntSignInFlight(
  * adopted as the page adopts it where its expectation can be rebuilt (its
  * Retry then asks that same signing again), nothing signed here; nothing
  * alive → it expires as ruled. A read that does not answer keeps the row.
+ *
+ * `only` names one row to sweep, every other left as it is.
  */
 export async function sweepDidntSignRows(
   account: string,
   fate: (writeId: string) => Promise<WriteFate>,
   now: number = Date.now(),
   pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
+  only?: string,
 ): Promise<ExpiredDidntSignRow[]> {
-  const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
+  const rows = (await store.records(account)).filter(
+    (record) => record.state !== "inFlight" && (only === undefined || record.id === only),
+  );
   const expired: { readonly id: string; readonly cards: readonly ExpiredDidntSignRow[] }[] = [];
   const gone: { id: string; rev: number }[] = [];
   let read: Promise<Outcome<readonly StagedWriteView[]>> | null = null;
