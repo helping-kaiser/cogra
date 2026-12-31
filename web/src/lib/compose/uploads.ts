@@ -63,6 +63,11 @@ function realSleep(ms: number): Promise<void> {
  */
 export const MEDIA_POLL_DELAY_MS = 1_000;
 
+const UNREACHED = "Couldn't reach the server.";
+
+/** What a leg reads as when nothing of it was answered: its Retry sends it again. */
+export const UPLOAD_UNREACHED: AssetUpload = { kind: "failed", message: UNREACHED, retryable: true };
+
 /** What a leg says when the server's echo is not the device's own digest. */
 export const ECHO_MISMATCH = "The server couldn't finish that upload.";
 
@@ -133,7 +138,7 @@ async function awaitReady(
     if (read.kind === "failed" || read.value === null) {
       // A transport fault, or the asset vanished mid-poll — either way this
       // leg cannot see the server's answer, exactly as any other read fault.
-      step({ kind: "failed", message: "Couldn't reach the server.", retryable: true });
+      step(UPLOAD_UNREACHED);
       return;
     }
     if (read.value.state === "FAILED") {
@@ -175,7 +180,7 @@ async function awaitReady(
 function transportMessage(outcome: Outcome<unknown> & { kind: "failed" }): string {
   return outcome.cause instanceof UploadPartsError
     ? outcome.cause.message
-    : "Couldn't reach the server.";
+    : UNREACHED;
 }
 
 /**
@@ -263,7 +268,7 @@ export async function runUpload(
     });
     return;
   }
-  step({ kind: "failed", message: "Couldn't reach the server.", retryable: true });
+  step(UPLOAD_UNREACHED);
 }
 
 /**
@@ -350,7 +355,7 @@ export async function runVideoUpload(
     const message =
       poster.kind === "refused"
         ? refusalFor(poster.errors, "cover")
-        : "Couldn't reach the server.";
+        : UNREACHED;
     const limited = poster.kind === "refused" && rateLimited(poster.errors) ? { limited: true } : {};
     onCover({ kind: "failed", message, retryable: true, ...limited });
     onVideo({ kind: "failed", message: "The cover didn't upload.", retryable: true, ...limited });
