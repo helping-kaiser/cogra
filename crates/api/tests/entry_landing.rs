@@ -593,6 +593,109 @@ async fn a_lapsed_vouch_returns_the_path_to_waiting(pool: PgPool) {
     assert!(me["me"]["application"]["approvedAt"].is_null());
 }
 
+const WITHDRAW: &str = "mutation($ids: [UUID!]!) {
+    withdrawActs(input: { stagedWriteIds: $ids }) {
+        stagedWrites { state withdrawnAt } userErrors { code field }
+    }
+}";
+
+/// The vouch's withdrawal leaves what its expiry leaves, at once: the
+/// vouch lapsed, the path waiting, the funding and the one Registration in
+/// place. So the same member vouches again, unsigned or sealed the time
+/// before, and the last vouch completes the ceremony with no second claim.
+///
+/// A withdrawn vouch returns its path to waiting at once, and a fresh one lands with one funding and one Registration.
+/// ´claim:onboarding:a-withdrawn-vouch-can-be-given-again´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawn_vouch_can_be_given_again(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    let path = rig.registration_path(noa.account).await;
+    let fundings = "SELECT COUNT(*) FROM auth_admission_fundings WHERE account_id = $1";
+    let registrations = "SELECT COUNT(*) FROM staged_writes
+         WHERE actor_id = $1 AND family = 'registration' AND cardinality(asserted_parents) = 0";
+
+    for signed in [false, true] {
+        let vouch = rig.vouch(&mira, path).await;
+        if signed {
+            let pre = PreSigned::sign(&mira.key, vouch.proposal.clone());
+            api::relay::submit_pre_signed(
+                &rig.boundary,
+                &rig.pool,
+                vouch.id,
+                PreSignedParts::from(&pre),
+            )
+            .await
+            .expect("seals");
+        }
+        assert!(rig.application(path).await.approved_at.is_some());
+
+        let answer = rig
+            .exec(
+                Some(mira.id),
+                WITHDRAW,
+                serde_json::json!({ "ids": [vouch.id] }),
+            )
+            .await;
+        let payload = &answer["data"]["withdrawActs"];
+        rig::no_errors(payload);
+        assert_eq!(payload["stagedWrites"][0]["state"], "EXPIRED", "{answer}");
+
+        assert!(rig.vouch_row(&act(&vouch)).await.0.is_some(), "lapsed");
+        assert!(rig.application(path).await.approved_at.is_none(), "waiting");
+        assert!(rig.queue_holds(path).await);
+        assert_eq!(rig.state(noa.account).await, "applicant");
+        assert_eq!(rig.count(fundings, noa.account).await, 1);
+        assert_eq!(rig.count(registrations, noa.account).await, 1);
+    }
+
+    let vouch = rig.vouch(&mira, path).await;
+    let registration = rig.sign_registration(&noa).await;
+    assert_eq!(
+        vouch.proposal.deps,
+        vec![registration.proposal.body.act_id()],
+        "the first Registration is reused"
+    );
+    rig.sign(&mira.key, vouch.id).await;
+    rig.close().await;
+    assert_eq!(rig.state(noa.account).await, "member");
+    assert_eq!(rig.count(fundings, noa.account).await, 1);
+    assert_eq!(rig.count(registrations, noa.account).await, 1);
+}
+
+/// The applicant's admission Registration is not theirs to withdraw, and
+/// the vouch behind it stays live.
+///
+/// An admission Registration cannot be withdrawn.
+/// ´claim:onboarding:an-admission-registration-cannot-be-withdrawn´
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_admission_registration_cannot_be_withdrawn(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    let vouch = rig
+        .vouch(&mira, rig.registration_path(noa.account).await)
+        .await;
+    let registration = rig.registration(noa.account).await;
+
+    let answer = rig
+        .exec(
+            Some(noa.account),
+            WITHDRAW,
+            serde_json::json!({ "ids": [registration.id] }),
+        )
+        .await;
+    let payload = &answer["data"]["withdrawActs"];
+    assert!(payload["stagedWrites"].is_null(), "{answer}");
+    assert_eq!(rig::payload_codes(payload), ["BAD_INPUT"], "{answer}");
+    assert_eq!(
+        rig.registration(noa.account).await.state,
+        StagedState::AwaitingPreSign
+    );
+    assert!(rig.vouch_row(&act(&vouch)).await.0.is_none(), "live");
+}
+
 /// After a fall-through any member may vouch again, through any path,
 /// and the ceremony completes with no second burn and no second
 /// Registration: the landed one is reused and the new edge depends on it.

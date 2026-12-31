@@ -383,7 +383,9 @@ system view of the five steps:
    state advances. A staged write that never completes the
    handshake and lands is garbage-collected — staged payload
    included — after a bounded number of epochs (an operational
-   parameter, [data-model.md](data-model.md)). An approved act has
+   parameter, [data-model.md](data-model.md)). Its author ends a
+   staged opinion, walk-back or vouch sooner by withdrawing it, until
+   its approval is sent. An approved act has
    no expiry at the host, so the collection never takes a write
    whose approval may have reached it: only its landing, or the
    host's answer to the same approval sent again, settles it —

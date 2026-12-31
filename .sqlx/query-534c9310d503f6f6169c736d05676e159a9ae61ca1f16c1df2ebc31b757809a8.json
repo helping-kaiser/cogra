@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, actor_id, act_id, author, seq, family, middle,\n                target, p_d, p_i, settlement_ref, license, asserted_parents,\n                deps, payload, state, author_pubkey, content_nonce,\n                dependency_nonce, pre_signature,\n                content_salt, deps_salt, content_commitment, deps_commitment,\n                host_seal, sealed_before_switch, prepared_epoch, node_id, pre_signed_at, carried,\n                payload_reaped_at, payload_custodied_at,\n                kept_at IS NOT NULL AS \"kept!\"\n         FROM staged_writes WHERE id = $1",
+  "query": "SELECT id, actor_id, act_id, author, seq, family, middle,\n                target, p_d, p_i, settlement_ref, license, asserted_parents,\n                deps, payload, state, author_pubkey, content_nonce,\n                dependency_nonce, pre_signature,\n                content_salt, deps_salt, content_commitment, deps_commitment,\n                host_seal, sealed_before_switch, prepared_epoch, node_id, pre_signed_at, carried,\n                payload_reaped_at, payload_custodied_at, withdrawn_at,\n                kept_at IS NOT NULL AS \"kept!\"\n         FROM staged_writes WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -165,6 +165,11 @@
       },
       {
         "ordinal": 32,
+        "name": "withdrawn_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 33,
         "name": "kept!",
         "type_info": "Bool"
       }
@@ -207,8 +212,9 @@
       false,
       true,
       true,
+      true,
       null
     ]
   },
-  "hash": "54c53442a7514cb25d717fcfddfe458c024409daabf86d37978d8df68b4cfb8b"
+  "hash": "534c9310d503f6f6169c736d05676e159a9ae61ca1f16c1df2ebc31b757809a8"
 }

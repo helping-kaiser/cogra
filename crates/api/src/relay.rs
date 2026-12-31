@@ -9,12 +9,13 @@
 //! The relay confers nothing: both signatures cover the act, so nothing
 //! here can alter or author one (architecture.md "The write path").
 
+use common::l1::census::Family;
 use common::l1::crypto;
 use common::l1::handshake::ApprovalWitness;
-use common::l1::identifier::ActId;
+use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::SealedAct;
 use postgres_store::PgPool;
-use postgres_store::staged::{self, PreSignedParts, StagedState};
+use postgres_store::staged::{self, PreSignedParts, StagedState, Withdrawal};
 use uuid::Uuid;
 
 use crate::l1::{BoundaryError, L1Boundary};
@@ -82,11 +83,12 @@ pub enum RelayError {
     OutcomeUnknown { id: Uuid, reason: String },
 }
 
-fn wrong_state(id: Uuid, expected: &str, actual: StagedState) -> RelayError {
+fn wrong_state(write: &staged::StagedWrite, expected: &str) -> RelayError {
     RelayError::Staged(staged::StagedError::WrongState {
-        id,
+        id: write.id,
         expected: expected.to_string(),
-        actual: actual.as_str().to_string(),
+        actual: write.state.as_str().to_string(),
+        withdrawn: write.withdrawn_at.is_some(),
     })
 }
 
@@ -217,7 +219,7 @@ pub async fn submit_pre_signed<B: L1Boundary>(
             }
             return write.sealed_act().ok_or(RelayError::Wedged(id));
         }
-        other => return Err(wrong_state(id, "awaiting_pre_sign", other)),
+        _ => return Err(wrong_state(&write, "awaiting_pre_sign")),
     }
     let max_payload = boundary
         .max_payload_bytes()
@@ -315,7 +317,7 @@ pub async fn submit_approval<B: L1Boundary>(
     let write = staged::load(pool, id).await?;
     match write.state {
         StagedState::AwaitingApproval | StagedState::Relaying => {}
-        other => return Err(wrong_state(id, "awaiting_approval", other)),
+        _ => return Err(wrong_state(&write, "awaiting_approval")),
     }
     if waits_for_funding(boundary, pool, &write).await? {
         check_witness(&write, &approval_signature)?;
@@ -435,6 +437,27 @@ fn check_witness(write: &staged::StagedWrite, approval_signature: &[u8]) -> Resu
             "approval witness does not verify over the act".into(),
         ))
     }
+}
+
+/// Withdraws an author's own staged stances ([`staged::withdraw`]). A
+/// withdrawn vouch lapses here as an expired one does, by the ingestion
+/// pass's own step, so its path waits again with the answer rather than a
+/// pass later. That step logs its failures and the next pass retries it.
+pub async fn withdraw(
+    pool: &PgPool,
+    actor_id: Uuid,
+    ids: &[Uuid],
+) -> Result<Withdrawal, staged::StagedError> {
+    let withdrawal = staged::withdraw(pool, actor_id, ids).await?;
+    if let Withdrawal::Withdrawn(writes) = &withdrawal
+        && writes.iter().any(|w| {
+            w.proposal.body.family == Family::Opinion
+                && matches!(w.proposal.body.target, NodeId::Prof(_))
+        })
+    {
+        crate::onboarding::lapse_dead_vouches(pool).await;
+    }
+    Ok(withdrawal)
 }
 
 /// Relays a held approval leg and clears the hold — the settlement pass's

@@ -1108,7 +1108,8 @@ enum ErrorCode {
 	"""
 	WRITE_RULE_FAILED
 	"""
-	The staged write was garbage-collected unlanded.
+	The staged write was garbage-collected unlanded, or its author
+	withdrew it.
 	"""
 	STAGED_WRITE_EXPIRED
 	"""
@@ -2647,6 +2648,23 @@ type Mutation {
 	approval left only when a dependency it declares can never land.
 	"""
 	approveActs(input: ApproveActsInput!): ApproveActsPayload!
+	"""
+	Withdraws the viewer's own staged opinions, walk-backs and vouches
+	while no approval of them was sent: every named write, or none. A
+	withdrawn write reads EXPIRED with `withdrawnAt` set, stops
+	counting at once, and every later signature or approval of it is
+	refused before Layer 1 is asked. What declares it as a dependency
+	expires with it.
+	
+	Each write that stands in the way is refused at its place in the
+	list, and then nothing changed: NOT_FOUND for one that is not the
+	viewer's or not there; BAD_INPUT for another kind of act, one
+	carried with an application, or one that landed;
+	STAGED_WRITE_EXPIRED for one already expired or withdrawn;
+	APPROVAL_OUTCOME_UNKNOWN for one whose approval was sent, which may
+	still land: keep its material and read `stagedWrite`.
+	"""
+	withdrawActs(input: WithdrawActsInput!): WithdrawActsPayload!
 }
 
 """
@@ -4930,6 +4948,11 @@ type StagedWrite {
 	"""
 	verifiedAct: String
 	"""
+	When its author withdrew the write (`withdrawActs`); the write reads
+	EXPIRED. Null for one that is live or ended any other way.
+	"""
+	withdrawnAt: DateTime
+	"""
 	The accepted record once LANDED; null before.
 	"""
 	record: Record
@@ -5014,7 +5037,8 @@ enum StagedWriteState {
 	"""
 	Garbage-collected without landing: its approval never reached the
 	host, the host refused it, or a dependency it declares can never
-	land — nothing existed on the graph.
+	land — nothing existed on the graph. A write its author withdrew
+	reads so too, with `withdrawnAt` set.
 	"""
 	EXPIRED
 }
@@ -5799,6 +5823,19 @@ type VouchedInEdge {
 	A cursor for use in pagination
 	"""
 	cursor: String!
+}
+
+input WithdrawActsInput {
+	stagedWriteIds: [UUID!]!
+}
+
+type WithdrawActsPayload {
+	"""
+	Every named write, now EXPIRED with `withdrawnAt` set; null when
+	any was refused, for then none was withdrawn.
+	"""
+	stagedWrites: [StagedWrite!]
+	userErrors: [UserError!]!
 }
 
 """

@@ -27,6 +27,10 @@ pub enum StagedError {
         id: Uuid,
         expected: String,
         actual: String,
+        /// Whether the author withdrew the write ([`withdraw`]). Such a
+        /// write is `expired` like a collected one, and only this mark
+        /// tells the two ends apart.
+        withdrawn: bool,
     },
     /// A stored row no longer parses into seam types — operationally
     /// impossible unless the row was edited out-of-band.
@@ -125,6 +129,9 @@ pub struct StagedWrite {
     pub pre_signed: Option<PreSignedParts>,
     /// The host additions, present from the seal on.
     pub sealed: Option<SealedParts>,
+    /// When its author withdrew the write ([`withdraw`]); None for one
+    /// that ended any other way.
+    pub withdrawn_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// The device's pre-commitment leg: both nonces it drew and its signature
@@ -469,7 +476,7 @@ async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool
                 dependency_nonce, pre_signature,
                 content_salt, deps_salt, content_commitment, deps_commitment,
                 host_seal, sealed_before_switch, prepared_epoch, node_id, pre_signed_at, carried,
-                payload_reaped_at, payload_custodied_at,
+                payload_reaped_at, payload_custodied_at, withdrawn_at,
                 kept_at IS NOT NULL AS \"kept!\"
          FROM staged_writes WHERE id = $1",
         id,
@@ -616,6 +623,7 @@ async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool
         pre_signed_at: row.pre_signed_at,
         pre_signed,
         sealed,
+        withdrawn_at: row.withdrawn_at,
     };
     Ok((Promotable::Full(Box::new(write)), kept))
 }
@@ -816,14 +824,19 @@ pub async fn list_for_actor(
 /// one that wrote that block out longhand was a chance to answer the
 /// second with the first.
 async fn missed_transition(pool: &PgPool, id: Uuid, expected: &str) -> StagedError {
-    match sqlx::query_scalar!("SELECT state FROM staged_writes WHERE id = $1", id)
-        .fetch_optional(pool)
-        .await
+    match sqlx::query!(
+        r#"SELECT state, withdrawn_at IS NOT NULL AS "withdrawn!"
+           FROM staged_writes WHERE id = $1"#,
+        id,
+    )
+    .fetch_optional(pool)
+    .await
     {
-        Ok(Some(actual)) => StagedError::WrongState {
+        Ok(Some(row)) => StagedError::WrongState {
             id,
             expected: expected.to_string(),
-            actual,
+            actual: row.state,
+            withdrawn: row.withdrawn,
         },
         Ok(None) => StagedError::NotFound(id),
         Err(e) => StagedError::Storage(e),
@@ -1722,6 +1735,153 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
     Ok(())
 }
 
+/// Why one named write cannot be withdrawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WithdrawRefusal {
+    /// No write of this author's by that id: unknown, someone else's, or
+    /// one the reap or a redaction ended. One answer for all of them.
+    Unknown,
+    /// Not a plain stance record: only an opinion, a walk-back or a vouch
+    /// is withdrawn.
+    NotAStance,
+    /// Carried with the author's application, whether or not the landing
+    /// has released it.
+    Carried,
+    /// Its approval was sent, is held for the host, or was accepted: the
+    /// act may still be ordered.
+    ApprovalLeft,
+    /// Already terminal: landed or expired.
+    Ended(StagedState),
+}
+
+/// What a withdrawal did: every named write, or none.
+#[derive(Debug, Clone)]
+pub enum Withdrawal {
+    /// The withdrawn writes, in the order first named.
+    Withdrawn(Vec<StagedWrite>),
+    /// Nothing changed; each write that stood in the way, and why.
+    Refused(Vec<(Uuid, WithdrawRefusal)>),
+}
+
+/// Withdraws an author's own staged stance writes while no approval of them
+/// was sent: all of them, or none. The withdrawn writes expire with
+/// `withdrawn_at` set, and what declares one of them expires in the same
+/// transaction, as behind any dead dependency ([`expire_due`]).
+///
+/// The named rows are locked in id order, then checked, then changed. The
+/// send mark ([`mark_approval_sent`]) updates the same row under a guard on
+/// its state, so the two serialize: a write marked first is refused here,
+/// and one withdrawn first is never sent.
+///
+/// The approval counts as left while a hold or a sent approval's bytes are
+/// on the row, even after the host's refusal: the re-send step deletes
+/// those bytes, and until it did the server could still send them.
+pub async fn withdraw(
+    pool: &PgPool,
+    actor_id: Uuid,
+    ids: &[Uuid],
+) -> Result<Withdrawal, StagedError> {
+    let mut named: Vec<Uuid> = Vec::with_capacity(ids.len());
+    for id in ids {
+        if !named.contains(id) {
+            named.push(*id);
+        }
+    }
+    let mut tx = pool.begin().await?;
+    let rows = sqlx::query!(
+        r#"SELECT id, state, carried,
+                  (family IN ('opinion', 'affinity') AND middle IS NULL
+                   AND octet_length(payload) = 0) AS "stance!",
+                  (approval_sends_open > 0
+                   OR approved_at IS NOT NULL
+                   OR held_approval_signature IS NOT NULL
+                   OR sent_approval_signature IS NOT NULL) AS "left!"
+           FROM staged_writes
+           WHERE id = ANY($1) AND actor_id = $2 AND payload IS NOT NULL
+           ORDER BY id
+           FOR UPDATE"#,
+        &named,
+        actor_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+
+    let mut refusals = Vec::new();
+    for id in &named {
+        let refusal = match rows.iter().find(|r| r.id == *id) {
+            None => Some(WithdrawRefusal::Unknown),
+            Some(r) => {
+                let state = StagedState::parse(&r.state)
+                    .ok_or_else(|| StagedError::Corrupt(*id, "state".to_string()))?;
+                withdraw_refusal(state, r.stance, r.carried, r.left)
+            }
+        };
+        refusals.extend(refusal.map(|refusal| (*id, refusal)));
+    }
+    if !refusals.is_empty() {
+        return Ok(Withdrawal::Refused(refusals));
+    }
+
+    let current_epoch =
+        sqlx::query_scalar!("SELECT last_epoch FROM mirror_epoch_cursor WHERE singleton")
+            .fetch_one(&mut *tx)
+            .await?;
+    let withdrawn = sqlx::query!(
+        "UPDATE staged_writes
+         SET state = 'expired', expired_epoch = $2, withdrawn_at = NOW(), updated_at = NOW()
+         WHERE id = ANY($1)
+         RETURNING act_id, node_id, pre_signed_at",
+        &named,
+        current_epoch,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let dead = withdrawn.iter().map(|w| w.act_id.clone()).collect();
+    let mut expired: Vec<StagedRows> = withdrawn
+        .into_iter()
+        .map(|w| StagedRows {
+            node_id: w.node_id,
+            pre_signed_at: w.pre_signed_at,
+        })
+        .collect();
+    expired.extend(expire_dependents(&mut tx, current_epoch, dead, false).await?);
+    discard_pending_content(&mut tx, expired.into_iter()).await?;
+
+    let mut writes = Vec::with_capacity(named.len());
+    for id in named {
+        writes.push(load_in(&mut tx, id).await?);
+    }
+    tx.commit().await?;
+    Ok(Withdrawal::Withdrawn(writes))
+}
+
+/// Why a write of the author's own cannot be withdrawn, or None when it
+/// can. `left` is any trace of an approval on the row.
+fn withdraw_refusal(
+    state: StagedState,
+    stance: bool,
+    carried: bool,
+    left: bool,
+) -> Option<WithdrawRefusal> {
+    if !stance {
+        return Some(WithdrawRefusal::NotAStance);
+    }
+    match state {
+        StagedState::Landed | StagedState::Expired => Some(WithdrawRefusal::Ended(state)),
+        StagedState::Carried => Some(WithdrawRefusal::Carried),
+        StagedState::Relaying => Some(WithdrawRefusal::ApprovalLeft),
+        StagedState::AwaitingPreSign | StagedState::Sealing | StagedState::AwaitingApproval => {
+            if carried {
+                Some(WithdrawRefusal::Carried)
+            } else if left {
+                Some(WithdrawRefusal::ApprovalLeft)
+            } else {
+                None
+            }
+        }
+    }
+}
+
 /// GC, first phase: expires every unlanded staged write prepared at least
 /// `gc_after_epochs` epochs ago whose approval never left for the host,
 /// taking whatever it had on screen while pending with it in the same
@@ -1771,28 +1931,47 @@ pub async fn expire_due(
     )
     .fetch_all(&mut *tx)
     .await?;
-    let mut dead: Vec<String> = Vec::new();
+    expired.extend(expire_dependents(&mut tx, current_epoch, Vec::new(), true).await?);
+    let count = expired.len() as u64;
+    discard_pending_content(&mut tx, expired.into_iter()).await?;
+    tx.commit().await?;
+    Ok(count)
+}
+
+/// Expires every live write behind a dead one, until no write moves, and
+/// returns the display rows they owned. The dead are the acts named in
+/// `dead` and each write this expires. With `sweep` they are also every
+/// expired write no approval of which left, which is the collection's
+/// question; a withdrawal asks only behind its own acts.
+async fn expire_dependents(
+    conn: &mut PgConnection,
+    current_epoch: i64,
+    mut dead: Vec<String>,
+    sweep: bool,
+) -> Result<Vec<StagedRows>, StagedError> {
+    let mut expired = Vec::new();
     loop {
         let dependents = sqlx::query!(
             "UPDATE staged_writes w
              SET state = 'expired', expired_epoch = $1, updated_at = NOW()
              WHERE w.state NOT IN ('landed', 'expired', 'carried')
                AND (w.deps && $2::text[]
-                    OR EXISTS (
+                    OR ($3::boolean AND EXISTS (
                         SELECT 1 FROM staged_writes d
                         WHERE d.act_id = ANY (w.deps)
                           AND d.state = 'expired'
                           AND d.approved_at IS NULL
                           AND d.approval_sends_open = 0
-                    ))
+                    )))
              RETURNING act_id, node_id, pre_signed_at",
             current_epoch,
             &dead,
+            sweep,
         )
-        .fetch_all(&mut *tx)
+        .fetch_all(&mut *conn)
         .await?;
         if dependents.is_empty() {
-            break;
+            return Ok(expired);
         }
         dead = dependents.iter().map(|w| w.act_id.clone()).collect();
         expired.extend(dependents.into_iter().map(|w| StagedRows {
@@ -1800,10 +1979,6 @@ pub async fn expire_due(
             pre_signed_at: w.pre_signed_at,
         }));
     }
-    let count = expired.len() as u64;
-    discard_pending_content(&mut tx, expired.into_iter()).await?;
-    tx.commit().await?;
-    Ok(count)
 }
 
 /// The display side of expiry: every node an expired write owned loses

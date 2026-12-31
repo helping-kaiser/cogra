@@ -498,6 +498,10 @@ The mutation surface therefore has three legs:
   there is no synchronous "write succeeded" response, because
   whether an act lands is L1's fact alone.
 
+Until its approval is sent, an author takes a staged opinion,
+walk-back or vouch back with **`withdrawActs`**: one Postgres
+transaction, no signing, Layer 1 never asked.
+
 Mutations that touch only L2 state (auth, private viewer state,
 media upload) are ordinary synchronous operations — one Postgres
 transaction, no signing.
@@ -707,7 +711,7 @@ enum ErrorCode {
   DELETION_TOKEN_INVALID       # the account-deletion link is unknown, superseded, cancelled, expired, or spent
   REFRESH_TOKEN_INVALID        # refresh token invalid, expired, or reuse-detected
   WRITE_RULE_FAILED            # the prepare pre-check: W1 solvency (the act's budget), W2 stamps, or the signing rate limit (with an approval's admission funding rate limit) — today one code; a rate-limit refusal and a budget refusal are two things (Q58)
-  STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded
+  STAGED_WRITE_EXPIRED         # the staged write was garbage-collected unlanded, or its author withdrew it
   SIGNATURE_INVALID            # a submitted signature does not verify the record
   CHALLENGE_EXPIRED            # the key-backup upload challenge is unknown, expired, or spent
   CARRIED_MEDIA_UNPUBLISHED    # a released carried write names media not yet published to the live store; retryable
@@ -3763,7 +3767,7 @@ These bind every mutation below.
   an applicant already funded — in the same all-or-nothing charge,
   with the same refusal.
 - **A list is bounded by the longest batch.** `submitProposals`,
-  `approveActs` and `approveApplicants` carry at most as many
+  `approveActs`, `withdrawActs` and `approveApplicants` carry at most as many
   entries as one prepare can stage under the signing rate limit. A
   batch is spent whole from its class's window and the daily
   backstop, so the longest are the netting batches — a severance's
@@ -3903,7 +3907,7 @@ reads, account state included. Queries are untouched.
 | `acceptTerms`, `setPreferences`, `dismissVouchBack` | refused |
 | `createInviteLink`, `revokeInviteLink`, `stageApplicant`, `approveApplicants`, `rejectApplication`, `rejectLinkApplications` | refused |
 | `preparePost`, `preparePostEdit`, `prepareComment`, `prepareCommentEdit`, `prepareProfileUpdate`, `prepareReference`, `prepareReferenceWithdrawal`, `prepareSeverance`, `prepareStance`, `prepareTag` | refused |
-| `submitProposals`, `approveActs` | refused |
+| `submitProposals`, `approveActs`, `withdrawActs` | refused |
 | `uploadMedia`, `beginMediaUpload`, `completeMediaUpload`, `abortMediaUpload`, and the part route | refused |
 | `removeContent`, `sendReport` | refused |
 | `markSeen`, `markNotificationsSeen`, `markNotificationRead`, `setBookmark`, `removeBookmark`, `hideActor`, `unhideActor` | refused |
@@ -4005,7 +4009,8 @@ type PreparePayload {
  accepted act is in the mirror and the staged effects are
  promoted. EXPIRED: garbage-collected without landing — its approval
  never reached the host, the host refused it, or a dependency it
- declares can never land: nothing existed on the graph."
+ declares can never land: nothing existed on the graph. A write its
+ author withdrew reads EXPIRED too, with withdrawnAt set."
 enum StagedWriteState {
   CARRIED
   AWAITING_PRE_SIGN
@@ -4054,6 +4059,9 @@ type StagedWrite {
    approval witness over the act it names — the body and both
    commitments. Null in earlier states."
   verifiedAct: String
+  "When its author withdrew the write (withdrawActs); the write reads
+   EXPIRED. Null for one that is live or ended any other way."
+  withdrawnAt: DateTime
   "The accepted record once LANDED; null before."
   record: Record
 }
@@ -4113,6 +4121,15 @@ type ApproveActsPayload {
   stagedWrites: [StagedWrite!]
 }
 
+input WithdrawActsInput {
+  stagedWriteIds: [UUID!]!
+}
+type WithdrawActsPayload {
+  "Every named write, now EXPIRED with withdrawnAt set; null when any
+   was refused, for then none was withdrawn."
+  stagedWrites: [StagedWrite!]
+}
+
 extend type Mutation {
   "Relay pre-signed proposals to L1's seal round trip.
    Verification failures surface as SIGNATURE_INVALID userErrors
@@ -4145,6 +4162,20 @@ extend type Mutation {
    collection expires a write whose approval left only when a
    dependency it declares can never land."
   approveActs(input: ApproveActsInput!): ApproveActsPayload!
+  "Withdraw the viewer's own staged opinions, walk-backs and vouches
+   while no approval of them was sent: every named write, or none. A
+   withdrawn write stops counting at once, and every later signature
+   or approval of it is refused before Layer 1 is asked. What declares
+   it as a dependency expires with it. A withdrawn vouch returns its
+   path to waiting. Each write that stands in the way is refused at
+   its place in the list, and then nothing changed: NOT_FOUND for one
+   that is not the viewer's or not there; BAD_INPUT for another kind
+   of act, one carried with an application, or one that landed;
+   STAGED_WRITE_EXPIRED for one already expired or withdrawn, which
+   its withdrawnAt tells apart; APPROVAL_OUTCOME_UNKNOWN for one whose
+   approval was sent, which may still land: keep its material and read
+   stagedWrite."
+  withdrawActs(input: WithdrawActsInput!): WithdrawActsPayload!
 }
 ```
 
