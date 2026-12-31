@@ -290,6 +290,20 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
       return sweepDidntSignRows(A, fates(table).fate, T0);
     };
 
+    it("is one row per press: written again for the same writes it takes the standing row's place", async () => {
+      const first = await addDidntSignRow(A, { ...rest(), state: "failed" });
+      const other = await addDidntSignRow(A, { ...rest(), retry: { kind: "staged", writeIds: ["p2", "t2", "c2"], expectation: EXPECTATION } });
+      const again = await addDidntSignRow(A, { ...rest(), pressedAt: T0 + 5, state: "noWordBack" });
+      expect(again).toBe(first);
+      const rows = await listDidntSignRows(A);
+      expect(rows.map(({ id }) => id).sort()).toEqual([first, other].sort());
+      // The press is the one it was: its age stands, its cause is the last one read.
+      expect(rows.find(({ id }) => id === first)).toMatchObject({ pressedAt: T0, state: "noWordBack" });
+      // Another account's press with those ids is its own.
+      expect(await addDidntSignRow(B, rest())).not.toBe(first);
+      expect(await listDidntSignRows(A)).toHaveLength(2);
+    });
+
     it("turns into one card for each act of it that expired, and never the post's", async () => {
       expect(await swept({ p: "taken", t: "expired", c: "expired" })).toEqual([
         { kind: "tag", name: '#saltmaps on "The long way home"', at: T0 },

@@ -8,10 +8,10 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
-import { postRestHref, readPostRest } from "@/lib/compose/post-rest";
-import { createSealedDraftStore } from "@/lib/compose/sealed-draft";
+import { postRestHref, postRestRow, readPostRest } from "@/lib/compose/post-rest";
+import { createSealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
-import { listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -34,14 +34,16 @@ startMswServer(
   // The minting record first, then the tags, then the citations.
   gqlLink.mutation("PreparePost", () => {
     prepares += 1;
+    // A second prepare is a second post, its writes its own.
+    const batch = prepares === 1 ? "" : `-again-${prepares}`;
     return HttpResponse.json({
       data: {
         preparePost: {
           __typename: "PrepareContentPayload",
-          node: "post-1",
+          node: prepares === 1 ? "post-1" : `post-${prepares}`,
           writes: ["w-post", "w-tag", "w-cite-1", "w-cite-2"].map((id) => ({
             __typename: "PreparedWrite",
-            id,
+            id: `${id}${batch}`,
             family: "PUBLISH",
             canonicalProposal: "AA==",
             gcAfterEpochs: 3,
@@ -59,6 +61,11 @@ const refused = (id: string): WriteResult => ({
   kind: "refused",
   id,
   errors: [{ code: "BAD_INPUT", message: "no", field: ["tags", "0", "name"] }],
+});
+const expired = (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }],
 });
 const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
 
@@ -93,23 +100,26 @@ function heldDrafts(initial: WizardState): ComposeDraftStore & { held: () => Wiz
 
 const seals = () => createSealedDraftStore({ activeAccountId: () => "acct-1" });
 
-function mount(first: (id: string) => WriteResult, again: (id: string) => WriteResult = done) {
+function mount(
+  first: (id: string) => WriteResult,
+  again: (id: string) => WriteResult = done,
+  { drafts = heldDrafts(AT_THE_SEAL), copies = seals() }: { drafts?: ReturnType<typeof heldDrafts>; copies?: SealedDraftStore } = {},
+) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-  const drafts = heldDrafts(AT_THE_SEAL);
   const signer = fakeWriteSigner({
     signStaged: vi.fn(async (write) => first(write.id)),
     signAgain: vi.fn(async (ids: readonly string[]) => ids.map(again)),
   });
-  renderWithProviders(
+  const view = renderWithProviders(
     <ComposeWizard
       store={fakeIdentityStore({ keyOnDevice: true })}
       drafts={drafts}
-      seals={seals()}
+      seals={copies}
     />,
     { store, writeSigner: signer },
   );
-  return { signer, drafts };
+  return { signer, drafts, view };
 }
 
 const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
@@ -200,6 +210,136 @@ describe("a press that lands in part, the post itself out", () => {
   });
 });
 
+// A press made under a part-landed reading signs its own batch or nothing: a
+// batch found over is never prepared afresh in the same press, since the button
+// said `Sign 2 things` and a fresh batch is a second post.
+describe("a press under the reading whose batch is over", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  const citationsLost = (id: string) => (id.startsWith("w-cite") ? lost(id) : done(id));
+
+  it.each([
+    ["Sign 2 things", citationsLost, "wizard-sign"],
+    ["Try again", citationsRefused, "wizard-try-again"],
+  ])("%s prepares and signs nothing, and the plain seal stands", async (_name, first, button) => {
+    const { signer, drafts } = mount(first, expired);
+    await pressSign();
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    expect(screen.queryByText("Landed")).toBeNull();
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    // The signing is over, so the draft carries none.
+    await waitFor(() => expect(drafts.held()?.attempt).toBeNull());
+
+    // Only a new press, on the plain seal, makes a new post.
+    await pressSign();
+    await waitFor(() => expect(prepares).toBe(2));
+    await waitFor(() => expect(signer.sign).toHaveBeenCalledTimes(2));
+  });
+
+  it("the new batch never reads what the old one landed", async () => {
+    let round = 0;
+    mount((id) => (id.includes("again") ? lost(id) : citationsLost(id)), (id) => {
+      round += 1;
+      return round <= IDS.length ? expired(id) : lost(id);
+    });
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    await pressSign();
+    // The new post's own press got no answer: nothing of it is known to be out.
+    expect(await screen.findByTestId("wizard-transport-error")).toBeInTheDocument();
+    expect(screen.queryByText("Landed")).toBeNull();
+  });
+});
+
+// One press has one holder: once Close wrote the row, the draft beside it
+// signs nothing, whatever step after the row failed.
+describe("Close leaves one holder of the press", () => {
+  const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
+  const rowOfTheBatch = () =>
+    postRestRow({
+      state: { ...AT_THE_SEAL, attempt: { node: "post-1", writes: IDS, intent: "{}" } },
+      landed: { tags: [true], references: [false, false] },
+      expectation: { kind: "expectation", writes: [], netting: [] },
+      pressedAt: 5,
+      unheard: false,
+    });
+
+  it("a draft left beside its row is no draft: the next opening offers nothing", async () => {
+    const copies: SealedDraftStore = { ...seals(), seal: async () => Promise.reject(new Error("no room")) };
+    const { drafts, view } = mount(citationsRefused, done, { copies });
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+    expect(drafts.held()).not.toBeNull();
+    view.unmount();
+    window.history.replaceState(null, "");
+
+    const { signer } = mount(done, done, { drafts });
+    expect(await screen.findByTestId("wizard-to-words")).toBeInTheDocument();
+    expect(screen.queryByTestId("wizard-sign")).toBeNull();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    // What Close could not put aside is put aside now.
+    await waitFor(() => expect(drafts.held()).toBeNull());
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("a press on a seal whose batch another tab closed signs nothing and opens Didn't sign", async () => {
+    const { signer, drafts } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/didnt-sign"));
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+    expect(drafts.held()).toBeNull();
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("Close in a second tab on one draft adds no second row", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    const id = await addDidntSignRow("acct-1", await rowOfTheBatch());
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    expect((await listDidntSignRows("acct-1")).map((row) => row.id)).toEqual([id]);
+  });
+
+  it("a press while Close writes is refused", async () => {
+    const { signer } = mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    await act(async () => {});
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+
+  it("Close works again where the page did not change", async () => {
+    mount(citationsRefused);
+    await pressSign();
+    await screen.findByTestId("wizard-seal-bug");
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+    expect(push).toHaveBeenLastCalledWith("/feed");
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
+  });
+});
+
 describe("Close, the post itself out", () => {
   const citationsRefused = (id: string) => (id.startsWith("w-cite") ? refused(id) : done(id));
 
@@ -231,6 +371,8 @@ describe("Close, the post itself out", () => {
       node: "post-1",
       landed: { tags: [true], references: [false, false] },
       state: { step: "seal", title: "Salt maps of the coast road", attempt: { node: "post-1", writes: IDS } },
+      // DidntSign.md:47: the refusal it was closed on stands at the reopening.
+      fault: { kind: "bug" },
     });
 
     expect(drafts.held()).toBeNull();
@@ -280,6 +422,11 @@ describe("a tag taken without its post", () => {
     expect(screen.getByTestId("wizard-discard")).toHaveTextContent("Discard the post");
     expect(screen.queryByTestId("wizard-close")).toBeNull();
     expect(screen.getByRole("button", { name: "Leave — your draft is kept" })).toBeInTheDocument();
+    // SealDiscardConfirm.md:21: the ask does not say that nothing was signed.
+    fireEvent.click(screen.getByTestId("wizard-discard"));
+    const ask = screen.getByTestId("wizard-discard-confirm");
+    expect(ask).toHaveTextContent("The draft goes, with its pictures, tags and citations.");
+    expect(ask).not.toHaveTextContent("Nothing was signed");
     await act(async () => {});
   });
 });

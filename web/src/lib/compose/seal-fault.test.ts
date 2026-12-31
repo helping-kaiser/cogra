@@ -174,6 +174,22 @@ describe("partLandedOf", () => {
     const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("no answer") });
     const before = { tags: [true], references: [false] };
     expect(partLandedOf([lost("a"), lost("b"), lost("c")], 1, 1, before)).toEqual(before);
-    expect(partLandedOf([lost("a"), refused("b"), refused("c")], 1, 1, before)).toEqual(before);
+  });
+
+  it("a definite later answer always wins over what was remembered", () => {
+    const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("no answer") });
+    const expired = (id: string): WriteResult => ({
+      kind: "refused",
+      id,
+      errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
+    });
+    const before = { tags: [true], references: [false] };
+    expect(partLandedOf([lost("a"), refused("b"), refused("c")], 1, 1, before)).toEqual({ tags: [false], references: [false] });
+    expect(partLandedOf([lost("a"), { kind: "rejectedByDevice", id: "b", reason: "no" }, lost("c")], 1, 1, before)).toEqual({
+      tags: [false],
+      references: [false],
+    });
+    // The post itself is over: nothing of it reads Landed.
+    expect(partLandedOf([expired("a"), lost("b"), lost("c")], 1, 1, before)).toBeNull();
   });
 });

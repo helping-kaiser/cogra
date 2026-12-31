@@ -59,6 +59,12 @@ const refused = (id: string): WriteResult => ({
   errors: [{ code: "BAD_INPUT", message: "no", field: ["tags", "0", "name"] }],
 });
 
+const expired = (id: string): WriteResult => ({
+  kind: "refused",
+  id,
+  errors: [{ code: "STAGED_WRITE_EXPIRED", message: "gone", field: null }],
+});
+
 async function toSeal(first: (id: string) => WriteResult, again: (id: string) => WriteResult = done) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
@@ -155,6 +161,34 @@ describe("a reply's press that lands in part", () => {
     open.mockRestore();
     fireEvent.click(screen.getByTestId("reply-close"));
     await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+  });
+
+  it("a press under the reading whose batch is over prepares nothing; only a new press on the plain seal does", async () => {
+    const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)), expired);
+    await screen.findByTestId("reply-seal-bug");
+    fireEvent.click(screen.getByTestId("reply-try-again"));
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
+    expect(screen.queryByText("Landed")).toBeNull();
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    await waitFor(() => expect(prepares).toBe(2));
+  });
+
+  it("a press while Close writes is refused, and nothing is signed after it", async () => {
+    const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)));
+    await screen.findByTestId("reply-seal-bug");
+    fireEvent.click(screen.getByTestId("reply-close"));
+    fireEvent.click(screen.getByTestId("reply-try-again"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    // The surface stands still, as where the thread did not take over.
+    fireEvent.click(screen.getByTestId("reply-try-again"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    expect(prepares).toBe(1);
+    expect(onSigned).toHaveBeenCalledTimes(1);
+    expect(await listDidntSignRows("acct-1")).toHaveLength(1);
   });
 
   it("a tag taken without its reply keeps every row, the total and the discard as before", async () => {
