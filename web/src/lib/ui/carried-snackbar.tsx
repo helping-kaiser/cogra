@@ -14,11 +14,11 @@
 // and the next document to stand takes them: one freshly loaded, or one the
 // browser kept and shows again (MDN, `pageshow`, "persisted").
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { Snackbar } from "./snackbar";
 
-let carried: { message: string; token: number } | null = null;
+let carried: { message: ReactNode; token: number } | null = null;
 let tokens = 0;
 const listeners = new Set<() => void>();
 
@@ -28,7 +28,7 @@ function publish(next: typeof carried): void {
 }
 
 /** Says `message` on whatever surface the reader lands on next. */
-export function carrySnackbar(message: string): void {
+export function carrySnackbar(message: ReactNode): void {
   tokens += 1;
   publish({ message, token: tokens });
 }

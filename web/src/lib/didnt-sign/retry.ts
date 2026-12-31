@@ -34,6 +34,8 @@
 // "as the act's own landing does" (DidntSign.md:37), never one of the page's
 // own, and the door a row's body opens (DidntSign.md:43).
 
+import type { ReactNode } from "react";
+
 import type { Outcome } from "@/lib/api/outcome";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { reportFault } from "@/lib/report-fault";
@@ -111,9 +113,13 @@ export const KEPT_BATCH_FEEDER = "keptBatch";
 export type DidntSignKindHooks = {
   /**
    * The snackbar the act's own landing shows (`Signed — …`), or what it reads
-   * for a row (the kept batch counts its picks, KeptPicksSeal.md:33).
+   * for a row (the kept batch counts its picks, KeptPicksSeal.md:33). An
+   * opinion's says where the reader now stands, so it may read that first and
+   * answer later; null shows none. `account` is the one the Retry was pressed as.
    */
-  readonly snackbar: string | ((row: DidntSignRow) => string);
+  readonly snackbar: string | ((row: DidntSignRow, account?: string) => ReactNode | Promise<ReactNode>);
+  /** The landing reads the row's payload, so it stays beside the writes once they are staged. */
+  readonly keepsPayload?: boolean;
   /**
    * The act's wait where it lands while the row's Retry signs (the kept batch:
    * the closed ring around each target's face, KeptPicksSeal.md:67), under

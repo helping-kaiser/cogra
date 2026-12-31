@@ -187,6 +187,8 @@ export type NewDidntSignRow = Omit<DidntSignRow, "id" | "state"> & {
 export type DidntSignPatch = {
   readonly state?: DidntSignState;
   readonly retry?: DidntSignRetry;
+  /** Whether no approval of the row's writes ever left. Omitted it stands, but a new `retry` clears it. */
+  readonly approvalNeverLeft?: boolean;
 };
 
 /**
@@ -247,6 +249,8 @@ type RowRecord = {
   readonly order: number;
   readonly state: DidntSignState;
   readonly retry: DidntSignRetry;
+  /** Written only where it is true. */
+  readonly approvalNeverLeft?: boolean;
   /** Bumped by every change: a sweep removes only the row it read, never one changed since. */
   readonly rev: number;
   /** The page load that wrote an in-flight entry (`LOAD_ID`); null on rows. */
@@ -344,7 +348,19 @@ function rowOf(record: RowRecord): DidntSignRow {
     pressedAt: record.pressedAt,
     state: record.state,
     retry: record.retry,
+    ...(record.approvalNeverLeft === true ? { approvalNeverLeft: true } : {}),
   };
+}
+
+/**
+ * What a row keeps beside its writes once they are staged: the kept batch's
+ * picks, and the payload of a kind whose landing reads it (`keepsPayload`).
+ */
+export function payloadAfterStaging(row: Pick<DidntSignRow, "kind" | "retry">): UnstagedPayload | undefined {
+  if (row.retry.kind === "kept") return row.retry.payload;
+  return row.retry.kind === "unstaged" && didntSignKindHooks(row.kind)?.keepsPayload === true
+    ? row.retry.payload
+    : undefined;
 }
 
 /** Newest first (DidntSign.md:5): the later press, and of two in one millisecond the later written. */
@@ -430,6 +446,7 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
               order: latest + 1,
               state,
               retry: row.retry,
+              ...(row.approvalNeverLeft === true ? { approvalNeverLeft: true } : {}),
               rev: 0,
               load,
             } satisfies RowRecord,
@@ -447,9 +464,13 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
         read.onsuccess = () => {
           const record = recordOf(read.result, account);
           if (record === null) return;
+          const { approvalNeverLeft: known, ...rest } = record;
+          // The fact is about the writes `retry` holds: new ones start without it.
+          const neverLeft = patch.approvalNeverLeft ?? (patch.retry === undefined && known === true);
           store.put(
             {
-              ...record,
+              ...rest,
+              ...(neverLeft ? { approvalNeverLeft: true } : {}),
               state: patch.state ?? record.state,
               retry: patch.retry ?? record.retry,
               load: patch.load === undefined ? record.load : patch.load,
@@ -683,8 +704,15 @@ export type InFlightDidntSign = {
   update(retry: DidntSignRetry): Promise<void>;
   /** The act was taken: the entry goes and nothing shows. */
   taken(): Promise<void>;
-  /** The act did not go through: the entry becomes a row. */
-  failed(state?: Exclude<DidntSignState, "inFlight">, retry?: DidntSignRetry): Promise<void>;
+  /**
+   * The act did not go through: the entry becomes a row. `approvalNeverLeft`
+   * only where every write's signing said so.
+   */
+  failed(
+    state?: Exclude<DidntSignState, "inFlight">,
+    retry?: DidntSignRetry,
+    approvalNeverLeft?: boolean,
+  ): Promise<void>;
 };
 
 function holdLive(id: string): () => void {
@@ -712,8 +740,8 @@ export async function markDidntSignInFlight(account: string, row: NewDidntSignRo
       release();
       await changed(account);
     },
-    async failed(state = "failed", retry) {
-      await store.update(account, id, { state, retry, load: null });
+    async failed(state = "failed", retry, approvalNeverLeft) {
+      await store.update(account, id, { state, retry, approvalNeverLeft, load: null });
       release();
       await changed(account);
     },
@@ -812,8 +840,14 @@ export async function sweepDidntSignRows(
       if (firstTry.kind === "taken") verdict = "taken";
       else if (firstTry.kind === "alive") {
         if (firstTry.expectation !== null) {
+          const payload = payloadAfterStaging(record);
           await store.update(account, record.id, {
-            retry: { kind: "staged", writeIds: firstTry.writeIds, expectation: firstTry.expectation },
+            retry: {
+              kind: "staged",
+              writeIds: firstTry.writeIds,
+              expectation: firstTry.expectation,
+              ...(payload === undefined ? {} : { payload }),
+            },
           });
           adopted = true;
         }

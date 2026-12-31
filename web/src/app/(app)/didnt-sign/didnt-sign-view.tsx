@@ -37,6 +37,7 @@ import {
 import {
   KIND_WORDS,
   listDidntSignRows,
+  payloadAfterStaging,
   removeDidntSignRow,
   updateDidntSignRow,
   useDidntSignRows,
@@ -262,9 +263,8 @@ export function DidntSignView() {
         }
         // The act's own wait where it lands, for as long as this Retry signs.
         const release = didntSignKindHooks(current.kind)?.signing?.(current, pressedAs);
-        // The kept batch's picks stay with its writes when they are restaged:
-        // its landing reads them (`kept-batch.ts`).
-        const kept = current.retry.kind === "kept" ? current.retry.payload : undefined;
+        // What its landing reads stays with its writes when they are restaged.
+        const kept = payloadAfterStaging(current);
         try {
           return await retryDidntSignRow(current, {
             account: pressedAs,
@@ -295,13 +295,20 @@ export function DidntSignView() {
         hooks?.landed?.(row, pressedAs);
         // The act's own landing snackbar, never one of the page's own
         // (DidntSign.md:37): a kind with none registered shows none.
-        if (hooks !== undefined) carrySnackbar(typeof hooks.snackbar === "function" ? hooks.snackbar(row) : hooks.snackbar);
+        const line = typeof hooks?.snackbar === "function" ? hooks.snackbar(row, pressedAs) : hooks?.snackbar;
+        // One that reads first answers in its own time; the row is gone meanwhile.
+        if (line instanceof Promise) {
+          void Promise.resolve(line).then((said) => {
+            if (said !== null) carrySnackbar(said);
+          });
+        } else if (line !== undefined && line !== null) carrySnackbar(line);
       } else if (answer === "failedAgain") {
-        await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain" });
+        // The fact was the last signing's; this one's is not known here.
+        await updateDidntSignRow(pressedAs, row.id, { state: "failedAgain", approvalNeverLeft: false });
       } else if (answer === "noWordBack") {
         // The approval went out again and got no word back: the row stays
         // with :57's sentence and its Retry, never :39's (seam 671).
-        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack" });
+        await updateDidntSignRow(pressedAs, row.id, { state: "noWordBack", approvalNeverLeft: false });
       }
       // `waiting`: its first try is alive and could not be continued; nothing
       // was signed, and the row stands as it was, with no failure line.
