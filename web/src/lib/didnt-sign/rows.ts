@@ -237,6 +237,8 @@ export type ExpiredDidntSignRow = {
   readonly kind: DidntSignKind | RestAct["kind"];
   readonly name: string;
   readonly at: number;
+  /** The staged write of one act of a rest, by which its card is one whoever raises it. */
+  readonly write?: string;
 };
 
 /**
@@ -355,7 +357,7 @@ function recordOf(value: unknown, account: string): RowRecord | null {
 }
 
 /** What the did-not-land card of an expired row quotes. */
-function cardNameOf(record: RowRecord): string {
+function cardNameOf(record: Pick<RowRecord, "name" | "cardName">): string {
   return typeof record.cardName === "string" ? record.cardName : record.name;
 }
 
@@ -366,16 +368,35 @@ function cardNameOf(record: RowRecord): string {
  * expired itself, and then it stands alone (:21). Null while an act of such a
  * rest may still be signed, or was not read: the row stands.
  */
-function cardsOf(record: RowRecord, fates: readonly WriteFate[], at: number): readonly ExpiredDidntSignRow[] | null {
+function cardsOf(
+  record: Pick<RowRecord, "kind" | "name" | "cardName" | "restActs" | "retry">,
+  fates: readonly WriteFate[],
+  at: number,
+): readonly ExpiredDidntSignRow[] | null {
   const own = [{ kind: record.kind, name: cardNameOf(record), at }];
   const acts = record.restActs;
   if (acts === undefined || !fates.includes("expired")) return own;
   if (fates.some((fate, place) => fate === "expired" && (acts[place] ?? null) === null)) return own;
   if (fates.some((fate) => fate !== "expired" && fate !== "taken")) return null;
+  const writes = writesOf(record.retry);
   return fates.flatMap((fate, place) => {
     const act = acts[place] ?? null;
-    return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at }] : [];
+    return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at, write: writes[place] }] : [];
   });
+}
+
+/**
+ * The cards of a rest that expired before any row of it was written: the ones
+ * the sweep would have raised for that row. None while an act of it may still
+ * be signed, nor for a press its author took back.
+ */
+export function expiredRestCards(
+  row: NewDidntSignRow,
+  fates: readonly WriteFate[],
+  at: number,
+): readonly ExpiredDidntSignRow[] {
+  if (!fates.includes("expired") || fates.includes("withdrawn")) return [];
+  return cardsOf(row, fates, at) ?? [];
 }
 
 function rowOf(record: RowRecord): DidntSignRow {

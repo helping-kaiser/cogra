@@ -223,8 +223,9 @@ export function keepExpiredCards(account: string, rows: readonly ExpiredDidntSig
     account,
     rows.map((row) => {
       if (isSingle(row.kind)) return { id: row.kind, kind: row.kind, name: row.name, at: row.at };
+      // Named for its write, a card raised again is the same card.
       sequence += 1;
-      return { id: `${row.at}-${sequence}`, kind: row.kind, name: row.name, at: row.at };
+      return { id: row.write ?? `${row.at}-${sequence}`, kind: row.kind, name: row.name, at: row.at };
     }),
   ).catch(() => {});
 }
