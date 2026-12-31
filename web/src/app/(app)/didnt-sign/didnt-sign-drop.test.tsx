@@ -372,6 +372,10 @@ describe("what a Retry on the page leaves known of the approval", () => {
         ...(never[i] ? { approvalNeverLeft: true } : {}),
       })),
     );
+  // The fault line comes with the row's new word while the Retry still runs, and
+  // a running Retry hides `Drop it`: before this, its absence says nothing.
+  const retryOver = (name: string) =>
+    waitFor(() => expect(rowNamed(name).getByTestId(RETRY)).not.toHaveAttribute("aria-busy"));
 
   it.each([
     ["every write's approval never left", [true, true], true],
@@ -386,6 +390,7 @@ describe("what a Retry on the page leaves known of the approval", () => {
     expect(rowNamed("beside").getByTestId(DROP)).toBeInTheDocument();
     fireEvent.click(rowNamed(HALF_SIGNED.name).getByTestId(RETRY));
     await screen.findByText("That didn't sign.");
+    await retryOver(HALF_SIGNED.name);
     expect(rowNamed(HALF_SIGNED.name).queryAllByTestId(DROP)).toHaveLength(stands ? 1 : 0);
   });
 
@@ -402,6 +407,7 @@ describe("what a Retry on the page leaves known of the approval", () => {
     expect(await screen.findByTestId(DROP)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(RETRY));
     await screen.findByText("That didn't sign.");
+    await retryOver(HALF_SIGNED.name);
     expect(atSigning).toBeUndefined();
     expect(screen.queryByTestId(DROP)).toBeNull();
   });
@@ -416,7 +422,7 @@ describe("what a Retry on the page leaves known of the approval", () => {
     for (const name of [HALF_SIGNED.name, "unknown"]) {
       fireEvent.click(rowNamed(name).getByTestId(RETRY));
       await waitFor(() => expect(rowNamed(name).getByText("That didn't sign.")).toBeInTheDocument());
-      await settled();
+      await retryOver(name);
     }
     expect(rowNamed(HALF_SIGNED.name).getByTestId(DROP)).toBeInTheDocument();
     expect(rowNamed("unknown").queryByTestId(DROP)).toBeNull();
