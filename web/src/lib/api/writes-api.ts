@@ -13,6 +13,7 @@ import {
   PrepareStanceDocument,
   StagedWriteDocument,
   SubmitProposalsDocument,
+  WithdrawActsDocument,
   type RecordFamily,
   type StagedWriteState,
 } from "@/__generated__/graphql";
@@ -27,6 +28,8 @@ export type StagedWriteView = {
   family: RecordFamily;
   canonicalProposal: string;
   verifiedAct: string | null;
+  /** Set where the write is EXPIRED because its author withdrew it; only `fetchStagedWrite` asks. */
+  withdrawn?: true;
 };
 
 /**
@@ -206,7 +209,34 @@ export async function fetchStagedWrite(
     }),
   );
   if (fetched.kind !== "success") return fetched;
-  return success(fetched.value.stagedWrite === null ? null : toView(fetched.value.stagedWrite));
+  const write = fetched.value.stagedWrite;
+  if (write === null) return success(null);
+  const view = toView(write);
+  if (typeof write.withdrawnAt === "string") view.withdrawn = true;
+  return success(view);
+}
+
+/**
+ * Takes back `owner`'s own staged opinions, walk-backs and vouches while no
+ * approval of them was sent (api-spec.md `withdrawActs`): every named write, or
+ * none. A refusal names each write that stands in the way by its place in
+ * `ids`. Sent as `owner` or not at all.
+ */
+export async function withdrawActs(
+  client: ApolloClient,
+  ids: readonly string[],
+  owner: string,
+): Promise<Outcome<unknown>> {
+  return payloadOutcome(
+    () =>
+      client.mutate({
+        mutation: WithdrawActsDocument,
+        variables: { input: { stagedWriteIds: [...ids] } },
+        context: askedAs(owner),
+      }),
+    (data) => data.withdrawActs.userErrors,
+    (data) => data.withdrawActs.stagedWrites,
+  );
 }
 
 /** How many pages the set may take before the read gives up (50 apiece). */
