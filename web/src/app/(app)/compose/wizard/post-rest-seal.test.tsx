@@ -364,11 +364,11 @@ describe("the refusal a row keeps", () => {
     expect(signer.signAgain).not.toHaveBeenCalled();
   });
 
-  it("gives way to an approval with no word back (:61)", async () => {
+  it("yields the row's line to an approval with no word back (:61), and stays kept until its act is out", async () => {
     const id = await refusedRow([{ kind: "bug", place: 1 }]);
     open(id, (write) => (write === "w-post" ? done(write) : lost(write)));
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
-    await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [] }));
+    await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [{ kind: "bug", place: 1 }] }));
   });
 
   it("an approval whose outcome the server does not know has no word back either (:61)", async () => {
@@ -376,6 +376,14 @@ describe("the refusal a row keeps", () => {
     open(id, (write) => (write === "w-tag" ? refusedAs(write, "APPROVAL_OUTCOME_UNKNOWN") : done(write)));
     fireEvent.click(await screen.findByTestId("wizard-sign"));
     await waitFor(async () => expect(await kept()).toEqual({ id, state: "noWordBack", refusals: [] }));
+  });
+
+  it("stands where the same act is then answered for the whole act, its Retry still away", async () => {
+    const id = await refusedRow([{ kind: "bug", place: 1 }]);
+    const signer = open(id, (write) => (write === "w-tag" ? refusedAs(write, "INTERNAL") : done(write)));
+    fireEvent.click(await screen.findByTestId("wizard-try-again"));
+    await pressTaken(signer, 2);
+    expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] });
   });
 
   it("stands where a press read nothing", async () => {
