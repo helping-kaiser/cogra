@@ -41,7 +41,7 @@ import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askAgain, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
-import { replyRestRow } from "@/lib/compose/post-rest";
+import { pressMoment, replyRestRow } from "@/lib/compose/post-rest";
 import { addDidntSignRow } from "@/lib/didnt-sign/rows";
 import { reportFault } from "@/lib/report-fault";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
@@ -799,7 +799,7 @@ export function ReplyWizard({
   };
 
   const signAs = async (hold: AccountHold, hearing: PressHearing) => {
-    const pressedAt = Date.now();
+    const pressedAt = pressMoment();
     // As the opener or not at all: pressed with nobody signed in, the first read
     // below is not sent and nothing after it is reached. Sent as nobody, the
     // prepare's refusal would read as a fault on our side.

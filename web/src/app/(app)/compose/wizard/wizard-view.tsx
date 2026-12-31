@@ -44,7 +44,7 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { postRestRow } from "@/lib/compose/post-rest";
+import { postRestRow, pressMoment } from "@/lib/compose/post-rest";
 import { addDidntSignRow } from "@/lib/didnt-sign/rows";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
@@ -1006,7 +1006,7 @@ export function ComposeWizard({
    * `begun` is kept on the attempt this press has under way.
    */
   const signAs = async (press: OwnPress, unmoved: () => boolean, begun: Begun) => {
-    const pressedAt = Date.now();
+    const pressedAt = pressMoment();
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
     const graphIds = await press.run(() =>
@@ -1305,6 +1305,8 @@ export function ComposeWizard({
     // not the active one writes nothing here: its draft holds the signing.
     if (
       rest !== undefined ||
+      // The row stands already, its account having left as it was written.
+      landed.current ||
       elsewhere.waits ||
       part === null ||
       attempt === null ||
@@ -1337,12 +1339,16 @@ export function ComposeWizard({
     // own expiry (ComposeExpired.md:3), by its own write alone: the rest is the
     // row's. A copy that did not take leaves the draft where it is.
     try {
-      await seals.seal({ ...state, attempt: null }, { node: attempt.node, writes: attempt.writes.slice(0, 1) });
-      if (own.mine()) await drafts.clear(account);
+      // Both reach the draft of whoever is signed in, so each asks first.
+      if (own.mine()) {
+        await seals.seal({ ...state, attempt: null }, { node: attempt.node, writes: attempt.writes.slice(0, 1) });
+        if (own.mine()) await drafts.clear(account);
+      }
     } catch (cause) {
       reportFault("post: putting a part-landed draft aside", cause);
     }
     if (own.mine()) router.push(exitHref);
+    else closing.current = false;
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,

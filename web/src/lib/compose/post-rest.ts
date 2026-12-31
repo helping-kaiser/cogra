@@ -41,6 +41,9 @@ type Left = {
   readonly unheard: boolean;
 };
 
+/** The moment of a press, for the row it may leave: asked at the press, never in a render. */
+export const pressMoment = (): number => Date.now();
+
 /** What the did-not-land card quotes of a post with no title (ComposeExpired.md:27). */
 const CARD_WORDS_MAX = 60;
 

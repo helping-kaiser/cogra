@@ -224,8 +224,8 @@ describe("Close, the post itself out", () => {
     });
     expect(row!.pressedAt).toBeGreaterThanOrEqual(before);
     // The whole press's expectation, so the Retry is checked as the press was.
-    const { expectation } = row!.retry as { expectation: { writes: unknown[] } };
-    expect(expectation.writes).toHaveLength(4);
+    const { retry } = row!;
+    expect(retry.kind === "staged" ? retry.expectation.writes : []).toHaveLength(4);
     expect(postRestHref(row!)).toContain(row!.id);
     expect(readPostRest(row!)).toMatchObject({
       node: "post-1",
