@@ -16,7 +16,7 @@ import { wordsName } from "@/lib/compose/edit-batch";
 import { restored, storedOf, type StoredState } from "@/lib/compose/draft-store";
 import type { ReplyState } from "@/lib/compose/reply-wizard";
 import { faultReading } from "@/lib/compose/same-signing";
-import { batchOf, sealFaultOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
+import { batchOf, outcomeUnknown, sealFaultOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
 import { effectiveCover, isVideoPost, type WizardState } from "@/lib/compose/wizard";
 import {
   listDidntSignRows,
@@ -86,7 +86,7 @@ export function refusalsOf(
   const read = faultReading(results);
   return results.flatMap((result, place) => {
     if (result.kind !== "refused" || !read.includes(result)) return [];
-    if (result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN")) return [];
+    if (outcomeUnknown(result)) return [];
     const refusal = refusalOf(sealFaultOf(result.errors, references));
     return refusal === null ? [] : [{ ...refusal, place }];
   });
@@ -95,17 +95,23 @@ export function refusalsOf(
 const sameRefusal = (a: RestRefusal, b: RestRefusal) =>
   a.kind === "row" ? b.kind === "row" && a.targetId === b.targetId : b.kind === "bug";
 
-/** What a seal closed on `fault` leaves its row: the refusal it showed, then the press's others. */
+/**
+ * What a seal closed on `fault` leaves its row: the refusal it showed, then the
+ * press's others. A notice no refusal of the press accounts for was an
+ * approval's with no word back (`unheard`), and is none to keep.
+ */
 function refusalsAtClose(
   fault: SealFault | null,
   refusals: readonly RestRefusal[],
   state: WizardState,
+  unheard: boolean,
 ): readonly RestRefusal[] {
   const shown = refusalOf(fault);
   if (shown === null) return [];
   const named =
     refusals.find((refusal) => sameRefusal(refusal, shown)) ??
-    (shown.kind === "row" ? deadCitation(state, shown.targetId) : shown);
+    (shown.kind === "row" ? deadCitation(state, shown.targetId) : unheard ? null : shown);
+  if (named === null) return refusals;
   return [named, ...refusals.filter((refusal) => refusal !== named)];
 }
 
@@ -180,7 +186,7 @@ export async function postRestRow({
   const title = state.title.trim();
   const titled = title !== "";
   const name = titled ? title : (wordsName(state.mode === "words" ? state.words : state.description) ?? "The post");
-  const left = refusalsAtClose(fault, refusals, state);
+  const left = refusalsAtClose(fault, refusals, state, unheard);
   const kept: Kept = {
     node: state.attempt.node,
     landed,

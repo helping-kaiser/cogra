@@ -110,8 +110,16 @@ export function sealFaultOfPost(results: readonly WriteResult[], references: rea
 }
 
 /**
+ * The server's own word that an approval left and that it does not know what
+ * became of it: no refusal, whatever the seal reads it as.
+ */
+export const outcomeUnknown = (result: WriteResult) =>
+  result.kind === "refused" && result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN");
+
+/**
  * Whether an approval of what did not land left with no word back
- * (DidntSign.md:61), as the fault the press ended on reads it.
+ * (DidntSign.md:61): the server does not know its outcome, which the row's own
+ * Retry ranks first too (`didnt-sign/retry.ts`), or the press ended with no answer.
  *
  * `before` is what the last press OF THE SAME BATCH was read to be. An act out
  * by then has no approval left to send, so `failed` on it is its READ that got
@@ -127,6 +135,7 @@ export function restUnheard(
     const out = [true, ...before.landed.tags, ...before.landed.references];
     if (results.some((result, place) => result.kind === "failed" && out[place] === true)) return before.unheard;
   }
+  if (results.some(outcomeUnknown)) return true;
   return (
     sealFaultOfResults(results, []).kind === "offline" &&
     results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true)
