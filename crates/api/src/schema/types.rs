@@ -848,7 +848,8 @@ pub enum StagedWriteState {
     Landed,
     /// Garbage-collected without landing: its approval never reached the
     /// host, the host refused it, or a dependency it declares can never
-    /// land — nothing existed on the graph.
+    /// land — nothing existed on the graph. A write its author withdrew
+    /// reads so too, with `withdrawnAt` set.
     Expired,
 }
 

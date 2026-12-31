@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, state, carried,\n                  (family IN ('opinion', 'affinity') AND middle IS NULL\n                   AND octet_length(payload) = 0) AS \"stance!\",\n                  (approval_sends_open > 0\n                   OR approved_at IS NOT NULL\n                   OR held_approval_signature IS NOT NULL\n                   OR sent_approval_signature IS NOT NULL) AS \"left!\"\n           FROM staged_writes\n           WHERE id = ANY($1) AND actor_id = $2 AND payload IS NOT NULL\n           ORDER BY id\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "carried",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "stance!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "left!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "7415afb052a203f048214d530b2ede0f926f7b8fa56c6e53ad7eddea8166b3f4"
+}

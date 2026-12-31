@@ -4585,7 +4585,7 @@ impl Mutation {
             return refused(vec![refusal]);
         }
         let pool = ctx.data::<PgPool>()?;
-        match staged::withdraw(pool, v.user_id, &ids).await {
+        match relay::withdraw(pool, v.user_id, &ids).await {
             Ok(Withdrawal::Withdrawn(writes)) => Ok(WithdrawActsPayload {
                 staged_writes: Some(writes.into_iter().map(StagedWriteType).collect()),
                 user_errors: vec![],
