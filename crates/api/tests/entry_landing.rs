@@ -2136,8 +2136,8 @@ impl CarryGate {
     }
 
     /// Returns once a carry waits at the gate.
-    async fn reached(&mut self) {
-        wait_for_waiter(&mut self.0, "advisory").await;
+    async fn reached(&self, pool: &PgPool) {
+        wait_for_waiter(pool, "advisory").await;
     }
 
     async fn open(self) {
@@ -2146,7 +2146,10 @@ impl CarryGate {
 }
 
 /// Returns once some backend of this database waits on a lock of `kind`.
-async fn wait_for_waiter(conn: &mut sqlx::PgConnection, kind: &str) {
+/// It reads through the pool, never in an open transaction: there Postgres
+/// keeps the first reading of `pg_stat_activity` to the transaction's end,
+/// and a backend connected since would never show.
+async fn wait_for_waiter(pool: &PgPool, kind: &str) {
     for _ in 0..400 {
         let waiting: bool = sqlx::query_scalar(
             "SELECT EXISTS (
@@ -2156,7 +2159,7 @@ async fn wait_for_waiter(conn: &mut sqlx::PgConnection, kind: &str) {
                    AND l.locktype = $1 AND NOT l.granted)",
         )
         .bind(kind)
-        .fetch_one(&mut *conn)
+        .fetch_one(pool)
         .await
         .expect("reads the locks");
         if waiting {
@@ -2251,9 +2254,9 @@ async fn prepare_payload(rig: &Rig, account: Uuid, mutation: &str, input: &Value
 /// write it answers, left no live write uncarried, and used up the
 /// account's one act of the family.
 async fn carry_against(rig: &Rig, account: Uuid, mutation: &str, input: Value, rival: Rival<'_>) {
-    let mut gate = CarryGate::shut(&rig.pool).await;
+    let gate = CarryGate::shut(&rig.pool).await;
     let (payload, ()) = tokio::join!(prepare_payload(rig, account, mutation, &input), async {
-        gate.reached().await;
+        gate.reached(&rig.pool).await;
         rival.act(rig, account).await;
         gate.open().await;
     });
@@ -2457,7 +2460,7 @@ async fn carried_topics_are_named_in_one_order(pool: PgPool) {
         .await
         .expect("the first name");
     let (carried, ()) = tokio::join!(carry(&rig, noa.account, PREPARE_POST, input), async {
-        wait_for_waiter(&mut other, "transactionid").await;
+        wait_for_waiter(&rig.pool, "transactionid").await;
         postgres_store::hashtag::upsert(&mut other, "walks")
             .await
             .expect("the second name is free");
