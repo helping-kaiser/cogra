@@ -111,7 +111,7 @@ function boardRows(now: number): NewDidntSignRow[] {
   return [
     { kind: "keptBatch", name: "4 kept picks", mark: { kind: "keptBatch" }, pressedAt: now - 3 * 60 * MINUTE, retry: staged(["k-1"]) },
     { kind: "profileChange", name: "Sol Ortega", mark: { kind: "person", handle: "sol", avatarUrl: null }, pressedAt: now - 35 * MINUTE, retry: staged(["w-5"]) },
-    { kind: "opinion", name: "Ada Lindqvist", mark: { kind: "person", handle: "ada", avatarUrl: null }, pressedAt: now - 12 * MINUTE, retry: staged(["w-4"]) },
+    { kind: "opinion", name: "Ada Lindqvist", mark: { kind: "person", handle: "ada", avatarUrl: null }, pressedAt: now - 12 * MINUTE, retry: staged(["w-4"]), approvalNeverLeft: true },
     { kind: "edit", name: "Tide pools after the storm", mark: { kind: "cover", url: null }, pressedAt: now - 5 * MINUTE, retry: staged(["w-3"]) },
     { kind: "comment", name: "I have a print from 2019 that almost catches it.", mark: { kind: "comment" }, pressedAt: now - 2 * MINUTE, retry: staged(["w-2"]) },
     { kind: "post", name: "Salt maps of the coast road", mark: { kind: "cover", url: "post-photo.jpg" }, pressedAt: now, retry: staged(["w-1"]) },

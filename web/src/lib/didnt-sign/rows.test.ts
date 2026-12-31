@@ -17,6 +17,7 @@ import {
   listDidntSignRows,
   markDidntSignInFlight,
   reloadDidntSignForTests,
+  removeDidntSignRow,
   resetDidntSignForTests,
   resolveDidntSignInFlight,
   sweepDidntSignRows,
@@ -127,6 +128,34 @@ describe("a Didn't sign row", () => {
   });
 });
 
+describe("what a row keeps of its approval (DidntSign.md:83)", () => {
+  const known = async () => (await listDidntSignRows(A))[0]!.approvalNeverLeft;
+
+  it("the signer's word that it never left, through a reload and a lock, until something says otherwise", async () => {
+    const id = await addDidntSignRow(A, row({ approvalNeverLeft: true }));
+    reloadDidntSignForTests();
+    expect(await known()).toBe(true);
+    const custody = await readDraftCustody(idb, A);
+    await removeDraftCustody(idb, A);
+    await restoreDraftCustody(idb, A, custody);
+    expect(await known()).toBe(true);
+    // A new cause alone leaves it.
+    await updateDidntSignRow(A, id, { state: "failedAgain" });
+    expect(await known()).toBe(true);
+    await updateDidntSignRow(A, id, { approvalNeverLeft: false });
+    expect(await known()).toBeUndefined();
+    await updateDidntSignRow(A, id, { approvalNeverLeft: true });
+    expect(await known()).toBe(true);
+  });
+
+  it("said of the writes it was said of: new ones on the row, and nothing is known", async () => {
+    const id = await addDidntSignRow(A, row({ approvalNeverLeft: true }));
+    expect(await known()).toBe(true);
+    await updateDidntSignRow(A, id, { retry: { kind: "staged", writeIds: ["w-new"], expectation: EXPECTATION } });
+    expect(await known()).toBeUndefined();
+  });
+});
+
 describe("custody: the rows are the draft's tier", () => {
   it("are read, removed and restored by the device lock's custody calls (DidntSign.md:67)", async () => {
     await addDidntSignRow(A, row({ name: "kept" }));
@@ -200,6 +229,18 @@ describe("the sweep on feed open (DidntSign.md:31; seam 650 point 3)", () => {
     };
     await sweepDidntSignRows(A, fate, T0);
     expect(await listDidntSignRows(A)).toHaveLength(1);
+  });
+
+  // DidntSign.md:87: a dropped row "turns into no did-not-land card".
+  it("raises no card for a row dropped while it was reading, and does for the one beside it", async () => {
+    const id = await addDidntSignRow(A, row({ name: "dropped" }));
+    await addDidntSignRow(A, row({ name: "expired" }));
+    const fate = async (): Promise<WriteFate> => {
+      await removeDidntSignRow(A, id);
+      return "expired";
+    };
+    expect((await sweepDidntSignRows(A, fate, T0)).map((card) => card.name)).toEqual(["expired"]);
+    expect(await listDidntSignRows(A)).toEqual([]);
   });
 
   it("decides by every write: taken only when all are, expired when any is", () => {
