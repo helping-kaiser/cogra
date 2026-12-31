@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ApplicationView } from "@/lib/api/invites-api";
 import type { StagedWriteView } from "@/lib/api/writes-api";
-import type { DidntSignRow } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, type DidntSignRow } from "@/lib/didnt-sign/rows";
 import { createApprovalStanceData } from "@/lib/invites/approval-stance-data";
 import type { AuthGuard } from "@/lib/session/guard";
 import { expectation, severance, stanceRecord, type Expectation } from "@/lib/signing/intent";
@@ -180,6 +180,30 @@ describe("an opinion's and a walk-back's signing, told as it goes", () => {
       ["signAgain", ["w-1"]],
       ["answered", [["w-1", "failed"]]],
     ]);
+  });
+});
+
+describe("F4: writes asked again from a surface", () => {
+  it("no row of theirs still says no approval left when the signer is asked", async () => {
+    host();
+    await addDidntSignRow("acct-a", {
+      kind: "opinion",
+      name: "Salt maps",
+      mark: { kind: "cover", url: null },
+      pressedAt: 0,
+      retry: { kind: "staged", writeIds: ["w-1"], expectation: PICKED },
+      approvalNeverLeft: true,
+    });
+    const { data, signer } = watched([lost]);
+    await data.commit(POST, PICK);
+    let stored: DidntSignRow[] = [];
+    signer.signAgain = async (ids) => {
+      stored = await listDidntSignRows("acct-a");
+      return ids.map(lost);
+    };
+    await data.commit(POST, PICK);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].approvalNeverLeft).toBeUndefined();
   });
 });
 

@@ -24,6 +24,10 @@ import {
 import {
   addDidntSignRow,
   listDidntSignRows,
+  markDidntSignInFlight,
+  reloadDidntSignForTests,
+  resolveDidntSignInFlight,
+  sweepDidntSignRows,
   type DidntSignKind,
   type DidntSignRow,
   type NewDidntSignRow,
@@ -36,9 +40,11 @@ import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import { fakeWriteSigner } from "@/test/registration";
 
+import { landKeptBatch } from "./kept-batch";
 import type { StancePair } from "./model";
+import { spentFromRow } from "./stance-attempts";
 import type { StanceActProgress, StanceBundle, StanceCommit, StanceCommitOptions, StanceTarget } from "./stance-data";
-import type { StanceRowAct } from "./stance-row";
+import { pressStanceAct, type StanceRowAct } from "./stance-row";
 import { stanceFeeder, stanceKindHooks, type StanceFeederDeps } from "./stance-row-sync";
 import { createStubStanceData } from "./stub-stance-data";
 
@@ -372,5 +378,140 @@ describe("the row on the page", () => {
         { state: "failedAgain", retry: { kind: "staged", writeIds: ["w-new"], payload: payloadOf(picked()) } },
       ]),
     );
+  });
+
+  it("F1: a row's Retry lands: the account's other rows of the same act leave, another pick's stays", async () => {
+    const other: StanceRowAct = { act: "pick", pick: { pDirected: -0.2, pInterest: 0.3 }, asked: "none" };
+    await addDidntSignRow("u1", { ...staged(other, "w-other-pick"), pressedAt: Date.now() - 2_000 });
+    await addDidntSignRow("u1", {
+      ...staged(picked(), "w-older"),
+      pressedAt: Date.now() - 1_000,
+    });
+    await page(staged(picked(), "w-newest"), done);
+    const [button] = await screen.findAllByTestId("didntSign.unsigned.retry");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    await waitFor(async () =>
+      expect(await listDidntSignRows("u1")).toMatchObject([{ retry: { writeIds: ["w-other-pick"] } }]),
+    );
+  });
+
+  it("F1: while the same act signs from its closed pad, the row's Retry signs nothing beside it", async () => {
+    const { signAgain } = await page(staged(picked(), "w-older"), done);
+    const signing = pressStanceAct("u1", {
+      kind: "opinion",
+      subject: { name: "Salt maps", mark: { kind: "cover", url: null } },
+      kept: { target: POST, label: "this post", node: null, act: picked() },
+    });
+    await pressRetry();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(signAgain).not.toHaveBeenCalled();
+    expect(await listDidntSignRows("u1")).toHaveLength(1);
+    signing.drop();
+    await pressRetry();
+    await waitFor(() => expect(signAgain).toHaveBeenCalledTimes(1));
+  });
+
+  it("F4: the fact that no approval left is gone before the Retry signs, whatever the Retry comes to", async () => {
+    let stored: Promise<DidntSignRow[]> | null = null;
+    await page({ ...staged(picked(), "w-flagged"), approvalNeverLeft: true }, (id) => {
+      stored ??= listDidntSignRows("u1");
+      return done(id);
+    });
+    expect((await listDidntSignRows("u1"))[0].approvalNeverLeft).toBe(true);
+    await pressRetry();
+    await waitFor(() => expect(stored).not.toBeNull());
+    expect((await stored!)[0].approvalNeverLeft).toBeUndefined();
+  });
+});
+
+describe("F5: a Retry is never dead", () => {
+  it("an unstaged walk-back does not claim an open opinion toward the same target: it signs its own", async () => {
+    const { sever } = feederWith();
+    const { answer } = await retry(unstaged(WALK_BACK), [write("w-opinion", "AWAITING_PRE_SIGN", PICK)]);
+    expect(answer).toBe("taken");
+    expect(sever).toHaveBeenCalledTimes(1);
+  });
+
+  it("an unstaged walk-back still finds its own batch beside another open opinion", async () => {
+    const { sever } = feederWith();
+    const { signAgain } = await retry(unstaged(WALK_BACK), [
+      write("w-opinion", "AWAITING_PRE_SIGN", PICK),
+      write("w-own", "AWAITING_PRE_SIGN", { pDirected: -0.4, pInterest: -0.2 }),
+    ]);
+    expect(signAgain).toHaveBeenCalledWith(["w-own"], WALKED);
+    expect(sever).not.toHaveBeenCalled();
+  });
+
+  it("two open writes of the same pick are two signings: one is asked, never both and never none", async () => {
+    const { commit } = feederWith();
+    const { answer, signAgain } = await retry(unstaged(picked()), [
+      write("w-newer", "AWAITING_PRE_SIGN"),
+      write("w-older", "AWAITING_PRE_SIGN"),
+    ]);
+    expect(answer).toBe("taken");
+    expect(signAgain).toHaveBeenCalledTimes(1);
+    expect(signAgain).toHaveBeenCalledWith(["w-newer"], PICKED);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it.each(["RATE_LIMITED", "INTERNAL", "UNAUTHENTICATED"] as const)(
+    "a vouch refused for %s keeps its Retry: only an unusable application takes it away",
+    async (code) => {
+      await addDidntSignRow("u1", { ...unstaged(VOUCH), state: "failed" });
+      const [row] = await listDidntSignRows("u1");
+      feederWith(TAKEN, { approve: async () => refusedWith(code) });
+      expect((await retry(row)).answer).toBe("failedAgain");
+      expect((await listDidntSignRows("u1"))[0].retry.kind).toBe("unstaged");
+    },
+  );
+});
+
+describe("an act that leaves or arrives outside the page", () => {
+  const hooks = () => {
+    const kinds = stanceKindHooks({ activeAccount: () => "u1", data: createStubStanceData() });
+    for (const kind of ["opinion", "walkBack", "vouch"] as const) registerDidntSignKind(kind, kinds);
+  };
+  const at = (kept: StanceRowAct, retryOf: NewDidntSignRow["retry"]): NewDidntSignRow => ({
+    kind: kindOf(kept),
+    name: "Salt maps",
+    mark: { kind: "cover", url: null },
+    pressedAt: Date.now(),
+    retry: retryOf,
+  });
+  const none = (kept: StanceRowAct) => at(kept, { kind: "unstaged", payload: payloadOf(kept) });
+
+  it("F3: the feed's sweep finds a row taken: its writes are spent and the act's other rows leave", async () => {
+    hooks();
+    await addDidntSignRow(
+      "u1",
+      at(picked(), { kind: "staged", writeIds: ["w-swept"], expectation: PICKED, payload: payloadOf(picked()) }),
+    );
+    await addDidntSignRow("u1", none(picked()));
+    await sweepDidntSignRows("u1", async () => "taken");
+    expect(await listDidntSignRows("u1")).toEqual([]);
+    expect(spentFromRow({ node: NODE, writes: ["w-swept"], intent: "" })).toBe(true);
+  });
+
+  it("F1: an act the last load left signing becomes a row beside its older one: one stands, the staged one", async () => {
+    hooks();
+    await addDidntSignRow(
+      "u1",
+      at(picked(), { kind: "staged", writeIds: ["w-stood"], expectation: PICKED, payload: payloadOf(picked()) }),
+    );
+    await markDidntSignInFlight("u1", none(picked()));
+    reloadDidntSignForTests();
+    await resolveDidntSignInFlight("u1", async () => "open");
+    expect(await listDidntSignRows("u1")).toMatchObject([{ retry: { kind: "staged", writeIds: ["w-stood"] } }]);
+  });
+
+  it("F1: the kept batch signs the same pick: the pick's row leaves, another pick's stays", async () => {
+    await addDidntSignRow("u1", none(picked()));
+    await addDidntSignRow("u1", none({ act: "pick", pick: { pDirected: 0.9, pInterest: 0.1 }, asked: "none" }));
+    await landKeptBatch("u1", [{ target: POST, pick: PICK }]);
+    expect(await listDidntSignRows("u1")).toMatchObject([
+      { retry: { payload: { data: { act: { pick: { pDirected: 0.9 } } } } } },
+    ]);
   });
 });

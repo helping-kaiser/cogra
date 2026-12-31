@@ -148,6 +148,8 @@ export type StanceCommit = {
    * PadFailed.md:57, "NEVER a second pick is signed").
    */
   readonly landed?: readonly KeptEntry[];
+  /** The earlier attempt was found with an approval the server holds no word on: not known to be taken. */
+  readonly unconfirmed?: true;
 };
 
 /**

@@ -8,13 +8,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome, UserError } from "@/lib/api/outcome";
 import { expiredCardsOf } from "@/lib/didnt-sign/expired-cards";
-import { addDidntSignRow, listDidntSignRows, type DidntSignRow } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, type DidntSignRow, type WriteFate } from "@/lib/didnt-sign/rows";
 import { createTokenStore } from "@/lib/session/token-store";
 import { expectation, stanceRecord } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
+import type { StancePair } from "@/lib/stance/model";
+import { spentFromRow } from "@/lib/stance/stance-attempts";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import type { StanceActProgress, StanceCommit, StanceCommitOptions, StanceTargetRef } from "@/lib/stance/stance-data";
-import { registerStanceFateReader, stanceRowsSettledForTests, type StanceSubject } from "@/lib/stance/stance-row";
+import {
+  registerStanceFateReader,
+  stanceRowsSettledForTests,
+  type StanceRowAct,
+  type StanceSubject,
+} from "@/lib/stance/stance-row";
+import { stanceKindHooks } from "@/lib/stance/stance-row-sync";
 import { createStubStanceData, type StubStanceOptions } from "@/lib/stance/stub-stance-data";
 import { renderWithProviders } from "@/test/providers";
 
@@ -103,7 +111,7 @@ function mount({
     });
     await act(async () => stanceRowsSettledForTests());
   };
-  return { store, answer, view };
+  return { store, answer, view, pressed: () => answers.length };
 }
 
 const click = async (testId: string) => {
@@ -148,10 +156,39 @@ async function rowsOf(account: string, count: number): Promise<DidntSignRow[]> {
 
 const line = () => screen.queryByTestId(`${PREFIX}-row-line`);
 
+/** What the server says of every write a closed act asks after: still waiting, unless a test says otherwise. */
+let fate: WriteFate = "open";
+
 beforeEach(() => {
   window.localStorage.clear();
   writeStanceTaught();
+  fate = "open";
+  registerStanceFateReader(async () => fate);
 });
+
+const ROW = { name: POST_SUBJECT.name, mark: POST_SUBJECT.mark, pressedAt: 1 };
+const DEFAULT_PICK = { pDirected: 0.1, pInterest: 0.1 };
+const OTHER_PICK = { pDirected: 0.3, pInterest: 0.1 };
+const payloadOf = (kept: StanceRowAct, target: StanceTargetRef = POST) => ({
+  feeder: "stance",
+  version: 1,
+  data: { target: { id: target.id, kind: target.kind }, label: target.label, node: NODE, act: kept },
+});
+const pickOf = (pick: StancePair): StanceRowAct => ({ act: "pick", pick, asked: "none" });
+const unstagedRow = (kept: StanceRowAct, kind: "opinion" | "walkBack" | "vouch" = "opinion") => ({
+  ...ROW,
+  kind,
+  retry: { kind: "unstaged" as const, payload: payloadOf(kept) },
+});
+const stagedRow = (kept: StanceRowAct, id: string, kind: "opinion" | "walkBack" | "vouch" = "opinion") => ({
+  ...ROW,
+  kind,
+  retry: { kind: "staged" as const, writeIds: [id], expectation: EXPECTED, payload: payloadOf(kept) },
+});
+const settledRows = async (account = "u1") => {
+  await act(async () => stanceRowsSettledForTests());
+  return listDidntSignRows(account);
+};
 
 describe("an opinion whose pad was closed while it signed", () => {
   it("that did not go through stands as an Opinion row with the target's name and mark, and no line under the face", async () => {
@@ -458,5 +495,216 @@ describe("a standing row whose own signing lands from the pad", () => {
     await answer({ outcome: TAKEN, results: [{ kind: "done", id: "w-1", state: "RELAYING" }] });
     const [left] = await rowsOf("u1", 1);
     expect(left.retry).toMatchObject({ writeIds: ["w-9"] });
+  });
+});
+
+describe("F1: one act is one row (SigningAfterClose.md:27; DidntSign.md:33)", () => {
+  it("the pad's Set lands: every older row of the same pick leaves, staged or not; another pick's and another account's stay", async () => {
+    await addDidntSignRow("u1", unstagedRow(pickOf(DEFAULT_PICK)));
+    await addDidntSignRow("u1", stagedRow(pickOf(DEFAULT_PICK), "w-before-reload"));
+    await addDidntSignRow("u1", unstagedRow(pickOf(OTHER_PICK)));
+    await addDidntSignRow("u2", unstagedRow(pickOf(DEFAULT_PICK)));
+    const { answer } = mount();
+    await pressSet();
+    await answer({ outcome: TAKEN, results: [{ kind: "done", id: "w-1", state: "RELAYING" }] });
+    const left = await settledRows();
+    expect(left).toHaveLength(1);
+    expect(left[0].retry).toMatchObject({ payload: { data: { act: { pick: OTHER_PICK } } } });
+    expect(await listDidntSignRows("u2")).toHaveLength(1);
+  });
+
+  it("a walk-back lands: an older walk-back's row leaves whatever it netted, an opinion's stays", async () => {
+    await addDidntSignRow(
+      "u1",
+      unstagedRow({ act: "walkBack", rawSum: { pDirected: 0.9, pInterest: 0.2 }, cost: 2 }, "walkBack"),
+    );
+    await addDidntSignRow("u1", unstagedRow(pickOf(OTHER_PICK)));
+    const { answer } = mount({ options: STANDING });
+    await pressWalkBack();
+    await answer({ outcome: TAKEN });
+    expect(await settledRows()).toMatchObject([{ kind: "opinion" }]);
+  });
+
+  it("a hold lands: the row of the same pick leaves", async () => {
+    await addDidntSignRow("u1", unstagedRow(pickOf(DEFAULT_PICK)));
+    const { answer } = mount();
+    const anchor = await screen.findByTestId(PREFIX);
+    fireEvent.pointerDown(anchor, { pointerId: 1, clientX: 0, clientY: 0 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, LONG_PRESS_MS + 50));
+    });
+    await act(async () => {
+      fireEvent.pointerUp(anchor, { pointerId: 1 });
+      fireEvent.click(anchor);
+    });
+    await answer({ outcome: TAKEN });
+    expect(await settledRows()).toEqual([]);
+  });
+
+  it("an earlier pick lands in this one's place: its rows leave, and the pick that was not signed keeps its own", async () => {
+    await addDidntSignRow("u1", unstagedRow(pickOf(DEFAULT_PICK)));
+    await addDidntSignRow("u1", unstagedRow(pickOf(OTHER_PICK)));
+    const { answer } = mount();
+    await pressSet();
+    await answer({
+      outcome: { kind: "success", value: { records: 1, landed: [{ target: POST, pick: OTHER_PICK }] } },
+    });
+    const left = await settledRows();
+    expect(left).toHaveLength(1);
+    expect(left[0].retry).toMatchObject({ payload: { data: { act: { pick: DEFAULT_PICK } } } });
+  });
+
+  it("an earlier pick whose approval got no word back keeps its row: nothing says it was taken", async () => {
+    await addDidntSignRow("u1", stagedRow(pickOf(OTHER_PICK), "w-unconfirmed"));
+    const { answer } = mount();
+    await pressSet();
+    await answer({
+      outcome: {
+        kind: "success",
+        value: { records: 1, landed: [{ target: POST, pick: OTHER_PICK }], unconfirmed: true },
+      },
+    });
+    expect(await settledRows()).toHaveLength(1);
+  });
+
+  it("two presses of the same act that staged nothing leave one row", async () => {
+    const { answer } = mount({ writes: null });
+    await pressSetAndClose();
+    await answer({ outcome: LOST });
+    await pressSetAndClose();
+    await answer({ outcome: LOST });
+    expect(await settledRows()).toHaveLength(1);
+  });
+
+  it("the row that knows more stays: an older staged one over a new one with nothing staged", async () => {
+    await addDidntSignRow("u1", stagedRow(pickOf(DEFAULT_PICK), "w-older"));
+    await addDidntSignRow("u1", unstagedRow(pickOf(OTHER_PICK)));
+    const { answer } = mount({ writes: null });
+    await pressSetAndClose();
+    await answer({ outcome: LOST });
+    const left = await settledRows();
+    expect(left).toHaveLength(2);
+    expect(left.filter((row) => row.retry.kind === "staged")).toMatchObject([{ retry: { writeIds: ["w-older"] } }]);
+  });
+
+  it("while the row's own Retry signs the act, the pad's Set of it signs nothing beside it", async () => {
+    const id = await addDidntSignRow("u1", unstagedRow(pickOf(DEFAULT_PICK)));
+    const [row] = await listDidntSignRows("u1");
+    expect(row.id).toBe(id);
+    const hooks = stanceKindHooks({ activeAccount: () => "u1", data: createStubStanceData() });
+    const release = hooks.signing?.(row, "u1");
+    const { pressed } = mount();
+    await pressSet();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(pressed()).toBe(0);
+    release?.();
+    await click(`${PREFIX}-set`);
+    await waitFor(() => expect(pressed()).toBe(1));
+  });
+});
+
+describe("F3: writes the server says were taken are never asked for the reader's next act", () => {
+  it("a closed act without an answer, found taken: its writes are spent, and its older rows leave", async () => {
+    await addDidntSignRow("u1", unstagedRow(pickOf(DEFAULT_PICK)));
+    fate = "taken";
+    const { answer } = mount({ writes: ["w-found-taken"] });
+    await pressSetAndClose();
+    await answer({ outcome: LOST, results: [failedWrite("w-found-taken")] });
+    expect(await settledRows()).toEqual([]);
+    expect(spentFromRow({ node: NODE, writes: ["w-found-taken"], intent: "" })).toBe(true);
+  });
+
+  it("the same where the failure was said on the pad and the pad closed after", async () => {
+    fate = "taken";
+    const { answer } = mount({ writes: ["w-taken-late"] });
+    await pressSet();
+    await answer({ outcome: LOST, results: [failedWrite("w-taken-late")] });
+    await click(`${PREFIX}-cancel`);
+    expect(await settledRows()).toEqual([]);
+    expect(spentFromRow({ node: NODE, writes: ["w-taken-late"], intent: "" })).toBe(true);
+  });
+});
+
+describe("F4: the fact is never stored from an answer older than the row", () => {
+  it("a vouch's failed pad closed late keeps no fact the server cannot confirm", async () => {
+    fate = "unknown";
+    const { answer } = mount({
+      writes: ["v-late"],
+      target: APPLICANT,
+      subject: APPLICANT_SUBJECT,
+      vouches: true,
+      variant: { help: [], note: "note", onTaken: () => {} },
+    });
+    await pressSet();
+    await answer({ outcome: LOST, results: [failedWrite("v-late", true)] });
+    await click(`${PREFIX}-cancel`);
+    const [row] = await rowsOf("u1", 1);
+    expect(row).toMatchObject({ kind: "vouch", state: "failed" });
+    expect(row.approvalNeverLeft).toBeUndefined();
+  });
+});
+
+describe("F2: an approval that may have left reads so (PadFailed.md:63; DidntSign.md:61)", () => {
+  it("closed before its answer, offline: no word back", async () => {
+    fate = "unknown";
+    const { answer } = mount();
+    await pressSetAndClose();
+    await answer({ outcome: LOST, results: [failedWrite("w-1")] });
+    expect(await rowsOf("u1", 1)).toMatchObject([{ state: "noWordBack" }]);
+  });
+
+  it("closed after its failure was said on the pad, offline: the same row", async () => {
+    fate = "unknown";
+    const { answer } = mount();
+    await pressSet();
+    await answer({ outcome: LOST, results: [failedWrite("w-1")] });
+    await click(`${PREFIX}-cancel`);
+    expect(await rowsOf("u1", 1)).toMatchObject([{ kind: "opinion", state: "noWordBack" }]);
+  });
+
+  it("an approval that never left stays a plain failure, offline too", async () => {
+    fate = "unknown";
+    const { answer } = mount();
+    await pressSetAndClose();
+    await answer({ outcome: LOST, results: [failedWrite("w-1", true)] });
+    expect(await rowsOf("u1", 1)).toMatchObject([{ state: "failed", approvalNeverLeft: true }]);
+  });
+
+  const lostApproval = () =>
+    mount({
+      writes: null,
+      target: APPLICANT,
+      subject: APPLICANT_SUBJECT,
+      vouches: true,
+      variant: { help: [], note: "note", onTaken: () => {} },
+    });
+
+  it("a vouch whose approval request got no answer leaves its row when its pad is closed", async () => {
+    const { answer } = lostApproval();
+    await pressSet();
+    await answer({ outcome: LOST });
+    await click(`${PREFIX}-cancel`);
+    expect(await rowsOf("u1", 1)).toMatchObject([
+      {
+        kind: "vouch",
+        state: "failed",
+        retry: { kind: "unstaged", payload: { data: { node: NODE, act: { act: "vouch", applicationId: "app-1" } } } },
+      },
+    ]);
+  });
+
+  it("a vouch whose approval was refused leaves none when its pad is closed", async () => {
+    const { answer } = lostApproval();
+    await pressSet();
+    await answer({ outcome: refusedWith("RATE_LIMITED") });
+    await click(`${PREFIX}-cancel`);
+    expect(await settledRows()).toEqual([]);
+  });
+
+  it("F5b: one closed while it signed and refused for a passing reason stands with its Retry", async () => {
+    const { answer } = lostApproval();
+    await pressSetAndClose();
+    await answer({ outcome: refusedWith("RATE_LIMITED") });
+    expect(await rowsOf("u1", 1)).toMatchObject([{ kind: "vouch", retry: { kind: "unstaged" } }]);
   });
 });
