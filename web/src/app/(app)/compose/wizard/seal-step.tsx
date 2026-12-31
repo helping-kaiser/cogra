@@ -83,6 +83,8 @@ const WRITE_RULE_FACT =
 export const DISCARD_POST_TITLE = "Discard this post?";
 export const DISCARD_POST_BODY =
   "The draft goes, with its pictures, tags and citations. Nothing was signed, so nothing else changes.";
+/** The same ask while a tag or a citation of the post is out: nothing is said of what was signed (SealDiscardConfirm.md:21). */
+export const DISCARD_POST_PART_BODY = "The draft goes, with its pictures, tags and citations.";
 
 /** The refused citation's line, in its own noun (copy-voice, *One staged act refused*). */
 export function unlandedCitationLine(reference: ReferenceDraft): string {
@@ -608,7 +610,7 @@ export function SealStep({
       {discarding && (
         <DialogSurface
           title={DISCARD_POST_TITLE}
-          body={[DISCARD_POST_BODY]}
+          body={[fault?.kind === "bug" && fault.partOut === true ? DISCARD_POST_PART_BODY : DISCARD_POST_BODY]}
           onDismiss={onKeepDiscarding}
           testId="wizard-discard-confirm"
           actions={
