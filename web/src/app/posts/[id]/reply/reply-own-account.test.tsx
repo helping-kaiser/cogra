@@ -11,6 +11,7 @@ import { forgetHeldReply, holdReplyForRestore } from "@/lib/compose/reply-hold";
 import { emptyReply, replyReducer, type ReplyAction, type ReplyTarget } from "@/lib/compose/reply-wizard";
 import type { IdentityStore } from "@/lib/identity/store";
 import { createTokenStore } from "@/lib/session/token-store";
+import { clipOutlook } from "@/lib/media/compress-video";
 import type { WriteResult, WriteSigner } from "@/lib/signing/write-signer";
 import { captureFrames, captureFrameZero } from "@/lib/ui2/media/video";
 import { accountRead } from "@/test/account-read";
@@ -1630,6 +1631,138 @@ describe("a clip, its cover, and the run that carries them", () => {
           attachments: [expect.objectContaining({ mediaId: "m1" }), expect.objectContaining({ mediaId: "m2" })],
         }),
       );
+    });
+  });
+
+  // A FILE THAT JOINS WHERE THE SEAL SHOWED NO UPLOAD was not confirmed: the
+  // press goes, whatever it waits for by then, and nothing is said.
+  describe("a file picked before the press that joins while no upload holds it", () => {
+    /** The reply with nothing picked yet, the key's read out. */
+    function theKeyOut() {
+      const identity = fakeIdentityStore({ keyOnDevice: true });
+      const key = holdKeyRead(identity);
+      const account = accountRead(() => "MEMBER");
+      server.use(account.handler);
+      const { sent, answer } = uploadsInHand();
+      const asked = vi.fn();
+      prepares({ asked });
+      openReply({ identity });
+      const keyAnswers = async () => {
+        await act(() => key.answer());
+        await waitFor(() => expect(account.asked).toHaveLength(1));
+        await settle();
+      };
+      return { sent, answer, asked, keyAnswers };
+    }
+
+    /** A clip whose screening ends only once `reading` lets it. */
+    function aSlowClip(reading: { passed: Promise<void> }) {
+      vi.mocked(clipOutlook).mockImplementationOnce(async () => {
+        await reading.passed;
+        return "as-picked";
+      });
+      return aClip();
+    }
+
+    it.each([
+      ["a picture", aSlowPicture],
+      ["a clip", aSlowClip],
+    ])("waiting for the key's read alone, nothing is signed: %s", async (_, late) => {
+      const reading = gate();
+      const { answer, asked, keyAnswers } = theKeyOut();
+      await pick(late(reading));
+      await toSeal();
+      press("reply-sign");
+      await reading.open();
+      await settle();
+      await keyAnswers();
+      await answer(1);
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+      expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+    });
+
+    it("held for the uploads and then waiting for the key's read, nothing is signed", async () => {
+      const reading = gate();
+      const { sent, answer, asked, keyAnswers } = theKeyOut();
+      await pick(aPicture());
+      await waitFor(() => expect(sent).toHaveLength(1));
+      await pick(aSlowPicture(reading));
+      await toSeal();
+      press("reply-sign");
+      await answer(1);
+      await reading.open();
+      await settle();
+      await answer(2);
+      await keyAnswers();
+      await settle(400);
+      expect(asked).not.toHaveBeenCalled();
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+    });
+  });
+
+  // THE SEAL NEVER READS AS SIGNING FOR A PRESS THAT CAN NO LONGER SIGN.
+  describe("the seal after a reply changed under its press", () => {
+    it("rests at once, held for the uploads: the next press signs what stands then, once", async () => {
+      const { answer, asked, sign, onSigned } = await aClipOnItsWay();
+      press("reply-sign");
+      press("reply-back");
+      await screen.findByTestId("reply-words");
+      otherWords();
+      await nextToTheSeal();
+      await settle(300);
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+      expect(screen.queryByTestId("reply-transport-error")).toBeNull();
+      press("reply-sign");
+      await answer(1);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: "Other words.", ...attached("m1", null) }),
+      );
+      expect(sign).toHaveBeenCalledOnce();
+    });
+
+    it("rests at once, waiting for the key's read: its rows answer again", async () => {
+      await waitingForTheKeyOnTheComposer();
+      otherWords();
+      await nextToTheSeal();
+      await settle(300);
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment");
+      press("reply-open-license");
+      expect(document.querySelector("dialog[open]")).not.toBeNull();
+    });
+
+    it("control: a reply that did not change keeps its press, the seal reads as it signs, and it signs once", async () => {
+      const { answer, asked, onSigned } = await aClipOnItsWay();
+      press("reply-sign");
+      press("reply-back");
+      await screen.findByTestId("reply-words");
+      await nextToTheSeal();
+      await settle(300);
+      expect(screen.getByTestId("reply-sign")).toHaveTextContent("Signing comment…");
+      await answer(1);
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    it("control: words changed once the request is out do not touch it: the reply is signed once, as it was sent", async () => {
+      const out = gate();
+      const asked = vi.fn();
+      prepares({ before: () => out.passed, asked });
+      const sign = vi.fn(async () => done);
+      const onSigned = openReply({ signer: { sign } });
+      await toSeal();
+      press("reply-sign");
+      await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+      await browserBack();
+      otherWords();
+      await out.open();
+      await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+      expect(asked).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: "Words of the first account." }),
+      );
+      expect(sign).toHaveBeenCalledOnce();
     });
   });
 
