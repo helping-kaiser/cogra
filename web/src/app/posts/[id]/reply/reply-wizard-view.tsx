@@ -94,7 +94,8 @@ import {
   restUnheard,
   sealFaultOfOutcome,
   sealFaultOfPrepare,
-  sealFaultOfResults,
+  EXPIRED_FAULT,
+  sealFaultOfReply,
   type PartLanded,
   type SealFault,
 } from "@/lib/compose/seal-fault";
@@ -907,9 +908,11 @@ export function ReplyWizard({
       setPart(null);
       if (landedPart !== null) {
         // A PRESS ON THE REST SIGNS THE REST OR NOTHING. A batch prepared here
-        // would be a second reply under a button that said `Sign 1 thing`: the
-        // plain seal stands again, and only a new press on it makes one.
+        // would be a second reply under a button that said `Sign 1 thing`. The
+        // whole press is over, which the seal says (NetworkError.md:89), and
+        // only a new press makes one.
         setBusy(false);
+        setFault(EXPIRED_FAULT);
         return;
       }
       // Pressed on the plain seal: the fresh prepare below may run.
@@ -1005,7 +1008,7 @@ export function ReplyWizard({
     // The write rule's notice; a cited post that never landed, on its row; any
     // other refused act, whose target landed, the bug notice
     // (ReplySealComment.md:9-11).
-    setFault(sealFaultOfResults(results, state.references));
+    setFault(sealFaultOfReply(results, state.references));
     const before = part !== null && part.batch === batchOf(signed.writes) ? part : null;
     const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     setPart(

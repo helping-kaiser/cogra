@@ -43,6 +43,7 @@ import {
   restOver,
   sealFaultOfOutcome,
   sealFaultOfPost,
+  EXPIRED_FAULT,
   sealFaultOfPrepare,
   restUnheard,
   type PartLanded,
@@ -1165,9 +1166,11 @@ export function ComposeWizard({
       setPart(null);
       setState((current) => ({ ...current, attempt: null }));
       if (landedPart !== null) {
-        // The plain seal stands again; only a new press on it makes a new post.
+        // The whole press is over, and the seal says so (NetworkError.md:89).
+        // This press signs nothing more: only a new one makes a new post.
         await drafts.save(draft, account).catch(() => {});
         setBusy(false);
+        setFault(EXPIRED_FAULT);
         return;
       }
       // Pressed on the plain seal: the fresh prepare below may run.
