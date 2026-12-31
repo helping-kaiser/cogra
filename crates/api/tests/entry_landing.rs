@@ -26,6 +26,7 @@ use l1_standin::{StandIn, StandInConfig};
 use postgres_store::staged::{self, PreSignedParts, StagedState};
 use postgres_store::{PgPool, auth as store, mirror};
 use serde_json::Value;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
 
 use api::auth::{AuthConfig, Viewer};
@@ -2494,4 +2495,347 @@ async fn a_carried_batch_is_listed_newest_first(pool: PgPool) {
         .collect();
     staged.reverse();
     assert_eq!(listed, staged);
+}
+
+/// A second rig over the test's database whose server and stand-in share
+/// a pool of `connections`, as the deployed server's do. A path that holds
+/// a transaction and asks this pool for another connection waits for
+/// itself, and the pool's own patience turns that into a failed call.
+async fn narrow(connect: PgConnectOptions, connections: u32) -> Rig {
+    let pool = PgPoolOptions::new()
+        .max_connections(connections)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect_with(connect)
+        .await
+        .expect("a narrow pool");
+    Rig::new(pool).await
+}
+
+/// `rig` with the signing rate limit `set` lowers.
+async fn limited(pool: PgPool, set: impl FnOnce(&mut SigningRateLimit)) -> Rig {
+    let mut limits = api::ratelimit::RateLimitConfig::unlimited();
+    set(&mut limits.signing);
+    let (ctx, _) = rig::api_context(
+        pool.clone(),
+        Arc::new(api::mailer::DevMailer::new(None)),
+        limits,
+    );
+    let mut limited = Rig::new(pool).await;
+    limited.schema = build_with(ctx, QueryBudgets::release());
+    limited
+}
+
+/// At most `limit` acts of a class an hour.
+fn hourly(limit: i32) -> api::ratelimit::Window {
+    api::ratelimit::Window {
+        limit,
+        window_secs: 3600.0,
+    }
+}
+
+/// The one user error of a refused prepare: its code and its message.
+fn refusal(payload: &Value) -> (String, String) {
+    let errors = payload["userErrors"].as_array().expect("userErrors");
+    assert_eq!(errors.len(), 1, "{payload}");
+    assert!(payload["writes"].is_null(), "{payload}");
+    let text = |field: &str| errors[0][field].as_str().expect("text").to_string();
+    (text("code"), text("message"))
+}
+
+/// The device's first signing leg over one staged write, relayed by
+/// `rig`'s server.
+async fn pre_sign(rig: &Rig, key: &ActorKey, id: Uuid) {
+    let write = staged::load(&rig.pool, id).await.expect("loads");
+    let pre = PreSigned::sign(key, write.proposal.clone());
+    api::relay::submit_pre_signed(&rig.boundary, &rig.pool, id, PreSignedParts::from(&pre))
+        .await
+        .expect("seals");
+}
+
+/// A member's prepare through the ordinary mutation: the node it writes
+/// and the staged ids.
+async fn write_as(rig: &Rig, member: &Member, mutation: &str, input: Value) -> (Uuid, Vec<Uuid>) {
+    let payload = prepare_payload(rig, member.id, mutation, &input).await;
+    assert_eq!(payload["userErrors"], serde_json::json!([]), "{payload}");
+    let id = |v: &Value| -> Uuid { v.as_str().expect("id").parse().expect("uuid") };
+    let writes = payload["writes"].as_array().expect("writes");
+    (
+        id(&payload["node"]),
+        writes.iter().map(|w| id(&w["id"])).collect(),
+    )
+}
+
+const PREPARE_COMMENT: &str = r#"mutation($input: PrepareCommentInput!) {
+  prepareComment(input: $input) {
+    node writes { id } userErrors { code message }
+  }
+}"#;
+
+const PREPARE_POST_EDIT: &str = r#"mutation($input: PreparePostEditInput!) {
+  preparePostEdit(input: $input) {
+    node writes { id } userErrors { code message }
+  }
+}"#;
+
+fn comment_input(target: Uuid) -> Value {
+    serde_json::json!({
+        "target": target,
+        "content": "an answer",
+        "license": { "attribution": 0.0, "provenance": 0.0 },
+        "pDirected": 0.1,
+        "pInterest": 0.1,
+    })
+}
+
+/// The account lock's connection is the only one a carried stance holds.
+///
+/// A carried stance is prepared on one pooled connection.
+/// ´claim:onboarding:a-carried-stance-holds-one-connection´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_stance_holds_one_connection(options: PgPoolOptions, connect: PgConnectOptions) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+
+    let one = narrow(connect, 1).await;
+    let input = serde_json::json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 });
+    let carried = carry(&one, noa.account, PREPARE_STANCE, input).await;
+    assert_eq!(carried.len(), 1);
+}
+
+/// A post batch takes the topic's registry row before its last acts are
+/// staged, and resolves a citation: neither needs a second connection.
+///
+/// A carried post with a new topic and a citation is prepared on one pooled connection.
+/// ´claim:onboarding:a-carried-post-holds-one-connection´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_post_holds_one_connection(options: PgPoolOptions, connect: PgConnectOptions) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+
+    let one = narrow(connect, 1).await;
+    let carried = carry(&one, noa.account, PREPARE_POST, citing_post_input(mira.id)).await;
+    assert_eq!(carried.len(), 3, "the Publish, its Tag and its Reference");
+}
+
+/// The first signature of a comment writes its display row, which names
+/// the parent: the parent is read before the row's transaction opens.
+///
+/// A new comment is signed on one pooled connection.
+/// ´claim:content:a-signed-comment-holds-one-connection´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_signed_comment_holds_one_connection(options: PgPoolOptions, connect: PgConnectOptions) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let (post, writes) = write_as(&rig, &mira, PREPARE_POST, post_input("a post")).await;
+    pre_sign(&rig, &mira.key, writes[0]).await;
+    let (comment, writes) = write_as(&rig, &mira, PREPARE_COMMENT, comment_input(post)).await;
+
+    let one = narrow(connect, 1).await;
+    pre_sign(&one, &mira.key, writes[0]).await;
+    let parent: Uuid = sqlx::query_scalar("SELECT target_id FROM comments WHERE id = $1")
+        .bind(comment)
+        .fetch_one(&rig.pool)
+        .await
+        .expect("the comment's row");
+    assert_eq!(parent, post);
+}
+
+/// The ingest pass promotes an edit onto the post it names, and builds the
+/// display row of a comment whose pending one is gone: both read another
+/// row first, and neither holds a transaction while it does.
+///
+/// A landed edit and a rebuilt comment are promoted on one pooled connection.
+/// ´claim:content:a-promotion-holds-one-connection´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_promotion_holds_one_connection(options: PgPoolOptions, connect: PgConnectOptions) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let (post, writes) = write_as(&rig, &mira, PREPARE_POST, post_input("a post")).await;
+    for id in writes {
+        rig.sign(&mira.key, id).await;
+    }
+    rig.close().await;
+    let (_, edit) = write_as(
+        &rig,
+        &mira,
+        PREPARE_POST_EDIT,
+        serde_json::json!({ "id": post, "content": "a better post" }),
+    )
+    .await;
+    let (comment, answer) = write_as(&rig, &mira, PREPARE_COMMENT, comment_input(post)).await;
+    rig.sign(&mira.key, edit[0]).await;
+    rig.sign(&mira.key, answer[0]).await;
+    for sql in [
+        "DELETE FROM comment_versions WHERE comment_id = $1",
+        "DELETE FROM comments WHERE id = $1",
+    ] {
+        sqlx::query(sql)
+            .bind(comment)
+            .execute(&rig.pool)
+            .await
+            .expect("the pending row is gone");
+    }
+    rig.standin.close_epoch().await.expect("closes");
+
+    let one = narrow(connect, 1).await;
+    one.ingest().await;
+    let landed: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM comments WHERE id = $1 AND target_id = $2)",
+    )
+    .bind(comment)
+    .bind(post)
+    .fetch_one(&rig.pool)
+    .await
+    .expect("reads");
+    assert!(landed, "the comment's row was rebuilt under its parent");
+}
+
+/// One account's prepares arriving together on a small pool: the ones that
+/// wait for the account lock hold the other connections, and the one that
+/// holds the lock finishes without them.
+///
+/// Parallel carried prepares of one account on a small pool carry one act and refuse the rest.
+/// ´claim:onboarding:parallel-carried-prepares-share-a-small-pool´
+#[sqlx::test(migrations = "../../migrations")]
+async fn parallel_carried_prepares_share_a_small_pool(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let pool = options.connect_with(connect.clone()).await.expect("pool");
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+
+    let small = narrow(connect, 3).await;
+    let input = serde_json::json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 });
+    let call = || prepare_payload(&small, noa.account, PREPARE_STANCE, &input);
+    let (a, b, c, d, e, f) = tokio::join!(call(), call(), call(), call(), call(), call());
+    let (carried, refused): (Vec<Value>, Vec<Value>) = [a, b, c, d, e, f]
+        .into_iter()
+        .partition(|payload| payload["userErrors"] == serde_json::json!([]));
+    assert_eq!(carried.len(), 1, "carried {carried:?}, refused {refused:?}");
+    for payload in &refused {
+        let (code, message) = refusal(payload);
+        assert_eq!(code, "BAD_INPUT", "{payload}");
+        assert!(message.contains("already waits"), "{payload}");
+    }
+    assert_eq!(staged_ids(&rig, noa.account).await.len(), 1);
+}
+
+/// The charge is part of the staging's transaction: a staging the server
+/// fails after it charged takes the charge back with it.
+///
+/// A carried staging that fails gives its signing rate limit charge back.
+/// ´claim:onboarding:a-failed-carried-staging-is-not-charged´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_failed_carried_staging_is_not_charged(pool: PgPool) {
+    let rig = limited(pool, |signing| signing.stance = hourly(1)).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             RAISE EXCEPTION 'refused by the test';
+         END $$;
+         CREATE TRIGGER refuse_write BEFORE INSERT ON staged_writes
+             FOR EACH ROW EXECUTE FUNCTION refuse_write();",
+    )
+    .execute(&rig.pool)
+    .await
+    .expect("the fault");
+    let input = serde_json::json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 });
+    let payload = prepare_payload(&rig, noa.account, PREPARE_STANCE, &input).await;
+    assert_eq!(refusal(&payload).0, "INTERNAL");
+
+    sqlx::raw_sql("DROP TRIGGER refuse_write ON staged_writes")
+        .execute(&rig.pool)
+        .await
+        .expect("the fault is gone");
+    let carried = carry(&rig, noa.account, PREPARE_STANCE, input).await;
+    assert_eq!(carried.len(), 1);
+}
+
+/// The order a carried prepare answers in. What the account may not do
+/// comes before what is wrong with the input, although the input is read
+/// first; only a stance's target is answered earlier, since it decides
+/// which of the account's acts is asked for.
+///
+/// An account that may not carry is told so before any fault of its input.
+/// ´claim:onboarding:a-carry-refusal-precedes-an-input-error´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carry_refusal_precedes_an_input_error(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    let stance = |target: Uuid| {
+        serde_json::json!({
+            "target": target, "pDirected": 0.3, "pInterest": 0.2,
+        })
+    };
+    let nowhere = citing_post_input(Uuid::new_v4());
+
+    let keyless = rig.applicant(mira.id, "kim").await;
+    sqlx::query("UPDATE actors SET actor_pubkey = NULL, realization_address = NULL WHERE id = $1")
+        .bind(keyless.account)
+        .execute(&rig.pool)
+        .await
+        .expect("no key");
+    let payload = prepare_payload(&rig, keyless.account, PREPARE_POST, &nowhere).await;
+    let (code, message) = refusal(&payload);
+    assert_eq!(code, "BAD_INPUT");
+    assert!(message.contains("attach a key"), "{message}");
+
+    let payload = prepare_payload(&rig, noa.account, PREPARE_POST, &nowhere).await;
+    assert_eq!(
+        refusal(&payload),
+        ("BAD_INPUT".into(), "no such reference target".into())
+    );
+
+    carry(&rig, noa.account, PREPARE_POST, post_input("a word")).await;
+    carry(&rig, noa.account, PREPARE_STANCE, stance(mira.id)).await;
+    let payload = prepare_payload(&rig, noa.account, PREPARE_STANCE, &stance(Uuid::new_v4())).await;
+    assert_eq!(
+        refusal(&payload),
+        ("BAD_INPUT".into(), "no such stance target".into())
+    );
+    sqlx::query("DELETE FROM mirror_epoch_cursor")
+        .execute(&rig.pool)
+        .await
+        .expect("the epoch read fails from here on");
+    for (mutation, input) in [(PREPARE_POST, nowhere), (PREPARE_STANCE, stance(mira.id))] {
+        let payload = prepare_payload(&rig, noa.account, mutation, &input).await;
+        let (code, message) = refusal(&payload);
+        assert_eq!(code, "BAD_INPUT", "{payload}");
+        assert!(message.contains("already waits"), "{payload}");
+    }
+}
+
+/// The last epoch is read before the account lock, and a fault of that
+/// read is still answered after the rate limit's refusal.
+///
+/// A carried prepare the rate limit refuses is refused before a fault of the epoch read, and one it admits fails whole.
+/// ´claim:onboarding:a-rate-refusal-precedes-an-epoch-fault´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_rate_refusal_precedes_an_epoch_fault(pool: PgPool) {
+    let rig = Rig::new(pool.clone()).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    sqlx::query("DELETE FROM mirror_epoch_cursor")
+        .execute(&rig.pool)
+        .await
+        .expect("the epoch read fails from here on");
+    let input = serde_json::json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 });
+
+    let spent = limited(pool, |signing| signing.stance = hourly(0)).await;
+    let payload = prepare_payload(&spent, noa.account, PREPARE_STANCE, &input).await;
+    assert_eq!(refusal(&payload).0, "WRITE_RULE_FAILED");
+    let payload = prepare_payload(&rig, noa.account, PREPARE_STANCE, &input).await;
+    assert_eq!(refusal(&payload).0, "INTERNAL");
+    assert_eq!(staged_ids(&rig, noa.account).await, Vec::<Uuid>::new());
 }
