@@ -148,6 +148,12 @@ export function notLandedWords(kind: ActCardKind, name: string): { title: string
       return { title: "Your opinion didn't land", body: `Your opinion of ${name} ${tail}` };
     case "vouch":
       return { title: "Your vouch didn't land", body: `Your vouch for ${name} ${tail}` };
+    // A tag's or a citation's card is the rest's of a press that landed in
+    // part; the tag's name says what it was put on (copy-voice, FC-G6).
+    case "tag":
+      return { title: "Your tag didn't land", body: `${name} ${tail}` };
+    case "citation":
+      return { title: "Your citation didn't land", body: `Your citation of "${name}" ${tail}` };
     // The walk-back's and the picks' bodies are ruled (round 88 lane E, jakob
     // 2026-12-16, point 19).
     case "walkBack":

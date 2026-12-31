@@ -34,10 +34,10 @@ import { open, STORE } from "@/lib/compose/draft-store";
 import { idbTransact } from "@/lib/idb-transact";
 import { onAccountChange } from "@/lib/session/account-change";
 
-import type { DidntSignKind, ExpiredDidntSignRow } from "./rows";
+import type { DidntSignKind, ExpiredDidntSignRow, RestAct } from "./rows";
 
-/** Every family's card is held here. */
-export type ExpiredCardKind = DidntSignKind;
+/** Every family's card is held here; a tag's and a citation's come from the rest of a part-landed press. */
+export type ExpiredCardKind = DidntSignKind | RestAct["kind"];
 
 /** The families whose card stands alone, the newest in the one slot. */
 export type SingleCardKind = "post" | "profileChange";
@@ -78,6 +78,8 @@ const KINDS: ReadonlySet<string> = new Set<ExpiredCardKind>([
   "vouch",
   "profileChange",
   "keptBatch",
+  "tag",
+  "citation",
 ]);
 
 function cardOf(value: unknown, account: string): ExpiredCard | null {

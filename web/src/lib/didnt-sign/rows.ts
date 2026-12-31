@@ -178,10 +178,21 @@ export type DidntSignRow = {
   readonly approvalNeverLeft?: boolean;
 };
 
+/**
+ * One act of a press that landed in part, as its own did-not-land card names it
+ * (ComposeExpired.md:13): a tag or a citation is no kind of row, only of card.
+ */
+export type RestAct = { readonly kind: "tag" | "citation"; readonly name: string };
+
 /** What a feeder writes; the store names the row. */
 export type NewDidntSignRow = Omit<DidntSignRow, "id" | "state"> & {
   /** What the feed's did-not-land card calls the act, where that is not `name`. */
   readonly cardName?: string;
+  /**
+   * The rest of a press that landed in part (:17): the acts of `retry`'s
+   * writes, place by place, null at the post or the reply itself.
+   */
+  readonly restActs?: readonly (RestAct | null)[];
   readonly state?: Exclude<DidntSignState, "inFlight">;
 };
 
@@ -222,7 +233,11 @@ export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate
 }
 
 /** A row that left because its act expired: the feed's did-not-land card is its, where one is drawn. */
-export type ExpiredDidntSignRow = { readonly kind: DidntSignKind; readonly name: string; readonly at: number };
+export type ExpiredDidntSignRow = {
+  readonly kind: DidntSignKind | RestAct["kind"];
+  readonly name: string;
+  readonly at: number;
+};
 
 /**
  * About one hour: `STAGED_WRITE_GC_EPOCHS = 1200` at a 3-second epoch clock
@@ -246,6 +261,8 @@ type RowRecord = {
   readonly name: string;
   /** Absent where the card reads `name`, as on every row an earlier build kept. */
   readonly cardName?: string;
+  /** Present only on the rest of a press that landed in part. */
+  readonly restActs?: readonly (RestAct | null)[];
   readonly mark: DidntSignMark;
   readonly pressedAt: number;
   /** Written strictly after every row before it: the tie-break of two presses in one millisecond. */
@@ -340,6 +357,25 @@ function recordOf(value: unknown, account: string): RowRecord | null {
 /** What the did-not-land card of an expired row quotes. */
 function cardNameOf(record: RowRecord): string {
   return typeof record.cardName === "string" ? record.cardName : record.name;
+}
+
+/**
+ * The cards an expired row turns into. The rest of a press that landed in part
+ * is one card for each of its acts that expired (ComposeExpired.md:13): the
+ * post or the reply is out, so none says that it did not land, unless it
+ * expired itself, and then it stands alone (:21). Null while an act of such a
+ * rest may still be signed, or was not read: the row stands.
+ */
+function cardsOf(record: RowRecord, fates: readonly WriteFate[], at: number): readonly ExpiredDidntSignRow[] | null {
+  const own = [{ kind: record.kind, name: cardNameOf(record), at }];
+  const acts = record.restActs;
+  if (acts === undefined || !fates.includes("expired")) return own;
+  if (fates.some((fate, place) => fate === "expired" && (acts[place] ?? null) === null)) return own;
+  if (fates.some((fate) => fate !== "expired" && fate !== "taken")) return null;
+  return fates.flatMap((fate, place) => {
+    const act = acts[place] ?? null;
+    return fate === "expired" && act !== null ? [{ kind: act.kind, name: act.name, at }] : [];
+  });
 }
 
 function rowOf(record: RowRecord): DidntSignRow {
@@ -437,6 +473,7 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
               kind: row.kind,
               name: row.name,
               ...(row.cardName === undefined ? {} : { cardName: row.cardName }),
+              ...(row.restActs === undefined ? {} : { restActs: row.restActs }),
               mark: row.mark,
               pressedAt: row.pressedAt,
               order: latest + 1,
@@ -812,7 +849,7 @@ export async function sweepDidntSignRows(
   pending?: () => Promise<Outcome<readonly StagedWriteView[]>>,
 ): Promise<ExpiredDidntSignRow[]> {
   const rows = (await store.records(account)).filter((record) => record.state !== "inFlight");
-  const expired: { readonly id: string; readonly card: ExpiredDidntSignRow }[] = [];
+  const expired: { readonly id: string; readonly cards: readonly ExpiredDidntSignRow[] }[] = [];
   const gone: { id: string; rev: number }[] = [];
   let read: Promise<Outcome<readonly StagedWriteView[]>> | null = null;
   const readOnce = (ask: () => Promise<Outcome<readonly StagedWriteView[]>>) =>
@@ -846,10 +883,10 @@ export async function sweepDidntSignRows(
       }
     }
     if (verdict === "stay") continue;
+    const cards = verdict === "expired" ? cardsOf(record, fates, now) : [];
+    if (cards === null) continue;
     gone.push({ id: record.id, rev: record.rev });
-    if (verdict === "expired") {
-      expired.push({ id: record.id, card: { kind: record.kind, name: cardNameOf(record), at: now } });
-    }
+    if (cards.length > 0) expired.push({ id: record.id, cards });
   }
   if (gone.length === 0) {
     if (adopted) await changed(account);
@@ -860,7 +897,7 @@ export async function sweepDidntSignRows(
   // dropped meanwhile "turns into no did-not-land card" (DidntSign.md:87).
   const removed = await store.remove(account, gone);
   await changed(account);
-  return expired.filter(({ id }) => removed.has(id)).map(({ card }) => card);
+  return expired.filter(({ id }) => removed.has(id)).flatMap(({ cards }) => cards);
 }
 
 function subscribe(listener: () => void): () => void {
