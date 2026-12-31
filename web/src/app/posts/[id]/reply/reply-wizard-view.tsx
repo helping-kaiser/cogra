@@ -89,6 +89,7 @@ import { ReferencePicker } from "@/lib/ui2/compose/reference-picker";
 import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { COVER_FROM_PICTURE, effectiveCover } from "@/lib/compose/wizard";
 import {
+  batchOf,
   partLandedOf,
   restUnheard,
   sealFaultOfOutcome,
@@ -286,8 +287,10 @@ export function ReplyWizard({
   // What became of the last press, when it did not leave the seal (`SealFault`).
   const [fault, setFault] = useState<SealFault | null>(null);
   // What of the last press landed once the reply itself did (ReplySeal.md:53),
-  // and the gesture it was pressed with: a changed one is another signing.
+  // read of ONE BATCH, so a fresh one never inherits it, and shown for the
+  // gesture it was pressed with alone: a changed one is another signing.
   const [part, setPart] = useState<{
+    readonly batch: string;
     readonly intent: string;
     readonly landed: PartLanded;
     readonly unheard: boolean;
@@ -799,6 +802,12 @@ export function ReplyWizard({
   };
 
   const signAs = async (hold: AccountHold, hearing: PressHearing) => {
+    // A press on the rest signs the rest or nothing: with no signing left to
+    // ask there is none to make either.
+    if (landedPart !== null && attempt.current === null) {
+      letGo();
+      return;
+    }
     const pressedAt = pressMoment();
     // As the opener or not at all: pressed with nobody signed in, the first read
     // below is not sent and nothing after it is reached. Sent as nobody, the
@@ -891,9 +900,17 @@ export function ReplyWizard({
       // A signing given up on another account's answer may still land: the
       // attempt is kept, and Retry asks it again.
       if (!hold.still()) return unsigned();
-      // Retired: nothing of it can land, and the fresh prepare below may run.
+      // Retired: nothing of it can land.
       attempt.current = null;
       setPart(null);
+      if (landedPart !== null) {
+        // A PRESS ON THE REST SIGNS THE REST OR NOTHING. A batch prepared here
+        // would be a second reply under a button that said `Sign 1 thing`: the
+        // plain seal stands again, and only a new press on it makes one.
+        setBusy(false);
+        return;
+      }
+      // Pressed on the plain seal: the fresh prepare below may run.
     }
 
     const prepared = await asPressed.run(() => prepareComment(client, sent));
@@ -991,9 +1008,13 @@ export function ReplyWizard({
       results,
       state.tags.length,
       state.references.length,
-      part !== null && part.intent === signed.intent ? part.landed : null,
+      part !== null && part.batch === batchOf(signed.writes) ? part.landed : null,
     );
-    setPart(landedNow === null ? null : { intent: signed.intent, landed: landedNow, unheard: restUnheard(results) });
+    setPart(
+      landedNow === null
+        ? null
+        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results) },
+    );
   };
 
   // ---- the gate ------------------------------------------------------------
@@ -1073,7 +1094,8 @@ export function ReplyWizard({
   useEffect(() => releaseWaiting, [releaseWaiting]);
 
   const sign = () => {
-    if (signing) return;
+    // Close is writing the row of this very press.
+    if (signing || (closing.current && takenReply === null)) return;
     const hold = pressNow();
     if (hold === null) return;
     // Past 200ms Retry's slot reads the commit's own in-flight label.
@@ -1119,6 +1141,11 @@ export function ReplyWizard({
    */
   const closing = useRef(false);
   const closePartLanded = async () => {
+    // The row stands already: the thread takes over once its account is here.
+    if (takenReply !== null) {
+      if (!openTaken()) onLeave();
+      return;
+    }
     const signed = attempt.current;
     const pressed = lastAsked.current;
     if (closing.current || part === null || signed === null || pressed?.node !== signed.node) return;
@@ -1141,12 +1168,9 @@ export function ReplyWizard({
       reportFault("reply: keeping the rest of a press", cause);
       return;
     }
-    if (tokens.activeAccountId() !== opener) {
-      setTakenReply({ owner: opener, node: signed.node });
-      return;
-    }
-    attempt.current = null;
-    onSigned(signed.node);
+    // From here every press and every way out opens the taken reply
+    // (`openTaken`): nothing of this press is signed again, and none is prepared.
+    setTakenReply({ owner: opener, node: signed.node });
   };
 
   // ---- the frame -----------------------------------------------------------
