@@ -495,6 +495,7 @@ describe("a press this browser's marks do not bear out", () => {
     fireEvent.click(drop);
     await waitFor(() => expect(screen.queryByTestId(DROP)).toBeNull());
     await settled();
+    expect(asked).toEqual([]);
     await nothingDropped();
     expect(screen.getByTestId(RETRY)).toBeInTheDocument();
   });
