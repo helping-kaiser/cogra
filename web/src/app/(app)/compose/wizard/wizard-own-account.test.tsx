@@ -4,7 +4,7 @@
 // opened as the account that came after. The draft stores are the real ones,
 // over the active account as the running page has them.
 
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -989,6 +989,33 @@ describe("a post taken while its account is away", () => {
     writeFromAnotherTab(A);
     fireEvent.click(screen.getByLabelText(/^Leave/));
     await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+  });
+
+  // The router drops a navigation on its way at a step through the history or a
+  // newer one (`go-until-gone.ts`), and the composer still stands.
+  it.each([
+    ["Sign", () => press("wizard-sign")],
+    ["the arrow", () => fireEvent.click(screen.getByLabelText("Back a step"))],
+    ["the X", () => fireEvent.click(screen.getByLabelText(/^Leave/))],
+    ["the browser's Back", () => act(() => window.history.back())],
+  ])("the page lost on its way opens again at %s, each time, and nothing is signed", async (_, presses) => {
+    const { askedAs, sign } = await signedOver(() => switchInAnotherTab(B));
+    switchInAnotherTab(A);
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    presses();
+    await settle();
+    expect(push.mock.calls).toEqual([[POST], [POST]]);
+    presses();
+    await settle();
+    expect(push.mock.calls).toEqual([[POST], [POST], [POST]]);
+    expect(askedAs).toEqual([A]);
+    expect(sign).toHaveBeenCalledOnce();
+  });
+
+  it("CONTROL: a composer its own account left meanwhile still opens the post", async () => {
+    await signedOver(cleanup);
     expect(push.mock.calls).toEqual([[POST]]);
   });
 

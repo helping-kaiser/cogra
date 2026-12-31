@@ -4381,6 +4381,159 @@ describe("PostEditRoute — the account changes while the edit stands open", () 
       expect(push).toHaveBeenCalledTimes(1);
     });
 
+    // The router drops a navigation on its way at a step through the history or
+    // a newer one (`go-until-gone.ts`), and the edit still stands.
+    it.each([
+      ["sign", () => fireEvent.click(sign())],
+      ["leave", () => fireEvent.click(screen.getByLabelText(EDIT_LEAVE_LABEL))],
+    ])("a_page_lost_on_its_way_opens_again_at_%s_and_nothing_more_is_signed", async (_what, presses) => {
+      const signer = await signedOver(() => switchInAnotherTab(B));
+      push.mockClear();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([[LANDING]]));
+      await settled();
+      presses();
+      await settled();
+      expect(push.mock.calls).toEqual([[LANDING], [LANDING]]);
+      expect(prepared).toEqual([A]);
+      expect(signer.sign).toHaveBeenCalledTimes(1);
+    });
+
+    it("the_returns_read_is_sent_as_its_author_or_not_at_all", async () => {
+      await signedOver(() => switchInAnotherTab(B));
+      push.mockClear();
+      const sentWith: (string | null)[] = [];
+      let refreshed = 0;
+      server.use(
+        gqlLink.query("PostDetail", ({ request }) => {
+          sentWith.push(request.headers.get("authorization"));
+          return HttpResponse.json({ data: editablePost() });
+        }),
+        // The return left no token in hand; B signs in while the refresh is out.
+        gqlLink.mutation("RefreshSession", ({ variables }) => {
+          const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+          refreshed += 1;
+          if (refreshed === 1) writeFromAnotherTab(B);
+          return HttpResponse.json({
+            data: {
+              refreshSession: {
+                __typename: "AuthPayload",
+                auth: {
+                  __typename: "AuthSession",
+                  accessToken: `access-${id}`,
+                  refreshToken: `refresh-${id}`,
+                  user: { __typename: "User", id, accountFreeze: null },
+                },
+                userErrors: [],
+              },
+            },
+          });
+        }),
+      );
+      switchInAnotherTab(A);
+      await waitFor(() => expect(refreshed).toBeGreaterThan(0));
+      await settled(150);
+      expect(sentWith).toEqual([]);
+      expect(push).not.toHaveBeenCalled();
+      switchInAnotherTab(A);
+      await waitFor(() => expect(push.mock.calls).toEqual([[LANDING]]));
+      expect(sentWith).toEqual([`Bearer access-${A}`]);
+    });
+
+    it("an_edit_gone_with_its_tab_opens_nothing_there_though_its_author_is_active_by_the_answer", async () => {
+      await signedOver(() => {
+        cleanup();
+        awayAndBack();
+      });
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("control_an_edit_its_own_author_left_meanwhile_still_opens_the_post", async () => {
+      await signedOver(cleanup);
+      expect(push.mock.calls).toEqual([[LANDING]]);
+    });
+
+    describe("a_post_found_removed_once_the_edit_is_gone", () => {
+      /** The edit goes and `change` comes while the preparation, or the signing, is out; then its refusal. */
+      async function removedOver(at: "prepare" | "signing", change: () => void) {
+        serve(editablePost());
+        let refuse: () => void = () => {};
+        const out = new Promise<void>((resolve) => {
+          refuse = resolve;
+        });
+        const reads: (string | null)[] = [];
+        server.use(
+          gqlLink.query("PostEditStanding", () => {
+            reads.push(activeNow());
+            return HttpResponse.json({
+              data: {
+                post: {
+                  __typename: "Post",
+                  id: "p1",
+                  landing: { __typename: "Landing", state: "LANDED" },
+                  removal: { __typename: "Removal", at: "2026-12-01T10:00:00Z", by: "AUTHOR" },
+                },
+              },
+            });
+          }),
+        );
+        const refused = { code: "BAD_INPUT", message: "removed content takes no edit", field: ["id"] } as const;
+        let asked = 0;
+        if (at === "prepare") {
+          server.use(
+            gqlLink.mutation("PreparePostEdit", async () => {
+              asked += 1;
+              await out;
+              return HttpResponse.json({
+                data: {
+                  preparePostEdit: {
+                    __typename: "PrepareContentPayload",
+                    node: null,
+                    writes: null,
+                    userErrors: [{ __typename: "UserError", ...refused }],
+                  },
+                },
+              });
+            }),
+          );
+        }
+        const results: WriteResult[] = [{ kind: "refused", id: "w0", errors: [{ ...refused, field: null }] }];
+        draw({
+          signer: fakeWriteSigner({
+            sign: vi.fn(async () => {
+              asked += 1;
+              await out;
+              return results;
+            }),
+          }),
+        });
+        await typeTitle();
+        const before = reads.length;
+        fireEvent.click(sign());
+        await waitFor(() => expect(asked).toBe(1));
+        cleanup();
+        change();
+        await act(async () => refuse());
+        await settled(150);
+        return reads.slice(before);
+      }
+
+      it.each([
+        ["prepare", "another_account_active", () => switchInAnotherTab(B)],
+        ["prepare", "its_author_away_and_back", awayAndBack],
+        ["signing", "another_account_active", () => switchInAnotherTab(B)],
+        ["signing", "its_author_away_and_back", awayAndBack],
+      ] as const)("moves_nothing_at_the_%s_%s", async (at, _who, change) => {
+        await removedOver(at, change);
+        expect(push).not.toHaveBeenCalled();
+      });
+
+      it.each(["prepare", "signing"] as const)("control_opens_its_page_for_its_own_author_at_the_%s", async (at) => {
+        await removedOver(at, () => {});
+        expect(push.mock.calls).toEqual([["/posts/p1"]]);
+      });
+    });
+
     it("an_edit_that_is_gone_opens_nothing_at_the_return", async () => {
       await signedOver(() => switchInAnotherTab(B));
       push.mockClear();

@@ -152,6 +152,7 @@ async function signedOver(change: () => void, results: WriteResult[] = [{ kind: 
   change();
   await act(async () => answer());
   await settle(250);
+  return sign;
 }
 
 describe("a post taken while its account is away, in the composer's route", () => {
@@ -208,6 +209,32 @@ describe("a post taken while its account is away, in the composer's route", () =
     arriveAt("/compose");
     await screen.findByTestId("wizard-draft-continue");
     await settle();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a page lost on its way opens again at Sign in the composer that came back, and nothing more is signed", async () => {
+    const sign = await signedOver(() => switchTo(B));
+    switchTo(A);
+    await settle();
+    expect(push.mock.calls).toEqual([[POST]]);
+    fireEvent.click(await screen.findByTestId("wizard-draft-continue"));
+    await screen.findByTestId("wizard-seal-acts");
+    await settle(250);
+    fireEvent.click(screen.getByTestId("wizard-sign"));
+    await settle();
+    expect(push.mock.calls).toEqual([[POST], [POST]]);
+    expect(sign).toHaveBeenCalledOnce();
+  });
+
+  it("opens nothing in a tab that landed for the other account, though its own is active by the answer", async () => {
+    await signedOver(() => {
+      switchTo(B);
+      fireEvent.pointerDown(document.body);
+      arriveAt("/");
+      // The tab is B's from here on.
+      arriveAt("/feed");
+      switchTo(A);
+    });
     expect(push).not.toHaveBeenCalled();
   });
 
