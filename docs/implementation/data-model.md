@@ -690,6 +690,13 @@ row and its payload stay, invisible, until the **reap** — so a
 record that lands between the two still promotes, rebuilding the
 display rows under its real landing order.
 
+An author's **withdrawal** is an expiry they order (`withdrawActs`): of
+their own plain stance records (an Opinion or Affinity with no payload,
+not carried), while the row holds no trace of an approval. It takes all
+the named writes or none, under their row locks, and stamps
+`withdrawn_at`. Dependents expire with them in the same transaction, and
+the reap follows as for any expired write.
+
 The host can still hold an approved act and order it later (its
 author cannot pay yet, or a dependency is missing) — an approved act
 has no expiry at the host — so **expiry never takes a write whose
@@ -850,6 +857,9 @@ CREATE TABLE staged_writes (
 
     prepared_epoch BIGINT      NOT NULL,
     expired_epoch  BIGINT,
+    -- When the author withdrew the write; NULL when it is live or
+    -- ended any other way.
+    withdrawn_at   TIMESTAMPTZ,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT staged_writes_payload_absent_iff_reaped_or_custodied
