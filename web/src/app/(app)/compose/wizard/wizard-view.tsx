@@ -1223,7 +1223,11 @@ export function ComposeWizard({
         // This press signs nothing more: only a new one makes a new post. The
         // words are the reader's draft again, and are kept as any draft is.
         landed.current = false;
-        await drafts.save(draft, account).catch(() => {});
+        const kept = await drafts.save(draft, account).then(
+          () => true,
+          () => false,
+        );
+        if (byRow && kept) await oneHolder(press, attempt);
         setBusy(false);
         setFault(EXPIRED_FAULT);
         return;
@@ -1334,6 +1338,23 @@ export function ComposeWizard({
       if (whole) return removeDidntSignRow(account, row.id);
       const patch = postRestHeard(row, results, unheard);
       if (patch !== null) await updateDidntSignRow(account, row.id, patch);
+    });
+
+  /**
+   * A press found expired whole, its words the working draft again: the row it
+   * stood as turns into its card, behind the reader as Close does it, and the
+   * copy put aside for the same words goes, or both would come back as a second
+   * draft of them. A copy of OTHER words is no copy of these, and waits.
+   */
+  const oneHolder = (press: ActPress, attempt: SigningAttempt) =>
+    bestEffort("post: leaving one holder of an expired press", async () => {
+      if (account === null || !press.mine()) return;
+      const row = await postRestRowOf(account, attempt.writes);
+      if (row !== null) void settleRow(press, account, row.id);
+      const copy = (await seals.list()).find(({ writes }) => writes[0] === attempt.writes[0]);
+      if (copy === undefined || intentOf(postRequestOf(copy.state)) !== attempt.intent || !press.mine()) return;
+      // Settled as a landed copy is: dropped, and not handed back.
+      await seals.settle(async (id) => (copy.writes.includes(id) ? "landed" : "unknown"));
     });
 
   const finish = async (press: OwnPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
