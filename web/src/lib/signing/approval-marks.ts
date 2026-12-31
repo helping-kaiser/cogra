@@ -71,17 +71,21 @@ export function takeWordAway(): void {
   }
 }
 
-/** Removes the word and then every mark, whoever's: they name no account. Never throws. */
+/**
+ * Removes the word and then every mark, whoever's: they name no account. The
+ * marks are listed BEFORE the word goes: one written after that stays, because
+ * a page that has opened since, with a word of its own, may need it. Never throws.
+ */
 export function forgetApprovalMarks(): void {
   try {
     const storage = browserStorage();
     if (storage === null) return;
-    storage.removeItem(WORD);
     const marks: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
       if (key !== null && key.startsWith(MARK)) marks.push(key);
     }
+    storage.removeItem(WORD);
     for (const key of marks) storage.removeItem(key);
   } catch {
     // Marks whose word would not go stay with it.
