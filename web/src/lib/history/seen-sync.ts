@@ -50,8 +50,9 @@ export function claimSync(account: string): boolean {
 /**
  * Runs the sync `account` has just been claimed for. One that did not end well
  * gives the claim back, so the account's next `claimSync` answers true again;
- * nothing here asks by itself. A claim made since is another run's
- * (`forgetSeen` freed the account in between) and stays.
+ * nothing here asks by itself. A run whose claim `forgetSeen` has taken writes
+ * nothing more: what it holds was to leave this device. A claim made since is
+ * another run's and stays.
  */
 export async function runClaimedSync(
   record: SeenRecord,
@@ -59,13 +60,14 @@ export async function runClaimedSync(
   fetchPage: FetchSeenPage,
 ): Promise<SyncResult> {
   const claim = claimed.get(account);
+  const stillMine = () => claimed.get(account) === claim;
   let done = false;
   try {
-    const result = await syncSeenRecord(record, account, fetchPage);
+    const result = await syncSeenRecord(record, account, fetchPage, stillMine);
     done = result.kind === "done";
     return result;
   } finally {
-    if (!done && claimed.get(account) === claim) claimed.delete(account);
+    if (!done && stillMine()) claimed.delete(account);
   }
 }
 
@@ -88,11 +90,15 @@ function instant(at: string): number {
   return Date.parse(at);
 }
 
-/** Brings `account`'s record up to the server's view log. */
+/**
+ * Brings `account`'s record up to the server's view log. It ends as failed,
+ * and writes nothing more, once `stillMine` says the run was called off.
+ */
 export async function syncSeenRecord(
   record: SeenRecord,
   account: string,
   fetchPage: FetchSeenPage,
+  stillMine: () => boolean = () => true,
 ): Promise<SyncResult> {
   const mark = await record.watermark(account);
   const floor = mark === null ? null : instant(mark);
@@ -102,7 +108,7 @@ export async function syncSeenRecord(
   for (;;) {
     const page = await fetchPage(after);
     pages += 1;
-    if (page.kind !== "success") return { kind: "failed", pages };
+    if (page.kind !== "success" || !stillMine()) return { kind: "failed", pages };
     const fresh: string[] = [];
     let reached = false;
     for (const item of page.value.items) {
@@ -119,6 +125,7 @@ export async function syncSeenRecord(
       // Not durable this time: the watermark stays, so the next sync re-reads.
       return { kind: "failed", pages };
     }
+    if (!stillMine()) return { kind: "failed", pages };
     if (reached || !page.value.hasNextPage || page.value.endCursor === null) break;
     after = page.value.endCursor;
   }
