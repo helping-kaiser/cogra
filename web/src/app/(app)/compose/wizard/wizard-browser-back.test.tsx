@@ -61,7 +61,25 @@ const TITLE = byNode("composeDetails.title.input");
 const RESTING = "Sign and publish";
 const SIGNING = "Signing and publishing…";
 
-const server = startMswServer();
+const server = startMswServer(
+  gqlLink.mutation("RefreshSession", ({ variables }) => {
+    const id = String((variables.input as { refreshToken: string }).refreshToken).replace(/^refresh-/, "");
+    return HttpResponse.json({
+      data: {
+        refreshSession: {
+          __typename: "AuthPayload",
+          auth: {
+            __typename: "AuthSession",
+            accessToken: `fresh-${id}`,
+            refreshToken: `refresh-${id}`,
+            user: { __typename: "User", id },
+          },
+          userErrors: [],
+        },
+      },
+    });
+  }),
+);
 
 const settle = (ms = 80) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
