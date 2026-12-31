@@ -1,6 +1,7 @@
 // THE SESSION'S ACCOUNT READ, ANSWERED FOR WHOEVER IS ACTIVE (`Me`): who is an
 // applicant is each account's own, and `hold` keeps the answers back, so a test
-// says what comes before them. `asked` names the account each was asked as.
+// says what comes before them. `asked` names the account each was asked as. A
+// null state is a read the server never answered.
 
 import { HttpResponse } from "msw/http";
 
@@ -9,7 +10,7 @@ import { tokenStore } from "@/lib/session/token-store";
 
 import { gqlLink } from "./gql-link";
 
-export function accountRead(stateOf: (account: string | null) => ReaderAccountState) {
+export function accountRead(stateOf: (account: string | null) => ReaderAccountState | null) {
   const asked: (string | null)[] = [];
   let release: () => void = () => {};
   let gate: Promise<void> = Promise.resolve();
@@ -17,6 +18,8 @@ export function accountRead(stateOf: (account: string | null) => ReaderAccountSt
     const id = tokenStore.activeAccountId();
     asked.push(id);
     await gate;
+    const accountState = stateOf(id);
+    if (accountState === null) return HttpResponse.error();
     return HttpResponse.json({
       data: {
         me: {
@@ -25,7 +28,7 @@ export function accountRead(stateOf: (account: string | null) => ReaderAccountSt
           handle: "sol",
           displayName: { __typename: "ModeratedText", value: "Sol", status: "NORMAL" },
           actorPubkey: null,
-          accountState: stateOf(id),
+          accountState,
           hasReciprocated: true,
           vouchBackDismissed: false,
           invitedBy: null,
