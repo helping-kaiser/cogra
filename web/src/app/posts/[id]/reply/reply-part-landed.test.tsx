@@ -236,6 +236,26 @@ describe("a reply's press that lands in part", () => {
     expect(onSigned).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["refused to this device", "FORBIDDEN", "reply-transport-error", "reply-retry"],
+    ["known no more", "NOT_FOUND", "reply-seal-bug", "reply-try-again"],
+  ] as const)("a batch %s is not found expired: the signing stays, and no press prepares a second reply", async (_name, code, says, button) => {
+    const { signer, onSigned } = await toSeal(
+      (id) => (id === "w-tag" ? lost(id) : done(id)),
+      (id) => ({ kind: "refused", id, errors: [{ code, message: "no", field: null }] }),
+    );
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    expect(await screen.findByTestId(says)).toBeInTheDocument();
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId(says)).toBeInTheDocument();
+    expect(prepares).toBe(1);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(onSigned).not.toHaveBeenCalled();
+  });
+
   it("a press while Close writes is refused, and nothing is signed after it", async () => {
     const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? refused(id) : done(id)));
     await screen.findByTestId("reply-seal-bug");
