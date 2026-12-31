@@ -198,10 +198,11 @@ export type DidntSignPatch = {
  * `taken` once approved and relaying or landed (DidntSign.md:37), `expired`
  * once collected — a write this account wrote that the server no longer
  * knows was collected unlanded (`compose/sealed-draft.ts` `fateOf`) —
- * `unconfirmed` while its approval got no word back, `open` while it waits
- * on the device, `unknown` when the read did not answer.
+ * `withdrawn` once its author took it back (`drop.ts`), `unconfirmed` while
+ * its approval got no word back, `open` while it waits on the device,
+ * `unknown` when the read did not answer.
  */
-export type WriteFate = "taken" | "expired" | "unconfirmed" | "open" | "unknown";
+export type WriteFate = "taken" | "expired" | "withdrawn" | "unconfirmed" | "open" | "unknown";
 
 /** A `stagedWrite(id)` read, as a write's fate. */
 export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate {
@@ -212,7 +213,7 @@ export function writeFateOf(outcome: Outcome<StagedWriteView | null>): WriteFate
     case "RELAYING":
       return "taken";
     case "EXPIRED":
-      return "expired";
+      return outcome.value.withdrawn === true ? "withdrawn" : "expired";
     case "APPROVAL_UNCONFIRMED":
       return "unconfirmed";
     default:
@@ -516,9 +517,10 @@ export function createDidntSignStore(deps: { idb: () => IDBFactory; newId?: () =
 const HOURLY_KINDS: ReadonlySet<DidntSignKind> = new Set(["post", "profileChange"]);
 
 /**
- * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`
- * and `expired` leave, anything else stays. A row with staged writes is the
- * server's to decide — taken once every write is, expired once any is; one
+ * The sweep's verdict on one row (DidntSign.md:31, seam 650 point 3): `taken`,
+ * `withdrawn` and `expired` leave, anything else stays. A row with staged
+ * writes is the server's to decide — taken once every write is, withdrawn once
+ * any is (the row was dropped: DidntSign.md:87), expired once any is; one
  * with nothing staged leaves after the prepared act's window. A post's or a
  * profile change's staged row past that window expires too while every write
  * still waits, open or with its approval unconfirmed (jakob 2026-12-11); a
@@ -528,10 +530,11 @@ export function sweepVerdict(
   row: Pick<DidntSignRow, "kind" | "pressedAt" | "retry">,
   fates: readonly WriteFate[],
   now: number,
-): "taken" | "expired" | "stay" {
+): "taken" | "withdrawn" | "expired" | "stay" {
   if (writesOf(row.retry).length === 0) {
     return now - row.pressedAt >= UNSTAGED_ROW_WINDOW_MS ? "expired" : "stay";
   }
+  if (fates.some((fate) => fate === "withdrawn")) return "withdrawn";
   if (fates.some((fate) => fate === "expired")) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (
@@ -545,6 +548,9 @@ export function sweepVerdict(
   return "stay";
 }
 
+/** Whether the server holds the write as over, and it never lands now. */
+export const isOver = (fate: WriteFate) => fate === "expired" || fate === "withdrawn";
+
 /**
  * What an in-flight entry left by an earlier load becomes, from its writes'
  * fates (seam 650 point 1): every write taken → it goes; any expired → the
@@ -553,7 +559,7 @@ export function sweepVerdict(
  * or may not have gone through.` (DidntSign.md:61); else a plain row.
  */
 export function inFlightVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
-  if (fates.some((fate) => fate === "expired")) return "expired";
+  if (fates.some(isOver)) return "expired";
   if (fates.length > 0 && fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown")) return "noWordBack";
   return "failed";
@@ -583,7 +589,7 @@ export async function readFates(
  */
 export function closedOfflineVerdict(fates: readonly WriteFate[]): "taken" | "expired" | "noWordBack" | "failed" {
   if (fates.length === 0) return "failed";
-  if (fates.some((fate) => fate === "expired")) return "expired";
+  if (fates.some(isOver)) return "expired";
   if (fates.every((fate) => fate === "taken")) return "taken";
   if (fates.some((fate) => fate === "unconfirmed")) return "noWordBack";
   return "failed";

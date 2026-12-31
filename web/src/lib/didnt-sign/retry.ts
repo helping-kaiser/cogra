@@ -45,11 +45,13 @@ import { closedOfflineVerdict, readFates, type DidntSignKind, type DidntSignRow,
 /**
  * How one Retry ended: the act was taken; it did not go through again; its
  * approval went out again and got no word back (`noWordBack`, DidntSign.md:61;
- * design, seam 671: a Retry is that approval sent again); or `waiting` — its
- * first try is alive on the server and could be neither continued nor
- * replaced, or its account is no longer the tab's, so the row stands as it was.
+ * design, seam 671: a Retry is that approval sent again); its author had
+ * withdrawn it (`withdrawn`, DidntSign.md:87), so the row goes and nothing is
+ * said; or `waiting` — its first try is alive on the server and could be
+ * neither continued nor replaced, or its account is no longer the tab's, so
+ * the row stands as it was.
  */
-export type RetryAnswer = "taken" | "failedAgain" | "noWordBack" | "waiting";
+export type RetryAnswer = "taken" | "failedAgain" | "noWordBack" | "withdrawn" | "waiting";
 
 /**
  * How a feeder's fresh signing ended: a Retry's answer, or `unanswered` — its
@@ -228,6 +230,7 @@ async function unansweredRetry(
   const read = deps.fate;
   if (read === undefined || writeIds.length === 0) return "failedAgain";
   const fates = await readFates(read, writeIds);
+  if (fates.includes("withdrawn")) return "withdrawn";
   const verdict = closedOfflineVerdict(fates);
   if (verdict === "taken" || verdict === "noWordBack") return verdict;
   const nothingNewKnown = fates.every((fate) => fate === "unknown" || fate === "taken");
@@ -241,6 +244,17 @@ async function unansweredRetry(
  */
 const approvalUnknown = (result: WriteResult) =>
   result.kind === "refused" && result.errors.some((error) => error.code === "APPROVAL_OUTCOME_UNKNOWN");
+
+/**
+ * Whether a refused signing met a write its author withdrew: the signer reads
+ * every EXPIRED write as one that ran out, so the server is asked which it is.
+ */
+async function metWithdrawn(results: readonly WriteResult[], deps: RetryDeps): Promise<boolean> {
+  const over = results
+    .filter((result) => result.kind === "refused" && result.errors.some((error) => error.code === "STAGED_WRITE_EXPIRED"))
+    .map((result) => result.id);
+  return deps.fate !== undefined && over.length > 0 && (await readFates(deps.fate, over)).includes("withdrawn");
+}
 
 /**
  * The same signing asked again: taken only when every write is done. A
@@ -264,6 +278,7 @@ async function askAgain(
   }
   if (results.length === writeIds.length && results.every((result) => result.kind === "done")) return "taken";
   if (results.some(approvalUnknown)) return "noWordBack";
+  if (await metWithdrawn(results, deps)) return "withdrawn";
   const unanswered =
     results.some((result) => result.kind === "failed") &&
     results.every((result) => result.kind === "done" || result.kind === "failed");
