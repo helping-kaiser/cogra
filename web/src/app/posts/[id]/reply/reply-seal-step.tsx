@@ -421,9 +421,10 @@ export function ReplySealStep({
             Discard the reply
           </PillButton>
         </>
-      ) : landed !== null && fault?.kind !== "bug" ? (
+      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" ? (
         // PART OF THE PRESS LANDED (NetworkError.md:81, at comment scale): the
-        // commit names the rest and signs only it, and Close is the way out.
+        // commit names the rest and signs only it, and Close is the way out. An
+        // answered fault says its own line below.
         <div className="flex flex-col gap-2">
           <PillButton
             testId="reply-sign"
@@ -442,7 +443,8 @@ export function ReplySealStep({
         // NO ANSWER REACHED THE SEAL (ReplySeal.md:19; `NetworkError`'s foot):
         // the fault line and an outlined Retry take the commit's place, over
         // the same way back. The rows above say what they said. An answered
-        // fault of the whole act takes the same foot in its own line (NetworkError.md:13-19).
+        // fault of the whole act takes the same foot in its own line (NetworkError.md:37-43),
+        // and with part of the press out the way out stays Close (:81).
         <div className="flex flex-col gap-2">
           <TransportError
             testId="reply-transport-error"
@@ -451,9 +453,15 @@ export function ReplySealStep({
           <PillButton testId="reply-retry" variant="outlined" full onClick={onRetry}>
             Retry
           </PillButton>
-          <PillButton testId="reply-back" variant="text" full onClick={onBack}>
-            Back
-          </PillButton>
+          {landed === null ? (
+            <PillButton testId="reply-back" variant="text" full onClick={onBack}>
+              Back
+            </PillButton>
+          ) : (
+            <PillButton testId="reply-close" variant="text" full onClick={guardRow(onClose)}>
+              Close
+            </PillButton>
+          )}
         </div>
       ) : fault?.kind === "writeRule" ? (
         // THE WRITE RULE IS NOT A FAULT (ReplySeal.md:21, WriteRuleFailed.md:25):

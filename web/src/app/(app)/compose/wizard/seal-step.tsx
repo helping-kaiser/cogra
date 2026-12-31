@@ -382,10 +382,10 @@ export function SealStep({
             </>
           )}
         </KeyGoneOr>
-      ) : landed !== null && fault?.kind !== "bug" ? (
+      ) : landed !== null && fault?.kind !== "bug" && fault?.kind !== "notThrough" ? (
         // PART OF THE PRESS LANDED (NetworkError.md:81): the commit names the
-        // rest and signs only it, whichever fault stopped it, and Close is the
-        // way out. No line stands over it (NetworkError.jsx `part-landed`).
+        // rest and signs only it, and Close is the way out. No line stands over
+        // it (NetworkError.jsx `part-landed`); an answered fault says its own below.
         <div className="flex flex-col gap-2">
           <PillButton
             testId="wizard-sign"
@@ -402,7 +402,8 @@ export function SealStep({
         </div>
       ) : fault?.kind === "offline" || fault?.kind === "notThrough" ? (
         // No answer, or an answered fault of the whole act: the same foot, its own
-        // line (NetworkError.md:3, :13-19) — never the no-answer line for an answer.
+        // line (NetworkError.md:27, :37-43) — never the no-answer line for an answer.
+        // With part of the press out the way out stays Close (:81).
         <div className="flex flex-col gap-2">
           <TransportError
             testId="wizard-transport-error"
@@ -411,9 +412,15 @@ export function SealStep({
           <PillButton testId="wizard-retry" variant="outlined" full onClick={onRetry}>
             Retry
           </PillButton>
-          <PillButton testId="wizard-back" variant="text" full onClick={onBack}>
-            Back
-          </PillButton>
+          {landed === null ? (
+            <PillButton testId="wizard-back" variant="text" full onClick={onBack}>
+              Back
+            </PillButton>
+          ) : (
+            <PillButton testId="wizard-close" variant="text" full onClick={guardFact(onClose)}>
+              Close
+            </PillButton>
+          )}
         </div>
       ) : fault?.kind === "writeRule" ? (
         <>
