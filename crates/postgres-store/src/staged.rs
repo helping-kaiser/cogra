@@ -15,7 +15,7 @@ use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{
     CONTENT_EDITION, DEPENDENCY_EDITION, PreSigned, SealedAct, Submission, VerifiedAct,
 };
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 #[derive(Debug, thiserror::Error)]
@@ -825,14 +825,15 @@ pub async fn list_for_actor(
 /// is gone, or the row is somewhere else in the handshake. Every guarded
 /// write in this module re-reads the state to tell them apart, and each
 /// one that wrote that block out longhand was a chance to answer the
-/// second with the first.
-async fn missed_transition(pool: &PgPool, id: Uuid, expected: &str) -> StagedError {
+/// second with the first. A caller whose transaction is still open passes
+/// it, so the read never waits for another connection of the pool.
+async fn missed_transition(executor: impl PgExecutor<'_>, id: Uuid, expected: &str) -> StagedError {
     match sqlx::query!(
         r#"SELECT state, withdrawn_at IS NOT NULL AS "withdrawn!"
            FROM staged_writes WHERE id = $1"#,
         id,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
     {
         Ok(Some(row)) => StagedError::WrongState {
@@ -848,11 +849,10 @@ async fn missed_transition(pool: &PgPool, id: Uuid, expected: &str) -> StagedErr
 
 /// Guarded state transition: `from` → `to`, failing with the actual state
 /// when the row is elsewhere in the handshake. Runs on the caller's
-/// connection, so a transition can share a transaction with what it
-/// causes; the failure's state is read through `pool`.
+/// connection, the read of a failure's state included, so a transition can
+/// share a transaction with what it causes.
 async fn transition(
     conn: &mut sqlx::PgConnection,
-    pool: &PgPool,
     id: Uuid,
     from: &[StagedState],
     to: StagedState,
@@ -865,13 +865,13 @@ async fn transition(
         to.as_str(),
         &from_strs as &[&str],
     )
-    .execute(conn)
+    .execute(&mut *conn)
     .await?
     .rows_affected();
     if updated == 1 {
         return Ok(());
     }
-    Err(missed_transition(pool, id, &from_strs.join(" or ")).await)
+    Err(missed_transition(conn, id, &from_strs.join(" or ")).await)
 }
 
 /// Stores the device's pre-commitment leg and moves the write into
@@ -1034,7 +1034,7 @@ pub async fn revert_to_pre_sign(pool: &PgPool, id: Uuid) -> Result<(), StagedErr
     .fetch_optional(&mut *tx)
     .await?;
     let Some(staged_rows) = reverted else {
-        return Err(missed_transition(pool, id, StagedState::Sealing.as_str()).await);
+        return Err(missed_transition(&mut *tx, id, StagedState::Sealing.as_str()).await);
     };
     discard_pending_content(&mut tx, std::iter::once(staged_rows)).await?;
     tx.commit().await?;
@@ -1062,7 +1062,6 @@ pub async fn record_relaying(pool: &PgPool, id: Uuid) -> Result<(), StagedError>
     mark_approved_on(&mut tx, id).await?;
     let moved = transition(
         &mut tx,
-        pool,
         id,
         &[StagedState::AwaitingApproval, StagedState::Relaying],
         StagedState::Relaying,
@@ -1457,12 +1456,15 @@ pub async fn carry(
 /// The families an actor holds carried acts of — the once-each rule's
 /// read: an applicant carries at most one post, one Opinion and one
 /// Affinity.
-pub async fn carried_families(pool: &PgPool, actor_id: Uuid) -> Result<Vec<String>, StagedError> {
+pub async fn carried_families(
+    executor: impl PgExecutor<'_>,
+    actor_id: Uuid,
+) -> Result<Vec<String>, StagedError> {
     Ok(sqlx::query_scalar!(
         "SELECT DISTINCT family FROM staged_writes WHERE actor_id = $1 AND state = 'carried'",
         actor_id,
     )
-    .fetch_all(pool)
+    .fetch_all(executor)
     .await?)
 }
 
@@ -1731,7 +1733,7 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
     .fetch_optional(&mut *tx)
     .await?;
     let Some(expired) = expired else {
-        return Err(missed_transition(pool, id, "neither landed nor expired").await);
+        return Err(missed_transition(&mut *tx, id, "neither landed nor expired").await);
     };
     discard_pending_content(&mut tx, std::iter::once(expired)).await?;
     tx.commit().await?;

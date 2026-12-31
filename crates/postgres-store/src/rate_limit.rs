@@ -32,7 +32,7 @@
 use std::fmt;
 
 use chrono::{DateTime, Utc};
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 use uuid::Uuid;
 
 /// What a throttle row is keyed by: an id, or the 32 bytes of a digest.
@@ -116,9 +116,21 @@ pub struct Charge<'a> {
 /// guesser. Rows are locked in `(scope, key)` order, so two concurrent
 /// sets over the same windows cannot deadlock.
 pub async fn charge_all_within(pool: &PgPool, charges: &[Charge<'_>]) -> Result<bool, sqlx::Error> {
+    charge_all_on(&mut pool.acquire().await?, charges).await
+}
+
+/// [`charge_all_within`] on the caller's connection. Inside a transaction
+/// of the caller's the set is a savepoint of it
+/// ([`sqlx::Connection::begin`]): a refusal undoes the set and leaves the
+/// caller's transaction as it was, and a set that was charged stands only
+/// if the caller commits.
+pub async fn charge_all_on(
+    conn: &mut PgConnection,
+    charges: &[Charge<'_>],
+) -> Result<bool, sqlx::Error> {
     let mut ordered = charges.to_vec();
     ordered.sort_by(|a, b| (a.scope, &a.key.0).cmp(&(b.scope, &b.key.0)));
-    let mut tx = pool.begin().await?;
+    let mut tx = conn.begin().await?;
     for charge in ordered {
         let charged = sqlx::query_scalar!(
             r#"
