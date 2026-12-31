@@ -82,7 +82,7 @@ import type { Outcome } from "@/lib/api/outcome";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import { bestEffort, reportFault } from "@/lib/report-fault";
-import { useActiveAccountId } from "@/lib/session/provider";
+import { useActiveAccountId, useTokenStore } from "@/lib/session/provider";
 import { PUBLIC_READ, type AuthGuard, type RunOptions } from "@/lib/session/guard";
 import { useAuthGuard } from "@/lib/session/runtime";
 import { guardAs } from "@/lib/session/as-owner";
@@ -234,6 +234,7 @@ export function PostEditRoute({
   const pageFrom = onPage?.postId === postId ? onPage.via : from;
   const client = useApolloClient();
   const guard = useAuthGuard();
+  const tokens = useTokenStore();
   const signer = useWriteSigner();
   // The tab's own account is what a press asks, never whether it stayed active;
   // null once the edit is gone.
@@ -543,7 +544,7 @@ export function PostEditRoute({
     const hold = holdAccount();
     // As its author or not at all: a refresh ahead of the read can find another account's session.
     await bestEffort("post edit: reading the post again", () =>
-      guardAs(guard, owner).run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
+      guardAs(guard, owner, tokens).run(() => sentAsTheirs(hold.still, () => fetchPostDetail(client, postId)), PUBLIC_READ),
     );
     const theirs = hold.still();
     hold.release();
