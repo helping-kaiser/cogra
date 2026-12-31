@@ -30,7 +30,28 @@ vi.mock("next/navigation", () => ({
 }));
 
 let prepares = 0;
+/** The states the server answers a write's own read with; a write not named here gets no answer. */
+let states: Record<string, string> = {};
+const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
+  states[String(variables.id)] === undefined
+    ? HttpResponse.error()
+    : HttpResponse.json({
+        data: {
+          stagedWrite: {
+            __typename: "StagedWrite",
+            id: variables.id,
+            state: states[String(variables.id)],
+            carried: false,
+            family: "PUBLISH",
+            canonicalProposal: "AA==",
+            verifiedAct: null,
+            record: null,
+          },
+        },
+      }),
+);
 startMswServer(
+  stagedWrite,
   // The minting record first, then the tags, then the citations.
   gqlLink.mutation("PreparePost", () => {
     prepares += 1;
@@ -126,6 +147,7 @@ const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 const pressSign = async () => fireEvent.click(await screen.findByTestId("wizard-sign"));
 
 beforeEach(async () => {
+  states = {};
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
   searchParams = new URLSearchParams("resume=1");
@@ -428,5 +450,38 @@ describe("a tag taken without its post", () => {
     expect(ask).toHaveTextContent("The draft goes, with its pictures, tags and citations.");
     expect(ask).not.toHaveTextContent("Nothing was signed");
     await act(async () => {});
+  });
+});
+
+// The row's Retry holds the batch to what the press ordered (`signAgain`): held
+// to anything else the signer refuses every write and forgets its material.
+describe("the expectation a row is written with", () => {
+  const tagLost = (id: string) => (id === "w-post" ? done(id) : lost(id));
+  const pickLicense = (tier: 0 | 1) => {
+    fireEvent.click(screen.getByTestId("wizard-open-license"));
+    fireEvent.click(screen.getByTestId(`wizard-license-attribution-${tier}`));
+    fireEvent.click(screen.getByTestId("wizard-license-done"));
+  };
+
+  it("is the press's own after a changed fact, a press with no answer, and the fact changed back", async () => {
+    const { signer } = mount(tagLost);
+    await pressSign();
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 3 things"));
+    pickLicense(1);
+    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign and publish"));
+    await pressSign();
+    // No write's state could be read: nothing is decided and nothing is signed.
+    expect(await screen.findByTestId("wizard-transport-error")).toBeInTheDocument();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    pickLicense(0);
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+
+    const [row] = await listDidntSignRows("acct-1");
+    const pressed = vi.mocked(signer.sign).mock.calls[0]![1];
+    expect(row!.retry).toMatchObject({ kind: "staged", writeIds: IDS });
+    expect(row!.retry.kind === "staged" ? row!.retry.expectation : null).toEqual(pressed);
+    expect(prepares).toBe(1);
   });
 });

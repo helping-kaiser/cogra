@@ -30,7 +30,28 @@ const TARGET: ReplyTarget = {
 };
 
 let prepares = 0;
+/** The states the server answers a write's own read with; a write not named here gets no answer. */
+let states: Record<string, string> = {};
+const stagedWrite = gqlLink.query("StagedWrite", ({ variables }) =>
+  states[String(variables.id)] === undefined
+    ? HttpResponse.error()
+    : HttpResponse.json({
+        data: {
+          stagedWrite: {
+            __typename: "StagedWrite",
+            id: variables.id,
+            state: states[String(variables.id)],
+            carried: false,
+            family: "PUBLISH",
+            canonicalProposal: "AA==",
+            verifiedAct: null,
+            record: null,
+          },
+        },
+      }),
+);
 startMswServer(
+  stagedWrite,
   gqlLink.mutation("PrepareComment", () => {
     prepares += 1;
     return HttpResponse.json({
@@ -58,6 +79,8 @@ const refused = (id: string): WriteResult => ({
   id,
   errors: [{ code: "BAD_INPUT", message: "no", field: ["tags", "0", "name"] }],
 });
+
+const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new TypeError("Failed to fetch") });
 
 const expired = (id: string): WriteResult => ({
   kind: "refused",
@@ -98,6 +121,7 @@ async function toSeal(first: (id: string) => WriteResult, again: (id: string) =>
 const slotOf = (testId: string) => screen.getByTestId(testId).lastElementChild!;
 
 beforeEach(async () => {
+  states = {};
   globalThis.indexedDB = new IDBFactory();
   resetDidntSignForTests(() => globalThis.indexedDB);
   prepares = 0;
@@ -198,5 +222,36 @@ describe("a reply's press that lands in part", () => {
     expect(screen.getByTestId("reply-seal-acts-total")).toHaveTextContent("2 things, signed together");
     expect(screen.getByTestId("reply-discard")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave — the reply is discarded" })).toBeInTheDocument();
+  });
+});
+
+// The row's Retry holds the batch to what the press ordered (`signAgain`): held
+// to anything else the signer refuses every write and forgets its material.
+describe("the expectation a reply's row is written with", () => {
+  const pickLicense = (tier: 0 | 1) => {
+    fireEvent.click(screen.getByTestId("reply-open-license"));
+    fireEvent.click(screen.getByTestId(`reply-license-attribution-${tier}`));
+    fireEvent.click(screen.getByTestId("reply-license-done"));
+  };
+
+  it("is the press's own after a changed fact, a press with no answer, and the fact changed back", async () => {
+    const { signer, onSigned } = await toSeal((id) => (id === "w-tag" ? lost(id) : done(id)));
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign 1 thing"));
+    pickLicense(1);
+    await waitFor(() => expect(screen.getByTestId("reply-sign")).toHaveTextContent("Sign comment"));
+    fireEvent.click(screen.getByTestId("reply-sign"));
+    // No write's state could be read: nothing is decided and nothing is signed.
+    expect(await screen.findByTestId("reply-transport-error")).toBeInTheDocument();
+    expect(signer.signAgain).not.toHaveBeenCalled();
+    pickLicense(0);
+    await waitFor(() => expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("reply-close"));
+    await waitFor(() => expect(onSigned).toHaveBeenCalledWith("comment-9"));
+
+    const [row] = await listDidntSignRows("acct-1");
+    const pressed = vi.mocked(signer.sign).mock.calls[0]![1];
+    expect(row!.retry).toMatchObject({ kind: "staged", writeIds: ["w-reply", "w-tag"] });
+    expect(row!.retry.kind === "staged" ? row!.retry.expectation : null).toEqual(pressed);
+    expect(prepares).toBe(1);
   });
 });
