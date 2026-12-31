@@ -78,7 +78,7 @@ export function deadCitation(state: Pick<WizardState, "tags" | "references">, ta
  * out. An expiry is no refusal, nor is an answer about the whole act or one
  * that leaves the approval's fate unknown.
  */
-export function refusalsOf(
+function refusalsOf(
   results: readonly WriteResult[],
   references: readonly ReferenceDraft[],
 ): readonly RestRefusal[] {
@@ -96,21 +96,43 @@ const sameRefusal = (a: RestRefusal, b: RestRefusal) =>
   a.kind === "row" ? b.kind === "row" && a.targetId === b.targetId : b.kind === "bug";
 
 /**
+ * The refusals that stand after a press was answered: a kept one goes with its
+ * own act taken and with nothing else, since a later answer can be the
+ * refusal's own echo, its key material being spent. `met` are this press's own.
+ */
+export function refusalsAfter(
+  before: readonly RestRefusal[],
+  results: readonly WriteResult[],
+  references: readonly ReferenceDraft[],
+): { readonly met: readonly RestRefusal[]; readonly refusals: readonly RestRefusal[]; readonly oneWent: boolean } {
+  const met = refusalsOf(results, references);
+  const out = (refusal: RestRefusal) => refusal.place !== undefined && results[refusal.place]?.kind === "done";
+  const again = (refusal: RestRefusal) =>
+    met.some((one) => (refusal.place === undefined ? sameRefusal(one, refusal) : one.place === refusal.place));
+  const standing = before.filter((refusal) => !out(refusal));
+  return {
+    met,
+    refusals: [...met, ...standing.filter((refusal) => !again(refusal))],
+    oneWent: standing.length < before.length,
+  };
+}
+
+/**
  * What a seal closed on `fault` leaves its row: the refusal it showed, then the
- * press's others. A notice no refusal of the press accounts for was an
- * approval's with no word back (`unheard`), and is none to keep.
+ * others still standing, which stand under any other fault too (DidntSign.md:47).
+ * A notice no refusal accounts for names no act, so there is none to keep: an
+ * approval's with no word back, or a read's that was refused.
  */
 function refusalsAtClose(
   fault: SealFault | null,
   refusals: readonly RestRefusal[],
   state: WizardState,
-  unheard: boolean,
 ): readonly RestRefusal[] {
   const shown = refusalOf(fault);
-  if (shown === null) return [];
+  if (shown === null) return refusals;
   const named =
     refusals.find((refusal) => sameRefusal(refusal, shown)) ??
-    (shown.kind === "row" ? deadCitation(state, shown.targetId) : unheard ? null : shown);
+    (shown.kind === "row" ? deadCitation(state, shown.targetId) : null);
   if (named === null) return refusals;
   return [named, ...refusals.filter((refusal) => refusal !== named)];
 }
@@ -173,20 +195,21 @@ export async function postRestRow({
   pressedAt,
   unheard,
   fault = null,
-  refusals = [],
+  refusals,
 }: Left & {
   readonly state: WizardState;
   readonly landed: PartLanded;
   /** What stood on the seal as it was closed. */
   readonly fault?: SealFault | null;
-  /** The tags and citations its last press was refused for. */
+  /** The tags and citations refused that are not out; not given, the one `fault` shows. */
   readonly refusals?: readonly RestRefusal[];
 }): Promise<NewDidntSignRow> {
   if (state.attempt === null) throw new Error("a post with no signing left nothing to sign");
   const title = state.title.trim();
   const titled = title !== "";
   const name = titled ? title : (wordsName(state.mode === "words" ? state.words : state.description) ?? "The post");
-  const left = refusalsAtClose(fault, refusals, state, unheard);
+  const shown = refusalOf(fault);
+  const left = refusalsAtClose(fault, refusals ?? (shown?.kind === "bug" ? [shown] : []), state);
   const kept: Kept = {
     node: state.attempt.node,
     landed,
@@ -277,8 +300,7 @@ const unlessRefused = (row: DidntSignRow, refusals: readonly RestRefusal[]): Pic
  *
  * - a tag or a citation refused: the row says so and keeps which (:45, :47);
  * - `unheard`, an approval with no word back: the row says that (:61);
- * - a refusal kept before goes with its own act taken and with nothing else: a
- *   later answer can be the refusal's own echo, its key material being spent.
+ * - a refusal kept before stands as `refusalsAfter` says.
  */
 export function postRestHeard(
   row: DidntSignRow,
@@ -288,18 +310,12 @@ export function postRestHeard(
   const kept = keptOf(row);
   // Without the post's own answer the batch was not read, and nothing was asked.
   if (kept === null || results[0]?.kind !== "done") return null;
-  const met = refusalsOf(results, kept.state.references);
-  const before = kept.refusals ?? [];
-  const out = (refusal: RestRefusal) => refusal.place !== undefined && results[refusal.place]?.kind === "done";
-  const again = (refusal: RestRefusal) =>
-    met.some((one) => (refusal.place === undefined ? sameRefusal(one, refusal) : one.place === refusal.place));
-  const standing = before.filter((refusal) => !out(refusal));
-  const refusals = [...met, ...standing.filter((refusal) => !again(refusal))];
+  const { met, refusals, oneWent } = refusalsAfter(kept.refusals ?? [], results, kept.state.references);
   const retry = retryKeeping(row, refusals);
   if (retry === null) return null;
   if (unheard) return { state: "noWordBack", retry };
   if (met.length > 0) return { state: "citationRefused", retry };
-  return standing.length === before.length ? null : { ...unlessRefused(row, refusals), retry };
+  return oneWent ? { ...unlessRefused(row, refusals), retry } : null;
 }
 
 /**

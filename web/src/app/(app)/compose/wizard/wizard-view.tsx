@@ -56,7 +56,7 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { postRestRow, postRestStands, pressMoment, refusalsOf, type RestRefusal } from "@/lib/compose/post-rest";
+import { postRestRow, postRestStands, pressMoment, refusalsAfter, type RestRefusal } from "@/lib/compose/post-rest";
 import { addDidntSignRow, sweepDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
 import { keepExpiredCards, raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
@@ -344,7 +344,7 @@ export function ComposeWizard({
     readonly intent: string;
     readonly landed: PartLanded;
     readonly unheard: boolean;
-    /** The tags and citations it was refused for, which its row keeps. */
+    /** The tags and citations refused and not out since, which its row keeps. */
     readonly refusals: readonly RestRefusal[];
   } | null>(null);
   /** The signing the seal last asked: what it was held to, and when it was first pressed here. */
@@ -1319,7 +1319,7 @@ export function ComposeWizard({
             intent: attempt.intent,
             landed: landedNow,
             unheard,
-            refusals: refusalsOf(results, state.references),
+            refusals: refusalsAfter(before?.refusals ?? [], results, state.references).refusals,
           },
     );
   };
