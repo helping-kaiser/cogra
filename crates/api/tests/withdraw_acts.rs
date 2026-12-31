@@ -475,6 +475,68 @@ async fn no_later_leg_reaches_layer_one(pool: PgPool) {
     assert_eq!(host.calls.load(Ordering::SeqCst), 0, "nothing was asked");
 }
 
+/// The late leg of a withdrawn write is told what happened, and is not
+/// advised to make the act again: the author took it back. Both legs say
+/// so, in the words of the one answer.
+///
+/// A late leg of a withdrawn write is told that its author withdrew it.
+/// ´claim:withdrawal:a-late-leg-is-told-of-the-withdrawal´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_late_leg_is_told_of_the_withdrawal(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let who = author(&rig, "author").await;
+    let post = landed_post(&rig, &who).await;
+    let unsigned = prepare_stance(&rig, &who, &post, 0.4).await;
+    let sealed = prepare_stance(&rig, &who, &post, 0.4).await;
+    let sealed = pre_sign(&rig, &who, &sealed).await;
+    withdraw_all(&rig, &who, &[id_of(&unsigned), sealed.id]).await;
+
+    let late = PreSigned::sign(&who.key, proposal_of(&unsigned));
+    for (answer, list) in [
+        (
+            submit(&rig, &who, id_of(&unsigned), &late).await,
+            "proposals",
+        ),
+        (approve(&rig, &who, &sealed).await, "approvals"),
+    ] {
+        assert_eq!(
+            answer["userErrors"],
+            json!([{
+                "code": "STAGED_WRITE_EXPIRED",
+                "message": "the author withdrew the staged write",
+                "field": [list, "0"],
+            }])
+        );
+    }
+}
+
+/// The other end of the same code: a write that expired without its author
+/// is still answered as collected, with the advice to prepare it again.
+///
+/// A late leg of a collected write is told to prepare it again.
+/// ´claim:withdrawal:a-late-leg-of-a-collected-write-re-prepares´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_late_leg_of_a_collected_write_re_prepares(pool: PgPool) {
+    let rig = WireRig::unlimited(pool);
+    let who = author(&rig, "author").await;
+    let post = landed_post(&rig, &who).await;
+    let write = prepare_stance(&rig, &who, &post, 0.4).await;
+    staged::expire_one(&rig.pool, id_of(&write), 1)
+        .await
+        .expect("expires");
+
+    let late = PreSigned::sign(&who.key, proposal_of(&write));
+    let answer = submit(&rig, &who, id_of(&write), &late).await;
+    assert_eq!(
+        answer["userErrors"],
+        json!([{
+            "code": "STAGED_WRITE_EXPIRED",
+            "message": "the staged write was garbage-collected unlanded; re-prepare",
+            "field": ["proposals", "0"],
+        }])
+    );
+}
+
 /// The withdrawal commits while the host is sealing: the seal's answer
 /// finds the write withdrawn and is not stored, so there is no act to
 /// approve.

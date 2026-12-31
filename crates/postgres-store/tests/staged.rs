@@ -2144,6 +2144,33 @@ async fn a_withdrawn_write_takes_no_later_leg(pool: PgPool) {
     assert_eq!(staged::reap_expired(&pool, 1_000, 8).await.expect("gc"), 3);
 }
 
+/// Both ends read `expired`, and the refusal of a later leg says which one
+/// it met: the author's withdrawal, or an expiry nobody ordered.
+///
+/// A refused leg of an expired write says whether its author withdrew it.
+/// ´claim:staged:a-refused-leg-says-whether-the-author-withdrew´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_refused_leg_says_whether_the_author_withdrew(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let taken_back = stage(&pool, actor_id, &stance("alice", 0), 0).await;
+    let collected = stage(&pool, actor_id, &stance("alice", 1), 0).await;
+    withdrawn(&pool, actor_id, &[taken_back]).await;
+    staged::expire_one(&pool, collected, 1)
+        .await
+        .expect("expires");
+
+    for (id, by_author) in [(taken_back, true), (collected, false)] {
+        let late = staged::record_pre_signed(&pool, id, &pre_parts_with(vec![44; 32])).await;
+        let Err(StagedError::WrongState {
+            actual, withdrawn, ..
+        }) = late
+        else {
+            panic!("an expired write took a leg");
+        };
+        assert_eq!((actual.as_str(), withdrawn), ("expired", by_author));
+    }
+}
+
 /// A write whose approval left stops the whole withdrawal, whatever became
 /// of the approval: sent and unanswered, refused with its bytes still
 /// kept, held for its funding, accepted, landed. The answer names that

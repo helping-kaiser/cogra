@@ -49,6 +49,7 @@ label.
 | `test:integration:a-redaction-takes-the-rows-away`                                    | a_redaction_takes_the_rows_away                                    |
 | `test:integration:a-refused-approval-send-is-deleted-at-the-reap`                     | a_refused_approval_send_is_deleted_at_the_reap                     |
 | `test:integration:a-refused-hold-is-released-for-its-signature-only`                  | a_refused_hold_is_released_for_its_signature_only                  |
+| `test:integration:a-refused-leg-says-whether-the-author-withdrew`                     | a_refused_leg_says_whether_the_author_withdrew                     |
 | `test:integration:a-refused-send-lets-the-collection-expire-the-write`                | a_refused_send_lets_the_collection_expire_the_write                |
 | `test:integration:a-release-without-notes-is-refused`                                 | a_release_without_notes_is_refused                                 |
 | `test:integration:a-removed-source-takes-the-rows-away`                               | a_removed_source_takes_the_rows_away                               |
