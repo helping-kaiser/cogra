@@ -12,7 +12,7 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
@@ -284,6 +284,16 @@ export function ComposeWizard({
   const [held, setHeld] = useState(false);
   // A press waiting on the key read has not answered either (ComposeSeal.md:3).
   const signing = busy || held || awaitingKey;
+  /** Whether a press waits, for the uploads or the key: let go at once, so a release already due finds none. */
+  const pressWaits = useRef(false);
+  /** Whether that wait is the uploads', as the seal last showed it. */
+  const heldForUploads = useRef(false);
+  /** Lets a waiting press go, saying nothing; one already signing is not touched. */
+  const letGo = useCallback(() => {
+    pressWaits.current = false;
+    setHeld(false);
+    setAwaitingKey(false);
+  }, []);
   const swapped = useSlowAnswer(signing);
   const slow = useWaitedPast(signing, SLOW_NETWORK_MS);
   // What became of the last press, when it did not leave the seal.
@@ -497,6 +507,10 @@ export function ComposeWizard({
         ...(file === clip && read !== null ? { clipRatio: read.ratio } : {}),
       })),
     });
+    // Files whose check ends under a waiting press are signed with it only while
+    // it is held for uploads, which is what the seal then says. Any other press
+    // goes: what it ordered goes out whole or not at all.
+    if (!heldForUploads.current) letGo();
   };
 
   // The staged citation's label, which the finder's own lookup answers —
@@ -893,10 +907,12 @@ export function ComposeWizard({
     if (keyOnDevice !== true) {
       // A held press ends here too, or the header stays locked behind it. With
       // the key read still out, `awaitingKey` holds the seal until it answers.
+      pressWaits.current = keyOnDevice === null;
       setHeld(false);
       setAwaitingKey(keyOnDevice === null);
       return;
     }
+    pressWaits.current = false;
     setBusy(true);
     setHeld(false);
     setFault(null);
@@ -1206,6 +1222,9 @@ export function ComposeWizard({
     // the way its own arrow does.
     level: stepIndex(state) + (pickerOpen ? 1 : 0),
     onBack: () => {
+      // The browser's Back is not refused under a waiting press as the arrow is:
+      // it lets the press go, and the uploads go on (ComposeSealUploading.md).
+      letGo();
       if (pickerOpen) setPicker(null);
       else leave();
     },
@@ -1314,14 +1333,34 @@ export function ComposeWizard({
   // A failure drops the press during render, the state an upload's own
   // outcome leaves behind (React, "adjusting some state when a prop changes").
   if (held && failedUploads > 0) setHeld(false);
+  if (awaitingKey && failedUploads > 0) setAwaitingKey(false);
+  // Noted as the seal shows it, ahead of anything else that can arrive.
+  useLayoutEffect(() => {
+    heldForUploads.current = held && pendingUploads > 0;
+    if (!held && !awaitingKey) pressWaits.current = false;
+  }, [held, awaitingKey, pendingUploads]);
+
+  /** A press goes on: it waits for uploads that still run, goes where one failed, and signs otherwise. */
+  const proceed = () => {
+    if (pendingUploads > 0) {
+      pressWaits.current = true;
+      setHeld(true);
+    } else if (failedUploads > 0) letGo();
+    else void submit();
+  };
+  /** What a waiting press waited for is here, and the press may have been let go meanwhile. */
+  const goOn = () => {
+    if (pressWaits.current) proceed();
+  };
+
   // Signing is the side effect: the last upload landing releases the press
   // into `submit`, which takes the press over as `busy` (it clears `held`).
   // It starts as a task of its own, as the network answer it waits on is.
   useEffect(() => {
     if (!held || pendingUploads > 0 || failedUploads > 0) return;
-    const release = setTimeout(() => void submit(), 0);
+    const release = setTimeout(goOn, 0);
     return () => clearTimeout(release);
-    // `submit` reads the state it is handed this render; the press is the
+    // `goOn` reads the state it is handed this render; the press is the
     // trigger, and the upload counts are what release it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held, pendingUploads, failedUploads]);
@@ -1329,17 +1368,17 @@ export function ComposeWizard({
   // NOTHING IS STAGED WHILE THE KEY IS NOT HERE (ComposeKeyAbsent.md:11): a
   // press that comes while the key read is still resolving waits for it,
   // staging nothing (`submit` sets `awaitingKey`). Once the read answers,
-  // present, the press goes on as it came; absent, the seal's key notice
-  // stands (`keyOnDevice === false`) and nothing was staged. Released as the
-  // held press is, outside the effect's own run.
+  // present, the press goes on as it came, uploads begun meanwhile included;
+  // absent, the seal's key notice stands (`keyOnDevice === false`) and nothing
+  // was staged. Released as the held press is, outside the effect's own run.
   useEffect(() => {
     if (!awaitingKey || keyOnDevice === null) return;
     const release = setTimeout(() => {
       setAwaitingKey(false);
-      if (keyOnDevice) void submit();
+      if (keyOnDevice) goOn();
     }, 0);
     return () => clearTimeout(release);
-    // `submit` reads the state it is handed this render; the answer is the trigger.
+    // `goOn` reads the state it is handed this render; the answer is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingKey, keyOnDevice]);
 
@@ -1352,8 +1391,7 @@ export function ComposeWizard({
     if (signing) return;
     licenseStands.current = true;
     setFault(null);
-    if (uploadsPending(state) > 0) setHeld(true);
-    else void submit();
+    proceed();
   };
 
   if (!loaded) {
@@ -1660,7 +1698,7 @@ export function ComposeWizard({
           // past 200ms its slot reads the commit's own in-flight label.
           onRetry={() => {
             setFault(null);
-            void submit();
+            proceed();
           }}
           // The failed upload's Retry re-runs the gate; nothing signs until
           // the commit is pressed again.
