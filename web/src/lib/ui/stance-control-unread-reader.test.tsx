@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { readerState, settleReaderState, type ReaderAccountState } from "@/lib/session/reader-state";
 import { createTokenStore } from "@/lib/session/token-store";
+import { AccountPreferencesSync } from "@/lib/settings/account-preferences-sync";
 import { TAP_DEFAULT } from "@/lib/stance/model";
 import { writeStanceTaught } from "@/lib/stance/stance-coach";
 import type { StanceTargetRef } from "@/lib/stance/stance-data";
@@ -66,7 +67,14 @@ async function draw(
     reader = null,
     vouchesIn = false,
     options = {},
-  }: { reader?: ReaderAccountState | null; vouchesIn?: boolean; options?: StubStanceOptions } = {},
+    synced = false,
+  }: {
+    reader?: ReaderAccountState | "UNSETTLED" | null;
+    vouchesIn?: boolean;
+    options?: StubStanceOptions;
+    /** The root layout's own read stands beside the face, as it does on every page. */
+    synced?: boolean;
+  } = {},
 ) {
   server.use(me.handler);
   const store = createTokenStore();
@@ -74,6 +82,7 @@ async function draw(
   const data = createStubStanceData(options);
   renderWithProviders(
     <>
+      {synced && <AccountPreferencesSync />}
       <StanceControl target={TARGET} testIdPrefix={PREFIX} vouchesIn={vouchesIn} />
       <CarriedSnackbar />
     </>,
@@ -168,6 +177,34 @@ describe("an open pad's Set, the account read unanswered", () => {
     expect(data.sent).toEqual([]);
     expect(carried()).toBeNull();
     expect(control().className).not.toContain("opacity-[var(--state-disabled)]");
+  });
+});
+
+describe("an open pad's Set, the session's own read still out", () => {
+  it("stages nothing before the read answers, nor once it says applicant", async () => {
+    const me = accountRead(() => "APPLICANT");
+    me.hold();
+    const data = await draw(me, { reader: "UNSETTLED", synced: true });
+    await openPad();
+    await press(`${PREFIX}-set`);
+    await waitFor(() => expect(me.asked.length).toBeGreaterThan(0));
+    expect(readerState().settled).toBe(false);
+    expect(data.sent).toEqual([]);
+    await act(async () => me.answer());
+    await toldAsAnApplicant(data);
+  });
+
+  it("goes on by itself once the read says member", async () => {
+    const me = accountRead(() => "MEMBER");
+    me.hold();
+    const data = await draw(me, { reader: "UNSETTLED", synced: true });
+    await openPad();
+    await press(`${PREFIX}-set`);
+    await waitFor(() => expect(me.asked.length).toBeGreaterThan(0));
+    expect(data.sent).toEqual([]);
+    await act(async () => me.answer());
+    await waitFor(() => expect(data.sent).toEqual([{ target: "post-1", pick: TAP_DEFAULT }]));
+    expect(carried()).toBeNull();
   });
 });
 

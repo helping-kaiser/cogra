@@ -8,15 +8,18 @@
 // the composition rule is enforced where an author can see it.
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ReaderAccountState } from "@/lib/session/reader-state";
 import { createTokenStore } from "@/lib/session/token-store";
 import { PORTRAIT_CAP } from "@/lib/ui2/media/aspect";
 import { captureFrames, captureFrameZero, probeVideo } from "@/lib/ui2/media/video";
+import { accountRead } from "@/test/account-read";
 import { fakeIdentityStore } from "@/test/identity";
 import { fakeWriteSigner } from "@/test/registration";
 import { setsPageVisibility } from "@/test/media-env";
-import { startMswServer } from "@/test/msw";
+import { gqlLink, startMswServer } from "@/test/msw";
 import { renderWithProviders } from "@/test/providers";
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
 import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
@@ -56,7 +59,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-startMswServer();
+const server = startMswServer();
 
 function signedInStore() {
   const store = createTokenStore();
@@ -975,5 +978,51 @@ describe("a vertical clip", () => {
     expect(saved?.autoCover?.file).toBe(FRAME_ZERO);
     // The shape rides the draft, so a restored draft routes the same way.
     expect(saved?.assets[0]?.clipRatio).toBe(1080 / 1920);
+  });
+});
+
+// A CLIP GOES UP FOR A READER WHO IS KNOWN (`ask-reader.ts`): the composer can
+// stand open on an account whose read never answered, and the clip, its face
+// with it, waits for the answer.
+describe("a clip picked while nobody knows the reader", () => {
+  it("reads as one that didn't upload where the server does not say, nothing sent, and its Retry asks again", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 1200, height: 1500, close: () => {} })),
+    );
+    class Canvas {
+      getContext() {
+        return { drawImage: () => {} };
+      }
+      async convertToBlob({ type }: { type: string }) {
+        return new Blob([new Uint8Array(8) as BlobPart], { type });
+      }
+    }
+    vi.stubGlobal("OffscreenCanvas", Canvas);
+    let state: ReaderAccountState | null = null;
+    const me = accountRead(() => state);
+    let sent = 0;
+    server.use(
+      me.handler,
+      gqlLink.mutation("UploadMedia", () => {
+        sent += 1;
+        return HttpResponse.error();
+      }),
+    );
+    renderWithProviders(
+      <ComposeWizard store={fakeIdentityStore({ keyOnDevice: true })} drafts={fakeDrafts()} />,
+      { store: signedInStore(), writeSigner: fakeWriteSigner(), reader: null },
+    );
+    await pickFiles([aVideo()]);
+    const next = byAnyTestId("wizard-next", "composeDetails.next", "composeCrop.next");
+    fireEvent.click(await screen.findByTestId(next));
+    await screen.findByTestId("wizard-cover-frame-3");
+    fireEvent.click(screen.getByTestId(next));
+    expect(await screen.findByTestId("wizard-upload-error")).toHaveTextContent("That video didn't upload.");
+    expect(sent).toBe(0);
+    state = "MEMBER";
+    fireEvent.click(screen.getByTestId("wizard-upload-error-retry"));
+    // The face goes first, as it does for a known member.
+    await waitFor(() => expect(sent).toBe(1));
   });
 });
