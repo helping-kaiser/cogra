@@ -114,15 +114,11 @@ async function handshakeLeg(name: "submitProposals" | "approveActs", id: string,
     write.state = next;
     if (next === "RELAYING") ordered.push(id);
   }
-  return HttpResponse.json({
-    data: {
-      [name]: {
-        __typename: name === "submitProposals" ? "SubmitProposalsPayload" : "ApproveActsPayload",
-        stagedWrites: over ? null : [json(id)],
-        userErrors: over ? [refusal("STAGED_WRITE_EXPIRED")] : [],
-      },
-    },
-  });
+  return {
+    __typename: name === "submitProposals" ? "SubmitProposalsPayload" : "ApproveActsPayload",
+    stagedWrites: over ? null : [json(id)],
+    userErrors: over ? [refusal("STAGED_WRITE_EXPIRED")] : [],
+  };
 }
 
 async function sealed(pre: PreSignedProposal): Promise<string> {
@@ -241,13 +237,15 @@ beforeEach(async () => {
     gqlLink.query("StagedWrite", ({ variables }) =>
       HttpResponse.json({ data: { stagedWrite: json(String(variables.id)) } }),
     ),
-    gqlLink.mutation("SubmitProposals", ({ variables }) => {
+    gqlLink.mutation("SubmitProposals", async ({ variables }) => {
       const { proposals } = (variables as { input: { proposals: { stagedWriteId: string }[] } }).input;
-      return handshakeLeg("submitProposals", proposals[0].stagedWriteId, "AWAITING_APPROVAL");
+      const submitProposals = await handshakeLeg("submitProposals", proposals[0].stagedWriteId, "AWAITING_APPROVAL");
+      return HttpResponse.json({ data: { submitProposals } });
     }),
-    gqlLink.mutation("ApproveActs", ({ variables }) => {
+    gqlLink.mutation("ApproveActs", async ({ variables }) => {
       const { approvals } = (variables as { input: { approvals: { stagedWriteId: string }[] } }).input;
-      return handshakeLeg("approveActs", approvals[0].stagedWriteId, "RELAYING");
+      const approveActs = await handshakeLeg("approveActs", approvals[0].stagedWriteId, "RELAYING");
+      return HttpResponse.json({ data: { approveActs } });
     }),
     gqlLink.mutation("WithdrawActs", ({ variables }) => {
       const ids = (variables as { input: { stagedWriteIds: string[] } }).input.stagedWriteIds;
