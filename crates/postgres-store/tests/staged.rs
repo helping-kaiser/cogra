@@ -11,7 +11,9 @@ use common::l1::handshake::{
 use common::l1::identifier::{ActId, NodeId};
 use common::l1::proposal::{CONTENT_EDITION, DEPENDENCY_EDITION, SealedAct, VerifiedAct};
 use postgres_store::mirror;
-use postgres_store::staged::{self, PreSignedParts, StagedError, StagedState};
+use postgres_store::staged::{
+    self, PreSignedParts, StagedError, StagedState, WithdrawRefusal, Withdrawal,
+};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -2056,4 +2058,357 @@ async fn a_resend_is_claimed_once_per_row_version(pool: PgPool) {
             .expect("reads")
             .is_empty()
     );
+}
+
+/// A plain stance record: [`proposal`]'s opinion carrying no payload.
+fn stance(author: &str, seq: u64) -> Proposal {
+    let mut p = proposal(author, seq);
+    p.payload.clear();
+    p
+}
+
+/// The state and whether the author's withdrawal is marked.
+async fn ended(pool: &PgPool, id: Uuid) -> (String, bool) {
+    sqlx::query_as("SELECT state, withdrawn_at IS NOT NULL FROM staged_writes WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("reads")
+}
+
+/// The ids a withdrawal took, in its order; it must not have refused.
+async fn withdrawn(pool: &PgPool, actor: Uuid, ids: &[Uuid]) -> Vec<Uuid> {
+    match staged::withdraw(pool, actor, ids).await.expect("withdraws") {
+        Withdrawal::Withdrawn(writes) => {
+            for write in &writes {
+                assert_eq!(write.state, StagedState::Expired);
+                assert!(write.withdrawn_at.is_some(), "the answer carries the mark");
+            }
+            writes.into_iter().map(|w| w.id).collect()
+        }
+        Withdrawal::Refused(refusals) => panic!("refused: {refusals:?}"),
+    }
+}
+
+/// The refusals of a withdrawal that must take nothing.
+async fn refused(pool: &PgPool, actor: Uuid, ids: &[Uuid]) -> Vec<(Uuid, WithdrawRefusal)> {
+    match staged::withdraw(pool, actor, ids).await.expect("answers") {
+        Withdrawal::Refused(refusals) => refusals,
+        Withdrawal::Withdrawn(writes) => panic!("withdrew {} writes", writes.len()),
+    }
+}
+
+/// An unsigned, a pre-signed and a sealed stance are withdrawn together:
+/// each is expired and marked, and no later leg of its handshake is taken
+/// (the pre-commitment, the seal, the send mark). It is collected like any
+/// expired write that was never sent.
+///
+/// A withdrawn write is expired and marked, and every later leg of its handshake is refused.
+/// ´claim:staged:a-withdrawn-write-takes-no-later-leg´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawn_write_takes_no_later_leg(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let unsigned = stage(&pool, actor_id, &stance("alice", 0), 0).await;
+    let sealing_p = stance("alice", 1);
+    let sealing = stage(&pool, actor_id, &sealing_p, 0).await;
+    staged::record_pre_signed(&pool, sealing, &pre_parts_with(vec![41; 32]))
+        .await
+        .expect("pre-signs");
+    let sealed_p = stance("alice", 2);
+    let sealed = stage(&pool, actor_id, &sealed_p, 0).await;
+    seal(&pool, sealed, &sealed_p, 42, false).await;
+
+    let ids = [sealed, unsigned, sealing];
+    assert_eq!(withdrawn(&pool, actor_id, &ids).await, ids, "as named");
+    for id in ids {
+        assert_eq!(ended(&pool, id).await, ("expired".to_string(), true));
+    }
+
+    assert!(matches!(
+        staged::record_pre_signed(&pool, unsigned, &pre_parts_with(vec![43; 32])).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert!(matches!(
+        staged::record_sealed(&pool, sealing, &sealed_act(&sealing_p)).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert!(matches!(
+        staged::mark_approval_sent(&pool, sealed, &[0x5A; 64], 2).await,
+        Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+    ));
+    assert_eq!(
+        approval_marks(&pool, sealed).await,
+        ("expired".to_string(), false, 0),
+        "nothing was marked sent"
+    );
+    assert_eq!(staged::reap_expired(&pool, 1_000, 8).await.expect("gc"), 3);
+}
+
+/// A write whose approval left stops the whole withdrawal, whatever became
+/// of the approval: sent and unanswered, refused with its bytes still
+/// kept, held for its funding, accepted, landed. The answer names that
+/// write alone, and the free one beside it keeps its state.
+///
+/// One write whose approval was sent stops the whole withdrawal, and nothing changes.
+/// ´claim:staged:a-sent-approval-stops-the-whole-withdrawal´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_sent_approval_stops_the_whole_withdrawal(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let free_p = stance("alice", 0);
+    let free = stage(&pool, actor_id, &free_p, 0).await;
+    seal(&pool, free, &free_p, 50, false).await;
+    let mut gone = Vec::new();
+    for seq in 1..=5u8 {
+        let p = stance("alice", u64::from(seq));
+        let id = stage(&pool, actor_id, &p, 0).await;
+        seal(&pool, id, &p, 50 + seq, seq == 4).await;
+        gone.push(id);
+    }
+    let [open, answered, held, accepted, landed] = gone[..] else {
+        panic!("five writes")
+    };
+    for id in [open, answered] {
+        staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2)
+            .await
+            .expect("marks");
+    }
+    staged::approval_refused(&pool, answered)
+        .await
+        .expect("settles");
+    staged::hold_approval(&pool, held, &[0x5B; 64])
+        .await
+        .expect("holds");
+    sqlx::query("UPDATE staged_writes SET state = 'landed' WHERE id = $1")
+        .bind(landed)
+        .execute(&pool)
+        .await
+        .expect("mark landed");
+
+    for (id, why) in [
+        (open, WithdrawRefusal::ApprovalLeft),
+        (answered, WithdrawRefusal::ApprovalLeft),
+        (held, WithdrawRefusal::ApprovalLeft),
+        (accepted, WithdrawRefusal::ApprovalLeft),
+        (landed, WithdrawRefusal::Ended(StagedState::Landed)),
+    ] {
+        let before = ended(&pool, id).await;
+        assert_eq!(
+            refused(&pool, actor_id, &[free, id]).await,
+            vec![(id, why)],
+            "only the write that stands in the way is named"
+        );
+        assert_eq!(ended(&pool, id).await, before);
+        assert_eq!(
+            ended(&pool, free).await,
+            ("awaiting_approval".to_string(), false),
+            "the free write is untouched"
+        );
+    }
+}
+
+/// Someone else's write and one that does not exist are one answer, and
+/// neither moves anything: not the foreign write, not the author's own
+/// named beside it.
+///
+/// A foreign write and an unknown one are refused alike, and nothing changes.
+/// ´claim:staged:a-foreign-write-is-withdrawn-by-nobody-else´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_foreign_write_is_withdrawn_by_nobody_else(pool: PgPool) {
+    let alice = actor_at(&pool, "alice", "alice").await;
+    let carol = actor_at(&pool, "carol", "carol").await;
+    let own = stage(&pool, alice, &stance("alice", 0), 0).await;
+    let foreign = stage(&pool, carol, &stance("carol", 0), 0).await;
+    let unknown = Uuid::new_v4();
+
+    assert_eq!(
+        refused(&pool, alice, &[own, foreign, unknown]).await,
+        vec![
+            (foreign, WithdrawRefusal::Unknown),
+            (unknown, WithdrawRefusal::Unknown),
+        ]
+    );
+    for id in [own, foreign] {
+        assert_eq!(
+            ended(&pool, id).await,
+            ("awaiting_pre_sign".to_string(), false)
+        );
+    }
+}
+
+/// Only a plain stance record is withdrawn: an opinion or an affinity with
+/// no payload. An opinion that carries bytes, an authored node, a
+/// Registration and every write carried with an application, released or
+/// not, stay as they are.
+///
+/// Only a plain opinion or affinity is withdrawn; every other staged write stays.
+/// ´claim:staged:only-a-plain-stance-is-withdrawn´
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_a_plain_stance_is_withdrawn(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let with_bytes = stage(&pool, actor_id, &proposal("alice", 0), 0).await;
+    let mut publish = stance("alice", 1);
+    publish.body.family = Family::Publish;
+    let publish = stage(&pool, actor_id, &publish, 0).await;
+    let mut registration = stance("alice", 2);
+    registration.body.family = Family::Registration;
+    let registration = stage(&pool, actor_id, &registration, 0).await;
+    let carried = stage(&pool, actor_id, &stance("alice", 3), 0).await;
+    let released = stage(&pool, actor_id, &stance("alice", 4), 0).await;
+    for (id, state) in [(carried, "carried"), (released, "awaiting_pre_sign")] {
+        sqlx::query("UPDATE staged_writes SET carried = TRUE, state = $2 WHERE id = $1")
+            .bind(id)
+            .bind(state)
+            .execute(&pool)
+            .await
+            .expect("carries");
+    }
+
+    for (id, why) in [
+        (with_bytes, WithdrawRefusal::NotAStance),
+        (publish, WithdrawRefusal::NotAStance),
+        (registration, WithdrawRefusal::NotAStance),
+        (carried, WithdrawRefusal::Carried),
+        (released, WithdrawRefusal::Carried),
+    ] {
+        let before = ended(&pool, id).await;
+        assert_eq!(refused(&pool, actor_id, &[id]).await, vec![(id, why)]);
+        assert_eq!(ended(&pool, id).await, before);
+    }
+
+    let mut affinity = stance("alice", 5);
+    affinity.body.family = Family::Affinity;
+    let affinity = stage(&pool, actor_id, &affinity, 0).await;
+    assert_eq!(
+        withdrawn(&pool, actor_id, &[affinity]).await,
+        vec![affinity]
+    );
+}
+
+/// What declares a withdrawn write dies in the same step, an approved
+/// dependent and a chain included, as behind any expired dependency. Those
+/// ended by a dead dependency, not by their author, so they carry no
+/// mark. A write behind another dead act waits for the collection.
+///
+/// A withdrawal expires what depends on it in the same step, unmarked, and nothing else.
+/// ´claim:staged:a-withdrawal-takes-its-dependents-along´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawal_takes_its_dependents_along(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let dead = stance("alice", 0);
+    let dead_id = stage(&pool, actor_id, &dead, 0).await;
+    expire_regardless_of_sends(&pool, dead_id, 0).await;
+    let elsewhere = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 1, dead.body.act_id()),
+        0,
+    )
+    .await;
+
+    let netted = stance("alice", 2);
+    let netted_id = stage(&pool, actor_id, &netted, 0).await;
+    let behind = depending_on("alice", 3, netted.body.act_id());
+    let behind_id = stage(&pool, actor_id, &behind, 0).await;
+    seal(&pool, behind_id, &behind, 61, true).await;
+    let chained = stage(
+        &pool,
+        actor_id,
+        &depending_on("alice", 4, behind.body.act_id()),
+        0,
+    )
+    .await;
+
+    assert_eq!(
+        withdrawn(&pool, actor_id, &[netted_id]).await,
+        vec![netted_id]
+    );
+    assert_eq!(ended(&pool, netted_id).await, ("expired".to_string(), true));
+    for id in [behind_id, chained] {
+        assert_eq!(ended(&pool, id).await, ("expired".to_string(), false));
+    }
+    assert_eq!(
+        ended(&pool, elsewhere).await,
+        ("awaiting_pre_sign".to_string(), false)
+    );
+}
+
+/// A second withdrawal of one write is refused as expired and keeps the
+/// first moment; a write named twice in one call is one write; naming none
+/// is nothing to do.
+///
+/// A withdrawal happens once: a repeat is refused as expired, and a repeated id is one write.
+/// ´claim:staged:a-withdrawal-happens-once´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawal_happens_once(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    let id = stage(&pool, actor_id, &stance("alice", 0), 0).await;
+    assert_eq!(withdrawn(&pool, actor_id, &[]).await, Vec::<Uuid>::new());
+    assert_eq!(withdrawn(&pool, actor_id, &[id, id]).await, vec![id]);
+    let first = staged::load(&pool, id).await.expect("loads").withdrawn_at;
+
+    assert_eq!(
+        refused(&pool, actor_id, &[id]).await,
+        vec![(id, WithdrawRefusal::Ended(StagedState::Expired))]
+    );
+    assert_eq!(
+        staged::load(&pool, id).await.expect("loads").withdrawn_at,
+        first
+    );
+}
+
+/// The withdrawal and the send mark change one row, so whichever is first
+/// decides, and the second sees it: a withdrawn write is never marked
+/// sent, and a marked one is never withdrawn. Both orders are queued on
+/// the held row, so neither reads before the other committed.
+///
+/// A withdrawal and an approval's send never both succeed, in either order.
+/// ´claim:staged:a-withdrawal-and-a-send-never-both-succeed´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawal_and_a_send_never_both_succeed(pool: PgPool) {
+    let actor_id = actor_at(&pool, "alice", "alice").await;
+    for (seq, withdrawal_first) in [(0u8, true), (1, false)] {
+        let p = stance("alice", u64::from(seq));
+        let id = stage(&pool, actor_id, &p, 0).await;
+        seal(&pool, id, &p, 70 + seq, false).await;
+        let mut hold = pool.begin().await.expect("tx");
+        sqlx::query("SELECT 1 FROM staged_writes WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .execute(&mut *hold)
+            .await
+            .expect("holds");
+
+        let withdrawal = async {
+            wait_for_lock_waiters(&pool, i64::from(!withdrawal_first)).await;
+            staged::withdraw(&pool, actor_id, &[id]).await
+        };
+        let send = async {
+            wait_for_lock_waiters(&pool, i64::from(withdrawal_first)).await;
+            staged::mark_approval_sent(&pool, id, &[0x5A; 64], 2).await
+        };
+        let release = async {
+            wait_for_lock_waiters(&pool, 2).await;
+            hold.commit().await.expect("releases");
+        };
+        let (withdrawal, send, ()) = tokio::join!(withdrawal, send, release);
+        let withdrawal = withdrawal.expect("answers");
+        if withdrawal_first {
+            assert!(matches!(withdrawal, Withdrawal::Withdrawn(_)));
+            assert!(matches!(
+                send,
+                Err(StagedError::WrongState { actual, .. }) if actual == "expired"
+            ));
+            assert_eq!(ended(&pool, id).await, ("expired".to_string(), true));
+        } else {
+            send.expect("marks");
+            assert!(matches!(
+                withdrawal,
+                Withdrawal::Refused(refusals)
+                    if refusals == vec![(id, WithdrawRefusal::ApprovalLeft)]
+            ));
+            assert_eq!(
+                approval_marks(&pool, id).await,
+                ("awaiting_approval".to_string(), false, 1)
+            );
+        }
+    }
 }
