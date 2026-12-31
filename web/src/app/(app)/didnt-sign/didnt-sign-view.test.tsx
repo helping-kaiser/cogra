@@ -794,9 +794,17 @@ describe("Retry refused for a staged citation or tag", () => {
     ["a citation", { "w-cite": refusedFor(["references", "0", "target"], "NOT_FOUND") }, { kind: "row", targetId: "p-1", place: 2 }],
   ])("%s: the row says so with no Retry, keeps which, and opens the seal", async (_name, answers, refusal) => {
     const id = await keepPost();
-    await retryAnswering(answers);
+    const { writeSigner } = await retryAnswering(answers);
     await waitFor(() => expect(screen.getByTestId("didntSign.unsigned.state")).toHaveTextContent(CITATION_REFUSED_ROW));
-    await waitFor(() => expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull());
+    // One act at a time: another row's Retry is taken only once this one has ended.
+    await addDidntSignRow("acct-1", { ...POST_ROW, pressedAt: Date.now() + 1000 });
+    await waitFor(() => {
+      fireEvent.click(within(row("1")).getByTestId("didntSign.unsigned.retry"));
+      expect(writeSigner.signAgain).toHaveBeenLastCalledWith(["w-1", "w-2"], expect.anything());
+    });
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByTestId("didntSign.unsigned.state")).toHaveLength(1));
+    expect(screen.queryByTestId("didntSign.unsigned.retry")).toBeNull();
     const [kept] = await listDidntSignRows("acct-1");
     expect(kept).toMatchObject({ id, state: "citationRefused", retry: { kind: "staged", writeIds: IDS } });
     expect(readPostRest(kept!)?.refusals).toEqual([refusal]);

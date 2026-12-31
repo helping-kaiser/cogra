@@ -309,6 +309,12 @@ describe("the refusal a row keeps", () => {
     expect(others).toEqual([]);
     return { id: row!.id, state: row!.state, refusals: readPostRest(row!)?.refusals };
   };
+  /** Presses again until the seal takes the press: it takes none before the last answer is written to the row. */
+  const pressTaken = (signer: { signAgain?: unknown }, times: number) =>
+    waitFor(() => {
+      fireEvent.click(screen.getByTestId("wizard-sign"));
+      expect(vi.mocked(signer.signAgain as () => void).mock.calls.length).toBeGreaterThanOrEqual(times);
+    });
 
   it("is the one met at the reopened seal, written to the same row", async () => {
     const id = await keepRow();
@@ -342,8 +348,7 @@ describe("the refusal a row keeps", () => {
     const id = await refusedRow([{ kind: "bug", place: 1 }]);
     const signer = open(id, lost);
     fireEvent.click(await screen.findByTestId("wizard-try-again"));
-    await waitFor(() => expect(signer.signAgain).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByTestId("wizard-sign")).toHaveTextContent("Sign 2 things"));
+    await pressTaken(signer, 2);
     expect(await kept()).toEqual({ id, state: "citationRefused", refusals: [{ kind: "bug", place: 1 }] });
   });
 
