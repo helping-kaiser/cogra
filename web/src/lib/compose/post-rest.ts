@@ -276,9 +276,9 @@ const unlessRefused = (row: DidntSignRow, refusals: readonly RestRefusal[]): Pic
  * a row that keeps no seal (a reply's, whose Retry is its way back, :49).
  *
  * - a tag or a citation refused: the row says so and keeps which (:45, :47);
- * - `unheard`, an approval with no word back (:61): no refusal is the last word;
- * - otherwise a refusal goes with any answer to its own write, and stands where
- *   that write was not answered.
+ * - `unheard`, an approval with no word back: the row says that (:61);
+ * - a refusal kept before goes with its own act taken and with nothing else: a
+ *   later answer can be the refusal's own echo, its key material being spent.
  */
 export function postRestHeard(
   row: DidntSignRow,
@@ -290,16 +290,16 @@ export function postRestHeard(
   if (kept === null || results[0]?.kind !== "done") return null;
   const met = refusalsOf(results, kept.state.references);
   const before = kept.refusals ?? [];
-  const unanswered = (refusal: RestRefusal) =>
-    refusal.place === undefined
-      ? results.some((result) => result.kind === "failed")
-      : results[refusal.place]?.kind === "failed";
-  const refusals = unheard ? [] : [...met, ...before.filter(unanswered)];
+  const out = (refusal: RestRefusal) => refusal.place !== undefined && results[refusal.place]?.kind === "done";
+  const again = (refusal: RestRefusal) =>
+    met.some((one) => (refusal.place === undefined ? sameRefusal(one, refusal) : one.place === refusal.place));
+  const standing = before.filter((refusal) => !out(refusal));
+  const refusals = [...met, ...standing.filter((refusal) => !again(refusal))];
   const retry = retryKeeping(row, refusals);
   if (retry === null) return null;
   if (unheard) return { state: "noWordBack", retry };
   if (met.length > 0) return { state: "citationRefused", retry };
-  return refusals.length === before.length ? null : { ...unlessRefused(row, refusals), retry };
+  return standing.length === before.length ? null : { ...unlessRefused(row, refusals), retry };
 }
 
 /**
