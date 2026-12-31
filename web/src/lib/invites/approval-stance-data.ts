@@ -98,9 +98,12 @@ type Deps = {
   readonly accounts?: Pick<TokenStore, "activeAccountId">;
 };
 
+/** What an approval needs of its application: which row, and the applicant's node its vouch points at. */
+export type ApprovedApplication = Pick<ApplicationView, "id" | "graphId">;
+
 function approvalData(
   deps: Deps,
-  resolve: () => Promise<Outcome<ApplicationView> | "detoured">,
+  resolve: () => Promise<Outcome<ApprovedApplication> | "detoured">,
 ): StanceData {
   const { client, guard, signer } = deps;
   const store = deps.store ?? identityStore;
@@ -108,7 +111,8 @@ function approvalData(
   return {
     bundle: async () => success(NO_STANDING),
     project: async (_target, pick) => success(landingOver(pick)),
-    async commit(_target, pick): Promise<Outcome<StanceCommit>> {
+    async commit(_target, pick, options): Promise<Outcome<StanceCommit>> {
+      const progress = options?.progress;
       // THE APPROVAL IS THE PRESSING ACCOUNT'S (auth.md "Multi-account device
       // custody"): the pad closes mid-signing and the act goes on, so the
       // tab's account can change before the approval or before its vouch
@@ -126,6 +130,7 @@ function approvalData(
       if (application.graphId === null || application.graphId === undefined) {
         return failed(new Error("the application names no node to vouch for"));
       }
+      progress?.named(application.graphId, application.id);
       if (!still()) return accountChanged();
       const intent = intentOf(pick);
       // AN APPROVAL THAT LANDED IS NEVER SENT AGAIN (landed-approvals.ts):
@@ -135,6 +140,11 @@ function approvalData(
       // against the staged vouch: the moment is not drawn for an approval).
       const parked = landedApproval(account, application.id);
       if (parked !== null && parked.intent === intent) {
+        const vouch = expectation([stanceRecord(parked.node, parked.pick.pDirected, parked.pick.pInterest)]);
+        if (progress !== undefined) {
+          await progress.staged(parked.writes, vouch);
+          if (!still()) return accountChanged();
+        }
         const asked = await askAgain(
           {
             signer,
@@ -143,12 +153,13 @@ function approvalData(
           },
           parked,
           intent,
-          expectation([stanceRecord(parked.node, parked.pick.pDirected, parked.pick.pInterest)]),
+          vouch,
         );
         if (asked.kind === "unread") {
           return unreadOutcome(asked);
         }
         if (asked.kind === "signed") {
+          progress?.answered(asked.results);
           const outcome = commitOutcomeOf(asked.results);
           if (outcome.kind === "success") forgetLandedApproval(account, application.id);
           return outcome;
@@ -174,14 +185,16 @@ function approvalData(
         intent,
         pick,
       });
+      const expected = expectation([stanceRecord(application.graphId, pick.pDirected, pick.pInterest)]);
+      await progress?.staged(
+        prepared.value.map((write) => write.id),
+        expected,
+      );
       // Taken for the owner, and remembered for the owner's Retry: signed only under it.
       if (!still()) return accountChanged();
-      const outcome = commitOutcomeOf(
-        await signer.sign(
-          prepared.value,
-          expectation([stanceRecord(application.graphId, pick.pDirected, pick.pInterest)]),
-        ),
-      );
+      const results = await signer.sign(prepared.value, expected);
+      progress?.answered(results);
+      const outcome = commitOutcomeOf(results);
       if (outcome.kind === "success") forgetLandedApproval(account, application.id);
       return outcome;
     },
@@ -203,7 +216,7 @@ function approvalData(
 }
 
 /** The approval pad on Invites: one application already in the reader's queue. */
-export function createApprovalStanceData(deps: Deps, application: ApplicationView): StanceData {
+export function createApprovalStanceData(deps: Deps, application: ApprovedApplication): StanceData {
   return approvalData(deps, async () => success(application));
 }
 

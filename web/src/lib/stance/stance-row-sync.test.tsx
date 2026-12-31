@@ -302,7 +302,7 @@ describe("the row on the page", () => {
   it("an opinion's Retry asks the same writes and lands, saying where the reader now stands", async () => {
     const { signAgain } = await page(staged(picked()), done);
     await pressRetry();
-    expect(signAgain).toHaveBeenCalledWith(["w-1"], PICKED);
+    await waitFor(() => expect(signAgain).toHaveBeenCalledWith(["w-1"], PICKED));
     await waitFor(async () => expect(await listDidntSignRows("u1")).toEqual([]));
     const bar = await screen.findByTestId("carried-snackbar");
     await waitFor(() => expect(bar).toHaveTextContent("Signed, still settling. Current opinion"));
@@ -335,7 +335,7 @@ describe("the row on the page", () => {
     );
     const { signAgain } = await page(staged(VOUCH, "v-1"), done);
     await pressRetry();
-    expect(signAgain).toHaveBeenCalledWith(["v-1"], PICKED);
+    await waitFor(() => expect(signAgain).toHaveBeenCalledWith(["v-1"], PICKED));
     await waitFor(() =>
       expect(screen.getByTestId("carried-snackbar")).toHaveTextContent("Signed, still settling. Current opinion"),
     );
