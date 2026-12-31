@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::nodes::{self, NodeError};
-use crate::prepare::{self, Gesture, PrepareError, Staging, Target};
+use crate::prepare::{self, Gesture, PrepareError, StageOn, Staging, Target};
 use crate::ratelimit::SigningClass;
 
 #[derive(Debug, thiserror::Error)]
@@ -368,6 +368,22 @@ pub async fn prepare_stance<B: L1Boundary>(
     p_d: f64,
     p_i: f64,
 ) -> Result<prepare::Prepared, StanceError> {
+    let on = &mut StageOn::each(pool);
+    prepare_stance_on(on, boundary, staging, viewer, target, p_d, p_i).await
+}
+
+/// [`prepare_stance`] where the caller says which transaction the record
+/// joins.
+pub(crate) async fn prepare_stance_on<B: L1Boundary>(
+    on: &mut StageOn<'_>,
+    boundary: &B,
+    staging: Staging,
+    viewer: Uuid,
+    target: &TargetRef,
+    p_d: f64,
+    p_i: f64,
+) -> Result<prepare::Prepared, StanceError> {
+    let pool = on.pool();
     if !(-1.0..=1.0).contains(&p_d) || !(-1.0..=1.0).contains(&p_i) {
         return Err(StanceError::BadInput {
             field: "pDirected",
@@ -385,9 +401,9 @@ pub async fn prepare_stance<B: L1Boundary>(
         &[(SigningClass::Stance, 1)],
     )
     .await?;
-    Ok(prepare::prepare(
+    Ok(prepare::prepare_on(
         boundary,
-        pool,
+        on,
         staging.gc_after_epochs,
         viewer,
         stance_gesture(&author, &resolved, p_d, p_i),

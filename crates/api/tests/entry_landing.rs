@@ -2432,3 +2432,63 @@ async fn a_short_carry_fails_the_prepare(pool: PgPool) {
     let carried = carry(&rig, noa.account, PREPARE_POST, input).await;
     assert_eq!(carried.len(), 2);
 }
+
+/// Two applicants may declare the same new topics in opposite orders at
+/// once. A carried batch keeps its names until it commits, so it takes
+/// them in name order: here another transaction, playing the other
+/// applicant, holds the first name and then takes the second, which the
+/// waiting batch must not hold yet, though it declares that one first.
+///
+/// Carried batches declaring the same new topics in different orders never wait on each other in a cycle.
+/// ´claim:onboarding:carried-topics-are-named-in-one-order´
+#[sqlx::test(migrations = "../../migrations")]
+async fn carried_topics_are_named_in_one_order(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    let mut input = post_input("two topics");
+    input["tags"] = serde_json::json!([
+        { "name": "walks", "pDirected": 0.1, "pInterest": 1.0 },
+        { "name": "apples", "pDirected": 0.1, "pInterest": 1.0 },
+    ]);
+
+    let mut other = rig.pool.begin().await.expect("begins");
+    postgres_store::hashtag::upsert(&mut other, "apples")
+        .await
+        .expect("the first name");
+    let (carried, ()) = tokio::join!(carry(&rig, noa.account, PREPARE_POST, input), async {
+        wait_for_waiter(&mut other, "transactionid").await;
+        postgres_store::hashtag::upsert(&mut other, "walks")
+            .await
+            .expect("the second name is free");
+        other.commit().await.expect("commits");
+    });
+    assert_eq!(carried.len(), 3);
+}
+
+/// The writes of a carried batch are staged in one transaction and share
+/// its instant; their author still reads them newest first.
+///
+/// A carried batch is listed to its author newest first, the post after the topic and the citation it declares.
+/// ´claim:onboarding:a-carried-batch-is-listed-newest-first´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_batch_is_listed_newest_first(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    let mut staged = carry(&rig, noa.account, PREPARE_POST, citing_post_input(mira.id)).await;
+    let me = rig
+        .me(
+            noa.account,
+            "me { stagedWrites(first: 10) { edges { node { id } } } }",
+        )
+        .await;
+    let listed: Vec<Uuid> = me["me"]["stagedWrites"]["edges"]
+        .as_array()
+        .expect("edges")
+        .iter()
+        .map(|e| e["node"]["id"].as_str().expect("id").parse().expect("uuid"))
+        .collect();
+    staged.reverse();
+    assert_eq!(listed, staged);
+}

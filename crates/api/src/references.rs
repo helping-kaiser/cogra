@@ -49,7 +49,7 @@ use uuid::Uuid;
 
 use crate::l1::L1Boundary;
 use crate::nodes::{self, NodeError};
-use crate::prepare::{self, Gesture, PrepareError, Staging, Target};
+use crate::prepare::{self, Gesture, PrepareError, StageOn, Staging, Target};
 use crate::ratelimit::SigningClass;
 
 /// Citations per creation batch (D7). Each is its own priced act, so a
@@ -334,7 +334,7 @@ pub struct ReferenceSite<'a> {
 /// allocated server-side — so this guards the standalone path and anything
 /// that later hands a caller-named artifact in.
 pub async fn stage_references<B: L1Boundary>(
-    pool: &PgPool,
+    on: &mut StageOn<'_>,
     boundary: &B,
     gc_after_epochs: i64,
     viewer: Uuid,
@@ -345,7 +345,7 @@ pub async fn stage_references<B: L1Boundary>(
     let mut staged = Vec::with_capacity(planned.len());
     for reference in planned {
         let gesture = reference_gesture(site.author, site.middle.clone(), reference, site.deps);
-        staged.push(prepare::prepare(boundary, pool, gc_after_epochs, viewer, gesture).await?);
+        staged.push(prepare::prepare_on(boundary, on, gc_after_epochs, viewer, gesture).await?);
     }
     Ok(staged)
 }

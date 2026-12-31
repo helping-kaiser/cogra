@@ -26,7 +26,7 @@ use crate::age::{AgeRefusal, DateOfBirth};
 use crate::auth::{self, AuthConfig, IssuedSession};
 use crate::l1::L1Boundary;
 use crate::mailer::{Mailer, letters};
-use crate::prepare::{self, Gesture, PrepareError, Target};
+use crate::prepare::{self, Gesture, PrepareError, StageOn, Target};
 use crate::ratelimit::{SigningClass, SigningRateLimit};
 use crate::relay::RelayError;
 
@@ -1275,9 +1275,22 @@ pub enum CarryRefusal {
 /// its carry, so a staging and the landing that releases the batch never
 /// interleave: the landing either sees the act carried, or the staging
 /// sees a member and refuses.
+///
+/// Its transaction is also the one the staging writes in
+/// ([`CarryLock::stage_on`]) and [`close_carry`] commits, so no other call
+/// of the account's — a withdrawal, a first signature — sees the writes
+/// before they are carried. Dropping the lock instead rolls the whole
+/// staging back.
 pub struct CarryLock {
     lock: sqlx::Transaction<'static, sqlx::Postgres>,
     account: Uuid,
+}
+
+impl CarryLock {
+    /// Where the gated prepare stages: inside the lock's transaction.
+    pub(crate) fn stage_on<'a>(&'a mut self, pool: &'a PgPool) -> StageOn<'a> {
+        StageOn::held(pool, &mut self.lock)
+    }
 }
 
 /// Opens an applicant's carried staging of one act of `family` (auth.md
@@ -1285,8 +1298,8 @@ pub struct CarryLock {
 /// account must be an applicant with a proven email and an attached key,
 /// and may carry one act of each kind — a post (its Publish, with the
 /// topics and citations it declares), an Opinion, an Affinity. The caller
-/// prepares the act through [`prepare::Carrying`] and hands the staged ids
-/// to [`close_carry`].
+/// prepares the act through [`prepare::Carrying`] on
+/// [`CarryLock::stage_on`] and hands the staged ids to [`close_carry`].
 pub async fn open_carry(
     pool: &PgPool,
     account: Uuid,
@@ -1322,12 +1335,20 @@ pub async fn open_carry(
 }
 
 /// Carries the writes the gated prepare staged, inside the lock's own
-/// transaction, and releases the lock.
+/// transaction, and commits both together, releasing the lock. A carry
+/// that takes fewer writes than were staged is a fault, and nothing of the
+/// staging is committed.
 pub async fn close_carry(carry: CarryLock, ids: &[Uuid]) -> Result<(), CarryOpenError> {
     let CarryLock { mut lock, account } = carry;
-    staged::carry(&mut lock, account, ids)
+    let carried = staged::carry(&mut lock, account, ids)
         .await
         .map_err(|e| CarryOpenError::Internal(e.to_string()))?;
+    if carried != ids.len() as u64 {
+        return Err(CarryOpenError::Internal(format!(
+            "{carried} of {} staged writes were carried",
+            ids.len()
+        )));
+    }
     lock.commit().await?;
     Ok(())
 }

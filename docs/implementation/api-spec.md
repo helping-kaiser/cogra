@@ -3728,7 +3728,8 @@ These bind every mutation below.
   visible to the client, so the total cost is legible before
   signing.
 - **A batch is priced whole before any of it is staged.** Staging
-  reserves nothing and every act commits its own transaction, so
+  reserves nothing and a member's every act commits its own
+  transaction (an applicant's carried batch commits as one), so
   without a cumulative check a batch could stage part of itself
   and refuse the rest — leaving the author holding half a gesture
   they authored as one. Prepare therefore reads the balance once

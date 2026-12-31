@@ -13,6 +13,7 @@ use common::l1::handshake::{Micro, Proposal, StructuralBody, canonical_dep_list}
 use common::l1::identifier::{ActId, NodeId};
 use postgres_store::staged;
 use postgres_store::{PgPool, hashtag as hashtag_store, mirror};
+use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::l1::{BoundaryError, L1Boundary};
@@ -207,6 +208,53 @@ impl Staging {
     }
 }
 
+/// Where a prepare writes. A member's acts each commit a transaction of
+/// their own. An applicant's carried staging writes every act of its
+/// gesture into the one transaction that holds the account lock
+/// (`onboarding::CarryLock`), which also carries them: no other call sees
+/// a write of it uncarried, and a failure leaves none behind.
+///
+/// The reads a prepare estimates from stay on the pool either way; none of
+/// them asks for a row the same gesture staged.
+pub struct StageOn<'a> {
+    pool: &'a PgPool,
+    held: Option<&'a mut Transaction<'static, Postgres>>,
+}
+
+impl<'a> StageOn<'a> {
+    /// Each act in a transaction of its own.
+    pub(crate) fn each(pool: &'a PgPool) -> Self {
+        Self { pool, held: None }
+    }
+
+    /// Every act in the caller's transaction, which the caller commits.
+    pub(crate) fn held(pool: &'a PgPool, tx: &'a mut Transaction<'static, Postgres>) -> Self {
+        Self {
+            pool,
+            held: Some(tx),
+        }
+    }
+
+    pub(crate) fn pool(&self) -> &'a PgPool {
+        self.pool
+    }
+
+    /// Writes the registry rows of a batch's topics in name order, when the
+    /// batch shares one transaction. A name another open transaction has
+    /// just written is waited for, so two batches declaring the same new
+    /// names in different orders would otherwise wait on each other. Acts
+    /// that commit one by one hold one name at a time and need no order.
+    pub(crate) async fn name_topics(&mut self, mut names: Vec<&str>) -> Result<(), PrepareError> {
+        if let Some(tx) = self.held.as_deref_mut() {
+            names.sort_unstable();
+            for name in names {
+                hashtag_store::upsert(tx, name).await?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The write-rule pre-check of a whole gesture, before a single act of it
 /// is staged: the batch's solvency (D19), then the account's signing
 /// rate limit (api-spec.md "Conventions" — the signing rate limit).
@@ -244,12 +292,13 @@ pub async fn check_write_rule<B: L1Boundary>(
 /// Prices a whole batch against the author's balance before a single act
 /// of it is staged (D19, closing open-questions.md Q43).
 ///
-/// Staging reserves nothing and every act commits its own transaction, so
-/// without this a batch of `1 + tags + references` acts can stage part of
-/// itself and refuse the rest — leaving the author with some of the
-/// gesture they authored and no way to tell which half. The author reads a
-/// creation batch as one gesture, so it is priced as one: either the
-/// balance carries the whole thing or nothing is staged.
+/// Staging reserves nothing and a member's every act commits its own
+/// transaction ([`StageOn`]), so without this a batch of
+/// `1 + tags + references` acts can stage part of itself and refuse the
+/// rest — leaving the author with some of the gesture they authored and no
+/// way to tell which half. The author reads a creation batch as one
+/// gesture, so it is priced as one: either the balance carries the whole
+/// thing or nothing is staged.
 ///
 /// **Best-effort, never a reservation** — exactly like the per-act W1
 /// check it generalizes. The balance is read once here from the last
@@ -332,7 +381,27 @@ pub async fn prepare<B: L1Boundary>(
 ) -> Result<Prepared, PrepareError> {
     prepare_under(
         boundary,
-        pool,
+        &mut StageOn::each(pool),
+        gc_after_epochs,
+        actor_id,
+        gesture,
+        Solvency::PublishedBalance,
+        Chain::Unguarded,
+    )
+    .await
+}
+
+/// [`prepare`] where the caller says which transaction the write joins.
+pub(crate) async fn prepare_on<B: L1Boundary>(
+    boundary: &B,
+    on: &mut StageOn<'_>,
+    gc_after_epochs: i64,
+    actor_id: Uuid,
+    gesture: Gesture,
+) -> Result<Prepared, PrepareError> {
+    prepare_under(
+        boundary,
+        on,
         gc_after_epochs,
         actor_id,
         gesture,
@@ -364,7 +433,7 @@ pub async fn prepare_chained<B: L1Boundary>(
 ) -> Result<Prepared, PrepareError> {
     prepare_under(
         boundary,
-        pool,
+        &mut StageOn::each(pool),
         gc_after_epochs,
         actor_id,
         gesture,
@@ -417,7 +486,7 @@ pub(crate) async fn prepare_funded_admission<B: L1Boundary>(
 ) -> Result<Prepared, PrepareError> {
     prepare_under(
         boundary,
-        pool,
+        &mut StageOn::each(pool),
         gc_after_epochs,
         actor_id,
         gesture,
@@ -429,7 +498,7 @@ pub(crate) async fn prepare_funded_admission<B: L1Boundary>(
 
 async fn prepare_under<B: L1Boundary>(
     boundary: &B,
-    pool: &PgPool,
+    on: &mut StageOn<'_>,
     gc_after_epochs: i64,
     actor_id: Uuid,
     gesture: Gesture,
@@ -459,9 +528,35 @@ async fn prepare_under<B: L1Boundary>(
         }
     }
 
-    let prepared_epoch = mirror::last_ingested_epoch(pool).await?;
-    let mut tx = pool.begin().await?;
-    let seq = staged::allocate_seq(&mut tx, &gesture.author).await?;
+    let prepared_epoch = mirror::last_ingested_epoch(on.pool).await?;
+    let (id, proposal) = match on.held.as_deref_mut() {
+        Some(tx) => stage(tx, actor_id, gesture, chain, prepared_epoch).await?,
+        None => {
+            let mut tx = on.pool.begin().await?;
+            let staged = stage(&mut tx, actor_id, gesture, chain, prepared_epoch).await?;
+            tx.commit().await?;
+            staged
+        }
+    };
+    Ok(Prepared {
+        id,
+        proposal,
+        gc_after_epochs,
+    })
+}
+
+/// The writing half of a prepare, on the staging transaction: the sequence
+/// allocation, the checks that wait on it, the name a target puts into the
+/// registry, and the staged insert. An error leaves the transaction to be
+/// rolled back, never committed.
+async fn stage(
+    tx: &mut Transaction<'_, Postgres>,
+    actor_id: Uuid,
+    gesture: Gesture,
+    chain: Chain,
+    prepared_epoch: i64,
+) -> Result<(Uuid, Proposal), PrepareError> {
+    let seq = staged::allocate_seq(tx, &gesture.author).await?;
     let seq = seq.max(0) as u64;
     let act_id = ActId {
         author: gesture.author.clone(),
@@ -488,7 +583,7 @@ async fn prepare_under<B: L1Boundary>(
     }
     if chain == Chain::Serialized
         && staged::chained_edit_in_flight(
-            &mut tx,
+            tx,
             actor_id,
             gesture.family,
             &target.to_string(),
@@ -499,7 +594,7 @@ async fn prepare_under<B: L1Boundary>(
         return Err(PrepareError::EditInFlight);
     }
     if let NodeId::Name(name) = &target {
-        hashtag_store::upsert(&mut tx, name).await?;
+        hashtag_store::upsert(tx, name).await?;
     }
     let proposal = Proposal {
         body: StructuralBody {
@@ -518,21 +613,8 @@ async fn prepare_under<B: L1Boundary>(
         deps: canonical_dep_list(gesture.deps),
     };
     let id = Uuid::new_v4();
-    staged::insert(
-        &mut tx,
-        id,
-        actor_id,
-        &proposal,
-        prepared_epoch,
-        gesture.node,
-    )
-    .await?;
-    tx.commit().await?;
-    Ok(Prepared {
-        id,
-        proposal,
-        gc_after_epochs,
-    })
+    staged::insert(tx, id, actor_id, &proposal, prepared_epoch, gesture.node).await?;
+    Ok((id, proposal))
 }
 
 #[cfg(test)]
