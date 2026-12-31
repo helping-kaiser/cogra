@@ -15,9 +15,15 @@
 import { wordsName } from "@/lib/compose/edit-batch";
 import { restored, storedOf, type StoredState } from "@/lib/compose/draft-store";
 import type { ReplyState } from "@/lib/compose/reply-wizard";
-import type { PartLanded } from "@/lib/compose/seal-fault";
+import { batchOf, type PartLanded, type SealFault } from "@/lib/compose/seal-fault";
 import { effectiveCover, isVideoPost, type WizardState } from "@/lib/compose/wizard";
-import type { CustodyValue, DidntSignRow, NewDidntSignRow, RestAct } from "@/lib/didnt-sign/rows";
+import {
+  listDidntSignRows,
+  type CustodyValue,
+  type DidntSignRow,
+  type NewDidntSignRow,
+  type RestAct,
+} from "@/lib/didnt-sign/rows";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { Expectation } from "@/lib/signing/intent";
 import type { TagDraft } from "@/lib/topics/draft";
@@ -29,8 +35,22 @@ const VERSION = 1;
 export const REST_PARAM = "rest";
 
 /** What the row of a part-landed post keeps for its seal. */
-type Kept = { readonly node: string; readonly landed: PartLanded; readonly state: StoredState; readonly face: Face | null };
+type Kept = {
+  readonly node: string;
+  readonly landed: PartLanded;
+  readonly state: StoredState;
+  readonly face: Face | null;
+  /** Absent where no act was refused. */
+  readonly refusal?: RestRefusal;
+};
+/** A refused tag or citation the seal was closed on, as the reopened seal draws it (DidntSign.md:47). */
+export type RestRefusal = { readonly kind: "bug" } | { readonly kind: "row"; readonly targetId: string };
 type Face = { readonly bytes: ArrayBuffer; readonly fileType: string };
+
+function refusalOf(fault: SealFault | null): RestRefusal | null {
+  if (fault?.kind === "bug") return { kind: "bug" };
+  return fault?.kind === "row" ? { kind: "row", targetId: fault.targetId } : null;
+}
 
 /** What one press leaves behind, whichever seal it was made on. */
 type Left = {
@@ -89,12 +109,25 @@ export async function postRestRow({
   expectation,
   pressedAt,
   unheard,
-}: Left & { readonly state: WizardState; readonly landed: PartLanded }): Promise<NewDidntSignRow> {
+  fault = null,
+}: Left & {
+  readonly state: WizardState;
+  readonly landed: PartLanded;
+  /** What stood on the seal as it was closed. */
+  readonly fault?: SealFault | null;
+}): Promise<NewDidntSignRow> {
   if (state.attempt === null) throw new Error("a post with no signing left nothing to sign");
   const title = state.title.trim();
   const titled = title !== "";
   const name = titled ? title : (wordsName(state.mode === "words" ? state.words : state.description) ?? "The post");
-  const kept: Kept = { node: state.attempt.node, landed, state: await storedOf(state), face: await faceOf(state) };
+  const refusal = refusalOf(fault);
+  const kept: Kept = {
+    node: state.attempt.node,
+    landed,
+    state: await storedOf(state),
+    face: await faceOf(state),
+    ...(refusal === null ? {} : { refusal }),
+  };
   return {
     kind: "post",
     name,
@@ -145,11 +178,32 @@ function keptOf(row: DidntSignRow): Kept | null {
 }
 
 /** What a part-landed post's row opens its seal with; null for any other row. */
-export function readPostRest(
-  row: DidntSignRow,
-): { readonly node: string; readonly landed: PartLanded; readonly state: WizardState } | null {
+export function readPostRest(row: DidntSignRow): {
+  readonly node: string;
+  readonly landed: PartLanded;
+  readonly state: WizardState;
+  readonly fault: RestRefusal | null;
+} | null {
   const kept = keptOf(row);
-  return kept === null ? null : { node: kept.node, landed: kept.landed, state: restored(kept.state) };
+  return kept === null
+    ? null
+    : { node: kept.node, landed: kept.landed, state: restored(kept.state), fault: kept.refusal ?? null };
+}
+
+/**
+ * Whether a post's press already stands as its row: THE ROW IS THEN THE ONE
+ * HOLDER of that press, and a draft that still carries it signs nothing. A
+ * custody that does not answer names no row.
+ */
+export async function postRestStands(account: string, writes: readonly string[]): Promise<boolean> {
+  try {
+    const batch = batchOf(writes);
+    return (await listDidntSignRows(account)).some(
+      (row) => keptOf(row) !== null && row.retry.kind === "staged" && batchOf(row.retry.writeIds) === batch,
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Where a tap on the row leads (DidntSign.md:43); null for a row that keeps no seal. */

@@ -12,7 +12,16 @@
 // (D19 split it out as its own bite), and routing it through a body-first pick
 // screen would ask an author to re-choose a body they already have.
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RESTORE_ROUTE } from "@/lib/identity/key-custody-routes";
 import { restoreQuery } from "@/lib/ui/restore-origin";
@@ -29,7 +38,9 @@ import { preparePost } from "@/lib/api/content-api";
 import { fetchDefaultLicense } from "@/lib/api/settings-api";
 import { isPublicDomain } from "@/lib/license";
 import {
+  batchOf,
   partLandedOf,
+  restOver,
   sealFaultOfOutcome,
   sealFaultOfPost,
   sealFaultOfPrepare,
@@ -44,7 +55,7 @@ import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
-import { postRestRow, pressMoment } from "@/lib/compose/post-rest";
+import { postRestRow, postRestStands, pressMoment, type RestRefusal } from "@/lib/compose/post-rest";
 import { addDidntSignRow } from "@/lib/didnt-sign/rows";
 import { raiseExpiredCard } from "@/lib/didnt-sign/expired-cards";
 import { readAccountFreeze } from "@/lib/session/account-freeze";
@@ -112,6 +123,9 @@ import { TagPicker } from "@/lib/ui2/compose/tag-picker";
 import { PINNED_FLOOR, PINNED_FLOOR_STILL, PINNED_PAGE } from "@/lib/ui2/screen-layer";
 import { SealStep, type SealSheet } from "./seal-step";
 import { backFor, draftOrigin, postPageHref } from "@/lib/ui/back-origin";
+
+/** The page a part-landed press's row stands on. */
+const DIDNT_SIGN_ROUTE = "/didnt-sign";
 
 /** A stable empty list, so the preview effect does not re-run on every render. */
 const NO_ASSETS: readonly PickedAsset[] = [];
@@ -183,10 +197,17 @@ export function ComposeWizard({
   takenElsewhere?: TakenElsewhere;
   /**
    * The rest of a press that landed in part, opened from its row on `Didn't
-   * sign` (`post-rest-seal.tsx`): what landed of it, and where every way out
-   * leads. `drafts` is the row's then, its state taken up at once.
+   * sign` (`post-rest-seal.tsx`): what landed of it, the refusal it was closed
+   * on, and where every way out leads. `drafts` is the row's then, its state
+   * taken up at once. A wizard with a `rest` NEVER PREPARES: `over` leaves the
+   * seal where nothing of the press can be signed any more.
    */
-  rest?: { readonly landed: PartLanded; readonly exitHref: string };
+  rest?: {
+    readonly landed: PartLanded;
+    readonly fault: RestRefusal | null;
+    readonly exitHref: string;
+    readonly over: () => Promise<void>;
+  };
 }) {
   const client = useApolloClient();
   const router = useRouter();
@@ -311,8 +332,10 @@ export function ComposeWizard({
   // What became of the last press, when it did not leave the seal.
   const [fault, setFault] = useState<SealFault | null>(null);
   // What of the last press landed once the post itself did (NetworkError.md:81),
-  // and the gesture it was pressed with: a changed one is another signing.
+  // read of ONE BATCH, so a fresh one never inherits it, and shown for the
+  // gesture it was pressed with alone: a changed one is another signing.
   const [part, setPart] = useState<{
+    readonly batch: string;
     readonly intent: string;
     readonly landed: PartLanded;
     readonly unheard: boolean;
@@ -614,11 +637,25 @@ export function ComposeWizard({
       }
       adopt(draft);
       if (rest !== undefined && draft.attempt !== null) {
-        setPart({ intent: draft.attempt.intent, landed: rest.landed, unheard: false });
+        const { writes, intent } = draft.attempt;
+        setPart({ batch: batchOf(writes), intent, landed: rest.landed, unheard: false });
+        // The refusal it was closed on stands again (DidntSign.md:47).
+        setFault(rest.fault);
       }
     } else {
       setOffered(draft);
     }
+  });
+  /**
+   * A PRESS CLOSED INTO ITS ROW IS THE ROW'S. A draft that still carries it (a
+   * step after the row failed, or another tab closed it) is put aside, as Close
+   * puts it, and never offered.
+   */
+  const unlessARowsPress = useEffectEvent(async (draft: WizardState | null) => {
+    if (rest !== undefined || account === null || draft === null || draft.attempt === null) return draft;
+    if (!(await postRestStands(account, draft.attempt.writes))) return draft;
+    await putAside(draft, draft.attempt, () => tokens.activeAccountId() === account);
+    return null;
   });
   useEffect(() => {
     let cancelled = false;
@@ -640,6 +677,7 @@ export function ComposeWizard({
       // twice, nothing opens: a composer opened fresh would save over the draft
       // it could not read.
       .catch(() => (cancelled ? null : drafts.load(account)))
+      .then((draft) => (cancelled ? null : unlessARowsPress(draft)))
       .then((draft) => {
         if (cancelled) return;
         if (draft !== null && draftIsWorthKeeping(draft)) {
@@ -1006,6 +1044,23 @@ export function ComposeWizard({
    * `begun` is kept on the attempt this press has under way.
    */
   const signAs = async (press: OwnPress, unmoved: () => boolean, begun: Begun) => {
+    // A row's seal signs its row's writes and nothing else.
+    if (rest !== undefined && state.attempt === null) {
+      await rest.over();
+      setBusy(false);
+      return;
+    }
+    if (rest === undefined && state.attempt !== null && account !== null) {
+      const { attempt } = state;
+      if (rowStands.current === batchOf(attempt.writes) || (await postRestStands(account, attempt.writes))) {
+        // The press is the row's to sign (`postRestStands`): the page shows it.
+        landed.current = true;
+        await putAside(state, attempt, press.mine);
+        setBusy(false);
+        if (press.mine()) router.push(DIDNT_SIGN_ROUTE);
+        return;
+      }
+    }
     const pressedAt = pressMoment();
     // The cited nodes' L1 ids, read before anything is staged: the batch
     // is checked against them before its first pre-signature (intent.ts).
@@ -1085,11 +1140,28 @@ export function ComposeWizard({
       // A signing given up on another account's answer may still land: the
       // attempt is kept, and Retry asks it again.
       if (!unmoved()) return unsigned();
-      // Retired: nothing of it can land, and the fresh prepare below may run.
+      // Retired: nothing of it can land.
       draft = { ...state, attempt: null };
       begun.attempt = null;
+      // A PRESS ON THE REST SIGNS THE REST OR NOTHING. A batch prepared here
+      // would be a second post under a button that said `Sign 2 things`.
+      if (rest !== undefined) {
+        // Words changed since are the reader's own draft, as they are where the
+        // post is still landing.
+        if (attempt.intent !== intent) await drafts.save(draft, account).catch(() => {});
+        await rest.over();
+        setBusy(false);
+        return;
+      }
       setPart(null);
       setState((current) => ({ ...current, attempt: null }));
+      if (landedPart !== null) {
+        // The plain seal stands again; only a new press on it makes a new post.
+        await drafts.save(draft, account).catch(() => {});
+        setBusy(false);
+        return;
+      }
+      // Pressed on the plain seal: the fresh prepare below may run.
     }
 
     const prepared = await press.run(() => preparePost(client, sent));
@@ -1184,6 +1256,11 @@ export function ComposeWizard({
   };
 
   const finish = async (press: OwnPress, attempt: SigningAttempt, results: readonly WriteResult[]) => {
+    if (rest !== undefined && restOver(results)) {
+      await rest.over();
+      setBusy(false);
+      return;
+    }
     setBusy(false);
 
     if (results.every((result) => result.kind === "done")) {
@@ -1220,10 +1297,17 @@ export function ComposeWizard({
       results,
       state.tags.length,
       state.references.length,
-      part !== null && part.intent === attempt.intent ? part.landed : null,
+      part !== null && part.batch === batchOf(attempt.writes) ? part.landed : null,
     );
     setPart(
-      landedNow === null ? null : { intent: attempt.intent, landed: landedNow, unheard: restUnheard(results) },
+      landedNow === null
+        ? null
+        : {
+            batch: batchOf(attempt.writes),
+            intent: attempt.intent,
+            landed: landedNow,
+            unheard: restUnheard(results),
+          },
     );
   };
 
@@ -1287,15 +1371,44 @@ export function ComposeWizard({
 
   /** What of this very post landed, as the seal draws it. */
   const landedPart =
-    state.step === "seal" && part !== null && part.intent === intentOf(postRequestOf(state)) ? part.landed : null;
+    state.step === "seal" &&
+    part !== null &&
+    state.attempt !== null &&
+    part.batch === batchOf(state.attempt.writes) &&
+    part.intent === intentOf(postRequestOf(state))
+      ? part.landed
+      : null;
+
+  /**
+   * The draft of a press its row holds goes. The post is taken and not yet
+   * landed, so its own content is held for its own expiry (ComposeExpired.md:3),
+   * by its own write alone: the rest is the row's. Where the copy does not take,
+   * the words stay in the draft, which signs nothing while the row stands
+   * (`unlessARowsPress`, `signAs`).
+   */
+  const putAside = async (draft: WizardState, attempt: SigningAttempt, mine: () => boolean) => {
+    try {
+      // Both reach the draft of whoever is signed in, so each asks first.
+      if (!mine()) return;
+      await seals.seal({ ...draft, attempt: null }, { node: attempt.node, writes: attempt.writes.slice(0, 1) });
+      if (mine()) await drafts.clear(account);
+    } catch (cause) {
+      reportFault("post: putting a part-landed draft aside", cause);
+    }
+  };
 
   /**
    * CLOSE, once the post itself landed (NetworkError.md:83; SealFaultBug.md:69):
    * the rest stands as one row on `Didn't sign`, and no dialog asks. THE ROW IS
    * WRITTEN BEFORE THE DRAFT GOES: where it cannot be, the draft stays with its
-   * signing, so a press there asks this same one again and nothing is lost.
+   * signing, so a press there asks this same one again and nothing is lost. ONCE
+   * WRITTEN, THE ROW IS THE PRESS'S ONE HOLDER, whatever fails after it.
    */
   const closing = useRef(false);
+  /** The batch Close wrote the row of. */
+  const rowStands = useRef<string | null>(null);
+  // Pending while the page Close leaves for has not taken over yet.
+  const [leaving, startLeaving] = useTransition();
   const closePartLanded = async () => {
     if (closing.current) return;
     const own = pressAs(tokens, guard, account);
@@ -1325,6 +1438,7 @@ export function ComposeWizard({
         expectation: press.expectation,
         pressedAt: press.pressedAt,
         unheard: part.unheard,
+        fault,
       });
       if (!own.mine()) throw new Error("the account changed before the row was written");
       await addDidntSignRow(account, row);
@@ -1334,21 +1448,13 @@ export function ComposeWizard({
       if (own.mine()) leaveFlow();
       return;
     }
+    rowStands.current = batchOf(attempt.writes);
     landed.current = true;
-    // The post is taken and not yet landed, so its own content is held for its
-    // own expiry (ComposeExpired.md:3), by its own write alone: the rest is the
-    // row's. A copy that did not take leaves the draft where it is.
-    try {
-      // Both reach the draft of whoever is signed in, so each asks first.
-      if (own.mine()) {
-        await seals.seal({ ...state, attempt: null }, { node: attempt.node, writes: attempt.writes.slice(0, 1) });
-        if (own.mine()) await drafts.clear(account);
-      }
-    } catch (cause) {
-      reportFault("post: putting a part-landed draft aside", cause);
-    }
-    if (own.mine()) router.push(exitHref);
-    else closing.current = false;
+    await putAside(state, attempt, own.mine);
+    if (own.mine()) startLeaving(() => router.push(exitHref));
+    // Close answers again where the page did not change: `leaving` holds the
+    // seal for as long as the navigation itself is under way.
+    closing.current = false;
   };
 
   // THE BODY FORK ASKS FIRST WHEN THE BODY HOLDS SOMETHING (jakob 2026-10-02,
@@ -1499,8 +1605,15 @@ export function ComposeWizard({
       elsewhere.give();
       return;
     }
-    if (signing) return;
+    if (signing || closing.current || leaving) return;
     licenseStands.current = true;
+    setFault(null);
+    proceed();
+  };
+  // The same signing, asked again: Retry is the only re-send, and past 200ms
+  // its slot reads the commit's own in-flight label.
+  const askTheSame = () => {
+    if (closing.current || leaving) return;
     setFault(null);
     proceed();
   };
@@ -1814,12 +1927,7 @@ export function ComposeWizard({
           onKeyHelp={() => setHelp(HELP_TOPICS.yourKey)}
           onWriteRuleHelp={() => setHelp(HELP_TOPICS.whySigningWaits)}
           onSign={sign}
-          // The same signing, asked again: Retry is the only re-send, and
-          // past 200ms its slot reads the commit's own in-flight label.
-          onRetry={() => {
-            setFault(null);
-            proceed();
-          }}
+          onRetry={askTheSame}
           // The failed upload's Retry re-runs the gate; nothing signs until
           // the commit is pressed again.
           onRetryUploads={() => {

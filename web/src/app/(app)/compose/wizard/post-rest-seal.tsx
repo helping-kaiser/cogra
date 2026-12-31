@@ -8,19 +8,24 @@
 // way, so nothing here is read from, saved over or cleared out of the working
 // draft: the draft store this composer is handed is the row's, and a post
 // taken whole removes the row (:37). Leaving any other way leaves it standing.
+//
+// THIS SEAL SIGNS THE ROW'S OWN WRITES AND NEVER PREPARES. It has no plain
+// state to fall back to: where nothing of the press can be signed any more, the
+// row is swept into its did-not-land cards (:31) and the page stands again.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApolloClient } from "@apollo/client/react";
 
-import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWrites } from "@/lib/api/writes-api";
 import { composeDraftStore, type ComposeDraftStore } from "@/lib/compose/draft-store";
-import { readPostRest } from "@/lib/compose/post-rest";
+import { pressMoment, readPostRest, type RestRefusal } from "@/lib/compose/post-rest";
 import type { PartLanded } from "@/lib/compose/seal-fault";
 import type { SealedDraftStore } from "@/lib/compose/sealed-draft";
 import { publishedHref, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
 import type { WizardState } from "@/lib/compose/wizard";
-import { listDidntSignRows, removeDidntSignRow, writeFateOf } from "@/lib/didnt-sign/rows";
+import { keepExpiredCards } from "@/lib/didnt-sign/expired-cards";
+import { isOver, listDidntSignRows, removeDidntSignRow, sweepDidntSignRows, writeFateOf } from "@/lib/didnt-sign/rows";
 import type { IdentityStore } from "@/lib/identity/store";
 import { reportFault } from "@/lib/report-fault";
 import { guardAs } from "@/lib/session/as-owner";
@@ -60,7 +65,19 @@ function rowDrafts(owner: string, rowId: string, state: WizardState): ComposeDra
   };
 }
 
-type Opened = { readonly owner: string; readonly state: WizardState; readonly landed: PartLanded };
+type Opened = {
+  readonly owner: string;
+  readonly state: WizardState;
+  readonly landed: PartLanded;
+  readonly fault: RestRefusal | null;
+};
+
+/** The refusal the seal was closed on, gone once the citation it names is out. */
+function standingRefusal(fault: RestRefusal | null, state: WizardState, landed: PartLanded): RestRefusal | null {
+  if (fault?.kind !== "row") return fault;
+  const place = state.references.findIndex((reference) => reference.targetId === fault.targetId);
+  return place === -1 || landed.references[place] === true ? null : fault;
+}
 
 export function PostRestSeal({
   rowId,
@@ -79,6 +96,37 @@ export function PostRestSeal({
   const [owner] = useState(() => tokens.activeAccountId());
   const [opened, setOpened] = useState<Opened | null>(null);
 
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /**
+   * Nothing of the press is left to sign: the sweep the feed runs turns the row
+   * into its cards (DidntSign.md:31; ComposeExpired.md:13), and the page says
+   * what stands. A sweep that reads no answer leaves the row where it is.
+   */
+  const over = useCallback(async () => {
+    if (owner !== null) {
+      const own = guardAs(guard, owner, tokens);
+      try {
+        const expired = await sweepDidntSignRows(
+          owner,
+          async (id) => writeFateOf(await own.run(() => fetchStagedWrite(client, id, owner))),
+          pressMoment(),
+          () => own.run(() => fetchViewerStagedWrites(client, owner)),
+        );
+        keepExpiredCards(owner, expired);
+      } catch (cause) {
+        reportFault("post: sweeping the rest of a press", cause);
+      }
+    }
+    if (here.current && tokens.activeAccountId() === owner) router.replace(DIDNT_SIGN);
+  }, [client, guard, tokens, router, owner]);
+
   useEffect(() => {
     let cancelled = false;
     const open = async () => {
@@ -88,21 +136,25 @@ export function PostRestSeal({
       // Taken, expired or dropped since: the page says what stands.
       if (owner === null || kept === null || kept.state.attempt === null) return router.replace(DIDNT_SIGN);
       const own = guardAs(guard, owner, tokens);
-      const taken = await Promise.all(
-        kept.state.attempt.writes.map(
-          async (id) => writeFateOf(await own.run(() => fetchStagedWrite(client, id, owner))) === "taken",
-        ),
+      const fates = await Promise.all(
+        kept.state.attempt.writes.map(async (id) => writeFateOf(await own.run(() => fetchStagedWrite(client, id, owner)))),
       );
       if (cancelled) return;
-      if (taken.every(Boolean)) {
+      if (fates.every((fate) => fate === "taken")) {
         await removeDidntSignRow(owner, rowId);
         if (!cancelled) router.replace(publishedHref(kept.node));
         return;
       }
-      // What was known to have landed stays landed where a read did not answer.
-      const known = [true, ...kept.landed.tags, ...kept.landed.references].map((was, at) => was || taken[at] === true);
+      // The post is over, or no act of the rest can be signed any more.
+      if (isOver(fates[0]!) || fates.every((fate) => fate === "taken" || isOver(fate))) return over();
+      // WHAT LANDED IS READ, NEVER ASSUMED: with a write unread the seal could
+      // only claim what it does not know, so none opens and the row stands. The
+      // post itself waiting is no part-landed press either.
+      if (fates[0] !== "taken" || fates.includes("unknown")) return router.replace(DIDNT_SIGN);
+      const taken = fates.map((fate) => fate === "taken");
       const tags = kept.landed.tags.length;
-      setOpened({ owner, state: kept.state, landed: { tags: known.slice(1, 1 + tags), references: known.slice(1 + tags) } });
+      const landed = { tags: taken.slice(1, 1 + tags), references: taken.slice(1 + tags) };
+      setOpened({ owner, state: kept.state, landed, fault: standingRefusal(kept.fault, kept.state, landed) });
     };
     open().catch((cause: unknown) => {
       reportFault("post: opening the rest of a press", cause);
@@ -111,7 +163,7 @@ export function PostRestSeal({
     return () => {
       cancelled = true;
     };
-  }, [client, guard, tokens, router, owner, rowId]);
+  }, [client, guard, tokens, router, owner, rowId, over]);
 
   const drafts = useMemo(() => (opened === null ? null : rowDrafts(opened.owner, rowId, opened.state)), [opened, rowId]);
   if (opened === null || drafts === null) return null;
@@ -121,7 +173,7 @@ export function PostRestSeal({
       drafts={drafts}
       seals={NO_COPIES}
       takenElsewhere={takenElsewhere}
-      rest={{ landed: opened.landed, exitHref: DIDNT_SIGN }}
+      rest={{ landed: opened.landed, fault: opened.fault, exitHref: DIDNT_SIGN, over }}
     />
   );
 }
