@@ -112,8 +112,21 @@ export function sealFaultOfPost(results: readonly WriteResult[], references: rea
 /**
  * Whether an approval of what did not land left with no word back
  * (DidntSign.md:61), as the fault the press ended on reads it.
+ *
+ * `before` is what the last press OF THE SAME BATCH was read to be. An act out
+ * by then has no approval left to send, so `failed` on it is its READ that got
+ * no answer: the signer reads the whole batch before it signs any of it, and
+ * one unread write means that nothing was sent (`signAgain`). What was known
+ * of the approvals before then stands.
  */
-export function restUnheard(results: readonly WriteResult[]): boolean {
+export function restUnheard(
+  results: readonly WriteResult[],
+  before: { readonly landed: PartLanded; readonly unheard: boolean } | null = null,
+): boolean {
+  if (before !== null) {
+    const out = [true, ...before.landed.tags, ...before.landed.references];
+    if (results.some((result, place) => result.kind === "failed" && out[place] === true)) return before.unheard;
+  }
   return (
     sealFaultOfResults(results, []).kind === "offline" &&
     results.some((result) => result.kind === "failed" && result.approvalNeverLeft !== true)

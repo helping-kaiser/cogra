@@ -1006,16 +1006,12 @@ export function ReplyWizard({
     // other refused act, whose target landed, the bug notice
     // (ReplySealComment.md:9-11).
     setFault(sealFaultOfResults(results, state.references));
-    const landedNow = partLandedOf(
-      results,
-      state.tags.length,
-      state.references.length,
-      part !== null && part.batch === batchOf(signed.writes) ? part.landed : null,
-    );
+    const before = part !== null && part.batch === batchOf(signed.writes) ? part : null;
+    const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     setPart(
       landedNow === null
         ? null
-        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results) },
+        : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard: restUnheard(results, before) },
     );
   };
 

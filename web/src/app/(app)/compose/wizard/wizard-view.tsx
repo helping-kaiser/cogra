@@ -1295,12 +1295,8 @@ export function ComposeWizard({
     // The draft keeps the attempt, so the Retry below asks THIS signing again.
     await drafts.save({ ...state, attempt }, account).catch(() => {});
     setFault(sealFaultOfPost(results, state.references));
-    const landedNow = partLandedOf(
-      results,
-      state.tags.length,
-      state.references.length,
-      part !== null && part.batch === batchOf(attempt.writes) ? part.landed : null,
-    );
+    const before = part !== null && part.batch === batchOf(attempt.writes) ? part : null;
+    const landedNow = partLandedOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     setPart(
       landedNow === null
         ? null
@@ -1308,7 +1304,7 @@ export function ComposeWizard({
             batch: batchOf(attempt.writes),
             intent: attempt.intent,
             landed: landedNow,
-            unheard: restUnheard(results),
+            unheard: restUnheard(results, before),
           },
     );
   };
