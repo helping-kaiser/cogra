@@ -714,20 +714,32 @@ pub async fn prepare_post<B: L1Boundary>(
     viewer: Uuid,
     draft: PostDraft,
 ) -> Result<PreparedContent, ContentError> {
-    prepare_post_on(&mut StageOn::each(pool), boundary, staging, viewer, draft).await
+    let planned = plan_post(pool, viewer, draft).await?;
+    prepare_planned_post(&mut StageOn::each(pool), boundary, staging, viewer, planned).await
 }
 
-/// [`prepare_post`] where the caller says which transaction the batch
-/// joins.
-pub(crate) async fn prepare_post_on<B: L1Boundary>(
-    on: &mut StageOn<'_>,
-    boundary: &B,
-    staging: Staging,
+/// A post draft whose input holds: every field checked, every citation
+/// resolved and the gallery read.
+pub(crate) struct PlannedPost {
+    p_d: f64,
+    title: Option<String>,
+    description: Option<String>,
+    body: String,
+    license: License,
+    tags: Vec<topics::PlannedTag>,
+    citations: Vec<references::PlannedReference>,
+    gallery: PlannedGallery,
+    mark: Option<SensitiveMark>,
+}
+
+/// Checks a post's input, the half of [`prepare_post`] that asks nothing
+/// about its author's account. An applicant's carried post is planned
+/// before the account lock opens; the lock protects none of what this reads.
+pub(crate) async fn plan_post(
+    pool: &PgPool,
     viewer: Uuid,
     draft: PostDraft,
-) -> Result<PreparedContent, ContentError> {
-    let pool = on.pool();
-    let gc_after_epochs = staging.gc_after_epochs;
+) -> Result<PlannedPost, ContentError> {
     let p_d = draft.p_directed;
     stance_range("pDirected", p_d)?;
     let title = checked_title(draft.title)?;
@@ -738,10 +750,47 @@ pub(crate) async fn prepare_post_on<B: L1Boundary>(
     let body = post_body(draft.content, &gallery)?;
     description_beside(&body, description.as_deref())?;
     let mark = self_mark(draft.sensitive)?;
-    let address = author_address(pool, viewer).await?;
-    prepare::check_write_rule(
+    Ok(PlannedPost {
+        p_d,
+        title,
+        description,
+        body,
+        license: draft.license,
+        tags,
+        citations,
+        gallery,
+        mark,
+    })
+}
+
+/// [`prepare_post`] from a plan, where the caller says which transaction
+/// the batch joins.
+pub(crate) async fn prepare_planned_post<B: L1Boundary>(
+    on: &mut StageOn<'_>,
+    boundary: &B,
+    staging: Staging,
+    viewer: Uuid,
+    planned: PlannedPost,
+) -> Result<PreparedContent, ContentError> {
+    let gc_after_epochs = staging.gc_after_epochs;
+    let PlannedPost {
+        p_d,
+        title,
+        description,
+        body,
+        license,
+        tags,
+        citations,
+        gallery,
+        mark,
+    } = planned;
+    let address = on
+        .required_address(viewer)
+        .await
+        .map_err(|e| ContentError::Internal(e.to_string()))?;
+    prepare::check_write_rule_on(
         boundary,
-        pool,
+        on,
         &staging,
         viewer,
         &address,
@@ -772,7 +821,7 @@ pub(crate) async fn prepare_post_on<B: L1Boundary>(
             p_d,
             p_i: 1.0,
             settlement_ref: None,
-            license: Some(draft.license.canonical()),
+            license: Some(license.canonical()),
             asserted_parents: vec![],
             deps: vec![],
             payload,

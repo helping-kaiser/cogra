@@ -31,7 +31,7 @@ use l1_standin::{StandIn, StandInError};
 use uuid::Uuid;
 
 /// Boundary failures, by contract meaning rather than transport detail.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum BoundaryError {
     /// The submission produced no Layer-1 object (formation-invalid).
     #[error("formation: {0}")]

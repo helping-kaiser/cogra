@@ -33,6 +33,7 @@ use hkdf::hmac::{Hmac, Mac};
 pub use postgres_store::rate_limit::LimitKey;
 use postgres_store::{PgPool, rate_limit as store};
 use sha2::Sha256;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 /// The request's derived client IP, injected by the GraphQL handler
@@ -585,6 +586,40 @@ pub async fn spend_signing_and_funding(
     fresh_fundings: usize,
 ) -> Result<bool, sqlx::Error> {
     let key = LimitKey::id(account);
+    let charges = signing_charges(&key, limits, acts, fresh_fundings);
+    if charges.is_empty() {
+        return Ok(true);
+    }
+    store::charge_all_within(pool, &charges).await
+}
+
+/// [`spend_signing`] on the caller's connection, for a staging that holds
+/// a transaction open: a refusal leaves the transaction as it was, and a
+/// charge stands only if the transaction commits
+/// (`rate_limit::charge_all_on`).
+pub async fn spend_signing_on(
+    conn: &mut PgConnection,
+    limits: &SigningRateLimit,
+    account: Uuid,
+    acts: &[(SigningClass, usize)],
+) -> Result<bool, sqlx::Error> {
+    let key = LimitKey::id(account);
+    let charges = signing_charges(&key, limits, acts, 0);
+    if charges.is_empty() {
+        return Ok(true);
+    }
+    store::charge_all_on(conn, &charges).await
+}
+
+/// The windows a batch is charged against: each class it stages, the
+/// backstop, and the admission funding rate limit. Empty when the batch
+/// stages and funds nothing.
+fn signing_charges<'a>(
+    key: &'a LimitKey,
+    limits: &SigningRateLimit,
+    acts: &[(SigningClass, usize)],
+    fresh_fundings: usize,
+) -> Vec<store::Charge<'a>> {
     let mut per_class: Vec<(SigningClass, i32)> = Vec::new();
     for &(class, n) in acts {
         let n = i32::try_from(n).unwrap_or(i32::MAX);
@@ -598,16 +633,16 @@ pub async fn spend_signing_and_funding(
         .fold(0i32, |sum, (_, n)| sum.saturating_add(*n));
     let fresh_fundings = i32::try_from(fresh_fundings).unwrap_or(i32::MAX);
     if total == 0 && fresh_fundings == 0 {
-        return Ok(true);
+        return Vec::new();
     }
     let charge = |scope: &'static str, window: Window, n: i32| store::Charge {
         scope,
-        key: &key,
+        key,
         window_secs: window.window_secs,
         n,
         limit: window.limit,
     };
-    let mut charges: Vec<store::Charge<'_>> = per_class
+    let mut charges: Vec<store::Charge<'a>> = per_class
         .iter()
         .map(|&(class, n)| charge(class.scope(), limits.window(class), n))
         .collect();
@@ -621,7 +656,7 @@ pub async fn spend_signing_and_funding(
             fresh_fundings,
         ));
     }
-    store::charge_all_within(pool, &charges).await
+    charges
 }
 
 /// Spends one unit of an account-keyed rate limit, answering whether it

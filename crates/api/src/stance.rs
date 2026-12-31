@@ -368,47 +368,63 @@ pub async fn prepare_stance<B: L1Boundary>(
     p_d: f64,
     p_i: f64,
 ) -> Result<prepare::Prepared, StanceError> {
+    in_range(p_d, p_i)?;
+    let author = author_address(pool, viewer).await?;
+    let resolved = resolve_target(pool, target).await?;
     let on = &mut StageOn::each(pool);
-    prepare_stance_on(on, boundary, staging, viewer, target, p_d, p_i).await
+    let gesture = stance_gesture(&author, &resolved, p_d, p_i);
+    stage_stance(on, boundary, staging, viewer, gesture).await
 }
 
-/// [`prepare_stance`] where the caller says which transaction the record
-/// joins.
-pub(crate) async fn prepare_stance_on<B: L1Boundary>(
+/// [`prepare_stance`] for an applicant's carried stance, in the transaction
+/// that holds the account lock. The target was resolved before that opened:
+/// the lock protects the account, never the node a stance points at.
+pub(crate) async fn prepare_carried_stance<B: L1Boundary>(
     on: &mut StageOn<'_>,
-    boundary: &B,
+    boundary: &prepare::Carrying<'_, B>,
     staging: Staging,
     viewer: Uuid,
-    target: &TargetRef,
+    resolved: &StanceTarget,
     p_d: f64,
     p_i: f64,
 ) -> Result<prepare::Prepared, StanceError> {
-    let pool = on.pool();
+    in_range(p_d, p_i)?;
+    let author = on
+        .required_address(viewer)
+        .await
+        .map_err(|e| StanceError::Internal(e.to_string()))?;
+    let gesture = stance_gesture(&author, resolved, p_d, p_i);
+    stage_stance(on, boundary, staging, viewer, gesture).await
+}
+
+fn in_range(p_d: f64, p_i: f64) -> Result<(), StanceError> {
     if !(-1.0..=1.0).contains(&p_d) || !(-1.0..=1.0).contains(&p_i) {
         return Err(StanceError::BadInput {
             field: "pDirected",
             message: "stance parameters must lie in [-1, 1]".into(),
         });
     }
-    let author = author_address(pool, viewer).await?;
-    let resolved = resolve_target(pool, target).await?;
-    prepare::check_write_rule(
+    Ok(())
+}
+
+/// Prices one stance record and stages it.
+async fn stage_stance<B: L1Boundary>(
+    on: &mut StageOn<'_>,
+    boundary: &B,
+    staging: Staging,
+    viewer: Uuid,
+    gesture: Gesture,
+) -> Result<prepare::Prepared, StanceError> {
+    prepare::check_write_rule_on(
         boundary,
-        pool,
+        on,
         &staging,
         viewer,
-        &author,
+        &gesture.author,
         &[(SigningClass::Stance, 1)],
     )
     .await?;
-    Ok(prepare::prepare_on(
-        boundary,
-        on,
-        staging.gc_after_epochs,
-        viewer,
-        stance_gesture(&author, &resolved, p_d, p_i),
-    )
-    .await?)
+    Ok(prepare::prepare_on(boundary, on, staging.gc_after_epochs, viewer, gesture).await?)
 }
 
 /// Prepares the severance gesture: the counter-records that net the

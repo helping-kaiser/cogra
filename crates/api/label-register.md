@@ -56,6 +56,7 @@ label.
 | `test:integration:a-change-meeting-a-removed-account-is-signed-out`                                            | a_change_meeting_a_removed_account_is_signed_out                                            |
 | `test:integration:a-change-overtaken-by-a-reset-writes-nothing`                                                | a_change_overtaken_by_a_reset_writes_nothing                                                |
 | `test:integration:a-change-whose-session-step-fails-keeps-the-old-password`                                    | a_change_whose_session_step_fails_keeps_the_old_password                                    |
+| `test:integration:a-charge-set-is-a-savepoint-of-its-transaction`                                              | a_charge_set_is_a_savepoint_of_its_transaction                                              |
 | `test:integration:a-chat-kind-reads-empty-until-its-slice`                                                     | a_chat_kind_reads_empty_until_its_slice                                                     |
 | `test:integration:a-chronicle-row-says-whether-it-walked-back`                                                 | a_chronicle_row_says_whether_it_walked_back                                                 |
 | `test:integration:a-citation-between-landed-nodes-declares-nothing`                                            | a_citation_between_landed_nodes_declares_nothing                                            |

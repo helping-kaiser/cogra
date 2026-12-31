@@ -40,7 +40,7 @@ use crate::l1::StandInBoundary;
 use crate::mailer::{Mailer, WebOrigin, letters};
 use crate::media::{self, BlobStore, MediaAreas, MediaConfig, resumable};
 use crate::onboarding::{self, OnboardingConfig, OnboardingError};
-use crate::prepare::Staging;
+use crate::prepare::{Carrying, Staging};
 use crate::profile::ProfileError;
 use crate::ratelimit::{self, LimitKey, RateLimitConfig, RequestIp, Window, scope};
 use crate::references::ReferencesError;
@@ -3749,11 +3749,13 @@ impl Mutation {
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
-                let family = match stance::resolve_target(pool, &target).await {
-                    Ok(resolved) => resolved.family,
+                let resolved = match stance::resolve_target(pool, &target).await {
+                    Ok(resolved) => resolved,
                     Err(e) => return Ok(stance_refusal("prepareStance", e)),
                 };
-                let mut lock = match onboarding::open_carry(pool, v.user_id, family).await {
+                let carrying = Carrying::estimate(boundary, pool, v.user_id).await;
+                let mut lock = match onboarding::open_carry(pool, v.user_id, resolved.family).await
+                {
                     Ok(lock) => lock,
                     Err(e) => {
                         return Ok(PreparePayload::refused(vec![carry_refusal(
@@ -3762,12 +3764,12 @@ impl Mutation {
                         )?]));
                     }
                 };
-                let prepared = match stance::prepare_stance_on(
-                    &mut lock.stage_on(pool),
-                    &crate::prepare::Carrying(boundary),
+                let prepared = match stance::prepare_carried_stance(
+                    &mut lock.stage_on(&carrying),
+                    &carrying,
                     staging,
                     v.user_id,
-                    &target,
+                    &resolved,
                     input.p_directed.0,
                     input.p_interest.0,
                 )
@@ -4071,6 +4073,10 @@ impl Mutation {
         let v = match acting {
             Acting::Member(v) => v,
             Acting::Applicant(v) => {
+                // The input is read before the account lock opens, and what
+                // is wrong with it is answered after the account's refusals.
+                let planned = crate::content::plan_post(pool, v.user_id, draft).await;
+                let carrying = Carrying::estimate(boundary, pool, v.user_id).await;
                 let mut lock = match onboarding::open_carry(
                     pool,
                     v.user_id,
@@ -4086,12 +4092,16 @@ impl Mutation {
                         )?]));
                     }
                 };
-                let prepared = match crate::content::prepare_post_on(
-                    &mut lock.stage_on(pool),
-                    &crate::prepare::Carrying(boundary),
+                let planned = match planned {
+                    Ok(planned) => planned,
+                    Err(e) => return Ok(PrepareContentPayload::from_error("preparePost", e)),
+                };
+                let prepared = match crate::content::prepare_planned_post(
+                    &mut lock.stage_on(&carrying),
+                    &carrying,
                     staging,
                     v.user_id,
-                    draft,
+                    planned,
                 )
                 .await
                 {

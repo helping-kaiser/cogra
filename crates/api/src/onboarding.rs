@@ -1287,9 +1287,13 @@ pub struct CarryLock {
 }
 
 impl CarryLock {
-    /// Where the gated prepare stages: inside the lock's transaction.
-    pub(crate) fn stage_on<'a>(&'a mut self, pool: &'a PgPool) -> StageOn<'a> {
-        StageOn::held(pool, &mut self.lock)
+    /// Where the gated prepare stages: inside the lock's transaction, from
+    /// the estimates `carrying` read before it.
+    pub(crate) fn stage_on<'a, B: L1Boundary>(
+        &'a mut self,
+        carrying: &'a prepare::Carrying<'_, B>,
+    ) -> StageOn<'a> {
+        StageOn::held(&mut self.lock, carrying.prepared_epoch())
     }
 }
 
@@ -1300,6 +1304,12 @@ impl CarryLock {
 /// topics and citations it declares), an Opinion, an Affinity. The caller
 /// prepares the act through [`prepare::Carrying`] on
 /// [`CarryLock::stage_on`] and hands the staged ids to [`close_carry`].
+///
+/// The gate reads on the lock's own connection, after the lock is taken, so
+/// it sees what a landing, a key attach or another carry committed while it
+/// waited. Everything the staging reads that the lock does not protect is
+/// read by the caller before this opens; its failures are answered after
+/// the refusals here.
 pub async fn open_carry(
     pool: &PgPool,
     account: Uuid,
@@ -1309,7 +1319,7 @@ pub async fn open_carry(
     if !store::lock_account(&mut lock, account).await? {
         return Err(CarryRefusal::NotApplicant.into());
     }
-    let credentials = store::credentials_by_actor(pool, account)
+    let credentials = store::credentials_by_actor(&mut *lock, account)
         .await?
         .ok_or(CarryRefusal::NotApplicant)?;
     if credentials.account_state != store::AccountState::Applicant {
@@ -1318,14 +1328,14 @@ pub async fn open_carry(
     if credentials.email_verified_at.is_none() {
         return Err(CarryRefusal::EmailNotVerified.into());
     }
-    let keyed = store::actor_identity(pool, account)
+    let keyed = store::actor_identity(&mut *lock, account)
         .await?
         .and_then(|identity| identity.realization_address)
         .is_some();
     if !keyed {
         return Err(CarryRefusal::NoKey.into());
     }
-    let carried = staged::carried_families(pool, account)
+    let carried = staged::carried_families(&mut *lock, account)
         .await
         .map_err(|e| CarryOpenError::Internal(e.to_string()))?;
     if carried.iter().any(|f| f == family.as_str()) {
