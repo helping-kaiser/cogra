@@ -788,6 +788,9 @@ async fn supersede_unsigned_on(
 }
 
 /// An actor's staged writes, newest first (api-spec `User.stagedWrites`).
+/// Writes staged in one transaction share its instant, so the sequence
+/// value orders them.
+///
 /// Loads one by one — N+1 by choice: an actor holds a handful of live
 /// stagings at slice-1 scale, and `load` owns the row-to-seam parse.
 ///
@@ -804,7 +807,7 @@ pub async fn list_for_actor(
         "SELECT id FROM staged_writes
          WHERE actor_id = $1 AND payload_reaped_at IS NULL
            AND payload_custodied_at IS NULL
-         ORDER BY created_at DESC",
+         ORDER BY created_at DESC, seq DESC",
         actor_id,
     )
     .fetch_all(pool)
