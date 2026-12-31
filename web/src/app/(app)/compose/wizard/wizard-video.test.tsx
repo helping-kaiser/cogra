@@ -992,7 +992,11 @@ describe("a vertical clip", () => {
 // with it, waits for the answer.
 describe("a clip picked while nobody knows the reader", () => {
   it("reads as one that didn't upload where the server does not say, nothing sent, and its Retry asks again", async () => {
-    const encoded = vi.fn(async () => ({ width: 1200, height: 1500, close: () => {} }));
+    const encoded = vi.fn(async (source: Blob, options?: ImageBitmapOptions) => {
+      void source;
+      void options;
+      return { width: 1200, height: 1500, close: () => {} };
+    });
     vi.stubGlobal("createImageBitmap", encoded);
     class Canvas {
       getContext() {
@@ -1027,7 +1031,8 @@ describe("a clip picked while nobody knows the reader", () => {
     expect(sent).toBe(0);
     state = "MEMBER";
     fireEvent.click(screen.getByTestId("wizard-upload-error-retry"));
-    // The face goes first, as it does for a known member.
+    // The clip's own first frame goes first, as it does for a known member.
     await waitFor(() => expect(sent).toBe(1));
+    expect(encoded).toHaveBeenCalledWith(FRAME_ZERO, expect.anything());
   });
 });

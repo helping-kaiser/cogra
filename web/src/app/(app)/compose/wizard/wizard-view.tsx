@@ -895,10 +895,9 @@ export function ComposeWizard({
       goesUp(
         ours,
         () => void runVideoUpload(client, ownGuard, video, effective, onVideo, onCover, POST_SCALE),
-        () => {
-          if (effective !== null) onCover(UPLOAD_UNREACHED);
-          onVideo(UPLOAD_UNREACHED);
-        },
+        // The face stays as it was: nothing of it was tried, and a silent still
+        // marked failed is one the clip goes up without (`effectiveCover`).
+        () => onVideo(UPLOAD_UNREACHED),
       );
       return;
     }
