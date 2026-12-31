@@ -173,6 +173,7 @@ pub const GATES: &[(&str, Gate)] = {
         ("uploadKeyBackup", Refused),
         ("uploadMedia", Refused),
         ("verifyEmail", Asks),
+        ("withdrawActs", Refused),
     ]
 };
 

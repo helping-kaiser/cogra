@@ -1280,6 +1280,12 @@ impl StagedWriteType {
         self.0.sealed_act().map(|act| B64.encode(act.encode()))
     }
 
+    /// When its author withdrew the write (`withdrawActs`); the write reads
+    /// EXPIRED. Null for one that is live or ended any other way.
+    async fn withdrawn_at(&self) -> Option<DateTime<Utc>> {
+        self.0.withdrawn_at
+    }
+
     /// The accepted record once LANDED; null before.
     async fn record(&self, ctx: &Context<'_>) -> async_graphql::Result<Option<Record>> {
         if self.0.state != staged::StagedState::Landed {

@@ -171,6 +171,7 @@ pub const CLASSES: &[(Root, &str, AttemptClass)] = {
         (Mutation, "uploadKeyBackup", Write),
         (Mutation, "uploadMedia", Write),
         (Mutation, "verifyEmail", Check),
+        (Mutation, "withdrawActs", Write),
     ]
 };
 

@@ -125,6 +125,9 @@ pub struct StagedWrite {
     pub pre_signed: Option<PreSignedParts>,
     /// The host additions, present from the seal on.
     pub sealed: Option<SealedParts>,
+    /// When its author withdrew the write ([`withdraw`]); None for one
+    /// that ended any other way.
+    pub withdrawn_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// The device's pre-commitment leg: both nonces it drew and its signature
@@ -616,6 +619,7 @@ async fn load_row(conn: &mut PgConnection, id: Uuid) -> Result<(Promotable, bool
         pre_signed_at: row.pre_signed_at,
         pre_signed,
         sealed,
+        withdrawn_at: None,
     };
     Ok((Promotable::Full(Box::new(write)), kept))
 }
@@ -1720,6 +1724,50 @@ pub async fn expire_one(pool: &PgPool, id: Uuid, current_epoch: i64) -> Result<(
     discard_pending_content(&mut tx, std::iter::once(expired)).await?;
     tx.commit().await?;
     Ok(())
+}
+
+/// Why one named write cannot be withdrawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WithdrawRefusal {
+    /// No write of this author's by that id: unknown, someone else's, or
+    /// one the reap or a redaction ended. One answer for all of them.
+    Unknown,
+    /// Not a plain stance record: only an opinion, a walk-back or a vouch
+    /// is withdrawn.
+    NotAStance,
+    /// Carried with the author's application, whether or not the landing
+    /// has released it.
+    Carried,
+    /// Its approval was sent, is held for the host, or was accepted: the
+    /// act may still be ordered.
+    ApprovalLeft,
+    /// Already terminal: landed or expired.
+    Ended(StagedState),
+}
+
+/// What a withdrawal did: every named write, or none.
+#[derive(Debug, Clone)]
+pub enum Withdrawal {
+    /// The withdrawn writes, in the order first named.
+    Withdrawn(Vec<StagedWrite>),
+    /// Nothing changed; each write that stood in the way, and why.
+    Refused(Vec<(Uuid, WithdrawRefusal)>),
+}
+
+/// Withdraws an author's own staged stance writes, all of them or none.
+pub async fn withdraw(
+    pool: &PgPool,
+    actor_id: Uuid,
+    ids: &[Uuid],
+) -> Result<Withdrawal, StagedError> {
+    let mut writes = Vec::with_capacity(ids.len());
+    for id in ids {
+        let write = load(pool, *id).await?;
+        if write.actor_id == actor_id {
+            writes.push(write);
+        }
+    }
+    Ok(Withdrawal::Withdrawn(writes))
 }
 
 /// GC, first phase: expires every unlanded staged write prepared at least
