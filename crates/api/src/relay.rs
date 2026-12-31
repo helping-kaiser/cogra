@@ -88,6 +88,7 @@ fn wrong_state(id: Uuid, expected: &str, actual: StagedState) -> RelayError {
         id,
         expected: expected.to_string(),
         actual: actual.as_str().to_string(),
+        withdrawn: false,
     })
 }
 

@@ -27,6 +27,10 @@ pub enum StagedError {
         id: Uuid,
         expected: String,
         actual: String,
+        /// Whether the author withdrew the write ([`withdraw`]). Such a
+        /// write is `expired` like a collected one, and only this mark
+        /// tells the two ends apart.
+        withdrawn: bool,
     },
     /// A stored row no longer parses into seam types — operationally
     /// impossible unless the row was edited out-of-band.
@@ -828,6 +832,7 @@ async fn missed_transition(pool: &PgPool, id: Uuid, expected: &str) -> StagedErr
             id,
             expected: expected.to_string(),
             actual,
+            withdrawn: false,
         },
         Ok(None) => StagedError::NotFound(id),
         Err(e) => StagedError::Storage(e),
