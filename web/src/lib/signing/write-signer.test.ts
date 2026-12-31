@@ -11,13 +11,13 @@ import { IDBFactory } from "fake-indexeddb";
 
 import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StagedWriteState } from "@/__generated__/graphql";
 import type { StagedWriteView } from "@/lib/api/writes-api";
 import { ActorKey } from "@/lib/crypto/actor-key";
 import { fromBase64, randomBytes, toBase64, toHex } from "@/lib/crypto/bytes";
-import { Tags, verifyDigest } from "@/lib/crypto/hashing";
+import { CryptoUnavailableError, Tags, verifyDigest } from "@/lib/crypto/hashing";
 import {
   CONTENT_EDITION,
   contentCommitment,
@@ -46,7 +46,7 @@ import {
   type CarriedLandingGate,
 } from "./carried";
 import { expectation, REGISTRATION_EXEMPTION, stanceRecord } from "./intent";
-import { createWriteSigner, type WriteSigner } from "./write-signer";
+import { createWriteSigner, type WriteResult, type WriteSigner } from "./write-signer";
 
 const server = startMswServer();
 
@@ -57,6 +57,20 @@ function client() {
     cache: new InMemoryCache(),
     link: new HttpLink({ uri: "http://localhost/graphql" }),
   });
+}
+
+/** The browser's own storage, which Node lacks: what the signer uses of it. */
+function browserStorage() {
+  const kept = new Map<string, string>();
+  return {
+    get length() {
+      return kept.size;
+    },
+    key: (index: number) => [...kept.keys()][index] ?? null,
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
 }
 
 /**
@@ -183,6 +197,7 @@ describe("write signer", () => {
 
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
+    vi.stubGlobal("localStorage", browserStorage());
     store = createIdentityStore({ activeAccountId: () => "acct-1" });
     carried = createCarriedExpectationStore({ activeAccountId: () => "acct-1" });
     const saved = await store.saveActor(DEVICE_SEED.slice(), true);
@@ -1210,6 +1225,369 @@ describe("write signer", () => {
       await stanceView("sw-c", "AWAITING_PRE_SIGN", 0.9, 0.2, new Uint8Array(), COMPLETION),
     ]);
     expect(asked).toBe(0);
+  });
+
+  // ---- whether a failed write's approval left the device (`approvalNeverLeft`) ----
+  // Every test here signs under an id of its own: what a page has already
+  // tried is remembered per staged write.
+
+  describe("what a failed write says of its approval", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const neverLeft = (result: WriteResult) => ("approvalNeverLeft" in result ? result.approvalNeverLeft : undefined);
+
+    /** The host seals the first signature at once. */
+    function sealsAtOnce(id: string) {
+      server.use(
+        hostHandler,
+        gqlLink.mutation("SubmitProposals", async ({ variables }) => {
+          const input = (variables as { input: { proposals: { signature: string }[] } }).input;
+          const pre = submittedPre(input.proposals[0].signature, actorPub);
+          return HttpResponse.json({
+            data: {
+              submitProposals: {
+                __typename: "SubmitProposalsPayload",
+                stagedWrites: [
+                  stagedJson(id, "AWAITING_APPROVAL", toBase64(encodeVerifiedAct(await sealOver(host, pre)))),
+                ],
+                userErrors: [],
+              },
+            },
+          });
+        }),
+      );
+    }
+
+    async function failedSigning(staged: StagedWriteView): Promise<WriteResult> {
+      const result = await signer.signStaged(staged, REGISTRATION_EXEMPTION);
+      expect(result.kind).toBe("failed");
+      return result;
+    }
+
+    it("an account that could not be read: the approval never left", async () => {
+      server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      expect(neverLeft(await failedSigning(view("sw-left-me", "AWAITING_PRE_SIGN", null)))).toBe(true);
+    });
+
+    it("an account that could not be read, over a write already sealed: not known", async () => {
+      server.use(gqlLink.query("Me", () => HttpResponse.error()));
+      for (const state of ["AWAITING_APPROVAL", "APPROVAL_UNCONFIRMED", "RELAYING", "LANDED", "EXPIRED"] as const) {
+        expect(neverLeft(await failedSigning(view(`sw-left-${state}`, state, null)))).toBeUndefined();
+      }
+      const unknown = view("sw-left-new", "SOMETHING_NEW" as StagedWriteState, null);
+      expect(neverLeft(await failedSigning(unknown))).toBeUndefined();
+    });
+
+    it("no key on this device: the approval never left", async () => {
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      expect(neverLeft(await failedSigning(view("sw-left-key", "AWAITING_PRE_SIGN", null)))).toBe(true);
+    });
+
+    it("a browser that cannot check the batch: the approval never left", async () => {
+      const staged = await stanceView("sw-left-check", "AWAITING_PRE_SIGN", 0.4, 0.2);
+      vi.spyOn(ActorKey.prototype, "address").mockRejectedValue(new CryptoUnavailableError("no digest"));
+      const pick = expectation([stanceRecord(PERSON, 0.4, 0.2)]);
+      const [result] = await signer.sign([staged], pick);
+      expect(result.kind).toBe("failed");
+      expect(neverLeft(result)).toBe(true);
+    });
+
+    it("a browser that cannot make the first signature: the approval never left", async () => {
+      vi.spyOn(ActorKey.prototype, "preSign").mockRejectedValue(new CryptoUnavailableError("no Ed25519"));
+      expect(neverLeft(await failedSigning(view("sw-left-presign", "AWAITING_PRE_SIGN", null)))).toBe(true);
+    });
+
+    it("a browser that cannot check the seal: the approval never left", async () => {
+      sealsAtOnce("sw-left-seal");
+      vi.spyOn(ActorKey.prototype, "approve").mockRejectedValue(new CryptoUnavailableError("no Ed25519"));
+      expect(neverLeft(await failedSigning(view("sw-left-seal", "AWAITING_PRE_SIGN", null)))).toBe(true);
+    });
+
+    it("the host's key could not be read: the approval never left", async () => {
+      sealsAtOnce("sw-left-hostkey");
+      server.use(gqlLink.query("HostPublicKey", () => HttpResponse.error()));
+      expect(neverLeft(await failedSigning(view("sw-left-hostkey", "AWAITING_PRE_SIGN", null)))).toBe(true);
+    });
+
+    it("the approval call failed: never said not to have left", async () => {
+      sealsAtOnce("sw-left-approve");
+      server.use(gqlLink.mutation("ApproveActs", () => HttpResponse.error()));
+      expect(neverLeft(await failedSigning(view("sw-left-approve", "AWAITING_PRE_SIGN", null)))).toBeUndefined();
+    });
+
+    it("the approval call was answered with nothing it can read: never said not to have left", async () => {
+      sealsAtOnce("sw-left-empty");
+      server.use(
+        gqlLink.mutation("ApproveActs", () =>
+          HttpResponse.json({
+            data: { approveActs: { __typename: "ApproveActsPayload", stagedWrites: [], userErrors: [] } },
+          }),
+        ),
+      );
+      expect(neverLeft(await failedSigning(view("sw-left-empty", "AWAITING_PRE_SIGN", null)))).toBeUndefined();
+    });
+
+    it("a write already sealed when it is handed in: a fault before this pass's approval is not known to be the first", async () => {
+      const key = await store.actorKey();
+      if (key === null) throw new Error("expected a key");
+      const pre = await key.preSign(PROPOSAL);
+      const sealed = toBase64(encodeVerifiedAct(await sealOver(host, pre)));
+      server.use(gqlLink.query("HostPublicKey", () => HttpResponse.error()));
+      for (const state of ["AWAITING_APPROVAL", "APPROVAL_UNCONFIRMED"] as const) {
+        // An id each: a second use of one id would be unset for that reason alone.
+        const id = `sw-left-sealed-${state}`;
+        await store.saveHandshake(id, pre);
+        expect(neverLeft(await failedSigning(view(id, state, sealed)))).toBeUndefined();
+      }
+    });
+
+    it("resume of an id whose material is gone by the time it is read: not known", async () => {
+      vi.spyOn(store, "handshakeIds").mockResolvedValue(["sw-left-gone"]);
+      const [result] = await signer.resume();
+      expect(result.kind).toBe("failed");
+      expect(neverLeft(result)).toBeUndefined();
+    });
+
+    it("the landing on a device with no key, or in a browser that cannot check the batch: the approval never left", async () => {
+      const released = (id: string) =>
+        stanceView(id, "AWAITING_PRE_SIGN", 0.4, 0.2, new Uint8Array(), COMPLETION);
+      const unchecked = await released("sw-left-landing-check");
+      const keyless = await released("sw-left-landing-key");
+      vi.spyOn(carried, "get").mockRejectedValue(new CryptoUnavailableError("no digest"));
+      const [first] = await signer.signCarriedAtLanding([unchecked]);
+      expect([first.kind, neverLeft(first)]).toEqual(["failed", true]);
+
+      vi.spyOn(store, "actorKey").mockResolvedValue(null);
+      const [second] = await signer.signCarriedAtLanding([keyless]);
+      expect([second.kind, neverLeft(second)]).toEqual(["failed", true]);
+    });
+
+    it("a carried write whose check could not be kept: the approval never left", async () => {
+      vi.spyOn(carried, "save").mockRejectedValue(new Error("custody is closed"));
+      const staged = await stanceView("sw-left-carried", "CARRIED", 0.4, 0.2);
+      const [result] = await signer.sign([staged], expectation([stanceRecord(PERSON, 0.4, 0.2)]));
+      expect(result.kind).toBe("failed");
+      expect(neverLeft(result)).toBe(true);
+    });
+
+    it("the landing: held back by its gate or its first step the approval never left, failed at the approval it is not known", async () => {
+      const release = async (id: string) => {
+        const released = await stanceView(id, "AWAITING_PRE_SIGN", 0.4, 0.2, new Uint8Array(), COMPLETION);
+        await carried.save(id, await carriedDigest(decoded(released)));
+        return released;
+      };
+      const gated = createWriteSigner({
+        client: client(),
+        guard: passthroughGuard,
+        store,
+        carried,
+        carriedGate: async () => ({ kind: "notReady", reason: "the media move is not confirmed yet" }),
+        sleep: () => Promise.resolve(),
+      });
+      const [held] = await gated.signCarriedAtLanding([await release("sw-left-gate")]);
+      expect([held.kind, neverLeft(held)]).toEqual(["failed", true]);
+
+      server.use(gqlLink.mutation("SubmitProposals", () => HttpResponse.error()));
+      const [unsent] = await signer.signCarriedAtLanding([await release("sw-left-landing-submit")]);
+      expect([unsent.kind, neverLeft(unsent)]).toEqual(["failed", true]);
+
+      const released = await release("sw-left-landing-approve");
+      sealingHost(released);
+      server.use(gqlLink.mutation("ApproveActs", () => HttpResponse.error()));
+      const [sent] = await signer.signCarriedAtLanding([released]);
+      expect([sent.kind, neverLeft(sent)]).toEqual(["failed", undefined]);
+    });
+
+    // Every path that can say it, each with a fault of its own before the
+    // approval: said while the browser holds no mark of the write, and not
+    // once another tab has left one.
+    const pick = () => expectation([stanceRecord(PERSON, 0.4, 0.2)]);
+    const stance = (id: string, state: StagedWriteState = "AWAITING_PRE_SIGN") => stanceView(id, state, 0.4, 0.2);
+    const released = async (id: string) => {
+      const served = await stanceView(id, "AWAITING_PRE_SIGN", 0.4, 0.2, new Uint8Array(), COMPLETION);
+      await carried.save(id, await carriedDigest(decoded(served)));
+      return served;
+    };
+    const submitDies = () => server.use(gqlLink.mutation("SubmitProposals", () => HttpResponse.error()));
+    /** The server's answer to a read of `served`; any other id dies on the wire. */
+    const reads = (served: StagedWriteView) =>
+      server.use(
+        gqlLink.query("StagedWrite", ({ variables }) =>
+          (variables as { id: string }).id === served.id
+            ? HttpResponse.json({
+                data: {
+                  stagedWrite: {
+                    ...stagedJson(served.id, served.state, null),
+                    family: served.family,
+                    canonicalProposal: served.canonicalProposal,
+                  },
+                },
+              })
+            : HttpResponse.error(),
+        ),
+      );
+    const exempt = (id: string) =>
+      signer.signStaged(view(id, "AWAITING_PRE_SIGN", null), REGISTRATION_EXEMPTION);
+
+    const paths: [string, (id: string) => Promise<WriteResult>][] = [
+      [
+        "signStaged, the account unread",
+        (id) => {
+          server.use(gqlLink.query("Me", () => HttpResponse.error()));
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, no key",
+        (id) => {
+          vi.spyOn(store, "actorKey").mockResolvedValue(null);
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, no first signature",
+        (id) => {
+          vi.spyOn(ActorKey.prototype, "preSign").mockRejectedValue(new CryptoUnavailableError("no Ed25519"));
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, the submit",
+        (id) => {
+          submitDies();
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, the seal's read",
+        (id) => {
+          server.use(
+            gqlLink.mutation("SubmitProposals", () =>
+              HttpResponse.json({
+                data: {
+                  submitProposals: {
+                    __typename: "SubmitProposalsPayload",
+                    stagedWrites: [stagedJson(id, "SEALING", null)],
+                    userErrors: [],
+                  },
+                },
+              }),
+            ),
+            gqlLink.query("StagedWrite", () => HttpResponse.error()),
+          );
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, the host's key",
+        (id) => {
+          sealsAtOnce(id);
+          server.use(gqlLink.query("HostPublicKey", () => HttpResponse.error()));
+          return exempt(id);
+        },
+      ],
+      [
+        "signStaged, the seal's check",
+        (id) => {
+          sealsAtOnce(id);
+          vi.spyOn(ActorKey.prototype, "approve").mockRejectedValue(new CryptoUnavailableError("no Ed25519"));
+          return exempt(id);
+        },
+      ],
+      [
+        "the batch, its check",
+        async (id) => {
+          const write = await stance(id);
+          vi.spyOn(ActorKey.prototype, "address").mockRejectedValue(new CryptoUnavailableError("no digest"));
+          return (await signer.sign([write], pick()))[0];
+        },
+      ],
+      [
+        "the batch, a carried write's check not kept",
+        async (id) => {
+          const write = await stance(id, "CARRIED");
+          vi.spyOn(carried, "save").mockRejectedValue(new Error("custody is closed"));
+          return (await signer.sign([write], pick()))[0];
+        },
+      ],
+      [
+        "resume, the submit",
+        async (id) => {
+          const key = await store.actorKey();
+          if (key === null) throw new Error("expected a key");
+          await store.saveHandshake(id, await key.preSign(PROPOSAL));
+          reads(view(id, "AWAITING_PRE_SIGN", null));
+          submitDies();
+          const [result] = await signer.resume();
+          await store.clearHandshake(id);
+          return result;
+        },
+      ],
+      [
+        "signAgain, the submit",
+        async (id) => {
+          reads(await stance(id));
+          submitDies();
+          return (await signer.signAgain!([id], pick()))[0];
+        },
+      ],
+      [
+        "signAgain, a batch not read whole",
+        async (id) => {
+          reads(await stance(id));
+          return (await signer.signAgain!([id, `${id}-unread`], pick()))[0];
+        },
+      ],
+      [
+        "the landing, no key",
+        async (id) => {
+          const write = await released(id);
+          vi.spyOn(store, "actorKey").mockResolvedValue(null);
+          return (await signer.signCarriedAtLanding([write]))[0];
+        },
+      ],
+      [
+        "the landing, its check",
+        async (id) => {
+          const write = await released(id);
+          vi.spyOn(carried, "get").mockRejectedValue(new CryptoUnavailableError("no digest"));
+          return (await signer.signCarriedAtLanding([write]))[0];
+        },
+      ],
+      [
+        "the landing, its gate",
+        async (id) => {
+          const gated = createWriteSigner({
+            client: client(),
+            guard: passthroughGuard,
+            store,
+            carried,
+            carriedGate: async () => ({ kind: "notReady", reason: "the media move is not confirmed yet" }),
+            sleep: () => Promise.resolve(),
+          });
+          return (await gated.signCarriedAtLanding([await released(id)]))[0];
+        },
+      ],
+      [
+        "the landing, the submit",
+        async (id) => {
+          submitDies();
+          return (await signer.signCarriedAtLanding([await released(id)]))[0];
+        },
+      ],
+    ];
+
+    it.each(paths)("another tab's mark is heeded: %s", async (path, fail) => {
+      const id = `sw-mark ${path}`;
+      const unmarked = await fail(`${id} unmarked`);
+      vi.restoreAllMocks();
+      localStorage.setItem(`cogra.approvalStarted.${id}`, String(Date.now()));
+      const marked = await fail(id);
+      expect([unmarked.kind, neverLeft(unmarked)]).toEqual(["failed", true]);
+      expect([marked.kind, neverLeft(marked)]).toEqual(["failed", undefined]);
+    });
   });
 
 });
