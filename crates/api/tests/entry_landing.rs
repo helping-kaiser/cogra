@@ -13,6 +13,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use chrono::{Duration, Utc};
 use common::l1::census::Family;
 use common::l1::client::ActorKey;
@@ -2099,4 +2101,334 @@ async fn the_record_names_the_landing_vouch_and_the_join(pool: PgPool) {
     assert_eq!(counts["data"]["joined"]["totalCount"], 1, "{counts}");
     assert_eq!(counts["data"]["updated"]["totalCount"], 1, "{counts}");
     assert_eq!(counts["data"]["every"]["totalCount"], 2, "{counts}");
+}
+
+/// The advisory lock [`CarryGate`] stops a carry on.
+const CARRY_GATE: i64 = 1_667_330_674;
+
+/// Stops a carried prepare at its carry, so a rival call can be placed
+/// between the staging and the carry. A trigger only the test's own
+/// database holds makes the carry's statement wait on an advisory lock
+/// before it takes any row; the gate holds that lock until it is opened.
+struct CarryGate(sqlx::Transaction<'static, sqlx::Postgres>);
+
+impl CarryGate {
+    async fn shut(pool: &PgPool) -> Self {
+        sqlx::raw_sql(
+            "CREATE FUNCTION carry_gate() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN
+                 PERFORM pg_advisory_xact_lock(1667330674);
+                 RETURN NULL;
+             END $$;
+             CREATE TRIGGER carry_gate BEFORE UPDATE OF carried ON staged_writes
+                 FOR EACH STATEMENT EXECUTE FUNCTION carry_gate();",
+        )
+        .execute(pool)
+        .await
+        .expect("the gate's trigger");
+        let mut hold = pool.begin().await.expect("begins");
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(CARRY_GATE)
+            .execute(&mut *hold)
+            .await
+            .expect("shuts");
+        Self(hold)
+    }
+
+    /// Returns once a carry waits at the gate.
+    async fn reached(&mut self) {
+        wait_for_waiter(&mut self.0, "advisory").await;
+    }
+
+    async fn open(self) {
+        self.0.commit().await.expect("opens");
+    }
+}
+
+/// Returns once some backend of this database waits on a lock of `kind`.
+async fn wait_for_waiter(conn: &mut sqlx::PgConnection, kind: &str) {
+    for _ in 0..400 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM pg_locks l
+                 JOIN pg_stat_activity a ON a.pid = l.pid
+                 WHERE a.datname = current_database()
+                   AND l.locktype = $1 AND NOT l.granted)",
+        )
+        .bind(kind)
+        .fetch_one(&mut *conn)
+        .await
+        .expect("reads the locks");
+        if waiting {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("nothing came to wait on a lock of kind {kind}");
+}
+
+/// The call that races a carried prepare from the same account.
+enum Rival<'a> {
+    /// `withdrawActs` of every write it can see.
+    Withdraw,
+    /// `submitProposals` of the first write it can see.
+    Sign(&'a ActorKey),
+}
+
+impl Rival<'_> {
+    /// Acts on the account's staged writes as another connection sees
+    /// them. The act must take when there is a write to act on: a rival
+    /// that was refused would prove nothing.
+    async fn act(&self, rig: &Rig, account: Uuid) {
+        let seen = staged_ids(rig, account).await;
+        let Some(first) = seen.first().copied() else {
+            return;
+        };
+        let answer = match self {
+            Rival::Withdraw => rig
+                .exec(
+                    Some(account),
+                    "mutation($input: WithdrawActsInput!) {
+                       withdrawActs(input: $input) { userErrors { code message } }
+                     }",
+                    serde_json::json!({ "input": { "stagedWriteIds": seen } }),
+                )
+                .await["data"]["withdrawActs"]
+                .clone(),
+            Rival::Sign(key) => {
+                let write = staged::load(&rig.pool, first).await.expect("loads");
+                let pre = PreSigned::sign(key, write.proposal);
+                rig.exec(
+                    Some(account),
+                    "mutation($input: SubmitProposalsInput!) {
+                       submitProposals(input: $input) { userErrors { code message } }
+                     }",
+                    serde_json::json!({ "input": { "proposals": [{
+                        "stagedWriteId": first,
+                        "signature": B64.encode(pre.pre_commitment_blob().encode()),
+                    }] } }),
+                )
+                .await["data"]["submitProposals"]
+                    .clone()
+            }
+        };
+        assert_eq!(
+            answer["userErrors"],
+            serde_json::json!([]),
+            "the rival acts: {answer}"
+        );
+    }
+}
+
+/// The account's staged writes as any other connection sees them, in the
+/// order they were staged.
+async fn staged_ids(rig: &Rig, account: Uuid) -> Vec<Uuid> {
+    sqlx::query_scalar("SELECT id FROM staged_writes WHERE actor_id = $1 ORDER BY seq")
+        .bind(account)
+        .fetch_all(&rig.pool)
+        .await
+        .expect("the account's writes")
+}
+
+/// One prepare by `account`, its payload whole.
+async fn prepare_payload(rig: &Rig, account: Uuid, mutation: &str, input: &Value) -> Value {
+    let answer = rig
+        .exec(
+            Some(account),
+            mutation,
+            serde_json::json!({ "input": input }),
+        )
+        .await;
+    answer["data"]
+        .as_object()
+        .and_then(|data| data.values().next())
+        .unwrap_or_else(|| panic!("no payload: {answer}"))
+        .clone()
+}
+
+/// A carried prepare with `rival` placed between its staging and its
+/// carry. Whatever the rival met, the prepare must have carried every
+/// write it answers, left no live write uncarried, and used up the
+/// account's one act of the family.
+async fn carry_against(rig: &Rig, account: Uuid, mutation: &str, input: Value, rival: Rival<'_>) {
+    let mut gate = CarryGate::shut(&rig.pool).await;
+    let (payload, ()) = tokio::join!(prepare_payload(rig, account, mutation, &input), async {
+        gate.reached().await;
+        rival.act(rig, account).await;
+        gate.open().await;
+    });
+
+    assert_eq!(payload["userErrors"], serde_json::json!([]), "{payload}");
+    let writes = payload["writes"].as_array().expect("writes");
+    assert!(!writes.is_empty(), "{payload}");
+    for write in writes {
+        assert_eq!(write["carried"], true, "{write}");
+        let id: Uuid = write["id"].as_str().expect("id").parse().expect("uuid");
+        let stored: (String, bool) =
+            sqlx::query_as("SELECT state, carried FROM staged_writes WHERE id = $1")
+                .bind(id)
+                .fetch_one(&rig.pool)
+                .await
+                .expect("the row");
+        assert_eq!(
+            stored,
+            ("carried".to_string(), true),
+            "answered as carried: {write}"
+        );
+    }
+    let stray: Vec<(String, String)> = sqlx::query_as(
+        "SELECT family, state FROM staged_writes
+         WHERE actor_id = $1 AND NOT carried AND state NOT IN ('landed', 'expired')",
+    )
+    .bind(account)
+    .fetch_all(&rig.pool)
+    .await
+    .expect("the live uncarried writes");
+    assert_eq!(stray, vec![], "no live write of an applicant is uncarried");
+    let second = prepare_payload(rig, account, mutation, &input).await;
+    assert_eq!(
+        second["userErrors"][0]["code"], "BAD_INPUT",
+        "a second act of the family: {second}"
+    );
+}
+
+/// An applicant whose writes the substrate would seal: verified, keyed,
+/// and with a balance.
+async fn funded_applicant(rig: &Rig, issuer: Uuid, handle: &str) -> Applicant {
+    let applicant = rig.applicant(issuer, handle).await;
+    rig.standin
+        .credit_burn(&applicant.key.address(), 10_000_000)
+        .await
+        .expect("burn");
+    applicant
+}
+
+/// A post declaring one topic and citing `cited`: three writes.
+fn citing_post_input(cited: Uuid) -> Value {
+    let mut input = post_input("a word with company");
+    input["references"] =
+        serde_json::json!([{ "target": cited, "relevance": 0.2, "support": 0.2 }]);
+    input
+}
+
+/// The account's own withdrawal cannot reach a stance between its staging
+/// and its carry: what the prepare answers as carried is carried.
+///
+/// A withdrawal racing a carried stance never leaves an expired write answered as carried.
+/// ´claim:onboarding:a-withdrawal-cannot-precede-the-carry´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_withdrawal_cannot_precede_the_carry_of_a_stance(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = funded_applicant(&rig, mira.id, "noa").await;
+    let input = serde_json::json!({ "target": mira.id, "pDirected": 0.3, "pInterest": 0.2 });
+    carry_against(&rig, noa.account, PREPARE_STANCE, input, Rival::Withdraw).await;
+}
+
+/// The account's own first signature cannot reach a stance between its
+/// staging and its carry: nothing of an applicant's goes live uncarried.
+///
+/// A first signature racing a carried stance never leaves a live write answered as carried.
+/// ´claim:onboarding:a-signature-cannot-precede-the-carry-of-a-stance´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_signature_cannot_precede_the_carry_of_a_stance(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = funded_applicant(&rig, mira.id, "noa").await;
+    let input = serde_json::json!({
+        "topicName": "gardening", "pDirected": 0.5, "pInterest": 0.5,
+    });
+    let rival = Rival::Sign(&noa.key);
+    carry_against(&rig, noa.account, PREPARE_STANCE, input, rival).await;
+}
+
+/// A post with a topic and a citation is carried whole or not at all: a
+/// first signature of the Publish between the staging and the carry would
+/// leave the batch half carried.
+///
+/// A first signature racing a carried post batch never leaves it partly carried.
+/// ´claim:onboarding:a-signature-cannot-split-a-carried-post´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_signature_cannot_split_a_carried_post_batch(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = funded_applicant(&rig, mira.id, "noa").await;
+    let rival = Rival::Sign(&noa.key);
+    let input = citing_post_input(mira.id);
+    carry_against(&rig, noa.account, PREPARE_POST, input, rival).await;
+    assert_eq!(staged_ids(&rig, noa.account).await.len(), 3);
+}
+
+/// A carried prepare that fails on its last write leaves none of the
+/// earlier ones, and uses up nothing: the same post carries once the
+/// fault is gone. The fault is a trigger only the test's database holds.
+///
+/// A carried batch that fails midway leaves no write behind.
+/// ´claim:onboarding:a-failed-carried-batch-leaves-nothing´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_carried_batch_that_fails_midway_leaves_nothing(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             RAISE EXCEPTION 'refused by the test';
+         END $$;
+         CREATE TRIGGER refuse_write BEFORE INSERT ON staged_writes
+             FOR EACH ROW WHEN (NEW.family = 'reference')
+             EXECUTE FUNCTION refuse_write();",
+    )
+    .execute(&rig.pool)
+    .await
+    .expect("the fault");
+    let input = citing_post_input(mira.id);
+    let payload = prepare_payload(&rig, noa.account, PREPARE_POST, &input).await;
+    assert_eq!(payload["userErrors"][0]["code"], "INTERNAL", "{payload}");
+    assert!(payload["writes"].is_null(), "{payload}");
+    assert_eq!(staged_ids(&rig, noa.account).await, Vec::<Uuid>::new());
+
+    sqlx::raw_sql("DROP TRIGGER refuse_write ON staged_writes")
+        .execute(&rig.pool)
+        .await
+        .expect("the fault is gone");
+    let carried = carry(&rig, noa.account, PREPARE_POST, input).await;
+    assert_eq!(carried.len(), 3);
+}
+
+/// The carry counts what it carried. A trigger only the test's database
+/// holds makes it pass over the Tag, as a state no reachable race leaves
+/// would: the prepare fails as a server fault and commits nothing.
+///
+/// A carry that takes fewer writes than were staged fails the prepare and commits nothing.
+/// ´claim:onboarding:a-short-carry-fails-the-prepare´
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_short_carry_fails_the_prepare(pool: PgPool) {
+    let rig = Rig::new(pool).await;
+    let mira = rig.member("mira").await;
+    let noa = rig.applicant(mira.id, "noa").await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION pass_over() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             RETURN NULL;
+         END $$;
+         CREATE TRIGGER pass_over BEFORE UPDATE ON staged_writes
+             FOR EACH ROW WHEN (NEW.state = 'carried' AND NEW.family = 'tag')
+             EXECUTE FUNCTION pass_over();",
+    )
+    .execute(&rig.pool)
+    .await
+    .expect("the short carry");
+    let input = post_input("half a word");
+    let payload = prepare_payload(&rig, noa.account, PREPARE_POST, &input).await;
+    assert_eq!(payload["userErrors"][0]["code"], "INTERNAL", "{payload}");
+    assert!(payload["writes"].is_null(), "{payload}");
+    assert_eq!(staged_ids(&rig, noa.account).await, Vec::<Uuid>::new());
+
+    sqlx::raw_sql("DROP TRIGGER pass_over ON staged_writes")
+        .execute(&rig.pool)
+        .await
+        .expect("the carry is whole again");
+    let carried = carry(&rig, noa.account, PREPARE_POST, input).await;
+    assert_eq!(carried.len(), 2);
 }
