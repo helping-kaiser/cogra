@@ -668,6 +668,33 @@ describe("a press on a rest that ended with no expiry read", () => {
     expect(prepares).toBe(1);
   });
 
+  // NetworkError.md:81: a post read as expired is out no more, whatever is
+  // answered after it; and the press after it still prepares nothing.
+  it("a post last read as expired never reads Landed again, until the server answers it as taken", async () => {
+    const answers = [
+      (id: string) => (id === "w-post" ? expired(id) : lost(id)),
+      answered("FORBIDDEN"),
+      lost,
+      citations(refused),
+    ];
+    let press = 0;
+    const { signer } = mount(citations(refused), done, { signAgain: async (ids) => ids.map(answers[press++]!) });
+    await pressSign();
+    await waitFor(() => expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("wizard-try-again"));
+    for (const line of [NO_ANSWER, "That didn't go through. Try again.", NO_ANSWER]) {
+      await waitFor(() => expect(screen.getByTestId("wizard-transport-error")).toHaveTextContent(line));
+      expect(screen.queryByText("Landed")).toBeNull();
+      expect(prepares).toBe(1);
+      pressRetry();
+    }
+    expect(await screen.findByTestId("wizard-seal-bug")).toBeInTheDocument();
+    expect(slotOf("wizard-seal-post")).toHaveTextContent(/^Landed$/);
+    expect(signer.signAgain).toHaveBeenCalledTimes(4);
+    expect(signer.sign).toHaveBeenCalledTimes(1);
+    expect(prepares).toBe(1);
+  });
+
   it("nor after a stage back and forward, where the seal reads its plain commit", async () => {
     const { signer } = mount(citations(lost), answered("FORBIDDEN"));
     await pressSign();

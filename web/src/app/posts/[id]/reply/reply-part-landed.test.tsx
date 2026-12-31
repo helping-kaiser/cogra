@@ -320,6 +320,34 @@ describe("a reply's press that lands in part", () => {
     expect(prepares).toBe(1);
   });
 
+  // NetworkError.md:81: a reply read as expired is out no more, and the press
+  // after it still prepares nothing.
+  it("a reply last read as expired never reads Landed again, until the server answers it as taken", async () => {
+    const answers = [
+      (id: string) => (id === "w-reply" ? expired(id) : lost(id)),
+      (id: string): WriteResult => ({ kind: "refused", id, errors: [{ code: "FORBIDDEN", message: "no", field: null }] }),
+      lost,
+      (id: string) => (id === "w-tag" ? refused(id) : done(id)),
+    ];
+    let asked = 0;
+    const { signer } = await toSeal(
+      (id) => (id === "w-tag" ? refused(id) : done(id)),
+      (id) => answers[Math.floor(asked++ / 2)]!(id),
+    );
+    await waitFor(() => expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/));
+    fireEvent.click(screen.getByTestId("reply-try-again"));
+    for (const line of ["That didn't send. Try again.", "That didn't go through. Try again.", "That didn't send. Try again."]) {
+      await waitFor(() => expect(screen.getByTestId("reply-transport-error")).toHaveTextContent(line));
+      expect(screen.queryByText("Landed")).toBeNull();
+      expect(prepares).toBe(1);
+      fireEvent.click(screen.getByTestId("reply-retry"));
+    }
+    expect(await screen.findByTestId("reply-seal-bug")).toBeInTheDocument();
+    expect(slotOf("reply-seal-comment")).toHaveTextContent(/^Landed$/);
+    expect(signer.signAgain).toHaveBeenCalledTimes(4);
+    expect(prepares).toBe(1);
+  });
+
   it.each([
     ["the reply out", (id: string) => (id === "w-tag" ? limited(id) : done(id)), "Sign 1 thing"],
     ["nothing out", (id: string) => limited(id), "Sign comment"],
