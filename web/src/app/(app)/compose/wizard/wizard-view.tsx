@@ -1,3 +1,4 @@
+        byRow,
 "use client";
 
 // The compose wizard: pick → (crop) → details → seal.

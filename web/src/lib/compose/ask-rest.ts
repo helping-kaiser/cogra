@@ -8,6 +8,11 @@
 // and a batch prepared after it would be the same words a second time. So such
 // an answer keeps the signing, and its results are what the seal reads.
 //
+// THE SERVER'S OWN READS SAY IT TOO: a batch the device refuses, every write of
+// which the server reads as EXPIRED, is out no more either. A write it knows no
+// more is no such read, and one of them keeps the signing. Nor is a batch a row
+// holds let go that way: the row is the one holder of those words.
+//
 // A batch THE DEVICE REFUSED while the server holds a part of it as taken
 // answers `landing`. For changed words that is the first content's; for the
 // same words it is the press's own, landed in part or whole, so what the server
@@ -67,10 +72,20 @@ export async function askRest(
   expected: Expectation,
   /** The post or the reply of this very batch was read as out. */
   out: boolean,
+  /** A row on `Didn't sign` holds this batch. */
+  byRow = false,
 ): Promise<AskedRest> {
   const heard: { results: readonly WriteResult[] } = { results: [] };
-  const stands = () => out && intent === attempt.intent && !foundExpired(heard.results);
   const reads = new Map<string, Outcome<StagedWriteView | null>>();
+  const readExpired = () =>
+    !byRow &&
+    attempt.writes.length > 0 &&
+    attempt.writes.every((id) => {
+      const read = reads.get(id);
+      return read?.kind === "success" && read.value?.state === "EXPIRED";
+    });
+  const stands = () => out && intent === attempt.intent && !foundExpired(heard.results) && !readExpired();
+| null>>();
   const { signer } = deps;
   const answer = await askAgain(
     {
