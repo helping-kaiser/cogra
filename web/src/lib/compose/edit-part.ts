@@ -256,7 +256,13 @@ export function restOn<T extends EditStand>(edit: T, fresh: FreshStand): T {
       one.references.map((reference) => reference.targetId),
       one.loadedReferences.map((reference) => [reference.targetId, reference.rawRelevance, reference.rawSupport]),
     ]);
-  return { ...edit, ...next, standing: rows(next) === rows(edit) ? edit.standing : edit.standing + 1 };
+  return {
+    ...edit,
+    ...next,
+    // Typed back to what landed, it is no change to sign again, as in `landedOn`.
+    recordStaged: recordStaged && !sameFields(next, fresh.fields),
+    standing: rows(next) === rows(edit) ? edit.standing : edit.standing + 1,
+  };
 }
 
 /** The row a landed act keeps on the acts sheet (CommentEdit.md:235). */
