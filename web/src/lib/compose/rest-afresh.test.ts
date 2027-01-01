@@ -77,6 +77,8 @@ describe("the proof before a new write", () => {
     ["not answered", failed(new TypeError("Failed to fetch"))],
     ["refused", refused([{ code: "FORBIDDEN", message: "no", field: null }])],
   ] as const)("replaces no write whose read is %s", async (_name, read) => {
+    // Nor the one beside it, proven expired: the signer signs no batch it cannot read whole.
+    acts.set("EXPIRED", "w-cite");
     const deps = { ...seam(), read: async (id: string) => (id === "w-tag" ? read : acts.read(id)) };
     expect(await restAfresh(deps, ATTEMPT, FORM)).toEqual({ kind: "asIs" });
     expect(acts.prepared).toEqual([]);

@@ -96,17 +96,24 @@ export async function restAfresh(
   if (first === undefined || attempt.writes.length !== 1 + form.tags.length + form.references.length) {
     return { kind: "asIs" };
   }
+  const reads: StagedWriteView[] = [];
+  for (const id of attempt.writes) {
+    const read = await deps.read(id);
+    // One write without a word and the signer signs none of the batch
+    // (`signAgain` reads it whole first): a new write would only wait there.
+    if (read.kind !== "success" || read.value === null) return { kind: "asIs" };
+    reads.push(read.value);
+  }
   // A rest is only a rest while the post or the reply itself is out.
-  const post = await deps.read(first);
-  if (post.kind !== "success" || post.value === null || !TAKEN.has(post.value.state)) return { kind: "asIs" };
+  if (!TAKEN.has(reads[0]!.state)) return { kind: "asIs" };
 
   const writes = [...attempt.writes];
   let staged: Outcome<readonly StagedWriteView[]> | null = null;
   let stopped: Outcome<unknown> | null = null;
   for (let place = 1; place < writes.length && stopped === null; place += 1) {
-    const read = await deps.read(writes[place]!);
-    if (read.kind !== "success" || read.value?.state !== "EXPIRED" || read.value.withdrawn === true) continue;
-    const act = bodyOf(read.value);
+    const read = reads[place]!;
+    if (read.state !== "EXPIRED" || read.withdrawn === true) continue;
+    const act = bodyOf(read);
     if (act === null) continue;
     staged ??= await deps.staged(first);
     if (staged.kind !== "success") break;

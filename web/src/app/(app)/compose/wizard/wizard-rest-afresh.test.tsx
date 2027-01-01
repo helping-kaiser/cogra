@@ -75,12 +75,12 @@ const AT_THE_SEAL: WizardState = {
   ],
 };
 
-/** The browser's one draft; `full` refuses every save, as a full disk does. */
+/** The browser's one draft; `full` refuses a save that names a write signed afresh, as a full disk does. */
 function browserDraft() {
   const disk: { held: WizardState | null; full: boolean } = { held: AT_THE_SEAL, full: false };
   const drafts: ComposeDraftStore = {
     save: async (state) => {
-      if (disk.full) throw new DOMException("no room", "QuotaExceededError");
+      if (disk.full && state.attempt?.writes.some((id) => id.includes("-afresh-"))) throw new DOMException("no room", "QuotaExceededError");
       disk.held = state;
     },
     load: async () => disk.held,
@@ -266,8 +266,8 @@ describe("Retry prepares nothing", () => {
     acts.gone.add("w-cite-1");
     pressRetry();
     await waitFor(() => expect(asked()).toHaveLength(2));
-    expect(acts.prepared).toEqual(["cite-p-2"]);
-    expect(asked()[1]).toEqual(["w-post", "w-tag", "w-cite-1", "cite-p-2-afresh-1"]);
+    expect(acts.prepared).toEqual([]);
+    expect(asked()[1]).toEqual(IDS);
   });
 
   it("while a row of the batch stands: another tab closed its seal", async () => {
