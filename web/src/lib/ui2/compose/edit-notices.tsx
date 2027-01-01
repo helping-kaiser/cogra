@@ -8,6 +8,7 @@
 // with the batch as it was; never a kept draft, never Retry (blessed, jakob
 // 2026-10-05 for the comment edit, 2026-10-16 for the post edit).
 
+import { PART_LANDED_BUG_FACT } from "@/lib/compose/seal-fault";
 import { part, testAttributes, type DataNode } from "@/lib/ui/data-node";
 import { PillButton } from "@/lib/ui2/pill-button";
 import { NoticeLine, NoticePanel } from "@/lib/ui2/notice-panel";
@@ -56,6 +57,7 @@ export function EditBugNotice({
   onTryAgain,
   onReport,
   onDiscard,
+  partLanded = false,
   testIdPrefix,
   node,
 }: {
@@ -63,6 +65,8 @@ export function EditBugNotice({
   onReport: () => void;
   /** Asks first: `Discard the changes?` (DiscardConfirm). */
   onDiscard: () => void;
+  /** Part of the edit landed: nothing is said of what was signed (CommentEdit.md:243). */
+  partLanded?: boolean;
   testIdPrefix: string;
   /** The fault's slot (`postEdit.fault`, `commentEdit.fault`), which names the parts instead. */
   node: DataNode;
@@ -70,7 +74,7 @@ export function EditBugNotice({
   return (
     <div className="flex flex-col gap-3" {...testAttributes(node)}>
       <NoticePanel title={EDIT_BUG_TITLE} node={part(node, "notice")}>
-        <NoticeLine node={part(node, "notice.body")}>{EDIT_BUG_FACT}</NoticeLine>
+        <NoticeLine node={part(node, "notice.body")}>{partLanded ? PART_LANDED_BUG_FACT : EDIT_BUG_FACT}</NoticeLine>
         <PillButton
           testId={`${testIdPrefix}-try-again`}
           node={part(node, "notice.retry")}

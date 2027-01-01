@@ -25,6 +25,23 @@ import { InlineAction } from "@/lib/ui2/inline-action";
 import { TopicRemovable } from "@/lib/ui2/compose/topic-removable";
 import { instance, part, testAttributes, type DataNode } from "./data-node";
 
+/**
+ * The error ring on a refused tag's chip (`_shared.jsx` `EDIT_TAG_RING`). One
+ * that leads its row stands in by the ring's 1px, which the scrolling fields
+ * would cut.
+ */
+function RefusedRing({ shown, leads, children }: { shown: boolean; leads: boolean; children: ReactNode }) {
+  if (!shown) return children;
+  return (
+    <span
+      data-refused-tag
+      className={`inline-flex min-w-0 max-w-full rounded-full outline outline-1 outline-error ${leads ? "ml-px" : ""}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function TagEntryField({
   tags,
   onChange,
@@ -33,6 +50,7 @@ export function TagEntryField({
   node,
   onOpenPicker,
   after,
+  refused = null,
   edit,
   locked = false,
 }: {
@@ -49,6 +67,12 @@ export function TagEntryField({
    * lines, which the edit boards draw inside the section (`postEdit.tags.withdrawn`).
    */
   after?: ReactNode;
+  /**
+   * The tags the server refused as never landed (CommentEdit.md:227, :251):
+   * their one line under the chips, and, where more than one tag stands on the
+   * row, the error ring on each of their chips.
+   */
+  refused?: { readonly names: readonly string[]; readonly line: ReactNode } | null;
   /** `+ Add a tag` (`<screen>.tags.add`): opens the tag picker (`TagPicker`). */
   onOpenPicker: () => void;
   /**
@@ -105,15 +129,17 @@ export function TagEntryField({
             // flex row sizes an item to its content, so a long tag's pill would
             // otherwise push past the screen instead of cutting its name.
             <li key={`${tag.name}-${index}`} className="flex min-w-0 max-w-full flex-col gap-1">
-              <TopicRemovable
-                name={tag.name}
-                onRemove={() => removeAt(index)}
-                onEdit={() => select(index)}
-                expanded={adjusting === index}
-                testId={`${testIdPrefix}-tag-${index}`}
-                node={instance(node, "tag", tag.name)}
-                removeNode={part(instance(node, "tag", tag.name), "remove")}
-              />
+              <RefusedRing shown={tags.length > 1 && refused?.names.includes(tag.name) === true} leads={index === 0}>
+                <TopicRemovable
+                  name={tag.name}
+                  onRemove={() => removeAt(index)}
+                  onEdit={() => select(index)}
+                  expanded={adjusting === index}
+                  testId={`${testIdPrefix}-tag-${index}`}
+                  node={instance(node, "tag", tag.name)}
+                  removeNode={part(instance(node, "tag", tag.name), "remove")}
+                />
+              </RefusedRing>
               {fieldErrors?.[index] !== undefined && (
                 <p
                   role="alert"
@@ -127,6 +153,7 @@ export function TagEntryField({
           ))}
         </ul>
       )}
+      {refused?.line}
       {/* The quiet door under the chips (`+ Add a tag`, InlineAction sm),
           opening the tag picker. */}
       <InlineAction testId={`${testIdPrefix}-tag-add`} node={part(node, "add")} size="sm" onClick={onOpenPicker}>

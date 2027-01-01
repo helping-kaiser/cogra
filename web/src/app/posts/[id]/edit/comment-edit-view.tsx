@@ -227,6 +227,10 @@ export function CommentEditView({
   loadedReferences,
   tagErrors,
   referenceErrors,
+  refusedTags = [],
+  onRemoveRefusedTags = () => {},
+  partLanded = false,
+  standing = 0,
   sensitive,
   sensitiveReason,
   sensitiveOpen,
@@ -300,6 +304,14 @@ export function CommentEditView({
   loadedReferences: readonly ReferenceDraft[];
   tagErrors?: Readonly<Record<number, string>>;
   referenceErrors?: Readonly<Record<number, string>>;
+  /** The staged tags the server answered as never landed: `commentEdit.tags.refused`. */
+  refusedTags?: readonly string[];
+  /** `Remove it` / `Remove them` under the tags: every refused pick is unstaged. */
+  onRemoveRefusedTags?: () => void;
+  /** Part of the edit landed: the bug notice says nothing of what was signed (CommentEdit.md:243). */
+  partLanded?: boolean;
+  /** A new one where the rows moved under the reader: a pair's sheet open on one of them closes. */
+  standing?: number;
   /** The author's own mark, and the line the veil would show. */
   sensitive: boolean;
   sensitiveReason: string;
@@ -488,6 +500,7 @@ export function CommentEditView({
         onTryAgain={onTryAgain}
         onReport={onReport}
         onDiscard={onDiscard}
+        partLanded={partLanded}
         testIdPrefix="comment-edit"
         node={FAULT}
       />
@@ -847,9 +860,27 @@ export function CommentEditView({
                   hold no cap; the pickers they open hold the comment's ten
                   (TagPicker.md:29, ReferencePicker.md:37). */}
               <TagEntryField
+                key={`tags-${standing}`}
                 tags={tags}
                 onChange={onTags}
                 fieldErrors={tagErrors}
+                // CommentEdit.md:227, :251: one line for every refused tag,
+                // never a reason and never Retry.
+                refused={
+                  refusedTags.length === 0
+                    ? null
+                    : {
+                        names: refusedTags,
+                        line: (
+                          <UploadErrorLine
+                            message={refusedTagsLine(refusedTags.length)}
+                            onRemove={onRemoveRefusedTags}
+                            count={refusedTags.length}
+                            node={part(NODE, "tags.refused")}
+                          />
+                        ),
+                      }
+                }
                 testIdPrefix="comment-edit"
                 edit="comment"
                 locked={busy || locked}
@@ -867,6 +898,7 @@ export function CommentEditView({
               />
 
               <ReferenceEntryField
+                key={`references-${standing}`}
                 references={references}
                 loaded={loadedReferences}
                 onChange={onReferences}
@@ -1038,6 +1070,11 @@ export function CommentEditView({
       />
     </div>
   );
+}
+
+/** What stands under the tags of which the server refused `count` (CommentEdit.md:227, :251). */
+function refusedTagsLine(count: number): string {
+  return count === 1 ? "This tag didn't land." : `${count} tags didn't land.`;
 }
 
 /** How the face this edit set reads on its tile: a ring while it goes up, marked when it failed. */

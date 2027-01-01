@@ -1636,9 +1636,10 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     expect(signer.signStaged).toHaveBeenCalledTimes(2);
   });
 
-  // NetworkError.md:17, "NEVER a second act is signed" (:25 for an edit): it was taken
-  // and the citation beside it is dead, so nothing is prepared over what landed.
-  it("a_re_ask_refused_whole_over_a_batch_taken_in_part_closes_and_never_prepares_again", async () => {
+  // NetworkError.md:17, "NEVER a second act is signed" (:25 for an edit): the words were
+  // taken and the citation beside them is dead, so the edit stays open over the
+  // citation alone (CommentEdit.md:227) and nothing is prepared over what landed.
+  it("a_re_ask_refused_whole_over_a_batch_taken_in_part_stays_open_and_never_prepares_again", async () => {
     const signAgain = allRefused("FORBIDDEN");
     const { signer, onSigned } = draw(comment(), fakeWriteSigner({ signStaged: vi.fn(outcomeUnknown), signAgain }));
     const asked = await pressTwo();
@@ -1646,7 +1647,11 @@ describe("CommentEditor — the approval got no word back (NetworkError.md:11, :
     const signed = vi.mocked(signer.signStaged).mock.calls.length;
     server.use(fateById({ "w-edit": "RELAYING", "w-cite": "EXPIRED" }));
     fireEvent.click(screen.getByText("Retry"));
-    await waitFor(() => expect(onSigned).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByTestId("commentEdit.acts.line")).toHaveTextContent("You're signing 1 thing"),
+    );
+    await waitFor(() => expect(screen.queryByText(NO_WORD_BACK)).toBeNull());
+    expect(onSigned).not.toHaveBeenCalled();
     expect(signAgain).toHaveBeenCalledTimes(1);
     expect(asked.edits).toBe(1);
     expect(signer.signStaged).toHaveBeenCalledTimes(signed);

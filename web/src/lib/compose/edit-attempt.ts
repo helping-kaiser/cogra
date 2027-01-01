@@ -8,8 +8,9 @@ import { fromBase64 } from "@/lib/crypto/bytes";
 import { decodeProposal } from "@/lib/crypto/wire";
 import { sealFaultOfResults } from "@/lib/compose/seal-fault";
 import { readFates, type WriteFate } from "@/lib/didnt-sign/rows";
-import type { SigningAttempt } from "@/lib/compose/same-signing";
+import { expiredWhole, type SigningAttempt } from "@/lib/compose/same-signing";
 import { bestEffort } from "@/lib/report-fault";
+import type { BatchAct } from "@/lib/compose/edit-part";
 import type { ReferenceDraft } from "@/lib/references/draft";
 import type { WriteResult } from "@/lib/signing/write-signer";
 
@@ -84,6 +85,32 @@ export function refusedCitations(
     const citation = cited.get(result.id);
     return citation !== undefined && refusedWith(result, ["STAGED_WRITE_EXPIRED", "NOT_FOUND"]) ? [citation] : [];
   });
+}
+
+/**
+ * The tags picked in this edit that a signing answered as never landed, by
+ * their staged writes: what reads `This tag didn't land.` (CommentEdit.md:227,
+ * :251). A tag that stood before is no pick to remove, so it is not among them.
+ *
+ * With nothing landed (`partOut` false) a batch that expired whole is the
+ * signing's own answer (NetworkError.md:89), and an act still undecided keeps
+ * the batch to ask again; neither is one tag's.
+ */
+export function refusedTagNames(
+  results: readonly WriteResult[],
+  acts: readonly BatchAct[],
+  partOut: boolean,
+): ReadonlyMap<string, string> {
+  const ended = results.every((result) => result.kind === "refused" || result.kind === "rejectedByDevice");
+  if (!partOut && (!ended || expiredWhole(results))) return new Map();
+  const codes = ["STAGED_WRITE_EXPIRED", "NOT_FOUND", ...(partOut ? ["SIGNATURE_INVALID", "FORBIDDEN"] : [])];
+  return new Map(
+    results.flatMap((result) => {
+      const act = acts.find((one) => one.writes.includes(result.id));
+      const added = act?.kind === "tag" && act.was === undefined && act.change.kind === "tag";
+      return added && refusedWith(result, codes) ? [[result.id, act.change.tag.name] as const] : [];
+    }),
+  );
 }
 
 /** Whether a signing of a write got no answer at all, no answered fault among them. */
