@@ -99,7 +99,7 @@ import { contentExpectation } from "@/lib/compose/payload-expectation";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askRest } from "@/lib/compose/ask-rest";
-import { newestWrites, postRestAfresh, type RestAfresh } from "@/lib/compose/rest-afresh";
+import { newestWrites, postRestAfresh, samePress, type RestAfresh } from "@/lib/compose/rest-afresh";
 import { expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   advanceGate,
@@ -1739,6 +1739,20 @@ export function ComposeWizard({
       reportFault("post: settling the row of a press", cause);
     }
   };
+  /**
+   * The press as this device knows it: what another tab signed afresh stands in
+   * the draft, or, once it is taken, in the copy put aside for it. The server is
+   * not asked, and what does not answer says nothing.
+   */
+  const newestHere = async (attempt: SigningAttempt): Promise<SigningAttempt> => {
+    const draft = (await drafts.load(account).catch(() => null))?.attempt ?? null;
+    const copies = await seals.list().catch(() => []);
+    const copy = copies.find(({ writes }) => writes.length === attempt.writes.length && writes[0] === attempt.writes[0]);
+    let held = attempt;
+    if (samePress(draft, attempt)) held = await newest(held, draft.writes);
+    if (copy !== undefined) held = await newest(held, copy.writes);
+    return held;
+  };
   const closePartLanded = async () => {
     if (closing.current) return;
     const own = pressAs(tokens, guard, account);
@@ -1765,6 +1779,7 @@ export function ComposeWizard({
     closing.current = true;
     let held = attempt;
     try {
+      held = await newestHere(attempt);
       const standing = await postRestRowOf(account, attempt.writes);
       if (!own.mine()) throw new Error("the account changed before the row was written");
       const inRow = standing?.retry.kind === "staged" ? standing.retry.writeIds : held.writes;
