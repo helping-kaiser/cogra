@@ -8,13 +8,13 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
-import { postRestRow } from "@/lib/compose/post-rest";
-import type { SigningAttempt } from "@/lib/compose/same-signing";
+import { postRestRow, readPostRest } from "@/lib/compose/post-rest";
+import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { createSealedDraftStore } from "@/lib/compose/sealed-draft";
-import { emptyWizard, type WizardState } from "@/lib/compose/wizard";
-import { resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
+import { emptyWizard, postRequestOf, type WizardState } from "@/lib/compose/wizard";
+import { readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { retryDidntSignRow } from "@/lib/didnt-sign/retry";
-import { addDidntSignRow, listDidntSignRows, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, removeDidntSignRow, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import { newTagDraft } from "@/lib/topics/draft";
@@ -270,6 +270,17 @@ describe("Retry prepares nothing", () => {
     expect(asked()[1]).toEqual(IDS);
   });
 
+  it("while two untouched writes of the act stand: either may be about to be signed in another tab", async () => {
+    webLocks();
+    const { asked } = await toExpired(["w-cite-1"]);
+    acts.stage("w-cite-1b", "cite-p-1");
+    acts.stage("w-cite-1c", "cite-p-1");
+    pressRetry();
+    await waitFor(() => expect(asked()).toEqual([IDS, IDS]));
+    await stands(NOT_THROUGH, "2 things");
+    expect(acts.prepared).toEqual([]);
+  });
+
   it("while a row of the batch stands: another tab closed its seal", async () => {
     webLocks();
     const { asked, disk } = await toExpired();
@@ -375,5 +386,154 @@ describe("two tabs on one draft", () => {
     fireEvent.click(screen.getByTestId("wizard-close"));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     expect(await listDidntSignRows("acct-1")).toMatchObject([{ id, retry: { writeIds: writes } }]);
+  });
+});
+
+describe("a row of the old writes beside the tab that signed afresh", () => {
+  const NO_WORD_BACK = "Can't reach the server — this may or may not have gone through.";
+  /** A stale tab's Close: its row names the writes that were replaced. */
+  const staleRow = async (disk: { held: WizardState | null }) =>
+    addDidntSignRow("acct-1", await rowOfTheBatch({ ...disk.held!.attempt!, writes: IDS }));
+  /** The next asking: each citation's approval leaves and gets no word back. */
+  const noWord = (signer: ReturnType<typeof mount>["signer"]) =>
+    vi.mocked(signer.signAgain!).mockImplementationOnce(async (ids) =>
+      ids.map((id, place) => (place < 2 ? acts.sign(id) : { kind: "failed", id, cause: new TypeError("Failed to fetch") })),
+    );
+  /** One row, which names `writes` for its own Retry and for the seal it opens alike. */
+  const oneRowOf = async (writes: readonly string[], row: object = {}) => {
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toMatchObject([{ kind: "post", retry: { kind: "staged", writeIds: writes }, ...row }]);
+    expect(readPostRest(rows[0]!)?.state.attempt?.writes).toEqual(writes);
+  };
+
+  it("Retry keeps the new writes, puts them in the row with what they were answered, and signs each act once", async () => {
+    webLocks();
+    const { asked, signer, disk } = await toExpired();
+    pressRetry();
+    await stands(NO_ANSWER, "2 things");
+    const id = await staleRow(disk);
+    noWord(signer);
+    pressRetry();
+    await stands(NO_WORD_BACK, "2 things");
+    expect(asked()).toEqual([IDS, AFRESH, AFRESH]);
+    await waitFor(() => oneRowOf(AFRESH, { id, state: "noWordBack" }));
+    acts.lost = new Set();
+    pressRetry();
+    await waitFor(() => expect(push).toHaveBeenCalledWith(PAGE));
+    expect(acts.out("cite-p-1")).toEqual([AFRESH[2]]);
+    expect(acts.prepared).toEqual(["cite-p-1", "cite-p-2"]);
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+  });
+
+  it("Retry keeps new writes that the draft gave it, too", async () => {
+    webLocks();
+    const { asked, disk } = await toExpired();
+    const writes = ["w-post", "w-tag", acts.prepare("cite-p-1").id, acts.prepare("cite-p-2").id];
+    disk.held = { ...disk.held!, attempt: { ...disk.held!.attempt!, writes } };
+    pressRetry();
+    await stands(NO_ANSWER, "2 things");
+    await staleRow(disk);
+    pressRetry();
+    await waitFor(() => expect(asked()).toEqual([IDS, writes, writes]));
+    await waitFor(() => oneRowOf(writes));
+  });
+
+  it("a composer opened again on the new writes keeps them: the server reads them as live", async () => {
+    webLocks();
+    acts.stage("w-post", "post", "RELAYING");
+    acts.stage("w-tag", "tag-saltmaps", "RELAYING");
+    acts.stage("w-cite-1", "cite-p-1", "EXPIRED");
+    acts.stage("w-cite-2", "cite-p-2", "EXPIRED");
+    acts.prepare("cite-p-1");
+    acts.prepare("cite-p-2");
+    acts.lost = new Set(["cite-p-1", "cite-p-2"]);
+    const browser = browserDraft();
+    const attempt = { node: "post-1", writes: AFRESH, intent: intentOf(postRequestOf(AT_THE_SEAL)) };
+    browser.disk.held = { ...AT_THE_SEAL, attempt };
+    const { asked, disk } = mount(browser);
+    fireEvent.click(await screen.findByTestId("wizard-sign"));
+    await stands(NO_ANSWER, "2 things");
+    await staleRow(disk);
+    pressRetry();
+    await waitFor(() => expect(asked()).toEqual([AFRESH, AFRESH]));
+    await waitFor(() => oneRowOf(AFRESH));
+  });
+
+  it("Close keeps the new writes: they and this tab's answers go into the row that stands", async () => {
+    webLocks();
+    const { signer, disk } = await toExpired();
+    noWord(signer);
+    pressRetry();
+    await stands(NO_WORD_BACK, "2 things");
+    const id = await staleRow(disk);
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+    await oneRowOf(AFRESH, { id, state: "noWordBack" });
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+  });
+
+  it("a stale seal that pressed on the row follows it to the new writes", async () => {
+    webLocks();
+    const { asked, disk } = await toExpired();
+    const id = await staleRow(disk);
+    pressRetry();
+    await waitFor(() => expect(asked()).toEqual([IDS, IDS]));
+    await stands(NOT_THROUGH, "2 things");
+    const writes = ["w-post", "w-tag", acts.prepare("cite-p-1").id, acts.prepare("cite-p-2").id];
+    await removeDidntSignRow("acct-1", id);
+    await addDidntSignRow("acct-1", await rowOfTheBatch({ ...disk.held!.attempt!, writes }));
+    pressRetry();
+    await waitFor(() => expect(asked()).toEqual([IDS, IDS, writes]));
+    await waitFor(() => oneRowOf(writes));
+  });
+});
+
+describe("Close of a tab that stood still while another signed afresh", () => {
+  /** The composer's own timed save is over: nothing of this tab reaches the draft again. */
+  const idle = () => new Promise((resolve) => setTimeout(resolve, 300));
+  const closed = async () => {
+    fireEvent.click(screen.getByTestId("wizard-close"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
+  };
+
+  it("its row names the writes the draft holds, not the ones that were replaced", async () => {
+    webLocks();
+    const { disk } = await toExpired();
+    await idle();
+    const writes = ["w-post", "w-tag", acts.prepare("cite-p-1").id, acts.prepare("cite-p-2").id];
+    disk.held = { ...disk.held!, attempt: { ...disk.held!.attempt!, writes } };
+    await closed();
+    const rows = await listDidntSignRows("acct-1");
+    expect(rows).toMatchObject([{ retry: { kind: "staged", writeIds: writes } }]);
+    expect(readPostRest(rows[0]!)?.state.attempt?.writes).toEqual(writes);
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+  });
+
+  it("no card says of an act that the other tab got out that it did not land", async () => {
+    webLocks();
+    const { disk } = await toExpired();
+    await idle();
+    const writes = ["w-post", "w-tag", acts.prepare("cite-p-1").id, acts.prepare("cite-p-2").id];
+    acts.set("RELAYING", ...writes);
+    // What the other tab leaves of a post that is taken: the copy put aside, and no draft.
+    const { attempt, ...words } = disk.held!;
+    await createSealedDraftStore({ activeAccountId: () => "acct-1" }).seal({ ...words, attempt: null }, { node: attempt!.node, writes });
+    disk.held = null;
+    await closed();
+    await waitFor(async () => expect(await listDidntSignRows("acct-1")).toEqual([]));
+    // A card is kept behind the row that goes.
+    await idle();
+    expect(await readExpiredCards("acct-1")).toEqual([]);
+  });
+
+  it("the old writes a stale tab put back in the draft are not taken for the new ones", async () => {
+    webLocks();
+    const { disk } = await toExpired();
+    pressRetry();
+    await stands(NO_ANSWER, "2 things");
+    await idle();
+    disk.held = { ...disk.held!, attempt: { ...disk.held!.attempt!, writes: IDS } };
+    await closed();
+    expect(await listDidntSignRows("acct-1")).toMatchObject([{ retry: { writeIds: AFRESH } }]);
   });
 });

@@ -114,6 +114,51 @@ describe("a live write of the same act", () => {
     expect(await restAfresh(seam(), ATTEMPT, FORM)).toMatchObject({ writes: ["w-post", "w-tag-2", "w-cite"] });
   });
 
+  const begun = ["SEALING", "AWAITING_APPROVAL", "APPROVAL_UNCONFIRMED", "RELAYING", "LANDED"] as const;
+  const orders = ["newer", "older"] as const;
+  it.each(begun.flatMap((state) => orders.map((order) => [state, order] as const)))(
+    "begun (%s) and %s than an untouched one, it is the one taken up",
+    async (state, order) => {
+      if (order === "newer") acts.stage("w-untouched", "tag-salt");
+      acts.stage("w-begun", "tag-salt", state);
+      if (order === "older") acts.stage("w-untouched", "tag-salt");
+      expect(await restAfresh(seam(), ATTEMPT, FORM)).toMatchObject({ writes: ["w-post", "w-begun", "w-cite"] });
+      expect(acts.prepared).toEqual([]);
+    },
+  );
+
+  it.each(begun.slice(1).flatMap((state, at) => orders.map((order) => [state, begun[at]!, order] as const)))(
+    "%s is further along than %s, as the %s of the two",
+    async (further, behind, order) => {
+      if (order === "newer") acts.stage("w-behind", "tag-salt", behind);
+      acts.stage("w-further", "tag-salt", further);
+      if (order === "older") acts.stage("w-behind", "tag-salt", behind);
+      expect(await restAfresh(seam(), ATTEMPT, FORM)).toMatchObject({ writes: ["w-post", "w-further", "w-cite"] });
+    },
+  );
+
+  it.each(["AWAITING_PRE_SIGN", "CARRIED"] as const)(
+    "two untouched (the second %s): another tab may be about to sign either, so nothing at all is replaced or prepared",
+    async (state) => {
+      acts.stage("w-cite-2", "cite-p-1");
+      acts.stage("w-tag-2", "tag-salt");
+      acts.stage("w-tag-3", "tag-salt", state);
+      acts.set("EXPIRED", "w-cite");
+      const kept: string[][] = [];
+      expect(await restAfresh(seam(kept), ATTEMPT, FORM)).toEqual({ kind: "asIs" });
+      expect(acts.prepared).toEqual([]);
+      expect(kept).toEqual([]);
+    },
+  );
+
+  it("two untouched ones of a later act keep an earlier act from being prepared too", async () => {
+    acts.set("EXPIRED", "w-cite");
+    acts.stage("w-cite-2", "cite-p-1");
+    acts.stage("w-cite-3", "cite-p-1");
+    expect(await restAfresh(seam(), ATTEMPT, FORM)).toEqual({ kind: "asIs" });
+    expect(acts.prepared).toEqual([]);
+  });
+
   it("an expired one, or one of another act, is none", async () => {
     acts.stage("w-tag-2", "tag-salt", "EXPIRED");
     acts.stage("w-other", "tag-pepper");
@@ -237,6 +282,25 @@ describe("a post's rest, whose draft another tab can hold", () => {
     kept.draft = ATTEMPT;
     expect(await press()).toEqual({ kind: "afresh", writes: NEW });
     expect(acts.prepared).toEqual(["tag-salt"]);
+  });
+
+  it("a prepare carried out late, beside one whose approval has left: the act lands once", async () => {
+    webLocks();
+    const { kept, press } = browser();
+    // The prepare gets no answer; the server carries it out later.
+    const lost = async () => failed(new TypeError("Failed to fetch"));
+    expect(await press(ATTEMPT, { tag: lost })).toMatchObject({ kind: "stopped", writes: ATTEMPT.writes });
+    // The next Retry prepares and signs another, whose approval gets no word back.
+    expect(await press()).toEqual({ kind: "afresh", writes: NEW });
+    acts.set("APPROVAL_UNCONFIRMED", NEW[1]!);
+    acts.stage("w-late", "tag-salt");
+    // A second tab of the old ids writes them back over the draft, and its Retry signs what it is given.
+    kept.draft = ATTEMPT;
+    const answer = await press();
+    for (const id of answer.kind === "afresh" ? answer.writes : []) acts.sign(id);
+    // The first approval is settled after all.
+    acts.set("RELAYING", NEW[1]!);
+    expect(acts.out("tag-salt")).toEqual([NEW[1]]);
   });
 
   it.each([
