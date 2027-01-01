@@ -85,7 +85,6 @@ export async function askRest(
       return read?.kind === "success" && read.value?.state === "EXPIRED";
     });
   const stands = () => out && intent === attempt.intent && !foundExpired(heard.results) && !readExpired();
-| null>>();
   const { signer } = deps;
   const answer = await askAgain(
     {
