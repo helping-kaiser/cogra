@@ -290,6 +290,11 @@ function freshStand(fresh: NonNullable<SettledPart["fresh"]>, edit: Editing): Fr
   };
 }
 
+/** The attempt as no edit equals it: the next press reads it and retires it, never asks it again as it was. */
+function letGo(attempt: SigningAttempt): SigningAttempt {
+  return { ...attempt, intent: `let go: ${attempt.intent}` };
+}
+
 /** Whether the edit holds no act at all. */
 function stagesNothing(edit: Editing): boolean {
   return (
@@ -379,6 +384,16 @@ export type HeldCommentEdit = {
   readonly editing: unknown;
   /** What of it landed already, so the edit still holds and asks as it did. */
   readonly part?: unknown;
+  /** The signing it had out, so what may have been signed is asked about first. */
+  readonly signing?: unknown;
+};
+
+/** The signing an edit had out as its restore began (`HeldCommentEdit.signing`). */
+type HeldSigning = {
+  readonly attempt: SigningAttempt;
+  readonly pressed: PressedEdit | null;
+  /** Its approval had got no word back. */
+  readonly unheard: boolean;
 };
 
 /** The query value the thread's address carries to open a held comment edit again. */
@@ -545,10 +560,6 @@ function LoadedCommentEditor({
     read: readStanding,
     pollMs: settlingPollMs,
   });
-  // The batch this edit prepared and that did not answer: what Retry asks
-  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
-  const attempt = useRef<SigningAttempt | null>(null);
-  const pressed = useRef<PressedEdit | null>(null);
   const account = useActiveAccountId();
   // THE KEY-ABSENT SEAL (CommentEdit.md:147): Sign pressed with the key not
   // on this browser stages and signs nothing.
@@ -563,6 +574,13 @@ function LoadedCommentEditor({
   useEffect(() => {
     if (resumed !== null) takeHeldEdit(holdKey);
   }, [resumed, holdKey]);
+  const heldSigning = (resumed?.signing as HeldSigning | null | undefined) ?? null;
+  // The batch this edit prepared and that did not answer: what Retry asks
+  // again. In memory only — an edit keeps no draft (SigningAfterClose.md:57).
+  // One that comes back from the restore is read before anything new is signed,
+  // whether or not the edit was changed (`letGo`).
+  const attempt = useRef<SigningAttempt | null>(heldSigning === null ? null : letGo(heldSigning.attempt));
+  const pressed = useRef<PressedEdit | null>(heldSigning?.pressed ?? null);
   const [editing, setEditing] = useState<Editing>(() =>
     resumed === null ? editingOf(comment) : resumedEditing(resumed.editing as Editing),
   );
@@ -596,8 +614,8 @@ function LoadedCommentEditor({
   const [failedLine, setFailedLine] = useState<string | null>(null);
   // THE APPROVAL GOT NO WORD BACK (NetworkError.md:11, :25). The ref is what an
   // answer still under way reads; the state is what the edit draws.
-  const [unheard, showUnheard] = useState(false);
-  const noWord = useRef(false);
+  const [unheard, showUnheard] = useState(heldSigning?.unheard === true);
+  const noWord = useRef(heldSigning?.unheard === true);
   const closing = useRef(false);
   // One press at a time, held from the press until its signing is over: `signing`
   // stands only once React has drawn it, after the key's read, and a second press
@@ -999,10 +1017,8 @@ function LoadedCommentEditor({
     const intent = editIntent(comment.id, stood);
     const writes = acts.flatMap((act) => act.writes);
     const recordLeft = acts.some((act) => act.kind === "record");
-    attempt.current =
-      writes.length === 0
-        ? null
-        : { node: asked.node, writes, intent: spent || split.length > 0 ? `let go: ${intent}` : intent };
+    const rest = { node: asked.node, writes, intent };
+    attempt.current = writes.length === 0 ? null : spent || split.length > 0 ? letGo(rest) : rest;
     pressed.current = {
       ...batch,
       acts,
@@ -1913,6 +1929,14 @@ function LoadedCommentEditor({
     onLeave();
   };
 
+  /** What the restore's trip keeps: the edit, what of it landed, and the signing it has out. */
+  const holdForTrip = () => {
+    const out = attempt.current;
+    const signingOut: HeldSigning | null =
+      out === null ? null : { attempt: out, pressed: pressed.current, unheard: noWord.current };
+    holdEditForRestore(holdKey, { comment, parentId, editing, part, signing: signingOut } satisfies HeldCommentEdit);
+  };
+
   const retryUploads = () => {
     for (const asset of editUploads(editing.gallery)) {
       if (asset.upload.kind !== "failed") continue;
@@ -2139,9 +2163,7 @@ function LoadedCommentEditor({
         // THE EDIT WAITS IN MEMORY FOR THE TRIP, never on the device
         // (`edit-restore-hold.ts`), and the restore returns over the thread.
         keyRestoreFrom={commentEditReturn(postId, comment.id, threadFrom)}
-        onKeyRestore={() =>
-          holdEditForRestore(holdKey, { comment, parentId, editing, part } satisfies HeldCommentEdit)
-        }
+        onKeyRestore={holdForTrip}
         // The press itself, every guard of it included.
         onTryAgain={press}
         onReport={openReport}
