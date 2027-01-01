@@ -37,6 +37,15 @@ describe("DiscardConfirm", () => {
     expect(dialog).toHaveTextContent("Nothing is kept.");
   });
 
+  // CommentEdit.md:257.
+  it("asks for the rest alone once a part of the edit landed, and says what stays", () => {
+    render(<DiscardConfirm open subject="rest" onKeepWriting={() => {}} onDiscard={() => {}} />);
+    const dialog = screen.getByTestId("discard-confirm");
+    expect(dialog).toHaveTextContent("Discard the rest?");
+    expect(dialog).toHaveTextContent("What landed stays. The rest isn't kept.");
+    expect(dialog).not.toHaveTextContent("Nothing is kept.");
+  });
+
   it("opens as a modal, so the platform supplies the focus trap", () => {
     show();
     expect(screen.getByTestId("discard-confirm")).toHaveAttribute("open");

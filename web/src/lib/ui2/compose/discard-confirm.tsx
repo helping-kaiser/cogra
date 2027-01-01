@@ -14,7 +14,8 @@
 //
 // ONLY THE QUESTION VARIES (DiscardConfirm.md): the reply asks for itself, and
 // both edits ask `Discard the changes?` — the post edit reuses the comment
-// edit's sibling rather than drawing a dialog of its own.
+// edit's sibling rather than drawing a dialog of its own. An edit of which a
+// part landed asks for the rest alone, and says what stays (CommentEdit.md:257).
 //
 // IT ASKS ONLY WHEN THERE IS SOMETHING TO LOSE. An empty composer leaves at
 // once, because a confirmation over nothing trains an author to dismiss the
@@ -31,11 +32,18 @@ import { useCoversSurface } from "../covering-layer";
 import { PillButton } from "../pill-button";
 
 /** What the dialog asks about — the only thing that varies between its surfaces. */
-export type DiscardSubject = "reply" | "edit";
+export type DiscardSubject = "reply" | "edit" | "rest";
 
 const QUESTIONS: Readonly<Record<DiscardSubject, string>> = {
   reply: "Discard this reply?",
   edit: "Discard the changes?",
+  rest: "Discard the rest?",
+};
+
+const ANSWERS: Readonly<Record<DiscardSubject, string>> = {
+  reply: "Nothing is kept.",
+  edit: "Nothing is kept.",
+  rest: "What landed stays. The rest isn't kept.",
 };
 
 export function DiscardConfirm({
@@ -92,7 +100,7 @@ export function DiscardConfirm({
       <h2 id={`${testId}-title`} className="m-0 text-headline-small">
         {QUESTIONS[subject]}
       </h2>
-      <p className="mt-2 mb-6 text-body-medium text-on-surface-variant">Nothing is kept.</p>
+      <p className="mt-2 mb-6 text-body-medium text-on-surface-variant">{ANSWERS[subject]}</p>
       <div className="flex justify-end gap-2">
         {/* Keep writing leads the pair and carries the emphasis: the safe
             answer is the easy one to hit, and the destructive one is never a
