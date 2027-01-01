@@ -428,13 +428,19 @@ export async function fetchCommentSelfMark(
 /**
  * One comment as every read selects it (`CommentFields`), read afresh — the
  * card that settles an edit in place. Null means the comment is gone.
+ *
+ * `includePending: false` leaves out the author's own tags and citations that
+ * are signed and not landed. The words, the pictures and the mark are served as
+ * the author last signed them either way (`isPending` says so).
  */
 export async function fetchComment(
   client: ApolloClient,
   id: string,
+  includePending?: boolean,
 ): Promise<Outcome<CommentFieldsFragment | null>> {
+  const variables = includePending === undefined ? { id } : { id, includePending };
   const fetched = await fetchOutcome(() =>
-    client.query({ query: CommentCardDocument, variables: { id }, fetchPolicy: "network-only" }),
+    client.query({ query: CommentCardDocument, variables, fetchPolicy: "network-only" }),
   );
   if (fetched.kind !== "success") return fetched;
   return success(fetched.value.comment ?? null);

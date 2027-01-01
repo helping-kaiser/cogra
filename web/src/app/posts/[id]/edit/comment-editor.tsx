@@ -255,6 +255,7 @@ type EditPart = {
 
 /** What the server said of a part's writes, and the comment read after; `fresh` null where it is gone. */
 type SettledPart = {
+  readonly kind: "settled";
   /** The writes that never landed after all. */
   readonly over: ReadonlySet<string>;
   readonly fresh: {
@@ -264,16 +265,26 @@ type SettledPart = {
   } | null;
 };
 
-/** The comment read after its part settled, as the edit stands on it. */
+/** What a hold's reads found: the part settled, or more of the edit was taken meanwhile. */
+type HeldReading = SettledPart | { readonly kind: "taken"; readonly out: readonly string[] };
+
+/**
+ * The comment read after its part settled, as the edit stands on it. An edit of
+ * it that is signed and not landed, the rest's own record as much as another
+ * device's, is served in the place of what landed: the fields then stay those
+ * the edit knows to have landed, so its own words are never taken for them.
+ */
 function freshStand(fresh: NonNullable<SettledPart["fresh"]>, edit: Editing): FreshStand {
   return {
-    fields: {
-      // Words the read does not serve are not words taken away.
-      draft: fresh.comment.content.value ?? edit.draft,
-      gallery: galleryOf(fresh.comment.attachments),
-      sensitive: fresh.mark.sensitive,
-      sensitiveReason: fresh.mark.reason,
-    },
+    fields: isPending(fresh.comment)
+      ? edit.recordBase
+      : {
+          // Words the read does not serve are not words taken away.
+          draft: fresh.comment.content.value ?? edit.draft,
+          gallery: galleryOf(fresh.comment.attachments),
+          sensitive: fresh.mark.sensitive,
+          sensitiveReason: fresh.mark.reason,
+        },
     tags: tagDrafts(fresh.comment.topics),
     references: referenceDrafts(fresh.references),
   };
@@ -969,6 +980,8 @@ function LoadedCommentEditor({
     const asked = attempt.current;
     if (batch === null || asked === null || out.length === 0) return;
     const isOut = (id: string) => out.includes(id);
+    // What is out is nothing this browser has left to sign.
+    for (const id of out) void bestEffort("comment edit: letting go of a taken act", () => store.clearHandshake(id));
     const landed = batch.acts.filter((act) => act.writes.every(isOut));
     const split = batch.acts.filter((act) => !landed.includes(act) && act.writes.some(isOut));
     const acts = batch.acts
@@ -1728,40 +1741,62 @@ function LoadedCommentEditor({
 
   // THE HOLD AFTER A PART LANDED (CommentEdit.md:239-241). Settled is read from
   // the landed writes themselves, each by its own id: a landed tag or citation
-  // moves nothing on the comment that says it landed. The comment is read after.
-  const readPart = useEffectEvent(async (): Promise<SettledPart | null> => {
+  // moves nothing on the comment that says it landed. The comment is read after,
+  // and only what LANDED of it: its author is served every act signed and not
+  // landed too, the rest's own among them, approved or not.
+  //
+  // THE REST IS ASKED AFTER AS WELL, before that read and after it: one taken
+  // meanwhile (Resume in another tab) joins the part first, on the baseline that
+  // does not hold it yet, so it is never put on the edit twice.
+  const readPart = useEffectEvent(async (): Promise<HeldReading | null> => {
     if (part === null) return null;
+    const rest = attempt.current?.writes ?? [];
     const hold = holdAccount();
     const theirs = () => hold.owner === opener && hold.still();
     const asOpener = guardHeld(guard, opener, tokens, theirs);
+    const stateOf = (id: string) => asOpener.run(() => fetchStagedWrite(client, id, opener ?? undefined));
+    const fatesOfRest = () => readFates(async (id) => writeFateOf(await stateOf(id)), rest);
     try {
+      const before = await fatesOfRest();
+      if (before.includes("unknown") || !theirs()) return null;
+      const out = rest.filter((_, place) => before[place] === "taken");
+      if (out.length > 0) return { kind: "taken", out };
       const over = new Set<string>();
       for (const id of [...part.acts.flatMap((act) => act.writes), ...part.split]) {
-        const read = await asOpener.run(() => fetchStagedWrite(client, id, opener ?? undefined));
+        const read = await stateOf(id);
         const fate = writeFateOf(read);
         if (fate === "expired" || fate === "withdrawn") over.add(id);
         else if (read.kind !== "success" || read.value?.state !== "LANDED") return null;
       }
-      const now = await asOpener.run(() => fetchComment(client, comment.id), PUBLIC_READ);
+      const now = await asOpener.run(() => fetchComment(client, comment.id, false), PUBLIC_READ);
       if (now.kind !== "success") return null;
       const references = await asOpener.run(
-        () => fetchNodeReferences(client, { kind: "Comment", id: comment.id }),
+        () => fetchNodeReferences(client, { kind: "Comment", id: comment.id }, false),
         PUBLIC_READ,
       );
       if (references.kind !== "success") return null;
       const mark = await asOpener.run(() => fetchCommentSelfMark(client, comment.id));
-      if (mark.kind !== "success" || !theirs()) return null;
+      if (mark.kind !== "success") return null;
+      const after = await fatesOfRest();
+      if (after.some((fate, place) => fate !== before[place]) || !theirs()) return null;
       if (now.value === null || now.value.removal != null || references.value === null || mark.value === null) {
-        return { over, fresh: null };
+        return { kind: "settled", over, fresh: null };
       }
-      return { over, fresh: { comment: now.value, references: references.value, mark: mark.value } };
+      return { kind: "settled", over, fresh: { comment: now.value, references: references.value, mark: mark.value } };
     } finally {
       hold.release();
     }
   });
-  /** The edit as it stands on the comment read again; false while a press has it. */
-  const standOn = useEffectEvent(({ over, fresh }: SettledPart): boolean => {
+  /** The edit as it stands on the comment read again; false while a press has it, or more is still to settle. */
+  const standOn = useEffectEvent((read: HeldReading): boolean => {
     if (part === null || signing || asking) return false;
+    if (read.kind === "taken") {
+      takeIn(read.out, false);
+      // All of it out, a lock that stood has nothing left to ask about.
+      if (attempt.current === null) setUnheard(false);
+      return false;
+    }
+    const { over, fresh } = read;
     const isOver = (act: BatchAct) => act.writes.some((id) => over.has(id));
     setEditing((current) => {
       const back = part.acts.filter(isOver).reduceRight<Editing>(takenBack, current);
