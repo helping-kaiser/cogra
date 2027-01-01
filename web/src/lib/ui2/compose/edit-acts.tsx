@@ -125,10 +125,12 @@ export function ElsewhereLine({ node }: { node?: DataNode }) {
   );
 }
 
+const COUNT_SLOT = "flex-none text-label-small text-on-surface-variant";
+
 /** The count seen bare and heard whole (`ActsCard.jsx`'s rule). */
 function ActCount({ count, noun }: { count: number; noun: string }) {
   return (
-    <span className="flex-none text-label-small text-on-surface-variant">
+    <span className={COUNT_SLOT}>
       <span aria-hidden="true">{count}</span>
       <span className="sr-only">
         {count} {count === 1 ? noun : `${noun}s`}
@@ -183,7 +185,12 @@ export function ActsSheet({
                 {row.label}
               </span>
               <span className="min-w-0 flex-1 truncate text-body-medium">{row.value}</span>
-              <ActCount count={row.count} noun={row.noun} />
+              {/* A landed row keeps its whole value (CommentEditActs board, `part`). */}
+              {row.landed ? (
+                <span className={COUNT_SLOT}>Landed</span>
+              ) : (
+                <ActCount count={row.count} noun={row.noun} />
+              )}
             </div>
           ))}
         </div>

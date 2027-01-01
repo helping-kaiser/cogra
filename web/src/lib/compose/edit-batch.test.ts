@@ -67,6 +67,24 @@ describe("the edit batch", () => {
     expect(actsSheetTitle(5)).toBe("5 things, signed together");
   });
 
+  // CommentEdit.md:235; only the comment's edit says what landed.
+  it("keeps a landed act on its row, counting only what is left", () => {
+    const rows = editActRows(
+      batch({
+        tags: [...standing, newTagDraft("saltmaps")],
+        landed: [
+          { kind: "edit", name: "Salt maps" },
+          { kind: "tagsAdded", name: "#tidepools" },
+        ],
+      }),
+    );
+    expect(rows.map((row) => [row.label, row.value, row.count, row.landed])).toEqual([
+      ["Edit", "Salt maps", 0, true],
+      ["Tags added", "#tidepools, #saltmaps", 1, undefined],
+    ]);
+    expect(editActCount(rows)).toBe(1);
+  });
+
   it("names a re-tuned standing tag and citation as revised", () => {
     const rows = editActRows(
       batch({

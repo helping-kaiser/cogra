@@ -48,7 +48,12 @@ export type EditActRow = {
   readonly count: number;
   /** The singular noun the count is heard as — the row's, never its label's. */
   readonly noun: string;
+  /** Every act of the row is out: it reads `Landed` and counts nothing (CommentEdit.md:235). */
+  readonly landed?: true;
 };
+
+/** An act of the edit that landed while the rest did not: the row it is of, and its name there. */
+export type LandedAct = { readonly kind: EditActKind; readonly name: string };
 
 const LABELS: Readonly<Record<EditActKind, string>> = {
   edit: "Edit",
@@ -70,6 +75,28 @@ const ORDER: readonly EditActKind[] = [
   "citationsWithdrawn",
 ];
 
+const NOUNS: Readonly<Record<EditActKind, string>> = {
+  edit: "edit",
+  tagsAdded: "tag",
+  tagsWithdrawn: "tag",
+  tagsRevised: "tag",
+  citationsAdded: "citation",
+  citationsRevised: "citation",
+  citationsWithdrawn: "thing",
+};
+
+/** The row a tag's act is of; `stood`: the comment or post carried the tag before. */
+export function tagActKind(change: TagChange, stood: boolean): EditActKind {
+  if (change.kind === "untag") return "tagsWithdrawn";
+  return stood ? "tagsRevised" : "tagsAdded";
+}
+
+/** The row a citation's act is of; `stood`: the citation stood before. */
+export function referenceActKind(change: ReferenceChange, stood: boolean): EditActKind {
+  if (change.kind === "withdraw") return "citationsWithdrawn";
+  return stood ? "citationsRevised" : "citationsAdded";
+}
+
 export type EditBatchInput = {
   /** Whether the edit record is staged — sticky once a field it carries moved. */
   readonly recordStaged: boolean;
@@ -79,9 +106,11 @@ export type EditBatchInput = {
   readonly tags: readonly TagDraft[];
   readonly loadedReferences: readonly ReferenceDraft[];
   readonly references: readonly ReferenceDraft[];
+  /** What of the edit landed already, kept on its rows while the rest is left. */
+  readonly landed?: readonly LandedAct[];
 };
 
-function hashtag(name: string): string {
+export function hashtag(name: string): string {
   return name.startsWith("#") ? name : `#${name}`;
 }
 
@@ -113,36 +142,48 @@ export function wordsCardName(words: string): string | undefined {
 export function editActRows(input: EditBatchInput): readonly EditActRow[] {
   const loadedTagNames = new Set(input.loadedTags.map((tag) => tag.name));
   const loadedRefIds = new Set(input.loadedReferences.map((ref) => ref.targetId));
-  const rows = new Map<EditActKind, { names: string[]; count: number; noun: string }>();
-  const add = (kind: EditActKind, name: string, count: number, noun: string) => {
-    const row = rows.get(kind) ?? { names: [], count: 0, noun };
-    row.names.push(name);
+  const rows = new Map<EditActKind, { names: string[]; count: number; landed: boolean }>();
+  const out = new Set<string>();
+  const add = (kind: EditActKind, name: string, count: number, landed = false) => {
+    const row = rows.get(kind) ?? { names: [], count: 0, landed: true };
+    // A name that landed and is changed again is named once.
+    if (landed || !out.has(`${kind} ${name}`)) row.names.push(name);
     row.count += count;
+    row.landed &&= landed;
     rows.set(kind, row);
   };
 
-  if (input.recordStaged) add("edit", input.recordName, 1, "edit");
+  for (const act of input.landed ?? []) {
+    const name = `${act.kind} ${act.name}`;
+    if (!out.has(name)) add(act.kind, act.name, 0, true);
+    out.add(name);
+  }
+  if (input.recordStaged) add("edit", input.recordName, 1);
   for (const change of tagChanges(input.loadedTags, input.tags)) {
-    if (change.kind === "untag") add("tagsWithdrawn", hashtag(change.tag.name), 1, "tag");
-    else if (loadedTagNames.has(change.tag.name)) add("tagsRevised", hashtag(change.tag.name), 1, "tag");
-    else add("tagsAdded", hashtag(change.tag.name), 1, "tag");
+    add(tagActKind(change, loadedTagNames.has(change.tag.name)), hashtag(change.tag.name), 1);
   }
   for (const change of referenceChanges(input.loadedReferences, input.references)) {
-    const name = change.reference.target.label;
-    if (change.kind === "withdraw") {
-      add("citationsWithdrawn", name, change.reference.withdrawalCost, "thing");
-    } else if (loadedRefIds.has(change.reference.targetId)) {
-      add("citationsRevised", name, 1, "citation");
-    } else {
-      add("citationsAdded", name, 1, "citation");
-    }
+    add(
+      referenceActKind(change, loadedRefIds.has(change.reference.targetId)),
+      change.reference.target.label,
+      change.kind === "withdraw" ? change.reference.withdrawalCost : 1,
+    );
   }
 
   return ORDER.flatMap((kind) => {
     const row = rows.get(kind);
     return row === undefined
       ? []
-      : [{ kind, label: LABELS[kind], value: row.names.join(", "), count: row.count, noun: row.noun }];
+      : [
+          {
+            kind,
+            label: LABELS[kind],
+            value: row.names.join(", "),
+            count: row.count,
+            noun: NOUNS[kind],
+            ...(row.landed ? { landed: true as const } : {}),
+          },
+        ];
   });
 }
 
