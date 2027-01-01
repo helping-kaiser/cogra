@@ -8,13 +8,13 @@ import { HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ComposeDraftStore } from "@/lib/compose/draft-store";
-import { postRestRow, readPostRest } from "@/lib/compose/post-rest";
+import { postRestOn, postRestRow, readPostRest } from "@/lib/compose/post-rest";
 import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { createSealedDraftStore } from "@/lib/compose/sealed-draft";
 import { emptyWizard, postRequestOf, type WizardState } from "@/lib/compose/wizard";
 import { readExpiredCards, resetExpiredCardsForTests } from "@/lib/didnt-sign/expired-cards";
 import { retryDidntSignRow } from "@/lib/didnt-sign/retry";
-import { addDidntSignRow, listDidntSignRows, removeDidntSignRow, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
+import { addDidntSignRow, listDidntSignRows, removeDidntSignRow, resetDidntSignForTests, updateDidntSignRow } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
@@ -471,6 +471,21 @@ describe("a row of the old writes beside the tab that signed afresh", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/feed"));
     await oneRowOf(AFRESH, { id, state: "noWordBack" });
     expect(await readExpiredCards("acct-1")).toEqual([]);
+  });
+
+  it("what the old writes were answered is not told to a row that took the new ones meanwhile", async () => {
+    webLocks();
+    const { signer, disk } = await toExpired();
+    const id = await staleRow(disk);
+    const writes = ["w-post", "w-tag", acts.prepare("cite-p-1").id, acts.prepare("cite-p-2").id];
+    vi.mocked(signer.signAgain!).mockImplementationOnce(async (ids) => {
+      const [row] = await listDidntSignRows("acct-1");
+      await updateDidntSignRow("acct-1", id, postRestOn(row!, writes)!);
+      return ids.map((one, place): WriteResult => (place < 2 ? acts.sign(one) : { kind: "failed", id: one, cause: new TypeError("Failed to fetch") }));
+    });
+    pressRetry();
+    await stands(NO_WORD_BACK, "2 things");
+    await oneRowOf(writes, { id, state: "failed" });
   });
 
   it("a stale seal that pressed on the row follows it to the new writes", async () => {
