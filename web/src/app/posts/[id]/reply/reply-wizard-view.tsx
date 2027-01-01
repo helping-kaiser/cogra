@@ -34,12 +34,15 @@ import { hasFieldErrors, partitionFieldErrors, pathIndex } from "@/lib/api/field
 import { refusesTagName, tagNameRefusal } from "@/lib/topics/picker";
 import { postPageHref } from "@/lib/ui/back-origin";
 import { NOT_THROUGH_LINE, writeRefusalMessage } from "@/lib/ui/error-messages";
-import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWritesBackTo } from "@/lib/api/writes-api";
+import { prepareReference } from "@/lib/api/references-api";
+import { prepareTag } from "@/lib/api/topics-api";
 import { fetchGraphIds, graphIdOf } from "@/lib/api/graph-ids-api";
 import { commentExpectation } from "@/lib/compose/intent";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askRest } from "@/lib/compose/ask-rest";
+import { restAfresh, type RestAfresh } from "@/lib/compose/rest-afresh";
 import { intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import { identityStore, type IdentityStore } from "@/lib/identity/store";
 import { pressMoment, replyRestRow } from "@/lib/compose/post-rest";
@@ -100,6 +103,7 @@ import {
   EXPIRED_FAULT,
   isExpired,
   sealFaultOfReply,
+  sealFaultOverExpiry,
   type PartLanded,
   type SealFault,
   type WasOut,
@@ -311,6 +315,12 @@ export function ReplyWizard({
     const known = outOf(signed);
     if (known !== null) replyOut.current = { ...known, expired: true };
   };
+  /**
+   * The batch whose seal says that its rest expired: the Retry under that line
+   * signs the rest afresh (NetworkError.md:89). The seal's way back takes the
+   * line away, and this with it.
+   */
+  const restExpired = useRef<string | null>(null);
   /** The signing the seal last asked: what it was held to, and when it was first pressed. */
   const lastAsked = useRef<{ readonly node: string; readonly expectation: Expectation; readonly pressedAt: number } | null>(null);
   const [tagErrors, setTagErrors] = useState<Readonly<Record<number, string>>>({});
@@ -671,6 +681,7 @@ export function ReplyWizard({
   const back = () => {
     retire();
     setPart(null);
+    restExpired.current = null;
     dispatch({ type: "back" });
   };
 
@@ -817,6 +828,42 @@ export function ReplyWizard({
     else letGo();
   };
 
+  /**
+   * The press's writes with what expired of its rest replaced; nothing is signed
+   * here (`rest-afresh.ts`). A reply keeps no draft and its signing lives in this
+   * one mount, so the attempt held here is where the new writes are kept, and no
+   * other tab can prepare beside it.
+   */
+  const signableAfresh = async (
+    hold: AccountHold,
+    run: AuthGuard["run"],
+    signed: SigningAttempt,
+  ): Promise<RestAfresh> => {
+    const known = outOf(signed);
+    const owner = hold.owner;
+    if (owner === null || signer.signAgain === undefined || known === null || known.expired) return { kind: "asIs" };
+    return restAfresh(
+      {
+        read: (id) => run(() => fetchStagedWrite(client, id, owner)),
+        staged: (backTo) => run(() => fetchViewerStagedWritesBackTo(client, backTo, owner)),
+        tag: (target, { name, relevance, confidence }) => run(() => prepareTag(client, { target, name, relevance, confidence })),
+        cite: (artifact, { targetId: target, relevance, support }) =>
+          run(() => prepareReference(client, { artifact, target, relevance, support })),
+        keep: async (writes) => {
+          const batch = batchOf(writes);
+          const reading = { ...known.reading, batch };
+          attempt.current = { ...signed, writes };
+          replyOut.current = { batch, reading, expired: false };
+          restExpired.current = batch;
+          setPart(reading);
+          return true;
+        },
+      },
+      signed,
+      state,
+    );
+  };
+
   const signAs = async (hold: AccountHold, hearing: PressHearing) => {
     // A press on the rest signs the rest or nothing: with no signing left to
     // ask there is none to make either.
@@ -881,13 +928,32 @@ export function ReplyWizard({
     const noteAsked = (node: string, expectation: Expectation) => {
       if (lastAsked.current?.node !== node) lastAsked.current = { node, expectation, pressedAt };
     };
-    const remembered = attempt.current;
+    let remembered = attempt.current;
     if (remembered !== null) {
       // What the batch was ordered by stands while the form says something else:
       // the row of this press is held to it (`signAgain`).
       if (intent === remembered.intent) noteAsked(remembered.node, expectedFor(remembered.node));
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!hold.still()) return unsigned();
+      if (intent === remembered.intent && restExpired.current === batchOf(remembered.writes)) {
+        const afresh = await signableAfresh(hold, asPressed.run, remembered);
+        if (!hold.still()) return unsigned();
+        if (afresh.kind === "afresh" || afresh.kind === "stopped") {
+          if (batchOf(afresh.writes) !== batchOf(remembered.writes) && lastAsked.current !== null) {
+            lastAsked.current = { ...lastAsked.current, pressedAt };
+          }
+          remembered = attempt.current ?? remembered;
+        }
+        if (afresh.kind === "stopped") {
+          const { outcome } = afresh;
+          const said =
+            outcome.kind === "refused" ? sealFaultOfPrepare(outcome.errors, state.references) : sealFaultOfOutcome(outcome);
+          setBusy(false);
+          // The reply is out, so nothing is said of what was signed (SealFaultBug.md:61).
+          setFault(said.kind === "bug" ? { kind: "bug", partOut: true } : said);
+          return;
+        }
+      }
       const known = outOf(remembered);
       const asked = await askRest(
         {
@@ -1063,7 +1129,9 @@ export function ReplyWizard({
     const landedNow = partStandingOf(results, state.tags.length, state.references.length, before?.landed ?? null);
     const reading =
       landedNow === null ? null : { batch: batchOf(signed.writes), intent: signed.intent, landed: landedNow, unheard };
-    const said = sealFaultOfReply(results, state.references, reading !== null && unheard);
+    const answered = sealFaultOfReply(results, state.references, reading !== null && unheard);
+    const said = reading === null ? answered : sealFaultOverExpiry(results, answered);
+    restExpired.current = said === EXPIRED_FAULT ? batchOf(signed.writes) : null;
     // The reply was out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
     setFault(said.kind === "bug" && known !== null ? { kind: "bug", partOut: true } : said);
     if (isExpired(results[0])) noteExpired(signed);
