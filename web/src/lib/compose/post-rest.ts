@@ -345,22 +345,24 @@ export function standingRefusals(
 }
 
 /**
+ * The row that holds a post's press, by the post's own write: the one write of
+ * the press that is never replaced, where another tab can have signed an expired
+ * tag or citation afresh (`rest-afresh.ts`). Throws where the rows do not answer.
+ */
+export async function pressRowOf(account: string, writes: readonly string[]): Promise<DidntSignRow | null> {
+  const [post] = writes;
+  if (post === undefined) return null;
+  const rows = await listDidntSignRows(account);
+  return rows.find((row) => keptOf(row) !== null && row.retry.kind === "staged" && row.retry.writeIds[0] === post) ?? null;
+}
+
+/**
  * The row a post's press already stands as, null for none: THE ROW IS THEN THE
  * ONE HOLDER of that press. No draft of it is offered, and a seal still open on
  * it signs the row's own writes. A custody that does not answer names no row.
  */
-export async function postRestRowOf(account: string, writes: readonly string[]): Promise<DidntSignRow | null> {
-  try {
-    const batch = batchOf(writes);
-    const rows = await listDidntSignRows(account);
-    return (
-      rows.find((row) => keptOf(row) !== null && row.retry.kind === "staged" && batchOf(row.retry.writeIds) === batch) ??
-      null
-    );
-  } catch {
-    return null;
-  }
-}
+export const postRestRowOf = (account: string, writes: readonly string[]): Promise<DidntSignRow | null> =>
+  pressRowOf(account, writes).catch(() => null);
 
 /** Whether `state` is still the very press that a row of `batch` holds; changed words are another signing. */
 export function heldByRow(batch: string | null, state: WizardState): boolean {

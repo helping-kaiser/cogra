@@ -1,0 +1,192 @@
+// THE EXPIRED ACTS OF A PART-LANDED PRESS, SIGNED AFRESH (NetworkError.md:89).
+//
+// The post or the reply is out, and a tag or a citation staged with it expired
+// under the open seal. Retry signs the rest: each act the server reads as
+// EXPIRED is prepared once more, alone, on the content that is out, and its new
+// write stands at the old one's place in the attempt. The place is what the
+// press's expectation, the row and the landed counts read an act by, so all of
+// them go on as they were. The post or the reply itself is never prepared here.
+//
+// PROOF FIRST. A new write beside a live one is the act twice: a citation's
+// values add up, a tag is paid for twice. So a write is replaced only where
+//   - its own read, made just before, answers EXPIRED. That is final: no
+//     expired write is relayed. A write the server knows no more proves
+//     nothing: a collected one and a redacted one both answer null;
+//   - no other live write of this account is the very same act. A draft can
+//     carry ids another tab has replaced since, and a prepare's answer can be
+//     lost: the live write is then taken up, and nothing is prepared beside it.
+//
+// READ, PREPARE, SAVE, THEN SIGN: this module signs nothing, and an answer
+// other than `afresh` means that its caller must not sign the new writes.
+
+import { failed, type Outcome } from "@/lib/api/outcome";
+import type { StagedWriteView } from "@/lib/api/writes-api";
+import type { SigningAttempt } from "@/lib/compose/same-signing";
+import { batchOf } from "@/lib/compose/seal-fault";
+import { fromBase64 } from "@/lib/crypto/bytes";
+import type { StructuralBody } from "@/lib/crypto/handshake";
+import { decodeProposal } from "@/lib/crypto/wire";
+import { exclusively } from "@/lib/didnt-sign/retry";
+import type { ReferenceDraft } from "@/lib/references/draft";
+import type { TagDraft } from "@/lib/topics/draft";
+
+export type RestAfresh =
+  /** Nothing was replaced: the attempt is asked again as it stands. */
+  | { readonly kind: "asIs" }
+  /** The attempt's writes now, kept: they are what is signed. */
+  | { readonly kind: "afresh"; readonly writes: readonly string[] }
+  /** A prepare was not answered with its write. Nothing is signed; `writes` are the attempt's as kept. */
+  | { readonly kind: "stopped"; readonly writes: readonly string[]; readonly outcome: Outcome<unknown> }
+  /** The new writes could not be kept: nothing is signed. */
+  | { readonly kind: "unsaved" };
+
+type Prepared = Promise<Outcome<readonly StagedWriteView[]>>;
+
+export type RestAfreshDeps = {
+  readonly read: (id: string) => Promise<Outcome<StagedWriteView | null>>;
+  /** The account's staged writes in every state, back to this one at the least. */
+  readonly staged: (backTo: string) => Promise<Outcome<readonly StagedWriteView[]>>;
+  /** Each stages one act on the content that is out. */
+  readonly tag: (target: string, tag: TagDraft) => Prepared;
+  readonly cite: (artifact: string, reference: ReferenceDraft) => Prepared;
+  /** Keeps the attempt's writes where a later press finds them; false where that is not certain. */
+  readonly keep: (writes: readonly string[]) => Promise<boolean>;
+};
+
+/** What the press ordered beside the post or the reply, in relay order. */
+export type RestForm = {
+  readonly tags: readonly TagDraft[];
+  readonly references: readonly ReferenceDraft[];
+};
+
+const TAKEN: ReadonlySet<StagedWriteView["state"]> = new Set(["RELAYING", "LANDED"]);
+
+function bodyOf(write: StagedWriteView): StructuralBody | null {
+  try {
+    return decodeProposal(fromBase64(write.canonicalProposal)).body;
+  } catch {
+    return null;
+  }
+}
+
+/** The one act twice: the same author, carrier, target and values, whatever its sequence value. */
+function sameAct(a: StructuralBody, b: StructuralBody | null): boolean {
+  return (
+    b !== null &&
+    a.family === b.family &&
+    a.author === b.author &&
+    a.middle?.toString() === b.middle?.toString() &&
+    a.target.toString() === b.target.toString() &&
+    a.pD === b.pD &&
+    a.pI === b.pI
+  );
+}
+
+/**
+ * Replaces what of the attempt's rest is proven expired. `mayPrepare` false
+ * takes up a live write of the same act and prepares none.
+ */
+export async function restAfresh(
+  deps: RestAfreshDeps,
+  attempt: SigningAttempt,
+  form: RestForm,
+  mayPrepare = true,
+): Promise<RestAfresh> {
+  const [first] = attempt.writes;
+  if (first === undefined || attempt.writes.length !== 1 + form.tags.length + form.references.length) {
+    return { kind: "asIs" };
+  }
+  // A rest is only a rest while the post or the reply itself is out.
+  const post = await deps.read(first);
+  if (post.kind !== "success" || post.value === null || !TAKEN.has(post.value.state)) return { kind: "asIs" };
+
+  const writes = [...attempt.writes];
+  let staged: Outcome<readonly StagedWriteView[]> | null = null;
+  let stopped: Outcome<unknown> | null = null;
+  for (let place = 1; place < writes.length && stopped === null; place += 1) {
+    const read = await deps.read(writes[place]!);
+    if (read.kind !== "success" || read.value?.state !== "EXPIRED" || read.value.withdrawn === true) continue;
+    const act = bodyOf(read.value);
+    if (act === null) continue;
+    staged ??= await deps.staged(first);
+    if (staged.kind !== "success") break;
+    const live = staged.value.filter(
+      (write) => write.state !== "EXPIRED" && !writes.includes(write.id) && sameAct(act, bodyOf(write)),
+    );
+    const standing = live.find((write) => TAKEN.has(write.state)) ?? live[0];
+    if (standing !== undefined) {
+      writes[place] = standing.id;
+      continue;
+    }
+    if (!mayPrepare) continue;
+    const tag = form.tags[place - 1];
+    const prepared =
+      tag !== undefined
+        ? await deps.tag(attempt.node, tag)
+        : await deps.cite(attempt.node, form.references[place - 1 - form.tags.length]!);
+    if (prepared.kind !== "success") stopped = prepared;
+    else if (prepared.value.length !== 1) stopped = failed(new Error("a prepare of one act staged another count"));
+    else writes[place] = prepared.value[0]!.id;
+  }
+
+  const replaced = batchOf(writes) !== batchOf(attempt.writes);
+  if (replaced && !(await deps.keep(writes))) return { kind: "unsaved" };
+  if (stopped !== null) return { kind: "stopped", writes, outcome: stopped };
+  return replaced ? { kind: "afresh", writes } : { kind: "asIs" };
+}
+
+/** Whether `held` is this very press, whatever acts of its rest were replaced since. */
+export function samePress(held: SigningAttempt | null, attempt: SigningAttempt): held is SigningAttempt {
+  return (
+    held !== null &&
+    held.node === attempt.node &&
+    held.intent === attempt.intent &&
+    held.writes.length === attempt.writes.length &&
+    held.writes[0] === attempt.writes[0]
+  );
+}
+
+/**
+ * `restAfresh` for a post, whose draft another tab can hold too. TWO TABS NEVER
+ * BOTH PREPARE: read, prepare and save run under the lock a row's Retry takes
+ * (`exclusively`), named by the post's node, on the attempt as the draft holds
+ * it now. Without such a lock, or while another tab has it, nothing is replaced.
+ *
+ * A PRESS THAT STANDS AS A ROW IS THE ROW'S (DidntSign.md:17), and its acts
+ * that expired turn into their own cards (:31): nothing is replaced under it,
+ * nor kept where it came up meanwhile.
+ */
+export async function postRestAfresh(
+  deps: RestAfreshDeps & {
+    /** The attempt the post's draft carries. */
+    readonly held: () => Promise<SigningAttempt | null>;
+    /** Whether a row holds this press, in any generation of its rest. */
+    readonly rowStands: () => Promise<boolean>;
+  },
+  attempt: SigningAttempt,
+  form: RestForm,
+): Promise<RestAfresh> {
+  if (typeof navigator === "undefined" || navigator.locks === undefined) return { kind: "asIs" };
+  const underARow = () => deps.rowStands().catch(() => true);
+  let entered = false;
+  try {
+    const answer = await exclusively(attempt.node, async (): Promise<RestAfresh> => {
+      entered = true;
+      if (await underARow()) return { kind: "asIs" };
+      const held = await deps.held().catch(() => null);
+      // With no draft of this press nothing says what became of it elsewhere:
+      // a write that stands is taken up, and none is prepared.
+      const mine = samePress(held, attempt);
+      const from = mine ? held : attempt;
+      const keep = async (writes: readonly string[]) => !(await underARow()) && (await deps.keep(writes));
+      const answered = await restAfresh({ ...deps, keep }, from, form, mine);
+      const moved = batchOf(from.writes) !== batchOf(attempt.writes);
+      return answered.kind === "asIs" && moved ? { kind: "afresh", writes: from.writes } : answered;
+    });
+    return answer ?? { kind: "asIs" };
+  } catch (cause) {
+    // A browser that refuses the lock itself has none.
+    if (!entered) return { kind: "asIs" };
+    throw cause;
+  }
+}

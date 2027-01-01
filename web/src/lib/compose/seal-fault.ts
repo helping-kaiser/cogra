@@ -129,6 +129,18 @@ export const foundExpired = (results: readonly WriteResult[]) => results.length 
  */
 const onlyExpiryLeft = (results: readonly WriteResult[]) => results[0]?.kind === "done" && restOver(results);
 
+/**
+ * What an OPEN seal says where an act of the rest expired beside one still to be
+ * signed (NetworkError.md:89): its line at once, since Retry signs both. Only
+ * over the two lines that say no more than it does: an approval with no word
+ * back, the limit, a notice and a line of its own stand.
+ */
+export function sealFaultOverExpiry(results: readonly WriteResult[], said: SealFault): SealFault {
+  const saysNoMore =
+    (said.kind === "offline" && said.noWordBack !== true) || (said.kind === "notThrough" && said.line === NOT_THROUGH_LINE);
+  return saysNoMore && results[0]?.kind === "done" && results.some(isExpired) ? EXPIRED_FAULT : said;
+}
+
 /** An approval that may have left with no word back (NetworkError.md:13). */
 export const NO_WORD_BACK_FAULT: SealFault = { kind: "offline", noWordBack: true };
 

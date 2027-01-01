@@ -1,4 +1,3 @@
-        byRow,
 "use client";
 
 // The compose wizard: pick → (crop) → details → seal.
@@ -48,13 +47,15 @@ import {
   EXPIRED_FAULT,
   isExpired,
   sealFaultOfPrepare,
+  sealFaultOverExpiry,
   restUnheard,
   type PartLanded,
   type SealFault,
   type WasOut,
 } from "@/lib/compose/seal-fault";
 import { SLOW_NETWORK_MS, useSlowAnswer, useWaitedPast } from "@/lib/ui2/waiting-commit";
-import { fetchReferenceCandidates } from "@/lib/api/references-api";
+import { fetchReferenceCandidates, prepareReference } from "@/lib/api/references-api";
+import { prepareTag } from "@/lib/api/topics-api";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { untypedTargetView } from "@/lib/references/normalize";
 import { newTagDraft } from "@/lib/topics/draft";
@@ -66,6 +67,7 @@ import {
   postRestRow,
   postRestRowOf,
   pressMoment,
+  pressRowOf,
   readPostRest,
   refusalsAfter,
   type RestRefusal,
@@ -96,6 +98,7 @@ import { contentExpectation } from "@/lib/compose/payload-expectation";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askRest } from "@/lib/compose/ask-rest";
+import { postRestAfresh, type RestAfresh } from "@/lib/compose/rest-afresh";
 import { expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   advanceGate,
@@ -126,7 +129,7 @@ import {
   type ComposeDraftStore,
 } from "@/lib/compose/draft-store";
 import { fateOf, sealedDraftStore, type SealedDraftStore } from "@/lib/compose/sealed-draft";
-import { fetchStagedWrite } from "@/lib/api/writes-api";
+import { fetchStagedWrite, fetchViewerStagedWritesBackTo } from "@/lib/api/writes-api";
 import { isDraftEntry, markDraftEntry } from "@/lib/compose/draft-entry";
 import { useStageHistory } from "@/lib/compose/stage-history";
 import { publishedHref, useTakenElsewhere, type TakenElsewhere } from "@/lib/compose/taken-elsewhere";
@@ -761,6 +764,23 @@ export function ComposeWizard({
     const known = outOf(attempt);
     if (known !== null) postOut.current = { ...known, expired: true };
   };
+  /**
+   * The batch whose seal says that its rest expired: the Retry under that line
+   * signs the rest afresh (NetworkError.md:89). A stage back takes the line
+   * away, and this with it.
+   */
+  const restExpired = useRef<string | null>(null);
+  /** The same press with another batch of writes: what was read of it stands. */
+  const replaced = (attempt: SigningAttempt, writes: readonly string[]): SigningAttempt => {
+    const now = { ...attempt, writes };
+    const batch = batchOf(writes);
+    const known = outOf(attempt);
+    if (known !== null) postOut.current = { ...known, batch, reading: { ...known.reading, batch } };
+    if (restExpired.current === batchOf(attempt.writes)) restExpired.current = batch;
+    setPart((shown) => (shown?.batch === batchOf(attempt.writes) ? { ...shown, batch } : shown));
+    setState((current) => (current.attempt?.node === now.node ? { ...current, attempt: now } : current));
+    return now;
+  };
 
   const keep = useCallback(() => {
     if (landed.current || !loaded || offered !== null || !draftIsWorthKeeping(latest.current)) return;
@@ -1109,6 +1129,32 @@ export function ComposeWizard({
   };
 
   /**
+   * The press's writes with what expired of its rest replaced, kept in the
+   * draft; nothing is signed here (`rest-afresh.ts`).
+   */
+  const signableAfresh = async (press: ActPress, attempt: SigningAttempt, unmoved: () => boolean): Promise<RestAfresh> => {
+    if (account === null || signer.signAgain === undefined || outOf(attempt)?.expired !== false) return { kind: "asIs" };
+    return postRestAfresh(
+      {
+        read: (id) => press.run(() => fetchStagedWrite(client, id, account)),
+        staged: (backTo) => press.run(() => fetchViewerStagedWritesBackTo(client, backTo, account)),
+        tag: (target, { name, relevance, confidence }) =>
+          press.run(() => prepareTag(client, { target, name, relevance, confidence })),
+        cite: (artifact, { targetId: target, relevance, support }) =>
+          press.run(() => prepareReference(client, { artifact, target, relevance, support })),
+        // A save for an account that is not the active one writes nothing and
+        // says nothing, so the account is asked again after it.
+        keep: (writes) =>
+          drafts.save({ ...state, attempt: { ...attempt, writes } }, account).then(unmoved, () => false),
+        held: async () => (await drafts.load(account))?.attempt ?? null,
+        rowStands: async () => (await pressRowOf(account, attempt.writes)) !== null,
+      },
+      attempt,
+      state,
+    );
+  };
+
+  /**
    * `unmoved`: the press's account is the active one, and was all along.
    * `begun` is kept on the attempt this press has under way.
    */
@@ -1124,10 +1170,17 @@ export function ComposeWizard({
     // SigningAfterClose.md:27). Two asking at once name the same writes, and
     // the server takes each approval once.
     let byRow = false;
-    if (rest === undefined && state.attempt !== null && account !== null) {
-      const { attempt } = state;
+    let pressed = state.attempt;
+    if (rest === undefined && pressed !== null && account !== null) {
+      const row = rowStands.current === batchOf(pressed.writes) ? null : await postRestRowOf(account, pressed.writes);
+      // Another tab can have signed a part of it afresh before it closed: the
+      // row's writes are the press's then.
+      if (row?.retry.kind === "staged" && batchOf(row.retry.writeIds) !== batchOf(pressed.writes)) {
+        pressed = replaced(pressed, row.retry.writeIds);
+        begun.attempt = pressed;
+      }
+      const attempt = pressed;
       const batch = batchOf(attempt.writes);
-      const row = rowStands.current === batch ? null : await postRestRowOf(account, attempt.writes);
       byRow = rowStands.current === batch || row !== null;
       if (byRow) rowStands.current = batch;
       // A row is written only once its post is out, and it keeps what was read
@@ -1146,7 +1199,7 @@ export function ComposeWizard({
           expired: false,
         };
       }
-      if (byRow && !heldByRow(batch, state)) {
+      if (byRow && !heldByRow(batch, { ...state, attempt })) {
         // Words changed since: that press is the row's, and the page shows it.
         landed.current = true;
         await putAside(state, attempt, press.mine);
@@ -1192,13 +1245,40 @@ export function ComposeWizard({
       if (asked.current?.node !== node) asked.current = { node, expectation: expectedFor(node), pressedAt };
     };
     let draft = state;
-    if (state.attempt !== null) {
-      const attempt = state.attempt;
+    if (pressed !== null) {
+      let attempt = pressed;
       // What the batch was ordered by stands while the form says something else:
       // the row of this press is held to it (`signAgain`).
       if (intent === attempt.intent) noteAsked(attempt.node);
       // An unchanged gesture is signed again in there, so it is asked before.
       if (!unmoved()) return unsigned();
+      // THE REST FOUND EXPIRED IS SIGNED AFRESH BY THE RETRY UNDER ITS LINE
+      // (NetworkError.md:89), and no seal of a row does it: what expired there
+      // turns into its own cards (DidntSign.md:31).
+      if (rest === undefined && !byRow && intent === attempt.intent && restExpired.current === batchOf(attempt.writes)) {
+        const afresh = await signableAfresh(press, attempt, unmoved);
+        if (!unmoved()) return unsigned();
+        if (afresh.kind === "unsaved") {
+          // Nothing is signed that the draft does not name.
+          setBusy(false);
+          setFault(EXPIRED_FAULT);
+          return;
+        }
+        if (afresh.kind !== "asIs" && batchOf(afresh.writes) !== batchOf(attempt.writes)) {
+          attempt = replaced(attempt, afresh.writes);
+          begun.attempt = attempt;
+          if (asked.current !== null) asked.current = { ...asked.current, pressedAt };
+        }
+        if (afresh.kind === "stopped") {
+          const { outcome } = afresh;
+          const said =
+            outcome.kind === "refused" ? sealFaultOfPrepare(outcome.errors, state.references) : sealFaultOfOutcome(outcome);
+          setBusy(false);
+          // The post is out, so nothing is said of what was signed (SealFaultBug.md:61).
+          setFault(said.kind === "bug" ? { kind: "bug", partOut: true } : said);
+          return;
+        }
+      }
       const known = outOf(attempt);
       const answer = await askRest(
         {
@@ -1212,6 +1292,7 @@ export function ComposeWizard({
         intent,
         expectedFor(attempt.node),
         rest === undefined && (byRow || known !== null),
+        byRow,
       );
       if (answer.kind === "unread") {
         setBusy(false);
@@ -1498,7 +1579,10 @@ export function ComposeWizard({
             unheard,
             refusals: refusalsAfter(before?.refusals ?? [], results, state.references).refusals,
           };
-    const said = sealFaultOfPost(results, state.references, reading !== null && unheard);
+    const answered = sealFaultOfPost(results, state.references, reading !== null && unheard);
+    // A seal opened from a row signs nothing afresh, and says what it said.
+    const said = rest === undefined && reading !== null ? sealFaultOverExpiry(results, answered) : answered;
+    restExpired.current = rest === undefined && said === EXPIRED_FAULT ? batchOf(attempt.writes) : null;
     // The post was out, so nothing is said of what was signed (SealFaultBug.md:61, :75).
     setFault(said.kind === "bug" && known !== null ? { kind: "bug", partOut: true } : said);
     if (isExpired(results[0])) noteExpired(attempt);
@@ -1520,6 +1604,7 @@ export function ComposeWizard({
     // commit again until the next press (SealSigning.md).
     setFault(null);
     setPart(null);
+    restExpired.current = null;
     // Leaving keeps the draft — written here rather than left to the coalescing
     // timer, which the navigation would otherwise outrun.
     keep();
@@ -1651,6 +1736,7 @@ export function ComposeWizard({
       return;
     }
     closing.current = true;
+    let held = attempt;
     try {
       const row = await postRestRow({
         state,
@@ -1662,14 +1748,21 @@ export function ComposeWizard({
         refusals: part.refusals,
       });
       if (!own.mine()) throw new Error("the account changed before the row was written");
-      void settleRow(own, account, await addDidntSignRow(account, row));
+      // Another tab's row of this press can hold writes signed afresh there: it
+      // is the one holder, and no second row is written of the old ones.
+      const standing = await postRestRowOf(account, attempt.writes);
+      if (!own.mine()) throw new Error("the account changed before the row was written");
+      if (standing?.retry.kind === "staged" && batchOf(standing.retry.writeIds) !== batchOf(attempt.writes)) {
+        held = replaced(attempt, standing.retry.writeIds);
+        void settleRow(own, account, standing.id);
+      } else void settleRow(own, account, await addDidntSignRow(account, row));
     } catch (cause) {
       closing.current = false;
       reportFault("post: keeping the rest of a press", cause);
       if (own.mine()) leaveFlow();
       return;
     }
-    rowStands.current = batchOf(attempt.writes);
+    rowStands.current = batchOf(held.writes);
     landed.current = true;
     await putAside(state, attempt, own.mine);
     if (own.mine()) startLeaving(() => router.push(exitHref));

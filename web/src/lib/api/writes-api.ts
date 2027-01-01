@@ -242,6 +242,19 @@ export async function withdrawActs(
 /** How many pages the set may take before the read gives up (50 apiece). */
 const VIEWER_WRITES_MAX_PAGES = 20;
 
+/** The viewer's staged writes page by page, newest first, asked as `owner`. */
+const viewerStagedWritesPage = (client: ApolloClient, owner: string | undefined) => (after: string | null) =>
+  viewerField(
+    () =>
+      client.query({
+        query: ViewerStagedWritesPageDocument,
+        variables: { after },
+        fetchPolicy: "network-only",
+        context: askedAs(owner),
+      }),
+    (data) => data.me?.stagedWrites,
+  );
+
 /**
  * The viewer's staged writes in every state, across devices
  * (`User.stagedWrites`), read to its last page. A set longer than the read
@@ -249,20 +262,28 @@ const VIEWER_WRITES_MAX_PAGES = 20;
  * decide it from part of the set. Asked as `owner`, as `fetchStagedWrite` is.
  */
 export async function fetchViewerStagedWrites(client: ApolloClient, owner?: string): Promise<Outcome<StagedWriteView[]>> {
-  const read = await readToEnd(
-    (after) =>
-      viewerField(
-        () =>
-          client.query({
-            query: ViewerStagedWritesPageDocument,
-            variables: { after },
-            fetchPolicy: "network-only",
-            context: askedAs(owner),
-          }),
-        (data) => data.me?.stagedWrites,
-      ),
-    VIEWER_WRITES_MAX_PAGES,
-  );
+  const read = await readToEnd(viewerStagedWritesPage(client, owner), VIEWER_WRITES_MAX_PAGES);
+  if (read.kind !== "success") return read;
+  return success(read.value.map((edge) => toView(edge.node)));
+}
+
+/**
+ * The same set, read no further than the page that holds `id`: every write
+ * staged after that one is newer and stands before it. Without it in the set,
+ * read to the last page.
+ */
+export async function fetchViewerStagedWritesBackTo(
+  client: ApolloClient,
+  id: string,
+  owner?: string,
+): Promise<Outcome<StagedWriteView[]>> {
+  const page = viewerStagedWritesPage(client, owner);
+  const read = await readToEnd(async (after) => {
+    const fetched = await page(after);
+    return fetched.kind === "success" && fetched.value.edges.some((edge) => edge.node.id === id)
+      ? success({ edges: fetched.value.edges, pageInfo: { hasNextPage: false } })
+      : fetched;
+  }, VIEWER_WRITES_MAX_PAGES);
   if (read.kind !== "success") return read;
   return success(read.value.map((edge) => toView(edge.node)));
 }
