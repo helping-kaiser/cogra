@@ -1092,6 +1092,14 @@ export function CommentsSheet({
     onOpenChange(true);
   };
 
+  /** The thread as it stands now, read again: what it held is older than what was written. */
+  const backToReadThread = (unfolding: string | null) => {
+    backToThread({ place: place.current, unfolding });
+    // A thread held for a way back does not hold what was just written.
+    releaseThread(post.id);
+    read(unfolding);
+  };
+
   /**
    * A comment or an edit came back signed.
    *
@@ -1103,11 +1111,8 @@ export function CommentsSheet({
    * the branch that has to be standing when the reader gets there.
    */
   const landed = (unfolding: string | null) => {
-    backToThread({ place: place.current, unfolding });
     setCommentSigned(true);
-    // A thread held for a way back does not hold what was just written.
-    releaseThread(post.id);
-    read(unfolding);
+    backToReadThread(unfolding);
   };
 
   /**
@@ -1885,6 +1890,7 @@ export function CommentsSheet({
           resume={editing.resume === true}
           targetLabel={post.title.value?.trim() || "this post"}
           onLeave={() => backToThread({ place: place.current, unfolding: null })}
+          onLeftPart={() => backToReadThread(editing.parentId)}
           // REMOVED WHILE THE EDIT STOOD OPEN (CommentEdit.md:171): the edit
           // closes onto the post's page, the comment wearing its mark — here,
           // when the thread stands on that page; otherwise the page opens, its

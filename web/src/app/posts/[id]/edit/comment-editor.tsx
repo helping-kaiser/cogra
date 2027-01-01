@@ -342,6 +342,12 @@ type CommentEditorProps = {
   targetLabel: string;
   /** Back to where the edit was opened — the thread, or a card's host — nothing kept. */
   onLeave: () => void;
+  /**
+   * In the place of `onLeave` where a part of the edit landed: what the host
+   * holds of the comment is older than what stands, so it reads it again. An
+   * edit opened over the old copy would sign the old words over the landed ones.
+   */
+  onLeftPart?: () => void;
   /** The signing was taken: the host it was opened from shows the edit settling. */
   onSigned: () => void;
   /**
@@ -462,7 +468,8 @@ function LoadedCommentEditor({
   parentId,
   postId,
   targetLabel,
-  onLeave,
+  onLeave: backOut,
+  onLeftPart = backOut,
   onSigned,
   onRemoved,
   store = identityStore,
@@ -564,6 +571,7 @@ function LoadedCommentEditor({
   // the rest alone; this holds what is still to settle.
   const [part, setPart] = useState<EditPart | null>(() => (resumed?.part as EditPart | null | undefined) ?? null);
   const partLanded = part !== null;
+  const onLeave = partLanded ? onLeftPart : backOut;
   /** The tags the last signing answered as never landed (`commentEdit.tags.refused`). */
   const [refusedTags, setRefusedTags] = useState<readonly string[]>([]);
   const [describing, setDescribing] = useState<string | null>(null);

@@ -48,6 +48,8 @@ export type CommentEditRequest = {
   readonly targetLabel: string;
   /** Back to where the edit was opened, nothing kept. */
   readonly onLeave: () => void;
+  /** In its place where a part of the edit landed: the host reads the comment again. */
+  readonly onLeftPart?: () => void;
   /** The signing was taken. */
   readonly onSigned: () => void;
   /**
@@ -138,6 +140,10 @@ export function CommentEditDoor({
           onLeave={() => {
             close();
             request.onLeave();
+          }}
+          onLeftPart={() => {
+            close();
+            (request.onLeftPart ?? request.onLeave)();
           }}
           onSigned={() => {
             close();

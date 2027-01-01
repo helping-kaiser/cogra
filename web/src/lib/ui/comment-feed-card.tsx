@@ -445,6 +445,10 @@ export function CommentFeedCard({
   // it lives in is the card's `post`.
   const target = comment.target ?? null;
   const editThread = threadPost ?? (target?.__typename === "Post" ? target.id : null);
+  const readAgain = () =>
+    void guard.run(() => fetchComment(client, comment.id), PUBLIC_READ).then((outcome) => {
+      if (outcome.kind === "success" && outcome.value !== null) setReread(outcome.value);
+    });
   const openEditWith = (whole: CommentFieldsFragment) => {
     if (openEditDoor === null || target === null || editThread === null) return;
     openEditDoor({
@@ -454,13 +458,12 @@ export function CommentFeedCard({
       threadFrom: from,
       targetLabel: head?.kind === "post" ? head.title : (head?.label ?? "this post"),
       onLeave: () => {},
+      onLeftPart: readAgain,
       onSigned: () =>
         landSignedEdit({
           settleInPlace: () => {
             onNotify(COMMENT_SETTLING);
-            void guard.run(() => fetchComment(client, comment.id), PUBLIC_READ).then((outcome) => {
-              if (outcome.kind === "success" && outcome.value !== null) setReread(outcome.value);
-            });
+            readAgain();
           },
           openThread: () => {
             if (place !== null) router.push(place);

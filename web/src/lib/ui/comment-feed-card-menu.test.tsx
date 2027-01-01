@@ -398,7 +398,7 @@ describe("Edit on your own comment off the thread", () => {
       reader: "u-ada",
       notify,
       over: { content: moderated("old words") },
-      editor: ({ onLeave, onLeftPart = onLeave }: CommentEditRequest & { readonly onLeftPart?: () => void }) => (
+      editor: ({ onLeftPart }) => (
         <button type="button" data-testid="stub-leave" onClick={onLeftPart}>
           leave
         </button>
