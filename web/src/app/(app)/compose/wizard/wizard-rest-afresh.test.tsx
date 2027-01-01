@@ -17,6 +17,7 @@ import { retryDidntSignRow } from "@/lib/didnt-sign/retry";
 import { addDidntSignRow, listDidntSignRows, removeDidntSignRow, resetDidntSignForTests } from "@/lib/didnt-sign/rows";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { createTokenStore } from "@/lib/session/token-store";
+import type { WriteResult } from "@/lib/signing/write-signer";
 import { newTagDraft } from "@/lib/topics/draft";
 import { fakeIdentityStore } from "@/test/identity";
 import { gqlLink, startMswServer } from "@/test/msw";
@@ -397,7 +398,7 @@ describe("a row of the old writes beside the tab that signed afresh", () => {
   /** The next asking: each citation's approval leaves and gets no word back. */
   const noWord = (signer: ReturnType<typeof mount>["signer"]) =>
     vi.mocked(signer.signAgain!).mockImplementationOnce(async (ids) =>
-      ids.map((id, place) => (place < 2 ? acts.sign(id) : { kind: "failed", id, cause: new TypeError("Failed to fetch") })),
+      ids.map((id, place): WriteResult => (place < 2 ? acts.sign(id) : { kind: "failed", id, cause: new TypeError("Failed to fetch") })),
     );
   /** One row, which names `writes` for its own Retry and for the seal it opens alike. */
   const oneRowOf = async (writes: readonly string[], row: object = {}) => {
