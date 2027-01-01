@@ -224,9 +224,9 @@ async function tagLanded(more: Record<string, (id: string) => WriteResult> = {})
   const edit = open({ "w-edit": expired, ...more });
   await type(NEW_WORDS);
   await addTag("saltmaps");
-  states = { "w-edit": "EXPIRED", "w-tag-saltmaps": "RELAYING" };
+  states = { "w-edit": more["w-edit"] === undefined ? "EXPIRED" : "AWAITING_APPROVAL", "w-tag-saltmaps": "RELAYING" };
   await pressSign();
-  await screen.findByText(NOT_THROUGH);
+  await screen.findByText("Retry");
   return edit;
 }
 
@@ -245,6 +245,7 @@ describe("a comment edit of which a part landed stays open", () => {
 
   it("the_tag_landed_and_the_words_did_not_reads_the_fault_over_retry", async () => {
     const { onSigned } = await tagLanded();
+    expect(screen.getByTestId("comment-edit-failed")).toHaveTextContent(NOT_THROUGH);
     expect(screen.getByTestId("commentEdit.fault.retry")).toBeInTheDocument();
     expect(screen.queryByTestId("commentEdit.sign")).toBeNull();
     expect(refusedLine()).toBeNull();
@@ -467,6 +468,38 @@ describe("a change after a part landed", () => {
     await pressSign();
     await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
     expect(asked.map((one) => one.id)).toEqual(["w-edit", "w-tag-saltmaps", "w-edit-2", "w-tag-saltmaps-2"]);
+  });
+
+  // The rest was taken after all, its answer lost, and the words were changed since.
+  it("the_rest_taken_meanwhile_holds_the_later_words_and_signs_them_over_what_landed", async () => {
+    const edit = await tagLanded({ "w-edit": lost });
+    await type("Third words.");
+    await held();
+    served.tags = ["saltmaps"];
+    states = { "w-edit": "RELAYING", "w-tag-saltmaps": "LANDED" };
+    await free();
+    edit.answers["w-edit-2"] = done;
+    await pressSign();
+    await held();
+    expect(edit.onSigned).not.toHaveBeenCalled();
+    expect(asked).toHaveLength(2);
+    served.words = NEW_WORDS;
+    states["w-edit"] = "LANDED";
+    await free();
+    expect(words()).toHaveValue("Third words.");
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(asked.map((one) => one.id)).toEqual(["w-edit", "w-tag-saltmaps", "w-edit-2"]);
+    expect(edit.handed.at(-1)).toEqual(["w-edit-2"]);
+  });
+
+  it("the_rest_taken_meanwhile_over_an_unchanged_edit_closes_as_signed", async () => {
+    const edit = await tagLanded({ "w-edit": lost });
+    edit.answers["w-edit"] = refused("SIGNATURE_INVALID");
+    states["w-edit"] = "RELAYING";
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(asked).toHaveLength(2);
   });
 
   // A withdrawal is several records that net together: what is left of one is

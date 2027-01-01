@@ -279,6 +279,15 @@ function freshStand(fresh: NonNullable<SettledPart["fresh"]>, edit: Editing): Fr
   };
 }
 
+/** Whether the edit holds no act at all. */
+function stagesNothing(edit: Editing): boolean {
+  return (
+    !edit.recordStaged &&
+    tagChanges(edit.loadedTags, edit.tags).length === 0 &&
+    referenceChanges(edit.loadedReferences, edit.references).length === 0
+  );
+}
+
 /** The gesture an edit is: its record as sent, its tags and its citations, null for a record not staged. */
 function editIntent(commentId: string, edit: Editing): string {
   const { draft, gallery, sensitive, sensitiveReason } = edit;
@@ -1008,7 +1017,6 @@ function LoadedCommentEditor({
    */
   const readTaken = async (
     remembered: SigningAttempt,
-    intent: string,
     fates: readonly WriteFate[],
     spent: boolean,
   ): Promise<void> => {
@@ -1027,13 +1035,13 @@ function LoadedCommentEditor({
     // The FIRST version was approved whole and is landing; an edit keeps no
     // draft (SigningAfterClose.md:57), so the edit finishes as taken. The rest
     // of an edit already landed in part holds what was changed since instead.
-    if (whole && (!partLanded || intent === remembered.intent)) {
+    const batch = pressed.current;
+    if (whole && (!partLanded || stagesNothing((batch?.acts ?? []).reduce<Editing>(landedOn, editing)))) {
       taken();
       return;
     }
     if (!maySign()) return;
     setUnheard(false);
-    const batch = pressed.current;
     takeIn(remembered.writes.filter((_, place) => fates[place] === "taken"), spent);
     const left = remembered.writes.flatMap((id, place): WriteResult[] => {
       const fate = fates[place];
@@ -1081,7 +1089,7 @@ function LoadedCommentEditor({
         // Some of the batch is out; which, a batch of several is asked.
         const fates: readonly WriteFate[] =
           remembered.writes.length === 1 ? ["taken"] : await readFates(fateOf, remembered.writes);
-        await readTaken(remembered, intent, fates, false);
+        await readTaken(remembered, fates, false);
       } else {
         // Never closed as signed before the server says it was taken.
         setUnheard(true);
@@ -1098,7 +1106,7 @@ function LoadedCommentEditor({
     // out: nothing new is prepared before the server says none of it is.
     const fates = await readFates(fateOf, remembered.writes);
     if (fates.some((fate) => fate === "unconfirmed" || fate === "unknown" || fate === "taken")) {
-      await readTaken(remembered, intent, fates, true);
+      await readTaken(remembered, fates, true);
       return false;
     }
     // Nothing of it can land. Where that is because the same comment's edit was
@@ -1582,7 +1590,7 @@ function LoadedCommentEditor({
         return;
       }
       if (fates.includes("taken")) {
-        await readTaken(remembered, editIntent(comment.id, editing), fates, false);
+        await readTaken(remembered, fates, false);
         return;
       }
     }
