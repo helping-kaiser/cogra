@@ -64,6 +64,7 @@ import { useKeyOnDevice } from "@/lib/identity/use-key-on-device";
 import {
   heldByRow,
   postRestHeard,
+  postRestOn,
   postRestRow,
   postRestRowOf,
   pressMoment,
@@ -98,7 +99,7 @@ import { contentExpectation } from "@/lib/compose/payload-expectation";
 import type { Expectation } from "@/lib/signing/intent";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { askRest } from "@/lib/compose/ask-rest";
-import { postRestAfresh, type RestAfresh } from "@/lib/compose/rest-afresh";
+import { newestWrites, postRestAfresh, type RestAfresh } from "@/lib/compose/rest-afresh";
 import { expiredWhole, intentOf, type SigningAttempt } from "@/lib/compose/same-signing";
 import {
   advanceGate,
@@ -770,9 +771,12 @@ export function ComposeWizard({
    * away, and this with it.
    */
   const restExpired = useRef<string | null>(null);
+  /** The writes this composer knows to be replaced: a row or a draft that names one is the older there. */
+  const left = useRef<ReadonlySet<string>>(new Set());
   /** The same press with another batch of writes: what was read of it stands. */
   const replaced = (attempt: SigningAttempt, writes: readonly string[]): SigningAttempt => {
     const now = { ...attempt, writes };
+    left.current = new Set([...left.current, ...attempt.writes.filter((id) => !writes.includes(id))]);
     const batch = batchOf(writes);
     const known = outOf(attempt);
     if (known !== null) postOut.current = { ...known, batch, reading: { ...known.reading, batch } };
@@ -780,6 +784,15 @@ export function ComposeWizard({
     setPart((shown) => (shown?.batch === batchOf(attempt.writes) ? { ...shown, batch } : shown));
     setState((current) => (current.attempt?.node === now.node ? { ...current, attempt: now } : current));
     return now;
+  };
+  /** The same press beside another holder of it on this device, each act by its newer write. */
+  const newest = async (
+    attempt: SigningAttempt,
+    other: readonly string[],
+    stands?: (id: string) => Promise<boolean>,
+  ): Promise<SigningAttempt> => {
+    const writes = await newestWrites(attempt.writes, other, left.current, stands);
+    return batchOf(writes) === batchOf(attempt.writes) ? attempt : replaced(attempt, writes);
   };
 
   const keep = useCallback(() => {
@@ -1172,16 +1185,28 @@ export function ComposeWizard({
     let byRow = false;
     let pressed = state.attempt;
     if (rest === undefined && pressed !== null && account !== null) {
-      const row = rowStands.current === batchOf(pressed.writes) ? null : await postRestRowOf(account, pressed.writes);
-      // Another tab can have signed a part of it afresh before it closed: the
-      // row's writes are the press's then.
+      const stood = rowStands.current === batchOf(pressed.writes);
+      let row = await postRestRowOf(account, pressed.writes);
+      // One of two tabs signed a part of it afresh: each act goes on as its
+      // newer write, which the row names from here on.
       if (row?.retry.kind === "staged" && batchOf(row.retry.writeIds) !== batchOf(pressed.writes)) {
-        pressed = replaced(pressed, row.retry.writeIds);
+        pressed = await newest(pressed, row.retry.writeIds, async (id) => {
+          const read = await press.run(() => fetchStagedWrite(client, id, account));
+          return read.kind === "success" && read.value !== null && read.value.state !== "EXPIRED";
+        });
         begun.attempt = pressed;
+        if (!unmoved()) return unsigned();
+        if (batchOf(pressed.writes) !== batchOf(row.retry.writeIds)) {
+          const patch = postRestOn(row, pressed.writes);
+          if (patch !== null) await updateDidntSignRow(account, row.id, patch);
+          // A row that left meanwhile took nothing, and holds nothing.
+          row = await postRestRowOf(account, pressed.writes);
+          if (!unmoved()) return unsigned();
+        }
       }
       const attempt = pressed;
       const batch = batchOf(attempt.writes);
-      byRow = rowStands.current === batch || row !== null;
+      byRow = stood || row !== null;
       if (byRow) rowStands.current = batch;
       // A row is written only once its post is out, and it keeps what was read
       // of that press: this seal knows no less than it does (SealFaultBug.md:67).
@@ -1492,6 +1517,8 @@ export function ComposeWizard({
       const row = account === null ? null : await postRestRowOf(account, writes);
       if (account === null || row === null) return;
       if (whole) return removeDidntSignRow(account, row.id);
+      // Another tab put newer writes in it meanwhile: this answer is not theirs.
+      if (row.retry.kind === "staged" && batchOf(row.retry.writeIds) !== batchOf(writes)) return;
       const patch = postRestHeard(row, results, unheard);
       if (patch !== null) await updateDidntSignRow(account, row.id, patch);
     });
@@ -1738,8 +1765,14 @@ export function ComposeWizard({
     closing.current = true;
     let held = attempt;
     try {
+      const standing = await postRestRowOf(account, attempt.writes);
+      if (!own.mine()) throw new Error("the account changed before the row was written");
+      const inRow = standing?.retry.kind === "staged" ? standing.retry.writeIds : held.writes;
+      held = await newest(held, inRow);
+      // This tab's own are the old ones: it has nothing to say of the new.
+      const older = batchOf(held.writes) !== batchOf(attempt.writes);
       const row = await postRestRow({
-        state,
+        state: { ...state, attempt: held },
         landed: part.landed,
         expectation: press.expectation,
         pressedAt: press.pressedAt,
@@ -1748,14 +1781,12 @@ export function ComposeWizard({
         refusals: part.refusals,
       });
       if (!own.mine()) throw new Error("the account changed before the row was written");
-      // Another tab's row of this press can hold writes signed afresh there: it
-      // is the one holder, and no second row is written of the old ones.
-      const standing = await postRestRowOf(account, attempt.writes);
-      if (!own.mine()) throw new Error("the account changed before the row was written");
-      if (standing?.retry.kind === "staged" && batchOf(standing.retry.writeIds) !== batchOf(attempt.writes)) {
-        held = replaced(attempt, standing.retry.writeIds);
-        void settleRow(own, account, standing.id);
-      } else void settleRow(own, account, await addDidntSignRow(account, row));
+      // ONE ROW FOR ONE PRESS, on the newest writes: a row that stands takes
+      // them first, and is then the one this one is written in the place of.
+      const patch = standing === null || batchOf(held.writes) === batchOf(inRow) ? null : postRestOn(standing, held.writes);
+      if (standing !== null && patch !== null) await updateDidntSignRow(account, standing.id, patch);
+      const id = standing !== null && older ? standing.id : await addDidntSignRow(account, row);
+      void settleRow(own, account, id);
     } catch (cause) {
       closing.current = false;
       reportFault("post: keeping the rest of a press", cause);

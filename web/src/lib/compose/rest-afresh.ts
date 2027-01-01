@@ -188,6 +188,27 @@ export function samePress(held: SigningAttempt | null, attempt: SigningAttempt):
 }
 
 /**
+ * The writes of a press that two holders on this device name differently, each
+ * act by the newer of its two. `left` are the ones this composer knows to be
+ * replaced. Of two it does not know, `stands` is asked of its own: only an
+ * expired write is ever replaced, and that is final, so one that is not expired
+ * never was. Where nothing says, the other holder's is taken.
+ */
+export async function newestWrites(
+  mine: readonly string[],
+  other: readonly string[],
+  left: ReadonlySet<string>,
+  stands: (id: string) => Promise<boolean> = async () => false,
+): Promise<readonly string[]> {
+  const writes: string[] = [];
+  for (const [place, id] of mine.entries()) {
+    const theirs = other[place] ?? id;
+    writes.push(theirs === id || left.has(theirs) || (await stands(id)) ? id : theirs);
+  }
+  return writes;
+}
+
+/**
  * `restAfresh` for a post, whose draft another tab can hold too. TWO TABS NEVER
  * BOTH PREPARE: read, prepare and save run under the lock a row's Retry takes
  * (`exclusively`), named by the post's node, on the attempt as the draft holds

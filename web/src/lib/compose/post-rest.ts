@@ -290,6 +290,16 @@ function retryKeeping(row: DidntSignRow, refusals: readonly RestRefusal[]): Didn
   return { ...row.retry, payload: { ...row.retry.payload, data } };
 }
 
+/** The row's Retry, and the seal it opens, on `writes`; null for a row that keeps no seal. */
+export function postRestOn(row: DidntSignRow, writes: readonly string[]): Pick<DidntSignPatch, "retry"> | null {
+  const kept = keptOf(row);
+  if (kept === null || row.retry.kind !== "staged" || row.retry.payload === undefined) return null;
+  const { attempt } = kept.state;
+  const state = { ...kept.state, attempt: attempt === null ? null : { ...attempt, writes } };
+  const data = { ...kept, state } as unknown as CustodyValue;
+  return { retry: { ...row.retry, writeIds: writes, payload: { ...row.retry.payload, data } } };
+}
+
 /** With no refusal left to open, a row that sent the reader to its seal has its Retry again. */
 const unlessRefused = (row: DidntSignRow, refusals: readonly RestRefusal[]): Pick<DidntSignPatch, "state"> =>
   row.state === "citationRefused" && refusals.length === 0 ? { state: "failed" } : {};

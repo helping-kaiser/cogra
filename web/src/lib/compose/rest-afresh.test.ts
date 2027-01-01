@@ -8,7 +8,7 @@ import { failed, refused, success } from "@/lib/api/outcome";
 import { newReferenceDraft } from "@/lib/references/draft";
 import { newTagDraft } from "@/lib/topics/draft";
 import { StagedActs, webLocks } from "@/test/staged-acts";
-import { postRestAfresh, restAfresh, type RestAfreshDeps, type RestForm } from "./rest-afresh";
+import { newestWrites, postRestAfresh, restAfresh, type RestAfreshDeps, type RestForm } from "./rest-afresh";
 import type { SigningAttempt } from "./same-signing";
 
 const FORM: RestForm = {
@@ -337,5 +337,24 @@ describe("a post's rest, whose draft another tab can hold", () => {
     };
     expect(await press(ATTEMPT, { tag })).toEqual({ kind: "unsaved" });
     expect(kept.draft).toBe(ATTEMPT);
+  });
+});
+
+describe("two holders of one press that name its writes differently", () => {
+  it("each act goes on as its newer write, and only what is not known is asked", async () => {
+    const stands = vi.fn(async (id: string) => id === "live");
+    expect(
+      await newestWrites(
+        ["w-post", "new", "old", "live", "same"],
+        ["w-post", "left", "other-new", "other", "same"],
+        new Set(["left"]),
+        stands,
+      ),
+    ).toEqual(["w-post", "new", "other-new", "live", "same"]);
+    expect(stands.mock.calls).toEqual([["old"], ["live"]]);
+  });
+
+  it("with nobody to ask, the other holder's stands for what is not known", async () => {
+    expect(await newestWrites(["w-post", "a"], ["w-post", "b"], new Set())).toEqual(["w-post", "b"]);
   });
 });
