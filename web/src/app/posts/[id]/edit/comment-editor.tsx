@@ -1821,14 +1821,14 @@ function LoadedCommentEditor({
       hold.release();
     }
   });
-  /** The edit as it stands on the comment read again; false while a press has it, or more is still to settle. */
+  /** The edit as it stands on the comment read again; false while a press has it. */
   const standOn = useEffectEvent((read: HeldReading): boolean => {
     if (part === null || signing || asking) return false;
     if (read.kind === "taken") {
+      // The part this makes starts the hold's reads afresh: one more by this
+      // part would call it settled without what just joined it.
       takeIn(read.out, false);
-      // All of it out, a lock that stood has nothing left to ask about.
-      if (attempt.current === null) setUnheard(false);
-      return false;
+      return true;
     }
     const { over, fresh } = read;
     const isOver = (act: BatchAct) => act.writes.some((id) => over.has(id));
@@ -1860,7 +1860,7 @@ function LoadedCommentEditor({
       cancelled = true;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [partHeld, settlingPollMs]);
+  }, [partHeld, part, settlingPollMs]);
 
   // THE EDIT KEEPS NO DRAFT, so the way out reads the acts batch — the same
   // count the sign guard reads: an empty batch leaves at once, and a batch

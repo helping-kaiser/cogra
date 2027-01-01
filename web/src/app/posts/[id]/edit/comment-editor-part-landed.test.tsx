@@ -507,8 +507,10 @@ describe("a change after a part landed", () => {
     await type("Third words.");
     await held();
     served.tags = ["saltmaps"];
-    states = { "w-edit": "RELAYING", "w-tag-saltmaps": "LANDED" };
+    states["w-tag-saltmaps"] = "LANDED";
     await free();
+    // Taken once the hold is gone, so the press is the first to hear of it.
+    states["w-edit"] = "RELAYING";
     edit.answers["w-edit-2"] = done;
     await pressSign();
     await held();
