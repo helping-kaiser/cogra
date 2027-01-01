@@ -618,6 +618,25 @@ describe("a change after a part landed", () => {
     expect(edit.handed.at(-1)).toEqual(["w-tag-tidepools"]);
   });
 
+  // The hold reads on while nothing is drawn (the `act` keeps every render back
+  // over several reads): a read by the part as it was, before the rest joined
+  // it, finds all of that landed and may not call the edit settled.
+  it("a_read_begun_before_the_grown_part_was_drawn_never_calls_it_settled", async () => {
+    await tagLanded({ "w-edit": lost });
+    await type("Third words.");
+    await held();
+    served.tags = ["saltmaps"];
+    states = { "w-edit": "RELAYING", "w-tag-saltmaps": "LANDED" };
+    await pause();
+    expect(screen.getByTestId("commentEdit.settling.line")).toBeInTheDocument();
+    expect(commit()).toBeDisabled();
+    served.words = NEW_WORDS;
+    states["w-edit"] = "LANDED";
+    await free();
+    expect(words()).toHaveValue("Third words.");
+    expect(count()).toHaveTextContent("You're signing 1 thing");
+  });
+
   it("the_remainder_of_a_withdrawal_served_as_pending_is_never_lost", async () => {
     served.cited = [claim("u-ada", 1.5, 2)];
     writesOf = (id) => (id === "w-uncite-u-ada" ? ["w-un-1", "w-un-2"] : [id]);
