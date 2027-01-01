@@ -15,6 +15,7 @@
 //   - no other live write of this account is the very same act. A draft can
 //     carry ids another tab has replaced since, and a prepare's answer can be
 //     lost: the live write is then taken up, and nothing is prepared beside it.
+//     Of several, `twinOf` says which, or that none may be.
 //
 // READ, PREPARE, SAVE, THEN SIGN: this module signs nothing, and an answer
 // other than `afresh` means that its caller must not sign the new writes.
@@ -61,6 +62,20 @@ export type RestForm = {
 
 const TAKEN: ReadonlySet<StagedWriteView["state"]> = new Set(["RELAYING", "LANDED"]);
 
+/**
+ * The states of a write this device has begun to sign, the furthest along
+ * first. Every other live one, AWAITING_PRE_SIGN and CARRIED, is untouched:
+ * nothing of it was signed (`StagedWriteState`).
+ */
+const BEGUN: readonly StagedWriteView["state"][] = [
+  "LANDED",
+  "RELAYING",
+  // Its approval left and may still land: another one signed is the act twice.
+  "APPROVAL_UNCONFIRMED",
+  "AWAITING_APPROVAL",
+  "SEALING",
+];
+
 function bodyOf(write: StagedWriteView): StructuralBody | null {
   try {
     return decodeProposal(fromBase64(write.canonicalProposal)).body;
@@ -80,6 +95,20 @@ function sameAct(a: StructuralBody, b: StructuralBody | null): boolean {
     a.pD === b.pD &&
     a.pI === b.pI
   );
+}
+
+/**
+ * Which of an act's live writes stands for it: the begun one furthest along,
+ * else the only one; null for none. With two or more untouched ones it is
+ * `unclear`: the lock covers read, prepare and save, not the signing, so another
+ * tab can have saved one of them and be about to sign it.
+ */
+function twinOf(live: readonly StagedWriteView[]): StagedWriteView | "unclear" | null {
+  for (const state of BEGUN) {
+    const begun = live.find((write) => write.state === state);
+    if (begun !== undefined) return begun;
+  }
+  return live.length > 1 ? "unclear" : (live[0] ?? null);
 }
 
 /**
@@ -108,24 +137,28 @@ export async function restAfresh(
   if (!TAKEN.has(reads[0]!.state)) return { kind: "asIs" };
 
   const writes = [...attempt.writes];
+  const unwritten: number[] = [];
   let staged: Outcome<readonly StagedWriteView[]> | null = null;
-  let stopped: Outcome<unknown> | null = null;
-  for (let place = 1; place < writes.length && stopped === null; place += 1) {
+  // Every act is looked up before any is prepared: one unclear act and nothing
+  // of the press is replaced.
+  for (let place = 1; place < writes.length; place += 1) {
     const read = reads[place]!;
     if (read.state !== "EXPIRED" || read.withdrawn === true) continue;
     const act = bodyOf(read);
     if (act === null) continue;
     staged ??= await deps.staged(first);
-    if (staged.kind !== "success") break;
+    if (staged.kind !== "success") return { kind: "asIs" };
     const live = staged.value.filter(
       (write) => write.state !== "EXPIRED" && !writes.includes(write.id) && sameAct(act, bodyOf(write)),
     );
-    const standing = live.find((write) => TAKEN.has(write.state)) ?? live[0];
-    if (standing !== undefined) {
-      writes[place] = standing.id;
-      continue;
-    }
-    if (!mayPrepare) continue;
+    const twin = twinOf(live);
+    if (twin === "unclear") return { kind: "asIs" };
+    if (twin !== null) writes[place] = twin.id;
+    else if (mayPrepare) unwritten.push(place);
+  }
+
+  let stopped: Outcome<unknown> | null = null;
+  for (const place of unwritten) {
     const tag = form.tags[place - 1];
     const prepared =
       tag !== undefined
@@ -134,6 +167,7 @@ export async function restAfresh(
     if (prepared.kind !== "success") stopped = prepared;
     else if (prepared.value.length !== 1) stopped = failed(new Error("a prepare of one act staged another count"));
     else writes[place] = prepared.value[0]!.id;
+    if (stopped !== null) break;
   }
 
   const replaced = batchOf(writes) !== batchOf(attempt.writes);
