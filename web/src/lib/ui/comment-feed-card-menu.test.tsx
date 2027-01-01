@@ -385,6 +385,33 @@ describe("Edit on your own comment off the thread", () => {
     expect(routerPush).not.toHaveBeenCalled();
   });
 
+  // A part of the edit landed: the card reads its comment again and says
+  // nothing, so the next Edit opens on the comment as it landed.
+  it("leaving_an_edit_of_which_a_part_landed_reads_the_comment_again", async () => {
+    server.use(
+      gqlLink.query("CommentCard", () =>
+        HttpResponse.json({ data: { comment: profileComment("c1", { content: moderated("better words") }) } }),
+      ),
+    );
+    const notify = vi.fn();
+    mount({
+      reader: "u-ada",
+      notify,
+      over: { content: moderated("old words") },
+      editor: ({ onLeave, onLeftPart = onLeave }: CommentEditRequest & { readonly onLeftPart?: () => void }) => (
+        <button type="button" data-testid="stub-leave" onClick={onLeftPart}>
+          leave
+        </button>
+      ),
+    });
+    fireEvent.click(within(await openMenu()).getByTestId("history.menuSheet.edit"));
+    fireEvent.click(await screen.findByTestId("stub-leave"));
+    expect(screen.queryByTestId("stub-leave")).toBeNull();
+    const card = screen.getByTestId(byNode("history.commentCard", "c1"));
+    await waitFor(() => expect(card).toHaveTextContent("better words"));
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   // CommentEdit.md:171 — the comment removed while the edit stood open: off the
   // thread, the edit leaves and the post's page opens, its read carrying the mark.
   it("an_edit_of_a_comment_removed_meanwhile_closes_onto_the_posts_page", async () => {

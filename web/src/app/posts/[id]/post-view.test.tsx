@@ -2888,6 +2888,62 @@ describe("PostView", () => {
     });
   });
 
+  // Landed words stand on the comment the edit was opened from, so the thread
+  // reads again: an edit opened over the old copy would sign the old words back.
+  it("leaving_an_edit_of_which_a_part_landed_reads_the_thread_again", async () => {
+    let standing = "old words";
+    let reads = 0;
+    const prepared = (id: string) => [
+      { __typename: "PreparedWrite", id, family: "REVIEW", canonicalProposal: "cHJvcG9zYWw=", gcAfterEpochs: 8 },
+    ];
+    server.use(
+      ...threadFrom(() => {
+        reads += 1;
+        return detail("author-1", [{ id: "c1", body: standing, authorId: "acct-1" }]);
+      }),
+      gqlLink.mutation("PrepareCommentEdit", () =>
+        HttpResponse.json({
+          data: { prepareCommentEdit: { __typename: "PrepareContentPayload", node: "c1", writes: prepared("w1"), userErrors: [] } },
+        }),
+      ),
+      gqlLink.mutation("PrepareTag", () =>
+        HttpResponse.json({
+          data: { prepareTag: { __typename: "PreparePayload", writes: prepared("w2"), userErrors: [] } },
+        }),
+      ),
+    );
+    const signer = fakeWriteSigner({
+      sign: async () => [
+        { kind: "done", id: "w1", state: "RELAYING" },
+        {
+          kind: "refused",
+          id: "w2",
+          errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }],
+        },
+      ],
+    });
+    renderWithProviders(<PostView postId="p1" store={fakeIdentityStore({ keyOnDevice: true })} />, {
+      store: storeFor("acct-1"),
+      writeSigner: signer,
+    });
+    await openComments();
+    await editFromMenu("c1");
+    fireEvent.change(screen.getByTestId("commentEdit.words.input"), { target: { value: "better words" } });
+    await addTagThroughPicker("saltmaps");
+    await signCommentEdit();
+    await screen.findByTestId("commentEdit.tags.refused");
+    standing = "better words";
+    const before = reads;
+    fireEvent.click(screen.getByTestId("commentEdit.header.leave"));
+    fireEvent.click(screen.getByTestId("comment-edit-discard-confirm-discard"));
+    await waitFor(() => expect(screen.getByText("better words")).toBeInTheDocument());
+    expect(reads).toBeGreaterThan(before);
+    // Nothing was signed to the end, so nothing says so.
+    expect(screen.queryByTestId("postDetail.snackbar")).not.toBeInTheDocument();
+    await editFromMenu("c1");
+    expect(screen.getByTestId("commentEdit.words.input")).toHaveValue("better words");
+  });
+
   // Q49: the thread read carries no replies at all. A branch is a count, and
   // the nodes arrive only for the reader who unfolds one.
   it("collapses a branch behind its count and unfolds it on request", async () => {

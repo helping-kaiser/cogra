@@ -6,11 +6,12 @@
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StagedWriteState } from "@/__generated__/graphql";
 import type { CommentView } from "@/lib/api/content-api";
 import type { UserError } from "@/lib/api/outcome";
+import { forgetHeldEdits } from "@/lib/compose/edit-restore-hold";
 import { createTokenStore } from "@/lib/session/token-store";
 import type { WriteResult } from "@/lib/signing/write-signer";
 import { byNode } from "@/test/data-node";
@@ -22,6 +23,7 @@ import { citable, stagedEdit, viewerStagedWrites } from "@/test/staged-edits";
 import { CommentEditor } from "./comment-editor";
 
 const SETTLING = "Your last change is still settling.";
+const NO_WORD_BACK = "Can't reach the server — this may or may not have gone through.";
 const NOT_THROUGH = "That didn't go through. Try again.";
 const OLD_WORDS = "The headland.";
 const NEW_WORDS = "The far headland.";
@@ -46,8 +48,19 @@ const claim = (id: string, raw = 0.1, withdrawalCost = 1) => ({
   target: { __typename: "User", id, handle: id, displayName: { __typename: "ModeratedText", value: id } },
 });
 
-/** The comment as the server holds it now; a test moves it as acts land. */
-type Served = { words: string; tags: string[]; cited: ReturnType<typeof claim>[] };
+/**
+ * The comment as the server holds it now; a test moves it as acts land.
+ * `pending` is what its author is served on top while an act is signed and not
+ * landed, approved or not (postgres-store `topics_of`, `references_of`): the
+ * tags beside the landed ones, the citations as they then sum, and the words of
+ * an unlanded edit, which are served whatever was asked for.
+ */
+type Served = {
+  words: string;
+  tags: string[];
+  cited: ReturnType<typeof claim>[];
+  pending?: { words?: string; tags?: string[]; cited?: ReturnType<typeof claim>[] };
+};
 let served: Served;
 /** What the server says of each staged write; one not named is not answered for. */
 let states: Record<string, StagedWriteState>;
@@ -56,24 +69,24 @@ let asked: { op: "edit" | "tag" | "cite" | "uncite"; id: string; input: Record<s
 /** What the server answers each prepare's write ids with; one id each, unless a test says more. */
 let writesOf: (id: string) => string[];
 
-function card(now: Served): CommentView {
+function card(now: Served, includePending = true): CommentView {
   return {
     __typename: "Comment",
     id: "c1",
-    content: { __typename: "ModeratedText", value: now.words, status: "NORMAL" },
+    content: { __typename: "ModeratedText", value: now.pending?.words ?? now.words, status: "NORMAL" },
     attachments: [],
     attachmentsStatus: "NORMAL",
     author: { __typename: "User", id: "acct-1", handle: "ada", displayName: null, avatar: null },
     createdAt: "2026-12-01T10:00:00Z",
     updatedAt: null,
-    landing: { __typename: "Landing", state: "LANDED" },
+    landing: { __typename: "Landing", state: now.pending?.words === undefined ? "LANDED" : "PENDING" },
     moderationStatus: "NORMAL",
     sensitiveSelfMark: false,
     sensitiveReason: null,
     removal: null,
     genesisRecordId: "r1",
     license: { __typename: "License", attribution: 0, provenance: 0 },
-    topics: now.tags.map(topic),
+    topics: [...now.tags, ...(includePending ? (now.pending?.tags ?? []) : [])].map(topic),
     referenceCount: now.cited.length,
     viewerBookmarkedAt: null,
   } as unknown as CommentView;
@@ -111,10 +124,13 @@ startMswServer(
       data: { comment: { __typename: "Comment", id: "c1", sensitiveSelfMark: false, sensitiveReason: null } },
     }),
   ),
-  gqlLink.query("CommentCard", () => HttpResponse.json({ data: { comment: card(served) } })),
-  gqlLink.query("CommentReferences", () =>
-    HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1", references: served.cited } } }),
+  gqlLink.query("CommentCard", ({ variables }) =>
+    HttpResponse.json({ data: { comment: card(served, variables.includePending !== false) } }),
   ),
+  gqlLink.query("CommentReferences", ({ variables }) => {
+    const references = variables.includePending === false ? served.cited : (served.pending?.cited ?? served.cited);
+    return HttpResponse.json({ data: { comment: { __typename: "Comment", id: "c1", references } } });
+  }),
   gqlLink.query("StagedWrite", ({ variables }) => {
     const id = variables.id as string;
     const state = states[id];
@@ -142,10 +158,13 @@ const expired = refused("STAGED_WRITE_EXPIRED");
 const lost = (id: string): WriteResult => ({ kind: "failed", id, cause: new Error("offline") });
 
 /** The edit over the comment as served, signed as `answers` says, `done` where it says nothing. */
-function open(answers: Record<string, (id: string) => WriteResult> = {}) {
+function open(
+  answers: Record<string, (id: string) => WriteResult> = {},
+  back?: { readonly identity: ReturnType<typeof fakeIdentityStore> },
+) {
   const store = createTokenStore();
   store.save({ accessToken: "access-1", refreshToken: "refresh-1", accountId: "acct-1" });
-  const identity = fakeIdentityStore({ keyOnDevice: true });
+  const identity = back?.identity ?? fakeIdentityStore({ keyOnDevice: true });
   /** The ids each signing was handed, first signings and re-asks alike. */
   const handed: string[][] = [];
   const answer = (id: string) => (answers[id] ?? done)(id);
@@ -170,6 +189,7 @@ function open(answers: Record<string, (id: string) => WriteResult> = {}) {
       onSigned={onSigned}
       onRemoved={vi.fn()}
       settlingPollMs={20}
+      resume={back !== undefined}
     />,
     { store, writeSigner: fakeWriteSigner({ sign, signAgain }) },
   );
@@ -341,6 +361,17 @@ describe("a comment edit of which a part landed stays open", () => {
 });
 
 describe("an unchanged press after a part landed", () => {
+  it("what_the_signer_never_heard_was_taken_is_kept_no_longer_to_sign", async () => {
+    const edit = open({ "w-edit": lost, "w-tag-saltmaps": expired });
+    await edit.identity.saveHandshake("w-edit", null as never);
+    await type(NEW_WORDS);
+    await addTag("saltmaps");
+    states = { "w-edit": "RELAYING", "w-tag-saltmaps": "EXPIRED" };
+    await pressSign();
+    await screen.findByTestId("commentEdit.tags.refused");
+    await waitFor(async () => expect(await edit.identity.handshakeIds()).toEqual([]));
+  });
+
   it("asks_only_the_rest_again_and_prepares_nothing", async () => {
     const edit = open({ "w-tag-saltmaps": lost });
     await type(NEW_WORDS);
@@ -502,6 +533,164 @@ describe("a change after a part landed", () => {
     expect(asked).toHaveLength(2);
   });
 
+  // THE REST SERVED AS PENDING: signed on this device and never approved, it is
+  // no part of what landed, so it stays the reader's change.
+  it("a_tag_of_the_rest_served_as_pending_is_still_counted_and_signed", async () => {
+    const edit = await wordsLanded({ "w-tag-saltmaps": refused("SIGNATURE_INVALID") });
+    await addTag("tidepools");
+    await held();
+    served = { words: NEW_WORDS, tags: [], cited: [], pending: { tags: ["saltmaps"] } };
+    states = { "w-edit": "LANDED", "w-tag-saltmaps": "AWAITING_APPROVAL" };
+    await free();
+    expect(count()).toHaveTextContent("You're signing 2 things");
+    expect(refusedLine()).toHaveTextContent("This tag didn't land.");
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(edit.handed.at(-1)).toEqual(["w-tag-saltmaps-2", "w-tag-tidepools"]);
+  });
+
+  /** The words landed and the citation beside them is signed, never approved, and served as pending. */
+  async function citationOut() {
+    const edit = open({ "w-cite-p-cited": lost });
+    await type(NEW_WORDS);
+    await cite();
+    states = { "w-edit": "RELAYING", "w-cite-p-cited": "AWAITING_APPROVAL" };
+    await pressSign();
+    await screen.findByText("Retry");
+    served.pending = { cited: [claim("p-cited")] };
+    return edit;
+  }
+  const wordsSettle = (cited: StagedWriteState) => {
+    served.words = NEW_WORDS;
+    states = { "w-edit": "LANDED", "w-cite-p-cited": cited };
+  };
+  const citesAsked = () =>
+    asked.filter((one) => one.op === "cite").map((one) => [one.input.relevance, one.input.support]);
+
+  it("a_citation_of_the_rest_served_as_pending_is_still_counted_and_signed", async () => {
+    const edit = await citationOut();
+    await addTag("tidepools");
+    await held();
+    wordsSettle("AWAITING_APPROVAL");
+    await free();
+    expect(count()).toHaveTextContent("You're signing 2 things");
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(edit.handed.at(-1)).toEqual(["w-tag-tidepools", "w-cite-p-cited-2"]);
+  });
+
+  it("a_citation_of_the_rest_set_again_is_signed_at_the_pair_chosen", async () => {
+    const edit = await citationOut();
+    fireEvent.click(screen.getByTestId("comment-edit-reference-0-select"));
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-exact-route"));
+    for (const track of ["directed", "interest"]) {
+      fireEvent.change(screen.getByTestId(`comment-edit-reference-pair-tracks-${track}`), { target: { value: "0.3" } });
+    }
+    fireEvent.click(screen.getByTestId("comment-edit-reference-pair-done"));
+    await held();
+    wordsSettle("AWAITING_APPROVAL");
+    await free();
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(citesAsked()).toEqual([
+      [0.1, 0.1],
+      [0.3, 0.3],
+    ]);
+  });
+
+  it("a_citation_of_the_rest_taken_while_the_edit_holds_is_put_on_once", async () => {
+    const edit = await citationOut();
+    await addTag("tidepools");
+    await held();
+    // Approved after all, from another tab: its landing is waited for as well.
+    wordsSettle("RELAYING");
+    await pause();
+    await held();
+    served = { words: NEW_WORDS, tags: [], cited: [claim("p-cited")] };
+    states["w-cite-p-cited"] = "LANDED";
+    await free();
+    expect(count()).toHaveTextContent("You're signing 1 thing");
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(citesAsked()).toEqual([[0.1, 0.1]]);
+    expect(edit.handed.at(-1)).toEqual(["w-tag-tidepools"]);
+  });
+
+  it("the_remainder_of_a_withdrawal_served_as_pending_is_never_lost", async () => {
+    served.cited = [claim("u-ada", 1.5, 2)];
+    writesOf = (id) => (id === "w-uncite-u-ada" ? ["w-un-1", "w-un-2"] : [id]);
+    open({ "w-un-2": lost });
+    fireEvent.click(await screen.findByTestId(byNode("commentEdit.references.stagedReference.remove", "1")));
+    states = { "w-un-1": "RELAYING", "w-un-2": "AWAITING_APPROVAL" };
+    await pressSign();
+    await held();
+    served = { words: OLD_WORDS, tags: [], cited: [claim("u-ada", 0.5, 1)], pending: { cited: [] } };
+    states["w-un-1"] = "LANDED";
+    await free();
+    expect(count()).toHaveTextContent("You're signing 1 thing");
+  });
+
+  // The words of an edit not landed are served whatever was asked for, so they
+  // are never what the edit stands on.
+  it("the_readers_words_served_back_as_pending_are_never_dropped_later", async () => {
+    await tagLanded({ "w-edit": refused("SIGNATURE_INVALID"), "w-edit-2": expired });
+    await addTag("tidepools");
+    await held();
+    served = { words: OLD_WORDS, tags: ["saltmaps"], cited: [], pending: { words: NEW_WORDS } };
+    states["w-tag-saltmaps"] = "LANDED";
+    await free();
+    expect(count()).toHaveTextContent("You're signing 2 things");
+    states = { "w-edit": "AWAITING_APPROVAL", "w-edit-2": "EXPIRED", "w-tag-tidepools": "RELAYING" };
+    await pressSign();
+    await screen.findByText(NOT_THROUGH);
+    await addTag("kelp");
+    await held();
+    served = { words: OLD_WORDS, tags: ["saltmaps", "tidepools"], cited: [] };
+    states["w-tag-tidepools"] = "LANDED";
+    await free();
+    expect(words()).toHaveValue(NEW_WORDS);
+    expect(count()).toHaveTextContent("You're signing 2 things");
+  });
+
+  it("words_typed_back_to_what_landed_are_not_signed_again", async () => {
+    const edit = await wordsLanded();
+    await type("Third words.");
+    await type(NEW_WORDS);
+    await addTag("tidepools");
+    await held();
+    served.words = NEW_WORDS;
+    states["w-edit"] = "LANDED";
+    await free();
+    expect(count()).toHaveTextContent("You're signing 2 things");
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(asked.filter((one) => one.op === "edit")).toHaveLength(1);
+  });
+
+  it("no_word_back_over_a_changed_rest_found_taken_stays_open_over_the_change", async () => {
+    const edit = await tagLanded({ "w-edit": lost });
+    await type("Third words.");
+    await held();
+    served.tags = ["saltmaps"];
+    states["w-tag-saltmaps"] = "LANDED";
+    await free();
+    states["w-edit"] = "APPROVAL_UNCONFIRMED";
+    await pressSign();
+    await screen.findByText(NO_WORD_BACK);
+    states["w-edit"] = "RELAYING";
+    edit.answers["w-edit"] = done;
+    fireEvent.click(screen.getByText("Retry"));
+    await held();
+    expect(edit.onSigned).not.toHaveBeenCalled();
+    expect(words()).toHaveValue("Third words.");
+    served.words = NEW_WORDS;
+    states["w-edit"] = "LANDED";
+    await free();
+    await pressSign();
+    await waitFor(() => expect(edit.onSigned).toHaveBeenCalledTimes(1));
+    expect(asked.filter((one) => one.op === "edit").map((one) => one.input.content)).toEqual([NEW_WORDS, "Third words."]);
+  });
+
   // A withdrawal is several records that net together: what is left of one is
   // reckoned anew from the citation as it stands, never signed as it was.
   it("a_withdrawal_landed_in_part_holds_at_once_and_is_reckoned_anew", async () => {
@@ -530,6 +719,61 @@ describe("a change after a part landed", () => {
     delete states["w-edit"];
     await pause();
     await held();
+  });
+});
+
+// CommentEdit.md, its last line: the edit comes back from the key's restore as
+// it was, and so does what it knows of the signing it had out.
+describe("an edit back from the key's restore knows the signing it had out", () => {
+  afterEach(() => forgetHeldEdits());
+
+  /** The key is gone at the next press, and the reader goes to restore it. */
+  async function restoreTrip(edit: ReturnType<typeof open>, answers: Parameters<typeof open>[0]) {
+    const { identity } = edit;
+    const read = identity.actorKey;
+    identity.actorKey = () => Promise.resolve(null);
+    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(await screen.findByTestId("comment-edit-restore"));
+    edit.unmount();
+    identity.actorKey = read;
+    const back = open(answers, { identity });
+    await screen.findByTestId("commentEdit.words.input");
+    return back;
+  }
+
+  it("no_word_back_still_stands_and_retry_asks_the_same_signing", async () => {
+    const edit = open({ "w-edit": refused("APPROVAL_OUTCOME_UNKNOWN") });
+    await type(NEW_WORDS);
+    states = { "w-edit": "APPROVAL_UNCONFIRMED" };
+    await pressSign();
+    await screen.findByText(NO_WORD_BACK);
+    const back = await restoreTrip(edit, {});
+    expect(screen.getByText(NO_WORD_BACK)).toBeInTheDocument();
+    states = { "w-edit": "RELAYING" };
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(back.onSigned).toHaveBeenCalledTimes(1));
+    expect(back.handed).toEqual([["w-edit"]]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("a_rest_signed_meanwhile_is_read_first_and_never_signed_beside", async () => {
+    const edit = await tagLanded({ "w-edit": lost });
+    const back = await restoreTrip(edit, {});
+    states["w-edit"] = "RELAYING";
+    await pressSign();
+    await waitFor(() => expect(back.onSigned).toHaveBeenCalledTimes(1));
+    expect(back.handed).toEqual([]);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("discard_lets_the_old_signing_go", async () => {
+    const edit = await tagLanded({ "w-edit": lost });
+    await edit.identity.saveHandshake("w-edit", null as never);
+    const back = await restoreTrip(edit, {});
+    fireEvent.click(screen.getByTestId("commentEdit.header.leave"));
+    fireEvent.click(screen.getByTestId("comment-edit-discard-confirm-discard"));
+    await waitFor(() => expect(back.onLeave).toHaveBeenCalledTimes(1));
+    expect(await back.identity.handshakeIds()).toEqual([]);
   });
 });
 
