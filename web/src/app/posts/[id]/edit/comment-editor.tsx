@@ -1032,6 +1032,24 @@ function LoadedCommentEditor({
   };
 
   /**
+   * Every write of the batch is out. The FIRST version was approved whole and is
+   * landing; an edit keeps no draft (SigningAfterClose.md:57), so the edit
+   * finishes as taken. The rest of an edit already landed in part closes it only
+   * where nothing was changed since: a change stays, and holds for what landed.
+   */
+  const takenWhole = () => {
+    const stood = (pressed.current?.acts ?? []).reduce<Editing>(landedOn, editing);
+    if (!partLanded || stagesNothing(stood)) {
+      taken();
+      return;
+    }
+    if (!maySign()) return;
+    setUnheard(false);
+    takeIn(attempt.current?.writes ?? [], false);
+    end();
+  };
+
+  /**
    * The server took some of a batch this edit asked about (`fates`, in its
    * order): all of it ends the edit as signed, a part of it stays open over the
    * rest (CommentEdit.md:227).
@@ -1052,17 +1070,13 @@ function LoadedCommentEditor({
       end();
       return;
     }
-    const whole = fates.every((fate) => fate === "taken");
-    // The FIRST version was approved whole and is landing; an edit keeps no
-    // draft (SigningAfterClose.md:57), so the edit finishes as taken. The rest
-    // of an edit already landed in part holds what was changed since instead.
-    const batch = pressed.current;
-    if (whole && (!partLanded || stagesNothing((batch?.acts ?? []).reduce<Editing>(landedOn, editing)))) {
-      taken();
+    if (fates.every((fate) => fate === "taken")) {
+      takenWhole();
       return;
     }
     if (!maySign()) return;
     setUnheard(false);
+    const batch = pressed.current;
     takeIn(remembered.writes.filter((_, place) => fates[place] === "taken"), spent);
     const left = remembered.writes.flatMap((id, place): WriteResult[] => {
       const fate = fates[place];
@@ -1070,10 +1084,6 @@ function LoadedCommentEditor({
       if (fate === "open") return [{ kind: "rejectedByDevice", id, reason: "never approved" }];
       return [{ kind: "refused", id, errors: [{ code: "STAGED_WRITE_EXPIRED", message: "", field: null }] }];
     });
-    if (left.length === 0) {
-      end();
-      return;
-    }
     await sayLeft(left, batch, remembered.writes, true);
   };
 
@@ -1477,7 +1487,7 @@ function LoadedCommentEditor({
   /** What one signing of the batch answered, read onto the edit. */
   const settle = async (results: readonly WriteResult[]) => {
     if (results.every((result) => result.kind === "done")) {
-      taken();
+      takenWhole();
       return;
     }
     // WHAT BECAME OF THE APPROVAL COMES FIRST (NetworkError.md:11): while it
@@ -1494,7 +1504,7 @@ function LoadedCommentEditor({
       noWord.current,
     );
     if (approval === "taken") {
-      taken();
+      takenWhole();
       return;
     }
     if (approval === "noWordBack" || (approval === "unknown" && (noWord.current || results.some(unheardOf)))) {
@@ -1511,7 +1521,7 @@ function LoadedCommentEditor({
     const isOut = (result: WriteResult) => result.kind === "done" || read.get(result.id) === "taken";
     const out = results.filter(isOut).map((result) => result.id);
     if (out.length === results.length) {
-      taken();
+      takenWhole();
       return;
     }
     takeIn(out, false);
